@@ -9,6 +9,7 @@ import {
   cadastrarIgreja,
   cadastrarMinistro,
   criarAssociadoComLogin,
+  guardarSessao,
   mensagemNaTela,
   pdfFicticio,
   preencherLogin,
@@ -70,7 +71,7 @@ test('o ministro pede troca de igreja, a secretaria aprova; o ministro troca a p
   await expect(page.getByRole('heading', { name: 'Pedir troca de igreja' })).toBeVisible()
   await page.getByLabel(/^Igreja nova/).selectOption({ label: 'Igreja Fictícia B (teste)' })
   await page.getByLabel('Função na igreja nova').fill('Pastor auxiliar')
-  // Troca marcada para daqui a 10 dias: a secretaria precisa conseguir aprovar mesmo assim
+  // Troca marcada para daqui a 10 dias
   const daqui10Dias = new Date(Date.now() + 10 * 86_400_000).toISOString().slice(0, 10)
   await page.getByLabel('A partir de').fill(daqui10Dias)
   await page.getByRole('button', { name: 'Enviar pedido de troca' }).click()
@@ -84,11 +85,31 @@ test('o ministro pede troca de igreja, a secretaria aprova; o ministro troca a p
   await page.getByLabel('Repita a senha nova').fill('NovaSenha789')
   await page.getByRole('button', { name: 'Trocar a senha' }).click()
   await expect(mensagemNaTela(page, 'Senha trocada.')).toBeVisible()
+  const sessaoDoMinistro = await guardarSessao(page)
 
-  // A presidência vê o pedido em Ministros e inscrições › Correções pedidas e aprova
+  // S6-05: a troca vale na data da aprovação. A pedida para daqui a 10 dias espera o dia: a presidência vê o pedido
+  // em Ministros e inscrições › Correções pedidas, sem o "Aprovar troca"
   await trocarPara(page, 'presidencia')
   await page.goto('ministros/correcoes')
   const pedido = page.getByRole('listitem', { name: `Troca de ${nome}` })
+  await expect(pedido).toContainText('Igreja Fictícia B (teste)')
+  await expect(pedido).toContainText(`Pedida para valer a partir de ${daqui10Dias.split('-').reverse().join('/')}`)
+  await expect(pedido.getByRole('button', { name: 'Aprovar troca' })).toHaveCount(0)
+
+  // O ministro cancela e pede de novo, para hoje (a data que o formulário já traz)
+  await trocarPara(page, sessaoDoMinistro)
+  await page.goto('meu-perfil/igreja')
+  await page.locator('summary', { hasText: 'Cancelar o pedido de troca' }).click()
+  await page.getByRole('button', { name: 'Confirmar cancelamento' }).click()
+  await expect(mensagemNaTela(page, 'Pedido de troca cancelado.')).toBeVisible()
+  await page.getByLabel(/^Igreja nova/).selectOption({ label: 'Igreja Fictícia B (teste)' })
+  await page.getByLabel('Função na igreja nova').fill('Pastor auxiliar')
+  await page.getByRole('button', { name: 'Enviar pedido de troca' }).click()
+  await expect(mensagemNaTela(page, 'Pedido de troca de igreja enviado à secretaria.')).toBeVisible()
+
+  // A presidência aprova
+  await trocarPara(page, 'presidencia')
+  await page.goto('ministros/correcoes')
   await expect(pedido).toContainText('Igreja Fictícia B (teste)')
   await pedido.getByRole('button', { name: 'Aprovar troca' }).click()
   await expect(mensagemNaTela(page, `Troca de igreja de ${nome} aprovada.`)).toBeVisible()
