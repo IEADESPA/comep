@@ -67,6 +67,10 @@ Organizar a gestão do Conselho em um único sistema gratuito, instalável no no
   - termo de consentimento LGPD.
 - **Fluxo do estatuto (Art. 7º):** pedido → análise da Diretoria (secretaria) → **aprovação na Assembleia Ordinária** (registrada com a data e a ata) → ficha aceita pelo associado e por um diretor (aceite eletrônico dos dois) → taxa de inscrição → associado ativo.
 - **Associados atuais** ("já cadastrados nesta data", Art. 7º, a): a secretaria cadastra direto, sem passar pela assembleia.
+- **Carga inicial** (decisão do presidente de 26/11/2026): o COMEP recomeça do zero, sem lista antiga; o nº de registro começa do 1. Na reunião de 03/12/2026, os ministros se cadastram ao vivo pelo "Quero me associar". Até a data de fim (padrão **10/12/2026**, inclusive; nas Configurações, só a presidência muda):
+  - a secretaria (ou a presidência) aprova o pedido **num passo só**, com "Aprovar como associado": os itens ainda não conferidos ficam aprovados por quem aprova, um diretor aceita a ficha, e o candidato entra como **associado anterior ao sistema**, sem a assembleia e sem a taxa de inscrição. O número sai na hora, na ordem das aprovações;
+  - o item recusado, a igreja não cadastrada (ou ainda em análise) e a marca de pastor presidente que não cabe travam a aprovação, como no "Mandar para a AGO";
+  - depois da data, o "Cadastrar ministro" e essa aprovação direta fecham, no banco e na tela: vale o fluxo do Art. 7º (o pedido e a AGO). O "Registrar aprovação" da AGO não muda.
 - **Login com e-mail e senha** (decisão de 11/11/2026):
   - **sem "Entrar com Google"**: exigiria manter um cadastro em mais um serviço (Google Cloud), o que se preferiu evitar;
   - **login pelo CPF** fica como ideia para o futuro.
@@ -330,6 +334,7 @@ Pedido de 11/11/2026: o que muda com o tempo não fica preso no código, e sim n
 - **Dados do COMEP no site:** sede, reuniões mensais, telefone, WhatsApp, e-mail, redes sociais e CNPJ (decisão 14). Vazio aparece como "—" no site.
 - **Listas:** denominações (tipos de igreja), bairros e títulos de ministro. A secretaria, a presidência e o administrador técnico incluem, renomeiam e arquivam itens.
 - **Valores da contribuição:** a tesouraria e a presidência lançam o valor novo, com a data em que passa a valer e a assembleia que aprovou. O valor anterior fica no histórico.
+- **Carga inicial dos associados** (26/11/2026): a data de fim da carga inicial (seção 4.1). Só a presidência muda.
 - Arquivar um item tira ele das opções, mas não apaga nada: o que já usava esse item continua guardado.
 - Novas listas entram aqui conforme forem surgindo (ex.: tipos de projeto, motivos de desligamento).
 
@@ -787,6 +792,7 @@ Em 14/11/2026, o administrador técnico respondeu todas as perguntas pendentes, 
 37. **Lançamento — cadastro:** **o sistema recomeça do zero.** Não há lista: todos se cadastram pelo link do site e passam pela aprovação.
 38. **Lançamento — mensalidades antigas:** **não existem.** As cobranças começam só depois que cada um é aprovado.
 39. **Lançamento — aprovação dos que já eram do COMEP:** a **secretaria aprova** como "associado anterior ao sistema", para já usarem o sistema, e a **primeira AGO homologa a lista inteira**.
+    - Em 26/11/2026, o presidente fixou a janela: vale para quem se cadastrar até 10/12/2026 (a data fica nas Configurações). Depois dela, o pedido passa pela AGO (seção 4.1, "Carga inicial").
 
 ### 11.4 Internas (equipe técnica, sem levar à diretoria)
 

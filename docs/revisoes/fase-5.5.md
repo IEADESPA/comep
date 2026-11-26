@@ -991,7 +991,7 @@ A revisão de 23/11/2026, antes da homologação, aprovou a parte 14 com ressalv
 
 ## Ministros para o lançamento de 03/12 (ainda na versão 5.5.0-teste.19)
 
-A revisão do módulo Ministros (26/11/2026) achou 5 pontos importantes (S6-01 a S6-05), sem nenhum bloqueio. Quatro precisavam estar prontos antes do lançamento; o S6-02 pedia uma decisão da diretoria, que veio em 25/11 com o S6-04. Tudo ficou no ramo `fase-5.5/ministros-lancamento`, cada ponto no seu commit, com o teste que falha antes e passa depois. Cinco migrações novas: de `20261126130000` a `20261126130400`.
+A revisão do módulo Ministros (26/11/2026) achou 5 pontos importantes (S6-01 a S6-05), sem nenhum bloqueio. Quatro precisavam estar prontos antes do lançamento; o S6-02 pedia uma decisão da diretoria, que veio em 25/11 com o S6-04. Tudo ficou no ramo `fase-5.5/ministros-lancamento`, cada ponto no seu commit, com o teste que falha antes e passa depois. Seis migrações novas: de `20261126130000` a `20261126130500` (a última é a carga inicial, item 7).
 
 **O que mudou:**
 
@@ -1009,8 +1009,20 @@ A revisão do módulo Ministros (26/11/2026) achou 5 pontos importantes (S6-01 a
      - fora do financeiro, eles passam a ver como o ministro vê: o responsável pelo evento não aparece em Eventos e projetos, e a ata assinada mostra o cargo de quem assinou, com "—" no lugar do nome.
 5. **O aviso de cadastro repetido** (decisão de 25/11). Antes de gravar um ministro novo, a tela procura quem já está no cadastro com o mesmo nome (sem diferença de acento, de maiúscula ou de espaço), o mesmo e-mail ou o mesmo telefone (os 8 últimos dígitos). Achou? Mostra "Já existe no cadastro", com o nome, o número, a situação, o que bate e o link para a ficha, e pede "Cadastrar mesmo assim" ou "Voltar e conferir". A busca é só da secretaria e da presidência. **O CPF não entra:** o cadastro do ministro não tem esse campo, e o CPF repetido na ficha o banco já recusa ("Este CPF já está no cadastro de outra pessoa").
 6. **S6-02, o mínimo antes do lançamento: a confirmação.** "Registrar o desligamento" (e o falecimento) não grava mais na hora: pergunta "Registrar o desligamento de <nome> (<inciso>), em <data>?", avisa que a pessoa perde o perfil de ministro e os cargos e que isso não se desfaz pelo sistema, e só grava em "Confirmar o desligamento" (ou "Confirmar o falecimento"). Mudar qualquer campo esconde a pergunta.
+7. **A carga inicial** (decisão do presidente de 26/11; `PROJETO.md`, seção 4.1). O COMEP recomeça do zero, sem lista antiga: o nº de registro começa do 1. Até a data de fim (padrão 10/12/2026, inclusive), quem se cadastra entra como associado anterior ao sistema, sem a AGO.
+   - **Configurações › Carga inicial dos associados:** a data de fim. Todos da diretoria veem; só a presidência salva.
+   - **Na análise do pedido** (em análise, devolvido ou esperando a AGO), o bloco "Carga inicial, até dd/mm/aaaa" com "Aprovar como associado" e a confirmação. Num passo só, os itens ainda não conferidos ficam aprovados por quem aprova, o diretor aceita a ficha (pelos mesmos gatilhos do "Mandar para a AGO": a igreja cadastrada, os itens e a marca de pastor presidente), o associado nasce com o número e o pedido fecha. O item recusado e a falta da igreja cadastrada travam o botão. O "Mandar para a AGO" continua, como botão secundário. O pedido aprovado assim tem o selo "Aprovado na carga inicial".
+   - **Depois da data**, o "Cadastrar ministro" mostra "A carga inicial terminou" no lugar do formulário, e o banco recusa o associado anterior ao sistema por qualquer caminho (o cadastro, a aprovação direta, a tabela). O "Registrar aprovação" da AGO, com a data livre, não muda.
+   - **Diferença do desenho:** a carga inicial não passou por rodada de desenho (o pedido veio direto do presidente, a uma semana do lançamento). O bloco usa as peças que a análise já tinha (a caixa de confirmação, o selo e o texto de detalhe), com o fundo verde-claro do "aprovado".
+   - **Para a operação do dia 03/12:**
+     - a data que conta é a da **aprovação**: o pedido enviado até 10/12 e analisado depois cai no fluxo da AGO, a menos que a presidência estenda a data;
+     - o número segue a ordem das aprovações (com duas pessoas aprovando ao mesmo tempo, pode diferir um pouco da ordem de chegada);
+     - cadastrar antes as igrejas dos ministros esperados poupa o passo mais lento;
+     - o serviço de login limita os cadastros por endereço de internet (no teste, 30 a cada 5 minutos): com 60 pessoas no mesmo Wi-Fi, pedir que usem os dados do celular ou subir o limite no dia.
 
 **O que ficou para depois de 03/12 e por quê:**
+
+- **A homologação da lista pela primeira AGO** (decisão 39). A carga inicial não constrói a homologação: a lista dos aprovados na carga sai do cadastro (forma de admissão "Associado anterior ao sistema").
 
 - **A readmissão do desligado (o resto do S6-02).** A regra foi decidida pela diretoria em 25/11 e está no `PROJETO.md` (seção 4.2): quem volta pela assembleia fica com o **mesmo número de registro**, e os dados que o processo da LGPD já tiver apagado não voltam. Falta construir o pedido de quem está desligado, a aprovação que reativa o registro e o conserto do engano. A produção começa sem desligados, e a confirmação acima evita o engano até lá.
 - **Os achados menores do módulo (S6-06 a S6-10)** seguem a fila da revisão.
