@@ -4,6 +4,7 @@ import { expect, test } from '@playwright/test'
 import {
   abrirAbaDaFicha,
   abrirAbaDaIgreja,
+  abrirFichaDoMinistro,
   abrirFuncao,
   arquivarCadastroAberto,
   arquivarIgrejaAberta,
@@ -102,8 +103,48 @@ test('cadastra um associado atual, registra a troca de igreja e arquiva o cadast
   await page.getByLabel('Buscar ministro', { exact: true }).fill(nome)
   await expect(page.getByRole('list', { name: 'Ministros' })).toContainText(IGREJA_B)
 
+  // Decisão de 25/11/2026: cadastrar de novo o mesmo nome (aqui em maiúsculas) mostra "Já existe no cadastro" e só
+  // segue com a confirmação; "Voltar e conferir" volta aos dados pessoais sem cadastrar
+  await page.goto('ministros/novo')
+  await page.getByLabel(/^Nome completo/).fill(nome.toUpperCase())
+  await page.getByRole('button', { name: /^Continuar/ }).click()
+  await page.getByLabel(/^Igreja \*/).selectOption({ label: IGREJA_A })
+  await page.getByLabel(/^Título ministerial/).selectOption({ label: 'Pastor(a)' })
+  await page.getByRole('button', { name: /^Continuar/ }).click()
+  await page.getByRole('button', { name: 'Cadastrar o ministro' }).click()
+  const aviso = page.getByRole('region', { name: 'Já existe no cadastro' })
+  await expect(aviso.getByRole('listitem').filter({ hasText: nome })).toContainText('associado ativo — mesmo nome')
+  await expect(aviso.getByRole('link', { name: 'Abrir a ficha' }).first()).toBeVisible()
+  await expect(aviso.getByRole('button', { name: 'Cadastrar mesmo assim' })).toBeVisible()
+  await aviso.getByRole('button', { name: 'Voltar e conferir' }).click()
+  await expect(aviso).toHaveCount(0)
+  await expect(page.getByLabel(/^Nome completo/)).toHaveValue(nome.toUpperCase())
+
+  // S6-02 (o mínimo para o lançamento): o desligamento e o falecimento pedem confirmação. Aqui só a pergunta, com
+  // "Cancelar": o desligado não se arquiva, e o teste não deixa sobra no banco de teste
+  await abrirFichaDoMinistro(page, nome)
+  await abrirAbaDaFicha(page, 'Situação')
+  await page.getByText('Registrar desligamento homologado (I, III, IV ou V)').click()
+  const desligar = page.getByRole('form', { name: 'Registrar desligamento' })
+  await desligar.getByLabel(/^Motivo/).selectOption('I')
+  await desligar.getByLabel(/^Data/).fill(new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 10))
+  await desligar.getByLabel(/^A carta do associado/).fill('Carta fictícia do teste')
+  await desligar.getByRole('button', { name: 'Registrar o desligamento' }).click()
+  const confirmarDesligamento = page.getByRole('group', { name: 'Confirmar o desligamento' })
+  await expect(confirmarDesligamento).toContainText(`Registrar o desligamento de ${nome} (I — a pedido, por escrito)`)
+  await expect(confirmarDesligamento).toContainText('Isso não se desfaz pelo sistema.')
+  await confirmarDesligamento.getByRole('button', { name: 'Cancelar' }).click()
+  await expect(confirmarDesligamento).toHaveCount(0)
+  await desligar.getByLabel(/^Motivo/).selectOption('V')
+  await desligar.getByRole('button', { name: 'Registrar falecimento' }).click()
+  const confirmarFalecimento = page.getByRole('group', { name: 'Confirmar o falecimento' })
+  await expect(confirmarFalecimento).toContainText(`Registrar o falecimento de ${nome}`)
+  await expect(confirmarFalecimento.getByRole('button', { name: 'Confirmar o falecimento' })).toBeVisible()
+  await confirmarFalecimento.getByRole('button', { name: 'Cancelar' }).click()
+  // nada foi registrado: continua ativo
+  await expect(page.getByRole('region', { name: 'Admissão no COMEP' })).toContainText('Ativo')
+
   // Arquiva (cadastro de teste, aba Situação) — sai da lista, nada se apaga
-  await page.getByRole('list', { name: 'Ministros' }).getByRole('link').first().click()
   await arquivarCadastroAberto(page)
   await expect(page.getByRole('status').filter({ hasText: `Cadastro de ${nome} arquivado.` })).toBeVisible()
 })
