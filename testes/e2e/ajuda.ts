@@ -211,7 +211,13 @@ export async function cadastrarMinistro(page: Page, dados: MinistroDeTeste): Pro
   await page.getByLabel(/^Título ministerial/).selectOption({ label: dados.titulo ?? 'Pastor(a)' })
   await page.getByRole('button', { name: /^Continuar/ }).click()
   await page.getByRole('button', { name: 'Cadastrar o ministro' }).click()
-  await expect(mensagemNaTela(page, 'Ministro cadastrado.')).toBeVisible()
+  // O banco de teste guarda os cadastros das rodadas antigas, com os mesmos telefones fictícios: o aviso "Já existe no
+  // cadastro" (decisão de 25/11/2026) pode aparecer, e aqui o cadastro segue (o aviso tem o teste dele no cadastros.spec)
+  const cadastrado = mensagemNaTela(page, 'Ministro cadastrado.')
+  const aviso = page.getByRole('region', { name: 'Já existe no cadastro' })
+  await expect(cadastrado.or(aviso)).toBeVisible()
+  if (await aviso.isVisible()) await aviso.getByRole('button', { name: 'Cadastrar mesmo assim' }).click()
+  await expect(cadastrado).toBeVisible()
   await expect(page.getByRole('heading', { name: dados.nome, level: 1 })).toBeVisible()
 }
 

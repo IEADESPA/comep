@@ -1,4 +1,5 @@
 // Associados (ministros): lista, ficha, cadastro direto e históricos de título e igreja.
+import type { CampoParecido, SituacaoDoParecido } from '../utilitarios/parecidos'
 import { cliente, falha, ok, type Resultado } from './cliente'
 import { lerIdentidade, gravarIdentidade, pendenciasDe, type IdentidadeGravada } from './credencial'
 import type { CategoriaContribuicao } from './configuracoes'
@@ -143,6 +144,24 @@ export async function cadastrarAssociado(novo: NovoAssociado): Promise<Resultado
     p_jubilado: novo.jubilado,
   })
   return error ? falha(error, MENSAGEM_PRESIDENTE_REPETIDO) : ok(data as string)
+}
+
+/** Quem já está no cadastro com o mesmo nome, e-mail ou telefone (o aviso antes de cadastrar; decisão de 25/11/2026). */
+export type Parecido = {
+  pessoa_id: string
+  nome: string
+  numero_registro: number | null
+  situacao: SituacaoDoParecido
+  mesmo: CampoParecido[]
+}
+
+export async function procurarParecidos(dados: Pick<NovoAssociado, 'nome' | 'email' | 'telefone'>): Promise<Resultado<Parecido[]>> {
+  const { data, error } = await cliente().rpc('parecidos_no_cadastro', {
+    p_nome: dados.nome,
+    p_email: dados.email,
+    p_telefone: dados.telefone,
+  })
+  return error ? falha(error) : ok((data ?? []) as Parecido[])
 }
 
 export async function atualizarContato(

@@ -1,13 +1,21 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, type RefObject } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { Aviso, Mensagem, MostrarCarga } from '../../componentes/Basicos'
 import { Icone } from '../../componentes/Icone'
 import { CabecalhoFuncao } from '../../componentes/MenuDoModulo'
-import { cadastrarAssociado, NOME_DA_FORMA_ADMISSAO, SUGESTOES_FUNCAO, type NovoAssociado } from '../../dados/associados'
+import {
+  cadastrarAssociado,
+  NOME_DA_FORMA_ADMISSAO,
+  procurarParecidos,
+  SUGESTOES_FUNCAO,
+  type NovoAssociado,
+  type Parecido,
+} from '../../dados/associados'
 import { listarIgrejas, listarTitulos, type Igreja, type Titulo } from '../../dados/cadastros'
 import { ok } from '../../dados/cliente'
 import { useCarregar } from '../../estado/useCarregar'
 import { hojeIso } from '../../utilitarios/formatos'
+import { oQueBate, situacaoDoParecido, temFicha } from '../../utilitarios/parecidos'
 
 // Ministros e inscrições › Cadastrar ministro (aprovado em 18/11/2026: opção 2, o passo a passo).
 // Três passos, um de cada vez, com os passos marcados no alto e "Continuar": 1 Dados pessoais,
@@ -94,23 +102,45 @@ function PassoAPasso({ titulos, igrejas }: { titulos: Titulo[]; igrejas: Igreja[
   })
   const [enviando, setEnviando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
+  // Quem já está no cadastro com o mesmo nome, e-mail ou telefone (decisão de 25/11/2026): a tela pergunta antes de salvar
+  const [parecidos, setParecidos] = useState<Parecido[] | null>(null)
   const titulo = useRef<HTMLHeadingElement>(null)
+  const tituloDoAviso = useRef<HTMLHeadingElement>(null)
   const hoje = hojeIso()
 
   const campo = (nome: Exclude<keyof NovoAssociado, 'pastorPresidente' | 'jubilado'>) => ({
     value: dados[nome],
-    onChange: (e: { target: { value: string } }) => setDados((d) => ({ ...d, [nome]: e.target.value })),
+    onChange: (e: { target: { value: string } }) => {
+      setDados((d) => ({ ...d, [nome]: e.target.value }))
+      if (nome === 'nome' || nome === 'email' || nome === 'telefone') setParecidos(null)
+    },
   })
 
   function irPara(n: number) {
     setPasso(n)
     setErro(null)
+    setParecidos(null)
     // o leitor de tela e o teclado vão para o título do passo novo
     setTimeout(() => titulo.current?.focus(), 0)
   }
 
-  async function cadastrar() {
+  /** Antes de salvar, procura quem já está no cadastro; achando, mostra e só salva com a confirmação. */
+  async function cadastrar(mesmoAssim = false) {
     setEnviando(true)
+    setErro(null)
+    if (!mesmoAssim) {
+      const achados = await procurarParecidos(dados)
+      if (achados.erro !== null || achados.dados.length > 0) {
+        setEnviando(false)
+        if (achados.erro !== null) {
+          setErro(achados.erro)
+        } else {
+          setParecidos(achados.dados)
+          setTimeout(() => tituloDoAviso.current?.focus(), 0)
+        }
+        return
+      }
+    }
     const r = await cadastrarAssociado(dados)
     setEnviando(false)
     if (r.erro !== null) {
@@ -240,26 +270,87 @@ function PassoAPasso({ titulos, igrejas }: { titulos: Titulo[]; igrejas: Igreja[
       </section>
 
       <Mensagem erro={erro} />
-      <div className="botoes-passo">
-        {passo === 0 ? (
-          <Link to="/ministros" className="botao botao-secundario">
-            Cancelar
-          </Link>
-        ) : (
-          <button type="button" className="botao botao-secundario" onClick={() => irPara(passo - 1)}>
-            Voltar
-          </button>
-        )}
-        {passo < PASSOS.length - 1 ? (
-          <button type="submit" className="botao">
-            Continuar → {PASSOS[passo + 1]}
-          </button>
-        ) : (
-          <button type="submit" className="botao" disabled={enviando}>
-            {enviando ? 'Cadastrando…' : 'Cadastrar o ministro'}
-          </button>
-        )}
-      </div>
+      {parecidos && parecidos.length > 0 ? (
+        <AvisoDeParecidos
+          parecidos={parecidos}
+          titulo={tituloDoAviso}
+          enviando={enviando}
+          aoVoltar={() => irPara(0)}
+          aoConfirmar={() => void cadastrar(true)}
+        />
+      ) : (
+        <div className="botoes-passo">
+          {passo === 0 ? (
+            <Link to="/ministros" className="botao botao-secundario">
+              Cancelar
+            </Link>
+          ) : (
+            <button type="button" className="botao botao-secundario" onClick={() => irPara(passo - 1)}>
+              Voltar
+            </button>
+          )}
+          {passo < PASSOS.length - 1 ? (
+            <button type="submit" className="botao">
+              Continuar → {PASSOS[passo + 1]}
+            </button>
+          ) : (
+            <button type="submit" className="botao" disabled={enviando}>
+              {enviando ? 'Cadastrando…' : 'Cadastrar o ministro'}
+            </button>
+          )}
+        </div>
+      )}
     </form>
+  )
+}
+
+/**
+ * "Já existe no cadastro" (decisão de 25/11/2026): quem já está com o mesmo nome, e-mail ou telefone, com a situação e
+ * a ficha para conferir. O cadastro só segue com "Cadastrar mesmo assim".
+ */
+function AvisoDeParecidos({
+  parecidos,
+  titulo,
+  enviando,
+  aoVoltar,
+  aoConfirmar,
+}: {
+  parecidos: Parecido[]
+  titulo: RefObject<HTMLHeadingElement | null>
+  enviando: boolean
+  aoVoltar: () => void
+  aoConfirmar: () => void
+}) {
+  return (
+    <section className="aviso aviso-parecidos" aria-labelledby="titulo-parecidos">
+      <h2 id="titulo-parecidos" ref={titulo} tabIndex={-1}>
+        Já existe no cadastro
+      </h2>
+      <p>Confira se não é a mesma pessoa. Cadastrada duas vezes, ela fica com dois números de registro.</p>
+      <ul>
+        {parecidos.map((p) => (
+          <li key={p.pessoa_id}>
+            <strong>{p.nome}</strong>
+            {p.numero_registro !== null && ` · nº ${p.numero_registro}`} · {situacaoDoParecido(p.situacao)} — {oQueBate(p.mesmo)}
+            {temFicha(p.situacao) && (
+              <>
+                {' · '}
+                <Link to={`/ministros/${p.pessoa_id}`} target="_blank" rel="noreferrer">
+                  Abrir a ficha
+                </Link>
+              </>
+            )}
+          </li>
+        ))}
+      </ul>
+      <div className="botoes-passo">
+        <button type="button" className="botao botao-secundario" onClick={aoVoltar}>
+          Voltar e conferir
+        </button>
+        <button type="button" className="botao" disabled={enviando} onClick={aoConfirmar}>
+          {enviando ? 'Cadastrando…' : 'Cadastrar mesmo assim'}
+        </button>
+      </div>
+    </section>
   )
 }
