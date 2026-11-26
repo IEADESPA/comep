@@ -17,7 +17,7 @@ import {
 } from '../../dados/igrejas'
 import { useUmaVez } from '../../estado/useUmaVez'
 import { formatarData, formatarDataDeInstante, hojeIso } from '../../utilitarios/formatos'
-import { diasEntre, diasParaMandar, documentoDoItem, listaCurta, MANDE_AQUI, menorMandato, somarDias, tempoQueFalta, textoDoPrazo } from '../../utilitarios/regularizacao'
+import { diasEntre, diasParaMandar, documentoDoItem, listaCurta, MANDE_AQUI, menorMandato, naturezaInicial, problemaNaNatureza, somarDias, tempoQueFalta, textoDoPrazo } from '../../utilitarios/regularizacao'
 import { EscolherArquivos, FormDiretoria, FormDocumento, LinhaDocumento, PartesDoDocumento, type ArquivoEscolhido, type Concluir } from '../igrejas/componentes'
 import {
   diretoriaEmVigor,
@@ -305,7 +305,8 @@ function AtualizarDocumento({
   const [arquivos, setArquivos] = useState<ArquivoEscolhido[]>([])
   const [validoDe, setValidoDe] = useState(inicio)
   const [validoAte, setValidoAte] = useState(fimDoAno(inicio))
-  const [natureza, setNatureza] = useState<NaturezaJuridica>('organizacao_religiosa')
+  // S7-02 (a): começa na natureza da igreja; sem ela, nada marcado (o Cartão CNPJ só sai com a escolha)
+  const [natureza, setNatureza] = useState<NaturezaJuridica | null>(() => naturezaInicial(dados.igreja.natureza_juridica))
   const [mudaNatureza, setMudaNatureza] = useState(false)
   const [diretoria, setDiretoria] = useState<EstadoDiretoria>(() => ({ ...diretoriaInicial(diretoriaEmVigor(dados.documentos, dados.diretoria).membros), posse: inicio }))
   const [erro, setErro] = useState<string | null>(null)
@@ -323,6 +324,7 @@ function AtualizarDocumento({
       if (!validoDe || !validoAte || validoAte < validoDe) return 'Informe de quando até quando o alvará vale.'
       if (validoAte < hoje) return 'Este alvará já venceu: mande o que vale agora ou o do próximo ano.'
     }
+    if (nomeDoPasso === 'A natureza') return problemaNaNatureza(tipo, natureza)
     return null
   }
 
@@ -339,7 +341,7 @@ function AtualizarDocumento({
         tipo,
         valido_de: tipo === 'alvara' ? validoDe : undefined,
         valido_ate: tipo === 'alvara' ? validoAte : undefined,
-        natureza: tipo === 'cartao_cnpj' ? natureza : undefined,
+        natureza: tipo === 'cartao_cnpj' ? (natureza ?? undefined) : undefined,
         muda_natureza: tipo === 'ata_diretoria' ? mudaNatureza : undefined,
         diretoria: tipo === 'ata_diretoria' ? membros : undefined,
       },
@@ -430,7 +432,7 @@ function AtualizarDocumento({
                 </span>
               </p>
             )}
-            {tipo === 'cartao_cnpj' && <p>Natureza: {NOME_DA_NATUREZA[natureza]}.</p>}
+            {tipo === 'cartao_cnpj' && natureza && <p>Natureza: {NOME_DA_NATUREZA[natureza]}.</p>}
           </>
         )}
       </section>

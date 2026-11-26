@@ -21,7 +21,7 @@ import {
 import { useUmaVez } from '../../estado/useUmaVez'
 import { formatarData, formatarDataDeInstante, hojeIso } from '../../utilitarios/formatos'
 import { prepararDocumento } from '../../utilitarios/imagens'
-import { fimDoMandato, menorMandato, tamanhoDoArquivo } from '../../utilitarios/regularizacao'
+import { fimDoMandato, menorMandato, naturezaInicial, problemaNaNatureza, tamanhoDoArquivo } from '../../utilitarios/regularizacao'
 import {
   ANOS,
   datasDaLinha,
@@ -405,7 +405,8 @@ export function FormDocumento({
   const hoje = hojeIso()
   const [tipo, setTipo] = useState<TipoDocumentoIgreja>(tipoFixo ?? tipos[0])
   const [descricao, setDescricao] = useState('')
-  const [natureza, setNatureza] = useState<NaturezaJuridica>('organizacao_religiosa')
+  // S7-02 (a): começa na natureza da igreja; sem ela, nada marcado (o Cartão CNPJ só sai com a escolha)
+  const [natureza, setNatureza] = useState<NaturezaJuridica | null>(() => naturezaInicial(naturezaDaIgreja))
   const [mudaNatureza, setMudaNatureza] = useState(false)
   const inicioAlvara = antecipado?.de ?? hoje
   const [validoDe, setValidoDe] = useState(inicioAlvara)
@@ -427,7 +428,7 @@ export function FormDocumento({
           ? 'Diga que documento é este.'
           : tipoAtual === 'alvara' && (!validoAte || !validoDe)
             ? 'Informe de quando até quando o alvará vale.'
-            : null
+            : problemaNaNatureza(tipoAtual, natureza)
 
   async function mandar() {
     const r = await enviarDocumentoIgreja(
@@ -437,7 +438,7 @@ export function FormDocumento({
         descricao: tipoAtual === 'outro' ? descricao : undefined,
         valido_de: tipoAtual === 'alvara' ? validoDe : undefined,
         valido_ate: tipoAtual === 'alvara' ? validoAte : undefined,
-        natureza: tipoAtual === 'cartao_cnpj' ? natureza : undefined,
+        natureza: tipoAtual === 'cartao_cnpj' ? (natureza ?? undefined) : undefined,
         muda_natureza: tipoAtual === 'ata_diretoria' ? mudaNatureza : undefined,
         diretoria: tipoAtual === 'ata_diretoria' ? membrosDaDiretoria(diretoria) : undefined,
       },

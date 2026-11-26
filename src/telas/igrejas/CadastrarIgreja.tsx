@@ -35,7 +35,7 @@ const VAZIO: DadosCadastroIgreja = {
   sigla: '',
   denominacao_id: '',
   cnpj: '',
-  natureza_juridica: 'organizacao_religiosa',
+  natureza_juridica: '', // S7-02 (a): nada marcado; a escolha é obrigatória
   fundada_em: '',
   membros: '',
   endereco: '',

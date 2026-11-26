@@ -230,6 +230,8 @@ export async function cadastrarIgreja(page: Page, dados: { nome: string; sigla?:
   await page.getByLabel(/^Nome da igreja/).fill(dados.nome)
   await page.getByLabel(/^Denominação/).selectOption({ label: DENOMINACAO_DE_TESTE })
   await page.getByLabel(/^CNPJ/).fill(dados.cnpj ?? cnpjAleatorio())
+  // S7-02 (a): a natureza não vem marcada; a escolha é obrigatória
+  await page.getByRole('radio', { name: /^Organização religiosa/ }).check()
   if (dados.sigla) await page.getByLabel(/^Sigla/).fill(dados.sigla)
   for (let passo = 0; passo < 4; passo++) await page.getByRole('button', { name: /^Continuar/ }).click()
   await page.getByRole('button', { name: 'Cadastrar a igreja' }).click()
