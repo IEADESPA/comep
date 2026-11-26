@@ -1003,7 +1003,10 @@ A revisão do módulo Ministros (26/11/2026) achou 5 pontos importantes (S6-01 a
    - Os nomes do Financeiro, do Conselho Fiscal e da Prestação de contas vêm da visão própria `vw_pessoas_financeiro` (o id, o nome e o número). As telas não mudaram.
    - **Quem "aparece no financeiro":** quem tem cobrança, pagamento informado ou plano de contribuição, e quem fez alguma coisa no financeiro (lançou, autorizou ou conferiu um lançamento ou um pagamento; fechou, analisou ou deu o parecer de um balanço; mandou ou registrou um orçamento; decidiu ou assinou um mês do Conselho Fiscal; perguntou ou respondeu um esclarecimento). Sem esses, as telas perderiam "lançado por", "conferido por" e as assinaturas.
    - A lista "em dia / em atraso" (`vw_situacao_contribuicao`) mantém, para eles, a igreja e a categoria, que a tela Contribuições usa.
-   - **Para a diretoria saber:** o jubilado e o isento sem cobrança não aparecem mais para a tesouraria e para o Conselho Fiscal (a conta "isentos fora" deles muda), e o associado novo só aparece depois que as cobranças dele forem geradas ou que ele escolher o plano. O nome do responsável por um evento e de quem pediu um patrimônio também deixa de aparecer para eles, como já não aparecia para o ministro (as duas funções estão "Em breve" para eles).
+   - **O Patrimônio** (na área das finanças) também abre para os dois: a tesouraria é da equipe que entrega e recebe os bens, e o Conselho Fiscal acompanha. O nome de quem pediu o empréstimo ("Pedido por" e "Aceito por") vem da mesma visão, para eles; a secretaria e a presidência continuam recebendo o nome como antes.
+   - **Para a diretoria saber:**
+     - o jubilado e o isento sem cobrança não aparecem mais para a tesouraria e para o Conselho Fiscal (a conta "isentos fora" deles muda), e o associado novo só aparece depois que as cobranças dele forem geradas ou que ele escolher o plano;
+     - fora do financeiro, eles passam a ver como o ministro vê: o responsável pelo evento não aparece em Eventos e projetos, e a ata assinada mostra o cargo de quem assinou, com "—" no lugar do nome.
 5. **O aviso de cadastro repetido** (decisão de 25/11). Antes de gravar um ministro novo, a tela procura quem já está no cadastro com o mesmo nome (sem diferença de acento, de maiúscula ou de espaço), o mesmo e-mail ou o mesmo telefone (os 8 últimos dígitos). Achou? Mostra "Já existe no cadastro", com o nome, o número, a situação, o que bate e o link para a ficha, e pede "Cadastrar mesmo assim" ou "Voltar e conferir". A busca é só da secretaria e da presidência. **O CPF não entra:** o cadastro do ministro não tem esse campo, e o CPF repetido na ficha o banco já recusa ("Este CPF já está no cadastro de outra pessoa").
 6. **S6-02, o mínimo antes do lançamento: a confirmação.** "Registrar o desligamento" (e o falecimento) não grava mais na hora: pergunta "Registrar o desligamento de <nome> (<inciso>), em <data>?", avisa que a pessoa perde o perfil de ministro e os cargos e que isso não se desfaz pelo sistema, e só grava em "Confirmar o desligamento" (ou "Confirmar o falecimento"). Mudar qualquer campo esconde a pergunta.
 
@@ -1014,12 +1017,12 @@ A revisão do módulo Ministros (26/11/2026) achou 5 pontos importantes (S6-01 a
 
 **Verificação (26/11/2026):**
 
-- `npm test`: 736 de 736, depois de juntar a `main` (a Parte 14, ajustes). tsc e oxlint sem aviso. O build passa, só com o aviso do tamanho do pacote, que já existia.
+- `npm test`: 738 de 738, depois de juntar a `main` (a Parte 14, ajustes). tsc e oxlint sem aviso. O build passa, só com o aviso do tamanho do pacote, que já existia.
 - Cada teste novo de banco e de unidade foi visto falhando antes da correção e passando depois:
   - `pedido_conferido.test` (S6-01): 4 de 7 falhavam;
   - `pedido_pastor_presidente.test` (S6-03): 6 de 8;
   - `troca_igreja_futura.test` (S6-05): 2 de 3;
   - `financeiro_so_o_nome.test` (S6-04): 10 de 13; os 3 que passam são as guardas do que não podia mudar (a secretaria e a presidência lendo o cadastro, e o caixa com o nome de quem lançou e de quem autorizou);
   - `cadastro_parecidos.test` (o aviso de repetido): 6 de 6;
-  - na unidade, o `parecidos.test` e o `nomes.test`.
+  - na unidade, o `parecidos.test` e o `nomes.test` (com o nome de quem pediu o empréstimo, no Patrimônio).
 - Quatro testes antigos esperavam a regra antiga do S6-04 (a tesouraria lendo a lista de associados) e foram acertados à decisão: `cadastros`, `conselho_fiscal`, `financeiro` e `revisao_fase3`.
