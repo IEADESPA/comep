@@ -431,7 +431,8 @@ function CampoDaIgreja({
           onSubmit={(e) => {
             e.preventDefault()
             void umaVez(async () => {
-              const r = await pedirCorrecaoDaIgreja(igrejaId, campo, valor)
+              // o anexo do cartão CNPJ entra na tela nova do pedido (rodada 35, missão 5 do plano)
+              const r = await pedirCorrecaoDaIgreja(igrejaId, campo, valor, [])
               concluir(r, 'Pedido de correção enviado à secretaria.')
               if (r.erro === null) fechar(false)
             })

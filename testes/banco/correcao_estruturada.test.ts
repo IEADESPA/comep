@@ -1,6 +1,9 @@
 // Telas novas, parte 4 (Fase 5.5, 18/11/2026): a correção ESTRUTURADA no cadastro. Nada de texto livre: o ministro
 // (ou o pastor presidente da igreja dele) escolhe o dado numa lista fechada; o banco guarda como está e como deve ficar;
 // a secretaria aceita (a correção entra sozinha no cadastro) ou recusa com o motivo. Rodar: npm test
+// Desde a rodada 35 (26/11/2026), o dado que exige prova vai com o documento anexo (o ajudante `pedir` anexa sozinho; as
+// regras do anexo estão em correcao_anexo.test.ts) e quem preside não pede mais o título, a função e a igreja do
+// ministro: muda direto (rodada 36).
 
 import type { PGlite } from '@electric-sql/pglite'
 import assert from 'node:assert/strict'
@@ -27,8 +30,17 @@ describe('Parte 4 — correção estruturada no cadastro', () => {
 
   const chamar = (quem: string | null, sql: string, params: unknown[] = []) => como(db, quem, () => db.query(sql, params))
   const um = async <T>(sql: string, params: unknown[] = []) => (await db.query<T>(sql, params)).rows[0]
-  const pedir = (quem: string, pessoaId: string, campo: string, valor: string | null, referencia: string | null = null) =>
-    chamar(quem, 'select public.pedir_correcao_dado($1, $2, $3, $4) as id', [pessoaId, campo, valor, referencia]).then(
+  // o documento que o dado exige (rodada 35), já mandado para a pasta de quem pede
+  const DOCUMENTO: Record<string, string> = { nome: 'rg', cpf: 'cnh', nome_mae: 'rg', nome_pai: 'rg', titulo: 'certificado_consagracao' }
+  let arquivos = 0
+  async function anexo(quem: string, campo: string) {
+    if (!DOCUMENTO[campo]) return null
+    const caminho = `${pessoa[quem]}/prova-${++arquivos}.pdf`
+    await db.query("insert into storage.objects (bucket_id, name) values ('correcoes', $1)", [caminho])
+    return JSON.stringify({ caminho, documento: DOCUMENTO[campo] })
+  }
+  const pedir = async (quem: string, pessoaId: string, campo: string, valor: string | null, referencia: string | null = null) =>
+    chamar(quem, 'select public.pedir_correcao_dado($1, $2, $3, $4, $5::jsonb) as id', [pessoaId, campo, valor, referencia, await anexo(quem, campo)]).then(
       (r) => (r.rows[0] as { id: string }).id,
     )
   const responder = (quem: string, id: string, aceito: boolean, motivo: string | null = null) =>
@@ -105,7 +117,9 @@ describe('Parte 4 — correção estruturada no cadastro', () => {
   })
 
   it('quem pede: o próprio ministro e o pastor presidente da igreja dele; CPF e filiação, só o próprio', async () => {
-    await pedir(pastorA, pessoa[ministroA], 'titulo', null, presbitero)
+    // rodada 36: o título, quem preside muda direto; o próprio ministro pede, com o certificado
+    await assert.rejects(pedir(pastorA, pessoa[ministroA], 'titulo', null, presbitero), erroComCodigo(SEM_PERMISSAO))
+    await pedir(ministroA, pessoa[ministroA], 'titulo', null, presbitero)
     await assert.rejects(pedir(pastorB, pessoa[ministroA], 'nome', 'Ministro A da Silva'), erroComCodigo(SEM_PERMISSAO))
     await assert.rejects(pedir(ministroB, pessoa[ministroA], 'nome', 'Ministro A da Silva'), erroComCodigo(SEM_PERMISSAO))
     await assert.rejects(pedir(pastorA, pessoa[ministroA], 'cpf', '529.982.247-25'), erroComCodigo(SEM_PERMISSAO))
@@ -159,7 +173,9 @@ describe('Parte 4 — correção estruturada no cadastro', () => {
   })
 
   it('a igreja errada: aceitar encerra o vínculo e abre o da igreja certa, com a mesma função', async () => {
-    const id = await pedir(pastorA, pessoa[ministroA], 'igreja', null, igrejaB)
+    // rodada 36: quem preside muda a igreja direto; o próprio ministro ainda pede a correção do cadastro errado
+    await assert.rejects(pedir(pastorA, pessoa[ministroA], 'igreja', null, igrejaB), erroComCodigo(SEM_PERMISSAO))
+    const id = await pedir(ministroA, pessoa[ministroA], 'igreja', null, igrejaB)
     await responder(secretaria, id, true)
     const v = (await db.query<{ igreja_id: string; funcao: string | null; atual: boolean }>(
       'select igreja_id, funcao, fim is null as atual from public.vinculos_igreja where pessoa_id = $1 order by criado_em',
