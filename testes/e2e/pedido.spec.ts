@@ -117,6 +117,8 @@ test('pedido de associação: envia, recebe pendência, corrige, a diretoria enc
   await page.getByLabel(/^Título ministerial/).selectOption({ label: 'Evangelista' })
   await page.getByLabel(/^Sua igreja/).selectOption({ label: 'Minha igreja não está na lista' })
   await page.getByLabel(/^Nome da sua igreja/).fill('Igreja Informada E2E')
+  // S6-03: ele se diz pastor presidente; a igreja informada (não cadastrada) ainda não tem como ser conferida
+  await page.getByLabel('Sou o pastor presidente desta igreja').check()
   await page.getByLabel(/^Sua foto/).setInputFiles(FOTO)
   await expect(page.getByAltText('Prévia da sua foto')).toBeVisible()
   await page.getByLabel(/^Comprovante do título/).setInputFiles(COMPROVANTE)
@@ -175,6 +177,18 @@ test('pedido de associação: envia, recebe pendência, corrige, a diretoria enc
     await expect(mensagem(page, `${item}: aprovado.`)).toBeVisible()
   }
   await expect(page.getByText('4 de 4 conferidos')).toBeVisible()
+  // S6-03: a marca de pastor presidente é conferida ao mandar para a AGO. A igreja que já tem presidente barra, e a
+  // própria análise tem a saída: tirar a marca (com a confirmação)
+  const igrejaTitulo = conferir.getByRole('listitem', { name: 'Igreja e título' })
+  await expect(igrejaTitulo).toContainText('· pastor presidente')
+  await page.getByLabel(/^Igreja cadastrada do candidato/).selectOption({ label: 'Igreja Fictícia do Presidente (teste)' })
+  await page.getByRole('button', { name: 'Mandar para a AGO' }).click()
+  await expect(page.getByRole('alert')).toContainText('A igreja já tem um pastor presidente no COMEP')
+  await igrejaTitulo.getByRole('button', { name: 'Tirar a marca de pastor presidente' }).click()
+  await igrejaTitulo.getByRole('button', { name: 'Tirar a marca', exact: true }).click()
+  await expect(mensagem(page, 'Marca de pastor presidente tirada do pedido.')).toBeVisible()
+  await expect(igrejaTitulo).not.toContainText('pastor presidente')
+  await expect(igrejaTitulo).toContainText('Aprovado')
   await page.getByLabel(/^Igreja cadastrada do candidato/).selectOption({ label: 'Igreja Fictícia B (teste)' })
   await page.getByRole('button', { name: 'Mandar para a AGO' }).click()
   await expect(mensagem(page, 'Ficha aceita e pedido encaminhado à Assembleia Ordinária.')).toBeVisible()

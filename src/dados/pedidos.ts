@@ -213,6 +213,12 @@ export const devolverComPendencia = (id: string, mensagem: string) =>
 export const encaminharParaAssembleia = (id: string, igrejaId: string) =>
   atualizarPedido(id, { igreja_id: igrejaId || null, situacao: 'aguardando_assembleia' })
 
+/**
+ * S6-03: a secretaria tira do pedido a marca "Sou o pastor presidente desta igreja" (a igreja já tem presidente, ou é
+ * sem registro). O pedido segue sem a marca; a auditoria registra quem tirou.
+ */
+export const tirarMarcaDePresidente = (id: string) => atualizarPedido(id, { pastor_presidente: false })
+
 export const recusarPedido = (id: string, motivo: string, assembleiaData?: string) =>
   atualizarPedido(id, {
     situacao: 'recusado',
@@ -226,10 +232,10 @@ export async function aprovarPedido(id: string, assembleiaData: string, ata: str
     p_assembleia_data: assembleiaData,
     p_assembleia_ata: ata,
   })
-  if (error?.code === '23505') {
+  if (error?.code === '23505' && error.message.includes('presidente')) {
     return {
       dados: null,
-      erro: 'A igreja já tem um pastor presidente marcado. Desmarque o anterior na ficha dele, ou aprove sem a marcação.',
+      erro: 'A igreja já tem um pastor presidente no COMEP. Use "Tirar a marca de pastor presidente", no item "Igreja e título", e registre de novo (se a presidência da igreja mudou, acerte na ficha do ministro depois).',
     }
   }
   return error ? falha(error) : ok(null)

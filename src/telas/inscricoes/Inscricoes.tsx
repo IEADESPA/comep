@@ -16,6 +16,7 @@ import {
   linkDoArquivo,
   listarPedidos,
   recusarPedido,
+  tirarMarcaDePresidente,
   type ItemPedido,
   type Pedido,
   type SituacaoPedido,
@@ -314,8 +315,50 @@ function ItemDaAnalise({
             </button>
           </form>
         )}
+        {item === 'igreja_titulo' && <TirarMarcaDePresidente pedido={pedido} concluir={concluir} />}
       </span>
     </li>
+  )
+}
+
+/**
+ * S6-03: a saída para a marca "Sou o pastor presidente" que a igreja não aceita (já tem presidente, ou é sem registro).
+ * Aparece com o pedido aberto (em análise, devolvido ou esperando a AGO), com a confirmação antes de tirar.
+ */
+function TirarMarcaDePresidente({ pedido, concluir }: { pedido: Pedido; concluir: Concluir }) {
+  const [confirmando, setConfirmando] = useState(false)
+  const [enviando, umaVez] = useUmaVez()
+  const aberto = pedido.situacao === 'enviado' || pedido.situacao === 'pendencia' || pedido.situacao === 'aguardando_assembleia'
+  if (!pedido.pastor_presidente || !aberto) return null
+
+  const tirar = () =>
+    umaVez(async () => {
+      const r = await tirarMarcaDePresidente(pedido.id)
+      concluir(r, 'Marca de pastor presidente tirada do pedido.')
+      if (r.erro === null) setConfirmando(false)
+    })
+
+  if (!confirmando) {
+    return (
+      <span className="acoes-item">
+        <button type="button" className="botao-link" onClick={() => setConfirmando(true)}>
+          Tirar a marca de pastor presidente
+        </button>
+      </span>
+    )
+  }
+  return (
+    <span className="form-linha form-compacto" role="group" aria-label="Tirar a marca de pastor presidente">
+      <span className="detalhe">
+        O pedido segue sem a marca. Se a presidência da igreja mudou, acerte na ficha do ministro depois da aprovação.
+      </span>
+      <button type="button" className="botao botao-secundario" disabled={enviando} onClick={() => void tirar()}>
+        Tirar a marca
+      </button>
+      <button type="button" className="botao-texto" onClick={() => setConfirmando(false)}>
+        Cancelar
+      </button>
+    </span>
   )
 }
 
