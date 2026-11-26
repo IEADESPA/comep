@@ -988,3 +988,38 @@ A revisão de 23/11/2026, antes da homologação, aprovou a parte 14 com ressalv
   - contra o build novo, já com a `main` junta: 24 passaram e 2 foram pulados de propósito (a AGE, que espera a assembleia começar, roda só no computador; o menu recolhido é só do computador).
 - A tabela "Quem chegou", no celular, foi conferida também só com o CSS, sem o banco. Com o `estilos.css` de antes, ela passava 193px da largura do cartão; com o de agora, 0.
 - As telas foram conferidas com fotos de uma reunião mensal fictícia (presença, portaria, condução, telão e fechamento), no computador e no celular, no claro e no escuro, ao lado do desenho aprovado.
+
+## Ministros para o lançamento de 03/12 (ainda na versão 5.5.0-teste.19)
+
+A revisão do módulo Ministros (26/11/2026) achou 5 pontos importantes (S6-01 a S6-05), sem nenhum bloqueio. Quatro precisavam estar prontos antes do lançamento; o S6-02 pedia uma decisão da diretoria, que veio em 25/11 com o S6-04. Tudo ficou no ramo `fase-5.5/ministros-lancamento`, cada ponto no seu commit, com o teste que falha antes e passa depois. Cinco migrações novas: de `20261126130000` a `20261126130400`.
+
+**O que mudou:**
+
+1. **S6-01 — o que a secretaria já conferiu no pedido.** Com o pedido devolvido, o que o candidato muda (a igreja e o título, a foto, o comprovante) volta para a análise na hora, e não só no reenvio. O nome e o telefone mudados pela própria pessoa, com o pedido aberto, voltam "Dados pessoais" para a análise. Com o pedido já na assembleia, só a secretaria muda o nome e o telefone; a pessoa vê "fale com a secretaria".
+2. **S6-03 — a marca "sou o pastor presidente" no pedido.** Ela é conferida quando é feita (o pedido novo, ou a marca e a igreja trocadas) e de novo em "Mandar para a AGO". A igreja sem registro e a igreja que já tem presidente barram, com a mensagem para tirar a marca. **Diferença do desenho:** na análise, o item "Igreja e título" ganhou o botão "Tirar a marca de pastor presidente", com confirmação, para a secretaria e a presidência (com o pedido em análise, devolvido ou esperando a AGO). A auditoria do pedido registra quem tirou.
+3. **S6-05 — a troca de igreja com data futura.** A troca vale na data registrada, e o vínculo novo nasce na hora: com a data futura, o ministro já aparecia na igreja nova antes do dia. Agora o banco recusa a data futura (pela ficha e pela aprovação do pedido do ministro). **Diferença de texto:** em Correções pedidas, a data da aprovação vai só até hoje, e o pedido para uma data futura mostra "Pedida para valer a partir de dd/mm/aaaa. A troca vale na data da aprovação: aprove nesse dia.", sem o "Aprovar troca" (o "Recusar" continua). O ministro continua podendo pedir para uma data futura.
+4. **S6-04 — o que a tesouraria e o Conselho Fiscal veem do cadastro** (LGPD; decisão do presidente de 25/11). Eles veem só o nome e o número de registro, e só de quem aparece no financeiro: sem e-mail, sem telefone e sem as observações da secretaria.
+   - Os dois saíram da leitura do cadastro (pessoas, associados, títulos e vínculos com a igreja). A secretaria, a presidência e a própria pessoa continuam como estavam.
+   - Os nomes do Financeiro, do Conselho Fiscal e da Prestação de contas vêm da visão própria `vw_pessoas_financeiro` (o id, o nome e o número). As telas não mudaram.
+   - **Quem "aparece no financeiro":** quem tem cobrança, pagamento informado ou plano de contribuição, e quem fez alguma coisa no financeiro (lançou, autorizou ou conferiu um lançamento ou um pagamento; fechou, analisou ou deu o parecer de um balanço; mandou ou registrou um orçamento; decidiu ou assinou um mês do Conselho Fiscal; perguntou ou respondeu um esclarecimento). Sem esses, as telas perderiam "lançado por", "conferido por" e as assinaturas.
+   - A lista "em dia / em atraso" (`vw_situacao_contribuicao`) mantém, para eles, a igreja e a categoria, que a tela Contribuições usa.
+   - **Para a diretoria saber:** o jubilado e o isento sem cobrança não aparecem mais para a tesouraria e para o Conselho Fiscal (a conta "isentos fora" deles muda), e o associado novo só aparece depois que as cobranças dele forem geradas ou que ele escolher o plano. O nome do responsável por um evento e de quem pediu um patrimônio também deixa de aparecer para eles, como já não aparecia para o ministro (as duas funções estão "Em breve" para eles).
+5. **O aviso de cadastro repetido** (decisão de 25/11). Antes de gravar um ministro novo, a tela procura quem já está no cadastro com o mesmo nome (sem diferença de acento, de maiúscula ou de espaço), o mesmo e-mail ou o mesmo telefone (os 8 últimos dígitos). Achou? Mostra "Já existe no cadastro", com o nome, o número, a situação, o que bate e o link para a ficha, e pede "Cadastrar mesmo assim" ou "Voltar e conferir". A busca é só da secretaria e da presidência. **O CPF não entra:** o cadastro do ministro não tem esse campo, e o CPF repetido na ficha o banco já recusa ("Este CPF já está no cadastro de outra pessoa").
+6. **S6-02, o mínimo antes do lançamento: a confirmação.** "Registrar o desligamento" (e o falecimento) não grava mais na hora: pergunta "Registrar o desligamento de <nome> (<inciso>), em <data>?", avisa que a pessoa perde o perfil de ministro e os cargos e que isso não se desfaz pelo sistema, e só grava em "Confirmar o desligamento" (ou "Confirmar o falecimento"). Mudar qualquer campo esconde a pergunta.
+
+**O que ficou para depois de 03/12 e por quê:**
+
+- **A readmissão do desligado (o resto do S6-02).** A regra foi decidida pela diretoria em 25/11 e está no `PROJETO.md` (seção 4.2): quem volta pela assembleia fica com o **mesmo número de registro**, e os dados que o processo da LGPD já tiver apagado não voltam. Falta construir o pedido de quem está desligado, a aprovação que reativa o registro e o conserto do engano. A produção começa sem desligados, e a confirmação acima evita o engano até lá.
+- **Os achados menores do módulo (S6-06 a S6-10)** seguem a fila da revisão.
+
+**Verificação (26/11/2026):**
+
+- `npm test`: 736 de 736, depois de juntar a `main` (a Parte 14, ajustes). tsc e oxlint sem aviso. O build passa, só com o aviso do tamanho do pacote, que já existia.
+- Cada teste novo de banco e de unidade foi visto falhando antes da correção e passando depois:
+  - `pedido_conferido.test` (S6-01): 4 de 7 falhavam;
+  - `pedido_pastor_presidente.test` (S6-03): 6 de 8;
+  - `troca_igreja_futura.test` (S6-05): 2 de 3;
+  - `financeiro_so_o_nome.test` (S6-04): 10 de 13; os 3 que passam são as guardas do que não podia mudar (a secretaria e a presidência lendo o cadastro, e o caixa com o nome de quem lançou e de quem autorizou);
+  - `cadastro_parecidos.test` (o aviso de repetido): 6 de 6;
+  - na unidade, o `parecidos.test` e o `nomes.test`.
+- Quatro testes antigos esperavam a regra antiga do S6-04 (a tesouraria lendo a lista de associados) e foram acertados à decisão: `cadastros`, `conselho_fiscal`, `financeiro` e `revisao_fase3`.

@@ -95,6 +95,10 @@ Organizar a gestão do Conselho em um único sistema gratuito, instalável no no
 
   A decisão é da Assembleia Ordinária, por 3/5 (decisão 5).
 
+  O sistema pede a confirmação antes de registrar o desligamento ou o falecimento: o registro não se desfaz pela tela.
+- **Readmissão** (decisão da diretoria de 25/11/2026; construída depois do lançamento de 03/12): o desligado que volta pela assembleia fica com o **mesmo número de registro**. Os dados que o processo da LGPD já tiver apagado não voltam.
+- **Quem vê o cadastro** (decisão de 25/11/2026, LGPD): a secretaria e a presidência veem a ficha inteira. A tesouraria e o Conselho Fiscal veem **só o nome e o número de registro**, e só de quem aparece no financeiro (quem tem cobrança, pagamento informado ou plano, e quem lançou, conferiu ou assinou alguma coisa do financeiro); nada de e-mail, telefone ou observações da secretaria.
+- Ao cadastrar um ministro, o sistema avisa se já existe alguém com o mesmo nome, e-mail ou telefone, e pede a confirmação antes de gravar (decisão de 25/11/2026). O CPF repetido o banco já recusa.
 - Histórico de igrejas e de títulos; pedido de troca de igreja.
 
 ### 4.3 Igrejas
