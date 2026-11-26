@@ -94,6 +94,13 @@ export async function criarBanco(opcoes: { antesDe?: string } = {}): Promise<PGl
   // mandou os documentos. Os testes antigos criam igrejas sem documentos: aqui a transição fica aberta, para eles não
   // quebrarem com a passagem do tempo. Os testes da regularização (regularizacao.test.ts) mudam a data quando precisam.
   await db.exec("update public.config_igrejas set transicao_ate = '2999-12-31'")
+  // A carga inicial (26/11/2026) fecha o "Cadastrar ministro" depois de 10/12/2026, e os testes antigos cadastram
+  // ministros direto: aqui ela fica aberta. O carga_inicial.test.ts muda a data quando precisa.
+  await db.exec(`do $$ begin
+    if to_regclass('public.config_carga_inicial') is not null then
+      update public.config_carga_inicial set termina_em = '2999-12-31';
+    end if;
+  end $$`)
   return db
 }
 
