@@ -5830,6 +5830,41 @@ li.feito .numero-passo {
   align-self: flex-start;
 }
 
+/* A carga inicial (26/11/2026): "Aprovar como associado" na análise do pedido, até a data das Configurações */
+.carga-inicial {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 12px 0;
+  padding: 12px;
+  border: 1px solid var(--cor-ok-borda);
+  border-radius: var(--raio);
+  background: var(--cor-ok-fundo);
+}
+
+.carga-inicial h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.carga-inicial .botao {
+  align-self: flex-start;
+}
+
+.carga-inicial .confirmar-caixa {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 0;
+  background: var(--cor-superficie);
+}
+
+.carga-inicial .confirmar-caixa p {
+  flex-basis: 100%;
+  margin: 0;
+}
+
 /* As correções pedidas: "como está → como deve ficar", com Aceitar e Recusar */
 .correcao-pendente {
   flex-wrap: wrap;

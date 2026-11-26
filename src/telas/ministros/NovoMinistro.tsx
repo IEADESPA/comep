@@ -12,23 +12,28 @@ import {
   type Parecido,
 } from '../../dados/associados'
 import { listarIgrejas, listarTitulos, type Igreja, type Titulo } from '../../dados/cadastros'
+import { buscarFimDaCargaInicial } from '../../dados/cargaInicial'
 import { ok } from '../../dados/cliente'
 import { useCarregar } from '../../estado/useCarregar'
-import { hojeIso } from '../../utilitarios/formatos'
+import { cargaInicialAberta } from '../../utilitarios/cargaInicial'
+import { formatarData, hojeIso } from '../../utilitarios/formatos'
 import { oQueBate, situacaoDoParecido, temFicha } from '../../utilitarios/parecidos'
 
 // Ministros e inscrições › Cadastrar ministro (aprovado em 18/11/2026: opção 2, o passo a passo).
 // Três passos, um de cada vez, com os passos marcados no alto e "Continuar": 1 Dados pessoais,
 // 2 Igreja e ministério, 3 No COMEP. Para quem JÁ é associado (Art. 7º, a); os novos fazem o pedido pelo site.
+// A carga inicial (decisão do presidente de 26/11/2026): depois da data das Configurações, o cadastro direto fecha
+// (no banco e aqui) e vale o pedido com a AGO.
 
 const PASSOS = ['Dados pessoais', 'Igreja e ministério', 'No COMEP'] as const
 
 export function NovoMinistro() {
   const [carga, recarregar] = useCarregar(async () => {
-    const [titulos, igrejas] = await Promise.all([listarTitulos(), listarIgrejas()])
+    const [titulos, igrejas, fim] = await Promise.all([listarTitulos(), listarIgrejas(), buscarFimDaCargaInicial()])
     if (titulos.erro !== null) return titulos
     if (igrejas.erro !== null) return igrejas
-    return ok({ titulos: titulos.dados, igrejas: igrejas.dados })
+    if (fim.erro !== null) return fim
+    return ok({ titulos: titulos.dados, igrejas: igrejas.dados, fimDaCarga: fim.dados })
   })
 
   return (
@@ -44,8 +49,20 @@ export function NovoMinistro() {
         }
       />
       <MostrarCarga carga={carga} recarregar={recarregar}>
-        {({ titulos, igrejas }) =>
-          igrejas.length === 0 ? (
+        {({ titulos, igrejas, fimDaCarga }) =>
+          !cargaInicialAberta(fimDaCarga, hojeIso()) ? (
+            <Aviso titulo="A carga inicial terminou">
+              <p>
+                {fimDaCarga
+                  ? `O cadastro direto de associado anterior ao sistema foi até ${formatarData(fimDaCarga)}.`
+                  : 'O cadastro direto de associado anterior ao sistema está fechado.'}{' '}
+                Agora, o ministro novo faz o pedido de associação pelo site, e a Assembleia Ordinária aprova (Art. 7º).
+              </p>
+              <p>
+                <Link to="/inscricoes">Ver os pedidos de associação</Link>
+              </p>
+            </Aviso>
+          ) : igrejas.length === 0 ? (
             <Aviso titulo="Cadastre a igreja primeiro">
               <p>Todo associado precisa estar ligado a uma igreja (Art. 7º, §1º).</p>
               <p>

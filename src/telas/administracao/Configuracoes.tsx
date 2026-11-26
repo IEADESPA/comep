@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { Mensagem, MostrarCarga } from '../../componentes/Basicos'
+import { buscarFimDaCargaInicial, salvarFimDaCargaInicial } from '../../dados/cargaInicial'
 import { alterarItem, arquivarItem, criarItem, listarItens, type ItemLista, type TabelaLista } from '../../dados/configuracoes'
 import type { Perfil } from '../../dados/perfis'
 import { buscarDadosComep, CAMPOS_DADOS_COMEP, salvarDadosComep, type DadosComep } from '../../dados/site'
@@ -8,7 +9,8 @@ import { useSessao } from '../../estado/contexto'
 import { useCarregar } from '../../estado/useCarregar'
 import { useUmaVez } from '../../estado/useUmaVez'
 import { buscarConfigAssembleias, salvarConfigAssembleias, type ConfigAssembleias } from '../../dados/encontros'
-import { cnpjValido, formatarCnpj, limparCnpj } from '../../utilitarios/formatos'
+import { cargaInicialAberta } from '../../utilitarios/cargaInicial'
+import { cnpjValido, formatarCnpj, formatarData, hojeIso, limparCnpj } from '../../utilitarios/formatos'
 import { ContasECategorias, TaxaInscricao, Valores, Vencimentos } from '../financeiro/ConfigFinanceiro'
 
 type Retorno = { sucesso?: string; erro?: string }
@@ -43,6 +45,7 @@ export function Configuracoes() {
         <a href="#inscricao">Taxa de inscrição</a>
         <a href="#credencial">Credencial</a>
         <a href="#assembleias">Assembleias e reuniões</a>
+        <a href="#carga-inicial">Carga inicial dos associados</a>
         <a href="#vencimentos">Vencimentos</a>
         {editaValores && <a href="#caixa">Contas e categorias do caixa</a>}
       </nav>
@@ -84,6 +87,8 @@ export function Configuracoes() {
       </section>
       {/* as regras (números do estatuto) são da presidência; a secretaria só vê */}
       <RegrasAssembleias podeEditar={perfis.includes('presidencia')} />
+      {/* a data de fim da carga inicial é da presidência (decisão de 26/11/2026); quem é do COMEP só vê */}
+      <CargaInicial podeEditar={perfis.includes('presidencia')} />
       {editaValores && <ContasECategorias />}
     </>
   )
@@ -353,6 +358,89 @@ function FormDadosDoSite({ inicial, podeEditar }: { inicial: DadosComep; podeEdi
 // ---------------------------------------------------------------------
 // Assembleias e reuniões: os números do estatuto (se o estatuto mudar, muda aqui)
 // ---------------------------------------------------------------------
+
+/**
+ * A carga inicial (decisão do presidente de 26/11/2026): o COMEP recomeça do zero, sem lista antiga (a numeração
+ * começa do 1). Até a data, quem se cadastra entra como associado anterior ao sistema, sem a AGO. Só a presidência
+ * muda a data; o banco confere de novo (supabase/migrations/20261126130500_carga_inicial.sql).
+ */
+function CargaInicial({ podeEditar }: { podeEditar: boolean }) {
+  const [carga, recarregar] = useCarregar(buscarFimDaCargaInicial)
+  const [retorno, setRetorno] = useState<Retorno>({})
+  const [enviando, umaVez] = useUmaVez()
+  return (
+    <section className="painel" id="carga-inicial" aria-labelledby="titulo-carga-inicial">
+      <h2 id="titulo-carga-inicial">Carga inicial dos associados</h2>
+      <p className="detalhe">
+        O COMEP recomeçou do zero, sem lista antiga: o nº de registro começa do 1, na ordem das aprovações. Até esta data
+        (inclusive), quem se cadastra entra como associado anterior ao sistema (Art. 7º, a), sem a Assembleia Ordinária:
+        pelo "Cadastrar ministro" ou pelo "Aprovar como associado" no pedido. Depois dela, vale o pedido de associação com
+        a AGO.
+      </p>
+      <MostrarCarga carga={carga} recarregar={recarregar}>
+        {(fim) => (
+          <FormCargaInicial
+            key={fim ?? ''}
+            fim={fim ?? ''}
+            podeEditar={podeEditar}
+            enviando={enviando}
+            aoSalvar={(novo) =>
+              void umaVez(async () => {
+                const r = await salvarFimDaCargaInicial(novo)
+                setRetorno(r.erro !== null ? { erro: r.erro } : { sucesso: `A carga inicial vai até ${formatarData(novo)}.` })
+                if (r.erro === null) recarregar()
+              })
+            }
+          />
+        )}
+      </MostrarCarga>
+      <Mensagem sucesso={retorno.sucesso} erro={retorno.erro} />
+    </section>
+  )
+}
+
+function FormCargaInicial({
+  fim,
+  podeEditar,
+  enviando,
+  aoSalvar,
+}: {
+  fim: string
+  podeEditar: boolean
+  enviando: boolean
+  aoSalvar: (fim: string) => void
+}) {
+  const [data, setData] = useState(fim)
+  return (
+    <form
+      aria-label="Carga inicial dos associados"
+      onSubmit={(e) => {
+        e.preventDefault()
+        aoSalvar(data)
+      }}
+    >
+      <label className="campo-curto">
+        A carga inicial vai até *
+        <input type="date" required value={data} disabled={!podeEditar} onChange={(e) => setData(e.target.value)} />
+      </label>
+      <p className="detalhe">
+        {cargaInicialAberta(fim, hojeIso())
+          ? `Aberta hoje: vai até ${formatarData(fim)}.`
+          : fim
+            ? `Terminou em ${formatarData(fim)}.`
+            : 'Fechada.'}
+        {!podeEditar && ' Só a presidência muda a data.'}
+      </p>
+      {podeEditar && (
+        <div className="acoes">
+          <button type="submit" className="botao" disabled={enviando || !data || data === fim}>
+            Salvar a data
+          </button>
+        </div>
+      )}
+    </form>
+  )
+}
 
 const MESES_CURTOS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
 

@@ -202,6 +202,13 @@ export type MinistroDeTeste = {
 /** Cadastrar ministro, passo a passo (1 Dados pessoais, 2 Igreja e ministério, 3 No COMEP). Termina na ficha. */
 export async function cadastrarMinistro(page: Page, dados: MinistroDeTeste): Promise<void> {
   await page.goto('ministros/novo')
+  // A carga inicial (26/11/2026) fecha o "Cadastrar ministro" depois da data das Configurações: no banco de teste, a
+  // presidência estende a data (Configurações › Carga inicial dos associados), senão os testes que cadastram param aqui
+  const fechada = page.getByRole('heading', { name: 'A carga inicial terminou' })
+  await expect(page.getByLabel(/^Nome completo/).or(fechada)).toBeVisible()
+  if (await fechada.isVisible()) {
+    throw new Error('A carga inicial do banco de teste terminou: estenda a data em Configurações › Carga inicial dos associados.')
+  }
   await page.getByLabel(/^Nome completo/).fill(dados.nome)
   if (dados.telefone) await page.getByLabel(/^Telefone/).fill(dados.telefone)
   await page.getByRole('button', { name: /^Continuar/ }).click()

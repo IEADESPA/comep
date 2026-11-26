@@ -226,6 +226,15 @@ export const recusarPedido = (id: string, motivo: string, assembleiaData?: strin
     ...(assembleiaData ? { assembleia_data: assembleiaData } : {}),
   })
 
+/**
+ * A carga inicial (26/11/2026): num passo só, os itens ainda não conferidos ficam aprovados, o diretor aceita a ficha
+ * (Art. 7º) e o candidato vira associado anterior ao sistema, sem a AGO. Devolve o número de registro.
+ */
+export async function aprovarNaCargaInicial(id: string, igrejaId: string): Promise<Resultado<number>> {
+  const { data, error } = await cliente().rpc('aprovar_na_carga_inicial', { p_pedido_id: id, p_igreja_id: igrejaId || null })
+  return error ? falha(error) : ok(data as number)
+}
+
 export async function aprovarPedido(id: string, assembleiaData: string, ata: string): Promise<Resultado<null>> {
   const { error } = await cliente().rpc('aprovar_pedido', {
     p_pedido_id: id,

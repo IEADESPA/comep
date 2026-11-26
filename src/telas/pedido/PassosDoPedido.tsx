@@ -1,5 +1,6 @@
 import { Icone } from '../../componentes/Icone'
 import { ITENS_DO_PEDIDO, type Pedido } from '../../dados/pedidos'
+import { aprovadoNaCargaInicial } from '../../utilitarios/cargaInicial'
 import { formatarData } from '../../utilitarios/formatos'
 
 // Os três passos do pedido de associação (enviado, análise da secretaria, aprovação na assembleia),
@@ -30,6 +31,14 @@ function passosDoPedido(pedido: Pedido | null): Passo[] {
         estado: 'agora',
       },
       { titulo: assembleia, detalhe: 'na próxima Assembleia Ordinária', estado: 'depois' },
+    ]
+  }
+  // A carga inicial (26/11/2026): o associado anterior ao sistema entra sem a assembleia (Art. 7º, a)
+  if (aprovadoNaCargaInicial(pedido)) {
+    return [
+      enviado,
+      { titulo: analise, detalhe: 'concluída', estado: 'feito' },
+      { titulo: 'Aprovação da diretoria', detalhe: 'associado anterior ao sistema', estado: 'feito' },
     ]
   }
   return [

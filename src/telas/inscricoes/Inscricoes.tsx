@@ -5,8 +5,10 @@ import { Icone } from '../../componentes/Icone'
 import { CabecalhoFuncao } from '../../componentes/MenuDoModulo'
 import { Selo, type TipoSelo } from '../../componentes/Telas'
 import { listarIgrejas, type Igreja } from '../../dados/cadastros'
+import { buscarFimDaCargaInicial } from '../../dados/cargaInicial'
 import { ok } from '../../dados/cliente'
 import {
+  aprovarNaCargaInicial,
   aprovarPedido,
   buscarPedido,
   conferirItemPedido,
@@ -23,7 +25,8 @@ import {
 } from '../../dados/pedidos'
 import { useCarregar } from '../../estado/useCarregar'
 import { useUmaVez } from '../../estado/useUmaVez'
-import { formatarData, formatarDataHora, hojeIso, iniciaisDe } from '../../utilitarios/formatos'
+import { aprovadoNaCargaInicial, cargaInicialAberta } from '../../utilitarios/cargaInicial'
+import { formatarData, formatarDataDeInstante, formatarDataHora, hojeIso, iniciaisDe, numeroDoRegistro } from '../../utilitarios/formatos'
 import { PassosDoPedido } from '../pedido/PassosDoPedido'
 
 // Módulo "Ministros e inscrições" › Pedidos de associação (aprovado em 18/11/2026): os filtros em pílulas,
@@ -47,6 +50,11 @@ const SELO_DO_PEDIDO: Record<SituacaoPedido, { tipo: TipoSelo; texto: string }> 
   aprovado: { tipo: 'aprovado', texto: 'Aprovado na AGO' },
   recusado: { tipo: 'recusado', texto: 'Recusado' },
   desistiu: { tipo: 'recusado', texto: 'Desistiu' },
+}
+
+/** O selo do pedido: o aprovado sem a data da assembleia entrou pela carga inicial (26/11/2026). */
+function seloDoPedido(p: Pedido): { tipo: TipoSelo; texto: string } {
+  return aprovadoNaCargaInicial(p) ? { tipo: 'aprovado', texto: 'Aprovado na carga inicial' } : SELO_DO_PEDIDO[p.situacao]
 }
 
 /** O que a secretaria já aprovou: os dados pessoais, a igreja e o título, a foto 3×4 e o comprovante. */
@@ -102,7 +110,7 @@ export function ListaInscricoes() {
               ) : (
                 <ul className="lista-pedidos" aria-label="Pedidos">
                   {doGrupo.map((p) => {
-                    const selo = SELO_DO_PEDIDO[p.situacao]
+                    const selo = seloDoPedido(p)
                     const encerrado = p.situacao === 'aprovado' || p.situacao === 'recusado' || p.situacao === 'desistiu'
                     return (
                       <li key={p.id}>
@@ -153,10 +161,11 @@ type Concluir = (r: { erro: string | null }, sucesso: string) => void
 function Detalhe({ id }: { id: string }) {
   const [retorno, setRetorno] = useState<Retorno>({})
   const [carga, recarregar] = useCarregar(async () => {
-    const [pedido, igrejas] = await Promise.all([buscarPedido(id), listarIgrejas()])
+    const [pedido, igrejas, fim] = await Promise.all([buscarPedido(id), listarIgrejas(), buscarFimDaCargaInicial()])
     if (pedido.erro !== null) return pedido
     if (igrejas.erro !== null) return igrejas
-    return ok({ pedido: pedido.dados, igrejas: igrejas.dados })
+    // Sem a data da carga inicial (erro na leitura), a tela a trata como fechada; o banco confere de novo
+    return ok({ pedido: pedido.dados, igrejas: igrejas.dados, fimDaCarga: fim.erro === null ? fim.dados : null })
   })
 
   const concluir: Concluir = (r, sucesso) => {
@@ -170,13 +179,13 @@ function Detalhe({ id }: { id: string }) {
         <Link to="/inscricoes">← Pedidos de associação</Link>
       </p>
       <MostrarCarga carga={carga} recarregar={recarregar}>
-        {({ pedido, igrejas }) =>
+        {({ pedido, igrejas, fimDaCarga }) =>
           !pedido ? (
             <Aviso titulo="Pedido não encontrado">
               <p>Volte para a lista dos pedidos de associação.</p>
             </Aviso>
           ) : (
-            <Analise pedido={pedido} igrejas={igrejas} retorno={retorno} concluir={concluir} />
+            <Analise pedido={pedido} igrejas={igrejas} fimDaCarga={fimDaCarga} retorno={retorno} concluir={concluir} />
           )
         }
       </MostrarCarga>
@@ -184,11 +193,13 @@ function Detalhe({ id }: { id: string }) {
   )
 }
 
-function Analise({ pedido, igrejas, retorno, concluir }: { pedido: Pedido; igrejas: Igreja[]; retorno: Retorno; concluir: Concluir }) {
+type PropsAnalise = { pedido: Pedido; igrejas: Igreja[]; fimDaCarga: string | null; retorno: Retorno; concluir: Concluir }
+
+function Analise({ pedido, igrejas, fimDaCarga, retorno, concluir }: PropsAnalise) {
   const nome = pedido.pessoa?.nome ?? 'Candidato'
   const conferencia = conferenciaDe(pedido)
   const emAnalise = pedido.situacao === 'enviado' || pedido.situacao === 'pendencia'
-  const selo = SELO_DO_PEDIDO[pedido.situacao]
+  const selo = seloDoPedido(pedido)
   return (
     <>
       <section className="cabecalho-analise" aria-label="O candidato">
@@ -227,7 +238,7 @@ function Analise({ pedido, igrejas, retorno, concluir }: { pedido: Pedido; igrej
             <h2 id="titulo-passos">Os passos</h2>
             <PassosDoPedido pedido={pedido} />
           </section>
-          <Acoes pedido={pedido} igrejas={igrejas} conferencia={conferencia} concluir={concluir} />
+          <Acoes pedido={pedido} igrejas={igrejas} conferencia={conferencia} fimDaCarga={fimDaCarga} concluir={concluir} />
         </div>
       </div>
     </>
@@ -464,7 +475,85 @@ function foraDaQuinzenaDaAgo(data: string): boolean {
   return !((mes === 4 || mes === 10) && dia >= 16)
 }
 
-function Acoes({ pedido, igrejas, conferencia, concluir }: { pedido: Pedido; igrejas: Igreja[]; conferencia: Conferencia; concluir: Concluir }) {
+/**
+ * A carga inicial (decisão do presidente de 26/11/2026): até a data das Configurações, a secretaria aprova o pedido
+ * num passo só, como associado anterior ao sistema (Art. 7º, a), sem a AGO e sem a taxa de inscrição. Os itens ainda
+ * em análise ficam aprovados por quem aprova; o item recusado trava (é para devolver). O banco confere tudo de novo
+ * (aprovar_na_carga_inicial) e dá o nº de registro na ordem das aprovações.
+ */
+function AprovarNaCargaInicial({
+  pedido,
+  igrejaId,
+  conferencia,
+  fimDaCarga,
+  concluir,
+}: {
+  pedido: Pedido
+  igrejaId: string
+  conferencia: Conferencia
+  fimDaCarga: string
+  concluir: Concluir
+}) {
+  const [confirmando, setConfirmando] = useState(false)
+  const [enviando, umaVez] = useUmaVez()
+  const nome = pedido.pessoa?.nome ?? 'O candidato'
+  const faltam = conferencia.total - conferencia.aprovados - conferencia.recusados.length
+  const jaAceita = pedido.situacao === 'aguardando_assembleia'
+  const impedimento =
+    conferencia.recusados.length > 0
+      ? 'Há item recusado: aprove o item, se ele estiver certo, ou devolva o pedido ao candidato.'
+      : !igrejaId
+        ? 'Escolha a igreja cadastrada do candidato.'
+        : null
+
+  const aprovar = () =>
+    umaVez(async () => {
+      const r = await aprovarNaCargaInicial(pedido.id, igrejaId)
+      concluir(r, r.erro === null ? `Aprovado! ${nome} entrou como associado anterior ao sistema, nº ${numeroDoRegistro(r.dados)}.` : '')
+      if (r.erro === null) setConfirmando(false)
+    })
+
+  return (
+    <div className="carga-inicial" role="group" aria-labelledby="titulo-carga-inicial">
+      <h3 id="titulo-carga-inicial">Carga inicial, até {formatarData(fimDaCarga)}</h3>
+      <p className="detalhe">
+        Até essa data, quem se cadastra entra como associado anterior ao sistema (Art. 7º, a): sem a AGO e sem a taxa de
+        inscrição. O nº de registro sai na hora.
+      </p>
+      {!confirmando ? (
+        <>
+          <button
+            type="button"
+            className="botao botao-cheio"
+            disabled={enviando || impedimento !== null}
+            onClick={() => setConfirmando(true)}
+          >
+            Aprovar como associado
+          </button>
+          {impedimento && <p className="detalhe">{impedimento}</p>}
+        </>
+      ) : (
+        <div className="confirmar-caixa" role="group" aria-label="Confirmar a aprovação como associado">
+          <p>
+            Aprovar {nome} como associado anterior ao sistema, com o próximo nº de registro?
+            {faltam > 0 && ` ${faltam === 1 ? 'O item ainda em análise fica aprovado' : `Os ${faltam} itens ainda em análise ficam aprovados`} por você.`}
+            {!jaAceita && ' Você assina eletronicamente a ficha como diretor (Art. 7º).'}
+          </p>
+          <button type="button" className="botao" disabled={enviando} onClick={() => void aprovar()}>
+            Confirmar a aprovação
+          </button>
+          <button type="button" className="botao-texto" disabled={enviando} onClick={() => setConfirmando(false)}>
+            Cancelar
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+type PropsAcoes = { pedido: Pedido; igrejas: Igreja[]; conferencia: Conferencia; fimDaCarga: string | null; concluir: Concluir }
+
+function Acoes({ pedido, igrejas, conferencia, fimDaCarga, concluir }: PropsAcoes) {
   const [igrejaId, setIgrejaId] = useState(pedido.igreja_id ?? '')
   const [motivo, setMotivo] = useState('')
   const [data, setData] = useState(hojeIso())
@@ -477,14 +566,24 @@ function Acoes({ pedido, igrejas, conferencia, concluir }: { pedido: Pedido; igr
     setEnviando(false)
   }
 
+  // A carga inicial aberta hoje (o banco confere a mesma conta, no fuso de Parauapebas)
+  const cargaAberta = fimDaCarga !== null && cargaInicialAberta(fimDaCarga, hojeIso())
+
   if (pedido.situacao === 'aprovado') {
     return (
       <section className="bloco">
         <h2>Resultado</h2>
-        <p>
-          Aprovado na Assembleia Ordinária de {formatarData(pedido.assembleia_data)}
-          {pedido.assembleia_ata && ` (${pedido.assembleia_ata})`}.
-        </p>
+        {aprovadoNaCargaInicial(pedido) ? (
+          <p>
+            Aprovado como associado anterior ao sistema, na carga inicial (Art. 7º, a)
+            {pedido.decisao_em && `, em ${formatarDataDeInstante(pedido.decisao_em)}`}.
+          </p>
+        ) : (
+          <p>
+            Aprovado na Assembleia Ordinária de {formatarData(pedido.assembleia_data)}
+            {pedido.assembleia_ata && ` (${pedido.assembleia_ata})`}.
+          </p>
+        )}
         <Link to={`/ministros/${pedido.pessoa_id}`} className="botao">
           Abrir a ficha do associado
         </Link>
@@ -527,6 +626,15 @@ function Acoes({ pedido, igrejas, conferencia, concluir }: { pedido: Pedido; igr
     return (
       <section className="bloco" aria-labelledby="titulo-decisao">
         <h2 id="titulo-decisao">Decisão da Assembleia Ordinária</h2>
+        {cargaAberta && (
+          <AprovarNaCargaInicial
+            pedido={pedido}
+            igrejaId={pedido.igreja_id ?? ''}
+            conferencia={conferencia}
+            fimDaCarga={fimDaCarga}
+            concluir={concluir}
+          />
+        )}
         <form
           onSubmit={(e) => {
             e.preventDefault()
@@ -585,7 +693,10 @@ function Acoes({ pedido, igrejas, conferencia, concluir }: { pedido: Pedido; igr
             </span>
           )}
         </label>
-        <button type="submit" className="botao botao-cheio" disabled={enviando || !tudoAprovado}>
+        {cargaAberta && (
+          <AprovarNaCargaInicial pedido={pedido} igrejaId={igrejaId} conferencia={conferencia} fimDaCarga={fimDaCarga} concluir={concluir} />
+        )}
+        <button type="submit" className={cargaAberta ? 'botao botao-secundario' : 'botao botao-cheio'} disabled={enviando || !tudoAprovado}>
           Mandar para a AGO
         </button>
         <p className="detalhe">

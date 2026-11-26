@@ -7,6 +7,7 @@ import { criarLogin } from '../../dados/codigos'
 import { desistirDoPedido, ITENS_DO_PEDIDO, meuPedido, meusDados, type ItemPedido, type Pedido } from '../../dados/pedidos'
 import { useSessao } from '../../estado/contexto'
 import { useCarregar } from '../../estado/useCarregar'
+import { aprovadoNaCargaInicial } from '../../utilitarios/cargaInicial'
 import { formatarData, formatarDataHora } from '../../utilitarios/formatos'
 import { FormularioPedido } from './FormularioPedido'
 import { CampoAcesso, TelaAcesso } from '../acesso/TelaAcesso'
@@ -86,6 +87,7 @@ function ConteudoMeuPedido({ pessoaId, jaEhMinistro }: { pessoaId: string; jaEhM
             return (
               <Aviso titulo="Você já é associado do COMEP">
                 {pedido?.assembleia_data && <p>Aprovado na Assembleia Ordinária de {formatarData(pedido.assembleia_data)}.</p>}
+                {pedido && aprovadoNaCargaInicial(pedido) && <p>Aprovado como associado anterior ao sistema, na carga inicial.</p>}
                 <p>
                   <Link to="/painel">Ir para o início do Portal do membro</Link>
                 </p>
@@ -114,9 +116,11 @@ function ConteudoMeuPedido({ pessoaId, jaEhMinistro }: { pessoaId: string; jaEhM
                 </span>
                 <span className="destaque-pedido-texto">
                   <h2 id="titulo-situacao">
-                    {pedido.situacao === 'aprovado'
-                      ? `Aprovado na Assembleia Ordinária de ${formatarData(pedido.assembleia_data)}`
-                      : destaque.titulo}
+                    {pedido.situacao !== 'aprovado'
+                      ? destaque.titulo
+                      : aprovadoNaCargaInicial(pedido)
+                        ? 'Aprovado como associado anterior ao sistema'
+                        : `Aprovado na Assembleia Ordinária de ${formatarData(pedido.assembleia_data)}`}
                   </h2>
                   <span>
                     {pedido.situacao === 'enviado' &&
