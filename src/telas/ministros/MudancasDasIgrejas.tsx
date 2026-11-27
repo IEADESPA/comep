@@ -156,7 +156,13 @@ function LinhaDaMudanca({ m, aoConcluir }: { m: MudancaDaIgreja; aoConcluir: (r:
         {m.desfeita_em ? (
           <span className="mudancas-desfeita">Desfeita: {m.motivo_desfazer}</span>
         ) : m.pode_desfazer && !desfazendo ? (
-          <button type="button" className="botao-link mudancas-desfazer" onClick={() => setDesfazendo(true)}>
+          // o nome completo para o leitor de tela: a tabela tem um "Desfazer" em cada linha
+          <button
+            type="button"
+            className="botao-link mudancas-desfazer"
+            aria-label={`Desfazer a mudança de ${m.ministro}`}
+            onClick={() => setDesfazendo(true)}
+          >
             Desfazer
           </button>
         ) : !m.pode_desfazer ? (
