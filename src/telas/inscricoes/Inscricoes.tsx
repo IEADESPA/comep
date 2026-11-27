@@ -239,7 +239,7 @@ function Analise({ pedido, igrejas, fimDaCarga, retorno, concluir }: PropsAnalis
         <div className="coluna-atalhos">
           <section className="bloco" aria-labelledby="titulo-passos">
             <h2 id="titulo-passos">Os passos</h2>
-            <PassosDoPedido pedido={pedido} />
+            <PassosDoPedido pedido={pedido} cargaAberta={fimDaCarga !== null && cargaInicialAberta(fimDaCarga, hojeIso())} />
           </section>
           <Acoes pedido={pedido} igrejas={igrejas} conferencia={conferencia} fimDaCarga={fimDaCarga} concluir={concluir} />
         </div>

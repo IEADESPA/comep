@@ -36,6 +36,9 @@ export function NovoMinistro() {
     if (fim.erro !== null) return fim
     return ok({ titulos: titulos.dados, igrejas: igrejas.dados, fimDaCarga: fim.dados })
   })
+  // Durante a carga inicial, o pedido pelo site termina na secretaria, sem a assembleia (rodada 38, aprovada em 27/11)
+  const fimDaCarga = carga.situacao === 'ok' ? carga.dados.fimDaCarga : null
+  const cargaAberta = cargaInicialAberta(fimDaCarga, hojeIso())
 
   return (
     <div className="tela-nova">
@@ -44,8 +47,10 @@ export function NovoMinistro() {
         titulo="Cadastrar ministro"
         sub={
           <>
-            Para quem <strong>já é associado</strong> do COMEP (Art. 7º, a). Quem quer se associar agora faz o pedido pelo site e passa
-            pela Assembleia Ordinária.
+            Para quem <strong>já é associado</strong> do COMEP (Art. 7º, a).{' '}
+            {cargaAberta && fimDaCarga
+              ? `Quem quer se associar agora faz o pedido pelo site: até ${formatarData(fimDaCarga)}, a secretaria confere e aprova como associado anterior ao sistema, sem esperar a assembleia.`
+              : 'Quem quer se associar agora faz o pedido pelo site e passa pela Assembleia Ordinária.'}
           </>
         }
       />
