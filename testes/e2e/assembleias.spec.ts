@@ -2,6 +2,11 @@
 // o ministro vê; depois cancela e arquiva (nada se apaga). Reunião mensal repetida pela secretaria/presidência.
 import { expect, test, type Page } from '@playwright/test'
 import { arquivoDaSessao, mensagemNaTela, sufixoUnico } from './ajuda'
+import { emBreve } from '../../src/componentes/menu'
+
+// o módulo ainda não entrou no sistema: abre a página "Em breve" (em-breve-2). Volta sozinho quando o item do menu
+// ficar `pronto: true` (src/componentes/menu.ts).
+test.skip(emBreve('/assembleias'), 'Assembleias: "Em breve" no lançamento')
 
 test.use({ storageState: arquivoDaSessao('presidencia') })
 

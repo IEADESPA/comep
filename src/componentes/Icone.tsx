@@ -68,6 +68,9 @@ const CAMINHOS = {
   telao: 'M3 4h18v12H3zM8 20h8M12 16v4',
   recolher: 'M11 17l-5-5 5-5M18 17l-5-5 5-5',
   expandir: 'M13 17l5-5-5-5M6 17l5-5-5-5',
+  // os módulos que vêm depois do lançamento (em-breve-2): o capelo da Educação e a balança da Assessoria (rodadas 25 e 26)
+  educacao: 'M3 9l9-5 9 5-9 5-9-5zM7 11.2V16c0 1.7 2.2 3 5 3s5-1.3 5-3v-4.8M21 9v6',
+  assessoria: 'M12 3v18M6 21h12M5 7h14M5 7l-3 7a3 3 0 0 0 6 0zM19 7l-3 7a3 3 0 0 0 6 0z',
 } as const
 
 export type NomeIcone = keyof typeof CAMINHOS

@@ -13,6 +13,11 @@ import {
   mensagemNaTela,
   sufixoUnico,
 } from './ajuda'
+import { emBreve } from '../../src/componentes/menu'
+
+// o módulo ainda não entrou no sistema: abre a página "Em breve" (em-breve-2). Volta sozinho quando o item do menu
+// ficar `pronto: true` (src/componentes/menu.ts).
+test.skip(emBreve('/credenciais'), 'Credenciais: "Em breve" no lançamento')
 
 test.use({ storageState: arquivoDaSessao('presidencia') })
 

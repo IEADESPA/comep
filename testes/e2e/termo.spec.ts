@@ -77,10 +77,10 @@ test('primeiro acesso: o termo na tela inteira, "Agora não", o aceite com o dad
     const aceito = nova.getByRole('region', { name: 'O termo que você aceitou' })
     await expect(aceito).toContainText(/Versão \d+, aceita em \d\d\/\d\d\/\d{4}, às \d{1,2}h/)
     await expect(nova.getByRole('switch', { name: 'Receber avisos pelo WhatsApp' })).toHaveAttribute('aria-checked', 'false')
-    // Meu perfil › Segurança: a sessão de 30 dias e a chave de acesso (ainda não ligada no servidor)
+    // Meu perfil › Segurança: a digital "Em breve" (em-breve-2) e o aparelho em que a pessoa entrou
     await nova.goto('meu-perfil/seguranca')
-    await expect(nova.getByRole('region', { name: 'Este aparelho' })).toContainText('30 dias')
-    await expect(nova.getByRole('region', { name: 'Chave de acesso (digital ou rosto)' })).toContainText('Ainda não ligada')
+    await expect(nova.getByRole('region', { name: 'A digital: em breve' })).toContainText('Por enquanto, entre com o seu e-mail e a sua senha.')
+    await expect(nova.getByRole('region', { name: 'Os aparelhos em que você entrou' })).toContainText(/entrou em \d\d\/\d\d\/\d{4}, às \d{1,2}h/)
     await nova.close()
   } finally {
     await arquivarAssociadoDeTeste(page, nome)

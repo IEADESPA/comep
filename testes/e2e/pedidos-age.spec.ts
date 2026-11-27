@@ -5,6 +5,11 @@
 // Conselho Diretor, marcar a AGE) está nos testes do banco: testes/banco/pedidos_age.test.ts.
 import { expect, test } from '@playwright/test'
 import { arquivoDaSessao } from './ajuda'
+import { emBreve } from '../../src/componentes/menu'
+
+// o módulo ainda não entrou no sistema: abre a página "Em breve" (em-breve-2). Volta sozinho quando o item do menu
+// ficar `pronto: true` (src/componentes/menu.ts).
+test.skip(emBreve('/assembleias'), 'Assembleias (os pedidos de AGE): "Em breve" no lançamento')
 
 const PEDIDO = 'Pedido fictício de AGE (teste)'
 
