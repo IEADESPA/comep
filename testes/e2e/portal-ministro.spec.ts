@@ -189,7 +189,10 @@ test('o pastor presidente vê os ministros da igreja dele e atualiza o contato d
 
   // rodada 36: quem preside muda o título direto, sem documento e sem esperar a secretaria
   await page.goto('minha-igreja/ministros')
-  await page.getByRole('navigation', { name: 'Os ministros da igreja' }).getByRole('link', { name: new RegExp(auxiliar) }).click()
+  await page
+    .getByRole('navigation', { name: 'Os ministros da igreja' })
+    .getByRole('link', { name: new RegExp(auxiliar) })
+    .click()
   const tituloForm = page.getByRole('form', { name: `O título ministerial de ${auxiliar}` })
   await tituloForm.getByLabel(/^(Novo título|Como deve ficar)$/).selectOption({ label: 'Presbítero' })
   await tituloForm.getByLabel('Data da consagração').fill('2026-11-22')
