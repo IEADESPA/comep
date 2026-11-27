@@ -31,15 +31,15 @@ export type DadosPedido = {
   consente_lgpd: boolean
 }
 
-/** O que a secretaria confere no pedido, item por item (parte 4 das telas novas, 18/11/2026). */
+/** O que a secretaria confere no pedido, item por item (parte 4 das telas novas, 18/11/2026; os nomes da rodada 38). */
 export type ItemPedido = 'dados_pessoais' | 'igreja_titulo' | 'foto' | 'comprovante'
 export type SituacaoItem = 'analise' | 'aprovado' | 'recusado'
 
 export const ITENS_DO_PEDIDO: readonly { chave: ItemPedido; nome: string }[] = [
   { chave: 'dados_pessoais', nome: 'Dados pessoais' },
   { chave: 'igreja_titulo', nome: 'Igreja e título' },
-  { chave: 'foto', nome: 'Foto 3×4' },
-  { chave: 'comprovante', nome: 'Comprovante do título' },
+  { chave: 'foto', nome: 'Foto do rosto' },
+  { chave: 'comprovante', nome: 'O documento do título' },
 ]
 
 export type ConferenciaItem = {
@@ -69,6 +69,12 @@ export type Pedido = DadosPedido & {
   aceite_diretor: { nome: string } | null
   /** a conferência da secretaria (item sem linha = em análise) */
   itens: ConferenciaItem[]
+  /** quem está conferindo agora (a fila da reunião, 27/11/2026): vale por 10 minutos, contados de conferindo_desde */
+  conferindo_por: string | null
+  conferindo_desde: string | null
+  conferindo: { nome: string } | null
+  /** o associado que nasceu do pedido aprovado (o nº de registro) */
+  associado: { numero_registro: number } | null
 }
 
 const CAMPOS_PEDIDO = `
@@ -80,7 +86,10 @@ const CAMPOS_PEDIDO = `
   titulo:titulos_ministeriais(nome),
   igreja:igrejas(nome),
   aceite_diretor:pessoas!pedidos_associacao_aceite_diretor_por_fkey(nome),
-  itens:pedidos_associacao_itens(item, situacao, motivo, conferido_em)`
+  itens:pedidos_associacao_itens(item, situacao, motivo, conferido_em),
+  conferindo_por, conferindo_desde,
+  conferindo:pessoas!pedidos_associacao_conferindo_por_fkey(nome),
+  associado:associados!pedidos_associacao_associado_id_fkey(numero_registro)`
 
 const vazioParaNulo = (v: string) => (v.trim() ? v.trim() : null)
 
@@ -239,7 +248,7 @@ export async function aprovarNaCargaInicial(id: string, igrejaId: string): Promi
   if (error.code === '23505' && error.message.includes('presidente')) {
     return {
       dados: null,
-      erro: 'A igreja já tem um pastor presidente no COMEP. Use "Tirar a marca de pastor presidente", no item "Igreja e título", e aprove de novo (se a presidência da igreja mudou, acerte na ficha do ministro depois).',
+      erro: 'A igreja já tem um pastor presidente no COMEP. Use "Tirar a marca de pastor presidente", no item "A igreja", e aprove de novo (se a presidência da igreja mudou, acerte na ficha do ministro depois).',
     }
   }
   if (error.code === '23505' && error.message.includes('associados_pessoa_unico')) {
@@ -261,6 +270,51 @@ export async function procurarParecidosDoPedido(id: string): Promise<Resultado<P
   return error ? falha(error) : ok((data ?? []) as Parecido[])
 }
 
+// ---------- A fila da reunião (rodada 38, 13.11, aprovada em 27/11/2026) ----------
+
+/** Por quanto tempo o pedido fica na mão de quem abriu, sem decidir (o banco usa a mesma conta). */
+export const MINUTOS_NA_MAO = 10
+
+/** Quem está com o pedido agora (null quando ninguém, ou quando passaram os 10 minutos). */
+export function quemConfere(p: Pick<Pedido, 'conferindo_por' | 'conferindo_desde'>, agora: Date = new Date()): string | null {
+  if (!p.conferindo_por || !p.conferindo_desde) return null
+  return agora.getTime() - new Date(p.conferindo_desde).getTime() < MINUTOS_NA_MAO * 60_000 ? p.conferindo_por : null
+}
+
+/** "Pegar o próximo": o pedido mais antigo que ninguém está conferindo (null quando não há nenhum esperando). */
+export async function pegarProximoPedido(): Promise<Resultado<string | null>> {
+  const { data, error } = await cliente().rpc('pegar_proximo_pedido')
+  return error ? falha(error) : ok((data as string | null) ?? null)
+}
+
+/** Abre o pedido: fica na mão de quem abriu. Com outra pessoa, a recusa diz com quem (e desde quando). */
+export async function pegarPedido(id: string): Promise<Resultado<null>> {
+  const { error } = await cliente().rpc('pegar_pedido', { p_pedido_id: id })
+  return error ? falha(error) : ok(null)
+}
+
+/** Solta o pedido sem decidir: ele volta para a fila na hora. */
+export async function largarPedido(id: string): Promise<Resultado<null>> {
+  const { error } = await cliente().rpc('largar_pedido', { p_pedido_id: id })
+  return error ? falha(error) : ok(null)
+}
+
+/** O número que o próximo aprovado recebe (mostrado antes de aprovar; a aprovação confirma). */
+export async function proximoNumeroRegistro(): Promise<Resultado<number>> {
+  const { data, error } = await cliente().rpc('proximo_numero_registro')
+  return error ? falha(error) : ok(data as number)
+}
+
+/**
+ * "Voltar este item": recusa só o item, com o motivo, e devolve o pedido ao candidato (ele corrige só o que voltou).
+ * O pedido sai da mão de quem conferia.
+ */
+export async function voltarItemDoPedido(id: string, item: ItemPedido, nomeDoItem: string, motivo: string): Promise<Resultado<null>> {
+  const recusado = await conferirItemPedido(id, item, false, motivo)
+  if (recusado.erro !== null) return recusado
+  return devolverComPendencia(id, `Corrija e envie de novo: ${nomeDoItem}: ${motivo.trim()}`)
+}
+
 export async function aprovarPedido(id: string, assembleiaData: string, ata: string): Promise<Resultado<null>> {
   const { error } = await cliente().rpc('aprovar_pedido', {
     p_pedido_id: id,
@@ -270,7 +324,7 @@ export async function aprovarPedido(id: string, assembleiaData: string, ata: str
   if (error?.code === '23505' && error.message.includes('presidente')) {
     return {
       dados: null,
-      erro: 'A igreja já tem um pastor presidente no COMEP. Use "Tirar a marca de pastor presidente", no item "Igreja e título", e registre de novo (se a presidência da igreja mudou, acerte na ficha do ministro depois).',
+      erro: 'A igreja já tem um pastor presidente no COMEP. Use "Tirar a marca de pastor presidente", no item "A igreja", e registre de novo (se a presidência da igreja mudou, acerte na ficha do ministro depois).',
     }
   }
   return error ? falha(error) : ok(null)

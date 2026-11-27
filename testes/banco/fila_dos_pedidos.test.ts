@@ -123,6 +123,27 @@ describe('A fila ao vivo dos pedidos e as notas da secretaria (27/11/2026)', () 
       assert.equal(await quemConfere(b.pedido), await pessoaDe(secretaria))
     })
 
+    it('o devolvido na mão da secretaria: o candidato corrige e reenvia, e o pedido volta para a fila', async () => {
+      const c = await pedidoEnviado('devolvido')
+      await pegar(secretaria, c.pedido)
+      // "Voltar este item": recusa só a foto e devolve; o pedido sai da mão dela
+      await chamar(secretaria, "select public.conferir_item_pedido($1, 'foto', false, 'A foto ficou tremida.')", [c.pedido])
+      await chamar(secretaria, "update public.pedidos_associacao set situacao = 'pendencia', mensagem_pendencia = 'Corrija a foto.' where id = $1", [c.pedido])
+      assert.equal(await quemConfere(c.pedido), null)
+      // ela abre de novo o devolvido (para olhar) e, enquanto isso, o candidato manda a foto nova
+      await pegar(secretaria, c.pedido)
+      assert.equal(await quemConfere(c.pedido), await pessoaDe(secretaria))
+      await chamar(c.usuario, "update public.pedidos_associacao set foto_caminho = $2, situacao = 'enviado' where id = $1", [
+        c.pedido,
+        `pessoas/${c.pessoa}/foto-2.jpg`,
+      ])
+      assert.equal(await quemConfere(c.pedido), null, 'reenviado, o pedido volta para a fila')
+      const foto = await db.query<{ situacao: string }>("select situacao from public.pedidos_associacao_itens where pedido_id = $1 and item = 'foto'", [c.pedido])
+      assert.equal(foto.rows[0].situacao, 'analise', 'a foto nova volta para a análise')
+      // limpa: a fila dos outros testes não muda
+      await chamar(secretaria, "update public.pedidos_associacao set situacao = 'recusado', motivo_recusa = 'Teste da fila' where id = $1", [c.pedido])
+    })
+
     it('ninguém pega o próprio pedido; sem pedido esperando, vem vazio', async () => {
       const proprio = await pedidoEnviado('secretaria-candidata')
       await darPerfil(db, proprio.usuario, 'secretaria')
