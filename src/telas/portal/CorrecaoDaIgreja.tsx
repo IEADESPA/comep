@@ -16,7 +16,16 @@ import { cnpjValido, formatarCnpj, formatarDataDeInstante, mascararCnpj, problem
  * (rodada 35, tela 1, aprovada em 25/11/2026). No nome, a ata que mudou o estatuto vai junto, se o nome mudou de verdade.
  * A secretaria confere com o cartão aberto ao lado; aceito, o cartão vai para Documentos.
  */
-export function PedirCorrecaoDaIgreja({ igreja, campo }: { igreja: Igreja; campo: CampoCorrecaoIgreja }) {
+export function PedirCorrecaoDaIgreja({
+  igreja,
+  campo,
+  aoMandar,
+}: {
+  igreja: Igreja
+  campo: CampoCorrecaoIgreja
+  /** mandado o pedido: a Minha igreja busca de novo os pedidos (o "Esperando a secretaria" aparece na volta) */
+  aoMandar: () => void
+}) {
   const navigate = useNavigate()
   const cnpj = campo === 'igreja_cnpj'
   const atual = cnpj ? formatarCnpj(igreja.cnpj) : igreja.nome
@@ -46,11 +55,14 @@ export function PedirCorrecaoDaIgreja({ igreja, campo }: { igreja: Igreja; campo
         : []),
     ]
     const r = await pedirCorrecaoDaIgreja(igreja.id, campo, valor, anexos)
-    if (r.erro !== null) setErro(r.erro)
-    else
-      navigate(voltar, {
-        state: { mensagem: 'Pedido de correção mandado. A secretaria confere com o cartão aberto ao lado; a resposta chega no sino.' },
-      })
+    if (r.erro !== null) {
+      setErro(r.erro)
+      return
+    }
+    navigate(voltar, {
+      state: { mensagem: 'Pedido de correção mandado. A secretaria confere com o cartão aberto ao lado; a resposta chega no sino.' },
+    })
+    aoMandar()
   }
 
   const botoes = (

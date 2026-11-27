@@ -194,7 +194,8 @@ test('o pastor presidente vê os ministros da igreja dele e atualiza o contato d
     .getByRole('link', { name: new RegExp(auxiliar) })
     .click()
   const tituloForm = page.getByRole('form', { name: `O título ministerial de ${auxiliar}` })
-  await tituloForm.getByLabel(/^(Novo título|Como deve ficar)$/).selectOption({ label: 'Presbítero' })
+  // o rótulo tem as duas formas ("Novo título" no computador, "Como deve ficar" no celular): o nome visível decide
+  await tituloForm.getByRole('combobox', { name: /^(Novo título|Como deve ficar)$/ }).selectOption({ label: 'Presbítero' })
   await tituloForm.getByLabel('Data da consagração').fill('2026-11-22')
   await page.getByRole('button', { name: /^Salvar( o título)?$/ }).click()
   await expect(mensagemNaTela(page, `${auxiliar}: título mudado. Ele recebe no sino.`)).toBeVisible()
@@ -206,6 +207,12 @@ test('o pastor presidente vê os ministros da igreja dele e atualiza o contato d
   await correcaoForm.getByLabel(/^Como deve ficar/).fill('(94) 94444-4444')
   await correcaoForm.getByRole('button', { name: 'Mandar o pedido' }).click()
   await expect(mensagemNaTela(page, 'Pedido de correção enviado à secretaria.')).toBeVisible()
+  // a lista dos pedidos de correção dos ministros já mostra o pedido, sem recarregar a página
+  await page.goBack()
+  await expect(page).toHaveURL(/\/minha-igreja\/ministros$/)
+  await expect(
+    page.getByRole('list', { name: 'Pedidos de correção' }).getByRole('listitem', { name: `Pedido de correção: ${auxiliar}` }),
+  ).toContainText('Esperando a secretaria')
 
   // A presidência confere o estatuto e atende a correção
   await trocarPara(page, 'presidencia')

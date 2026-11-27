@@ -45,6 +45,7 @@ export function MinistrosEditaveis({
   rota,
   pedidos,
   telefones = new Map(),
+  aoMudar,
 }: {
   igrejaId: string
   papel: PapelNaIgreja
@@ -54,10 +55,14 @@ export function MinistrosEditaveis({
   pedidos: PedidoCorrecao[]
   /** o telefone de cada ministro (quem preside vê; vai no "Como está" do pedido de correção) */
   telefones?: ReadonlyMap<string, string | null>
+  /** feita uma mudança ou mandado um pedido: a Minha igreja busca de novo os ministros e os pedidos */
+  aoMudar?: () => void
 }) {
   if (rota === 'quem-muda') return <QuemMudaOQue />
   if (rota === 'quem-edita') return papel === 'preside' ? <QuemEditaAIgreja igrejaId={igrejaId} /> : <QuemMudaOQue />
-  return <MestreDetalhe igrejaId={igrejaId} papel={papel} pessoaId={rota || null} pedidos={pedidos} telefones={telefones} />
+  return (
+    <MestreDetalhe igrejaId={igrejaId} papel={papel} pessoaId={rota || null} pedidos={pedidos} telefones={telefones} aoMudar={aoMudar} />
+  )
 }
 
 const BASE = '/minha-igreja/ministros'
@@ -68,12 +73,14 @@ function MestreDetalhe({
   pessoaId,
   pedidos,
   telefones,
+  aoMudar,
 }: {
   igrejaId: string
   papel: PapelNaIgreja
   pessoaId: string | null
   pedidos: PedidoCorrecao[]
   telefones: ReadonlyMap<string, string | null>
+  aoMudar?: () => void
 }) {
   const [carga, recarregar] = useCarregar(async () => {
     const [ministros, titulos, pontos] = await Promise.all([ministrosParaEditar(igrejaId), listarTitulos(), pontosParaEditar(igrejaId)])
@@ -87,7 +94,10 @@ function MestreDetalhe({
   const [retorno, setRetorno] = useState<{ sucesso?: string; erro?: string }>({})
   const concluir = (r: { erro: string | null }, sucesso: string) => {
     setRetorno(r.erro !== null ? { erro: r.erro } : { sucesso })
-    if (r.erro === null) recarregar()
+    if (r.erro === null) {
+      recarregar()
+      aoMudar?.()
+    }
   }
 
   return (
@@ -132,7 +142,7 @@ function MestreDetalhe({
               <Mensagem sucesso={retorno.sucesso} erro={retorno.erro} />
               {escolhido ? (
                 <FichaParaEditar
-                  key={`${escolhido.pessoa_id}:${escolhido.titulo_id}:${escolhido.titulo_desde}:${escolhido.titulo_suspenso}:${escolhido.funcao}`}
+                  key={escolhido.pessoa_id}
                   m={escolhido}
                   papel={papel}
                   titulos={titulos}
@@ -195,6 +205,19 @@ function FichaParaEditar({
   const [erro, setErro] = useState<string | null>(null)
   const [enviando, umaVez] = useUmaVez()
   const primeiro = m.nome.split(' ')[0]
+  // Os dados novos chegam depois de cada mudança (a lista busca de novo): os campos passam a mostrar o que ficou
+  // gravado, sem fechar o que estiver aberto (antes a ficha era remontada e o "Pedir correção" aberto logo depois de
+  // salvar o título sumia quando a busca terminava).
+  const [visto, setVisto] = useState(m)
+  if (visto !== m) {
+    setVisto(m)
+    setTitulo(m.titulo_id ?? '')
+    setDesde(m.titulo_desde ?? '')
+    setFuncao(m.funcao ?? '')
+    setPonto(m.filial_id ?? '')
+    setTexto('')
+    setData('')
+  }
 
   const trocarModo = (novo: Modo) => {
     setModo(novo)
@@ -236,7 +259,9 @@ function FichaParaEditar({
     const r = await chamar()
     setErro(r.erro)
     concluir(r, sucesso)
-    if (r.erro === null && modo === 'saiu') navigate(BASE)
+    if (r.erro !== null) return
+    if (modo === 'saiu') navigate(BASE)
+    else setModo('titulo')
   }
 
   const situacao = `Ministro associado nº ${numeroDoRegistro(m.numero_registro)} · ${m.em_dia ? 'em dia' : 'em atraso'}`

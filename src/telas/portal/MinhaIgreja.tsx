@@ -171,7 +171,7 @@ export function MinhaIgreja() {
               <Mensagem sucesso={mensagem.sucesso} erro={mensagem.erro} />
               {naCorrecao ? (
                 campoDaIgreja ? (
-                  <PedirCorrecaoDaIgreja igreja={igreja} campo={campoDaIgreja} />
+                  <PedirCorrecaoDaIgreja igreja={igreja} campo={campoDaIgreja} aoMandar={recarregar} />
                 ) : (
                   <Aviso titulo="Este dado não se corrige por aqui">
                     <p>
@@ -190,6 +190,7 @@ export function MinhaIgreja() {
                   rota={pessoaId}
                   pedidos={regular.pedidos}
                   telefones={new Map(regular.ministros.map((m) => [m.pessoa_id, m.telefone]))}
+                  aoMudar={recarregar}
                 />
               ) : aba === 'filiais' ? (
                 <FiliaisDaIgreja igrejaId={igreja.id} ministros={dados.ministros} bairros={regular.bairros} podeMudar />
