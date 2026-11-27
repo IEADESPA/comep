@@ -1091,3 +1091,15 @@ O revisor permanente revisou as Configurações, os Perfis de acesso, a Auditori
 
 - `npm test`: 770 de 770; tsc e oxlint sem aviso; o build passa.
 - No comep-teste: as duas migrações aplicadas e conferidas no histórico. Elas só trocam funções e criam gatilhos, sem mexer em dado. Sem ponta a ponta, porque nenhuma tela mudou.
+
+### O portão do bloco 14 (27/11/2026)
+
+O revisor do portão aprovou o ramo com três pontos importantes e alguns menores. Dois são deste ramo e foram corrigidos na migração `20261127170000_recusa_sem_o_dado_e_anual_so_com_valor.sql`, com os testes em `testes/banco/portao_bloco14.test.ts`. O terceiro é da junção com o ramo da correção com prova: quem entrar por último ajusta o teste do S9-03 à função de pedir a correção com o anexo.
+
+**O motivo da recusa também é protegido** (LGPD): ao recusar a correção do CPF ou da filiação, a secretaria pode escrever o dado no motivo. Agora o motivo também vai como "(protegido)" para a auditoria. O aviso da recusa (o sino e a notificação no celular, que aparece na tela bloqueada) diz que o pedido foi recusado e que o motivo está em "Meu perfil › Correções", sem o motivo. Quem pediu lê o motivo inteiro na tela dos pedidos. O aviso se corrige num gatilho da tabela de avisos, e não na função que responde, porque essa função também muda no ramo da correção com prova.
+
+**De janeiro a março de 2027, só o plano mensal** (decisão de 27/11/2026): sem valor anual em vigor no exercício, o sistema recusa o plano anual. A geração cobra como mensal quem tinha escolhido o anual antes. O anual volta sozinho no exercício de abril de 2027, que já tem o valor.
+
+**Os menores:** o roteiro manda dar todos os perfis da pessoa antes de gerar o código, porque um segundo perfil ou um mandato arquiva também o código já gerado. A mensagem do bloco da cobrança, rodado duas vezes, diz que o passo provavelmente já foi feito. E há testes para o arquivamento dos códigos com os perfis secretaria, presidência e administrador técnico e com o mandato que já acabou: tirar cada caso do gatilho faz o teste dele falhar.
+
+**Verificação:** sem a migração nova, 6 dos 16 testes do portão falham pelos motivos certos. Passam os 4 controles e os 6 do arquivamento dos códigos, que se provaram estragando o gatilho de antes de dois jeitos (sem os três perfis; sem a data do mandato): cada um dos 6 falha em pelo menos um deles. Com a migração, 16 de 16. O teste do S9-03 passa a esperar o motivo protegido.

@@ -46,7 +46,7 @@ Depois, rodar de novo o fluxo **Verificar e publicar** (Actions → Run workflow
 
 O sistema começa sem ninguém com perfil. É o "ovo e a galinha": quem dá os perfis é a presidência. Por isso os dois primeiros acessos são dados direto no banco, pelo Claude Code, sem dado nenhum além desses. Os seis passos abaixo vão nesta ordem (revisão do bloco 14, 27/11/2026).
 
-> As migrações das fases 2 a 5.5 precisam estar aplicadas na produção antes deste passo (`npx supabase db push --remote=xwdnhdbpdpluotxjiawf`), depois de passarem pelas travas no teste. Entre elas, as duas do bloco 14: `20261127113000` (a auditoria guarda mascarados o CPF e a filiação do pedido de correção) e `20261127113100` (dar um perfil da diretoria ou do Conselho Fiscal arquiva os códigos de acesso pendentes da pessoa).
+> As migrações das fases 2 a 5.5 precisam estar aplicadas na produção antes deste passo (`npx supabase db push --remote=xwdnhdbpdpluotxjiawf`), depois de passarem pelas travas no teste. Entre elas, as três do bloco 14: `20261127113000` (a auditoria guarda mascarados o CPF e a filiação do pedido de correção), `20261127113100` (dar um perfil da diretoria ou do Conselho Fiscal arquiva os códigos de acesso pendentes da pessoa) e `20261127170000` (o motivo da recusa da correção do CPF e da filiação, mascarado na auditoria e fora do aviso; e o plano anual só com valor anual em vigor no exercício).
 
 #### Passo 1. O presidente e o administrador técnico, pelo dono do banco
 
@@ -58,7 +58,7 @@ O sistema começa sem ninguém com perfil. É o "ovo e a galinha": quem dá os p
    - dá ao administrador técnico o perfil **Administrador técnico**.
 4. **Presidente:** entra e confere o menu completo.
 
-O perfil **Administrador técnico** só se dá assim, pelo dono do banco. A presidência **não** o dá pela tela "Perfis de acesso", mesmo que a tela ainda ofereça (S9-06).
+O perfil **Administrador técnico** só se dá assim, pelo dono do banco. A presidência **não** o dá pela tela "Perfis de acesso" (S9-06).
 
 #### Passo 2. A cobrança começa em janeiro de 2027 (antes de abrir o Financeiro)
 
@@ -84,7 +84,7 @@ begin
   from antigos;
   get diagnostics v_n = row_count;
   if v_n <> 9 then
-    raise exception 'Esperava 9 valores valendo desde 01/04/2026 e achei %. Nada foi mudado.', v_n;
+    raise exception 'Esperava 9 valores valendo desde 01/04/2026 e achei %. Nada foi mudado. Se achou 0, o passo provavelmente já foi feito: confira se os valores valem desde 01/01/2027.', v_n;
   end if;
 end $$;
 ```
@@ -93,13 +93,14 @@ Depois disso:
 
 - O botão "Gerar cobranças do exercício" (Financeiro › Contribuições, exercício 2026/2027) só gera janeiro, fevereiro e março de 2027. Ele pode ser apertado de novo quando a carga dos associados terminar: gerar de novo não repete nada.
 - Até 31/12/2026, a tela Financeiro › Valores mostra "não definido" em cada valor. É o esperado: os valores estão no histórico, "desde 01/01/2027". Ninguém lança outro valor.
-- **Ninguém escolhe o plano anual no exercício de 2026/2027** (pergunta 1 da revisão ao presidente). Quem escolher o anual antes de as cobranças serem geradas fica sem cobrança em janeiro, fevereiro e março; depois de geradas, o próprio sistema recusa a troca. O anual começa no exercício de abril de 2027.
+- **De janeiro a março de 2027, só o plano mensal** (decisão de 27/11/2026): o sistema não aceita o anual enquanto o exercício não tiver valor anual em vigor. O anual começa no exercício de abril de 2027.
 - A confirmação no botão (quantas cobranças e desde que mês) vem com a tela `fin-lancamento` da rodada 38.
 
 #### Passo 3. Primeiro o perfil, depois o código
 
 - A presidência dá os perfis da diretoria e do Conselho Fiscal à mão, em "Perfis de acesso", só a associados ativos.
 - Ao dar o perfil, o sistema arquiva os códigos de acesso que a pessoa tinha pendentes (S9-02).
+- Dê **todos** os perfis da pessoa antes de gerar o código: um segundo perfil, ou um mandato, arquiva também o código que já foi gerado.
 - Em seguida, a presidência gera na mesma linha o código novo ("Código de acesso"), que vai pelo WhatsApp. O código de quem tem perfil da diretoria ou do Conselho Fiscal, só a presidência gera.
 - Os códigos de primeiro acesso dos outros associados, a secretaria gera depois que eles estiverem cadastrados.
 
@@ -109,7 +110,7 @@ Sai o passo "registrar a diretoria em exercício em **Diretoria**, com a ata" (d
 
 #### Passo 5. O CPF e a filiação no pedido de correção
 
-Com a migração `20261127113000` (S9-03), a auditoria guarda mascarados o CPF e os nomes da mãe e do pai do pedido de correção ("Meu perfil › Corrigir um dado"). Ela precisa estar na produção **antes do primeiro login**, porque o que entra na auditoria não sai. O Claude Code confere, só lendo, antes do passo 1: `select count(*) from supabase_migrations.schema_migrations where version in ('20261127113000', '20261127113100')` dá `2`.
+Com as migrações `20261127113000` (S9-03) e `20261127170000`, a auditoria guarda mascarados o CPF e os nomes da mãe e do pai do pedido de correção ("Meu perfil › Corrigir um dado"), também no motivo da recusa, e o aviso da recusa desses dados vai sem o motivo (quem pediu lê o motivo em "Meu perfil › Correções"). Elas precisam estar na produção **antes do primeiro login**, porque o que entra na auditoria não sai. O Claude Code confere, só lendo, antes do passo 1: `select count(*) from supabase_migrations.schema_migrations where version in ('20261127113000', '20261127113100', '20261127170000')` dá `3`.
 
 #### Passo 6. O Conselho Fiscal só depois do saldo inicial
 

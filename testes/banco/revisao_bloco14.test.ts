@@ -1,5 +1,4 @@
-// Revisão permanente, bloco 14 (27/11/2026): os achados que entram antes do lançamento de 03/12/2026
-// (C:\MCP\bancada\projetos\comep\trabalho\revisao\REVISAO-configuracoes-perfis.md, na bancada).
+// Revisão permanente, bloco 14 (27/11/2026): os achados que entram antes do lançamento de 03/12/2026.
 //   S9-03 e S9-13: a auditoria guarda mascarados o CPF e a filiação do pedido de correção e as chaves do aviso no
 //                  aparelho (migração 20261127113000_auditoria_mascara_correcao_e_push.sql);
 //   S9-02:         dar um perfil da diretoria ou do Conselho Fiscal (ou registrar um mandato) arquiva os códigos de
@@ -133,7 +132,8 @@ describe('Revisão do bloco 14 — antes do lançamento', () => {
       assert.equal(doCpf[1].dados_depois?.situacao, 'atendido')
       const daMae = linhas.filter((l) => campoDe(l) === 'nome_mae')
       assert.equal(daMae[1].dados_depois?.situacao, 'recusado')
-      assert.equal(daMae[1].dados_depois?.resposta, 'Mande a certidão de nascimento.')
+      // o motivo da recusa também vai mascarado (portão do bloco 14, I-1: o motivo pode repetir o dado)
+      assert.equal(daMae[1].dados_depois?.resposta, '(protegido — alterado)')
     })
 
     it('o pedido do telefone (que não é dado protegido) continua inteiro na auditoria [controle]', async () => {
