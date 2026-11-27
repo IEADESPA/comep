@@ -362,8 +362,8 @@ function FichaParaEditar({
             <Icone nome="check" tamanho={18} traco={2.6} />
             <span>
               <strong>Vale na hora:</strong> {valeNaHora}
-              <span className="so-computador"> Fica no histórico com o seu nome, a credencial digital passa a mostrar o título novo e</span>
-              <span className="so-celular"> </span> ele recebe no sino.
+              <span className="so-computador"> Fica no histórico com o seu nome, a credencial digital passa a mostrar o título novo e ele recebe no sino.</span>
+              <span className="so-celular"> Ele recebe no sino.</span>
             </span>
           </p>
           <Mensagem erro={erro} />
