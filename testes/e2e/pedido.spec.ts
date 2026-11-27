@@ -231,6 +231,9 @@ test('carga inicial: a presidência aprova o pedido como associado num passo só
   const sufixo = sufixoUnico(info.project.name)
   const nome = `Candidato Carga E2E ${sufixo}`
   const email = `e2e.carga.${sufixo}@example.com`
+  // Já cadastrado pela secretaria com o mesmo telefone do candidato: o aviso de repetido na aprovação (revisão do portão).
+  // O aviso mostra até 10, pelo nome: "Abel" vem antes dos candidatos das rodadas antigas, que têm o mesmo telefone
+  const gemeo = `Abel Gêmeo Carga E2E ${sufixo}`
 
   // 1. O candidato cria o acesso e manda o pedido, com a igreja escolhida da lista
   await trocarPara(page, null)
@@ -257,8 +260,10 @@ test('carga inicial: a presidência aprova o pedido como associado num passo só
   await expect(mensagem(page, 'Pedido enviado!')).toBeVisible()
   const candidato = await guardarSessao(page)
 
-  // 2. Com a carga inicial aberta, a presidência aprova como associado: os itens, o aceite e o nº num passo só
+  // 2. Com a carga inicial aberta, a presidência aprova como associado: os itens, o aceite e o nº num passo só. Antes,
+  // alguém com o mesmo telefone já está no cadastro: a confirmação avisa e só segue com "Aprovar mesmo assim"
   await trocarPara(page, 'presidencia')
+  await cadastrarMinistro(page, { nome: gemeo, telefone: '(94) 92222-2222', igreja: 'Igreja Fictícia A (teste)' })
   await page.goto('inscricoes')
   await page.getByRole('list', { name: 'Pedidos' }).getByRole('link', { name: new RegExp(nome) }).click()
   await expect(page.getByText('0 de 4 conferidos')).toBeVisible()
@@ -266,12 +271,16 @@ test('carga inicial: a presidência aprova o pedido como associado num passo só
   await carga.getByRole('button', { name: 'Aprovar como associado' }).click()
   const confirmar = carga.getByRole('group', { name: 'Confirmar a aprovação como associado' })
   await expect(confirmar).toContainText('Os 4 itens ainda em análise ficam aprovados por você.')
+  const repetido = confirmar.getByRole('region', { name: 'Já existe no cadastro' })
+  await expect(repetido.getByRole('listitem').filter({ hasText: gemeo })).toContainText(/nº \d+ · associado ativo — mesmo telefone · Abrir a ficha$/)
+  await expect(repetido).not.toContainText(nome)
+  await expect(confirmar.getByRole('button', { name: 'Confirmar a aprovação' })).toHaveCount(0)
   // "Cancelar" não grava nada
   await confirmar.getByRole('button', { name: 'Cancelar' }).click()
   await expect(confirmar).toHaveCount(0)
   await expect(page.getByText('0 de 4 conferidos')).toBeVisible()
   await carga.getByRole('button', { name: 'Aprovar como associado' }).click()
-  await confirmar.getByRole('button', { name: 'Confirmar a aprovação' }).click()
+  await confirmar.getByRole('button', { name: 'Aprovar mesmo assim' }).click()
   await expect(mensagem(page, /entrou como associado anterior ao sistema, nº \d{4,}\.$/)).toBeVisible()
   await expect(page.getByText(/^Aprovado como associado anterior ao sistema, na carga inicial \(Art\. 7º, a\), em /)).toBeVisible()
   await expect(page.getByText('Aprovado na carga inicial').first()).toBeVisible()
@@ -313,7 +322,9 @@ test('carga inicial: a presidência aprova o pedido como associado num passo só
     await expect(mensagemNaTela(page, `A carga inicial vai até ${dataBr(fimDeAntes)}.`)).toBeVisible()
   }
 
-  // Limpeza: arquiva o associado de teste (o pedido aprovado fica no histórico)
-  await abrirFichaDoMinistro(page, nome)
-  await arquivarCadastroAberto(page)
+  // Limpeza: arquiva os associados de teste (o pedido aprovado fica no histórico)
+  for (const quem of [nome, gemeo]) {
+    await abrirFichaDoMinistro(page, quem)
+    await arquivarCadastroAberto(page)
+  }
 })
