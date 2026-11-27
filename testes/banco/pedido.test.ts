@@ -227,8 +227,9 @@ describe('Fase 1.2 — códigos de acesso, pedido de associação e arquivos', (
       pessoaCandidato = await pessoaDe(candidato)
     })
 
-    it('falta de foto, de declaração ou arquivo de outra pessoa é recusado', async () => {
-      await assert.rejects(enviarPedido(candidato, pessoaCandidato, { foto_caminho: null }), erroComCodigo(BLOQUEADO_PELO_BANCO))
+    // A foto e o documento do título podem vir depois (27/11/2026): os testes deles estão em ministro_em_regularizacao.test.ts
+    it('falta de título, de declaração ou arquivo de outra pessoa é recusado', async () => {
+      await assert.rejects(enviarPedido(candidato, pessoaCandidato, { titulo_id: null }), erroComCodigo(BLOQUEADO_PELO_BANCO))
       await assert.rejects(
         enviarPedido(candidato, pessoaCandidato, { consente_lgpd: false }),
         erroComCodigo(BLOQUEADO_PELO_BANCO),
