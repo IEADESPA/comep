@@ -2518,32 +2518,537 @@ a.lista-item:hover {
   margin-bottom: 0.25rem;
 }
 
-/* Perfis com botão de retirar */
-.perfis-compacto {
-  margin: 0.35rem 0 0;
+/* ---------- Administração › Perfis de acesso (rodada 38, perfis-2, 32.1) ----------
+   Computador: a busca com "+ Dar um perfil", a tabela (Quem, Perfil, Quem deu, Até quando, Tirar) e o cartão
+   "Por enquanto, tudo à mão" ao lado. Celular: o botão de largura inteira, a lista compacta com a seta e a nota.
+   Dar um perfil: janela no computador, tela própria no celular. Tirar: janela nos dois.
+   Este bloco vem antes de .busca-com-acao e de .opcao-cartao no arquivo: por isso os seletores daqui são mais fortes. */
+.perfis-corpo {
+  display: grid;
+  gap: 16px;
+  align-items: start;
 }
 
-.perfis-compacto li {
+.perfis-lista {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tabela-perfis {
+  overflow: hidden;
+  background: var(--cor-superficie);
+  border: 1px solid var(--cor-borda);
+  border-radius: 16px;
+}
+
+.tabela-perfis ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tabela-perfis li + li {
+  border-top: 1px solid var(--cor-borda);
+}
+
+.linha-perfil {
+  min-height: 58px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 14px;
+}
+
+.linha-perfil.com-acao {
+  position: relative;
+}
+
+.linha-perfil-quem {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.linha-perfil-nome {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-wrap: anywhere;
+}
+
+.linha-perfil-nome strong {
+  font-size: 14.5px;
+  color: var(--cor-titulo);
+}
+
+.linha-perfil-nome span {
+  font-size: 13px;
+  color: var(--cor-texto-suave);
+}
+
+.linha-perfil-quem-deu {
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: var(--cor-texto-suave);
+}
+
+.linha-perfil-prazo {
+  font-size: 14px;
+  color: var(--cor-texto);
+}
+
+.linha-perfil-acao {
+  flex: none;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.linha-perfil-tirar {
   display: inline-flex;
   align-items: center;
-  gap: 0.2rem;
+  padding: 6px 4px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--cor-marca-texto);
+  cursor: pointer;
 }
 
-.perfis-compacto .sem-perfil {
-  background: var(--cor-fundo);
+.perfis-lado {
+  gap: 10px;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+.perfis-lado h2 {
+  font-size: 16px;
+}
+
+.perfis-lado-linha,
+.perfis-nota-celular {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.perfis-lado-linha svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--cor-marca-texto);
+}
+
+.perfis-nota-celular {
+  margin: 0;
+  font-size: 13.5px;
   color: var(--cor-texto-suave);
+}
+
+.perfis-nota-celular svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+/* A janela (o <dialog> do navegador) */
+.janela-perfil {
+  width: min(640px, calc(100% - 28px));
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  border: 0;
+  border-radius: 20px;
+  background: var(--cor-superficie);
+  color: var(--cor-texto);
+  box-shadow: var(--sombra-flutuante);
+  overflow-y: auto;
+}
+
+.janela-perfil::backdrop {
+  background: rgb(9 9 11 / 0.6);
+}
+
+.janela-perfil.janela-tirar {
+  width: min(540px, calc(100% - 28px));
+}
+
+.janela-perfil > .perfis-form {
+  padding: 22px 26px;
+}
+
+.perfis-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.perfis-form h2 {
+  margin: 0;
+  font-size: 22px;
+}
+
+.perfis-form .titulo-com-voltar h1 {
+  margin: 0;
+}
+
+.perfis-voltar {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.perfis-campo {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.perfis-campo-rotulo {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.perfis-campo-rotulo label {
+  display: inline;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--cor-titulo);
+}
+
+.perfis-campo-rotulo > span {
+  font-size: 12.5px;
+  color: var(--cor-texto-suave);
+}
+
+.perfis-campo input {
+  height: 46px;
+}
+
+.perfis-busca {
+  position: relative;
+}
+
+.perfis-busca input {
+  padding-right: 42px;
+}
+
+.perfis-busca > svg {
+  position: absolute;
+  right: 14px;
+  top: 14px;
+  color: var(--cor-texto-suave);
+  pointer-events: none;
+}
+
+.perfis-escolhido {
+  min-height: 46px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 6px 5px 12px;
+  border: 1px solid var(--cor-campo-borda);
+  border-radius: var(--raio);
+  background: var(--cor-campo);
+}
+
+.perfis-escolhido-nome {
+  flex: 1;
+  min-width: 0;
+  font-size: 15.5px;
+  overflow-wrap: anywhere;
+}
+
+.perfis-trocar {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--cor-texto);
+  cursor: pointer;
+}
+
+.perfis-trocar:hover {
+  background: var(--cor-fundo);
+}
+
+.avatar-ministro.avatar-pequeno {
+  width: 28px;
+  height: 28px;
+  border-radius: 14px;
+  font-size: 10.5px;
+}
+
+.avatar-ministro.avatar-medio {
+  width: 44px;
+  height: 44px;
+  border-radius: 22px;
+  font-size: 15px;
+}
+
+.perfis-achados {
+  max-height: 264px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  border: 1px solid var(--cor-borda);
+  border-radius: 12px;
+  background: var(--cor-superficie);
+}
+
+.perfis-achados button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--cor-texto);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.perfis-achados button:hover {
+  background: var(--cor-fundo);
+}
+
+.perfis-achado-nome {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.perfis-achado-nome strong {
+  font-size: 14.5px;
+  color: var(--cor-titulo);
+}
+
+.perfis-achado-nome span {
+  font-size: 12.5px;
+  color: var(--cor-texto-suave);
+  overflow-wrap: anywhere;
+}
+
+.perfis-achados-aviso,
+.perfis-nota {
+  margin: 0;
+  font-size: 13px;
+  color: var(--cor-texto-suave);
+}
+
+.perfis-opcoes legend,
+.perfis-rotulo-maiusculo {
+  display: block;
+  margin-bottom: 8px;
+  padding: 0;
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--cor-texto-suave);
+}
+
+.perfis-opcoes-grade {
+  display: grid;
+  gap: 8px;
+}
+
+.perfis-opcoes .opcao-cartao {
+  min-height: 56px;
+  align-items: center;
   font-weight: 400;
 }
 
-.chip-remover {
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  font-size: 1.05rem;
-  line-height: 1;
-  padding: 0 0.15rem;
-  cursor: pointer;
+.perfis-opcoes .opcao-cartao input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--cor-marca);
+}
+
+.perfis-opcoes .opcao-cartao strong {
+  font-size: 14.5px;
+  color: var(--cor-titulo);
+}
+
+.perfis-prazo-caixa {
+  margin: 0;
+  padding: 11px 14px;
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio);
+  background: var(--cor-fundo);
+  font-size: 14px;
+  color: var(--cor-texto);
+}
+
+.perfis-botoes {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.perfis-botoes > .botao {
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 10px;
+}
+
+.perfis-botoes > .botao-secundario {
+  color: var(--cor-titulo);
+}
+
+.perfis-tirar-cabeca {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.perfis-tirar-cabeca h2 {
+  font-size: 20px;
+  line-height: 1.25;
+}
+
+.perfis-tirar-sub {
+  margin: 2px 0 0;
+  font-size: 13.5px;
+  color: var(--cor-texto-suave);
+}
+
+.perfis-avisos {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 14px;
+}
+
+.perfis-avisos li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.perfis-avisos svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--cor-marca-texto);
+}
+
+@media (max-width: 899.98px) {
+  .busca-com-acao.perfis-topo .botao {
+    flex: 1;
+    height: 52px;
+    border-radius: 14px;
+    font-size: 17px;
+  }
+
+  /* a linha inteira abre o "Tirar" (a seta é só o sinal) */
+  .linha-perfil-tirar {
+    color: var(--cor-texto-suave);
+  }
+
+  .linha-perfil-tirar::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+
+  .linha-perfil-tirar:focus-visible {
+    outline: 0;
+  }
+
+  .linha-perfil-tirar:focus-visible::after {
+    outline: 3px solid var(--cor-marca-texto);
+    outline-offset: -3px;
+  }
+
+  .janela-perfil > .perfis-form {
+    padding: 18px;
+  }
+
+  .perfis-form h2 {
+    font-size: 20px;
+  }
+
+  .janela-tirar .perfis-botoes > .botao {
+    flex: 1;
+    min-height: 48px;
+  }
+
+  .perfis-botoes-celular > .botao {
+    flex: 1;
+    min-height: 52px;
+    border-radius: 14px;
+    font-size: 17px;
+  }
+}
+
+@media (min-width: 900px) {
+  .perfis-corpo {
+    grid-template-columns: minmax(0, 1fr) 270px;
+  }
+
+  .tabela-perfis-cabecalho,
+  .linha-perfil {
+    display: grid;
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1.2fr) minmax(0, 1.25fr) minmax(0, 1fr) 44px;
+    gap: 12px;
+    align-items: center;
+    padding: 0 18px;
+  }
+
+  .tabela-perfis-cabecalho {
+    padding-top: 10px;
+    padding-bottom: 10px;
+    background: var(--cor-fundo);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--cor-texto-suave);
+  }
+
+  .linha-perfil {
+    min-height: 48px;
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+
+  .linha-perfil-quem {
+    gap: 10px;
+  }
+
+  .linha-perfil .avatar-ministro {
+    width: 30px;
+    height: 30px;
+    border-radius: 15px;
+    font-size: 11.5px;
+  }
+
+  .linha-perfil-tirar:hover {
+    text-decoration: underline;
+  }
+
+  .perfis-opcoes-grade {
+    grid-template-columns: 1fr 1fr;
+  }
 }
 
 .mudancas {

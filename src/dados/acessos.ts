@@ -1,49 +1,94 @@
 // Perfis de acesso (tela da presidência) e auditoria.
+import type { Candidato, LinhaPerfil } from '../utilitarios/perfisAMao'
+import { PERFIS_NA_LISTA } from '../utilitarios/perfisAMao'
 import { cliente, falha, ok, todasAsLinhas, type Resultado } from './cliente'
 import type { Perfil } from './perfis'
 
-export type PerfilConcedido = { id: string; perfil: Perfil }
+// ---------- Perfis de acesso (rodada 38, perfis-2) ----------
 
-export type PessoaComPerfis = {
+type LinhaDoBanco = {
   id: string
-  nome: string
-  email: string | null
-  usuario_id: string | null
+  perfil: Perfil
   criado_em: string
-  perfis_acesso: PerfilConcedido[]
-  /** Cadastro de associado ativo (conferido). Sem ele, é só um login criado pelo site. */
-  associados: { numero_registro: number; situacao: string }[]
+  criado_por: string | null
+  pessoas: { id: string; nome: string; associados: { situacao: string }[] }
 }
 
 /**
- * Todas as pessoas, de mil em mil: o servidor devolve no máximo mil linhas por vez e cortava o resto sem avisar
- * (com mais de mil pessoas, quem vinha depois na ordem alfabética sumia da tela — 18/11/2026).
+ * Os perfis dados à mão que estão valendo (os da diretoria, do Conselho Fiscal e o de administrador técnico), com
+ * quem deu e quando. Os perfis automáticos (Ministro e Presidente de igreja) ficam de fora: eles vêm do cadastro e
+ * encheriam a lista com todos os associados (S9-05). Vem tudo, de mil em mil, sem corte.
  */
-export async function listarPessoasComPerfis(): Promise<Resultado<PessoaComPerfis[]>> {
-  return todasAsLinhas((de, ate) =>
+export async function listarPerfisDadosAMao(): Promise<Resultado<LinhaPerfil[]>> {
+  const r = await todasAsLinhas((de, ate) =>
+    cliente()
+      .from('perfis_acesso')
+      .select('id, perfil, criado_em, criado_por, pessoas!inner(id, nome, associados(situacao))')
+      .is('arquivado_em', null)
+      .in('perfil', [...PERFIS_NA_LISTA])
+      .is('pessoas.arquivado_em', null)
+      .is('pessoas.associados.arquivado_em', null)
+      .order('criado_em')
+      .order('id')
+      .range(de, ate)
+      .returns<LinhaDoBanco[]>(),
+  )
+  if (r.erro !== null) return r
+
+  // quem deu: o login de quem criou a linha; sem ele, foi o dono do banco (na instalação)
+  const logins = [...new Set(r.dados.map((l) => l.criado_por).filter((u): u is string => Boolean(u)))]
+  const nomes = new Map<string, string>()
+  if (logins.length) {
+    const quem = await cliente().from('pessoas').select('usuario_id, nome').in('usuario_id', logins)
+    if (quem.error) return falha(quem.error)
+    for (const p of quem.data ?? []) nomes.set(p.usuario_id as string, p.nome as string)
+  }
+
+  return ok(
+    r.dados.map((l) => ({
+      id: l.id,
+      perfil: l.perfil,
+      criado_em: l.criado_em,
+      quemDeu: l.criado_por ? (nomes.get(l.criado_por) ?? 'outra pessoa') : null,
+      pessoa: {
+        id: l.pessoas.id,
+        nome: l.pessoas.nome,
+        associadoAtivo: l.pessoas.associados.some((a) => a.situacao === 'ativo'),
+      },
+    })),
+  )
+}
+
+type CandidatoDoBanco = { id: string; nome: string; email: string | null; associados: { numero_registro: number | null }[] }
+
+/** Quem pode receber um perfil pela tela: associado ativo que já tem acesso ao sistema (login). Todos, sem corte. */
+export async function listarQuemPodeReceber(): Promise<Resultado<Candidato[]>> {
+  const r = await todasAsLinhas((de, ate) =>
     cliente()
       .from('pessoas')
-      .select('id, nome, email, usuario_id, criado_em, perfis_acesso(id, perfil), associados(numero_registro, situacao)')
+      .select('id, nome, email, associados!inner(numero_registro)')
       .is('arquivado_em', null)
-      .is('perfis_acesso.arquivado_em', null)
+      .not('usuario_id', 'is', null)
+      .eq('associados.situacao', 'ativo')
       .is('associados.arquivado_em', null)
       .order('nome')
       .order('id')
       .range(de, ate)
-      .returns<PessoaComPerfis[]>(),
+      .returns<CandidatoDoBanco[]>(),
   )
+  if (r.erro !== null) return r
+  return ok(r.dados.map((p) => ({ id: p.id, nome: p.nome, email: p.email, numeroRegistro: p.associados[0]?.numero_registro ?? null })))
 }
 
-export async function concederPerfil(pessoaId: string, perfil: Perfil): Promise<Resultado<null>> {
-  const { error } = await cliente().from('perfis_acesso').insert({ pessoa_id: pessoaId, perfil })
-  return error ? falha(error, 'Esta pessoa já tem esse perfil.') : ok(null)
+/** Dá o perfil (só a presidência; o motivo fica na auditoria; a pessoa é avisada no sino). */
+export async function darPerfil(pessoaId: string, perfil: Perfil, motivo: string): Promise<Resultado<string>> {
+  const { data, error } = await cliente().rpc('dar_perfil', { p_pessoa_id: pessoaId, p_perfil: perfil, p_motivo: motivo })
+  return error ? falha(error, 'Esta pessoa já tem esse perfil.') : ok(data as string)
 }
 
-export async function retirarPerfil(perfilAcessoId: string): Promise<Resultado<null>> {
-  const { error } = await cliente()
-    .from('perfis_acesso')
-    .update({ arquivado_em: new Date().toISOString() })
-    .eq('id', perfilAcessoId)
+/** Tira o perfil (só a presidência; o motivo fica na auditoria). */
+export async function tirarPerfil(perfilAcessoId: string, motivo: string): Promise<Resultado<null>> {
+  const { error } = await cliente().rpc('tirar_perfil', { p_perfil_id: perfilAcessoId, p_motivo: motivo })
   return error ? falha(error) : ok(null)
 }
 
