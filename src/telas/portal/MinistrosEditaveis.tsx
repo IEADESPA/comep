@@ -288,14 +288,20 @@ function FichaParaEditar({
           <span className="rotulo-caixa-alta">O título ministerial</span>
           <div className="titulo-hoje-novo">
             <label className="como-campo">
-              <span className="rotulo-caixa-alta">Hoje</span>
+              <span className="rotulo-caixa-alta">
+                <span className="so-computador">Hoje</span>
+                <span className="so-celular">Como está</span>
+              </span>
               <input value={m.titulo_suspenso ? `${m.titulo ?? 'Sem título'} (suspenso)` : (m.titulo ?? 'Sem título')} disabled />
             </label>
             <span className="como-seta" aria-hidden="true">
               <Icone nome="seta" tamanho={18} traco={2.6} />
             </span>
             <label className="como-campo como-campo-novo">
-              <span>Novo título</span>
+              <span>
+                <span className="so-computador">Novo título</span>
+                <span className="so-celular rotulo-caixa-alta">Como deve ficar</span>
+              </span>
               <select value={titulo} onChange={(e) => setTitulo(e.target.value)}>
                 <option value="">— Escolha o título —</option>
                 {titulos.map((t) => (
@@ -310,7 +316,7 @@ function FichaParaEditar({
               <input type="date" max={hojeIso()} value={desde} onChange={(e) => setDesde(e.target.value)} />
             </label>
           </div>
-          <label>
+          <label className="so-computador">
             Observação (só a secretaria do COMEP vê)
             <input
               maxLength={500}
@@ -463,17 +469,18 @@ const EXPLICACAO_DO_MODO: Record<'suspender' | 'devolver' | 'funcao' | 'saiu', s
 
 // ---------- Quem muda o quê (rodada 36, tela 2) ----------
 
-const QUADRO: { titulo: string; sub: string; cor: string; itens: string[] }[] = [
+/** Cada item: o que aparece sempre e, no notebook, o complemento (no celular, os itens viram etiquetas curtas). */
+const QUADRO: { titulo: string; sub: string; cor: string; itens: (string | [string, string])[] }[] = [
   {
     titulo: 'A igreja muda direto',
     sub: 'quem preside, ou o secretário com acesso · sem documento · vale na hora',
     cor: 'quadro-verde',
     itens: [
-      'Título ministerial: pôr, trocar, suspender e devolver',
+      ['Título ministerial', ': pôr, trocar, suspender e devolver'],
       'Data da consagração',
       'Função na igreja',
       'Ponto de encontro onde serve',
-      'Saiu da igreja: desvincular',
+      ['Saiu da igreja', ': desvincular'],
     ],
   },
   {
@@ -523,9 +530,15 @@ function QuemMudaOQue() {
             <h2>{q.titulo}</h2>
             <p className="detalhe">{q.sub}</p>
             <ul>
-              {q.itens.map((i) => (
-                <li key={i}>{i}</li>
-              ))}
+              {q.itens.map((i) => {
+                const [curto, resto] = typeof i === 'string' ? [i, ''] : i
+                return (
+                  <li key={curto}>
+                    {curto}
+                    {resto && <span className="so-computador">{resto}</span>}
+                  </li>
+                )
+              })}
             </ul>
           </section>
         ))}
@@ -533,7 +546,8 @@ function QuemMudaOQue() {
       <p className="bloco nota-com-icone">
         <Icone nome="olho" tamanho={18} />
         <span>
-          Tudo fica no histórico: quem mudou, quando, o antes e o depois. A secretaria do COMEP vê tudo e pode desfazer, com o motivo.
+          Tudo fica no histórico: quem mudou, quando, o antes e o depois.
+          <span className="so-computador"> A secretaria do COMEP vê tudo e pode desfazer, com o motivo.</span>
         </span>
       </p>
     </>

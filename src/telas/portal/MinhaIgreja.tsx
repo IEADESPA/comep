@@ -163,8 +163,11 @@ export function MinhaIgreja() {
           const naLista = location.pathname.startsWith('/minha-igreja/ministros')
           return (
             <>
-              <TopoDaIgreja igreja={igreja} ministros={regular.ministros} />
-              <AbasDaTela rotulo="Partes da minha igreja" abas={abasDaIgreja(regular.ministros.length)} />
+              {/* no celular, o pedido e o ministro aberto tomam a tela toda, com a seta de voltar (rodadas 35 e 36) */}
+              <div className={naCorrecao || (naLista && pessoaId) ? 'topo-e-abas so-computador' : 'topo-e-abas'}>
+                <TopoDaIgreja igreja={igreja} ministros={regular.ministros} />
+                <AbasDaTela rotulo="Partes da minha igreja" abas={abasDaIgreja(regular.ministros.length)} />
+              </div>
               <Mensagem sucesso={mensagem.sucesso} erro={mensagem.erro} />
               {naCorrecao ? (
                 campoDaIgreja ? (
@@ -408,12 +411,12 @@ function CampoDaIgreja({
           <Icone nome="cadeado" tamanho={16} /> {rotulo}
         </span>
         {esperando ? (
-          <span className="marca-correcao marca-esperando">
+          <span className="marca-correcao area-eventos">
             <Icone nome="relogio" tamanho={14} traco={2.4} />
             Esperando a secretaria
           </span>
         ) : corrigidoEm ? (
-          <Link to={para} className="marca-correcao marca-corrigido" aria-label={`${rotulo}: corrigido em ${corrigidoEm}. Pedir outra correção`}>
+          <Link to={para} className="marca-correcao area-financas" aria-label={`${rotulo}: corrigido em ${corrigidoEm}. Pedir outra correção`}>
             Corrigido em {corrigidoEm}
           </Link>
         ) : (
@@ -442,14 +445,16 @@ function IgrejaDoSecretario({
 }) {
   return (
     <>
-      <section className="bloco topo-igreja" aria-labelledby="titulo-dados-igreja">
-        <Ladrilho area="pessoas" icone="igreja" tamanho={52} />
-        <div className="topo-igreja-texto">
-          <h2 id="titulo-dados-igreja">{igreja.nome}</h2>
-          <span className="detalhe">você tem o acesso de secretário desta igreja</span>
-        </div>
-      </section>
-      <AbasDaTela rotulo="Partes da minha igreja" abas={[{ para: '/minha-igreja/ministros', nome: 'Ministros', tambem: '/minha-igreja' }]} />
+      <div className={rota ? 'topo-e-abas so-computador' : 'topo-e-abas'}>
+        <section className="bloco topo-igreja" aria-labelledby="titulo-dados-igreja">
+          <Ladrilho area="pessoas" icone="igreja" tamanho={52} />
+          <div className="topo-igreja-texto">
+            <h2 id="titulo-dados-igreja">{igreja.nome}</h2>
+            <span className="detalhe">você tem o acesso de secretário desta igreja</span>
+          </div>
+        </section>
+        <AbasDaTela rotulo="Partes da minha igreja" abas={[{ para: '/minha-igreja/ministros', nome: 'Ministros', tambem: '/minha-igreja' }]} />
+      </div>
       <Mensagem sucesso={mensagem.sucesso} erro={mensagem.erro} />
       <MinistrosEditaveis igrejaId={igreja.igreja_id} papel="secretario" rota={rota} pedidos={[]} />
     </>

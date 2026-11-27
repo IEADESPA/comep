@@ -6530,6 +6530,788 @@ a.mudancas-numero-link {
   color: var(--cor-marca-texto);
 }
 
+/* ---------- O pedido com o anexo e a igreja muda os ministros (rodadas 33, 35 e 36: quem preside e o ministro) ---------- */
+
+/* o topo da igreja e as abas: no celular somem no pedido e no ministro aberto (a tela toda é dele, com a seta) */
+.topo-e-abas {
+  display: contents;
+}
+
+.titulo-celular {
+  margin: 0;
+  font-size: 22px;
+}
+
+/* O pedido à esquerda e, no computador, os quadros "Que documento" e "Depois de mandar" à direita */
+.pedido-com-lado {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+@media (min-width: 900px) {
+  .pedido-com-lado {
+    grid-template-columns: minmax(0, 1fr) 320px;
+  }
+}
+
+.pedido-coluna,
+.pedido-lado {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+
+.pedido-correcao,
+.form-correcao {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.pedido-correcao-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pedido-correcao-topo h2 {
+  margin: 0;
+}
+
+/* "Como está" › "Como deve ficar" com os campos (o novo com a borda vermelha) */
+.como-campos {
+  align-items: end;
+}
+
+.como-campo {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.como-campo input:disabled {
+  background: var(--cor-fundo);
+  color: var(--cor-texto-suave);
+}
+
+.como-campo-novo .rotulo-caixa-alta {
+  color: var(--cor-marca-texto);
+}
+
+.como-campo-novo input,
+.como-campo-novo select {
+  border: 2px solid var(--cor-marca);
+}
+
+@media (min-width: 900px) {
+  .como-campos .como-seta {
+    padding-bottom: 12px;
+  }
+}
+
+/* "Este dado exige prova": o aviso laranja */
+.aviso-da-prova {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--area-eventos);
+  border-radius: var(--raio);
+  background: var(--area-eventos-fundo);
+  color: var(--cor-texto);
+  font-size: 14px;
+}
+
+.aviso-da-prova > svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--area-eventos);
+}
+
+.aviso-da-prova p {
+  margin: 2px 0 0;
+}
+
+/* O anexo: vazio (tracejado) ou anexado (verde, com o "Trocar") */
+.anexo-do-pedido {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.anexo-pronto,
+.anexo-vazio {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--raio);
+}
+
+.anexo-pronto {
+  border: 1px solid var(--cor-ok-borda);
+  background: var(--cor-ok-fundo);
+}
+
+.anexo-pronto > svg {
+  flex: none;
+  color: var(--cor-ok-forte);
+}
+
+.anexo-vazio {
+  border: 1px dashed var(--cor-campo-borda);
+  background: var(--cor-fundo);
+  color: var(--cor-texto-suave);
+  font-size: 14px;
+}
+
+.anexo-vazio > svg {
+  flex: none;
+}
+
+.anexo-texto {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
+
+.anexo-texto .detalhe {
+  font-size: 12.5px;
+}
+
+/* "Que documento cada dado pede" e "Que dado pede documento" */
+.que-documento {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+}
+
+.que-documento li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid var(--cor-borda);
+}
+
+.que-documento li > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--area-eventos);
+}
+
+.que-documento li > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 14px;
+}
+
+.que-documento .detalhe {
+  font-size: 13px;
+}
+
+.rotulo-laranja {
+  color: var(--cor-atencao-texto);
+}
+
+.rotulo-verde {
+  color: var(--cor-ok-forte);
+}
+
+.rotulo-vermelho {
+  color: var(--cor-marca-texto);
+}
+
+/* "O seu documento: só a secretaria e a presidência abrem…" */
+.nota-cadeado {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  font-size: 13.5px;
+}
+
+.nota-cadeado > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--cor-marca-texto);
+}
+
+.acoes-direita {
+  justify-content: flex-end;
+}
+
+/* Os pedidos de correção da igreja (rodada 33): o dado, o selo, o antes riscado e o depois */
+.lista-pedidos-igreja {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+}
+
+.lista-pedidos-igreja li {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 0;
+  border-top: 1px solid var(--cor-borda);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.lista-pedidos-igreja li:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.lista-pedidos-igreja s {
+  color: var(--cor-texto-suave);
+}
+
+.pedido-igreja-topo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* Minha igreja › Ministros: a lista à esquerda, o ministro à direita (no celular, um de cada vez) */
+.mestre-detalhe {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+@media (min-width: 900px) {
+  .mestre-detalhe {
+    grid-template-columns: 270px minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 899.98px) {
+  .mestre-detalhe.com-escolhido .mestre-lista {
+    display: none;
+  }
+}
+
+.mestre-lista {
+  gap: 8px;
+  padding: 14px 10px;
+}
+
+.mestre-lista > .rotulo-caixa-alta {
+  padding: 0 8px;
+}
+
+.mestre-lista ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mestre-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: var(--raio);
+  color: var(--cor-texto);
+  text-decoration: none;
+}
+
+.mestre-item:hover {
+  background: var(--cor-fundo);
+}
+
+.mestre-item.ativo {
+  background: var(--cor-marca-suave);
+}
+
+.mestre-item-texto {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.mestre-item-texto .detalhe {
+  font-size: 12.5px;
+}
+
+.mestre-links {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 4px;
+  padding: 12px 8px 2px;
+  border-top: 1px solid var(--cor-borda);
+}
+
+.link-com-icone {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--cor-marca-texto);
+  text-decoration: none;
+}
+
+.mestre-painel {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+
+.mestre-vazio {
+  align-items: center;
+  text-align: center;
+  color: var(--cor-texto-suave);
+}
+
+.mestre-vazio p {
+  margin: 0;
+}
+
+.iniciais-grandes {
+  width: 44px;
+  height: 44px;
+  border-radius: 22px;
+  font-size: 14px;
+}
+
+/* O ministro aberto: o título (Hoje › Novo título | Data da consagração), a nota verde e os botões */
+.ficha-editar,
+.form-ficha-editar {
+  gap: 14px;
+}
+
+.form-ficha-editar {
+  display: flex;
+  flex-direction: column;
+}
+
+.ficha-editar-topo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.ficha-editar-topo h2 {
+  margin: 0;
+  font-size: 19px;
+}
+
+.etiqueta-cinza {
+  margin-left: auto;
+  padding: 4px 10px;
+  border: 1px solid var(--cor-borda);
+  border-radius: 999px;
+  background: var(--cor-fundo);
+  color: var(--cor-texto-suave);
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.titulo-hoje-novo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  align-items: end;
+}
+
+@media (min-width: 900px) {
+  .titulo-hoje-novo {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .titulo-hoje-novo .como-seta {
+    padding-bottom: 12px;
+  }
+}
+
+@media (max-width: 899.98px) {
+  /* no celular, como no desenho: o título de hoje riscado */
+  .titulo-hoje-novo .como-campo:first-child input {
+    text-decoration: line-through;
+  }
+
+  /* o ministro aberto não é um cartão: os campos ficam direto na tela */
+  .ficha-editar {
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  .ficha-editar-acoes .botao,
+  .ficha-editar-mais .botao {
+    flex: 1 1 auto;
+  }
+}
+
+.nota-verde {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--cor-ok-borda);
+  border-radius: var(--raio);
+  background: var(--cor-ok-fundo);
+  color: var(--cor-texto);
+  font-size: 14px;
+}
+
+.nota-verde > svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--cor-ok-forte);
+}
+
+.ficha-editar-acoes,
+.ficha-editar-mais {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.ficha-editar-salvar {
+  margin-left: auto;
+}
+
+/* Quem muda o quê: as 4 colunas (no celular, as etiquetas curtas) */
+.quadro-quem-muda {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+@media (min-width: 900px) {
+  .quadro-quem-muda {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.quadro-verde {
+  --quadro-cor: var(--cor-ok-forte);
+  --quadro-fundo: var(--cor-ok-fundo);
+}
+
+.quadro-laranja {
+  --quadro-cor: var(--area-eventos);
+  --quadro-fundo: var(--area-eventos-fundo);
+}
+
+.quadro-cinza {
+  --quadro-cor: var(--area-assembleias);
+  --quadro-fundo: var(--area-assembleias-fundo);
+}
+
+.quadro-vermelho {
+  --quadro-cor: var(--cor-marca);
+  --quadro-fundo: var(--cor-marca-suave);
+}
+
+.quadro-coluna {
+  gap: 6px;
+  border-top: 4px solid var(--quadro-cor);
+}
+
+.quadro-coluna h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.quadro-coluna > .detalhe {
+  margin: 0 0 4px;
+  font-size: 13px;
+}
+
+.quadro-coluna ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.quadro-coluna li {
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--quadro-fundo);
+  font-size: 13.5px;
+}
+
+@media (max-width: 899.98px) {
+  .quadro-coluna > .detalhe {
+    display: none;
+  }
+}
+
+@media (min-width: 900px) {
+  .quadro-coluna ul {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    gap: 0;
+  }
+
+  .quadro-coluna li {
+    position: relative;
+    padding: 9px 0 9px 14px;
+    border-top: 1px solid var(--cor-borda);
+    border-radius: 0;
+    background: none;
+    font-size: 14px;
+  }
+
+  .quadro-coluna li::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 16px;
+    width: 6px;
+    height: 6px;
+    border-radius: 3px;
+    background: var(--quadro-cor);
+  }
+}
+
+.nota-com-icone {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 14px;
+}
+
+.nota-com-icone > svg {
+  flex: none;
+  color: var(--cor-marca-texto);
+}
+
+@media (max-width: 899.98px) {
+  .nota-com-icone {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--cor-texto-suave);
+    font-size: 13.5px;
+  }
+
+  .nota-com-icone > svg {
+    display: none;
+  }
+}
+
+/* Quem edita: quem mexe à esquerda, "Dar acesso a mais alguém" à direita (no celular, o "+ Dar acesso" abre) */
+.quem-edita {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+@media (min-width: 900px) {
+  .quem-edita {
+    grid-template-columns: minmax(0, 1fr) 340px;
+  }
+}
+
+@media (max-width: 899.98px) {
+  .quem-edita:not(.com-escolhido) .form-dar-acesso,
+  .quem-edita.com-escolhido .quem-edita-lista {
+    display: none;
+  }
+}
+
+.lista-quem-edita {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+}
+
+.lista-quem-edita li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--cor-borda);
+}
+
+.lista-quem-edita li:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.lista-quem-edita .botao-link {
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.pode-nao-pode {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.lista-pode,
+.lista-nao-pode {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.lista-pode li,
+.lista-nao-pode li {
+  position: relative;
+  padding-left: 26px;
+}
+
+.lista-pode li::before,
+.lista-nao-pode li::before {
+  position: absolute;
+  left: 0;
+  top: 1px;
+  width: 18px;
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.lista-pode li::before {
+  content: '✓';
+  background: var(--cor-ok-fundo);
+  color: var(--cor-ok-forte);
+}
+
+.lista-nao-pode li::before {
+  content: '×';
+  background: var(--cor-marca-suave);
+  color: var(--cor-marca-texto);
+}
+
+.dar-acesso h2 {
+  margin: 0;
+}
+
+.criterios-acesso {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.criterios-acesso li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.criterios-acesso li > svg {
+  flex: none;
+  box-sizing: content-box;
+  padding: 4px;
+  border-radius: 50%;
+  background: var(--cor-ok-fundo);
+  color: var(--cor-ok-forte);
+}
+
+.criterios-acesso li > span {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 14px;
+}
+
+.criterios-acesso .detalhe {
+  font-size: 13px;
+}
+
+.form-dar-acesso,
+.candidatos {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.candidato {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio);
+  background: var(--cor-superficie);
+  color: var(--cor-texto);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.candidato.escolhido {
+  border: 2px solid var(--cor-marca);
+  background: var(--cor-marca-suave);
+}
+
+.candidato.escolhido > svg {
+  box-sizing: content-box;
+  padding: 3px;
+  border-radius: 6px;
+  background: var(--cor-marca);
+  color: var(--cor-superficie);
+}
+
+.candidato:disabled {
+  cursor: default;
+  color: var(--cor-texto-suave);
+}
+
+.texto-erro {
+  color: var(--cor-erro);
+}
+
+.botao-largo {
+  width: 100%;
+}
+
 /* ---------- Igrejas e a regularização (Fase 5.5, partes 5 e 6) ---------- */
 
 /* Os números grandes do alto (regulares, suspensas, sem registro, filiais) */
