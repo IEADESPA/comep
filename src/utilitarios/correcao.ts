@@ -2,6 +2,7 @@
 // fala dele. A regra vale no banco (interno.documentos_do_campo, que recusa o pedido sem o documento certo); a lista
 // daqui é a que a tela mostra, e o teste do banco (testes/banco/correcao_anexo.test.ts) confere que as duas batem.
 import type { CampoCorrecao, CampoCorrecaoIgreja } from '../dados/igrejas'
+import { formatarCnpj, formatarCpf } from './formatos.ts'
 
 /** Os documentos que se anexam ao pedido de correção (lista fechada, a mesma do banco). */
 export type DocumentoDaProva =
@@ -84,4 +85,109 @@ export function nomeDoArquivoDaProva(pasta: string, tipo: string): string {
   if (!extensao) throw new Error('Mande o documento em PDF ou foto (JPG, PNG ou WebP).')
   if (!UUID.test(pasta)) throw new Error('Pasta inválida.')
   return `${pasta}/${crypto.randomUUID()}.${extensao}`
+}
+
+/** Os tipos que o balde `igrejas` aceita (o cartão CNPJ e a ata da igreja; o mesmo balde dos documentos dela). */
+export const TIPOS_DA_IGREJA: Record<string, string> = {
+  'application/pdf': 'pdf',
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+}
+
+/** O tamanho máximo do arquivo da igreja (o do balde `igrejas`): 5 MB. */
+export const TAMANHO_MAXIMO_DA_IGREJA = 5 * 1024 * 1024
+
+/** O cartão CNPJ e a ata do pedido da igreja: na pasta da igreja, com um nome sorteado. */
+export function nomeDoArquivoDaIgreja(igrejaId: string, tipo: string): string {
+  const extensao = TIPOS_DA_IGREJA[tipo]
+  if (!extensao) throw new Error('Mande o documento da igreja em PDF, JPG ou PNG.')
+  if (!UUID.test(igrejaId)) throw new Error('Pasta inválida.')
+  return `${igrejaId}/correcao-${crypto.randomUUID()}.${extensao}`
+}
+
+/** O que impede o arquivo de subir (a mensagem), ou null. O balde confere de novo. */
+export function problemaNoArquivo(arquivo: { type: string; size: number }, balde: 'correcoes' | 'igrejas'): string | null {
+  const daIgreja = balde === 'igrejas'
+  if (!(daIgreja ? TIPOS_DA_IGREJA : TIPOS_DA_PROVA)[arquivo.type]) {
+    return daIgreja ? 'Mande o documento da igreja em PDF, JPG ou PNG.' : 'Mande o documento em PDF ou foto (JPG, PNG ou WebP).'
+  }
+  if (arquivo.size <= 0) return 'O arquivo está vazio. Escolha o documento de novo.'
+  if (arquivo.size > (daIgreja ? TAMANHO_MAXIMO_DA_IGREJA : TAMANHO_MAXIMO_DA_PROVA)) {
+    return daIgreja ? 'O arquivo passa de 5 MB. Mande uma foto menor ou o PDF.' : 'O arquivo passa de 10 MB. Mande uma foto menor ou o PDF.'
+  }
+  return null
+}
+
+/** 1258291 → "1,2 MB"; 184320 → "180 KB" (o mínimo é 1 KB). */
+export function tamanhoParaLer(bytes: number): string {
+  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} MB`
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`
+}
+
+/** O quadro "Que dado pede documento" (rodada 35, tela 2) e "Que documento cada dado pede" (tela 1). */
+export const COMO_PROVAR: Partial<Record<CampoCorrecao | CampoCorrecaoIgreja, string>> = {
+  nome: 'RG ou CNH; se mudou pelo casamento, a certidão de casamento',
+  cpf: 'Um documento com o número do CPF: RG novo, CNH ou o comprovante do CPF da Receita',
+  nome_mae: 'RG ou certidão de nascimento',
+  nome_pai: 'RG ou certidão de nascimento',
+  titulo: 'O certificado de consagração ou a ata da igreja que consagrou',
+  igreja_cnpj: 'O cartão CNPJ, tirado no site da Receita',
+  igreja_nome: 'O cartão CNPJ com o nome novo e, se o nome mudou de verdade, a ata que mudou o estatuto',
+}
+
+/** O aviso "Este dado exige prova" no pedido (rodada 35, telas 1 e 2). */
+export const AVISO_DA_PROVA: Partial<Record<CampoCorrecao | CampoCorrecaoIgreja, string>> = {
+  nome:
+    'Anexe um documento com o nome completo: RG ou CNH; se o nome mudou pelo casamento, a certidão de casamento. ' +
+    'Sem o anexo, o pedido não sai.',
+  cpf:
+    'Anexe um documento em que apareça o número do CPF: RG novo, CNH ou o comprovante do CPF, tirado no site da Receita. ' +
+    'Sem o anexo, o pedido não sai. Mande só a frente do documento, onde está o CPF.',
+  nome_mae: 'Anexe o RG ou a certidão de nascimento, onde aparece o nome da mãe. Sem o anexo, o pedido não sai.',
+  nome_pai: 'Anexe o RG ou a certidão de nascimento, onde aparece o nome do pai. Sem o anexo, o pedido não sai.',
+  titulo: 'Anexe o certificado de consagração ou a ata da igreja que consagrou. Sem o anexo, o pedido não sai.',
+  igreja_cnpj:
+    'Anexe o cartão CNPJ (o comprovante de inscrição, tirado no site da Receita), em PDF ou foto. Sem o anexo, o pedido não sai.',
+  igreja_nome:
+    'Anexe o cartão CNPJ com o nome novo (o comprovante de inscrição, tirado no site da Receita), em PDF ou foto. ' +
+    'Sem o anexo, o pedido não sai.',
+}
+
+/** "Confira no documento" (rodada 35): obrigatórios para aceitar (pergunta 2); sem todos, "Confira os itens do documento". */
+export const CONFIRA_NO_DOCUMENTO: Partial<Record<CampoCorrecao | CampoCorrecaoIgreja, readonly string[]>> = {
+  nome: ['O nome no documento é o do pedido', 'O documento é do ministro (confira a foto, a filiação ou o CPF)'],
+  cpf: ['O CPF no documento é o do pedido', 'O nome no documento é o do ministro'],
+  nome_mae: ['O nome da mãe no documento é o do pedido', 'O nome no documento é o do ministro'],
+  nome_pai: ['O nome do pai no documento é o do pedido', 'O nome no documento é o do ministro'],
+  titulo: ['O título no documento é o do pedido', 'O nome no documento é o do ministro'],
+  igreja_cnpj: ['O número do cartão é o do pedido', 'O nome no cartão é o desta igreja', 'A situação no cartão está "Ativa"'],
+  igreja_nome: ['O nome no cartão é o do pedido', 'O CNPJ no cartão é o desta igreja', 'A situação no cartão está "Ativa"'],
+}
+
+/** "O sistema já conferiu": o que veio de public.conferencia_da_correcao, na frase do desenho. */
+export function oSistemaConferiu(
+  campo: CampoCorrecao | CampoCorrecaoIgreja,
+  c: { exige_prova?: boolean; anexo: boolean; digitos_ok: boolean | null; unico: boolean | null },
+): { texto: string; ok: boolean }[] {
+  const itens: { texto: string; ok: boolean }[] = []
+  if (campo === 'cpf') {
+    itens.push({ texto: 'Os dígitos do CPF novo conferem', ok: c.digitos_ok === true })
+    itens.push({ texto: 'Nenhum outro ministro tem este CPF', ok: c.unico === true })
+  }
+  if (campo === 'igreja_cnpj') {
+    itens.push({ texto: 'Os dígitos do CNPJ novo conferem', ok: c.digitos_ok === true })
+    itens.push({ texto: 'Nenhuma outra igreja tem este CNPJ', ok: c.unico === true })
+  }
+  // o dado que não pede prova (telefone, e-mail, função, igreja) não fala de documento
+  if (c.exige_prova === false && !c.anexo) return itens
+  const daIgreja = campo === 'igreja_cnpj' || campo === 'igreja_nome'
+  itens.push({ texto: daIgreja ? 'O cartão CNPJ veio anexo' : 'O documento veio anexo', ok: c.anexo })
+  return itens
+}
+
+/** Como mostrar um valor do pedido: o CPF e o CNPJ com a pontuação; vazio vira "(vazio)". */
+export function valorParaLer(campo: CampoCorrecao | CampoCorrecaoIgreja | null, valor: string | null): string {
+  if (!valor) return '(vazio)'
+  if (campo === 'cpf') return formatarCpf(valor)
+  return campo === 'igreja_cnpj' ? formatarCnpj(valor) : valor
 }

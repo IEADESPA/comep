@@ -433,6 +433,8 @@ export type PedidoCorrecao = {
   id: string
   /** null = o pedido é da IGREJA (`igreja_id` é a igreja corrigida; D-10) */
   pessoa_id: string | null
+  /** quem pediu (a própria pessoa, ou quem preside a igreja) */
+  pedido_por: string
   /** no pedido da pessoa, a igreja dela; no da igreja, a igreja corrigida */
   igreja_id: string | null
   texto: string
@@ -451,8 +453,8 @@ export type PedidoCorrecao = {
   igreja: { nome: string } | null
 }
 
-const CAMPOS_PEDIDO =
-  'id, pessoa_id, igreja_id, texto, campo, valor_atual, valor_pedido, situacao, resposta, criado_em, respondido_em, ' +
+export const CAMPOS_PEDIDO =
+  'id, pessoa_id, igreja_id, pedido_por, texto, campo, valor_atual, valor_pedido, situacao, resposta, criado_em, respondido_em, ' +
   'pessoa:pessoas!pedidos_correcao_pessoa_id_fkey(nome), autor:pessoas!pedidos_correcao_pedido_por_fkey(nome), ' +
   'igreja:igrejas!pedidos_correcao_igreja_id_fkey(nome)'
 

@@ -79,6 +79,12 @@ export function formatarDataHora(instante: string): string {
   })
 }
 
+/** "25/11/2026, 08h15": a data e a hora de um instante, no fuso de Parauapebas. */
+export function formatarDiaEHora(instante: string): string {
+  const hora = new Date(instante).toLocaleTimeString('pt-BR', { timeZone: 'America/Belem', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+  return `${formatarDataDeInstante(instante)}, ${hora.replace(':', 'h')}`
+}
+
 /** Hoje, no formato do campo de data (AAAA-MM-DD), no fuso de Parauapebas. */
 export function hojeIso(): string {
   return new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Belem' })

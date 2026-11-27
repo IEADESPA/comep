@@ -667,6 +667,7 @@ begin
       'pessoa_id', v.pessoa_id,
       'nome', p.nome,
       'numero_registro', a.numero_registro,
+      'em_dia', interno.esta_em_dia(v.pessoa_id),
       'titulo_id', t.titulo_id,
       'titulo', tm.nome,
       'titulo_desde', t.desde,

@@ -3,7 +3,20 @@
 // daqui é a mesma de lá. Rodar: npm test
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { COM_O_DOCUMENTO, DOCUMENTOS_DA_PROVA, NOME_DO_DOCUMENTO, exigeProva, nomeDoArquivoDaProva } from '../../src/utilitarios/correcao.ts'
+import {
+  AVISO_DA_PROVA,
+  CONFIRA_NO_DOCUMENTO,
+  COM_O_DOCUMENTO,
+  COMO_PROVAR,
+  DOCUMENTOS_DA_PROVA,
+  NOME_DO_DOCUMENTO,
+  exigeProva,
+  nomeDoArquivoDaIgreja,
+  nomeDoArquivoDaProva,
+  oSistemaConferiu,
+  problemaNoArquivo,
+  tamanhoParaLer,
+} from '../../src/utilitarios/correcao.ts'
 
 describe('o documento que cada dado pede (rodada 35)', () => {
   it('o nome, o CPF e a filiação pedem o documento de identidade; o título, o certificado ou a ata', () => {
@@ -51,5 +64,71 @@ describe('o nome do arquivo no balde (sem o nome original, que pode ter o nome d
   it('o tipo que o balde não aceita não vira nome', () => {
     assert.throws(() => nomeDoArquivoDaProva('0b7c2f0e-1d2a-4c3b-9e8f-112233445566', 'text/html'))
     assert.throws(() => nomeDoArquivoDaProva('../outra-pasta', 'image/png'))
+  })
+})
+
+describe('o arquivo da prova antes de subir (rodada 35)', () => {
+  it('o do ministro vai ao balde correcoes: PDF ou foto, até 10 MB', () => {
+    assert.equal(problemaNoArquivo({ type: 'image/jpeg', size: 1_200_000 }, 'correcoes'), null)
+    assert.equal(problemaNoArquivo({ type: 'image/webp', size: 1_200_000 }, 'correcoes'), null)
+    assert.match(problemaNoArquivo({ type: 'text/html', size: 10 }, 'correcoes') ?? '', /PDF ou foto/)
+    assert.match(problemaNoArquivo({ type: 'application/pdf', size: 10 * 1024 * 1024 + 1 }, 'correcoes') ?? '', /10 MB/)
+    assert.match(problemaNoArquivo({ type: 'application/pdf', size: 0 }, 'correcoes') ?? '', /vazio/)
+  })
+
+  it('o da igreja vai ao balde igrejas: PDF, JPG ou PNG, até 5 MB', () => {
+    assert.equal(problemaNoArquivo({ type: 'application/pdf', size: 180_000 }, 'igrejas'), null)
+    assert.match(problemaNoArquivo({ type: 'image/webp', size: 180_000 }, 'igrejas') ?? '', /PDF, JPG ou PNG/)
+    assert.match(problemaNoArquivo({ type: 'image/png', size: 5 * 1024 * 1024 + 1 }, 'igrejas') ?? '', /5 MB/)
+  })
+
+  it('o cartão e a ata da igreja: na pasta da igreja, com um nome sorteado', () => {
+    const igreja = '1c2d3e4f-5a6b-4c7d-8e9f-a0b1c2d3e4f5'
+    assert.match(nomeDoArquivoDaIgreja(igreja, 'application/pdf'), new RegExp(`^${igreja}/correcao-[0-9a-f-]{36}[.]pdf$`))
+    assert.throws(() => nomeDoArquivoDaIgreja(igreja, 'image/webp'))
+  })
+
+  it('o tamanho para ler, no padrão brasileiro', () => {
+    assert.equal(tamanhoParaLer(1_258_291), '1,2 MB')
+    assert.equal(tamanhoParaLer(184_320), '180 KB')
+    assert.equal(tamanhoParaLer(300), '1 KB')
+  })
+
+  it('o quadro "Que dado pede documento" e o aviso do pedido cobrem cada dado que exige prova', () => {
+    for (const campo of ['nome', 'cpf', 'nome_mae', 'nome_pai', 'titulo', 'igreja_nome', 'igreja_cnpj'] as const) {
+      assert.ok(COMO_PROVAR[campo], campo)
+      assert.match(AVISO_DA_PROVA[campo] ?? '', /Sem o anexo, o pedido não sai\./, campo)
+    }
+    assert.equal(COMO_PROVAR.cpf, 'Um documento com o número do CPF: RG novo, CNH ou o comprovante do CPF da Receita')
+  })
+})
+
+describe('a página de conferir (rodada 35, telas 3 e 4; pergunta 2: os quadradinhos são obrigatórios)', () => {
+  it('o que conferir no documento, como no desenho', () => {
+    assert.deepEqual(CONFIRA_NO_DOCUMENTO.cpf, ['O CPF no documento é o do pedido', 'O nome no documento é o do ministro'])
+    assert.deepEqual(CONFIRA_NO_DOCUMENTO.igreja_cnpj, [
+      'O número do cartão é o do pedido',
+      'O nome no cartão é o desta igreja',
+      'A situação no cartão está "Ativa"',
+    ])
+    for (const campo of ['nome', 'nome_mae', 'nome_pai', 'titulo', 'igreja_nome'] as const) {
+      assert.ok((CONFIRA_NO_DOCUMENTO[campo] ?? []).length >= 2, campo)
+    }
+  })
+
+  it('o que o sistema já conferiu: os dígitos e o único só no CPF e no CNPJ', () => {
+    assert.deepEqual(oSistemaConferiu('cpf', { exige_prova: true, anexo: true, digitos_ok: true, unico: true }), [
+      { texto: 'Os dígitos do CPF novo conferem', ok: true },
+      { texto: 'Nenhum outro ministro tem este CPF', ok: true },
+      { texto: 'O documento veio anexo', ok: true },
+    ])
+    assert.deepEqual(oSistemaConferiu('igreja_cnpj', { exige_prova: true, anexo: true, digitos_ok: true, unico: false }), [
+      { texto: 'Os dígitos do CNPJ novo conferem', ok: true },
+      { texto: 'Nenhuma outra igreja tem este CNPJ', ok: false },
+      { texto: 'O cartão CNPJ veio anexo', ok: true },
+    ])
+    assert.deepEqual(oSistemaConferiu('nome', { exige_prova: true, anexo: true, digitos_ok: null, unico: null }), [{ texto: 'O documento veio anexo', ok: true }])
+    // o dado que não pede prova (telefone, e-mail) não fala de documento
+    assert.deepEqual(oSistemaConferiu('telefone', { exige_prova: false, anexo: false, digitos_ok: null, unico: null }), [])
   })
 })

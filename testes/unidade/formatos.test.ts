@@ -6,6 +6,7 @@ import {
   contemTexto,
   formatarCnpj,
   formatarData,
+  formatarDiaEHora,
   limparCnpj,
   mascararCnpj,
   problemaNoCnpj,
@@ -81,5 +82,11 @@ describe('textos e datas', () => {
   it('formata data do banco para o padrão brasileiro', () => {
     assert.equal(formatarData('2026-01-10'), '10/01/2026')
     assert.equal(formatarData(null), '')
+  })
+
+  it('a data e a hora no fuso de Parauapebas, como no desenho ("25/11/2026, 08h15")', () => {
+    assert.equal(formatarDiaEHora('2026-11-25T11:15:00Z'), '25/11/2026, 08h15')
+    // 22h30 em Parauapebas ainda é o mesmo dia, embora já seja o dia seguinte em UTC
+    assert.equal(formatarDiaEHora('2026-11-26T01:30:00Z'), '25/11/2026, 22h30')
   })
 })

@@ -18,19 +18,13 @@ import {
 } from '../../dados/igrejas'
 import { useCarregar } from '../../estado/useCarregar'
 import { useUmaVez } from '../../estado/useUmaVez'
-import { formatarCnpj, formatarCpf, formatarDataDeInstante } from '../../utilitarios/formatos'
+import { valorParaLer } from '../../utilitarios/correcao'
+import { formatarDataDeInstante } from '../../utilitarios/formatos'
 
 const CLASSE = { pendente: 'etiqueta etiqueta-conferencia', atendido: 'etiqueta etiqueta-ok', recusado: 'etiqueta etiqueta-atraso' }
 
 /** Um dado que pode ser corrigido, com como está hoje (vazio = não informado). */
 export type DadoCorrigivel = { campo: CampoCorrecao; atual: string }
-
-/** Como mostrar um valor: o CPF e o CNPJ com a pontuação; vazio vira "(vazio)". */
-function valorParaLer(campo: PedidoCorrecao['campo'], valor: string | null): string {
-  if (!valor) return '(vazio)'
-  if (campo === 'cpf') return formatarCpf(valor)
-  return campo === 'igreja_cnpj' ? formatarCnpj(valor) : valor
-}
 
 /** De quem é o pedido: o nome do ministro ou, no pedido da igreja (D-10), o nome da igreja. */
 function nomeDoPedido(p: PedidoCorrecao, nomes?: Map<string, string>): string {

@@ -480,6 +480,8 @@ describe('Rodada 36 — a igreja muda direto os dados dos ministros dela', () =>
     const doPastor = ministros.find((m) => m.pessoa_id === pessoa[pastorA])!
     assert.deepEqual({ preside: doPastor.preside, voce: doPastor.voce }, { preside: true, voce: true })
     assert.equal(ministros.find((m) => m.pessoa_id === pessoa[ministro1])!.titulo, 'Presbítero')
+    // o desenho mostra "em dia" (o secretário com acesso também vê se estão em dia)
+    assert.equal((ministros.find((m) => m.pessoa_id === pessoa[ministro1]) as unknown as { em_dia: boolean }).em_dia, true)
     assert.ok(!ministros.some((m) => m.pessoa_id === pessoa[ministroB]))
     assert.ok(!JSON.stringify(ministros).includes('cpf'))
     await assert.rejects(chamar(pastorB, 'select public.ministros_da_igreja_para_editar($1)', [igrejaA]), erroComCodigo(SEM_PERMISSAO))
