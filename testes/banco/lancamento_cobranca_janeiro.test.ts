@@ -3,21 +3,11 @@
 // e a prova não se desencontrarem. Dados de mentira. Rodar: npm test
 
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { before, describe, it } from 'node:test'
 import { como, criarBanco, criarUsuario, darPerfil } from './ambiente.ts'
+import { blocoDoRoteiro as doRoteiro } from './roteiro_lancamento.ts'
 
-const MARCA = '<!-- teste: cobranca-em-janeiro'
-
-/** O bloco ```sql logo depois da marca, no roteiro do lançamento. */
-function blocoDoRoteiro(): string {
-  const roteiro = readFileSync(join(import.meta.dirname, '..', '..', 'docs', 'lancamento.md'), 'utf8').replace(/\r\n/g, '\n')
-  const depoisDaMarca = roteiro.slice(roteiro.indexOf(MARCA))
-  const achado = /```sql\n([\s\S]*?)\n```/.exec(depoisDaMarca)
-  if (roteiro.indexOf(MARCA) < 0 || !achado) throw new Error('O bloco da cobrança em janeiro não está em docs/lancamento.md.')
-  return achado[1]
-}
+const blocoDoRoteiro = () => doRoteiro('cobranca-em-janeiro')
 
 type Cobranca = { competencia: string; vencimento: string; tipo: string; valor: string }
 
