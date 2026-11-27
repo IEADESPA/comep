@@ -40,6 +40,12 @@ As variáveis `TESTE_*` não mudam: o endereço `/comep/teste/` continua no banc
 
 Os avisos no celular da produção: `node scripts/ligar-avisos.mjs --remote=xwdnhdbpdpluotxjiawf --e-o-lancamento` (o script pede a palavra LANÇAMENTO digitada), publicar a função `enviar-avisos` na produção e pôr a chave pública que o script mostra na variável `VAPID_PUBLICA` (passo a passo em `docs/avisos-no-celular.md`). Nenhum segredo aparece na tela.
 
+A rotina que apaga o documento da correção 30 dias depois da resposta (LGPD, rodada 35): publicar a função
+(`npx supabase functions deploy apagar-anexos --remote=xwdnhdbpdpluotxjiawf`) e ligar a rotina diária com
+`node scripts/ligar-apagar-anexos.mjs --remote=xwdnhdbpdpluotxjiawf --e-o-lancamento` (o script pede a palavra
+LANÇAMENTO digitada). Ela roda às 03h30 de Parauapebas. Sem ela, o documento já não abre depois do dia (a regra do balde
+bloqueia), mas o arquivo continua guardado: ligar no mesmo dia do lançamento.
+
 Depois, rodar de novo o fluxo **Verificar e publicar** (Actions → Run workflow, na `main`). Conferir que `https://ieadespa.github.io/comep/` abre **sem** a faixa amarela e que `/comep/teste/` continua **com** ela.
 
 ### 2. Primeiros acessos
