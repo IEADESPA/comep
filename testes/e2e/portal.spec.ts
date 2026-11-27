@@ -94,12 +94,20 @@ test.describe('ministro', () => {
     await expect(page.getByRole('dialog', { name: 'QR Code da credencial' })).toBeVisible()
   })
 
-  test('Privacidade: "quem mexeu nos seus dados" junta as linhas iguais do mesmo dia (D-13)', async ({ page }) => {
+  test('Privacidade: "quem mexeu nos meus dados", com a frase completa, junta as linhas iguais do mesmo dia (D-13; rodada 36)', async ({
+    page,
+  }) => {
     await page.goto('meu-perfil/privacidade')
-    await expect(page.getByRole('heading', { name: 'Quem mexeu nos seus dados (últimos 90 dias)' })).toBeVisible()
+    const quemMexeu = page.getByRole('region', { name: 'Quem mexeu nos meus dados' })
+    await expect(quemMexeu).toBeVisible()
+    await expect(quemMexeu.getByRole('link', { name: 'Algo errado? Pedir correção' })).toHaveAttribute('href', /\/meu-perfil\/correcoes$/)
+    await expect(quemMexeu).toContainText('Os últimos 90 dias. Cada mudança feita pela igreja também chega no sino.')
     // o ministro fictício tem as mensalidades registradas de uma vez (enquanto estiverem nos últimos 90 dias)
-    const linhas = await page.getByRole('list', { name: 'Quem mexeu nos seus dados' }).getByRole('listitem').allInnerTexts()
-    expect(new Set(linhas).size).toBe(linhas.length)
+    const lista = page.getByRole('list', { name: 'Quem mexeu nos meus dados' })
+    if ((await lista.count()) > 0) {
+      const linhas = await lista.getByRole('listitem').allInnerTexts()
+      expect(new Set(linhas).size).toBe(linhas.length)
+    }
   })
 })
 
