@@ -2,11 +2,13 @@
 // porque a pessoa digita errado. Quem pede escolhe o dado numa lista fechada, vê como está e diz como deve ficar; a
 // secretaria (ou a presidência) aceita, e a correção entra sozinha no cadastro, ou recusa com o motivo.
 import { useState, type ReactNode } from 'react'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import { Mensagem, MostrarCarga } from '../../componentes/Basicos'
 import { Icone } from '../../componentes/Icone'
-import { Chip, Selo } from '../../componentes/Telas'
+import { Selo } from '../../componentes/Telas'
 import type { Igreja, Titulo } from '../../dados/cadastros'
+import { ok } from '../../dados/cliente'
+import { anexosDosPedidos } from '../../dados/correcoes'
 import {
   listarPedidosCorrecao,
   NOME_DA_SITUACAO_PEDIDO,
@@ -190,17 +192,32 @@ export function ListaDePedidos({ pedidos, nomes }: { pedidos: PedidoCorrecao[]; 
   )
 }
 
-/** Para a secretaria e a presidência: os pedidos esperando resposta (Ministros e inscrições › Correções pedidas). */
+/**
+ * Para a secretaria e a presidência: os pedidos dos MINISTROS esperando resposta (Ministros e inscrições › Correções
+ * pedidas). Os da igreja (o nome e o CNPJ) ficam em Igrejas › Para conferir › Correções da igreja (rodada 33). O pedido
+ * com o documento anexo se confere ao lado dele (rodada 35): o botão leva à página de conferir.
+ */
 export function CorrecoesPendentes() {
-  const [carga, recarregar] = useCarregar(() => listarPedidosCorrecao({ pendentes: true }))
-  const [retorno, setRetorno] = useState<{ sucesso?: string; erro?: string }>({})
+  const location = useLocation()
+  const [carga, recarregar] = useCarregar(async () => {
+    const r = await listarPedidosCorrecao({ pendentes: true })
+    if (r.erro !== null) return r
+    const pedidos = r.dados.filter((p) => p.pessoa_id !== null)
+    const anexos = await anexosDosPedidos(pedidos.map((p) => p.id))
+    if (anexos.erro !== null) return anexos
+    return ok({ pedidos, comDocumento: new Set(anexos.dados.filter((a) => a.papel === 'prova').map((a) => a.pedido_id)) })
+  })
+  // a resposta dada na página de conferir volta para cá como mensagem
+  const [retorno, setRetorno] = useState<{ sucesso?: string; erro?: string }>({
+    sucesso: (location.state as { mensagem?: string } | null)?.mensagem,
+  })
   const concluir = (r: { erro: string | null }, sucesso: string) => {
     setRetorno(r.erro !== null ? { erro: r.erro } : { sucesso })
     if (r.erro === null) recarregar()
   }
   return (
     <MostrarCarga carga={carga} recarregar={recarregar}>
-      {(pedidos) => (
+      {({ pedidos, comDocumento }) => (
         <section className="painel" aria-labelledby="titulo-correcoes">
           <h2 id="titulo-correcoes">Correções no cadastro ({pedidos.length})</h2>
           <p className="detalhe">Aceita, a correção entra sozinha no cadastro. Para recusar, diga o motivo.</p>
@@ -210,7 +227,7 @@ export function CorrecoesPendentes() {
           ) : (
             <ul className="lista-linhas bloco" aria-label="Pedidos de correção pendentes">
               {pedidos.map((p) => (
-                <Pendente key={p.id} p={p} aoConcluir={concluir} />
+                <Pendente key={p.id} p={p} comDocumento={comDocumento.has(p.id)} aoConcluir={concluir} />
               ))}
             </ul>
           )}
@@ -220,39 +237,36 @@ export function CorrecoesPendentes() {
   )
 }
 
-function Pendente({ p, aoConcluir }: { p: PedidoCorrecao; aoConcluir: (r: { erro: string | null }, s: string) => void }) {
+function Pendente({
+  p,
+  comDocumento,
+  aoConcluir,
+}: {
+  p: PedidoCorrecao
+  comDocumento: boolean
+  aoConcluir: (r: { erro: string | null }, s: string) => void
+}) {
   const [recusando, setRecusando] = useState(false)
   const [resposta, setResposta] = useState('')
   const [enviando, umaVez] = useUmaVez()
   const nome = nomeDoPedido(p)
   const estruturado = p.campo !== null
-  // D-10: o pedido da igreja (o nome ou o CNPJ, pedido por quem preside) entra na mesma fila, com o selo Igreja e o
-  // link para a ficha da igreja
-  const daIgreja = p.pessoa_id === null
   return (
     <li className="correcao-pendente" aria-label={`Correção: ${nome}`}>
       <span className="linha-corpo">
-        {daIgreja ? (
-          <strong className="correcao-da-igreja">
-            <Chip area="eventos">
-              <Icone nome="igreja" tamanho={14} />
-              Igreja
-            </Chip>
-            <span>
-              <Link to={`/igrejas/${p.igreja_id}`}>{nome}</Link>
-              {p.campo && ` · ${NOME_DO_CAMPO[p.campo]}`}
-            </span>
-          </strong>
-        ) : (
-          <strong>
-            <Link to={`/ministros/${p.pessoa_id}`}>{nome}</Link>
-            {p.campo && ` · ${NOME_DO_CAMPO[p.campo]}`}
-          </strong>
-        )}
+        <strong>
+          <Link to={`/ministros/${p.pessoa_id}`}>{nome}</Link>
+          {p.campo && ` · ${NOME_DO_CAMPO[p.campo]}`}
+        </strong>
         <ResumoDaCorrecao p={p} />
         <span>
           Pedido por {p.autor?.nome ?? '—'} em {formatarDataDeInstante(p.criado_em)}
         </span>
+        {comDocumento && (
+          <span className="correcao-com-documento">
+            <Icone nome="clipe" tamanho={14} /> Com o documento anexo: confira antes de aceitar
+          </span>
+        )}
         {recusando && (
           <form
             className="form-linha form-compacto"
@@ -280,21 +294,28 @@ function Pendente({ p, aoConcluir }: { p: PedidoCorrecao; aoConcluir: (r: { erro
           <button type="button" className="botao botao-secundario" disabled={enviando} onClick={() => setRecusando(true)}>
             Recusar
           </button>
-          <button
-            type="button"
-            className="botao"
-            disabled={enviando}
-            onClick={() =>
-              void umaVez(async () =>
-                aoConcluir(
-                  await responderCorrecao(p.id, true, ''),
-                  estruturado ? `Correção de ${nome}: aceita e já no cadastro.` : `Correção de ${nome}: atendida.`,
-                ),
-              )
-            }
-          >
-            {estruturado ? 'Aceitar' : 'Atendido'}
-          </button>
+          {comDocumento ? (
+            // o documento se confere aberto ao lado, com os itens marcados (rodada 35): aqui não se aceita direto
+            <Link to={`/ministros/correcoes/${p.id}`} className="botao">
+              Conferir
+            </Link>
+          ) : (
+            <button
+              type="button"
+              className="botao"
+              disabled={enviando}
+              onClick={() =>
+                void umaVez(async () =>
+                  aoConcluir(
+                    await responderCorrecao(p.id, true, ''),
+                    estruturado ? `Correção de ${nome}: aceita e já no cadastro.` : `Correção de ${nome}: atendida.`,
+                  ),
+                )
+              }
+            >
+              {estruturado ? 'Aceitar' : 'Atendido'}
+            </button>
+          )}
         </span>
       )}
     </li>

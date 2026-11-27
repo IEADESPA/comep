@@ -29,6 +29,18 @@ function Contagem({ n }: { n: number | undefined }) {
   )
 }
 
+/** A contagem da subfunção, entre parênteses depois do nome ("Documentos (3)", rodada 33). */
+function ContagemDaSubfuncao({ n }: { n: number | undefined }) {
+  if (!n) return null
+  return (
+    <>
+      {' '}
+      <span aria-hidden="true">({n > 99 ? '99+' : n})</span>
+      <span className="somente-leitor">, {n === 1 ? '1 pendente' : `${n} pendentes`}</span>
+    </>
+  )
+}
+
 /** Notebook: o miolo da coluna vermelha quando um módulo está aberto. */
 export function MenuDoModulo({ local, funcoes, pendencias, trilho = false }: PropsMenuDoModulo & { trilho?: boolean }) {
   const { modulo, funcao: aberta, subfuncao } = local
@@ -104,6 +116,7 @@ export function MenuDoModulo({ local, funcoes, pendencias, trilho = false }: Pro
                         aria-current={s === subfuncao ? 'page' : undefined}
                       >
                         {s.titulo}
+                        <ContagemDaSubfuncao n={s.pendencia ? pendencias[s.pendencia] : undefined} />
                       </Link>
                     </li>
                   ))}
@@ -174,6 +187,7 @@ export function SeletorDeFuncao({ local, funcoes, pendencias }: PropsMenuDoModul
                             onClick={() => setAberto(false)}
                           >
                             {s.titulo}
+                            <ContagemDaSubfuncao n={s.pendencia ? pendencias[s.pendencia] : undefined} />
                           </Link>
                         </li>
                       ))}

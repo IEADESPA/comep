@@ -49,7 +49,7 @@ export function VisorDoDocumento({
       try {
         let total = 1
         if (r.dados.type === 'application/pdf' || caminho.endsWith('.pdf')) {
-          const { desenharPaginas } = await import('./pdf')
+          const { desenharPaginas } = await import('./leitorPdf')
           if (!ativo) return
           total = await desenharPaginas(await r.dados.arrayBuffer(), novoCanvas)
         } else {

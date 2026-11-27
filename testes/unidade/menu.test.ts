@@ -118,6 +118,35 @@ describe('o menu do módulo', () => {
   })
 })
 
+describe('as correções da igreja e as mudanças das igrejas (rodadas 33, 35 e 36)', () => {
+  it('Para conferir abre em 3 subfunções, cada uma com a sua contagem; a análise da igreja nova fica em Igrejas novas', () => {
+    assert.deepEqual(onde('/igrejas/conferir'), ['igrejas', 'conferir', 'Igrejas novas'])
+    assert.deepEqual(onde('/igrejas/conferir/8f1d2c3b-0000-4000-8000-000000000001'), ['igrejas', 'conferir', 'Igrejas novas'])
+    assert.deepEqual(onde('/igrejas/conferir/documentos'), ['igrejas', 'conferir', 'Documentos'])
+    assert.deepEqual(onde('/igrejas/conferir/correcoes'), ['igrejas', 'conferir', 'Correções da igreja'])
+    assert.deepEqual(onde('/igrejas/conferir/correcoes/8f1d2c3b-0000-4000-8000-000000000001'), ['igrejas', 'conferir', 'Correções da igreja'])
+    const conferir = MODULOS.find((m) => m.chave === 'igrejas')!.funcoes.find((f) => f.chave === 'conferir')!
+    assert.deepEqual(
+      conferir.subfuncoes!.map((s) => s.pendencia),
+      ['igrejasNovas', 'igrejasDocumentos', 'igrejasCorrecoes'],
+    )
+  })
+
+  it('o pedido do ministro com documento se confere dentro de Correções pedidas', () => {
+    assert.deepEqual(onde('/ministros/correcoes/8f1d2c3b-0000-4000-8000-000000000001'), ['ministros', 'correcoes', null])
+  })
+
+  it('"Mudanças das igrejas" só para a secretaria e a presidência, entre Correções pedidas e Cadastrar ministro', () => {
+    const ministros = MODULOS.find((m) => m.chave === 'ministros')!
+    assert.deepEqual(onde('/ministros/mudancas'), ['ministros', 'mudancas', null])
+    assert.deepEqual(
+      funcoesVisiveis(ministros, ['secretaria']).map((f) => f.chave),
+      ['ministros', 'pedidos', 'correcoes', 'mudancas', 'cadastrar'],
+    )
+    assert.equal(funcoesVisiveis(ministros, ['tesouraria']).some((f) => f.chave === 'mudancas'), false)
+  })
+})
+
 describe('a tabela dos ministros', () => {
   it('as iniciais deixam de fora o título abreviado', () => {
     assert.equal(iniciaisDe('Pr. Marcos Antônio Lima'), 'ML')
