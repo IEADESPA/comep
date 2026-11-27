@@ -1,0 +1,280 @@
+// A tela Perfis de acesso da rodada 38 (perfis-2, 32.1, aprovada em 27/11/2026) e as decisões do presidente:
+//   * "Dar um perfil" e "Tirar o perfil" pelas funções dar_perfil e tirar_perfil, sempre com o motivo, que fica na
+//     auditoria; quem deu e quando ficam na própria linha; a pessoa recebe o aviso no sino;
+//   * só a presidência dá e tira (como antes); só a quem já tem acesso ao sistema; os 4 perfis da tela;
+//   * o "Administrador técnico" não se dá pela tela nem pela API: só a IEADESPA, pelo banco (Q11, S9-06);
+//   * o perfil dado à mão entra sem prazo (Q10): nada de "até quando" no banco por enquanto;
+//   * quem sai do COMEP (desligamento ou falecimento) perde as linhas dos perfis dados à mão (S9-10), sem derrubar o
+//     último perfil de Presidência.
+// Dados fictícios. Rodar: npm test
+
+import type { PGlite } from '@electric-sql/pglite'
+import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
+import { before, describe, it } from 'node:test'
+import { como, criarBanco, criarUsuario, darPerfil, erroComCodigo } from './ambiente.ts'
+
+const SEM_PERMISSAO = '42501'
+const BLOQUEADO_PELO_BANCO = 'P0001'
+
+describe('Perfis de acesso: dados à mão pela tela (rodada 38)', () => {
+  let db: PGlite
+  let presidencia: string
+  let secretaria: string
+  let administrador: string
+  const ministros: string[] = []
+  const pessoas: string[] = []
+  let semLogin: string
+  let candidato: string
+  let pessoaCandidato: string
+  let pessoaPresidencia: string
+
+  const chamar = (quem: string | null, sql: string, params: unknown[] = []) => como(db, quem, () => db.query(sql, params))
+  const um = async <T>(quem: string | null, sql: string, params: unknown[] = []) =>
+    (await chamar(quem, sql, params)).rows[0] as T
+  const dar = (quem: string | null, pessoa: string, perfil: string, motivo: string | null = 'Ajudar a conferir os pedidos da reunião') =>
+    um<{ id: string }>(quem, 'select public.dar_perfil($1, $2::public.perfil_acesso, $3) as id', [pessoa, perfil, motivo])
+  const tirar = (quem: string | null, id: string, motivo: string | null = 'A reunião terminou') =>
+    chamar(quem, 'select public.tirar_perfil($1, $2)', [id, motivo])
+  const tem = async (quem: string, perfil: string) => (await um<{ t: boolean }>(quem, `select interno.tenho_perfil('${perfil}') as t`)).t
+  const pessoaDe = async (usuario: string) =>
+    (await db.query<{ id: string }>('select id from public.pessoas where usuario_id = $1', [usuario])).rows[0].id
+  const associar = (pessoa: string) =>
+    db.query("insert into public.associados (pessoa_id, forma_admissao, admitido_em) values ($1, 'cadastro_inicial', '2021-06-01')", [pessoa])
+
+  before(async () => {
+    db = await criarBanco()
+    presidencia = await criarUsuario(db, 'presidencia@teste.local', 'Pr. Paulo Fictício')
+    secretaria = await criarUsuario(db, 'secretaria@teste.local', 'Ir. Rute Fictícia')
+    administrador = await criarUsuario(db, 'admin@teste.local', 'Operador Fictício')
+    await darPerfil(db, presidencia, 'presidencia')
+    await darPerfil(db, secretaria, 'secretaria')
+    await darPerfil(db, administrador, 'admin_tecnico')
+    pessoaPresidencia = await pessoaDe(presidencia)
+    for (let i = 1; i <= 6; i++) {
+      const u = await criarUsuario(db, `m${i}@teste.local`, `Ministro Fictício ${i}`)
+      ministros.push(u)
+      pessoas.push(await pessoaDe(u))
+      await associar(pessoas[i - 1])
+    }
+    // associado ativo que ainda não tem login (cadastrado pela secretaria)
+    semLogin = (await db.query<{ id: string }>("insert into public.pessoas (nome) values ('Associado Sem Login Fictício') returning id")).rows[0].id
+    await associar(semLogin)
+    // login criado pelo site, que não é associado (não conferido)
+    candidato = await criarUsuario(db, 'candidato@teste.local', 'Candidato Fictício')
+    pessoaCandidato = await pessoaDe(candidato)
+  })
+
+  describe('dar um perfil', () => {
+    it('a presidência dá a Secretaria com o motivo; a linha guarda quem deu, quando e o motivo, e vale na hora', async () => {
+      const { id } = await dar(presidencia, pessoas[0], 'secretaria')
+      const linha = (await db.query<{ criado_por: string; motivo: string; arquivado_em: string | null; hoje: boolean }>(
+        'select criado_por, motivo, arquivado_em, criado_em::date = current_date as hoje from public.perfis_acesso where id = $1',
+        [id],
+      )).rows[0]
+      assert.equal(linha.criado_por, presidencia)
+      assert.equal(linha.motivo, 'Ajudar a conferir os pedidos da reunião')
+      assert.equal(linha.arquivado_em, null)
+      assert.equal(linha.hoje, true)
+      assert.equal(await tem(ministros[0], 'secretaria'), true)
+    })
+
+    it('o motivo fica na auditoria', async () => {
+      const r = await db.query<{ motivo: string }>(
+        `select dados_depois->>'motivo' as motivo from public.auditoria
+         where tabela = 'perfis_acesso' and operacao = 'INSERT' and dados_depois->>'pessoa_id' = $1 and dados_depois->>'perfil' = 'secretaria'`,
+        [pessoas[0]],
+      )
+      assert.deepEqual(r.rows.map((l) => l.motivo), ['Ajudar a conferir os pedidos da reunião'])
+    })
+
+    it('a API lê quem deu e quando (a lista da tela), mas o motivo só aparece na auditoria', async () => {
+      const r = await chamar(
+        presidencia,
+        "select pessoa_id, perfil, criado_por, criado_em from public.perfis_acesso where pessoa_id = $1 and perfil = 'secretaria'",
+        [pessoas[0]],
+      )
+      assert.equal((r.rows[0] as { criado_por: string }).criado_por, presidencia)
+      for (const quem of [presidencia, ministros[0], secretaria, administrador]) {
+        await assert.rejects(chamar(quem, 'select motivo from public.perfis_acesso'), erroComCodigo(SEM_PERMISSAO))
+        await assert.rejects(chamar(quem, 'select motivo_retirada from public.perfis_acesso'), erroComCodigo(SEM_PERMISSAO))
+      }
+      // a auditoria (presidência e administrador técnico) mostra
+      const a = await chamar(
+        presidencia,
+        "select dados_depois->>'motivo' as motivo from public.auditoria where tabela = 'perfis_acesso' and dados_depois->>'pessoa_id' = $1 and dados_depois->>'perfil' = 'secretaria'",
+        [pessoas[0]],
+      )
+      assert.equal((a.rows[0] as { motivo: string }).motivo, 'Ajudar a conferir os pedidos da reunião')
+    })
+
+    it('a pessoa recebe o aviso no sino, com quem deu', async () => {
+      const r = await db.query<{ tipo: string; titulo: string; texto: string; enviada_por: string }>(
+        'select tipo, titulo, texto, enviada_por from public.notificacoes where pessoa_id = $1',
+        [pessoas[0]],
+      )
+      assert.equal(r.rows.length, 1)
+      assert.equal(r.rows[0].tipo, 'recado')
+      assert.match(r.rows[0].titulo, /Secretaria/)
+      assert.match(r.rows[0].texto, /Pr\. Paulo Fictício/)
+      assert.equal(r.rows[0].enviada_por, pessoaPresidencia)
+    })
+
+    it('só a presidência dá: a secretaria, o administrador técnico, o ministro e o candidato levam 42501, a pessoa existindo ou não', async () => {
+      for (const quem of [secretaria, administrador, ministros[5], candidato]) {
+        await assert.rejects(dar(quem, pessoas[1], 'tesouraria'), erroComCodigo(SEM_PERMISSAO))
+        await assert.rejects(dar(quem, randomUUID(), 'tesouraria'), erroComCodigo(SEM_PERMISSAO))
+      }
+      assert.equal(await tem(ministros[1], 'tesouraria'), false)
+    })
+
+    it('o visitante nem chama a função', async () => {
+      await assert.rejects(dar(null, pessoas[1], 'tesouraria'), erroComCodigo(SEM_PERMISSAO))
+    })
+
+    it('o Administrador técnico não se dá pela tela nem direto na tabela: só pelo dono do banco (Q11)', async () => {
+      await assert.rejects(dar(presidencia, pessoas[1], 'admin_tecnico'), erroComCodigo(SEM_PERMISSAO))
+      await assert.rejects(
+        chamar(presidencia, "insert into public.perfis_acesso (pessoa_id, perfil) values ($1, 'admin_tecnico')", [pessoaCandidato]),
+        erroComCodigo(SEM_PERMISSAO),
+      )
+      // o dono do banco (a IEADESPA, no SQL Editor) continua dando
+      await darPerfil(db, candidato, 'admin_tecnico')
+      assert.equal(await tem(candidato, 'admin_tecnico'), true)
+    })
+
+    it('os perfis automáticos (Ministro e Presidente de igreja) não se dão por aqui', async () => {
+      await assert.rejects(dar(presidencia, semLogin, 'ministro'), erroComCodigo(BLOQUEADO_PELO_BANCO))
+      await assert.rejects(dar(presidencia, pessoas[1], 'presidente_igreja'), erroComCodigo(BLOQUEADO_PELO_BANCO))
+    })
+
+    it('sem o motivo (ou com menos de 3 letras, ou mais de 500), não dá', async () => {
+      for (const motivo of [null, '', '   ', 'ok', 'x'.repeat(501)]) {
+        await assert.rejects(dar(presidencia, pessoas[1], 'tesouraria', motivo), erroComCodigo(BLOQUEADO_PELO_BANCO))
+      }
+      assert.equal(await tem(ministros[1], 'tesouraria'), false)
+    })
+
+    it('só a quem já tem acesso ao sistema (login) e está no cadastro', async () => {
+      await assert.rejects(dar(presidencia, semLogin, 'tesouraria'), erroComCodigo(BLOQUEADO_PELO_BANCO))
+      await assert.rejects(dar(presidencia, randomUUID(), 'tesouraria'), erroComCodigo(BLOQUEADO_PELO_BANCO))
+    })
+
+    it('as regras de antes continuam: ninguém dá a si mesmo; só a associado ativo; Conselho Fiscal × diretoria', async () => {
+      await assert.rejects(dar(presidencia, pessoaPresidencia, 'tesouraria'), erroComCodigo(SEM_PERMISSAO))
+      await assert.rejects(dar(presidencia, pessoaCandidato, 'tesouraria'), erroComCodigo(BLOQUEADO_PELO_BANCO))
+      // o ministro 1 tem a Secretaria: o Conselho Fiscal não vai para ele
+      await assert.rejects(dar(presidencia, pessoas[0], 'conselho_fiscal'), erroComCodigo(BLOQUEADO_PELO_BANCO))
+    })
+
+    it('o perfil que a pessoa já tem não se dá de novo, e a mensagem diz', async () => {
+      await assert.rejects(dar(presidencia, pessoas[0], 'secretaria'), (erro: unknown) => {
+        const e = erro as { code?: string; message?: string }
+        return e.code === BLOQUEADO_PELO_BANCO && /já tem o perfil Secretaria/.test(e.message ?? '')
+      })
+    })
+  })
+
+  describe('tirar um perfil', () => {
+    let linha: string
+
+    before(async () => {
+      linha = (await dar(presidencia, pessoas[1], 'tesouraria', 'Ajudar a tesouraria na reunião')).id
+    })
+
+    it('só a presidência tira: os outros levam 42501, a linha existindo ou não', async () => {
+      for (const quem of [secretaria, administrador, ministros[5], candidato]) {
+        await assert.rejects(tirar(quem, linha), erroComCodigo(SEM_PERMISSAO))
+        await assert.rejects(tirar(quem, randomUUID()), erroComCodigo(SEM_PERMISSAO))
+      }
+      await assert.rejects(tirar(null, linha), erroComCodigo(SEM_PERMISSAO))
+      assert.equal(await tem(ministros[1], 'tesouraria'), true)
+    })
+
+    it('sem o motivo, não tira', async () => {
+      for (const motivo of [null, '', '  ', 'x'.repeat(501)]) {
+        await assert.rejects(tirar(presidencia, linha, motivo), erroComCodigo(BLOQUEADO_PELO_BANCO))
+      }
+      assert.equal(await tem(ministros[1], 'tesouraria'), true)
+    })
+
+    it('a presidência tira com o motivo: a pessoa perde o acesso na hora; o motivo e quem tirou ficam na auditoria', async () => {
+      await tirar(presidencia, linha)
+      assert.equal(await tem(ministros[1], 'tesouraria'), false)
+      const r = await db.query<{ motivo: string; usuario_id: string }>(
+        `select dados_depois->>'motivo_retirada' as motivo, usuario_id from public.auditoria
+         where tabela = 'perfis_acesso' and registro_id = $1 and operacao = 'UPDATE' and dados_depois->>'arquivado_em' is not null`,
+        [linha],
+      )
+      assert.deepEqual(r.rows, [{ motivo: 'A reunião terminou', usuario_id: presidencia }])
+    })
+
+    it('o perfil já tirado, o automático e o que não existe: a presidência recebe a mensagem', async () => {
+      await assert.rejects(tirar(presidencia, linha), erroComCodigo(BLOQUEADO_PELO_BANCO))
+      await assert.rejects(tirar(presidencia, randomUUID()), erroComCodigo(BLOQUEADO_PELO_BANCO))
+      const ministro = (await db.query<{ id: string }>(
+        "select id from public.perfis_acesso where pessoa_id = $1 and perfil = 'ministro' and arquivado_em is null",
+        [pessoas[1]],
+      )).rows[0].id
+      await assert.rejects(tirar(presidencia, ministro), erroComCodigo(BLOQUEADO_PELO_BANCO))
+    })
+
+    it('a presidência tira o Administrador técnico (só não o dá)', async () => {
+      const admin = (await db.query<{ id: string }>(
+        "select id from public.perfis_acesso where pessoa_id = $1 and perfil = 'admin_tecnico' and arquivado_em is null",
+        [pessoaCandidato],
+      )).rows[0].id
+      await tirar(presidencia, admin, 'Não é o operador da IEADESPA')
+      assert.equal(await tem(candidato, 'admin_tecnico'), false)
+    })
+
+    it('o último perfil de Presidência continua protegido', async () => {
+      const propria = (await db.query<{ id: string }>(
+        "select id from public.perfis_acesso where pessoa_id = $1 and perfil = 'presidencia' and arquivado_em is null",
+        [pessoaPresidencia],
+      )).rows[0].id
+      await assert.rejects(tirar(presidencia, propria, 'Saindo da presidência'), erroComCodigo(BLOQUEADO_PELO_BANCO))
+      assert.equal(await tem(presidencia, 'presidencia'), true)
+    })
+  })
+
+  describe('quem sai do COMEP perde as linhas dos perfis dados à mão (S9-10)', () => {
+    const ativas = async (pessoa: string) =>
+      (await db.query<{ perfil: string }>(
+        'select perfil::text from public.perfis_acesso where pessoa_id = $1 and arquivado_em is null order by perfil',
+        [pessoa],
+      )).rows.map((l) => l.perfil)
+
+    it('o desligamento arquiva a Tesouraria dada à mão, com o motivo', async () => {
+      await dar(presidencia, pessoas[2], 'tesouraria')
+      await chamar(presidencia, "select public.registrar_desligamento($1, 'I', current_date, 'Carta fictícia do associado')", [pessoas[2]])
+      assert.deepEqual(await ativas(pessoas[2]), [])
+      const r = await db.query<{ motivo_retirada: string }>(
+        "select motivo_retirada from public.perfis_acesso where pessoa_id = $1 and perfil = 'tesouraria'",
+        [pessoas[2]],
+      )
+      assert.match(r.rows[0].motivo_retirada, /saiu do COMEP/i)
+    })
+
+    it('o falecimento arquiva o Conselho Fiscal dado à mão', async () => {
+      await dar(presidencia, pessoas[3], 'conselho_fiscal')
+      await chamar(presidencia, 'select public.registrar_falecimento($1, current_date, null)', [pessoas[3]])
+      assert.deepEqual(await ativas(pessoas[3]), [])
+    })
+
+    it('o último perfil de Presidência não derruba o desligamento (e já não vale, porque a pessoa saiu)', async () => {
+      // o ministro 5 recebe a Presidência e tira a de quem deu: fica sendo a única
+      const deleNovo = (await dar(presidencia, pessoas[4], 'presidencia', 'Presidente eleito (fictício)')).id
+      const daAntiga = (await db.query<{ id: string }>(
+        "select id from public.perfis_acesso where pessoa_id = $1 and perfil = 'presidencia' and arquivado_em is null",
+        [pessoaPresidencia],
+      )).rows[0].id
+      await tirar(ministros[4], daAntiga, 'Fim da gestão (fictício)')
+      // o dono do banco registra a saída dele (ninguém mais tem a Presidência)
+      await db.query("update public.associados set situacao = 'desligado' where pessoa_id = $1", [pessoas[4]])
+      const linha = (await db.query<{ arquivado_em: string | null }>('select arquivado_em from public.perfis_acesso where id = $1', [deleNovo])).rows[0]
+      assert.equal(linha.arquivado_em, null)
+      assert.equal(await tem(ministros[4], 'presidencia'), false)
+    })
+  })
+})
