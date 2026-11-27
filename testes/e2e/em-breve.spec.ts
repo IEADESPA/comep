@@ -69,7 +69,11 @@ test.describe('ministro', () => {
     const aparelhos = page.getByRole('region', { name: 'Os aparelhos em que você entrou' })
     await expect(aparelhos).toContainText(noCelular(page) ? 'Este celular' : 'Este computador')
     await expect(aparelhos).toContainText(/entrou em \d\d\/\d\d\/\d{4}, às \d{1,2}h/)
-    await expect(aparelhos.getByRole('button', { name: 'Sair de todos os outros aparelhos' })).toBeVisible()
+    const sair = aparelhos.getByRole('button', { name: 'Sair de todos os outros aparelhos' })
+    await expect(sair).toBeVisible()
+    // como no desenho: o botão do tamanho do texto, à esquerda (não a largura inteira do cartão)
+    const [botao, cartao] = [await sair.boundingBox(), await aparelhos.boundingBox()]
+    expect(botao !== null && cartao !== null && botao.width < cartao.width - 60, 'o botão "Sair de todos" ocupa o cartão inteiro').toBe(true)
     // a troca da senha continua na aba
     await expect(page.getByLabel('Senha atual')).toBeVisible()
   })

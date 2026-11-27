@@ -10852,6 +10852,11 @@ li.feito .numero-passo {
   cursor: wait;
 }
 
+/* dentro do cartão (que é uma coluna flex), o botão fica do tamanho do texto, à esquerda */
+.bloco > .botao-linha.alinhar-esquerda {
+  align-self: flex-start;
+}
+
 /* Meu perfil › Segurança: a digital "Em breve" e os aparelhos lado a lado; a senha embaixo */
 .bloco h2.titulo-bloco-menor {
   font-size: 15px;
