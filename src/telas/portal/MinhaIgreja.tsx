@@ -184,7 +184,13 @@ export function MinhaIgreja() {
               ) : aba === 'diretoria' ? (
                 <DiretoriaDaMinhaIgreja dados={dados} concluir={concluir} />
               ) : naLista ? (
-                <MinistrosEditaveis igrejaId={igreja.id} papel="preside" rota={pessoaId} pedidos={regular.pedidos} />
+                <MinistrosEditaveis
+                  igrejaId={igreja.id}
+                  papel="preside"
+                  rota={pessoaId}
+                  pedidos={regular.pedidos}
+                  telefones={new Map(regular.ministros.map((m) => [m.pessoa_id, m.telefone]))}
+                />
               ) : aba === 'filiais' ? (
                 <FiliaisDaIgreja igrejaId={igreja.id} ministros={dados.ministros} bairros={regular.bairros} podeMudar />
               ) : aba === 'agenda' ? (

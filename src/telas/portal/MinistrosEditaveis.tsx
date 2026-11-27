@@ -44,6 +44,7 @@ export function MinistrosEditaveis({
   papel,
   rota,
   pedidos,
+  telefones = new Map(),
 }: {
   igrejaId: string
   papel: PapelNaIgreja
@@ -51,10 +52,12 @@ export function MinistrosEditaveis({
   rota: string
   /** os pedidos de correção que quem preside fez pelos ministros (e as respostas) */
   pedidos: PedidoCorrecao[]
+  /** o telefone de cada ministro (quem preside vê; vai no "Como está" do pedido de correção) */
+  telefones?: ReadonlyMap<string, string | null>
 }) {
   if (rota === 'quem-muda') return <QuemMudaOQue />
   if (rota === 'quem-edita') return papel === 'preside' ? <QuemEditaAIgreja igrejaId={igrejaId} /> : <QuemMudaOQue />
-  return <MestreDetalhe igrejaId={igrejaId} papel={papel} pessoaId={rota || null} pedidos={pedidos} />
+  return <MestreDetalhe igrejaId={igrejaId} papel={papel} pessoaId={rota || null} pedidos={pedidos} telefones={telefones} />
 }
 
 const BASE = '/minha-igreja/ministros'
@@ -64,11 +67,13 @@ function MestreDetalhe({
   papel,
   pessoaId,
   pedidos,
+  telefones,
 }: {
   igrejaId: string
   papel: PapelNaIgreja
   pessoaId: string | null
   pedidos: PedidoCorrecao[]
+  telefones: ReadonlyMap<string, string | null>
 }) {
   const [carga, recarregar] = useCarregar(async () => {
     const [ministros, titulos, pontos] = await Promise.all([ministrosParaEditar(igrejaId), listarTitulos(), pontosParaEditar(igrejaId)])
@@ -133,6 +138,7 @@ function MestreDetalhe({
                   titulos={titulos}
                   pontos={pontos}
                   concluir={concluir}
+                  telefone={telefones.get(escolhido.pessoa_id) ?? ''}
                 />
               ) : (
                 <>
@@ -167,12 +173,14 @@ function FichaParaEditar({
   titulos,
   pontos,
   concluir,
+  telefone,
 }: {
   m: MinistroParaEditar
   papel: PapelNaIgreja
   titulos: Titulo[]
   pontos: PontoDeEncontro[]
   concluir: (r: { erro: string | null }, sucesso: string) => void
+  telefone: string
 }) {
   const navigate = useNavigate()
   const { estado } = useSessao()
@@ -378,7 +386,7 @@ function FichaParaEditar({
             rotulo={`Pedir correção no cadastro de ${m.nome}`}
             dados={[
               { campo: 'nome', atual: m.nome },
-              { campo: 'telefone', atual: '' },
+              { campo: 'telefone', atual: telefone },
               { campo: 'email', atual: '' },
             ]}
             titulos={[]}
