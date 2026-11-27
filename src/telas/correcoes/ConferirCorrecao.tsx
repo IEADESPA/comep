@@ -254,6 +254,20 @@ function Conferir({
           <p className="rotulo-caixa-alta">O que muda: {DO_DADO[campo].replace(/^d/, '')}</p>
           <ComoEstaComoFica campo={campo} antes={pedido.valor_atual} depois={pedido.valor_pedido} />
         </section>
+        {/* o documento logo depois do pedido: no celular vem antes do "Confira no documento"; no computador fica na coluna da direita */}
+        <div className="conferir-documento">
+          {ata && prova && (
+            <div className="abas-pequenas" role="group" aria-label="Qual documento abrir">
+              <button type="button" aria-pressed={aberto === 'prova'} onClick={() => setAberto('prova')}>
+                {NOME_DO_DOCUMENTO[prova.documento]}
+              </button>
+              <button type="button" aria-pressed={aberto === 'ata'} onClick={() => setAberto('ata')}>
+                {NOME_DO_DOCUMENTO[ata.documento]}
+              </button>
+            </div>
+          )}
+          <Documento anexo={aberto === 'ata' && ata ? ata : prova} proprio={proprio} daIgreja={daIgreja} />
+        </div>
         {pendente && (sistema.length > 0 || itens.length > 0) && (
           <section className="bloco conferir-checagem" aria-label="Conferência">
             {sistema.length > 0 && (
@@ -306,19 +320,6 @@ function Conferir({
             </ul>
           </section>
         )}
-        <div className="conferir-documento">
-          {ata && prova && (
-            <div className="abas-pequenas" role="group" aria-label="Qual documento abrir">
-              <button type="button" aria-pressed={aberto === 'prova'} onClick={() => setAberto('prova')}>
-                {NOME_DO_DOCUMENTO[prova.documento]}
-              </button>
-              <button type="button" aria-pressed={aberto === 'ata'} onClick={() => setAberto('ata')}>
-                {NOME_DO_DOCUMENTO[ata.documento]}
-              </button>
-            </div>
-          )}
-          <Documento anexo={aberto === 'ata' && ata ? ata : prova} proprio={proprio} daIgreja={daIgreja} />
-        </div>
       </div>
     </>
   )
