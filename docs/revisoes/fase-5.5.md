@@ -1078,9 +1078,10 @@ A revisão permanente do código inteiro (decisão do presidente de 25/11/2026) 
 ## Entrega 5.5.19 — A correção com o documento e a igreja muda os ministros (rodadas 33, 35 e 36; versão 5.5.0-teste.21)
 
 As rodadas 33, 35 e 36 foram aprovadas em 25/11/2026, com as 6 respostas do presidente (`PROJETO.md`, seção 11.6). O
-ramo é `fase-5.5/igreja-correcao-lancamento`. Três migrações, uma por assunto:
+ramo é `fase-5.5/igreja-correcao-lancamento`. Quatro migrações, uma por assunto:
 `20261126160000_correcao_com_prova.sql` (o anexo da prova), `20261126160100_aviso_ativacao_igreja.sql` (o aviso da
-igreja ativada) e `20261126170000_igreja_edita_ministros.sql` (a igreja muda direto).
+igreja ativada), `20261126170000_igreja_edita_ministros.sql` (a igreja muda direto) e
+`20261126170100_correcao_email_sem_o_de_hoje.sql` (o S5-05 da revisão das telas gerais).
 
 **O que entrou no banco:**
 
@@ -1098,6 +1099,10 @@ igreja ativada) e `20261126170000_igreja_edita_ministros.sql` (a igreja muda dir
   (vota, não é votado) e o `historico_dos_meus_dados` do ministro.
 - **A função `apagar-anexos`** (Edge Function) e o `scripts/ligar-apagar-anexos.mjs`: veja a seção 11.6 do `PROJETO.md`
   e o `docs/lancamento.md`.
+- **O S5-05** (revisão das telas gerais, 27/11/2026): o pedido de correção do e-mail não guarda mais o e-mail de hoje
+  (`valor_atual` vazio e a frase sem ele), por um gatilho antes de gravar, e os pedidos antigos perderam o valor. Quem
+  preside lê os pedidos da igreja e não pode ler o e-mail do ministro (ele vê só o nome, o telefone, o nº, o título
+  e a função). A tela mostra "(o de hoje não aparece aqui)"; a secretaria vê o e-mail na ficha.
 
 **As telas** (cada uma no claro e no escuro, no computador e no celular):
 
@@ -1123,6 +1128,40 @@ igreja ativada) e `20261126170000_igreja_edita_ministros.sql` (a igreja muda dir
   no celular, o ministro aberto mostra também "Mudar a função" e "Saiu da igreja"; o "Quem mexeu" é uma seção da aba
   Privacidade (o sino leva para lá), não uma página própria; no CNPJ não aparece a linha da ata ("aqui não precisa"),
   porque o banco não aceita ata no pedido do CNPJ.
+- **Sem fazer** (✘ nos pares): o painel "No sino" na Minha igreja › Dados (a resposta chega pelo sino de verdade; a
+  tela mostra a situação ao lado do campo e na lista dos pedidos) e a linha da justificativa no cartão da fila ("Só a
+  grafia..."), porque o pedido da rodada 35 não tem o campo do motivo.
 
-**Verificação:** (a preencher na missão 8: os testes, a migração no comep-teste, a função `apagar-anexos` rodada uma
-vez, o ponta a ponta vermelho e verde e as fotos).
+**Verificação** (27/11/2026):
+
+- `npm test` (PGlite e unidade): 832 de 832. Cada teste novo foi visto falhar antes do código: o anexo da prova, a
+  igreja muda direto (16 de 16 falhando sem a migração), a rotina de apagar (`apagarAnexos.test.ts`), o S5-05 (o pastor
+  lia o e-mail de hoje; com a mutação "sem o update", 1 falha) e as frases do "Quem mexeu". `tsc -b`, oxlint e
+  `vite build` sem erro.
+- **No comep-teste** (com a trava, das 10h43 às 14h24):
+  - `migration list` mostrou que faltavam as 4 deste ramo. O `db push` foi por uma pasta temporária, com cópias das 10
+    migrações que só o remoto tinha (de outros ramos), sem nada em comum com estas 4. Antes, o PGlite com as 80
+    migrações juntas passou: 50 de 50 nos testes deste ramo e 15 de 15 nos da credencial. Depois, a lista mostra as
+    duas colunas iguais;
+  - `db advisors`: só o WARN que já se conhecia (`auth_leaked_password_protection`);
+  - a função `apagar-anexos` publicada e ligada (`scripts/ligar-apagar-anexos.mjs`: o segredo, o Vault e a rotina
+    `30 6 * * *`, 03h30 em Parauapebas). Rodada uma vez: 200, nada a apagar. Sem o cabeçalho, ou com o segredo
+    errado: 401.
+- **O ponta a ponta**, só os specs das telas mexidas (`presidente-igreja`, `correcao-anexo` novo, `portal-ministro` do
+  pastor presidente e `portal` da Privacidade):
+  - **vermelho** contra o build da `main`: os 5 falham, cada um na tela que ainda não existia;
+  - **o verde achou 3 defeitos de verdade**, corrigidos com o teste antes:
+    - a Minha igreja não buscava de novo depois do pedido (o "Esperando a secretaria" não aparecia na volta);
+    - o "Pedir correção" do ministro, aberto logo depois de salvar o título, sumia quando a busca terminava;
+    - os "Desfazer" das Mudanças das igrejas não tinham nome próprio para o leitor de tela;
+  - **verde** no build do ramo, no computador e no celular: os 8 testes mudados.
+- **As fotos**: 40 pares do aprovado ao lado do construído (as 10 telas, computador e celular, claro e escuro),
+  olhados um a um. Eles acharam mais 5 ajustes, feitos depois do verde e conferidos numa página local, porque não
+  mudam nenhum seletor do ponta a ponta:
+  - o espaço da contagem no submenu ("Documentos (7)");
+  - o "Dar o acesso" sem ninguém para escolher;
+  - o "Cancelar" centrado no celular;
+  - "Ele recebe no sino" com maiúscula;
+  - o documento logo depois do pedido, no Conferir do celular.
+
+  Os 2 pedidos criados para as fotos foram recusados no fim.
