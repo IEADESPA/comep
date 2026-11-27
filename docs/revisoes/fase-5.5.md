@@ -1088,3 +1088,6 @@ O revisor permanente revisou as Configurações, os Perfis de acesso, a Auditori
 **O roteiro do dia** (`docs/lancamento.md`, seção 2): seis passos, nesta ordem. Primeiro o presidente e o administrador técnico, pelo dono do banco (o administrador técnico nunca pela tela). Depois a cobrança em janeiro. Depois o perfil e só então o código. Sai o registro da diretoria com a ata. Antes do primeiro login, a conferência das duas migrações. E o Conselho Fiscal só aprova os meses sem movimento depois do saldo inicial.
 
 **Verificação (27/11/2026):** os testes novos, rodados antes das correções, falham pelos motivos certos. No bloco 14, 7 dos 11 falham (os 4 que passam são os controles do que não muda), e cada migração sozinha derruba só os seus. No roteiro, com o bloco estragado (a data trocada para dezembro), 3 dos 5 falham. Com as correções, 11 de 11 e 5 de 5.
+
+- `npm test`: 770 de 770; tsc e oxlint sem aviso; o build passa.
+- No comep-teste: as duas migrações aplicadas e conferidas no histórico. Elas só trocam funções e criam gatilhos, sem mexer em dado. Sem ponta a ponta, porque nenhuma tela mudou.
