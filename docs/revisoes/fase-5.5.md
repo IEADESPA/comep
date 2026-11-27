@@ -1103,3 +1103,6 @@ O revisor do portão aprovou o ramo com três pontos importantes e alguns menore
 **Os menores:** o roteiro manda dar todos os perfis da pessoa antes de gerar o código, porque um segundo perfil ou um mandato arquiva também o código já gerado. A mensagem do bloco da cobrança, rodado duas vezes, diz que o passo provavelmente já foi feito. E há testes para o arquivamento dos códigos com os perfis secretaria, presidência e administrador técnico e com o mandato que já acabou: tirar cada caso do gatilho faz o teste dele falhar.
 
 **Verificação:** sem a migração nova, 6 dos 16 testes do portão falham pelos motivos certos. Passam os 4 controles e os 6 do arquivamento dos códigos, que se provaram estragando o gatilho de antes de dois jeitos (sem os três perfis; sem a data do mandato): cada um dos 6 falha em pelo menos um deles. Com a migração, 16 de 16. O teste do S9-03 passa a esperar o motivo protegido.
+
+- `npm test`: 786 de 786; tsc e oxlint sem aviso; o build passa.
+- No comep-teste: a migração do portão aplicada e conferida no histórico. Ela só troca funções e cria um gatilho, sem mexer em dado. Sem ponta a ponta, porque nenhuma tela mudou.
