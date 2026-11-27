@@ -1020,3 +1020,55 @@ O desenho aprovado `minha-igreja-2` (opção 1, aba Dados) tem o link **Pedir co
   - **visto falhar antes do ajuste do leiaute:** com o pedido aberto, a Denominação ao lado esticava de 47,4 px para 145,8 px; a grade dos dados agora alinha no alto;
   - **verde:** `presidente-igreja.spec.ts`, 4 de 4 (computador e celular); `portal-ministro.spec.ts` (o pedido do ministro aceito pela secretaria e o pastor presidente com os ministros e o contato da igreja), 2 de 2 no computador, mais o do pastor presidente no celular; `cadastros.spec.ts` "nenhuma tela da diretoria fica mais larga que a tela", verde.
 - **As fotos** do aprovado ao lado do construído (computador e celular, claro e escuro), com o pedido aberto, o "Esperando a secretaria" e a fila da secretaria, foram olhadas uma a uma. O pedido criado para as fotos foi recusado no fim, e o nome da igreja fictícia não mudou.
+
+## Entrega 5.5.19 — A correção com o documento e a igreja muda os ministros (rodadas 33, 35 e 36; versão 5.5.0-teste.21)
+
+As rodadas 33, 35 e 36 foram aprovadas em 25/11/2026, com as 6 respostas do presidente (`PROJETO.md`, seção 11.6). O
+ramo é `fase-5.5/igreja-correcao-lancamento`. Três migrações, uma por assunto:
+`20261126160000_correcao_com_prova.sql` (o anexo da prova), `20261126160100_aviso_ativacao_igreja.sql` (o aviso da
+igreja ativada) e `20261126170000_igreja_edita_ministros.sql` (a igreja muda direto).
+
+**O que entrou no banco:**
+
+- **O anexo da prova** (`pedidos_correcao_anexos`, com `interno.aplicar_padroes`, RLS e testes): o documento de cada
+  pedido, o tipo (lista fechada), o balde, o `apagar_em` e o `apagado_em`. O dado que exige prova (o nome, o CPF, a
+  filiação e o título pedido pelo próprio ministro; o nome e o CNPJ da igreja) só sai com o anexo certo: no balde, na
+  pasta de quem pede, enviado por ele, não usado antes, e de um documento que serve para aquele dado.
+- **O balde `correcoes`** (privado, 10 MB, PDF e imagens): cada um envia só na própria pasta; abrem só a secretaria e
+  a presidência, e só até `apagar_em`; ninguém sobrescreve nem apaga pelo aplicativo.
+- **A resposta** marca `apagar_em` (30 dias) nos anexos do balde `correcoes`; no aceito da igreja, o cartão CNPJ (e a
+  ata) entra em Documentos da igreja, conferido.
+- **A igreja muda direto** (`igreja_editores`, `mudancas_igreja`, `titulos_pessoa.suspenso_em`,
+  `vinculos_igreja.filial_id`): as 6 funções de quem preside e do secretário com o acesso, o acesso do secretário
+  (até 2, com as condições e o fim do mandato), a tabela da secretaria e o "Desfazer" com o motivo, o título suspenso
+  (vota, não é votado) e o `historico_dos_meus_dados` do ministro.
+- **A função `apagar-anexos`** (Edge Function) e o `scripts/ligar-apagar-anexos.mjs`: veja a seção 11.6 do `PROJETO.md`
+  e o `docs/lancamento.md`.
+
+**As telas** (cada uma no claro e no escuro, no computador e no celular):
+
+- **Igrejas › Para conferir** ganha 3 subfunções com a contagem: Igrejas novas, Documentos e **Correções da igreja** (os
+  pedidos da igreja em cartões, com o "Os dígitos do CNPJ conferem").
+- **Conferir a correção** (da igreja e do ministro): o pedido, "O que o sistema já conferiu", os itens obrigatórios
+  "Confira no documento" e o documento aberto ao lado, sem baixar, com a marca "Só para conferir" (o pdf.js 6.5.438,
+  carregado só nessas telas e fora do que o aplicativo guarda no aparelho).
+- **Ministros › Correções pedidas**: o pedido com documento leva a "Conferir"; **Ministros › Mudanças das igrejas**
+  (novo, só secretaria e presidência): os 3 números, a busca, a tabela e o "Desfazer".
+- **Minha igreja › Dados**: o "Pedir correção" abre o pedido com o cartão CNPJ anexo; "Esperando a secretaria",
+  "Corrigido em"; a lista "Os pedidos de correção da igreja".
+- **Minha igreja › Ministros**: a lista à esquerda e o ministro à direita (título, consagração, função, ponto,
+  suspender, devolver, saiu da igreja), "Quem muda o quê" e "Quem edita". O secretário com o acesso vê só esta aba.
+- **Meu perfil › Correções**: o pedido com o documento anexo e o quadro "Que dado pede documento"; **Meu perfil ›
+  Privacidade**: "Quem mexeu nos meus dados", com a frase completa e o "Algo errado? Pedir correção".
+
+**O que ficou de fora e por quê:**
+
+- **"Chegou à igreja: vincular"** (pergunta 4): depois do lançamento.
+- **Divergências pequenas do desenho**, a decidir na homologação: o topo da igreja continua o aprovado em
+  `minha-igreja-2`; no celular, o "Qual dado" continua no Meu perfil › Correções (sem ele não há como escolher o dado);
+  no celular, o ministro aberto mostra também "Mudar a função" e "Saiu da igreja"; o "Quem mexeu" é uma seção da aba
+  Privacidade (o sino leva para lá), não uma página própria; no CNPJ não aparece a linha da ata ("aqui não precisa"),
+  porque o banco não aceita ata no pedido do CNPJ.
+
+**Verificação:** (a preencher na missão 8: os testes, a migração no comep-teste, a função `apagar-anexos` rodada uma
+vez, o ponta a ponta vermelho e verde e as fotos).

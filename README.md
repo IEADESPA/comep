@@ -54,7 +54,7 @@ docs/termo-hospedagem.md    Modelo do termo de hospedagem e cessão (PROJETO.md,
 ## Regras que não se negociam
 
 - **Segredos nunca no repositório.** Aqui só entram o endereço do Supabase e a chave *publishable*, que são públicos por natureza. A chave secreta e a senha do banco ficam só nos *Secrets* do GitHub Actions ou com a diretoria.
-- **Nada se apaga.** O banco bloqueia `DELETE` e `TRUNCATE`; registros são arquivados (`arquivado_em`).
+- **Nada se apaga.** O banco bloqueia `DELETE` e `TRUNCATE`; registros são arquivados (`arquivado_em`). A única exceção é o arquivo do documento pessoal anexado como prova numa correção, apagado 30 dias depois da resposta pela função `apagar-anexos` (LGPD; `PROJETO.md`, seção 11.6). A linha do anexo fica, com `apagado_em`.
 - **Toda tabela nova** chama `select interno.aplicar_padroes('public.<tabela>');` (auditoria + proibição de exclusão), habilita RLS, recebe permissões explícitas e ganha testes em `testes/banco/`.
 - **Dados de teste são fictícios.** Nunca usar dados reais de ministros em testes.
 - **Cada fase numa branch própria**, com pull request e revisão antes de entrar na `main` (que publica automaticamente).
