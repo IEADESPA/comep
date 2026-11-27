@@ -813,9 +813,12 @@ function DarAcesso({
             <button type="button" className="botao botao-secundario so-celular" onClick={aoCancelar}>
               Cancelar
             </button>
-            <button type="submit" className="botao" disabled={enviando}>
-              Dar o acesso
-            </button>
+            {/* sem ninguém na diretoria para escolher, o botão só levaria a um aviso sem saída */}
+            {q.candidatos.length > 0 && (
+              <button type="submit" className="botao" disabled={enviando}>
+                Dar o acesso
+              </button>
+            )}
           </div>
         </form>
       )}
