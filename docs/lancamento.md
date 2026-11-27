@@ -64,7 +64,7 @@ O perfil **Administrador técnico** só se dá assim, pelo dono do banco. A pres
 
 Decisão de 26/11/2026: a cobrança começa em janeiro de 2027, sem atrasados. Os valores da contribuição vieram valendo desde 01/04/2026. Sem este passo, o botão "Gerar cobranças do exercício" cobra dezembro de 2026 de quem entrar na reunião (com vencimento em 10/12) e, de quem tiver data de admissão antiga ou não tiver data, desde abril. Não há como desfazer em lote.
 
-O **Claude Code** faz, no banco de produção, logo depois do passo 1 e antes de alguém receber o perfil de Tesouraria: arquiva os 9 valores que valem desde 01/04/2026 e lança os mesmos valendo desde 01/01/2027. O bloco confere a contagem e, se não achar exatamente os 9, não muda nada.
+O **Claude Code** faz, no banco de produção, na mesma sessão do item 3 do passo 1, antes de o presidente entrar (a presidência e a tesouraria são as que geram cobranças): arquiva os 9 valores que valem desde 01/04/2026 e lança os mesmos valendo desde 01/01/2027. O bloco confere a contagem e, se não achar exatamente os 9, não muda nada.
 
 <!-- teste: cobranca-em-janeiro (testes/banco/lancamento_cobranca_janeiro.test.ts roda este bloco) -->
 ```sql
