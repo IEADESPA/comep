@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
   fraseDoHistorico,
+  historicoParaMostrar,
   MOTIVO_SEM_ACESSO,
   oQueMudou,
   quemMudouNaTabela,
@@ -120,5 +121,43 @@ describe('o painel de quem preside', () => {
     assert.equal(MOTIVO_SEM_ACESSO.outra_igreja, 'é de outra igreja')
     assert.equal(MOTIVO_SEM_ACESSO.em_atraso, 'está com a mensalidade em atraso')
     assert.equal(MOTIVO_SEM_ACESSO.tem_acesso, 'já tem o acesso')
+  })
+})
+
+describe('o "Quem mexeu nos meus dados" junta as linhas iguais do mesmo dia (D-13 de novo, na lista nova)', () => {
+  const mensalidade = (em: string) =>
+    ({ tipo: 'outro', em, quem: 'Ir. Rute Fictícia', proprio: false, o_que: 'cobrancas', operacao: 'INSERT' }) as const
+  it('12 mensalidades registradas de uma vez viram uma linha, com a quantidade', () => {
+    const doze = Array.from({ length: 12 }, (_, i) => mensalidade(`2026-11-20T14:00:${String(i).padStart(2, '0')}.000Z`))
+    const linhas = historicoParaMostrar(doze)
+    assert.equal(linhas.length, 1)
+    assert.equal(linhas[0].vezes, 12)
+    assert.equal(linhas[0].frase.acao, 'registrou as suas mensalidades')
+    // o instante mostrado é o mais novo (a lista vem do mais novo para o mais antigo)
+    assert.equal(linhas[0].em, '2026-11-20T14:00:00.000Z')
+  })
+  it('no dia seguinte (em Parauapebas) é outra linha; a mudança da igreja nunca se junta (cada uma tem o antes e o depois)', () => {
+    const linhas = historicoParaMostrar([
+      mensalidade('2026-11-21T02:00:00.000Z'), // 20/11, 23h em Parauapebas
+      mensalidade('2026-11-20T14:00:00.000Z'),
+      mensalidade('2026-11-19T14:00:00.000Z'),
+    ])
+    assert.deepEqual(
+      linhas.map((l) => l.vezes),
+      [2, 1],
+    )
+    const igreja = {
+      tipo: 'igreja',
+      em: EM,
+      quem: 'Pr. André Fictício',
+      como: 'preside',
+      igreja: 'Igreja Fictícia Vida Nova',
+      campo: 'titulo',
+      antes: 'Presbítero',
+      depois: 'Evangelista',
+      desfeita: false,
+      desfeita_em: null,
+    } as const
+    assert.equal(historicoParaMostrar([igreja, { ...igreja, antes: 'Evangelista', depois: 'Pastor' }]).length, 2)
   })
 })

@@ -7312,6 +7312,42 @@ a.mudancas-numero-link {
   width: 100%;
 }
 
+/* ---------- Meu perfil › Privacidade: quem mexeu nos meus dados (rodada 36, tela 4 no celular) ---------- */
+.lista-quem-mexeu {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.lista-quem-mexeu li {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 12px 14px;
+  border: 1px solid var(--cor-borda);
+  border-radius: 14px;
+  background: var(--cor-superficie);
+  font-size: 14.5px;
+  overflow-wrap: anywhere;
+}
+
+.lista-quem-mexeu li > .detalhe {
+  font-size: 13px;
+}
+
+.lista-quem-mexeu s {
+  color: var(--cor-texto-suave);
+}
+
+@media (max-width: 899.98px) {
+  .quem-mexeu-corrigir {
+    width: 100%;
+  }
+}
+
 /* ---------- Igrejas e a regularização (Fase 5.5, partes 5 e 6) ---------- */
 
 /* Os números grandes do alto (regulares, suspensas, sem registro, filiais) */
