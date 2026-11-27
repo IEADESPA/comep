@@ -1116,7 +1116,7 @@ A revisão do módulo Ministros (26/11/2026) achou 5 pontos importantes (S6-01 a
 
 **Verificação (26 e 27/11/2026):**
 
-- `npm test`: 763 de 763 em 27/11, com a `main` do D-10 junta. tsc e oxlint sem aviso. O build passa, só com o aviso do tamanho do pacote, que já existia.
+- `npm test`: 808 de 808 em 27/11, com a `main` da segurança (PR #61) junta. tsc e oxlint sem aviso. O build passa, só com o aviso do tamanho do pacote, que já existia.
 - Cada teste novo de banco e de unidade foi visto falhando antes da correção e passando depois:
   - `pedido_conferido.test` (S6-01): 4 de 7 falhavam;
   - `pedido_pastor_presidente.test` (S6-03): 6 de 8;
