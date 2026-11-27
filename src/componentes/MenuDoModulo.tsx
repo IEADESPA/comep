@@ -34,8 +34,8 @@ function ContagemDaSubfuncao({ n }: { n: number | undefined }) {
   if (!n) return null
   return (
     <>
-      {' '}
-      <span aria-hidden="true">({n > 99 ? '99+' : n})</span>
+      {/* o espaço vai dentro (e inseparável): o link é flex, e o espaço solto no fim do nome some */}
+      <span aria-hidden="true">{`\u00a0(${n > 99 ? '99+' : n})`}</span>
       <span className="somente-leitor">, {n === 1 ? '1 pendente' : `${n} pendentes`}</span>
     </>
   )
