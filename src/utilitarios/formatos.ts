@@ -174,12 +174,12 @@ export function quandoFoi(instante: string, agora: Date = new Date()): string {
   return diaMes(instante)
 }
 
-/** As iniciais do nome (a primeira e a última palavra), sem o título abreviado (Pr., Ev., Pb.…). */
+/** As iniciais do nome (a primeira e a última palavra), sem o título abreviado (Pr., Ir., Ev., Pb.…). */
 export function iniciaisDe(nome: string): string {
   const partes = nome
     .trim()
     .split(/\s+/)
-    .filter((p) => !/^(pr|pra|ev|pb|dc|miss|bp)\.?$/i.test(p))
+    .filter((p) => !/^(pr|pra|ir|ev|pb|dc|miss|bp)\.?$/i.test(p))
   const primeira = partes[0]?.[0] ?? ''
   const ultima = partes.length > 1 ? (partes[partes.length - 1][0] ?? '') : ''
   return (primeira + ultima).toUpperCase()

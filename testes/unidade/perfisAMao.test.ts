@@ -3,6 +3,7 @@
 
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
+import { iniciaisDe } from '../../src/utilitarios/formatos.ts'
 import {
   acessoQuePerde,
   buscarCandidatos,
@@ -81,6 +82,14 @@ describe('dar e tirar', () => {
     assert.equal(acessoQuePerde('presidencia'), 'o acesso da presidência')
     assert.equal(acessoQuePerde('conselho_fiscal'), 'o acesso do Conselho Fiscal')
     assert.equal(acessoQuePerde('admin_tecnico'), 'o acesso de administrador técnico')
+  })
+
+  it('as iniciais do avatar não contam o título "Ir." (o desenho aprovado: Ir. Lucas Moraes = LM)', () => {
+    assert.equal(iniciaisDe('Ir. Lucas Fictício'), 'LF')
+    assert.equal(iniciaisDe('Ir Rute Fictícia'), 'RF')
+    assert.equal(iniciaisDe('Pr. Paulo Fictício'), 'PF')
+    // um nome de verdade que começa com "Ir" continua contando
+    assert.equal(iniciaisDe('Irene Fictícia'), 'IF')
   })
 
   it('o nome curto, sem o título (Pr., Ir., Ev.…)', () => {
