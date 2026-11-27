@@ -112,6 +112,8 @@ export type MudancaDaIgreja = {
   observacao: string | null
   quem: string
   papel: PapelNaIgreja
+  /** o cargo do secretário na diretoria da igreja (null quando quem mudou preside) */
+  cargo: string | null
   desfeita_em: string | null
   desfeita_por: string | null
   motivo_desfazer: string | null

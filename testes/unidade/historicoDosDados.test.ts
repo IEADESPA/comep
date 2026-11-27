@@ -97,8 +97,10 @@ describe('a tabela da secretaria: "Mudanças feitas pelas igrejas"', () => {
   })
 
   it('quem mudou: preside a igreja, ou o secretário com acesso', () => {
-    assert.equal(quemMudouNaTabela('preside'), 'preside a igreja')
-    assert.equal(quemMudouNaTabela('secretario'), 'secretário da igreja, com acesso')
+    assert.equal(quemMudouNaTabela('preside', null), 'preside a igreja')
+    // o cargo na diretoria, como no desenho ("1º secretário, com acesso"); sem o cargo, o nome genérico
+    assert.equal(quemMudouNaTabela('secretario', '1º secretário'), '1º secretário, com acesso')
+    assert.equal(quemMudouNaTabela('secretario', null), 'secretário da igreja, com acesso')
   })
 })
 

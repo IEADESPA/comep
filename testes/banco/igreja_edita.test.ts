@@ -336,6 +336,12 @@ describe('Rodada 36 — a igreja muda direto os dados dos ministros dela', () =>
   it('o secretário com acesso muda os ministros, menos o próprio e o de quem preside; não dá acesso a ninguém', async () => {
     const id = await mudarFuncao(secretarioA, pessoa[ministro3], 'Líder de jovens', null)
     assert.equal((await um<{ papel: string }>('select papel from public.mudancas_igreja where id = $1', [id])).papel, 'secretario')
+    // a secretaria do COMEP lê o cargo dele na diretoria ("1º secretário, com acesso"); quem preside vem sem cargo
+    const naLista = (await valor<{ mudancas: { id: string; papel: string; cargo: string | null }[] }>(secretaria, 'select public.mudancas_das_igrejas(null) as v'))
+      .mudancas
+    assert.equal(naLista.find((m) => m.id === id)!.cargo, '1º secretário')
+    assert.ok(naLista.some((m) => m.papel === 'preside'))
+    assert.ok(naLista.filter((m) => m.papel === 'preside').every((m) => m.cargo === null))
     const aviso = (await avisos(pessoa[ministro3])).at(-1)!
     assert.equal(aviso.texto, 'Pb. Daniel Fictício (secretário da Igreja Fictícia Vida Nova, com acesso) mudou a sua função: Líder\'); drop table public.vinculos_igreja; -- → Líder de jovens.')
     await assert.rejects(mudarTitulo(secretarioA, pessoa[secretarioA], titulo['Pastor(a)'], '2020-01-01'), erroComCodigo(SEM_PERMISSAO))

@@ -118,7 +118,8 @@ const O_QUE_MUDOU: Record<CampoDaMudanca, string> = {
 
 export const oQueMudou = (campo: CampoDaMudanca): string => O_QUE_MUDOU[campo]
 
-export const quemMudouNaTabela = (papel: PapelNaIgreja): string => (papel === 'preside' ? 'preside a igreja' : 'secretário da igreja, com acesso')
+export const quemMudouNaTabela = (papel: PapelNaIgreja, cargo: string | null): string =>
+  papel === 'preside' ? 'preside a igreja' : `${cargo ?? 'secretário da igreja'}, com acesso`
 
 // ---------- O painel de quem preside ----------
 

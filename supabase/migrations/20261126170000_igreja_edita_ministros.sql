@@ -915,6 +915,11 @@ begin
           'observacao', m.observacao,
           'quem', q.nome,
           'papel', m.papel,
+          -- o cargo do secretário na diretoria, no acesso que valia quando ele mudou ("1º secretário, com acesso")
+          'cargo', case when m.papel = 'secretario' then (
+            select e.cargo from public.igreja_editores e
+            where e.igreja_id = m.igreja_id and e.pessoa_id = m.feito_por and e.criado_em <= m.criado_em
+            order by e.criado_em desc limit 1) end,
           'desfeita_em', m.desfeita_em,
           'desfeita_por', d.nome,
           'motivo_desfazer', m.motivo_desfazer,
