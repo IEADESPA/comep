@@ -5942,8 +5942,13 @@ li.feito .numero-passo {
   gap: 10px;
 }
 
+/* o Cancelar pode ser um link: centrado como o botão do lado */
 .conferir-botoes-celular .botao {
   min-height: 48px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
 }
 
 .conferir-quem {
