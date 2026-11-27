@@ -76,7 +76,8 @@ export const ITENS_MENU: readonly ItemMenu[] = [
     caminho: '/minha-igreja',
     titulo: 'Minha igreja',
     descricao: 'A sua igreja no COMEP: ministros, documentos e diretoria',
-    perfis: ['presidente_igreja'],
+    // o secretário com o acesso de quem preside (rodada 36) entra só na aba Ministros
+    perfis: ['presidente_igreja', 'secretario_igreja'],
     fase: 1,
     pronto: true,
     icone: 'igreja',

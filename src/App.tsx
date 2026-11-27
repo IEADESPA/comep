@@ -220,6 +220,8 @@ export default function App() {
               <Route path="minha-igreja" element={<Area caminho="/minha-igreja" />}>
                 <Route index element={<MinhaIgreja />} />
                 <Route path=":aba" element={<MinhaIgreja />} />
+                <Route path="ministros/:pessoaId" element={<MinhaIgreja />} />
+                <Route path="correcao/:campo" element={<MinhaIgreja />} />
                 <Route path="documentos/:tipo" element={<MinhaIgreja />} />
                 <Route path="documentos/:tipo/:parte" element={<MinhaIgreja />} />
               </Route>

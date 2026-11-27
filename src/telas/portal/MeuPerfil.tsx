@@ -21,7 +21,8 @@ import { situacaoDe, type SituacaoContribuicao } from '../../dados/financeiro'
 import { listarPedidosCorrecao } from '../../dados/igrejas'
 import { PreferenciasDeAvisos } from '../avisos/AvisosNoCelular'
 import { MinhaPrivacidadeAba, MinhaSeguranca } from '../privacidade/Privacidade'
-import { FormCorrecao, ResumoDaCorrecao, SeloDaCorrecao, type DadoCorrigivel } from './PedidosCorrecao'
+import { FormCorrecao, QueDadoPedeDocumento, type DadoCorrigivel } from './FormCorrecao'
+import { ResumoDaCorrecao, SeloDaCorrecao } from './PedidosCorrecao'
 import { atualizarMeusDados, linkDoArquivo } from '../../dados/pedidos'
 import { NOME_DO_PERFIL, type Perfil } from '../../dados/perfis'
 import {
@@ -39,6 +40,7 @@ import {
 import { useSessao } from '../../estado/contexto'
 import { useCarregar } from '../../estado/useCarregar'
 import { formatarData, formatarDataDeInstante, hojeIso } from '../../utilitarios/formatos'
+import { O_DADO } from '../../utilitarios/correcao'
 import { erroDaIdentidade, identidadeInicial, identidadeParaGravar } from '../../utilitarios/identidade'
 import { prepararFoto } from '../../utilitarios/imagens'
 
@@ -688,7 +690,8 @@ function TrocarSenha({ email, concluir }: { email: string | null; concluir: Conc
 
 // ---------------------------------------------------------------------
 // Aba "Correções": escolher o dado (lista fechada), ver como está e dizer como deve ficar.
-// Aceita pela secretaria, a correção entra sozinha no cadastro (parte 4 das telas novas, 18/11/2026).
+// Aceita pela secretaria, a correção entra sozinha no cadastro (parte 4 das telas novas, 18/11/2026). Desde a rodada 35
+// (25/11/2026), o dado que exige prova só sai com o documento anexo, e o quadro ao lado diz que dado pede documento.
 // ---------------------------------------------------------------------
 
 function dadosCorrigiveis(dados: MeusDadosCompletos, ficha: FichaAssociado): DadoCorrigivel[] {
@@ -720,58 +723,85 @@ function MinhasCorrecoes({
 }) {
   const [carga, recarregar] = useCarregar(() => listarPedidosCorrecao({ pessoaId }))
   const [retorno, setRetorno] = useState<Retorno>({})
+  const lista = dadosCorrigiveis(dados, ficha)
+  // o Cancelar limpa o pedido (o formulário volta ao começo)
+  const [versao, setVersao] = useState(0)
+  const [campo, setCampo] = useState(lista[0]?.campo ?? 'nome')
+  const recomecar = () => {
+    setVersao((v) => v + 1)
+    setCampo(lista[0]?.campo ?? 'nome')
+  }
 
   return (
-    <div className="duas-colunas duas-iguais">
-      <section className="bloco" aria-labelledby="titulo-pedir-correcao">
-        <h2 id="titulo-pedir-correcao">Pedir uma correção</h2>
-        <FormCorrecao
-          pessoaId={pessoaId}
-          rotulo="Pedir uma correção"
-          dados={dadosCorrigiveis(dados, ficha)}
-          titulos={titulos}
-          igrejas={igrejas}
-          aoConcluir={(r, sucesso) => {
-            setRetorno(r.erro !== null ? { erro: r.erro } : { sucesso })
-            if (r.erro === null) recarregar()
-          }}
-          rodape={
-            <>
-              <Mensagem sucesso={retorno.sucesso} erro={retorno.erro} />
-              <p className="detalhe">
-                A secretaria confere e, aceita, a correção entra sozinha no cadastro. O telefone e o que ainda está vazio você
-                também muda na aba <Link to="/meu-perfil">Meus dados</Link>.
-              </p>
-            </>
-          }
-        />
-      </section>
-      <section className="bloco" aria-labelledby="titulo-meus-pedidos-correcao">
-        <h2 id="titulo-meus-pedidos-correcao">Os meus pedidos</h2>
-        <MostrarCarga carga={carga} recarregar={recarregar}>
-          {(pedidos) =>
-            pedidos.length === 0 ? (
-              <p className="vazio">Nenhum pedido de correção.</p>
-            ) : (
-              <ul className="lista-linhas" aria-label="Meus pedidos de correção">
-                {pedidos.map((p) => (
-                  <li key={p.id}>
-                    <span className="linha-corpo">
-                      <span className="linha-texto">
-                        <ResumoDaCorrecao p={p} />
+    <div className="pedido-com-lado">
+      <div className="pedido-coluna">
+        {/* celular: o título do dado e os dois botões no alto (rodada 35, tela 2 no celular) */}
+        <div className="so-celular conferir-topo-celular">
+          <h2 className="titulo-celular">Corrigir {O_DADO[campo]}</h2>
+          <div className="conferir-botoes-celular">
+            <button type="button" className="botao botao-secundario" onClick={recomecar}>
+              Cancelar
+            </button>
+            <button type="submit" form="form-minha-correcao" className="botao">
+              Mandar o pedido
+            </button>
+          </div>
+        </div>
+        <section className="bloco" aria-labelledby="titulo-pedir-correcao">
+          <h2 id="titulo-pedir-correcao" className="so-computador">
+            Pedir a correção
+          </h2>
+          <Mensagem sucesso={retorno.sucesso} erro={retorno.erro} />
+          <FormCorrecao
+            key={versao}
+            id="form-minha-correcao"
+            pessoaId={pessoaId}
+            minhaPessoaId={pessoaId}
+            rotulo="Pedir a correção"
+            dados={lista}
+            titulos={titulos}
+            igrejas={igrejas}
+            aoTrocarDeDado={setCampo}
+            aoCancelar={recomecar}
+            aoConcluir={(r, sucesso) => {
+              setRetorno(r.erro !== null ? {} : { sucesso })
+              if (r.erro === null) recarregar()
+            }}
+          />
+        </section>
+        <section className="bloco" aria-labelledby="titulo-meus-pedidos-correcao">
+          <h2 id="titulo-meus-pedidos-correcao">Os meus pedidos</h2>
+          <MostrarCarga carga={carga} recarregar={recarregar}>
+            {(pedidos) =>
+              pedidos.length === 0 ? (
+                <p className="vazio">Nenhum pedido de correção.</p>
+              ) : (
+                <ul className="lista-linhas" aria-label="Meus pedidos de correção">
+                  {pedidos.map((p) => (
+                    <li key={p.id}>
+                      <span className="linha-corpo">
+                        <span className="linha-texto">
+                          <ResumoDaCorrecao p={p} />
+                        </span>
+                        <span className="linha-selo">
+                          <SeloDaCorrecao p={p} />
+                          <span className="detalhe">pedido em {formatarDataDeInstante(p.criado_em)}</span>
+                        </span>
                       </span>
-                      <span className="linha-selo">
-                        <SeloDaCorrecao p={p} />
-                        <span className="detalhe">pedido em {formatarDataDeInstante(p.criado_em)}</span>
-                      </span>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )
-          }
-        </MostrarCarga>
-      </section>
+                    </li>
+                  ))}
+                </ul>
+              )
+            }
+          </MostrarCarga>
+          <p className="detalhe">
+            O telefone e o que ainda está vazio você também muda na aba <Link to="/meu-perfil">Meus dados</Link>.
+          </p>
+        </section>
+      </div>
+      <aside className="pedido-lado so-computador" aria-label="Que dado pede documento">
+        <QueDadoPedeDocumento />
+      </aside>
     </div>
   )
 }

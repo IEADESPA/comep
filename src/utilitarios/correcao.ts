@@ -185,6 +185,19 @@ export function oSistemaConferiu(
   return itens
 }
 
+/** "o CPF", "o nome da mãe": o dado no título do pedido no celular ("Corrigir o CPF"). */
+export const O_DADO: Record<CampoCorrecao, string> = {
+  nome: 'o nome',
+  cpf: 'o CPF',
+  nome_mae: 'o nome da mãe',
+  nome_pai: 'o nome do pai',
+  titulo: 'o título',
+  telefone: 'o telefone',
+  email: 'o e-mail',
+  funcao: 'a função',
+  igreja: 'a igreja',
+}
+
 /** Como mostrar um valor do pedido: o CPF e o CNPJ com a pontuação; vazio vira "(vazio)". */
 export function valorParaLer(campo: CampoCorrecao | CampoCorrecaoIgreja | null, valor: string | null): string {
   if (!valor) return '(vazio)'
