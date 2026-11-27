@@ -34,7 +34,13 @@ export function ResumoDaCorrecao({ p }: { p: PedidoCorrecao }) {
   return (
     <span className="resumo-correcao">
       <span>{NOME_DO_CAMPO[p.campo]}: </span>
-      <s>{valorParaLer(p.campo, p.valor_atual)}</s> → <strong>{valorParaLer(p.campo, p.valor_pedido)}</strong>
+      {/* S5-05: o pedido do e-mail não guarda o de hoje (quem preside não pode ler o e-mail do ministro) */}
+      {p.campo === 'email' && !p.valor_atual ? (
+        <span className="detalhe">{valorParaLer(p.campo, null)}</span>
+      ) : (
+        <s>{valorParaLer(p.campo, p.valor_atual)}</s>
+      )}{' '}
+      → <strong>{valorParaLer(p.campo, p.valor_pedido)}</strong>
     </span>
   )
 }

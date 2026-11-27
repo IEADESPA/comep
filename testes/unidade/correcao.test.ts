@@ -13,6 +13,7 @@ import {
   exigeProva,
   nomeDoArquivoDaIgreja,
   nomeDoArquivoDaProva,
+  valorParaLer,
   oSistemaConferiu,
   problemaNoArquivo,
   tamanhoParaLer,
@@ -130,5 +131,14 @@ describe('a página de conferir (rodada 35, telas 3 e 4; pergunta 2: os quadradi
     assert.deepEqual(oSistemaConferiu('nome', { exige_prova: true, anexo: true, digitos_ok: null, unico: null }), [{ texto: 'O documento veio anexo', ok: true }])
     // o dado que não pede prova (telefone, e-mail) não fala de documento
     assert.deepEqual(oSistemaConferiu('telefone', { exige_prova: false, anexo: false, digitos_ok: null, unico: null }), [])
+  })
+})
+
+describe('o valor para ler', () => {
+  it('o CPF e o CNPJ com a pontuação; o vazio; o e-mail de hoje, que o pedido não guarda (S5-05)', () => {
+    assert.equal(valorParaLer('cpf', '12345678909'), '123.456.789-09')
+    assert.equal(valorParaLer('telefone', null), '(vazio)')
+    assert.equal(valorParaLer('email', null), '(o de hoje não aparece aqui)')
+    assert.equal(valorParaLer('email', 'novo@teste.local'), 'novo@teste.local')
   })
 })

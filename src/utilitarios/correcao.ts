@@ -200,7 +200,8 @@ export const O_DADO: Record<CampoCorrecao, string> = {
 
 /** Como mostrar um valor do pedido: o CPF e o CNPJ com a pontuação; vazio vira "(vazio)". */
 export function valorParaLer(campo: CampoCorrecao | CampoCorrecaoIgreja | null, valor: string | null): string {
-  if (!valor) return '(vazio)'
+  // S5-05: o pedido do e-mail não guarda o de hoje (quem preside não pode ler o e-mail do ministro)
+  if (!valor) return campo === 'email' ? '(o de hoje não aparece aqui)' : '(vazio)'
   if (campo === 'cpf') return formatarCpf(valor)
   return campo === 'igreja_cnpj' ? formatarCnpj(valor) : valor
 }

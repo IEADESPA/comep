@@ -8,7 +8,7 @@
 import type { PGlite } from '@electric-sql/pglite'
 import assert from 'node:assert/strict'
 import { before, describe, it } from 'node:test'
-import { como, criarBanco, criarUsuario, darPerfil, erroComCodigo } from './ambiente.ts'
+import { aplicarMigracao, como, criarBanco, criarUsuario, darPerfil, erroComCodigo } from './ambiente.ts'
 
 const SEM_PERMISSAO = '42501'
 const BLOQUEADO_PELO_BANCO = 'P0001'
@@ -191,9 +191,23 @@ describe('Parte 4 — correção estruturada no cadastro', () => {
     await assert.rejects(pedir(ministroB, pessoa[ministroB], 'email', 'novo@teste.local'), erroComCodigo(BLOQUEADO_PELO_BANCO))
     await assert.rejects(pedir(pastorA, semLogin, 'email', 'sem-arroba'), erroComCodigo(BLOQUEADO_PELO_BANCO))
     const id = await pedir(pastorA, semLogin, 'email', 'Certo@Teste.Local')
+    // S5-05 (revisão das telas gerais, 27/11/2026): quem preside não lê o e-mail de hoje do ministro, nem no pedido que
+    // ele mesmo fez (a regra é ele ver só o nome, o telefone, o nº, o título e a função). A secretaria vê na ficha.
+    const lido = (await chamar(pastorA, 'select valor_atual, valor_pedido, texto from public.pedidos_correcao where id = $1', [id]))
+      .rows as { valor_atual: string | null; valor_pedido: string; texto: string }[]
+    assert.equal(lido.length, 1)
+    assert.equal(lido[0].valor_atual, null)
+    assert.equal(lido[0].valor_pedido, 'certo@teste.local')
+    assert.ok(!lido[0].texto.includes('antigo@teste.local'), lido[0].texto)
+    // nem pela auditoria (o pastor não a lê) nem pelo próprio banco: o valor de hoje não fica gravado no pedido
+    const gravado = await um<{ valor_atual: string | null; texto: string }>('select valor_atual, texto from public.pedidos_correcao where id = $1', [id])
+    assert.equal(gravado.valor_atual, null)
+    assert.ok(!gravado.texto.includes('antigo@teste.local'), gravado.texto)
     await responder(secretaria, id, true)
     const p = await um<{ email: string }>('select email from public.pessoas where id = $1', [semLogin])
     assert.equal(p.email, 'certo@teste.local')
+    // o pedido igual ao de hoje continua recusado (o banco compara com o cadastro, não com o pedido)
+    await assert.rejects(pedir(pastorA, semLogin, 'email', 'certo@teste.local'), erroComCodigo(BLOQUEADO_PELO_BANCO))
   })
 
   it('ninguém aceita a correção do próprio cadastro', async () => {
@@ -207,5 +221,31 @@ describe('Parte 4 — correção estruturada no cadastro', () => {
   it('nada se apaga: os pedidos não se excluem', async () => {
     await assert.rejects(chamar(secretaria, 'delete from public.pedidos_correcao'), erroComCodigo(SEM_PERMISSAO))
     await assert.rejects(db.query('delete from public.pedidos_correcao'))
+  })
+})
+
+describe('S5-05 — os pedidos de e-mail gravados antes da correção perdem o e-mail de hoje', () => {
+  it('a migração tira o valor de hoje e a frase com ele; os outros pedidos ficam como estavam', async () => {
+    const antigo = await criarBanco({ antesDe: '20261126170100' })
+    const pessoa = async (nome: string, email: string | null) =>
+      (await antigo.query<{ id: string }>('insert into public.pessoas (nome, email) values ($1, $2) returning id', [nome, email])).rows[0].id
+    const ministro = await pessoa('Ministro Fictício Sem Login', 'reservado@teste.local')
+    const pastor = await pessoa('Pastor Fictício', null)
+    const inserir = (campo: string, atual: string, pedido: string) =>
+      antigo.query(
+        "insert into public.pedidos_correcao (pessoa_id, pedido_por, texto, campo, valor_atual, valor_pedido) values ($1, $2, $3, $4, $5, $6)",
+        [ministro, pastor, `${campo}: ${atual} → ${pedido}`, campo, atual, pedido],
+      )
+    await inserir('email', 'reservado@teste.local', 'novo@teste.local')
+    await inserir('telefone', '(94) 90000-0000', '(94) 91111-1111')
+    await aplicarMigracao(antigo, '20261126170100')
+    const linhas = (await antigo.query<{ campo: string; valor_atual: string | null; texto: string }>(
+      'select campo, valor_atual, texto from public.pedidos_correcao order by campo',
+    )).rows
+    assert.deepEqual(linhas, [
+      { campo: 'email', valor_atual: null, texto: 'E-mail: (o de hoje não aparece aqui) → novo@teste.local' },
+      { campo: 'telefone', valor_atual: '(94) 90000-0000', texto: 'telefone: (94) 90000-0000 → (94) 91111-1111' },
+    ])
+    await antigo.close()
   })
 })
