@@ -5865,6 +5865,25 @@ li.feito .numero-passo {
   margin: 0;
 }
 
+/* O aviso de repetido na confirmação (revisão do portão, 27/11/2026): o mesmo do "Cadastrar ministro" */
+.carga-inicial .aviso-parecidos {
+  flex-basis: 100%;
+  padding: 0.75rem 1rem;
+}
+
+.carga-inicial .aviso-parecidos h4 {
+  margin: 0 0 0.375rem;
+  font-size: 1rem;
+}
+
+.carga-inicial .aviso-parecidos p {
+  margin-bottom: 0.375rem;
+}
+
+.carga-inicial .aviso-parecidos ul {
+  margin-bottom: 0;
+}
+
 /* As correções pedidas: "como está → como deve ficar", com Aceitar e Recusar */
 .correcao-pendente {
   flex-wrap: wrap;

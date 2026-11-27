@@ -1,4 +1,5 @@
 // Pedido de associação (Art. 7º) e arquivos (foto e comprovante) no Storage.
+import type { Parecido } from './associados'
 import { cliente, falha, ok, type Resultado } from './cliente'
 import { gravarIdentidade, lerIdentidade, type IdentidadeGravada } from './credencial'
 import { semInvisiveis } from '../utilitarios/textoLimpo'
@@ -233,7 +234,31 @@ export const recusarPedido = (id: string, motivo: string, assembleiaData?: strin
  */
 export async function aprovarNaCargaInicial(id: string, igrejaId: string): Promise<Resultado<number>> {
   const { data, error } = await cliente().rpc('aprovar_na_carga_inicial', { p_pedido_id: id, p_igreja_id: igrejaId || null })
-  return error ? falha(error) : ok(data as number)
+  if (!error) return ok(data as number)
+  // O banco confere tudo antes e explica (P0001); o 23505 só sobra quando duas aprovações correm ao mesmo tempo
+  if (error.code === '23505' && error.message.includes('presidente')) {
+    return {
+      dados: null,
+      erro: 'A igreja já tem um pastor presidente no COMEP. Use "Tirar a marca de pastor presidente", no item "Igreja e título", e aprove de novo (se a presidência da igreja mudou, acerte na ficha do ministro depois).',
+    }
+  }
+  if (error.code === '23505' && error.message.includes('associados_pessoa_unico')) {
+    return {
+      dados: null,
+      erro: 'Esta pessoa já é associada do COMEP: não precisa aprovar de novo. Recuse este pedido, com o motivo "Já é associado".',
+    }
+  }
+  return falha(error)
+}
+
+/**
+ * O aviso de repetido na aprovação da carga inicial (revisão do portão, 27/11/2026; decisão de 25/11/2026): quem já
+ * está no cadastro com o mesmo nome, e-mail ou telefone do candidato, fora ele. Só avisa: a aprovação segue com a
+ * confirmação.
+ */
+export async function procurarParecidosDoPedido(id: string): Promise<Resultado<Parecido[]>> {
+  const { data, error } = await cliente().rpc('parecidos_do_pedido', { p_pedido_id: id })
+  return error ? falha(error) : ok((data ?? []) as Parecido[])
 }
 
 export async function aprovarPedido(id: string, assembleiaData: string, ata: string): Promise<Resultado<null>> {

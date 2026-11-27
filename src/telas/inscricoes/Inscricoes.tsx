@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { Aviso, Mensagem, MostrarCarga } from '../../componentes/Basicos'
 import { Icone } from '../../componentes/Icone'
 import { CabecalhoFuncao } from '../../componentes/MenuDoModulo'
+import { ListaDeParecidos } from '../../componentes/Parecidos'
 import { Selo, type TipoSelo } from '../../componentes/Telas'
+import type { Parecido } from '../../dados/associados'
 import { listarIgrejas, type Igreja } from '../../dados/cadastros'
 import { buscarFimDaCargaInicial } from '../../dados/cargaInicial'
 import { ok } from '../../dados/cliente'
@@ -17,6 +19,7 @@ import {
   ITENS_DO_PEDIDO,
   linkDoArquivo,
   listarPedidos,
+  procurarParecidosDoPedido,
   recusarPedido,
   tirarMarcaDePresidente,
   type ItemPedido,
@@ -495,6 +498,10 @@ function AprovarNaCargaInicial({
   concluir: Concluir
 }) {
   const [confirmando, setConfirmando] = useState(false)
+  // Quem já está no cadastro com o mesmo nome, e-mail ou telefone do candidato (revisão do portão, 27/11/2026): o aviso
+  // do "Cadastrar ministro" (decisão de 25/11/2026), que só pede a confirmação
+  const [parecidos, setParecidos] = useState<Parecido[]>([])
+  const tituloDoAviso = useRef<HTMLHeadingElement>(null)
   const [enviando, umaVez] = useUmaVez()
   const nome = pedido.pessoa?.nome ?? 'O candidato'
   const faltam = conferencia.total - conferencia.aprovados - conferencia.recusados.length
@@ -505,6 +512,19 @@ function AprovarNaCargaInicial({
       : !igrejaId
         ? 'Escolha a igreja cadastrada do candidato.'
         : null
+
+  /** Antes de confirmar, procura quem já está no cadastro; achando, mostra junto da confirmação. */
+  const abrirConfirmacao = () =>
+    umaVez(async () => {
+      const achados = await procurarParecidosDoPedido(pedido.id)
+      if (achados.erro !== null) {
+        concluir(achados, '')
+        return
+      }
+      setParecidos(achados.dados)
+      setConfirmando(true)
+      if (achados.dados.length > 0) setTimeout(() => tituloDoAviso.current?.focus(), 0)
+    })
 
   const aprovar = () =>
     umaVez(async () => {
@@ -526,7 +546,7 @@ function AprovarNaCargaInicial({
             type="button"
             className="botao botao-cheio"
             disabled={enviando || impedimento !== null}
-            onClick={() => setConfirmando(true)}
+            onClick={() => void abrirConfirmacao()}
           >
             Aprovar como associado
           </button>
@@ -534,13 +554,22 @@ function AprovarNaCargaInicial({
         </>
       ) : (
         <div className="confirmar-caixa" role="group" aria-label="Confirmar a aprovação como associado">
+          {parecidos.length > 0 && (
+            <section className="aviso aviso-parecidos" aria-labelledby="titulo-parecidos-pedido">
+              <h4 id="titulo-parecidos-pedido" ref={tituloDoAviso} tabIndex={-1}>
+                Já existe no cadastro
+              </h4>
+              <p>Confira se não é a mesma pessoa. Cadastrada duas vezes, ela fica com dois números de registro.</p>
+              <ListaDeParecidos parecidos={parecidos} />
+            </section>
+          )}
           <p>
             Aprovar {nome} como associado anterior ao sistema, com o próximo nº de registro?
             {faltam > 0 && ` ${faltam === 1 ? 'O item ainda em análise fica aprovado' : `Os ${faltam} itens ainda em análise ficam aprovados`} por você.`}
             {!jaAceita && ' Você assina eletronicamente a ficha como diretor (Art. 7º).'}
           </p>
           <button type="button" className="botao" disabled={enviando} onClick={() => void aprovar()}>
-            Confirmar a aprovação
+            {parecidos.length > 0 ? 'Aprovar mesmo assim' : 'Confirmar a aprovação'}
           </button>
           <button type="button" className="botao-texto" disabled={enviando} onClick={() => setConfirmando(false)}>
             Cancelar

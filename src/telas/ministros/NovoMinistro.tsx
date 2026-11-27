@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router'
 import { Aviso, Mensagem, MostrarCarga } from '../../componentes/Basicos'
 import { Icone } from '../../componentes/Icone'
 import { CabecalhoFuncao } from '../../componentes/MenuDoModulo'
+import { ListaDeParecidos } from '../../componentes/Parecidos'
 import {
   cadastrarAssociado,
   NOME_DA_FORMA_ADMISSAO,
@@ -17,7 +18,6 @@ import { ok } from '../../dados/cliente'
 import { useCarregar } from '../../estado/useCarregar'
 import { cargaInicialAberta } from '../../utilitarios/cargaInicial'
 import { formatarData, hojeIso } from '../../utilitarios/formatos'
-import { oQueBate, situacaoDoParecido, temFicha } from '../../utilitarios/parecidos'
 import { TAMANHO_DO_NOME, TAMANHO_DO_TELEFONE } from '../../utilitarios/textoLimpo'
 
 // Ministros e inscrições › Cadastrar ministro (aprovado em 18/11/2026: opção 2, o passo a passo).
@@ -345,22 +345,7 @@ function AvisoDeParecidos({
         Já existe no cadastro
       </h2>
       <p>Confira se não é a mesma pessoa. Cadastrada duas vezes, ela fica com dois números de registro.</p>
-      <ul>
-        {parecidos.map((p) => (
-          <li key={p.pessoa_id}>
-            <strong>{p.nome}</strong>
-            {p.numero_registro !== null && ` · nº ${p.numero_registro}`} · {situacaoDoParecido(p.situacao)} — {oQueBate(p.mesmo)}
-            {temFicha(p.situacao) && (
-              <>
-                {' · '}
-                <Link to={`/ministros/${p.pessoa_id}`} target="_blank" rel="noreferrer">
-                  Abrir a ficha
-                </Link>
-              </>
-            )}
-          </li>
-        ))}
-      </ul>
+      <ListaDeParecidos parecidos={parecidos} />
       <div className="botoes-passo">
         <button type="button" className="botao botao-secundario" onClick={aoVoltar}>
           Voltar e conferir
