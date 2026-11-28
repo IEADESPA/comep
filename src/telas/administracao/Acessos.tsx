@@ -260,7 +260,7 @@ function Janela({ tituloId, classe, aoFechar, children }: { tituloId: string; cl
   )
 }
 
-/** O "O motivo", com o "fica na auditoria" à direita. */
+/** O "O motivo", com o "fica na auditoria" à direita. Cresce com o texto (o motivo pode ter até 500 letras). */
 function CampoMotivo({ valor, mudar }: { valor: string; mudar: (v: string) => void }) {
   const id = useId()
   return (
@@ -269,7 +269,7 @@ function CampoMotivo({ valor, mudar }: { valor: string; mudar: (v: string) => vo
         <label htmlFor={id}>O motivo</label>
         <span id={`${id}-dica`}>fica na auditoria</span>
       </div>
-      <input id={id} type="text" maxLength={500} aria-describedby={`${id}-dica`} value={valor} onChange={(e) => mudar(e.target.value)} />
+      <textarea id={id} rows={2} maxLength={500} aria-describedby={`${id}-dica`} value={valor} onChange={(e) => mudar(e.target.value)} />
     </div>
   )
 }

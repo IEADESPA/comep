@@ -2601,6 +2601,17 @@ a.lista-item:hover {
   color: var(--cor-texto);
 }
 
+/* "Administrador técnico" não cabe na coluna Perfil: a etiqueta quebra em duas linhas, sem cobrir o "Quem deu" */
+.linha-perfil .chip {
+  max-width: 100%;
+  height: auto;
+  min-height: 28px;
+  padding-top: 4px;
+  padding-bottom: 4px;
+  line-height: 1.2;
+  white-space: normal;
+}
+
 .linha-perfil-acao {
   flex: none;
   display: flex;
@@ -2728,6 +2739,16 @@ a.lista-item:hover {
 
 .perfis-campo input {
   height: 46px;
+}
+
+/* O motivo: começa com a altura de uma linha e cresce com o texto, que fica todo à vista (no celular, quebra a
+   linha, como no desenho). Sem o field-sizing no navegador, ficam as 2 linhas do rows. */
+.perfis-campo textarea {
+  min-height: 46px;
+  max-height: 160px;
+  line-height: 1.4;
+  resize: none;
+  field-sizing: content;
 }
 
 .perfis-busca {
