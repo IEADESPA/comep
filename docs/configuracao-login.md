@@ -53,7 +53,7 @@ Nos testes automáticos, cada usuário fictício entra **uma vez** no começo (`
 
 ## Senha esquecida e primeiro acesso
 
-Não usam e-mail: a secretaria, a presidência ou o administrador técnico gera um **código** na ficha da pessoa (ou em "Perfis de acesso") e manda pelo WhatsApp.
+Não usam e-mail: a secretaria, a presidência ou o administrador técnico gera um **código** na ficha da pessoa e manda pelo WhatsApp. (A tela "Perfis de acesso" nova, da rodada 38, não gera código.)
 
 - O código vale **7 dias** e serve **uma vez**. Gerar outro cancela o anterior.
 - No banco fica só o resumo (hash) do código, numa tabela interna, fora da API e da auditoria.

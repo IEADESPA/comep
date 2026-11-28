@@ -110,6 +110,9 @@ describe('Fase 0 — fundação do banco', () => {
       assert.equal(r.rows.length, 3)
     })
 
+    // Dar e tirar perfil, só pelas funções da tela Perfis de acesso, com o motivo (portão de 28/11/2026)
+    let perfilDoNovato: string
+
     it('concede um perfil', async () => {
       // Perfis da diretoria só para associados ativos (revisão de segurança, 12/11/2026)
       await db.query(
@@ -117,26 +120,36 @@ describe('Fase 0 — fundação do banco', () => {
         [novato],
       )
       const r = await como(db, presidente, () =>
-        db.query(
-          "insert into public.perfis_acesso (pessoa_id, perfil) select id, 'secretaria' from public.pessoas where usuario_id = $1",
+        db.query<{ id: string }>(
+          "select public.dar_perfil(id, 'secretaria', 'Ajudar a secretaria (teste)') as id from public.pessoas where usuario_id = $1",
           [novato],
         ),
       )
-      assert.equal(r.affectedRows, 1)
+      perfilDoNovato = r.rows[0].id
       const visiveis = await como(db, novato, () => db.query('select id from public.pessoas'))
       assert.equal(visiveis.rows.length, 3, 'com perfil de secretaria, o novato deveria ver todos os cadastros')
     })
 
     it('retira um perfil arquivando, e ele deixa de valer na hora', async () => {
-      await como(db, presidente, () =>
-        db.query(
-          `update public.perfis_acesso set arquivado_em = now()
-           where perfil = 'secretaria' and pessoa_id = (select id from public.pessoas where usuario_id = $1)`,
-          [novato],
-        ),
-      )
+      await como(db, presidente, () => db.query("select public.tirar_perfil($1, 'Fim da ajuda (teste)')", [perfilDoNovato]))
       const visiveis = await como(db, novato, () => db.query('select id from public.pessoas'))
       assert.equal(visiveis.rows.length, 1, 'sem o perfil, o novato deveria ver só o próprio cadastro')
+    })
+
+    it('não grava direto na tabela de perfis: a API só lê', async () => {
+      await assert.rejects(
+        como(db, presidente, () =>
+          db.query(
+            "insert into public.perfis_acesso (pessoa_id, perfil) select id, 'tesouraria' from public.pessoas where usuario_id = $1",
+            [novato],
+          ),
+        ),
+        erroComCodigo(SEM_PERMISSAO),
+      )
+      await assert.rejects(
+        como(db, presidente, () => db.query('update public.perfis_acesso set arquivado_em = now() where id = $1', [perfilDoNovato])),
+        erroComCodigo(SEM_PERMISSAO),
+      )
     })
 
     it('vê a auditoria', async () => {
