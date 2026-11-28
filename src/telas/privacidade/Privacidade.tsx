@@ -22,7 +22,12 @@ function Interruptor({ rotulo, ligado, aoMudar }: { rotulo: string; ligado: bool
   )
 }
 
-const NOME_DA_SITUACAO_PEDIDO = { pendente: 'Esperando a secretaria', atendido: 'Atendido', recusado: 'Não atendido' } as const
+const NOME_DA_SITUACAO_PEDIDO = {
+  pendente: 'Esperando a secretaria',
+  atendido: 'Atendido',
+  recusado: 'Não atendido',
+  desistiu: 'Você desistiu do pedido',
+} as const
 const NOME_DO_PEDIDO = { exclusao: 'Pedido de exclusão', retirada: 'Retirar o consentimento: o desligamento e a exclusão' } as const
 
 /** Meu perfil › Privacidade: o termo aceito, os meus dados, quem mexeu nos dados e as escolhas (rodada 19, "meus-dados"). */

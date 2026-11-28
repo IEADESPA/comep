@@ -23,6 +23,13 @@ import { formatarData, formatarDataDeInstante, hojeIso } from '../../utilitarios
 
 const reais = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 
+const SITUACAO_DO_PEDIDO = {
+  pendente: { area: 'eventos', texto: 'Esperando' },
+  atendido: { area: 'financas', texto: 'Atendido' },
+  recusado: { area: 'assembleias', texto: 'Não atendido' },
+  desistiu: { area: 'assembleias', texto: 'Desistiu' },
+} as const
+
 type Retorno = { sucesso?: string; erro?: string | null }
 
 function situacaoDa(v: VersaoDoTermo, hoje: string, vigente: number | null): { area: 'financas' | 'eventos' | 'assembleias'; texto: string } {
@@ -291,10 +298,11 @@ function PedidoTitular({ p, escreve, concluir }: { p: PedidoDoTitular; escreve: 
   const atrasado = p.situacao === 'pendente' && p.responder_ate < hojeIso()
   async function responder(atendido: boolean) {
     setEnviando(true)
-    const aviso =
-      retirada && atendido
-        ? 'Desligamento registrado (a pedido, Art. 8º, I): a pessoa vê a resposta em Meu perfil › Privacidade.'
-        : 'Resposta guardada: a pessoa vê em Meu perfil › Privacidade.'
+    const aviso = !retirada
+      ? 'Resposta guardada: a pessoa vê em Meu perfil › Privacidade.'
+      : atendido
+        ? 'Desligamento registrado (a pedido, Art. 8º, I), e os perfis de acesso saíram: a pessoa vê a resposta em Meu perfil › Privacidade.'
+        : 'Pedido fechado: a pessoa desistiu e continua no COMEP. Ela vê a resposta em Meu perfil › Privacidade.'
     concluir(await responderPedidoTitular(p.id, atendido, resposta), aviso)
     setEnviando(false)
   }
@@ -337,9 +345,7 @@ function PedidoTitular({ p, escreve, concluir }: { p: PedidoDoTitular; escreve: 
           </span>
         )}
       </span>
-      <Chip area={p.situacao === 'pendente' ? 'eventos' : p.situacao === 'atendido' ? 'financas' : 'assembleias'}>
-        {p.situacao === 'pendente' ? 'Esperando' : p.situacao === 'atendido' ? 'Atendido' : 'Não atendido'}
-      </Chip>
+      <Chip area={SITUACAO_DO_PEDIDO[p.situacao].area}>{SITUACAO_DO_PEDIDO[p.situacao].texto}</Chip>
     </li>
   )
 }

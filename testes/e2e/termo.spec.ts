@@ -119,6 +119,10 @@ test('primeiro acesso: o termo na tela inteira, "Agora não" por 7 dias, o aceit
     const pedidos = nova.getByRole('list', { name: 'Os seus pedidos' })
     await expect(pedidos).toContainText('Esperando a secretaria')
     await expect(pedidos).toContainText(/A secretaria responde até \d\d\/\d\d\/\d{4}\./)
+    // a sessão do associado, para ele ver a resposta depois
+    const sessaoDoAssociado = await nova.evaluate(() =>
+      Object.keys(localStorage).map((name) => ({ name, value: localStorage.getItem(name) ?? '' })),
+    )
     await nova.close()
 
     // a presidência vê o pedido com o prazo e a situação das mensalidades, e fecha como "A pessoa desistiu"
@@ -131,8 +135,14 @@ test('primeiro acesso: o termo na tela inteira, "Agora não" por 7 dias, o aceit
     await expect(pedido.getByRole('button', { name: 'Atender: registrar o desligamento' })).toBeDisabled()
     await pedido.getByLabel('Resposta').fill('Teste de ponta a ponta: fechado sem desligar.')
     await pedido.getByRole('button', { name: 'A pessoa desistiu' }).click()
-    await expect(mensagemNaTela(page, 'Resposta guardada')).toBeVisible()
-    await expect(pedido).toContainText('Não atendido')
+    await expect(mensagemNaTela(page, 'Pedido fechado: a pessoa desistiu')).toBeVisible()
+    await expect(pedido).toContainText('Desistiu')
+
+    // a pessoa vê "Você desistiu do pedido" em Meu perfil › Privacidade
+    await trocarPara(page, sessaoDoAssociado)
+    await page.goto('meu-perfil/privacidade')
+    await expect(page.getByRole('list', { name: 'Os seus pedidos' })).toContainText('Você desistiu do pedido')
+    await trocarPara(page, 'presidencia')
   } finally {
     await arquivarAssociadoDeTeste(page, nome)
   }

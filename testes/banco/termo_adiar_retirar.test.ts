@@ -2,7 +2,9 @@
 // "Retirar o consentimento" é pedir o desligamento e a exclusão, que a secretaria responde em até 15 dias. Com
 // mensalidade em aberto, a pessoa é orientada a procurar a secretaria, mas o pedido NÃO é barrado pela dívida (LGPD,
 // art. 8º, § 5º): a retirada atendida registra o desligamento a pedido (Estatuto, Art. 8º, I), e a dívida continua
-// registrada. Rodar: npm test
+// registrada. Decisões de 28/11/2026: a retirada atendida também tira os perfis de acesso da pessoa (associada ou não),
+// com o motivo na linha e na auditoria (o Administrador técnico fica: só a IEADESPA o tira); "A pessoa desistiu" é a
+// situação própria `desistiu` ("Você desistiu do pedido"), e não "Não atendido". Rodar: npm test
 
 import type { PGlite } from '@electric-sql/pglite'
 import assert from 'node:assert/strict'
@@ -11,6 +13,8 @@ import { como, criarBanco, criarUsuario, darPerfil, erroComCodigo } from './ambi
 
 const SEM_PERMISSAO = '42501'
 const BLOQUEADO_PELO_BANCO = 'P0001'
+const REGRA_DA_TABELA = '23514'
+const MOTIVO_DA_RETIRADA = /^Retirada do consentimento \(LGPD, art\. 8º, § 5º\): pedido atendido em \d\d\/\d\d\/\d{4}\.$/
 
 type MeuTermo = { pedir: { id: string; versao: number } | null; adiar_ate: string | null; pode_adiar: boolean | null }
 type Retirada = {
@@ -30,6 +34,7 @@ describe('Rodada 38 (termo-lgpd-3) — o "Agora não" por 7 dias e retirar o con
   let emDia: string
   let pessoaEmDia: string
   let candidato: string
+  let presidente: string
 
   const chamar = (quem: string | null, sql: string, params: unknown[] = []) => como(db, quem, () => db.query(sql, params))
   const um = async <T>(sql: string, params: unknown[] = []) => (await db.query<T>(sql, params)).rows[0]
@@ -49,6 +54,26 @@ describe('Rodada 38 (termo-lgpd-3) — o "Agora não" por 7 dias e retirar o con
     await db.exec('alter table public.termo_adiamentos enable trigger proteger_adiamento')
   }
   const pessoaDe = async (usuario: string) => (await um<{ id: string }>('select id from public.pessoas where usuario_id = $1', [usuario])).id
+  /** os perfis da pessoa: os que valem e o motivo de cada um que saiu */
+  const perfisDe = async (pessoa: string) =>
+    (
+      await db.query<{ perfil: string; vale: boolean; motivo: string | null }>(
+        'select perfil::text as perfil, arquivado_em is null as vale, motivo_retirada as motivo from public.perfis_acesso where pessoa_id = $1 order by perfil',
+        [pessoa],
+      )
+    ).rows
+  /** as linhas da auditoria que registram a saída de um perfil da pessoa com o motivo da retirada */
+  const saidasNaAuditoria = async (pessoa: string) =>
+    (
+      await um<{ n: number }>(
+        `select count(*)::int as n from public.auditoria a
+         where a.tabela = 'perfis_acesso' and a.operacao = 'UPDATE'
+           and a.registro_id in (select id::text from public.perfis_acesso where pessoa_id = $1)
+           and a.dados_depois ->> 'arquivado_em' is not null
+           and a.dados_depois ->> 'motivo_retirada' like 'Retirada do consentimento%'`,
+        [pessoa],
+      )
+    ).n
   const associar = (pessoa: string) =>
     db.query("insert into public.associados (pessoa_id, forma_admissao, admitido_em) values ($1, 'cadastro_inicial', '2021-06-01')", [pessoa])
 
@@ -58,7 +83,9 @@ describe('Rodada 38 (termo-lgpd-3) — o "Agora não" por 7 dias e retirar o con
     devedor = await criarUsuario(db, 'devedor@teste.local', 'Ministro Devedor de Teste')
     emDia = await criarUsuario(db, 'emdia@teste.local', 'Ministro em Dia de Teste')
     candidato = await criarUsuario(db, 'candidato@teste.local', 'Candidato Fictício')
+    presidente = await criarUsuario(db, 'presidente@teste.local', 'Presidência de Teste')
     await darPerfil(db, secretaria, 'secretaria')
+    await darPerfil(db, presidente, 'presidencia')
     pessoaSecretaria = await pessoaDe(secretaria)
     pessoaDevedor = await pessoaDe(devedor)
     pessoaEmDia = await pessoaDe(emDia)
@@ -234,8 +261,10 @@ describe('Rodada 38 (termo-lgpd-3) — o "Agora não" por 7 dias e retirar o con
       )
     })
 
-    it('atendida, a retirada registra o desligamento a pedido (Art. 8º, I): o perfil de ministro sai e a dívida fica', async () => {
-      await chamar(secretaria, "select public.responder_pedido_titular($1, true, 'Desligamento registrado.')", [pedidoDevedor])
+    it('atendida, a retirada registra o desligamento a pedido (Art. 8º, I) e tira os perfis de acesso; a dívida fica', async () => {
+      // o devedor também é da tesouraria: quem dirige tem a retirada respondida pela presidência
+      await darPerfil(db, devedor, 'tesouraria')
+      await chamar(presidente, "select public.responder_pedido_titular($1, true, 'Desligamento registrado.')", [pedidoDevedor])
       const a = await um<{ situacao: string }>('select situacao from public.associados where pessoa_id = $1', [pessoaDevedor])
       assert.equal(a.situacao, 'desligado')
       const d = await um<{ inciso: string; data: string; observacao: string }>(
@@ -255,25 +284,63 @@ describe('Rodada 38 (termo-lgpd-3) — o "Agora não" por 7 dias e retirar o con
         3,
       )
       assert.equal((await um<{ situacao: string }>('select situacao from public.pedidos_titular where id = $1', [pedidoDevedor])).situacao, 'atendido')
+      // os perfis de acesso saem todos, com o motivo da retirada na linha e na auditoria (decisão de 28/11/2026)
+      const perfis = await perfisDe(pessoaDevedor)
+      assert.deepEqual(
+        perfis.map((p) => [p.perfil, p.vale]),
+        [
+          ['ministro', false],
+          ['tesouraria', false],
+        ],
+      )
+      for (const p of perfis) assert.match(p.motivo ?? '', MOTIVO_DA_RETIRADA)
+      assert.equal(await saidasNaAuditoria(pessoaDevedor), 2)
     })
 
-    it('a pessoa desistiu: a secretaria fecha o pedido, e ela continua no COMEP', async () => {
+    it('a pessoa desistiu: a secretaria fecha o pedido como "desistiu", e ela continua no COMEP, com os perfis', async () => {
       await chamar(secretaria, "select public.responder_pedido_titular($1, false, 'Desistiu do pedido na conversa com a secretaria.')", [pedidoEmDia])
       assert.equal((await um<{ situacao: string }>('select situacao from public.associados where pessoa_id = $1', [pessoaEmDia])).situacao, 'ativo')
+      assert.equal((await um<{ situacao: string }>('select situacao from public.pedidos_titular where id = $1', [pedidoEmDia])).situacao, 'desistiu')
+      assert.deepEqual(
+        (await perfisDe(pessoaEmDia)).map((p) => [p.perfil, p.vale]),
+        [['ministro', true]],
+      )
+      // a pessoa vê a situação própria em Privacidade (a tela mostra "Você desistiu do pedido")
+      const privacidade = ((await chamar(emDia, 'select public.minha_privacidade() as p')).rows[0] as { p: { pedidos: { id: string; situacao: string }[] } }).p
+      assert.equal(privacidade.pedidos.find((x) => x.id === pedidoEmDia)?.situacao, 'desistiu')
       // e pode pedir de novo quando quiser
       await pedirRetirada(emDia, null, true)
     })
 
     it('a retirada de quem dirige o COMEP só a presidência atende; ninguém atende a própria', async () => {
       const outraSecretaria = await criarUsuario(db, 'secretaria2@teste.local', 'Outra Secretaria de Teste')
-      const presidente = await criarUsuario(db, 'presidente@teste.local', 'Presidência de Teste')
       await darPerfil(db, outraSecretaria, 'secretaria')
-      await darPerfil(db, presidente, 'presidencia')
       const id = await pedirRetirada(secretaria, null, true)
       await assert.rejects(chamar(secretaria, "select public.responder_pedido_titular($1, true, 'Feito.')", [id]), erroComCodigo(SEM_PERMISSAO))
       await assert.rejects(chamar(outraSecretaria, "select public.responder_pedido_titular($1, true, 'Feito.')", [id]), erroComCodigo(SEM_PERMISSAO))
       await chamar(presidente, "select public.responder_pedido_titular($1, true, 'Feito pela presidência.')", [id])
       assert.equal((await um<{ situacao: string }>('select situacao from public.pedidos_titular where id = $1', [id])).situacao, 'atendido')
+      // quem tem perfil sem ser associado (uma funcionária da secretaria): não há desligamento, mas o perfil sai
+      assert.equal((await um<{ n: number }>('select count(*)::int as n from public.associados where pessoa_id = $1', [pessoaSecretaria])).n, 0)
+      const perfis = await perfisDe(pessoaSecretaria)
+      assert.deepEqual(perfis.map((p) => [p.perfil, p.vale]), [['secretaria', false]])
+      assert.match(perfis[0].motivo ?? '', MOTIVO_DA_RETIRADA)
+      assert.equal(await saidasNaAuditoria(pessoaSecretaria), 1)
+    })
+
+    it('o Administrador técnico não sai com a retirada: só a IEADESPA, que cuida do banco, tira esse perfil', async () => {
+      const tecnico = await criarUsuario(db, 'tecnico@teste.local', 'Técnico de Teste')
+      await darPerfil(db, tecnico, 'admin_tecnico')
+      await darPerfil(db, tecnico, 'tesouraria')
+      const id = await pedirRetirada(tecnico, null, true)
+      await chamar(presidente, "select public.responder_pedido_titular($1, true, 'Feito pela presidência.')", [id])
+      assert.deepEqual(
+        (await perfisDe(await pessoaDe(tecnico))).map((p) => [p.perfil, p.vale]),
+        [
+          ['admin_tecnico', true],
+          ['tesouraria', false],
+        ],
+      )
     })
 
     it('o pedido de exclusão antigo continua valendo, agora também com o prazo de 15 dias', async () => {
@@ -282,6 +349,10 @@ describe('Rodada 38 (termo-lgpd-3) — o "Agora não" por 7 dias e retirar o con
       const id = ((await chamar(outro, "select public.pedir_exclusao('Quero que apaguem o meu telefone antigo.') as id")).rows[0] as { id: string }).id
       const p = await um<{ tipo: string; responder_ate: string }>("select tipo, to_char(responder_ate, 'YYYY-MM-DD') as responder_ate from public.pedidos_titular where id = $1", [id])
       assert.deepEqual(p, { tipo: 'exclusao', responder_ate: await hoje(15) })
+      // a exclusão que não dá para atender continua "recusado"; "desistiu" é só da retirada
+      await chamar(presidente, "select public.responder_pedido_titular($1, false, 'A lei manda guardar este telefone.')", [id])
+      assert.equal((await um<{ situacao: string }>('select situacao from public.pedidos_titular where id = $1', [id])).situacao, 'recusado')
+      await assert.rejects(db.query("update public.pedidos_titular set situacao = 'desistiu' where id = $1", [id]), erroComCodigo(REGRA_DA_TABELA))
     })
   })
 })

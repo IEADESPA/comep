@@ -63,6 +63,8 @@ export async function aceitarTermo(dados: {
 }
 
 export type TipoDoPedido = 'exclusao' | 'retirada'
+/** "desistiu" é só da retirada: a pessoa desistiu do pedido (decisão de 28/11/2026) */
+export type SituacaoDoPedido = 'pendente' | 'atendido' | 'recusado' | 'desistiu'
 
 export type MinhaPrivacidade = {
   receber_whatsapp: boolean
@@ -73,7 +75,7 @@ export type MinhaPrivacidade = {
     /** exclusao: o que excluir; retirada: retirar o consentimento (o desligamento e a exclusão) */
     tipo: TipoDoPedido
     texto: string | null
-    situacao: 'pendente' | 'atendido' | 'recusado'
+    situacao: SituacaoDoPedido
     resposta: string | null
     criado_em: string
     respondido_em: string | null
@@ -136,7 +138,7 @@ export type PedidoDoTitular = {
   pessoa_id: string
   tipo: TipoDoPedido
   texto: string | null
-  situacao: 'pendente' | 'atendido' | 'recusado'
+  situacao: SituacaoDoPedido
   resposta: string | null
   criado_em: string
   /** a secretaria responde até este dia (15 dias do pedido) */
