@@ -1180,3 +1180,35 @@ A revisão do módulo Ministros (26/11/2026) achou 5 pontos importantes (S6-01 a
   - **verde no celular**, só os testes mexidos: `pedido` 2 de 2, e 1 de 1 em `portal-ministro`, `cadastros` e `patrimonio`;
   - o teste da carga inicial muda a data e a devolve no fim: conferida no banco depois das rodadas, continua 10/12/2026.
 - **As fotos** do construído (computador e celular, claro e escuro) ao lado do aprovado: a análise do pedido com o bloco da carga inicial e a pergunta, as Configurações, o "Cadastrar ministro" (o passo 1, o aviso de repetido e a carga terminada), as perguntas do desligamento e do falecimento e as Correções pedidas com a troca futura. Tiradas sem gravar nada no banco.
+
+## Revisão permanente, bloco 14: o que entra antes do lançamento (ainda na versão 5.5.0-teste.19)
+
+O revisor permanente revisou as Configurações, os Perfis de acesso, a Auditoria e o Conselho Fiscal (27/11/2026). Três achados precisam entrar antes do lançamento de 03/12: dois foram corrigidos no banco e o terceiro vai pelo roteiro do dia. Cada correção tem o seu teste em `testes/banco/revisao_bloco14.test.ts`, que falha sem a migração dela. Sem tela nova.
+
+**O CPF e a filiação não vão em claro para a auditoria pelo pedido de correção** (S9-03, LGPD; migração `20261127113000_auditoria_mascara_correcao_e_push.sql`): a auditoria já mascarava o CPF e os nomes da mãe e do pai quando a secretaria grava na ficha (revisão da Fase 3). O pedido de correção desses três dados guarda o dado de hoje, o pedido e a frase com os dois, e ia inteiro. Agora os três vão como "(protegido)". A auditoria mostra que houve o pedido, de quem, de que dado e como foi respondido, não o valor. O pedido em si continua inteiro para a secretaria e para quem pediu. O endereço e as duas chaves do aviso no aparelho também passam a ir mascarados (S9-13). O que já tinha entrado na auditoria fica: só no banco de teste, com dados de mentira.
+
+**O código de acesso gerado antes do perfil deixa de valer** (S9-02; migração `20261127113100_codigos_arquivados_ao_dar_perfil.sql`): o código de quem é da diretoria ou do Conselho Fiscal, só a presidência gera (revisões das fases 1 e 2), mas a regra só era conferida na hora de gerar: o código feito antes de a pessoa ganhar o perfil continuava valendo os 7 dias. Agora, quando a pessoa passa a ter perfil da diretoria, do Conselho Fiscal ou de administrador técnico, ou um mandato, os códigos dela ainda não usados são arquivados (nada se apaga), e a presidência gera o novo. A regra continua num lugar só, a geração, que pega a mesma trava por pessoa que o perfil, para não haver corrida.
+
+**A cobrança começa em janeiro de 2027** (S9-01; decisão de 26/11/2026): o sistema não tinha data de início, e um clique em "Gerar cobranças do exercício" cobraria dezembro de 2026 de quem entrar na reunião e desde abril de quem tem data antiga. Sem migração (ela mudaria os testes do Financeiro, que o ramo de Ministros também muda): o `docs/lancamento.md` ganhou o passo, com o bloco SQL que o Claude Code roda na produção antes de abrir o Financeiro. Ele arquiva os 9 valores de 01/04/2026, lança os mesmos valendo em 01/01/2027 e não muda nada se não achar os 9. O teste `testes/banco/lancamento_cobranca_janeiro.test.ts` roda o mesmo bloco, lido do roteiro. A confirmação no botão vem com a tela `fin-lancamento` da rodada 38.
+
+**O roteiro do dia** (`docs/lancamento.md`, seção 2): seis passos, nesta ordem. Primeiro o presidente e o administrador técnico, pelo dono do banco (o administrador técnico nunca pela tela). Depois a cobrança em janeiro. Depois o perfil e só então o código. Sai o registro da diretoria com a ata. Antes do primeiro login, a conferência das duas migrações. E o Conselho Fiscal só aprova os meses sem movimento depois do saldo inicial.
+
+**Verificação (27/11/2026):** os testes novos, rodados antes das correções, falham pelos motivos certos. No bloco 14, 7 dos 11 falham (os 4 que passam são os controles do que não muda), e cada migração sozinha derruba só os seus. No roteiro, com o bloco estragado (a data trocada para dezembro), 3 dos 5 falham. Com as correções, 11 de 11 e 5 de 5.
+
+- `npm test`: 770 de 770; tsc e oxlint sem aviso; o build passa.
+- No comep-teste: as duas migrações aplicadas e conferidas no histórico. Elas só trocam funções e criam gatilhos, sem mexer em dado. Sem ponta a ponta, porque nenhuma tela mudou.
+
+### O portão do bloco 14 (27/11/2026)
+
+O revisor do portão aprovou o ramo com três pontos importantes e alguns menores. Dois são deste ramo e foram corrigidos na migração `20261127170000_recusa_sem_o_dado_e_anual_so_com_valor.sql`, com os testes em `testes/banco/portao_bloco14.test.ts`. O terceiro é da junção com o ramo da correção com prova: quem entrar por último ajusta o teste do S9-03 à função de pedir a correção com o anexo.
+
+**O motivo da recusa também é protegido** (LGPD): ao recusar a correção do CPF ou da filiação, a secretaria pode escrever o dado no motivo. Agora o motivo também vai como "(protegido)" para a auditoria. O aviso da recusa (o sino e a notificação no celular, que aparece na tela bloqueada) diz que o pedido foi recusado e que o motivo está em "Meu perfil › Correções", sem o motivo. Quem pediu lê o motivo inteiro na tela dos pedidos. O aviso se corrige num gatilho da tabela de avisos, e não na função que responde, porque essa função também muda no ramo da correção com prova.
+
+**De janeiro a março de 2027, só o plano mensal** (decisão de 27/11/2026): sem valor anual em vigor no exercício, o sistema recusa o plano anual. A geração cobra como mensal quem tinha escolhido o anual antes. O anual volta sozinho no exercício de abril de 2027, que já tem o valor.
+
+**Os menores:** o roteiro manda dar todos os perfis da pessoa antes de gerar o código, porque um segundo perfil ou um mandato arquiva também o código já gerado. A mensagem do bloco da cobrança, rodado duas vezes, diz que o passo provavelmente já foi feito. E há testes para o arquivamento dos códigos com os perfis secretaria, presidência e administrador técnico e com o mandato que já acabou: tirar cada caso do gatilho faz o teste dele falhar.
+
+**Verificação:** sem a migração nova, 6 dos 16 testes do portão falham pelos motivos certos. Passam os 4 controles e os 6 do arquivamento dos códigos, que se provaram estragando o gatilho de antes de dois jeitos (sem os três perfis; sem a data do mandato): cada um dos 6 falha em pelo menos um deles. Com a migração, 16 de 16. O teste do S9-03 passa a esperar o motivo protegido.
+
+- `npm test`: 786 de 786; tsc e oxlint sem aviso; o build passa.
+- No comep-teste: a migração do portão aplicada e conferida no histórico. Ela só troca funções e cria um gatilho, sem mexer em dado. Sem ponta a ponta, porque nenhuma tela mudou.
