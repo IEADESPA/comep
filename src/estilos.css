@@ -2734,7 +2734,9 @@ a.lista-item:hover {
   gap: 8px;
 }
 
-.perfis-campo-rotulo label {
+/* .perfis-rotulo: o "Para quem" com a pessoa já escolhida (nomeia o grupo, não um campo), com a mesma cara */
+.perfis-campo-rotulo label,
+.perfis-campo-rotulo .perfis-rotulo {
   display: inline;
   font-size: 14.5px;
   font-weight: 700;

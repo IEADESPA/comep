@@ -32,7 +32,8 @@ async function abrirDar(page: Page) {
   if (noCelular(page)) {
     // no celular, uma tela própria (o "voltar" do telefone fecha)
     await expect(page).toHaveURL(/\/acessos\?dar=1$/)
-    await expect(page.getByRole('heading', { name: 'Dar um perfil', level: 1 })).toBeVisible()
+    // o foco vai para o título: o leitor de tela anuncia a tela nova
+    await expect(page.getByRole('heading', { name: 'Dar um perfil', level: 1 })).toBeFocused()
     return page.getByRole('main')
   }
   // no computador, o cartão "Por enquanto, tudo à mão" continua atrás da janela, com a mesma frase do prazo
@@ -70,19 +71,25 @@ test('a presidência dá um perfil com o motivo, vê quem deu e quando, e tira',
   await expect(page.getByText(`${MINISTRO} · tem acesso ao sistema`)).toBeVisible()
   await page.getByRole('radio', { name: /^Secretaria/ }).check()
 
-  // sem o motivo, não vai
+  // sem o motivo, não vai; o campo diz que é obrigatório e o leitor de tela lê o erro nele
+  const motivo = page.getByLabel('O motivo')
+  await expect(motivo).toHaveAttribute('aria-required', 'true')
   await page.getByRole('button', { name: 'Dar o perfil', exact: true }).click()
   await expect(page.getByRole('alert')).toContainText('Escreva o motivo')
+  await expect(motivo).toHaveAttribute('aria-invalid', 'true')
+  await expect(motivo).toHaveAccessibleDescription(/fica na auditoria.*Escreva o motivo/)
 
   await page.getByLabel('O motivo').fill('Ajudar a conferir os pedidos da reunião (teste)')
   await page.getByRole('button', { name: 'Dar o perfil', exact: true }).click()
   await expect(mensagemNaTela(page, `Perfil Secretaria dado a ${MINISTRO}. A pessoa recebe o aviso no sino.`)).toBeVisible()
   await expect(page).toHaveURL(/\/acessos$/)
 
-  // na lista: quem deu e quando (o dia de Parauapebas), sem prazo
-  const hoje = new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Belem' })
-  await expect(linhaDoMinistro(page)).toContainText(`, ${hoje}`)
-  await expect(linhaDoMinistro(page)).toContainText('sem prazo')
+  // na lista: quem deu e quando (o dia de Parauapebas; a coluna "Quem deu" só existe no computador), sem prazo
+  if (!noCelular(page)) {
+    const hoje = new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Belem' })
+    await expect(linhaDoMinistro(page)).toContainText(`, ${hoje}`)
+  }
+  await expect(linhaDoMinistro(page).getByText(/sem prazo/).filter({ visible: true })).toBeVisible()
 
   // a mesma pessoa não recebe o mesmo perfil duas vezes
   await abrirDar(page)
@@ -115,7 +122,8 @@ test('o Administrador técnico fica na lista, sem o "Tirar": só a IEADESPA o ti
   const tecnicos = lista(page).getByRole('listitem', { name: /, Administrador técnico$/ })
   await expect(tecnicos.first()).toBeVisible()
   for (const linha of await tecnicos.all()) {
-    await expect(linha).toContainText('Dado na instalação')
+    // o texto no lugar do botão (o "Quem deu" do leitor de tela também diz "Dado na instalação, ...")
+    await expect(linha.getByText('Dado na instalação', { exact: true })).toBeVisible()
     await expect(linha.getByRole('button', { name: /^Tirar o perfil/ })).toHaveCount(0)
   }
 })

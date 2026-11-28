@@ -17,6 +17,7 @@ import {
   nomeCurto,
   ordenarPerfis,
   PERFIS_DA_TELA,
+  quemDeuLido,
   quemDeuTexto,
   REVISAO_DA_LISTA,
   tiraPelaTela,
@@ -216,13 +217,13 @@ function LinhaDoPerfil({ l, minha, aoTirar }: { l: LinhaPerfil; minha: boolean; 
         <Chip area="assembleias">{nome}</Chip>
       </span>
       <span className="linha-perfil-quem-deu so-computador">
-        <span className="somente-leitor">Dado por </span>
-        {quemDeuTexto(l)}
+        <span className="somente-leitor">{quemDeuLido(l)}</span>
+        <span aria-hidden="true">{quemDeuTexto(l)}</span>
       </span>
       <span className="linha-perfil-prazo so-computador">sem prazo</span>
       <span className="linha-perfil-acao">
         {fixo && <span className="linha-perfil-fixo">Dado na instalação</span>}
-        {/* o próprio perfil não se tira por aqui (o banco também não deixa) */}
+        {/* a tela não oferece o "Tirar" no próprio perfil; o banco só barra o último perfil de Presidência */}
         {!minha && !fixo && (
           <button
             type="button"
@@ -264,8 +265,11 @@ function Janela({ tituloId, classe, aoFechar, children }: { tituloId: string; cl
   )
 }
 
-/** O "O motivo", com o "fica na auditoria" à direita. Cresce com o texto (o motivo pode ter até 500 letras). */
-function CampoMotivo({ valor, mudar }: { valor: string; mudar: (v: string) => void }) {
+/**
+ * O "O motivo", com o "fica na auditoria" à direita. Cresce com o texto (o motivo pode ter até 500 letras).
+ * Obrigatório; com `erroId` (o alerta do formulário, quando o erro é do motivo), o leitor de tela lê o erro no campo.
+ */
+function CampoMotivo({ valor, mudar, erroId }: { valor: string; mudar: (v: string) => void; erroId?: string }) {
   const id = useId()
   return (
     <div className="perfis-campo">
@@ -273,7 +277,16 @@ function CampoMotivo({ valor, mudar }: { valor: string; mudar: (v: string) => vo
         <label htmlFor={id}>O motivo</label>
         <span id={`${id}-dica`}>fica na auditoria</span>
       </div>
-      <textarea id={id} rows={2} maxLength={500} aria-describedby={`${id}-dica`} value={valor} onChange={(e) => mudar(e.target.value)} />
+      <textarea
+        id={id}
+        rows={2}
+        maxLength={500}
+        aria-required="true"
+        aria-invalid={erroId ? true : undefined}
+        aria-describedby={erroId ? `${id}-dica ${erroId}` : `${id}-dica`}
+        value={valor}
+        onChange={(e) => mudar(e.target.value)}
+      />
     </div>
   )
 }
@@ -298,10 +311,14 @@ function FormularioDar({
   const [erro, setErro] = useState<string | null>(null)
   const [enviando, setEnviando] = useState(false)
   const idParaQuem = useId()
+  const idErro = useId()
+  const tituloCelular = useRef<HTMLHeadingElement>(null)
 
-  // celular: a tela nova começa do alto
+  // celular: a tela nova começa do alto, com o foco no título (o leitor de tela anuncia a tela nova)
   useEffect(() => {
-    if (!larga) window.scrollTo(0, 0)
+    if (larga) return
+    window.scrollTo(0, 0)
+    tituloCelular.current?.focus({ preventScroll: true })
   }, [larga])
 
   async function enviar(e: FormEvent) {
@@ -329,15 +346,24 @@ function FormularioDar({
           <button type="button" className="voltar-celular perfis-voltar" aria-label="Voltar para os perfis" onClick={aoFechar}>
             <Icone nome="voltar" tamanho={24} traco={2.4} />
           </button>
-          <h1 id="dar-perfil-titulo">{titulo}</h1>
+          <h1 id="dar-perfil-titulo" ref={tituloCelular} tabIndex={-1}>
+            {titulo}
+          </h1>
         </div>
       )}
 
       <div className="perfis-campo">
         <span className="perfis-campo-rotulo">
-          <label htmlFor={idParaQuem} id={`${idParaQuem}-rotulo`}>
-            Para quem
-          </label>
+          {/* com a pessoa escolhida, o campo de busca sai: o rótulo passa a nomear o grupo, e não um campo */}
+          {escolhido ? (
+            <span className="perfis-rotulo" id={`${idParaQuem}-rotulo`}>
+              Para quem
+            </span>
+          ) : (
+            <label htmlFor={idParaQuem} id={`${idParaQuem}-rotulo`}>
+              Para quem
+            </label>
+          )}
         </span>
         {escolhido ? (
           <div className="perfis-escolhido" role="group" aria-labelledby={`${idParaQuem}-rotulo`}>
@@ -407,9 +433,9 @@ function FormularioDar({
         <p className="perfis-prazo-caixa">Sem prazo por enquanto: a presidência revê esta lista em {REVISAO_DA_LISTA}.</p>
       </div>
 
-      <CampoMotivo valor={motivo} mudar={setMotivo} />
+      <CampoMotivo valor={motivo} mudar={setMotivo} erroId={erro === MOTIVO_CURTO ? idErro : undefined} />
       {larga && <p className="perfis-nota">A pessoa recebe o aviso no sino.</p>}
-      <Mensagem erro={erro} />
+      <Mensagem erro={erro} id={idErro} />
 
       <div className={larga ? 'perfis-botoes' : 'perfis-botoes perfis-botoes-celular'}>
         {larga && (
@@ -497,6 +523,7 @@ function JanelaTirar({
   const [motivo, setMotivo] = useState('')
   const [erro, setErro] = useState<string | null>(null)
   const [enviando, setEnviando] = useState(false)
+  const idErro = useId()
   const nome = NOME_DO_PERFIL[linha.perfil]
   const curto = nomeCurto(linha.pessoa.nome)
 
@@ -540,11 +567,11 @@ function JanelaTirar({
             <span>O que {curto} fez continua guardado, com o nome de quem fez.</span>
           </li>
         </ul>
-        <CampoMotivo valor={motivo} mudar={setMotivo} />
+        <CampoMotivo valor={motivo} mudar={setMotivo} erroId={erro === MOTIVO_CURTO ? idErro : undefined} />
         {larga && (
           <p className="perfis-nota">Não dá para tirar o último perfil de Presidência: sempre fica alguém para dar os perfis.</p>
         )}
-        <Mensagem erro={erro} />
+        <Mensagem erro={erro} id={idErro} />
         <div className="perfis-botoes">
           <button type="button" className="botao botao-secundario" onClick={aoFechar}>
             Cancelar

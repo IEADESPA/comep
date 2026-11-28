@@ -70,6 +70,11 @@ export function quemDeuTexto(l: Pick<LinhaPerfil, 'quemDeu' | 'criado_em'>): str
   return `${l.quemDeu ?? 'na instalação'}, ${formatarDataDeInstante(l.criado_em)}`
 }
 
+/** O mesmo, para o leitor de tela, numa frase só: "Dado por Pr. Paulo Pereira, 01/12/2026" ou "Dado na instalação, ...". */
+export function quemDeuLido(l: Pick<LinhaPerfil, 'quemDeu' | 'criado_em'>): string {
+  return `${l.quemDeu ? 'Dado por' : 'Dado'} ${quemDeuTexto(l)}`
+}
+
 /**
  * O "Para quem": só depois de escrever alguma coisa, pelo nome ou pelo e-mail, até `maximo` pessoas, com o total
  * para a tela dizer "Mostrando 6 de 9".

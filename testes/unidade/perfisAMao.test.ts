@@ -11,6 +11,7 @@ import {
   nomeCurto,
   ordenarPerfis,
   PERFIS_DA_TELA,
+  quemDeuLido,
   quemDeuTexto,
   tiraPelaTela,
   type LinhaPerfil,
@@ -58,6 +59,11 @@ describe('a lista dos perfis dados à mão', () => {
     // 01h30 de 02/12 em UTC ainda é 01/12 em Parauapebas (UTC-3)
     assert.equal(quemDeuTexto(linha('A', 'secretaria', '2026-12-02T01:30:00Z', 'Pr. Paulo Fictício')), 'Pr. Paulo Fictício, 01/12/2026')
     assert.equal(quemDeuTexto(linha('A', 'presidencia', '2026-12-01T12:00:00Z', null)), 'na instalação, 01/12/2026')
+  })
+
+  it('o leitor de tela lê a frase inteira: "Dado por" com quem deu, e "Dado na instalação" sem (portão, M-5)', () => {
+    assert.equal(quemDeuLido(linha('A', 'secretaria', '2026-12-02T01:30:00Z', 'Pr. Paulo Fictício')), 'Dado por Pr. Paulo Fictício, 01/12/2026')
+    assert.equal(quemDeuLido(linha('A', 'admin_tecnico', '2026-12-01T12:00:00Z', null)), 'Dado na instalação, 01/12/2026')
   })
 })
 
