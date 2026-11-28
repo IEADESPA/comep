@@ -2,12 +2,12 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Mensagem, MostrarCarga } from '../../componentes/Basicos'
 import { Icone, Ladrilho } from '../../componentes/Icone'
-import { Chip } from '../../componentes/Telas'
+import { MioloEmBreve } from '../Simples'
 import { DIAS_CONECTADO, entrouEm, sairDosOutrosAparelhos } from '../../dados/autenticacao'
 import { meusDados, minhaPrivacidade, pedirExclusao, salvarPrivacidade, type MinhaPrivacidade } from '../../dados/privacidade'
 import { historicoDosMeusDados } from '../../dados/igrejaEdita'
 import { useCarregar } from '../../estado/useCarregar'
-import { formatarData, formatarDataDeInstante, formatarDiaEHora, horaCurta } from '../../utilitarios/formatos'
+import { formatarDataDeInstante, formatarDiaEHora, horaCurta } from '../../utilitarios/formatos'
 import { historicoParaMostrar } from '../../utilitarios/historicoDosDados'
 
 // Meu perfil › Privacidade e Meu perfil › Segurança (rodadas 19, 20 e 22; parte 13).
@@ -239,10 +239,13 @@ function QuemMexeuNosMeusDados() {
 }
 
 // ---------------------------------------------------------------------
-// Meu perfil › Segurança (rodada 20, "seguranca-2", e rodada 22, "seguranca-3")
+// Meu perfil › Segurança (rodadas 20 e 22; a digital "Em breve" e os aparelhos: em-breve-2, aprovada em 27/11/2026)
 // ---------------------------------------------------------------------
 
-/** O que a tela de segurança mostra sobre a chave de acesso (o servidor do Supabase precisa ligar as chaves). */
+/**
+ * A digital (a chave de acesso) vem depois do lançamento: até lá, a parte dela mostra "Em breve" e todos entram com o
+ * e-mail e a senha. Ao lado, os aparelhos em que a pessoa entrou; embaixo, a troca da senha.
+ */
 export function MinhaSeguranca({ trocarSenha }: { trocarSenha: ReactNode }) {
   const [desde, setDesde] = useState<Date | null>(null)
   const [retorno, setRetorno] = useState<{ sucesso?: string; erro?: string | null }>({})
@@ -250,70 +253,53 @@ export function MinhaSeguranca({ trocarSenha }: { trocarSenha: ReactNode }) {
   useEffect(() => {
     void entrouEm().then(setDesde)
   }, [])
-  const ate = desde ? new Date(desde.getTime() + DIAS_CONECTADO * 86_400_000) : null
 
   return (
     <div className="seguranca">
       <Mensagem sucesso={retorno.sucesso} erro={retorno.erro} />
-      <div className="privacidade-colunas">
-        <div className="privacidade-coluna">
-          <section className="bloco" aria-labelledby="titulo-chave-acesso">
-            <div className="titulo-com-acao">
-              <h2 id="titulo-chave-acesso">Chave de acesso (digital ou rosto)</h2>
-              <Chip area="assembleias">Ainda não ligada</Chip>
-            </div>
-            <p className="texto-bloco">
-              Com a chave de acesso, você entra e assina os documentos com a digital, o rosto ou o PIN do aparelho. A sua digital não sai
-              do celular: o sistema guarda só uma chave que prova que é você.
-            </p>
-            <p className="detalhe">
-              A chave de acesso ainda vai ser ligada no servidor do COMEP pela equipe técnica. Até lá, todos entram com o e-mail e a senha.
-            </p>
-            <Link to="/meu-perfil/seguranca/como-funciona" className="link-forte">
-              Como funciona a digital →
-            </Link>
-          </section>
+      <div className="seguranca-grade">
+        <section className="bloco" aria-label="A digital: em breve">
+          <MioloEmBreve
+            area="pessoas"
+            icone="digital"
+            nome="A digital"
+            titulo="h2"
+            tamanho="menor"
+            frase="Entrar com a digital chega numa próxima atualização. Por enquanto, entre com o seu e-mail e a sua senha."
+          />
+        </section>
 
-          <section className="bloco" aria-labelledby="titulo-este-aparelho-seg">
-            <h2 id="titulo-este-aparelho-seg">Este aparelho</h2>
-            <p className="texto-bloco">
-              {desde && ate
-                ? `Conectado desde ${formatarData(desde.toISOString().slice(0, 10))}. Fica conectado até ${formatarData(ate.toISOString().slice(0, 10))} (${DIAS_CONECTADO} dias); depois, você entra de novo.`
-                : `Você fica conectado por ${DIAS_CONECTADO} dias neste aparelho; depois, entra de novo.`}
-            </p>
-            <button
-              type="button"
-              className="botao botao-secundario alinhar-esquerda"
-              disabled={enviando}
-              onClick={async () => {
-                setEnviando(true)
-                const r = await sairDosOutrosAparelhos()
-                setEnviando(false)
-                setRetorno(r.erro !== null ? { erro: r.erro } : { sucesso: 'Pronto: os outros aparelhos saíram. Este continua conectado.' })
-              }}
-            >
-              Sair de todos os outros aparelhos
-            </button>
-          </section>
+        <section className="bloco" aria-labelledby="titulo-aparelhos">
+          <h2 id="titulo-aparelhos" className="titulo-bloco-menor">
+            Os aparelhos em que você entrou
+          </h2>
+          <p className="aparelho-linha">
+            <Icone nome="aparelho" />
+            <span>
+              <strong>
+                <span className="so-celular">Este celular</span>
+                <span className="so-computador">Este computador</span>
+              </strong>
+              <small>{desde ? `entrou em ${formatarDataDeInstante(desde.toISOString())}, às ${horaCurta(desde.toISOString())}` : 'conectado agora'}</small>
+            </span>
+          </p>
+          <button
+            type="button"
+            className="botao-linha alinhar-esquerda"
+            disabled={enviando}
+            onClick={async () => {
+              setEnviando(true)
+              const r = await sairDosOutrosAparelhos()
+              setEnviando(false)
+              setRetorno(r.erro !== null ? { erro: r.erro } : { sucesso: 'Pronto: os outros aparelhos saíram. Este continua conectado.' })
+            }}
+          >
+            <Icone nome="sair" tamanho={17} />
+            Sair de todos os outros aparelhos
+          </button>
+        </section>
 
-          {trocarSenha}
-        </div>
-
-        <div className="privacidade-coluna">
-          <section className="bloco" aria-labelledby="titulo-regras-seguranca">
-            <h2 id="titulo-regras-seguranca">As regras</h2>
-            <dl className="regras-seguranca">
-              <dt>Ministro</dt>
-              <dd>Entra com o e-mail e a senha. A digital é opcional.</dd>
-              <dt>Perfil de acesso e pastor presidente</dt>
-              <dd>Quando a chave de acesso for ligada, a digital passa a ser obrigatória, para entrar e para assinar.</dd>
-              <dt>Ficar conectado</dt>
-              <dd>{DIAS_CONECTADO} dias em cada aparelho, no celular e no computador. A digital volta a ser pedida para assinar.</dd>
-              <dt>Aplicativo autenticador</dt>
-              <dd>Sempre opcional (ainda não ligado).</dd>
-            </dl>
-          </section>
-        </div>
+        {trocarSenha}
       </div>
     </div>
   )

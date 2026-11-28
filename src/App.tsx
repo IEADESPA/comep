@@ -56,7 +56,7 @@ import { CriarAcessoPedido, MeuPedido } from './telas/pedido/MeuPedido'
 import { MeuPerfil } from './telas/portal/MeuPerfil'
 import { CadastroDaMinhaIgreja } from './telas/portal/CadastroDaMinhaIgreja'
 import { MinhaIgreja } from './telas/portal/MinhaIgreja'
-import { ConfiguracaoAusente, EmConstrucao } from './telas/Simples'
+import { ConfiguracaoAusente, EmBreve } from './telas/Simples'
 import {
   AgendaPagina,
   ConvocacaoPublicaPagina,
@@ -71,13 +71,17 @@ import {
 // "/comep/" vira "/comep"; com VITE_BASE=/ fica sem prefixo
 const basename = import.meta.env.BASE_URL.replace(/\/$/, '') || undefined
 
-/** Área do menu: só abre para os perfis do item (a proteção real está no banco). */
-function Area({ caminho }: { caminho: string }) {
+/**
+ * Área do menu: só abre para os perfis do item (a proteção real está no banco). O módulo que ainda não entrou no sistema
+ * (`pronto: false`, src/componentes/menu.ts) abre a página "Em breve" no lugar de qualquer tela dele, também para quem
+ * digita o endereço; as telas de tela inteira (fora da moldura) levam ao endereço do módulo, que mostra a página.
+ */
+function Area({ caminho, telaInteira = false }: { caminho: string; telaInteira?: boolean }) {
   const item = ITENS_MENU.find((i) => i.caminho === caminho)
   if (!item) throw new Error(`Item de menu inexistente: ${caminho}`)
   return (
     <ExigePerfil item={item}>
-      <Outlet />
+      {item.pronto ? <Outlet /> : telaInteira ? <Navigate to={item.caminho} replace /> : <EmBreve item={item} />}
     </ExigePerfil>
   )
 }
@@ -112,15 +116,15 @@ export default function App() {
             {/* o termo completo (para ler e baixar), na tela inteira */}
             <Route path="termo-de-uso" element={<TermoCompleto />} />
             {/* O editor do modelo da credencial ocupa a tela inteira (rodada 8, opção 1): fora da moldura */}
-            <Route path="credenciais/modelos/:id/editar" element={<Area caminho="/credenciais" />}>
+            <Route path="credenciais/modelos/:id/editar" element={<Area caminho="/credenciais" telaInteira />}>
               <Route index element={<EditorTelaInteira />} />
             </Route>
             {/* O telão da assembleia (rodada 15, asm-conducao): para a TV ou o projetor, fora da moldura */}
-            <Route path="assembleias/telao/:id" element={<Area caminho="/assembleias" />}>
+            <Route path="assembleias/telao/:id" element={<Area caminho="/assembleias" telaInteira />}>
               <Route index element={<TelaoDoEncontro />} />
             </Route>
             {/* A tela da portaria, no aparelho deixado na entrada: fora da moldura, sem o menu, a busca e o sino (revisão da parte 14) */}
-            <Route path="assembleias/presenca/:id/portaria" element={<Area caminho="/assembleias" />}>
+            <Route path="assembleias/presenca/:id/portaria" element={<Area caminho="/assembleias" telaInteira />}>
               <Route index element={<TelaDaPortaria />} />
             </Route>
             <Route element={<Layout />}>
@@ -288,18 +292,11 @@ export default function App() {
                 <Route index element={<Auditoria />} />
               </Route>
 
-              {/* Telas das próximas entregas */}
-              {ITENS_MENU.filter((item) => !item.pronto).map((item) => (
-                <Route
-                  key={item.caminho}
-                  path={item.caminho.slice(1)}
-                  element={
-                    <ExigePerfil item={item}>
-                      <EmConstrucao item={item} />
-                    </ExigePerfil>
-                  }
-                />
-              ))}
+              {/* Os módulos desenhados que vêm depois do lançamento: por enquanto, só a página "Em breve" (a Area) */}
+              <Route path="relatorios" element={<Area caminho="/relatorios" />} />
+              <Route path="comunicacao" element={<Area caminho="/comunicacao" />} />
+              <Route path="educacao" element={<Area caminho="/educacao" />} />
+              <Route path="assessoria" element={<Area caminho="/assessoria" />} />
             </Route>
           </Route>
 

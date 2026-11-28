@@ -10,6 +10,11 @@ import {
   sufixoUnico,
   trocarPara,
 } from './ajuda'
+import { emBreve } from '../../src/componentes/menu'
+
+// o módulo ainda não entrou no sistema: abre a página "Em breve" (em-breve-2). Volta sozinho quando o item do menu
+// ficar `pronto: true` (src/componentes/menu.ts).
+test.skip(emBreve('/minha-credencial') || emBreve('/credenciais'), 'Credenciais: "Em breve" no lançamento')
 
 const FOTO = {
   name: 'foto.png',

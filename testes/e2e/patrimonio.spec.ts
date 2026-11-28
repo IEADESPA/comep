@@ -4,6 +4,11 @@
 // termo, baixa do que falta) estão nos testes do banco: testes/banco/patrimonio.test.ts.
 import { expect, test } from '@playwright/test'
 import { abrirFuncao, abrirModulos, arquivoDaSessao, funcoesDoModulo, mensagemNaTela, nomeDaFuncao } from './ajuda'
+import { emBreve } from '../../src/componentes/menu'
+
+// o módulo ainda não entrou no sistema: abre a página "Em breve" (em-breve-2). Volta sozinho quando o item do menu
+// ficar `pronto: true` (src/componentes/menu.ts).
+test.skip(emBreve('/patrimonio'), 'Patrimônio: "Em breve" no lançamento')
 
 const ITEM = 'Cadeira de teste (E2E)'
 

@@ -12403,3 +12403,245 @@ a.mudancas-numero-link {
 .linha-modelo-exclusivo > details {
   flex: 1 1 340px;
 }
+
+/* ---------- O "Em breve" (em-breve-2, rodada 38, aprovada em 27/11/2026) ----------
+   O módulo que ainda não entrou abre só esta página: o ícone e o nome do módulo, "Em breve", a frase e a volta ao
+   Início. O miolo serve também à parte de uma tela pronta (a digital, em Meu perfil › Segurança) e ao site (a diretoria). */
+.em-breve {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.em-breve-voltar {
+  margin: 0;
+  font-family: var(--letra-titulo);
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--cor-titulo);
+}
+
+.em-breve-cartao {
+  align-items: center;
+  gap: 26px;
+  margin-top: 8px;
+  padding: 34px 20px;
+}
+
+.em-breve-miolo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+}
+
+.em-breve-miolo .ladrilho {
+  margin-bottom: 8px;
+}
+
+.em-breve-nome {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--cor-texto-suave);
+}
+
+.em-breve-miolo .em-breve-titulo {
+  margin: 0;
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.em-breve-miolo .em-breve-frase {
+  max-width: 420px;
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--cor-texto);
+}
+
+.em-breve-cheio {
+  width: 100%;
+  min-height: 50px;
+  border-radius: 12px;
+  font-size: 16px;
+}
+
+/* a parte de uma tela pronta (a digital): menor, dentro do cartão da tela */
+.em-breve-menor {
+  gap: 4px;
+  padding: 16px 6px;
+}
+
+.em-breve-menor .ladrilho {
+  margin-bottom: 6px;
+}
+
+.em-breve-menor .em-breve-nome {
+  font-size: 13.5px;
+}
+
+.em-breve-menor .em-breve-titulo {
+  font-size: 24px;
+}
+
+.em-breve-menor .em-breve-frase {
+  font-size: 14px;
+}
+
+/* o botão de contorno neutro (o texto na cor do texto): "Sair de todos os outros aparelhos" e o WhatsApp do site */
+.botao-linha {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--cor-campo-borda);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--cor-texto);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.botao-linha:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+/* dentro do cartão (que é uma coluna flex), o botão fica do tamanho do texto, à esquerda */
+.bloco > .botao-linha.alinhar-esquerda {
+  align-self: flex-start;
+}
+
+/* Meu perfil › Segurança: a digital "Em breve" e os aparelhos lado a lado; a senha embaixo */
+.bloco h2.titulo-bloco-menor {
+  font-size: 15px;
+}
+
+.seguranca-grade {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.aparelho-linha {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--cor-texto-suave);
+}
+
+.aparelho-linha span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.aparelho-linha strong {
+  font-size: 14px;
+  color: var(--cor-titulo);
+}
+
+.aparelho-linha small {
+  font-size: 12.5px;
+  color: var(--cor-texto-suave);
+}
+
+/* o site: a diretoria ainda não registrada */
+.site-em-breve {
+  gap: 18px;
+  align-items: center;
+  margin-top: 14px;
+  padding: 26px 18px;
+}
+
+@media (max-width: 899.98px) {
+  .em-breve-miolo .ladrilho {
+    width: 64px !important;
+    height: 64px !important;
+    border-radius: 18px !important;
+  }
+
+  .em-breve-miolo .ladrilho svg {
+    width: 32px;
+    height: 32px;
+  }
+
+  .em-breve-menor .ladrilho {
+    width: 52px !important;
+    height: 52px !important;
+    border-radius: 15px !important;
+  }
+
+  .em-breve-menor .ladrilho svg {
+    width: 26px;
+    height: 26px;
+  }
+}
+
+@media (min-width: 900px) {
+  .em-breve {
+    align-items: center;
+    justify-content: center;
+    min-height: calc(100dvh - 170px);
+  }
+
+  .em-breve-cartao {
+    width: min(560px, 100%);
+    margin-top: 0;
+    padding: 44px 40px;
+  }
+
+  .em-breve-miolo .ladrilho {
+    margin-bottom: 12px;
+  }
+
+  .em-breve-nome {
+    font-size: 15px;
+  }
+
+  .em-breve-miolo .em-breve-titulo {
+    font-size: 40px;
+  }
+
+  .em-breve-miolo .em-breve-frase {
+    font-size: 16px;
+  }
+
+  .em-breve-menor {
+    padding: 22px 10px;
+  }
+
+  .em-breve-menor .ladrilho {
+    margin-bottom: 6px;
+  }
+
+  .em-breve-menor .em-breve-nome {
+    font-size: 13.5px;
+  }
+
+  .em-breve-menor .em-breve-titulo {
+    font-size: 28px;
+  }
+
+  .em-breve-menor .em-breve-frase {
+    font-size: 14px;
+  }
+
+  .seguranca-grade {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  }
+
+  .site-em-breve {
+    width: min(640px, 100%);
+    margin: 14px auto 0;
+    padding: 40px 30px;
+  }
+}

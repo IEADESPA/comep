@@ -5,6 +5,11 @@
 // do banco: testes/banco/votacoes.test.ts.
 import { expect, test } from '@playwright/test'
 import { abrirFuncao, arquivoDaSessao, mensagemNaTela, sufixoUnico } from './ajuda'
+import { emBreve } from '../../src/componentes/menu'
+
+// o módulo ainda não entrou no sistema: abre a página "Em breve" (em-breve-2). Volta sozinho quando o item do menu
+// ficar `pronto: true` (src/componentes/menu.ts).
+test.skip(emBreve('/votacoes'), 'Votações e enquetes: "Em breve" no lançamento')
 
 test.use({ storageState: arquivoDaSessao('presidencia') })
 

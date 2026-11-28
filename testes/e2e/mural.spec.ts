@@ -2,11 +2,13 @@
 // (quem publica é a secretaria; a publicação é testada no banco: mural_painel.test.ts).
 import { expect, test } from '@playwright/test'
 import { abrirModulos, arquivoDaSessao } from './ajuda'
+import { emBreve } from '../../src/componentes/menu'
 
 const AVISO = 'Aviso fictício do ambiente de teste'
 
 test.describe('presidência', () => {
   test.use({ storageState: arquivoDaSessao('presidencia') })
+  test.skip(emBreve('/avisos'), 'Mural de avisos: "Em breve" no lançamento (src/componentes/menu.ts)')
 
   test('vê o mural (sem publicar: é da secretaria) e o painel com as quatro partes', async ({ page }) => {
     await page.goto('avisos')
@@ -26,6 +28,7 @@ test.describe('presidência', () => {
 
 test.describe('ministro', () => {
   test.use({ storageState: arquivoDaSessao('ministro') })
+  test.skip(emBreve('/avisos'), 'Mural de avisos: "Em breve" no lançamento (src/componentes/menu.ts)')
 
   test('vai do sino para o mural e vê o mural nos módulos, mas não o painel da presidência', async ({ page }) => {
     // desde a parte 11, o sino mostra as notificações (o aviso novo no mural vira notificação ao ser publicado;

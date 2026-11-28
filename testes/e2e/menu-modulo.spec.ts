@@ -4,6 +4,7 @@
 // Nada de abas no alto para os submódulos, e nada de barra embaixo no celular.
 import { expect, test } from '@playwright/test'
 import { abrirFuncao, arquivoDaSessao, funcoesDoModulo, nomeDaFuncao, noCelular } from './ajuda'
+import { emBreve } from '../../src/componentes/menu'
 
 test.describe('presidência', () => {
   test.use({ storageState: arquivoDaSessao('presidencia') })
@@ -90,6 +91,7 @@ test.describe('presidência: o menu recolhido', () => {
   // rodada 18, menu-recolhido opção 1 (parte 14): o trilho de ícones, só no computador
   test('recolher deixa só os ícones, com o nome ao passar o mouse, e a escolha fica guardada', async ({ page }) => {
     test.skip(noCelular(page), 'no celular nada muda: lá não existe a coluna')
+    test.skip(emBreve('/assembleias'), 'Assembleias: "Em breve" no lançamento (src/componentes/menu.ts)')
     await page.goto('assembleias')
     const coluna = page.getByRole('navigation', { name: 'Menu principal' })
     await expect(coluna).toContainText('7 funções')
@@ -116,6 +118,7 @@ test.describe('ministro', () => {
   test.use({ storageState: arquivoDaSessao('ministro') })
 
   test('vê só as funções do perfil dele (Assembleias sem preparar nem faltas)', async ({ page }) => {
+    test.skip(emBreve('/assembleias'), 'Assembleias: "Em breve" no lançamento (src/componentes/menu.ts)')
     await page.goto('assembleias')
     await expect(page.getByRole('heading', { name: 'Assembleias e reuniões', level: 1 })).toBeVisible()
     const funcoes = await funcoesDoModulo(page)

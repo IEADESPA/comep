@@ -3,6 +3,11 @@
 // evento é cancelado e arquivado. (O pagamento da taxa, que entra no caixa, é testado só no banco: eventos.test.ts.)
 import { expect, test } from '@playwright/test'
 import { abrirFuncao, arquivoDaSessao, mensagemNaTela, sufixoUnico } from './ajuda'
+import { emBreve } from '../../src/componentes/menu'
+
+// o módulo ainda não entrou no sistema: abre a página "Em breve" (em-breve-2). Volta sozinho quando o item do menu
+// ficar `pronto: true` (src/componentes/menu.ts).
+test.skip(emBreve('/eventos'), 'Eventos e projetos: "Em breve" no lançamento')
 
 test.use({ storageState: arquivoDaSessao('presidencia') })
 
