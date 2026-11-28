@@ -4,6 +4,7 @@ import { Aviso, BotaoConfirmar, Mensagem, MostrarCarga } from '../../componentes
 import { CamposIdentidade } from '../../componentes/CamposIdentidade'
 import { GerarCodigo } from '../../componentes/GerarCodigo'
 import { Icone } from '../../componentes/Icone'
+import { NotasNaFicha } from '../../componentes/NotasDaSecretaria'
 import { PendenciasCredencial } from '../../componentes/PendenciasCredencial'
 import { AbasDaTela, Chip, FotoOuIniciais, type Aba } from '../../componentes/Telas'
 import {
@@ -325,7 +326,10 @@ function AbaAcesso({ ficha }: Pick<PropsConteudo, 'ficha'>) {
   )
 }
 
-/** Aba "Situação": a admissão, o desligamento (Art. 8º) e o arquivamento de cadastro feito por engano. */
+/**
+ * Aba "Situação": a admissão, o desligamento (Art. 8º), o recado e a anotação interna da secretaria (rodada 38, 13.11) e
+ * o arquivamento de cadastro feito por engano.
+ */
 function AbaSituacao({ ficha, concluir }: Pick<PropsConteudo, 'ficha' | 'concluir'>) {
   const navigate = useNavigate()
   const { associado } = ficha
@@ -372,6 +376,8 @@ function AbaSituacao({ ficha, concluir }: Pick<PropsConteudo, 'ficha' | 'conclui
         </section>
         <Desligamento ficha={ficha} concluir={concluir} />
       </div>
+
+      <NotasNaFicha pessoaId={associado.pessoa_id} />
 
       <section className="painel painel-perigo">
         <h2>Arquivar cadastro</h2>

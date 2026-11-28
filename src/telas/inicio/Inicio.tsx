@@ -285,7 +285,7 @@ function InicioSemPerfil({ pessoaId }: { pessoaId: string }) {
           <Carregando />
         ) : (
           <>
-            <PassosDoPedido pedido={pedido} cargaAberta={cargaAberta} emLinha />
+            <PassosDoPedido pedido={pedido} cargaAberta={cargaAberta} />
             <p className="texto-bloco">{explica}</p>
             <Link to="/meu-pedido" className="link-forte">
               {semPedido ? 'Fazer o meu pedido →' : 'Ver o meu pedido →'}

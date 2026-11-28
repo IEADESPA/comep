@@ -5499,68 +5499,6 @@ fieldset .caixa-marcar + .caixa-marcar {
   background: var(--area-financas);
 }
 
-.lista-pedidos {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  overflow: hidden;
-  background: var(--cor-superficie);
-  border: 1px solid var(--cor-borda);
-  border-radius: 16px;
-}
-
-.lista-pedidos > li + li {
-  border-top: 1px solid var(--cor-borda);
-}
-
-.linha-pedido {
-  min-height: 64px;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 10px 14px;
-  color: var(--cor-texto);
-  text-decoration: none;
-}
-
-.linha-pedido:hover {
-  background: var(--cor-fundo);
-}
-
-.linha-pedido > svg {
-  flex: none;
-  color: var(--cor-texto-suave);
-}
-
-.linha-pedido-texto {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  overflow-wrap: anywhere;
-}
-
-.linha-pedido-texto strong {
-  font-size: 15px;
-  color: var(--cor-titulo);
-}
-
-.linha-pedido-texto > span {
-  font-size: 13px;
-  color: var(--cor-texto-suave);
-}
-
-.linha-pedido-texto .selo-novo {
-  align-self: flex-start;
-}
-
-@media (min-width: 900px) {
-  .linha-pedido {
-    padding: 10px 18px;
-  }
-}
-
 /* O cadastro passo a passo: os passos marcados no alto */
 .passos-cadastro {
   margin: 0;
@@ -5743,13 +5681,6 @@ li.feito .numero-passo {
   gap: 14px 16px;
 }
 
-.avatar-ministro.avatar-grande {
-  width: 52px;
-  height: 52px;
-  border-radius: 26px;
-  font-size: 18px;
-}
-
 .cabecalho-analise-texto {
   flex: 1 1 260px;
   min-width: 0;
@@ -5804,84 +5735,1127 @@ li.feito .numero-passo {
   margin-top: 4px;
 }
 
-.item-com-foto {
+/* ---------- Pedidos de associação ao vivo (rodada 38, 13.11, aprovada em 27/11/2026) ----------
+   Na reunião, duas pessoas conferem ao mesmo tempo: a fila ao vivo, conferir e aprovar numa tela só, a igreja que
+   não está no sistema, o aprovado (o recado e a anotação) e o caminho do estatuto depois do fim da carga inicial. */
+
+/* O nome do módulo, no alto, também volta para a fila */
+a.cabecalho-funcao-modulo {
+  text-decoration: none;
+}
+
+a.cabecalho-funcao-modulo:hover {
+  text-decoration: underline;
+}
+
+.botao-sem-fundo {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+.botao-largo {
+  width: 100%;
+  min-height: 46px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.acoes-direita {
+  justify-content: flex-end;
+}
+
+/* Uma faixa com ícone na cor do assunto (aviso, prazo, tudo certo) */
+.faixa-aviso {
+  margin: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--area-cor);
+  border-radius: 12px;
+  background: var(--area-fundo);
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--cor-texto);
+}
+
+.faixa-aviso > svg {
+  flex: none;
+  color: var(--area-cor);
+}
+
+/* Uma nota pequena, com ícone, embaixo de um bloco */
+.nota-com-icone {
+  margin: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--cor-texto-suave);
+}
+
+.nota-com-icone > svg {
+  flex: none;
+}
+
+/* Linhas com ícone dentro de um bloco ("Para os dois não pegarem o mesmo", "Na ficha dele") */
+.linhas-com-icone {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.linhas-com-icone li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--cor-texto);
+}
+
+.linhas-com-icone li > svg {
+  flex: none;
+  color: var(--cor-marca-texto);
+}
+
+/* O rótulo do bloco na cor do assunto ("Carga inicial · até 10/12/2026") */
+.rotulo-area {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--area-cor, var(--cor-texto-suave));
+}
+
+/* Onde o pedido está: com você, com outra pessoa, esperando, voltou um item, aprovado */
+.estado-fila {
+  flex: none;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--area-fundo);
+  color: var(--area-cor);
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.estado-fila-marca {
+  background: var(--cor-marca-suave);
+  color: var(--cor-marca-texto);
+}
+
+.estado-fila-suave {
+  background: var(--cor-fundo);
+  color: var(--cor-texto-suave);
+}
+
+/* 1. A fila ao vivo */
+.numeros-fila {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.numeros-fila > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+}
+
+.numeros-fila dt {
+  min-height: 26px;
+  display: flex;
+  align-items: flex-end;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.04em;
+  text-align: center;
+  text-transform: uppercase;
+  color: var(--cor-texto-suave);
+}
+
+.numeros-fila dd {
+  margin: 0;
+  font-family: var(--letra-titulo);
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--area-cor, var(--cor-titulo));
+}
+
+.fila-ferramentas {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.fila-ferramentas .segmentado {
+  flex: none;
+  margin: 0;
+}
+
+.fila-pegar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.fila-colunas {
+  display: grid;
+  gap: 14px;
+  align-items: start;
+}
+
+.fila-lado {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.fila-lado .bloco h2 {
+  font-size: 15px;
+}
+
+.tabela-fila {
+  overflow: hidden;
+  padding: 12px 14px;
+  background: var(--cor-superficie);
+  border: 1px solid var(--cor-borda);
+  border-radius: 16px;
+}
+
+.tabela-fila-titulo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 4px;
+}
+
+.tabela-fila-titulo h2 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.tabela-fila-titulo span {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--cor-texto-suave);
+}
+
+.tabela-fila ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tabela-fila li {
+  border-top: 1px solid var(--cor-borda);
+}
+
+.tabela-fila .vazio {
+  margin: 0;
+  padding: 12px 0;
+}
+
+.linha-fila {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 0;
+  color: var(--cor-texto);
+  text-decoration: none;
+}
+
+.linha-fila .avatar-ministro {
+  width: 32px;
+  height: 32px;
+  font-size: 12px;
+}
+
+.linha-fila-nome {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.linha-fila-nome strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  color: var(--cor-titulo);
+}
+
+.linha-fila-nome span {
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--cor-texto-suave);
+}
+
+.linha-fila-situacao {
+  flex: none;
+}
+
+@media (min-width: 900px) {
+  .fila-pedidos .cabecalho-funcao {
+    align-items: flex-start;
+  }
+
+  .numeros-fila {
+    display: flex;
+    gap: 16px;
+  }
+
+  .numeros-fila > div {
+    align-items: flex-start;
+    padding-left: 16px;
+    border-left: 1px solid var(--cor-borda);
+  }
+
+  .numeros-fila dt {
+    min-height: 0;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  .numeros-fila dd {
+    font-size: 22px;
+  }
+
+  .fila-ferramentas .campo-busca input {
+    height: 46px;
+  }
+
+  .fila-pegar.botao-cheio {
+    width: auto;
+    height: 42px;
+    padding: 0 16px;
+    border-radius: var(--raio);
+    font-size: 14.5px;
+  }
+
+  .fila-pegar > svg {
+    display: none;
+  }
+
+  .fila-colunas {
+    grid-template-columns: minmax(0, 1fr) 270px;
+  }
+
+  .tabela-fila {
+    padding: 0;
+  }
+
+  .tabela-fila-cabecalho,
+  .linha-fila {
+    display: grid;
+    grid-template-columns: 30px minmax(0, 1fr) minmax(0, 1fr) 50px 136px;
+    gap: 9px;
+    align-items: center;
+    padding: 0 18px;
+  }
+
+  .tabela-fila-cabecalho {
+    padding-top: 10px;
+    padding-bottom: 10px;
+    background: var(--cor-fundo);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--cor-texto-suave);
+  }
+
+  /* "Quem pediu" começa em cima das iniciais */
+  .tabela-fila-cabecalho > span:first-child {
+    grid-column: 1 / span 2;
+  }
+
+  .linha-fila {
+    min-height: 50px;
+  }
+
+  .linha-fila:hover {
+    background: var(--cor-fundo);
+  }
+
+  .linha-fila .avatar-ministro {
+    width: 30px;
+    height: 30px;
+    font-size: 11.5px;
+  }
+
+  .linha-fila-nome strong {
+    font-size: 13.5px;
+  }
+
+  .linha-fila-igreja {
+    font-size: 13px;
+    line-height: 1.3;
+  }
+
+  .linha-fila-hora {
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    color: var(--cor-texto-suave);
+  }
+
+  .tabela-fila .vazio {
+    padding: 14px 18px;
+  }
+}
+
+/* No notebook estreito, o lado da fila desce para baixo da tabela */
+@media (min-width: 900px) and (max-width: 1099.98px) {
+  .fila-colunas {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* 2 a 5. O pedido: quem pediu */
+.cabecalho-pedido {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.avatar-ministro.avatar-pedido {
+  width: 40px;
+  height: 40px;
+  border-radius: 20px;
+  font-size: 15px;
+}
+
+.cabecalho-pedido-texto {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.cabecalho-pedido-texto strong {
+  font-family: var(--letra-titulo);
+  font-size: 18px;
+  line-height: 1.2;
+  color: var(--cor-titulo);
+  overflow-wrap: anywhere;
+}
+
+.cabecalho-pedido-texto > span {
+  font-size: 12.5px;
+  color: var(--cor-texto-suave);
+}
+
+@media (min-width: 900px) {
+  .cabecalho-pedido {
+    gap: 12px;
+  }
+
+  .avatar-ministro.avatar-pedido {
+    width: 46px;
+    height: 46px;
+    border-radius: 23px;
+    font-size: 16px;
+  }
+
+  .cabecalho-pedido-texto strong {
+    font-size: 22px;
+  }
+
+  .cabecalho-pedido-texto > span {
+    font-size: 13.5px;
+  }
+}
+
+/* 2. Conferir e aprovar: os itens à esquerda, "Aprovar como associado" à direita */
+.conferir-colunas,
+.depois-colunas,
+.igreja-colunas,
+.pronto-colunas {
+  display: grid;
+  gap: 14px;
+  align-items: start;
+}
+
+.conferir-principal,
+.depois-principal,
+.igreja-principal,
+.pronto-lado {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.itens-conferir {
+  gap: 0;
+  padding: 4px 14px;
+}
+
+.itens-conferir ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item-conferir + .item-conferir {
+  border-top: 1px solid var(--cor-borda);
+}
+
+.item-conferir-linha {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 0;
+}
+
+.item-conferir-icone {
+  flex: none;
+  display: inline-flex;
+  color: var(--cor-texto-suave);
+}
+
+.item-conferir-texto {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.item-conferir-texto strong {
+  font-size: 14px;
+  color: var(--cor-titulo);
+}
+
+.item-conferir-texto > span {
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: var(--cor-texto-suave);
+}
+
+.item-conferir-acao {
+  flex: none;
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.item-conferir-acao.texto-perigo,
+.voltar-um-item .texto-perigo {
+  color: var(--area-pessoas);
+}
+
+.item-conferir-extra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+}
+
+/* A foto e o documento do título em miniatura (tocar abre o arquivo inteiro) */
+.miniatura {
+  flex: none;
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  border-radius: 8px;
+  background: var(--area-assembleias-fundo);
+  color: var(--cor-texto-suave);
+  font-size: 10.5px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.miniatura img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.miniatura-foto {
+  width: 40px;
+  height: 48px;
+}
+
+.miniatura-documento {
+  width: 56px;
+  height: 40px;
+}
+
+/* sobre a imagem do documento, o "Ampliar" fica num fundo para ler */
+.miniatura-documento img {
+  position: absolute;
+  inset: 0;
+}
+
+.miniatura-documento > span {
+  position: relative;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--area-assembleias-fundo);
+}
+
+.form-voltar-item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: var(--raio);
+  background: var(--cor-erro-fundo);
+}
+
+.form-voltar-item .acoes {
+  align-items: center;
+}
+
+.cartao-decidir {
+  gap: 9px;
+}
+
+.cartao-decidir h2 {
+  font-size: 17px;
+}
+
+.cartao-decidir > p {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--cor-texto);
+}
+
+.cartao-decidir > .detalhe {
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--cor-texto-suave);
+}
+
+.cartao-decidir .aviso-campo {
+  margin: 0;
+}
+
+.cartao-decidir .confirmar-caixa {
+  margin-top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cartao-decidir .confirmar-caixa p {
+  margin: 0;
+  font-size: 13.5px;
+}
+
+.cartao-decidir .aviso-parecidos {
+  padding: 0.75rem 1rem;
+}
+
+.cartao-decidir .aviso-parecidos h3 {
+  margin: 0 0 0.375rem;
+  font-size: 1rem;
+}
+
+.cartao-decidir .aviso-parecidos ul {
+  margin-bottom: 0;
+}
+
+/* O recado (ele vê) e a anotação interna (ele não vê): a caixa para escrever */
+.caixa-nota {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.caixa-nota-topo {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.caixa-nota-topo label {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--cor-titulo);
+}
+
+.caixa-nota-topo > span {
+  font-size: 11.5px;
+  text-align: right;
+  color: var(--cor-texto-suave);
+}
+
+.caixa-nota textarea {
+  min-height: 44px;
+  resize: vertical;
+}
+
+.voltar-um-item-linha {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.voltar-um-item-linha .detalhe {
+  font-size: 12.5px;
+}
+
+/* No celular, a aprovação não fica num cartão: o recado e o botão vêm logo depois dos itens */
+@media (max-width: 899.98px) {
+  .cartao-decidir {
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  .cartao-decidir .botao-largo {
+    min-height: 50px;
+    border-radius: 12px;
+    font-size: 16px;
+  }
+}
+
+@media (min-width: 900px) {
+  .itens-conferir {
+    padding: 6px 18px;
+  }
+
+  .item-conferir-linha {
+    padding: 11px 0;
+  }
+
+  .miniatura-foto {
+    width: 48px;
+    height: 58px;
+  }
+
+  .miniatura-documento {
+    width: 72px;
+    height: 50px;
+  }
+
+  .conferir-colunas {
+    grid-template-columns: minmax(0, 1fr) 340px;
+  }
+}
+
+/* 3. A igreja que não está no sistema */
+.cartao-igreja-escrita {
+  gap: 10px;
+}
+
+.igreja-escrita {
   display: flex;
   align-items: center;
   gap: 12px;
 }
 
-.foto-item {
-  width: 54px;
-  height: 72px;
-  object-fit: cover;
-  border-radius: 8px;
-  border: 1px solid var(--cor-borda);
-}
-
-.acoes-devolver {
+.igreja-escrita > span:last-child {
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding-top: 12px;
+  gap: 1px;
+}
+
+.igreja-escrita strong {
+  font-size: 15px;
+  color: var(--cor-titulo);
+  overflow-wrap: anywhere;
+}
+
+.igreja-escrita strong + span {
+  font-size: 12.5px;
+  color: var(--cor-texto-suave);
+}
+
+.opcoes-igreja {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.opcoes-igreja strong {
+  font-size: 14px;
+  color: var(--cor-titulo);
+}
+
+.buscar-igreja {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lista-escolher-igreja {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--cor-borda);
+  border-radius: 12px;
+}
+
+.lista-escolher-igreja li + li {
   border-top: 1px solid var(--cor-borda);
 }
 
-.acoes-devolver .botao {
-  align-self: flex-start;
+.lista-escolher-igreja label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  font-size: 14px;
+  cursor: pointer;
 }
 
-/* A carga inicial (26/11/2026): "Aprovar como associado" na análise do pedido, até a data das Configurações */
-.carga-inicial {
+.lista-escolher-igreja input {
+  flex: none;
+  width: auto;
+  margin: 0;
+}
+
+.lista-escolher-igreja .vazio {
+  padding: 10px 12px;
+}
+
+.lista-mesma-igreja {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lista-mesma-igreja li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 0;
+  border-top: 1px solid var(--cor-borda);
+}
+
+.lista-mesma-igreja li > span:first-child {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  margin: 12px 0;
-  padding: 12px;
-  border: 1px solid var(--cor-ok-borda);
-  border-radius: var(--raio);
-  background: var(--cor-ok-fundo);
 }
 
-.carga-inicial h3 {
-  margin: 0;
-  font-size: 1rem;
+.lista-mesma-igreja strong {
+  font-size: 13.5px;
+  color: var(--cor-titulo);
 }
 
-.carga-inicial .botao {
-  align-self: flex-start;
+.lista-mesma-igreja strong + span {
+  font-size: 12px;
+  color: var(--cor-texto-suave);
 }
 
-.carga-inicial .confirmar-caixa {
+.igreja-colunas > .bloco {
+  gap: 4px;
+}
+
+.igreja-colunas > .bloco h2 {
+  font-size: 15px;
+}
+
+.igreja-colunas > .bloco > .detalhe {
+  padding-top: 6px;
+  line-height: 1.4;
+}
+
+@media (max-width: 899.98px) {
+  .igreja-principal .acoes-direita .botao {
+    width: 100%;
+    height: 50px;
+    border-radius: 12px;
+    font-size: 16px;
+  }
+}
+
+@media (min-width: 900px) {
+  .faixa-aviso {
+    padding: 11px 14px;
+  }
+
+  .igreja-escrita strong {
+    font-size: 16px;
+  }
+
+  .igreja-colunas {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  }
+}
+
+/* 4. Aprovado: o número, o recado e a anotação */
+.faixa-aprovado {
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--area-financas);
+  border-radius: 14px;
+  background: var(--area-financas-fundo);
+}
+
+.bola-ok {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  color: var(--area-financas);
+}
+
+.faixa-aprovado > span:last-child {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.faixa-aprovado h2 {
+  margin: 0;
+  font-size: 15px;
+  color: var(--cor-titulo);
+}
+
+.faixa-aprovado h2 + span {
+  font-size: 12.5px;
+  color: var(--cor-texto);
+}
+
+.cartao-nota {
+  gap: 6px;
+}
+
+.cartao-nota-topo {
+  display: flex;
   align-items: center;
   gap: 8px;
-  margin-top: 0;
-  background: var(--cor-superficie);
 }
 
-.carga-inicial .confirmar-caixa p {
-  flex-basis: 100%;
+.cartao-nota-topo > svg {
+  flex: none;
+  color: var(--cor-texto-suave);
+}
+
+.cartao-nota-recado .cartao-nota-topo > svg {
+  color: var(--cor-marca-texto);
+}
+
+.bloco .cartao-nota-topo h2 {
+  font-size: 15px;
+}
+
+.cartao-nota-topo > span {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--cor-texto-suave);
+}
+
+.cartao-nota > p {
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--cor-texto);
+  overflow-wrap: anywhere;
+}
+
+.cartao-nota > .detalhe {
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.escrever-nota {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.notas-na-ficha {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.pronto-lado .bloco h2 {
+  font-size: 15px;
+}
+
+@media (min-width: 900px) {
+  .faixa-aprovado {
+    padding: 14px 18px;
+  }
+
+  .bola-ok {
+    width: 40px;
+    height: 40px;
+  }
+
+  .faixa-aprovado h2 {
+    font-size: 16px;
+  }
+}
+
+@media (min-width: 1100px) {
+  .pronto-colunas {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 280px;
+  }
+}
+
+/* 5. Depois do fim da carga inicial: os passos e "Registrar a aprovação" */
+.depois-principal {
+  gap: 12px;
+}
+
+.rotulo-com-opcional {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.rotulo-com-opcional > span {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--cor-texto-suave);
+}
+
+.cartao-decidir form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cartao-decidir .grade-form {
   margin: 0;
 }
 
-/* O aviso de repetido na confirmação (revisão do portão, 27/11/2026): o mesmo do "Cadastrar ministro" */
-.carga-inicial .aviso-parecidos {
-  flex-basis: 100%;
-  padding: 0.75rem 1rem;
+@media (min-width: 900px) {
+  .depois-colunas {
+    grid-template-columns: minmax(0, 1fr) 380px;
+  }
+
+  .cartao-decidir .grade-form {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
 }
 
-.carga-inicial .aviso-parecidos h4 {
-  margin: 0 0 0.375rem;
-  font-size: 1rem;
+/* Os passos um embaixo do outro, ligados por um traço (verde até onde já foi feito) */
+.passos-trilho {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
 }
 
-.carga-inicial .aviso-parecidos p {
-  margin-bottom: 0.375rem;
+.passos-trilho li {
+  position: relative;
+  display: flex;
+  gap: 12px;
+  padding-bottom: 9px;
 }
 
-.carga-inicial .aviso-parecidos ul {
-  margin-bottom: 0;
+.passos-trilho li:last-child {
+  padding-bottom: 0;
+}
+
+/* o traço até o passo seguinte */
+.passos-trilho li:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  top: 29px;
+  bottom: 3px;
+  left: 12px;
+  width: 2px;
+  background: var(--cor-borda);
+}
+
+.passos-trilho li.passo-feito:not(:last-child)::before {
+  background: var(--area-financas);
+}
+
+.passo-trilho-bola {
+  flex: none;
+  box-sizing: border-box;
+  width: 26px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--cor-borda);
+  border-radius: 13px;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--cor-texto-suave);
+}
+
+.passo-feito .passo-trilho-bola {
+  border: 0;
+  background: var(--area-financas-fundo);
+  color: var(--area-financas);
+}
+
+.passo-agora .passo-trilho-bola {
+  border: 0;
+  background: var(--cor-marca);
+  color: #ffffff;
+}
+
+.passo-trilho-texto {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.passo-trilho-texto strong {
+  font-size: 14px;
+  line-height: 1.3;
+  color: var(--cor-titulo);
+}
+
+.passo-depois .passo-trilho-texto strong {
+  color: var(--cor-texto-suave);
+}
+
+.passo-trilho-texto span {
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--cor-texto-suave);
+}
+
+@media (min-width: 900px) {
+  .passo-trilho-texto strong {
+    font-size: 14.5px;
+  }
 }
 
 /* As correções pedidas: "como está → como deve ficar", com Aceitar e Recusar */
