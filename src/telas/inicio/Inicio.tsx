@@ -62,7 +62,8 @@ export function Inicio() {
         </Aviso>
       )
     case 'ok':
-      return <InicioDaConta key={resultado.conta.pessoaId} conta={resultado.conta} />
+      // a chave leva os perfis: quando o pedido é aprovado, o Início do ministro começa de novo (com as boas-vindas)
+      return <InicioDaConta key={`${resultado.conta.pessoaId}:${resultado.conta.perfis.join(',')}`} conta={resultado.conta} />
   }
 }
 
@@ -70,31 +71,38 @@ function InicioDaConta({ conta }: { conta: MinhaConta }) {
   const primeiroNome = conta.nome.split(' ')[0]
   const diretoria = ehDaDiretoria(conta.perfis)
   const ministro = perfisEfetivos(conta.perfis).has('ministro')
+  const semPerfil = conta.perfis.length === 0
+  const boasVindas = useBoasVindasRecentes(ministro ? conta.pessoaId : null)
 
   return (
     <div className="inicio">
-      <div className="inicio-cabecalho">
-        <h1>
-          {conta.perfis.length === 0 ? 'Olá' : saudacaoDaHora()}, {primeiroNome}
-        </h1>
-        <p className="inicio-data">{dataPorExtenso()}</p>
-        {conta.perfis.length > 0 && (
-          <ul className="perfis" aria-label="Seus perfis">
-            {conta.perfis.map((perfil) => (
-              <li key={perfil}>{NOME_DO_PERFIL[perfil]}</li>
-            ))}
-          </ul>
-        )}
-      </div>
+      {/* nos 7 dias depois da aprovação, as boas-vindas tomam o lugar da saudação (rodada 38, 13.10, "aprovado") */}
+      {boasVindas ? (
+        <BoasVindas pedido={boasVindas.pedido} recado={boasVindas.recado} />
+      ) : (
+        <div className="inicio-cabecalho">
+          <h1>
+            {semPerfil ? 'Olá' : saudacaoDaHora()}, {primeiroNome}
+          </h1>
+          <p className="inicio-data">{dataPorExtenso()}</p>
+          {!semPerfil && (
+            <ul className="perfis" aria-label="Seus perfis">
+              {conta.perfis.map((perfil) => (
+                <li key={perfil}>{NOME_DO_PERFIL[perfil]}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
 
-      {/* no primeiro acesso: "Receber os avisos no celular?" (parte 11) */}
+      {/* quem ainda não tem perfil vê primeiro o pedido em passos (rodada 38, 13.10) */}
+      {semPerfil && <InicioSemPerfil pessoaId={conta.pessoaId} />}
+
+      {/* no primeiro acesso: "Receber os avisos no celular?" (parte 11), depois do pedido e das boas-vindas */}
       <AtivarAvisos />
 
-      {conta.perfis.length === 0 ? (
-        <InicioSemPerfil pessoaId={conta.pessoaId} />
-      ) : (
+      {!semPerfil && (
         <>
-          {ministro && <BoasVindasRecentes pessoaId={conta.pessoaId} />}
           {ministro && !conta.perfis.includes('presidente_igreja') && <ConviteIgreja pessoaId={conta.pessoaId} />}
           <div className="inicio-blocos">
             <ParaVoce conta={conta} titulo={diretoria ? 'Precisa de você' : 'Para você'} />
@@ -314,13 +322,18 @@ function InicioSemPerfil({ pessoaId }: { pessoaId: string }) {
   )
 }
 
-/** As boas-vindas no Início do ministro, nos 7 dias depois da aprovação (rodada 38, 13.10, "aprovado"). */
-function BoasVindasRecentes({ pessoaId }: { pessoaId: string }) {
+/**
+ * As boas-vindas no Início do ministro, nos 7 dias depois da aprovação (rodada 38, 13.10, "aprovado"): o pedido e o
+ * recado da secretaria. Sem pessoa (quem não é ministro), fora dos 7 dias ou enquanto carrega, nada.
+ */
+function useBoasVindasRecentes(pessoaId: string | null) {
   const [carga] = useCarregar(async () => {
-    const [pedido, notas] = await Promise.all([meuPedido(pessoaId), notasDaPessoa(pessoaId)])
+    if (pessoaId === null) return ok(null)
+    const pedido = await meuPedido(pessoaId)
     if (pedido.erro !== null) return pedido
+    if (!pedido.dados || !aprovadoHaPouco(pedido.dados, hojeIso())) return ok(null)
+    const notas = await notasDaPessoa(pessoaId)
     return ok({ pedido: pedido.dados, recado: notas.erro === null ? notaQueVale(notas.dados, 'recado') : null })
   })
-  if (carga.situacao !== 'ok' || !carga.dados.pedido || !aprovadoHaPouco(carga.dados.pedido, hojeIso())) return null
-  return <BoasVindas pedido={carga.dados.pedido} recado={carga.dados.recado} />
+  return carga.situacao === 'ok' ? carga.dados : null
 }

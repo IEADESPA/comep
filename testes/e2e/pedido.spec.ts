@@ -2,7 +2,7 @@
 // 27/11/2026): o pedido de associação ao vivo, do "Como se associar" às boas-vindas, durante a carga inicial (a secretaria
 // aprova na hora, e a igreja escrita deixa o ministro em regularização) e depois da data (o caminho do estatuto, com a
 // assembleia). Tudo com dados FICTÍCIOS no banco de teste (e-mails @example.com). Os associados criados são arquivados no fim.
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import {
   abrirAbaDaFicha,
   abrirFichaDoMinistro,
@@ -144,6 +144,21 @@ async function abrirOPedidoNaFila(page: Page, nome: string): Promise<void> {
   await expect(page.getByRole('region', { name: 'Quem pediu' }).getByText(nome, { exact: true })).toBeVisible()
 }
 
+/** Confere a ordem na tela: `deCima` aparece acima de `deBaixo` (os dois visíveis). */
+async function esperarAcima(deCima: Locator, deBaixo: Locator): Promise<void> {
+  await expect(deCima).toBeVisible()
+  await expect(deBaixo).toBeVisible()
+  const [deA, deB] = await Promise.all([deCima.boundingBox(), deBaixo.boundingBox()])
+  expect(deA !== null && deB !== null && deA.y < deB.y, 'a ordem na tela').toBe(true)
+}
+
+/** No computador, o botão tem o tamanho do texto, como o desenho (no celular, a largura toda). */
+async function esperarBotaoCompacto(botao: Locator): Promise<void> {
+  await expect(botao).toBeVisible()
+  const caixa = await botao.boundingBox()
+  expect(caixa?.width, 'a largura do botão no computador').toBeLessThan(320)
+}
+
 test('associado antigo: primeiro acesso com código e, depois, senha esquecida com outro código', async ({ page }, info) => {
   const sufixo = sufixoUnico(info.project.name)
   const nome = `Acesso E2E ${sufixo}`
@@ -232,6 +247,10 @@ test('na reunião (carga inicial): o pedido em 3 passos, um item volta, ele foto
   await enviarOPasso3(page)
   await expect(page.getByText(/^Pode guardar o celular\. A resposta aparece aqui e no sino\s*, ainda hoje\.$/)).toBeVisible()
   await expect(page.getByRole('list', { name: 'Os passos do pedido' })).toContainText('aqui na reunião, em poucos minutos')
+  // O Início de quem pediu (13.10): o pedido vem antes do "Receber os avisos no celular?" (o cartão da parte 11)
+  await page.goto('painel')
+  const avisosNoCelular = page.getByRole('heading', { name: 'Receber os avisos no celular?' })
+  await esperarAcima(page.getByRole('heading', { name: 'O seu pedido de associação' }), avisosNoCelular)
   const candidato = await guardarSessao(page)
 
   // 3. A secretaria abre o pedido pela fila (13.11): o título com o ano, a igreja escrita e a foto que vem depois
@@ -276,6 +295,7 @@ test('na reunião (carga inicial): o pedido em 3 passos, um item volta, ele foto
   await expect(linhaDaFoto.getByText('Depois', { exact: true })).toBeVisible()
   await expect(conferido.getByRole('listitem').filter({ hasText: 'Igreja e título' })).toContainText(`Evangelista desde 2016 · ${igrejaEscrita} (escrita por você)`)
   await expect(page.getByLabel('Título ministerial')).toHaveCount(0)
+  if (computador) await esperarBotaoCompacto(page.locator('label.botao', { hasText: 'Fotografar de novo' }))
   await page.getByLabel('Fotografar de novo').setInputFiles(COMPROVANTE)
   await expect(mensagemNaTela(page, 'Enviado de novo. A secretaria confere só o que voltou.')).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Os passos' })).toBeVisible()
@@ -299,7 +319,10 @@ test('na reunião (carga inicial): o pedido em 3 passos, um item volta, ele foto
   await expect(confirmar).toHaveCount(0)
   await aprovar.getByRole('button', { name: 'Aprovar como associado' }).click()
   await confirmar.getByRole('button', { name: 'Aprovar mesmo assim' }).click()
-  await expect(mensagemNaTela(page, /entrou como associado anterior ao sistema, nº \d{4,}\.$/)).toBeVisible()
+  // a faixa "Aprovado: associado nº" já diz o mesmo: a mensagem fica só para o leitor de tela (13.11)
+  const aprovouNaTela = mensagemNaTela(page, /entrou como associado anterior ao sistema, nº \d{4,}\.$/)
+  await expect(aprovouNaTela).toBeAttached()
+  await expect(aprovouNaTela).toHaveClass(/somente-leitor/)
   await expect(page.getByRole('heading', { name: /^Aprovado: associado nº \d{4,}$/ })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Recado ao ministro' })).toContainText(`"${recado}"`)
   if (computador) await expect(page.getByRole('region', { name: 'Na ficha dele' })).toContainText(`Igreja: a ligar (escreveu "${igrejaEscrita}")`)
@@ -315,9 +338,12 @@ test('na reunião (carga inicial): o pedido em 3 passos, um item volta, ele foto
   await expect(page.getByRole('heading', { name: 'Bem-vindo ao COMEP!', level: 1 })).toBeVisible()
   await expect(page.getByText(/^Você é o associado nº \d{4,}, associado anterior ao sistema \(Estatuto, Art\. 7º, a\), desde \d{2}\/\d{2}\/\d{4}\.$/)).toBeVisible()
   await expect(page.getByRole('region', { name: 'Recado da secretaria' })).toContainText(`"${recado}"`)
+  // No Início, nos 7 dias, as boas-vindas tomam o lugar da saudação (13.10) e vêm antes do "Receber os avisos"
   await page.goto('painel')
-  await expect(page.getByRole('list', { name: 'Seus perfis' })).toContainText('Ministro')
-  await expect(page.getByRole('heading', { name: 'Bem-vindo ao COMEP!' })).toBeVisible()
+  await esperarAcima(page.getByRole('heading', { name: 'Bem-vindo ao COMEP!', level: 1 }), avisosNoCelular)
+  await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1)
+  await expect(page.getByRole('heading', { name: 'O que muda agora' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'O seu pedido de associação' })).toHaveCount(0)
 
   // Limpeza: arquiva os associados de teste (o pedido aprovado fica no histórico)
   await trocarPara(page, 'presidencia')
@@ -383,7 +409,9 @@ test('depois da data: o "Cadastrar ministro" fecha e o pedido segue o estatuto (
     await daIgreja.getByRole('radio', { name: /^Ligar a uma igreja que já está no sistema/ }).check()
     await daIgreja.getByLabel('Buscar a igreja').fill('Presidente (teste)')
     await daIgreja.getByRole('list', { name: 'Igrejas no sistema' }).getByRole('radio', { name: presidida }).check()
-    await page.getByRole('button', { name: 'Continuar a conferência' }).click()
+    const continuar = page.getByRole('button', { name: 'Continuar a conferência' })
+    if (!noCelular(page)) await esperarBotaoCompacto(continuar)
+    await continuar.click()
     await expect(igreja).toContainText(`${presidida} · diz que é o pastor presidente · ligada por você (ele escreveu "${igrejaEscrita}")`)
     await mandar.getByRole('button', { name: 'Mandar para a assembleia' }).click()
     await expect(page.getByRole('alert')).toContainText('A igreja já tem um pastor presidente no COMEP')
@@ -398,7 +426,7 @@ test('depois da data: o "Cadastrar ministro" fecha e o pedido segue o estatuto (
     const registrar = page.getByRole('region', { name: 'Registrar a aprovação' })
     await registrar.getByLabel(/^A ata/).fill('Ata E2E')
     await registrar.getByRole('button', { name: 'Registrar a aprovação' }).click()
-    await expect(mensagemNaTela(page, 'Aprovado! O candidato agora é associado (perfil Ministro e nº de registro).')).toBeVisible()
+    await expect(mensagemNaTela(page, 'Aprovado! O candidato agora é associado (perfil Ministro e nº de registro).')).toBeAttached()
     await expect(page.getByRole('heading', { name: /^Aprovado: associado nº \d{4,}$/ })).toBeVisible()
     await abrirFichaDoMinistro(page, nome)
     await abrirAbaDaFicha(page, 'Situação')

@@ -6045,7 +6045,8 @@ a.cabecalho-funcao-modulo:hover {
     height: 46px;
   }
 
-  .fila-pegar.botao-cheio {
+  .fila-pegar.botao-cheio,
+  .botao-cheio.compacto-no-computador {
     width: auto;
     height: 42px;
     padding: 0 16px;
@@ -6727,6 +6728,20 @@ a.cabecalho-funcao-modulo:hover {
 @media (min-width: 1100px) {
   .pronto-colunas {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 280px;
+  }
+}
+
+/* No computador, "Pegar o próximo (N esperando)" numa linha só, na coluna de "Na ficha dele", como o desenho */
+@media (min-width: 900px) {
+  .pronto-lado .botao-largo {
+    min-height: 42px;
+    border-radius: var(--raio);
+    font-size: 14.5px;
+    white-space: nowrap;
+  }
+
+  .pronto-lado .botao-largo > svg {
+    display: none;
   }
 }
 
@@ -12080,6 +12095,11 @@ label.botao:has(+ input:focus-visible) {
 }
 .corrigir-pedido-campos {
   gap: 12px;
+}
+/* "Fotografar de novo" e "Enviar de novo" do tamanho do texto, como o desenho (no celular, a largura toda) */
+.corrigir-pedido > .botao,
+.corrigir-pedido-campos > .botao {
+  align-self: flex-start;
 }
 
 /* O passo 1, no site: o cartão do formulário e, do lado, a faixa e a nota */

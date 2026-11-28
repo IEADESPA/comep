@@ -5,7 +5,7 @@
 
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { aprovadoHaPouco, passosDoPedido } from '../../src/utilitarios/passosDoPedido.ts'
+import { aprovadoHaPouco, mandadoEm, passosDoPedido, quandoAFotoVeio } from '../../src/utilitarios/passosDoPedido.ts'
 
 type Extra = Partial<{
   enviado_em: string
@@ -117,5 +117,18 @@ describe('os passos do pedido', () => {
     assert.equal(aprovadoHaPouco(aprovado(null), '2026-12-03'), false)
     assert.equal(aprovadoHaPouco({ situacao: 'enviado', decisao_em: null }, '2026-12-03'), false)
     assert.equal(aprovadoHaPouco(null, '2026-12-03'), false)
+  })
+
+  it('a foto no Meu pedido: "tirada em" pela hora que vai no nome do arquivo, no fuso de Parauapebas (13.10)', () => {
+    const noArquivo = (instante: string) => `pessoas/00000000-0000-0000-0000-000000000001/foto-${Date.parse(instante)}.jpg`
+    assert.equal(mandadoEm(noArquivo('2026-12-03T22:48:00Z')), '2026-12-03T22:48:00.000Z')
+    assert.equal(mandadoEm('pessoas/x/foto.jpg'), null)
+    assert.equal(mandadoEm(null), null)
+    // a foto tirada de novo depois do envio leva a data dela, não a do pedido
+    assert.equal(quandoAFotoVeio(noArquivo('2026-12-05T13:00:00Z'), '2026-12-03T22:48:00Z'), 'tirada em 05/12/2026')
+    // 23h30 do dia 3 em Parauapebas ainda é dia 3
+    assert.equal(quandoAFotoVeio(noArquivo('2026-12-04T02:30:00Z'), '2026-12-03T22:48:00Z'), 'tirada em 03/12/2026')
+    // o arquivo sem a hora no nome (de antes): fica a data do envio do pedido
+    assert.equal(quandoAFotoVeio('pessoas/x/foto.jpg', '2026-12-03T22:48:00Z'), 'enviada em 03/12/2026')
   })
 })

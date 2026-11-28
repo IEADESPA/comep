@@ -49,7 +49,7 @@ import {
   numeroDoRegistro,
 } from '../../utilitarios/formatos'
 import { mesmaIgreja } from '../../utilitarios/nomeDeIgreja'
-import type { PassoDoPedido } from '../../utilitarios/passosDoPedido'
+import { mandadoEm, type PassoDoPedido } from '../../utilitarios/passosDoPedido'
 import { PassosEmTrilho } from '../pedido/PassosDoPedido'
 
 // Ministros e inscrições › Pedidos de associação (rodada 38, `inscricoes-ao-vivo`, 13.11, aprovada em 27/11/2026).
@@ -820,12 +820,6 @@ function FiguraDoItem({ item, pedido, link }: { item: ItemPedido; pedido: Pedido
   )
 }
 
-/** Quando o arquivo foi mandado (o nome dele leva o instante: pessoas/<id>/foto-<instante>.jpg). */
-function mandadoEm(caminho: string | null): string | null {
-  const instante = caminho?.match(/-(\d{13})\.[a-z0-9]+$/i)?.[1]
-  return instante ? new Date(Number(instante)).toISOString() : null
-}
-
 function DetalheDoItem({ dados, item, escolha }: { dados: DadosDoPedido; item: ItemPedido; escolha: EscolhaIgreja | null }) {
   const { pedido, cpf, prazo } = dados
   if (item === 'dados_pessoais') {
@@ -1249,7 +1243,12 @@ function VistaIgreja({
             )}
           </section>
           <div className="acoes acoes-direita">
-            <button type="button" className="botao botao-cheio" disabled={tipo === 'sistema' && !escolhida} onClick={continuar}>
+            <button
+              type="button"
+              className="botao botao-cheio compacto-no-computador"
+              disabled={tipo === 'sistema' && !escolhida}
+              onClick={continuar}
+            >
               Continuar a conferência
             </button>
           </div>
@@ -1302,7 +1301,16 @@ function Pronto({ dados, retorno }: PropsVista) {
   return (
     <>
       <TopoDaVista titulo="Aprovado" celular={{ texto: 'Pedidos de hoje' }} />
-      <Mensagem sucesso={retorno.sucesso} erro={retorno.erro} />
+      {/* a faixa "Aprovado: associado nº" já diz o mesmo: o sucesso fica só para o leitor de tela (o erro aparece) */}
+      {retorno.erro ? (
+        <Mensagem erro={retorno.erro} />
+      ) : (
+        retorno.sucesso && (
+          <p className="somente-leitor" role="status">
+            {retorno.sucesso}
+          </p>
+        )
+      )}
       <Mensagem sucesso={aviso.sucesso} erro={aviso.erro} />
       <div className="faixa-aprovado">
         <span className="bola-ok" aria-hidden="true">

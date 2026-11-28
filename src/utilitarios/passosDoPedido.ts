@@ -106,3 +106,18 @@ export function aprovadoHaPouco(pedido: { situacao: string; decisao_em: string |
   const dias = (Date.parse(`${hoje}T00:00:00Z`) - Date.parse(`${dia}T00:00:00Z`)) / 86_400_000
   return dias >= 0 && dias <= 7
 }
+
+/** Quando o arquivo foi mandado (o nome dele leva o instante: pessoas/<id>/foto-<instante>.jpg). */
+export function mandadoEm(caminho: string | null): string | null {
+  const instante = caminho?.match(/-(\d{13})\.[a-z0-9]+$/i)?.[1]
+  return instante ? new Date(Number(instante)).toISOString() : null
+}
+
+/**
+ * A data da foto no Meu pedido (13.10): "tirada em", pelo instante do nome do arquivo (a foto tirada de novo leva a
+ * data dela); o arquivo sem o instante fica com a data do envio do pedido.
+ */
+export function quandoAFotoVeio(fotoCaminho: string, enviadoEm: string): string {
+  const em = mandadoEm(fotoCaminho)
+  return em ? `tirada em ${formatarDataDeInstante(em)}` : `enviada em ${formatarDataDeInstante(enviadoEm)}`
+}

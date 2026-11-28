@@ -13,7 +13,7 @@ import { useCarregar } from '../../estado/useCarregar'
 import { aprovadoNaCargaInicial } from '../../utilitarios/cargaInicial'
 import { anoDoDesde } from '../../utilitarios/desdeDoTitulo'
 import { cpfMascarado, formatarData, formatarDataDeInstante, horaCurta, numeroDoRegistro } from '../../utilitarios/formatos'
-import { passosDoPedido, type PassoDoPedido } from '../../utilitarios/passosDoPedido'
+import { passosDoPedido, quandoAFotoVeio, type PassoDoPedido } from '../../utilitarios/passosDoPedido'
 import { CorrigirOPedido, FormularioPedido } from './FormularioPedido'
 import { FaixaDeAviso, NotaComIcone } from './PecasDoPedido'
 import { PassosEmTrilho } from './PassosDoPedido'
@@ -415,7 +415,6 @@ function textoDaPendencia(pedido: Pedido) {
 type LinhaDoItem = { nome: string; detalhe: string; recusado: boolean; selo: { tipo: TipoSelo; texto: string } }
 
 function linhasDoPedido(pedido: Pedido, pessoa: MeusDadosBasicos): LinhaDoItem[] {
-  const enviadoEm = formatarDataDeInstante(pedido.enviado_em ?? pedido.criado_em)
   const conferido = (item: ItemPedido) => pedido.itens.find((i) => i.item === item)
   const selo = (item: ItemPedido, feminino = false): LinhaDoItem['selo'] => {
     const c = conferido(item)
@@ -441,7 +440,7 @@ function linhasDoPedido(pedido: Pedido, pessoa: MeusDadosBasicos): LinhaDoItem[]
     linha('Dados pessoais', 'dados_pessoais', [pessoa.nome, cpf && `CPF ${cpf}`].filter(Boolean).join(' · ')),
     linha('Igreja e título', 'igreja_titulo', [titulo, igreja].filter(Boolean).join(' · ')),
     pedido.foto_caminho
-      ? linha('Foto do rosto', 'foto', `enviada em ${enviadoEm}`, true)
+      ? linha('Foto do rosto', 'foto', quandoAFotoVeio(pedido.foto_caminho, pedido.enviado_em ?? pedido.criado_em), true)
       : { nome: 'Foto do rosto', detalhe: 'ainda não mandou: pode mandar depois', recusado: false, selo: { tipo: 'analise', texto: 'Depois' } },
     pedido.comprovante_caminho
       ? linha('O documento do título', 'comprovante', 'a credencial ou o certificado de consagração')
