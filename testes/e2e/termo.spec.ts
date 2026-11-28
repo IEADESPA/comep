@@ -3,8 +3,10 @@
 // aceite); "Agora não" deixa entrar por 7 dias e pergunta de novo no próximo acesso; depois do prazo (simulado na
 // resposta do banco), só "Aceitar" ou "Sair do sistema"; aceito, fica em Meu perfil › Privacidade. Rodada 38
 // (termo-lgpd-3): retirar o consentimento é o pedido de desligamento e exclusão, que a secretaria (aqui, a presidência
-// fictícia) vê com o prazo de 15 dias; ela fecha o pedido como "A pessoa desistiu", para não deixar pedido aberto nem
-// desligar ninguém no banco de teste. A secretaria vê as versões e quem aceitou. Também: Meu perfil › Segurança.
+// fictícia) vê com o prazo de 15 dias. Portão de 28/11/2026: ela primeiro escolhe (atender ou "a pessoa desistiu");
+// atender mostra o que acontece, sem volta, e pede a confirmação. Aqui ela olha a confirmação sem confirmar e fecha o
+// pedido como "A pessoa desistiu", para não deixar pedido aberto nem desligar ninguém no banco de teste. A secretaria vê
+// as versões e quem aceitou. Também: Meu perfil › Segurança.
 import { expect, test, type Page } from '@playwright/test'
 import { arquivarAssociadoDeTeste, arquivoDaSessao, cadastrarMinistro, abrirAbaDaFicha, mensagemNaTela, sufixoUnico, trocarPara } from './ajuda'
 
@@ -104,7 +106,10 @@ test('primeiro acesso: o termo na tela inteira, "Agora não" por 7 dias, o aceit
 
     // retirar o consentimento (termo-lgpd-3): o pedido, sem barrar quem tem mensalidade em aberto
     await nova.goto('meu-perfil/privacidade')
-    await expect(nova.getByText('é pedir para sair do COMEP e apagar os seus dados. A secretaria responde em até 15 dias.')).toBeVisible()
+    // a frase do botão diz que a retirada também pede a exclusão dos dados, como o termo promete (portão de 28/11/2026)
+    await expect(
+      nova.getByText('é pedir para sair do COMEP e, junto, pedir a exclusão dos seus dados: o que a lei não manda guardar é apagado.'),
+    ).toBeVisible()
     await nova.getByRole('link', { name: 'Retirar o consentimento' }).click()
     await expect(nova.getByRole('heading', { name: 'Retirar o consentimento', level: 1 })).toBeVisible()
     await expect(nova.getByRole('region', { name: 'O que acontece' }).getByRole('listitem')).toHaveCount(4)
@@ -132,9 +137,26 @@ test('primeiro acesso: o termo na tela inteira, "Agora não" por 7 dias, o aceit
     await expect(pedido).toContainText('Retirada do consentimento: o desligamento e a exclusão: Teste de ponta a ponta')
     await expect(pedido).toContainText(/Responder até \d\d\/\d\d\/\d{4}/)
     await expect(pedido).toContainText('Mensalidades')
-    await expect(pedido.getByRole('button', { name: 'Atender: registrar o desligamento' })).toBeDisabled()
+    // primeiro a escolha: antes dela não há botão de resposta (a resposta escrita não liga nada sozinha)
+    const confirmar = pedido.getByRole('button', { name: 'Confirmar o desligamento' })
+    const fecharDesistiu = pedido.getByRole('button', { name: 'Fechar o pedido: a pessoa desistiu' })
+    await expect(confirmar).toHaveCount(0)
+    await expect(fecharDesistiu).toHaveCount(0)
+    // atender mostra o que vai acontecer, sem volta, e o botão de perigo só liga com a resposta
+    await pedido.getByRole('radio', { name: /^Atender: registrar o desligamento/ }).check()
+    const semVolta = pedido.locator('.retirada-sem-volta')
+    await expect(semVolta).toContainText(`${nome} sai do COMEP`)
+    await expect(semVolta).toContainText('menos o de Administrador técnico')
+    await expect(semVolta).toContainText('Não dá para desfazer.')
+    await expect(confirmar).toBeDisabled()
     await pedido.getByLabel('Resposta').fill('Teste de ponta a ponta: fechado sem desligar.')
-    await pedido.getByRole('button', { name: 'A pessoa desistiu' }).click()
+    await expect(confirmar).toBeEnabled()
+    await expect(fecharDesistiu).toHaveCount(0)
+    // a pessoa desistiu: some a confirmação, e só o botão desta escolha fica
+    await pedido.getByRole('radio', { name: /^A pessoa desistiu/ }).check()
+    await expect(semVolta).toHaveCount(0)
+    await expect(confirmar).toHaveCount(0)
+    await fecharDesistiu.click()
     await expect(mensagemNaTela(page, 'Pedido fechado: a pessoa desistiu')).toBeVisible()
     await expect(pedido).toContainText('Desistiu')
 

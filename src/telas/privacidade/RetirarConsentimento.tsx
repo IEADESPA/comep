@@ -50,7 +50,7 @@ export function RetirarConsentimento() {
                   <h2 className="so-computador">O que acontece</h2>
                   <ol className="passos passos-retirar">
                     {PASSOS.map((p, i) => (
-                      <li key={p.titulo} className={`passo ${i === 0 ? 'passo-agora' : 'passo-depois'}`}>
+                      <li key={p.titulo} className={`passo ${i === 0 ? 'passo-agora' : 'retirar-passo-depois'}`}>
                         <span className="passo-bola" aria-hidden="true">
                           {i + 1}
                         </span>
@@ -141,7 +141,7 @@ function PedirRetirada({ r, aoPedir }: { r: MinhaRetirada; aoPedir: () => void }
           <span>Entendi: vou sair do COMEP e os meus dados serão apagados, menos o que fica guardado.</span>
         </label>
         <Mensagem erro={erro} />
-        <button type="submit" className="botao botao-largo" disabled={!entendi || enviando}>
+        <button type="submit" className="botao termo-botao-largo" disabled={!entendi || enviando}>
           {enviando ? 'Mandando…' : 'Pedir o desligamento e a exclusão'}
         </button>
       </form>

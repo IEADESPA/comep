@@ -109,8 +109,9 @@ function ConteudoPrivacidade({ p }: { p: MinhaPrivacidade }) {
               </Link>
             </div>
             <p className="privacidade-retirar-nota">
-              <strong>Retirar o consentimento</strong> é pedir para sair do COMEP e apagar os seus dados. A secretaria responde em até 15
-              dias.
+              {/* portão de 28/11/2026: o termo promete "pedir a exclusão" em Privacidade; a frase diz que a retirada também a pede */}
+              <strong>Retirar o consentimento</strong> é pedir para sair do COMEP e, junto, pedir a exclusão dos seus dados: o que a lei
+              não manda guardar é apagado. A secretaria responde em até 15 dias.
             </p>
             {p.pedidos.length > 0 && (
               <ul className="lista-linhas" aria-label="Os seus pedidos">

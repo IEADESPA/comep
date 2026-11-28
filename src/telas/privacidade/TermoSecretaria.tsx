@@ -296,19 +296,19 @@ function PedidoTitular({ p, escreve, concluir }: { p: PedidoDoTitular; escreve: 
   const [enviando, setEnviando] = useState(false)
   const retirada = p.tipo === 'retirada'
   const atrasado = p.situacao === 'pendente' && p.responder_ate < hojeIso()
-  async function responder(atendido: boolean) {
+  async function responder(atendido: boolean, texto: string) {
     setEnviando(true)
     const aviso = !retirada
       ? 'Resposta guardada: a pessoa vê em Meu perfil › Privacidade.'
       : atendido
-        ? 'Desligamento registrado (a pedido, Art. 8º, I), e os perfis de acesso saíram: a pessoa vê a resposta em Meu perfil › Privacidade.'
+        ? 'Pedido atendido: o desligamento a pedido (Art. 8º, I) ficou registrado, quando a pessoa era associada, e os perfis de acesso saíram, menos o de Administrador técnico, que só a IEADESPA tira. Ela vê a resposta em Meu perfil › Privacidade.'
         : 'Pedido fechado: a pessoa desistiu e continua no COMEP. Ela vê a resposta em Meu perfil › Privacidade.'
-    concluir(await responderPedidoTitular(p.id, atendido, resposta), aviso)
+    concluir(await responderPedidoTitular(p.id, atendido, texto), aviso)
     setEnviando(false)
   }
   return (
     <li className="linha-aparelho" aria-label={`Pedido de ${p.nome}`}>
-      <span className="linha-corpo">
+      <div className="linha-corpo">
         <strong>
           {p.nome} · {formatarDataDeInstante(p.criado_em)}
         </strong>
@@ -326,26 +326,92 @@ function PedidoTitular({ p, escreve, concluir }: { p: PedidoDoTitular; escreve: 
           <span>{p.em_aberto > 0 ? `Mensalidades em aberto: ${reais(p.em_aberto)} (não impede a saída)` : 'Mensalidades: em dia'}</span>
         )}
         {p.resposta && <span>Resposta: {p.resposta}</span>}
-        {p.situacao === 'pendente' && escreve && (
+        {p.situacao === 'pendente' && escreve && retirada && <ResponderRetirada p={p} enviando={enviando} responder={responder} />}
+        {p.situacao === 'pendente' && escreve && !retirada && (
           <span className="form-linha">
             <label>
               Resposta *
-              <input
-                value={resposta}
-                onChange={(e) => setResposta(e.target.value)}
-                placeholder={retirada ? 'O que foi combinado com a pessoa' : 'O que foi feito, ou por que a lei manda guardar'}
-              />
+              <input value={resposta} onChange={(e) => setResposta(e.target.value)} placeholder="O que foi feito, ou por que a lei manda guardar" />
             </label>
-            <button type="button" className="botao" disabled={enviando || resposta.trim().length < 3} onClick={() => void responder(true)}>
-              {retirada ? 'Atender: registrar o desligamento' : 'Atendido'}
+            <button type="button" className="botao" disabled={enviando || resposta.trim().length < 3} onClick={() => void responder(true, resposta)}>
+              Atendido
             </button>
-            <button type="button" className="botao botao-secundario" disabled={enviando || resposta.trim().length < 3} onClick={() => void responder(false)}>
-              {retirada ? 'A pessoa desistiu' : 'Não dá para atender'}
+            <button type="button" className="botao botao-secundario" disabled={enviando || resposta.trim().length < 3} onClick={() => void responder(false, resposta)}>
+              Não dá para atender
             </button>
           </span>
         )}
-      </span>
+      </div>
       <Chip area={SITUACAO_DO_PEDIDO[p.situacao].area}>{SITUACAO_DO_PEDIDO[p.situacao].texto}</Chip>
     </li>
+  )
+}
+
+/**
+ * A resposta à retirada do consentimento (portão de 28/11/2026): primeiro a escolha (atender ou "a pessoa desistiu");
+ * só depois a resposta e o botão daquela escolha. Atender não tem volta (desliga, tira os perfis e fecha o pedido): a
+ * tela mostra o que vai acontecer e pede a confirmação na própria linha, com o botão de perigo.
+ */
+function ResponderRetirada({
+  p,
+  enviando,
+  responder,
+}: {
+  p: PedidoDoTitular
+  enviando: boolean
+  responder: (atendido: boolean, texto: string) => Promise<void>
+}) {
+  const [escolha, setEscolha] = useState<'atender' | 'desistiu' | null>(null)
+  const [resposta, setResposta] = useState('')
+  const curta = resposta.trim().length < 3
+  return (
+    <div className="retirada-responder">
+      <fieldset className="opcoes-radio">
+        <legend>O que fazer com o pedido</legend>
+        <label className="caixa-marcar">
+          <input type="radio" name={`retirada-${p.id}`} checked={escolha === 'atender'} onChange={() => setEscolha('atender')} />
+          <span>
+            <strong>Atender: registrar o desligamento</strong> (a pessoa sai do COMEP)
+          </span>
+        </label>
+        <label className="caixa-marcar">
+          <input type="radio" name={`retirada-${p.id}`} checked={escolha === 'desistiu'} onChange={() => setEscolha('desistiu')} />
+          <span>
+            <strong>A pessoa desistiu</strong> (ela continua no COMEP)
+          </span>
+        </label>
+      </fieldset>
+      {escolha === 'atender' && (
+        <div className="confirmar-caixa retirada-sem-volta">
+          <p>
+            <strong>Ao confirmar, sem volta:</strong>
+          </p>
+          <ul>
+            <li>{p.nome} sai do COMEP: se é associado, fica registrado o desligamento a pedido (Estatuto, Art. 8º, I), com a data de hoje;</li>
+            <li>os perfis de acesso saem, menos o de Administrador técnico, se houver (só a IEADESPA o tira);</li>
+            <li>o pedido fecha como atendido, e a pessoa vê a resposta em Meu perfil › Privacidade.</li>
+          </ul>
+          <p>Não dá para desfazer.</p>
+        </div>
+      )}
+      {escolha === 'desistiu' && <p className="retirada-desistiu">O pedido fecha como “Desistiu”: a pessoa continua no COMEP, com os perfis de acesso.</p>}
+      {escolha !== null && (
+        <span className="form-linha">
+          <label>
+            Resposta *
+            <input value={resposta} onChange={(e) => setResposta(e.target.value)} placeholder="O que foi combinado com a pessoa" />
+          </label>
+          {escolha === 'atender' ? (
+            <button type="button" className="botao botao-perigo-cheio" disabled={enviando || curta} onClick={() => void responder(true, resposta)}>
+              Confirmar o desligamento
+            </button>
+          ) : (
+            <button type="button" className="botao botao-secundario" disabled={enviando || curta} onClick={() => void responder(false, resposta)}>
+              Fechar o pedido: a pessoa desistiu
+            </button>
+          )}
+        </span>
+      )}
+    </div>
   )
 }
