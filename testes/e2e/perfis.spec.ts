@@ -25,15 +25,19 @@ async function tirarSecretariaDoMinistro(page: Page, motivo: string) {
   await expect(janela).toBeHidden()
 }
 
+/** Abre o "Dar um perfil" e devolve onde ele está: a janela no computador; no celular, a tela própria. */
 async function abrirDar(page: Page) {
   await page.getByRole('button', { name: 'Dar um perfil' }).click()
   if (noCelular(page)) {
     // no celular, uma tela própria (o "voltar" do telefone fecha)
     await expect(page).toHaveURL(/\/acessos\?dar=1$/)
     await expect(page.getByRole('heading', { name: 'Dar um perfil', level: 1 })).toBeVisible()
-  } else {
-    await expect(page.getByRole('dialog', { name: 'Dar um perfil' })).toBeVisible()
+    return page.getByRole('main')
   }
+  // no computador, o cartão "Por enquanto, tudo à mão" continua atrás da janela, com a mesma frase do prazo
+  const janela = page.getByRole('dialog', { name: 'Dar um perfil' })
+  await expect(janela).toBeVisible()
+  return janela
 }
 
 test('a presidência dá um perfil com o motivo, vê quem deu e quando, e tira', async ({ page }) => {
@@ -47,13 +51,13 @@ test('a presidência dá um perfil com o motivo, vê quem deu e quando, e tira',
     await expect(linhaDoMinistro(page)).toHaveCount(0)
   }
 
-  await abrirDar(page)
+  const dar = await abrirDar(page)
 
   // só os 4 perfis da tela: o Administrador técnico, só a IEADESPA dá, no banco (S9-06)
   const perfis = page.getByRole('group', { name: 'O perfil' }).getByRole('radio')
   await expect(perfis).toHaveCount(4)
   await expect(page.getByRole('radio', { name: /Administrador técnico/ })).toHaveCount(0)
-  await expect(page.getByText('Sem prazo por enquanto: a presidência revê esta lista em 31/01/2027.')).toBeVisible()
+  await expect(dar.getByText('Sem prazo por enquanto: a presidência revê esta lista em 31/01/2027.')).toBeVisible()
 
   // quem entra no sistema mas não é associado não aparece no "Para quem"
   await page.getByLabel('Para quem').fill(EMAIL_SEM_CADASTRO)
