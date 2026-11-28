@@ -7,12 +7,16 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import {
   abrirAbaDaIgreja,
   arquivarAssociadoDeTeste,
+  arquivarAssociadoSeAberto,
   arquivarIgrejaAberta,
+  arquivarIgrejaDoPastorDeTeste,
   arquivoDaSessao,
   cadastrarIgreja,
   cnpjAleatorio,
+  comLimpeza,
   criarAssociadoComLogin,
   DENOMINACAO_DE_TESTE,
+  esperarNaTela,
   mensagemNaTela,
   pdfFicticio,
   sufixoUnico,
@@ -145,96 +149,105 @@ test('o pastor cadastra a igreja dele: o convite, os 5 passos e o acompanhamento
   const sufixo = sufixoUnico(info.project.name)
   const pastor = `Pastor Cadastro E2E ${sufixo}`
   const igreja = `Igreja do Pastor E2E ${sufixo}`
+  // o endereço da ficha da igreja, depois de ativada (para a limpeza)
+  let endereco = ''
 
-  // um ministro associado (ainda não é pastor presidente) entra: o convite está no Início
-  const sessao = await criarAssociadoComLogin(page, {
-    nome: pastor,
-    email: `e2e.cadastro.igreja.${sufixo}@example.com`,
-    senha: 'SenhaE2e123',
-    igreja: 'Igreja Fictícia A (teste)',
-  })
-  await expect(page.getByRole('heading', { name: 'A igreja que você preside ainda não está no COMEP?' })).toBeVisible()
-  await page.getByRole('link', { name: 'Cadastrar a minha igreja' }).click()
-  await expect(page).toHaveURL(/\/cadastrar-minha-igreja$/)
+  // Limpeza (arquivar o pastor e a igreja de teste) também quando o teste para no meio: no PR #65 (28/11/2026) ele
+  // caiu no celular depois de o pastor mandar a igreja, e a igreja ficou na conferência
+  await comLimpeza(
+    page,
+    async () => {
+      // um ministro associado (ainda não é pastor presidente) entra: o convite está no Início
+      const sessao = await criarAssociadoComLogin(page, {
+        nome: pastor,
+        email: `e2e.cadastro.igreja.${sufixo}@example.com`,
+        senha: 'SenhaE2e123',
+        igreja: 'Igreja Fictícia A (teste)',
+      })
+      await expect(page.getByRole('heading', { name: 'A igreja que você preside ainda não está no COMEP?' })).toBeVisible()
+      await page.getByRole('link', { name: 'Cadastrar a minha igreja' }).click()
+      await expect(page).toHaveURL(/\/cadastrar-minha-igreja$/)
 
-  // os 5 passos, com os documentos
-  const form = page.getByRole('form', { name: 'Cadastrar a minha igreja' })
-  await form.getByLabel(/^Nome da igreja/).fill(igreja)
-  await form.getByLabel(/^Denominação/).selectOption({ label: DENOMINACAO_DE_TESTE })
-  await form.getByLabel(/^CNPJ/).fill(cnpjAleatorio())
-  // S7-02 (a): a natureza não vem marcada; a escolha é obrigatória
-  await form.getByRole('radio', { name: /^Organização religiosa/ }).check()
-  await form.getByRole('button', { name: /^Continuar/ }).click()
-  await form.getByRole('button', { name: /^Continuar/ }).click()
-  await expect(form.getByText(`Você: ${pastor}`)).toBeVisible()
-  await form.getByLabel('Posse (data da ata) *').fill(dia(0))
-  await form.getByRole('button', { name: /^Continuar/ }).click()
-  await form.getByLabel('Escolher o estatuto').setInputFiles(pdfFicticio('estatuto.pdf'))
-  await form.getByLabel('Escolher o Cartão CNPJ').setInputFiles(pdfFicticio('cartao.pdf'))
-  await form.getByLabel('Escolher a ata').setInputFiles(pdfFicticio('ata.pdf'))
-  await form.getByRole('button', { name: /^Continuar/ }).click()
-  await form.getByRole('button', { name: 'Enviar para a secretaria' }).click()
-  await expect(mensagemNaTela(page, 'Cadastro enviado para a secretaria conferir.')).toBeVisible()
-  await expect(page.getByRole('region', { name: 'A conferência' })).toContainText('A secretaria está conferindo')
+      // os 5 passos, com os documentos
+      const form = page.getByRole('form', { name: 'Cadastrar a minha igreja' })
+      await form.getByLabel(/^Nome da igreja/).fill(igreja)
+      await form.getByLabel(/^Denominação/).selectOption({ label: DENOMINACAO_DE_TESTE })
+      await form.getByLabel(/^CNPJ/).fill(cnpjAleatorio())
+      // S7-02 (a): a natureza não vem marcada; a escolha é obrigatória
+      await form.getByRole('radio', { name: /^Organização religiosa/ }).check()
+      await form.getByRole('button', { name: /^Continuar/ }).click()
+      await form.getByRole('button', { name: /^Continuar/ }).click()
+      await expect(form.getByText(`Você: ${pastor}`)).toBeVisible()
+      await form.getByLabel('Posse (data da ata) *').fill(dia(0))
+      await form.getByRole('button', { name: /^Continuar/ }).click()
+      await form.getByLabel('Escolher o estatuto').setInputFiles(pdfFicticio('estatuto.pdf'))
+      await form.getByLabel('Escolher o Cartão CNPJ').setInputFiles(pdfFicticio('cartao.pdf'))
+      await form.getByLabel('Escolher a ata').setInputFiles(pdfFicticio('ata.pdf'))
+      await form.getByRole('button', { name: /^Continuar/ }).click()
+      await form.getByRole('button', { name: 'Enviar para a secretaria' }).click()
+      await expect(mensagemNaTela(page, 'Cadastro enviado para a secretaria conferir.')).toBeVisible()
+      await expect(page.getByRole('region', { name: 'A conferência' })).toContainText('A secretaria está conferindo')
 
-  // a presidência confere item por item: recusa o endereço, aprova o resto e os documentos
-  await trocarPara(page, 'presidencia')
-  await page.goto('igrejas/conferir')
-  await page.getByRole('list', { name: 'Igrejas novas' }).getByRole('link', { name: new RegExp(igreja) }).click()
-  await expect(page.getByRole('heading', { name: igreja, level: 1 })).toBeVisible()
-  const analise = page.url()
-  const item = (nome: string) => page.getByRole('listitem', { name: nome, exact: true })
-  await item('Endereço e contato').getByRole('button', { name: 'Recusar' }).click()
-  await item('Endereço e contato').getByLabel('Motivo *').fill('Falta o endereço (teste)')
-  await item('Endereço e contato').getByRole('button', { name: 'Recusar o item' }).click()
-  await expect(mensagemNaTela(page, 'Endereço e contato: recusado.')).toBeVisible()
-  for (const nome of ['Dados da igreja', 'Pastor e diretoria']) {
-    await item(nome).getByRole('button', { name: 'Aprovar' }).click()
-    await expect(mensagemNaTela(page, `${nome}: aprovado.`)).toBeVisible()
-  }
-  for (const nome of ['Estatuto da igreja', 'Cartão CNPJ', 'Ata da diretoria']) {
-    await item(nome).getByRole('button', { name: 'Conferir' }).click()
-    await expect(mensagemNaTela(page, `${nome}: conferido.`)).toBeVisible()
-  }
-  await expect(page.getByRole('button', { name: 'Ativar a igreja' })).toBeDisabled()
-  // o alvará não veio: a igreja pode entrar e mandar depois, nos dias das regras (S7-07; regras de 26/11/2026)
-  await expect(item('Alvará de licenciamento')).toContainText('ainda não veio: a igreja pode entrar e mandar depois (30 dias, da ativação, ou fica suspensa)')
+      // a presidência confere item por item: recusa o endereço, aprova o resto e os documentos
+      await trocarPara(page, 'presidencia')
+      await page.goto('igrejas/conferir')
+      await page.getByRole('list', { name: 'Igrejas novas' }).getByRole('link', { name: new RegExp(igreja) }).click()
+      await expect(page.getByRole('heading', { name: igreja, level: 1 })).toBeVisible()
+      const analise = page.url()
+      const item = (nome: string) => page.getByRole('listitem', { name: nome, exact: true })
+      await item('Endereço e contato').getByRole('button', { name: 'Recusar' }).click()
+      await item('Endereço e contato').getByLabel('Motivo *').fill('Falta o endereço (teste)')
+      await item('Endereço e contato').getByRole('button', { name: 'Recusar o item' }).click()
+      await expect(mensagemNaTela(page, 'Endereço e contato: recusado.')).toBeVisible()
+      for (const nome of ['Dados da igreja', 'Pastor e diretoria']) {
+        await item(nome).getByRole('button', { name: 'Aprovar' }).click()
+        // no PR #65 (28/11/2026), no celular, o "Dados da igreja: aprovado." não veio em 15 s: o erro diz o que veio
+        await esperarNaTela(page, mensagemNaTela(page, `${nome}: aprovado.`), `o "${nome}: aprovado."`)
+      }
+      for (const nome of ['Estatuto da igreja', 'Cartão CNPJ', 'Ata da diretoria']) {
+        await item(nome).getByRole('button', { name: 'Conferir' }).click()
+        await expect(mensagemNaTela(page, `${nome}: conferido.`)).toBeVisible()
+      }
+      await expect(page.getByRole('button', { name: 'Ativar a igreja' })).toBeDisabled()
+      // o alvará não veio: a igreja pode entrar e mandar depois, nos dias das regras (S7-07; regras de 26/11/2026)
+      await expect(item('Alvará de licenciamento')).toContainText('ainda não veio: a igreja pode entrar e mandar depois (30 dias, da ativação, ou fica suspensa)')
 
-  // o pastor vê o selo em cada item e manda de novo só o que voltou
-  await trocarPara(page, sessao)
-  await page.goto('cadastrar-minha-igreja')
-  await expect(item('Endereço e contato')).toContainText('Recusado: Falta o endereço (teste)')
-  await expect(item('Dados da igreja')).toContainText('Aprovado pela secretaria')
-  await item('Endereço e contato').getByRole('button', { name: 'Enviar de novo' }).click()
-  const corrigir = page.getByRole('form', { name: 'Corrigir: Endereço e contato' })
-  await corrigir.getByLabel('Endereço').fill('Rua Fictícia, 250')
-  await corrigir.getByRole('button', { name: 'Mandar de novo' }).click()
-  await expect(mensagemNaTela(page, 'Endereço e contato: enviado de novo para a secretaria.')).toBeVisible()
+      // o pastor vê o selo em cada item e manda de novo só o que voltou
+      await trocarPara(page, sessao)
+      await page.goto('cadastrar-minha-igreja')
+      await expect(item('Endereço e contato')).toContainText('Recusado: Falta o endereço (teste)')
+      await expect(item('Dados da igreja')).toContainText('Aprovado pela secretaria')
+      await item('Endereço e contato').getByRole('button', { name: 'Enviar de novo' }).click()
+      const corrigir = page.getByRole('form', { name: 'Corrigir: Endereço e contato' })
+      await corrigir.getByLabel('Endereço').fill('Rua Fictícia, 250')
+      await corrigir.getByRole('button', { name: 'Mandar de novo' }).click()
+      await expect(mensagemNaTela(page, 'Endereço e contato: enviado de novo para a secretaria.')).toBeVisible()
 
-  // a presidência aprova o que voltou e ativa: o pastor vira o pastor presidente da igreja nova
-  await trocarPara(page, 'presidencia')
-  await page.goto(analise)
-  await item('Endereço e contato').getByRole('button', { name: 'Aprovar' }).click()
-  await expect(mensagemNaTela(page, 'Endereço e contato: aprovado.')).toBeVisible()
-  await page.getByRole('button', { name: 'Ativar a igreja' }).click()
-  await expect(mensagemNaTela(page, `${igreja}: igreja ativada no COMEP.`)).toBeVisible()
-  const endereco = page.url()
-  // sem o alvará, a igreja fica regular, com a pendência e os 30 dias contados da ativação (S7-03; a regra 1 de 26/11/2026,
-  // confirmada em 27/11: só passado o prazo ela é suspensa)
-  await expect(page.getByRole('region', { name: 'A igreja', exact: true })).toContainText('Regular')
-  await abrirAbaDaIgreja(page, 'Situação')
-  await expect(page.getByText(`falta o alvará (até ${br(dia(29))})`, { exact: true })).toBeVisible()
+      // a presidência aprova o que voltou e ativa: o pastor vira o pastor presidente da igreja nova
+      await trocarPara(page, 'presidencia')
+      await page.goto(analise)
+      await item('Endereço e contato').getByRole('button', { name: 'Aprovar' }).click()
+      await expect(mensagemNaTela(page, 'Endereço e contato: aprovado.')).toBeVisible()
+      await page.getByRole('button', { name: 'Ativar a igreja' }).click()
+      await expect(mensagemNaTela(page, `${igreja}: igreja ativada no COMEP.`)).toBeVisible()
+      endereco = page.url()
+      // sem o alvará, a igreja fica regular, com a pendência e os 30 dias contados da ativação (S7-03; a regra 1 de 26/11/2026,
+      // confirmada em 27/11: só passado o prazo ela é suspensa)
+      await expect(page.getByRole('region', { name: 'A igreja', exact: true })).toContainText('Regular')
+      await abrirAbaDaIgreja(page, 'Situação')
+      await expect(page.getByText(`falta o alvará (até ${br(dia(29))})`, { exact: true })).toBeVisible()
 
-  // o pastor presidente não nasce bloqueado: no Início, a igreja em regularização, com a data; a Minha igreja abre inteira
-  await trocarPara(page, sessao)
-  await page.goto('painel')
-  await expect(page.getByText('A igreja está em regularização:')).toBeVisible()
-  await expect(page.getByText(`mande o alvará até ${br(dia(29))}; depois, ela fica suspensa`)).toBeVisible()
-  await page.goto('minha-igreja')
-  await expect(page.getByRole('heading', { name: igreja, level: 2 })).toBeVisible()
-
-  // Limpeza: arquiva o pastor e a igreja de teste
-  await arquivarAssociadoDeTeste(page, pastor)
-  await page.goto(endereco)
-  await arquivarIgrejaAberta(page)
+      // o pastor presidente não nasce bloqueado: no Início, a igreja em regularização, com a data; a Minha igreja abre inteira
+      await trocarPara(page, sessao)
+      await page.goto('painel')
+      await expect(page.getByText('A igreja está em regularização:')).toBeVisible()
+      await expect(page.getByText(`mande o alvará até ${br(dia(29))}; depois, ela fica suspensa`)).toBeVisible()
+      await page.goto('minha-igreja')
+      await expect(page.getByRole('heading', { name: igreja, level: 2 })).toBeVisible()
+    },
+    async () => {
+      await arquivarAssociadoSeAberto(page, pastor)
+      await arquivarIgrejaDoPastorDeTeste(page, igreja, endereco)
+    },
+  )
 })

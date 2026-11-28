@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page, type Request } from '@playwright/test'
 
 // Usuários FICTÍCIOS que existem só no banco de teste (comep-teste).
 export const USUARIOS = {
@@ -108,6 +108,15 @@ export function cpfAleatorio(): string {
   }
 }
 
+/**
+ * Celular fictício e aleatório, (94) 90xxx-xxxx (o "90" não é de celular de verdade), para não repetir entre execuções:
+ * com um telefone fixo, os cadastros das rodadas antigas faziam o aviso "Já existe no cadastro" aparecer.
+ */
+export function telefoneAleatorio(): string {
+  const numeros = String(Math.floor(Math.random() * 1e7)).padStart(7, '0')
+  return `(94) 90${numeros.slice(0, 3)}-${numeros.slice(3)}`
+}
+
 // ---------- Sessões reaproveitadas (ver autenticacao.setup.ts) ----------
 
 export type NomeUsuario = keyof typeof USUARIOS
@@ -139,11 +148,119 @@ export async function trocarPara(page: Page, quem: NomeUsuario | ItemArmazenado[
   } else if (quem) {
     itens = quem
   }
+  vigiarPedidos(page)
   if (!page.url().startsWith('http')) await page.goto('./')
   await page.evaluate((lista) => {
     localStorage.clear()
     for (const item of lista) localStorage.setItem(item.name, item.value)
   }, itens)
+}
+
+// ---------- Diagnóstico: o que a tela mostrava quando o passo não veio ----------
+// No GitHub não há foto nem rastro (o repositório é público, ver o playwright.config.ts). Quando um passo não vem, o
+// erro diz o que a tela mostrava e quais pedidos ao Supabase falharam, voltaram com erro, demoraram ou ainda esperavam
+// resposta. Do pedido, só o método e o caminho: nada de cabeçalho nem do corpo enviado (lá vão a chave e a senha).
+
+type Vigia = { pendentes: Map<Request, number>; problemas: string[] }
+const vigias = new WeakMap<Page, Vigia>()
+
+/** A partir de quanto tempo um pedido ao Supabase que deu certo entra no diagnóstico. */
+const DEMORA_QUE_CONTA_MS = 3_000
+
+const doSupabase = (pedido: Request) => /\/(rest|auth|storage|functions)\/v1\//.test(pedido.url())
+
+function caminhoDoPedido(pedido: Request): string {
+  const url = new URL(pedido.url())
+  // A consulta só no banco (diz a tabela e o filtro); no login e nos arquivos ela pode levar um código de acesso
+  const doBanco = url.pathname.includes('/rest/v1/')
+  let caminho = `${url.pathname}${doBanco ? url.search : ''}`
+  try {
+    caminho = decodeURIComponent(caminho)
+  } catch {
+    // fica como veio
+  }
+  caminho = caminho.replace(/^.*?\/(rest|auth|storage|functions)\/v1\//, '/$1/')
+  return caminho.length > 140 ? `${caminho.slice(0, 140)}…` : caminho
+}
+
+const segundos = (ms: number) => `${(ms / 1000).toFixed(1).replace('.', ',')} s`
+
+/** Passa a anotar, nesta aba, os pedidos ao Supabase que falham, voltam com erro ou demoram (para o descreverTela). */
+export function vigiarPedidos(page: Page): void {
+  if (vigias.has(page)) return
+  const vigia: Vigia = { pendentes: new Map(), problemas: [] }
+  vigias.set(page, vigia)
+  const anotar = (pedido: Request, situacao: string) => {
+    const inicio = vigia.pendentes.get(pedido)
+    vigia.pendentes.delete(pedido)
+    const ms = inicio === undefined ? 0 : Date.now() - inicio
+    if (situacao === 'ok' && ms < DEMORA_QUE_CONTA_MS) return
+    const hora = new Date().toISOString().slice(11, 19)
+    vigia.problemas.push(`${hora} UTC ${pedido.method()} ${caminhoDoPedido(pedido)} → ${situacao}, em ${segundos(ms)}`)
+    if (vigia.problemas.length > 12) vigia.problemas.shift()
+  }
+  page.on('request', (pedido) => {
+    if (doSupabase(pedido)) vigia.pendentes.set(pedido, Date.now())
+  })
+  page.on('requestfailed', (pedido) => {
+    if (doSupabase(pedido)) anotar(pedido, `falhou (${pedido.failure()?.errorText ?? 'sem motivo'})`)
+  })
+  page.on('requestfinished', (pedido) => {
+    if (!doSupabase(pedido)) return
+    void (async () => {
+      const resposta = await pedido.response()
+      const codigo = resposta?.status() ?? 0
+      if (codigo > 0 && codigo < 400) return anotar(pedido, 'ok')
+      // O erro do banco (PostgREST): só o código e a mensagem (o "details" pode trazer os valores gravados)
+      let erroDoBanco = ''
+      if (resposta && /\/rest\/v1\//.test(pedido.url())) {
+        const corpo = (await resposta.json().catch(() => null)) as { code?: string; message?: string } | null
+        if (corpo?.code || corpo?.message) erroDoBanco = ` ${corpo.code ?? ''} "${(corpo.message ?? '').slice(0, 120)}"`
+      }
+      anotar(pedido, `HTTP ${codigo}${erroDoBanco}`)
+    })().catch(() => anotar(pedido, 'sem resposta legível'))
+  })
+}
+
+/** O que a tela mostra agora, em poucas linhas, e os pedidos ao Supabase anotados pelo vigiarPedidos. */
+export async function descreverTela(page: Page): Promise<string> {
+  const linhas = [`Endereço: ${page.url()}`]
+  try {
+    const textos = async (alvo: Locator) =>
+      (await alvo.allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim()).filter(Boolean).slice(0, 5).join(' | ')
+    linhas.push(`Título (h1): ${(await textos(page.getByRole('heading', { level: 1 }))) || '(nenhum)'}`)
+    linhas.push(`Erro na tela (alert): ${(await textos(page.getByRole('alert'))) || '(nenhum)'}`)
+    linhas.push(`Mensagem na tela (status, inclui o "Carregando…"): ${(await textos(page.getByRole('status'))) || '(nenhuma)'}`)
+    const principal = page.locator('main').first()
+    if ((await principal.count()) > 0) {
+      const resumo = await principal.ariaSnapshot({ timeout: 2_000 })
+      linhas.push(`A parte principal (resumo):\n${resumo.length > 900 ? `${resumo.slice(0, 900)}…` : resumo}`)
+    }
+  } catch (erro) {
+    linhas.push(`(não deu para ler a tela: ${erro instanceof Error ? erro.message.split('\n')[0] : String(erro)})`)
+  }
+  const vigia = vigias.get(page)
+  if (vigia) {
+    const agora = Date.now()
+    const esperando = [...vigia.pendentes]
+      .filter(([, inicio]) => agora - inicio >= 1_000)
+      .map(([pedido, inicio]) => `${pedido.method()} ${caminhoDoPedido(pedido)}, há ${segundos(agora - inicio)}`)
+    linhas.push(`Pedidos ao Supabase ainda sem resposta:${esperando.length ? `\n  ${esperando.join('\n  ')}` : ' nenhum'}`)
+    linhas.push(
+      `Pedidos ao Supabase com erro ou demora (os últimos):${vigia.problemas.length ? `\n  ${vigia.problemas.join('\n  ')}` : ' nenhum'}`,
+    )
+  }
+  return linhas.join('\n')
+}
+
+/** Espera o alvo aparecer; se não vier, o erro diz o que a tela mostrava (ver descreverTela). */
+export async function esperarNaTela(page: Page, alvo: Locator, oQueEsperava: string): Promise<void> {
+  try {
+    await expect(alvo).toBeVisible()
+  } catch (erro) {
+    const original = erro instanceof Error ? erro.message.split('\n').slice(0, 3).join(' ') : String(erro)
+    throw new Error(`Não apareceu na tela: ${oQueEsperava}.\n${await descreverTela(page)}\n(${original})`, { cause: erro })
+  }
 }
 
 // ---------- Associados de teste criados pela própria bateria ----------
@@ -201,11 +318,13 @@ export type MinistroDeTeste = {
 
 /** Cadastrar ministro, passo a passo (1 Dados pessoais, 2 Igreja e ministério, 3 No COMEP). Termina na ficha. */
 export async function cadastrarMinistro(page: Page, dados: MinistroDeTeste): Promise<void> {
+  vigiarPedidos(page)
   await page.goto('ministros/novo')
   // A carga inicial (26/11/2026) fecha o "Cadastrar ministro" depois da data das Configurações: no banco de teste, a
   // presidência estende a data (Configurações › Carga inicial dos associados), senão os testes que cadastram param aqui
   const fechada = page.getByRole('heading', { name: 'A carga inicial terminou' })
-  await expect(page.getByLabel(/^Nome completo/).or(fechada)).toBeVisible()
+  // No PR #64 e no #65 (28/11/2026), no celular, nem o formulário nem o aviso vieram em 15 s: o erro diz o que veio
+  await esperarNaTela(page, page.getByLabel(/^Nome completo/).or(fechada), 'o formulário "Cadastrar ministro" (ou o aviso da carga inicial)')
   if (await fechada.isVisible()) {
     throw new Error('A carga inicial do banco de teste terminou: estenda a data em Configurações › Carga inicial dos associados.')
   }
@@ -222,9 +341,9 @@ export async function cadastrarMinistro(page: Page, dados: MinistroDeTeste): Pro
   // cadastro" (decisão de 25/11/2026) pode aparecer, e aqui o cadastro segue (o aviso tem o teste dele no cadastros.spec)
   const cadastrado = mensagemNaTela(page, 'Ministro cadastrado.')
   const aviso = page.getByRole('region', { name: 'Já existe no cadastro' })
-  await expect(cadastrado.or(aviso)).toBeVisible()
+  await esperarNaTela(page, cadastrado.or(aviso), 'o "Ministro cadastrado." (ou o aviso "Já existe no cadastro")')
   if (await aviso.isVisible()) await aviso.getByRole('button', { name: 'Cadastrar mesmo assim' }).click()
-  await expect(cadastrado).toBeVisible()
+  await esperarNaTela(page, cadastrado, 'o "Ministro cadastrado."')
   await expect(page.getByRole('heading', { name: dados.nome, level: 1 })).toBeVisible()
 }
 
@@ -328,6 +447,70 @@ export async function arquivarAssociadoDeTeste(page: Page, nome: string): Promis
   await trocarPara(page, 'presidencia')
   await abrirFichaDoMinistro(page, nome)
   await arquivarCadastroAberto(page)
+}
+
+// ---------- A limpeza que roda mesmo quando o teste para no meio ----------
+
+/**
+ * Roda os passos do teste e, depois, a limpeza, MESMO quando um passo falha (28/11/2026: as rodadas que caíram no meio
+ * deixavam associados e igrejas de teste abertos no comep-teste). Cada ação da página espera no máximo 20 s (o passo
+ * que não vem falha logo, com a página ainda aberta), e a limpeza ganha mais 60 s. Se a limpeza também falhar depois
+ * de um passo que falhou, o erro que aparece é o do passo (o da limpeza vai para o registro).
+ */
+export async function comLimpeza(page: Page, passos: () => Promise<void>, limpeza: () => Promise<void>): Promise<void> {
+  page.setDefaultTimeout(20_000)
+  let erroDoPasso: unknown = null
+  try {
+    await passos()
+  } catch (erro) {
+    erroDoPasso = erro
+  }
+  test.info().setTimeout(test.info().timeout + 60_000)
+  try {
+    await limpeza()
+  } catch (erro) {
+    if (erroDoPasso === null) throw erro
+    console.warn('A limpeza também falhou, depois do passo que falhou:', erro instanceof Error ? erro.message.split('\n')[0] : erro)
+  }
+  if (erroDoPasso !== null) throw erroDoPasso
+}
+
+/** Limpeza que não trava: a presidência arquiva o associado de teste se ele estiver aberto (se não chegou a ser feito, nada). */
+export async function arquivarAssociadoSeAberto(page: Page, nome: string): Promise<void> {
+  await trocarPara(page, 'presidencia')
+  await page.goto('ministros')
+  await page.getByLabel('Buscar ministro', { exact: true }).fill(nome)
+  const lista = page.getByRole('list', { name: 'Ministros' })
+  const nenhum = page.getByText('Nenhum ministro encontrado.', { exact: true })
+  await esperarNaTela(page, lista.or(nenhum), `a busca por "${nome}" na lista de Ministros`)
+  if (await nenhum.isVisible()) return
+  await lista.getByRole('link').first().click()
+  await expect(page.getByRole('heading', { name: nome, level: 1 })).toBeVisible()
+  await arquivarCadastroAberto(page)
+}
+
+/**
+ * Limpeza que não trava da igreja que um pastor de teste mandou: ativada (com o endereço da ficha), a presidência
+ * arquiva; ainda na conferência, recusa o cadastro (que arquiva); se nem chegou à conferência, nada.
+ */
+export async function arquivarIgrejaDoPastorDeTeste(page: Page, nome: string, enderecoDaFicha: string): Promise<void> {
+  await trocarPara(page, 'presidencia')
+  if (enderecoDaFicha) {
+    await page.goto(enderecoDaFicha)
+    await arquivarIgrejaAberta(page)
+    return
+  }
+  await page.goto('igrejas/conferir')
+  const lista = page.getByRole('list', { name: 'Igrejas novas' })
+  const nenhuma = page.getByText('Nenhuma igreja nova esperando a conferência.', { exact: true })
+  await esperarNaTela(page, lista.or(nenhuma), 'a lista "Igrejas novas" da conferência')
+  const daRodada = lista.getByRole('link', { name: new RegExp(nome.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')) })
+  if ((await daRodada.count()) === 0) return
+  await daRodada.click()
+  await expect(page.getByRole('heading', { name: nome, level: 1 })).toBeVisible()
+  await page.locator('summary', { hasText: 'Recusar o cadastro' }).click()
+  await page.getByRole('button', { name: 'Confirmar: recusar e arquivar' }).click()
+  await expect(mensagemNaTela(page, `Cadastro de "${nome}" recusado e arquivado.`)).toBeVisible()
 }
 
 // ---------- Assembleias ----------
