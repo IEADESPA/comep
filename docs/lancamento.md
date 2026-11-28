@@ -101,7 +101,7 @@ Depois disso:
 - A presidência dá os perfis da diretoria e do Conselho Fiscal à mão, em "Perfis de acesso", só a associados ativos.
 - Ao dar o perfil, o sistema arquiva os códigos de acesso que a pessoa tinha pendentes (S9-02).
 - Dê **todos** os perfis da pessoa antes de gerar o código: um segundo perfil, ou um mandato, arquiva também o código que já foi gerado.
-- Em seguida, a presidência gera na mesma linha o código novo ("Código de acesso"), que vai pelo WhatsApp. O código de quem tem perfil da diretoria ou do Conselho Fiscal, só a presidência gera.
+- Em seguida, a presidência gera o código novo na ficha do ministro (**Ministros e inscrições › Ministros**, o ministro, aba **Acesso**: "Gerar código de primeiro acesso"), que vai pelo WhatsApp. A tela de Perfis não gera código. O código de quem tem perfil da diretoria ou do Conselho Fiscal, só a presidência gera.
 - Os códigos de primeiro acesso dos outros associados, a secretaria gera depois que eles estiverem cadastrados.
 
 #### Passo 4. Sem o registro da diretoria com a ata
