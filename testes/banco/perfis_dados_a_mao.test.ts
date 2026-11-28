@@ -389,5 +389,24 @@ describe('Perfis de acesso: dados à mão pela tela (rodada 38)', () => {
         assert.equal(await tem(ministros[0], 'secretaria'), true)
       })
     })
+
+    // o último desta parte: o presidente 2 deixa a Presidência
+    describe('a própria Presidência (a reconferência, R-6)', () => {
+      it('o presidente tira a própria Presidência quando há outra; a última, não (só a tela esconde o "Tirar" no próprio perfil)', async () => {
+        const outro = await criarUsuario(db, 'presidencia3@teste.local', 'Pr. Marcos Fictício')
+        const pessoaOutro = await pessoaDe(outro)
+        await associar(pessoaOutro)
+        await dar(presidente2, pessoaOutro, 'presidencia', 'Vice-presidente na reunião (fictício)')
+        const daPropria = await linhaAtiva(await pessoaDe(presidente2), 'presidencia')
+        assert.ok(daPropria)
+        await tirar(presidente2, daPropria, 'Fim da gestão (fictício)')
+        assert.equal(await tem(presidente2, 'presidencia'), false)
+        // quem ficou tem a última: não tira a própria
+        const daUltima = await linhaAtiva(pessoaOutro, 'presidencia')
+        assert.ok(daUltima)
+        await assert.rejects(tirar(outro, daUltima, 'Saindo também (fictício)'), erroComCodigo(BLOQUEADO_PELO_BANCO))
+        assert.equal(await tem(outro, 'presidencia'), true)
+      })
+    })
   })
 })
