@@ -53,11 +53,14 @@ export function MostrarCarga<T>({
   return children(carga.dados)
 }
 
-/** Mensagem de resultado de uma ação: sucesso (status) ou erro (alert). */
-export function Mensagem({ sucesso, erro }: { sucesso?: string | null; erro?: string | null }) {
+/**
+ * Mensagem de resultado de uma ação: sucesso (status) ou erro (alert). O `id` vai no erro, para o campo com problema
+ * apontar para ele (aria-describedby).
+ */
+export function Mensagem({ sucesso, erro, id }: { sucesso?: string | null; erro?: string | null; id?: string }) {
   if (erro) {
     return (
-      <p className="erro" role="alert">
+      <p className="erro" role="alert" id={id}>
         {erro}
       </p>
     )

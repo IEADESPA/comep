@@ -102,12 +102,16 @@ Depois disso:
 - **De janeiro a março de 2027, só o plano mensal** (decisão de 27/11/2026): o sistema não aceita o anual enquanto o exercício não tiver valor anual em vigor. O anual começa no exercício de abril de 2027.
 - A confirmação no botão (quantas cobranças e desde que mês) vem com a tela `fin-lancamento` da rodada 38.
 
-#### Passo 3. Primeiro o perfil, depois o código
+#### Passo 3. Primeiro o acesso, depois o perfil
 
-- A presidência dá os perfis da diretoria e do Conselho Fiscal à mão, em "Perfis de acesso", só a associados ativos.
-- Ao dar o perfil, o sistema arquiva os códigos de acesso que a pessoa tinha pendentes (S9-02).
-- Dê **todos** os perfis da pessoa antes de gerar o código: um segundo perfil, ou um mandato, arquiva também o código que já foi gerado.
-- Em seguida, a presidência gera o código novo na ficha do ministro (**Ministros e inscrições › Ministros**, o ministro, aba **Acesso**: "Gerar código de primeiro acesso"), que vai pelo WhatsApp. A tela de Perfis não gera código. O código de quem tem perfil da diretoria ou do Conselho Fiscal, só a presidência gera.
+O perfil só vai para quem já entra no sistema: a tela "Perfis de acesso" só acha os associados ativos que já têm login, e o banco recusa os outros (`dar_perfil`, desde a `20261127160000`; a gravação direta na tabela fechou na `20261128150000`). Para cada pessoa da diretoria e do Conselho Fiscal, nesta ordem:
+
+1. **O acesso.** Se a pessoa ainda não entra no sistema, a presidência gera o código de primeiro acesso na ficha do ministro (**Ministros e inscrições › Ministros**, o ministro, aba **Acesso**: "Gerar código de primeiro acesso"), que vai pelo WhatsApp. A pessoa entra com o código e cria a senha. Quem fez o pedido pelo "Quero me associar" e foi aprovado (a carga inicial, abaixo) já entra: pula este item.
+2. **O perfil.** Só depois de a pessoa entrar, a presidência dá os perfis dela à mão, em "Perfis de acesso", com o motivo. A tela de Perfis não gera código.
+
+- Ao dar o perfil, o sistema arquiva os códigos de acesso que a pessoa ainda tinha pendentes (S9-02). Por isso o código do item 1 precisa ser usado **antes** do perfil: dado o perfil, o código que ninguém usou deixa de valer, e a presidência gera outro.
+- Dê **todos** os perfis da pessoa de uma vez: um segundo perfil, ou um mandato, arquiva de novo os códigos pendentes.
+- Depois do perfil, o código novo de quem tem perfil da diretoria ou do Conselho Fiscal (uma senha esquecida, por exemplo), só a presidência gera.
 - Os códigos de primeiro acesso dos outros associados, a secretaria gera depois que eles estiverem cadastrados.
 
 #### Passo 4. Sem o registro da diretoria com a ata

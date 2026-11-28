@@ -1,180 +1,586 @@
-import { useState } from 'react'
-import { Link } from 'react-router'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import { Mensagem, MostrarCarga } from '../../componentes/Basicos'
-import { GerarCodigo } from '../../componentes/GerarCodigo'
-import { concederPerfil, listarPessoasComPerfis, retirarPerfil, type PessoaComPerfis } from '../../dados/acessos'
-import { NOME_DO_PERFIL, PERFIS, type Perfil } from '../../dados/perfis'
-import { useCarregar } from '../../estado/useCarregar'
-import { contemTexto, formatarData } from '../../utilitarios/formatos'
+import { Icone } from '../../componentes/Icone'
+import { CabecalhoFuncao } from '../../componentes/MenuDoModulo'
+import { Chip } from '../../componentes/Telas'
+import { darPerfil, listarPerfisDadosAMao, listarQuemPodeReceber, tirarPerfil } from '../../dados/acessos'
+import { NOME_DO_PERFIL, type Perfil } from '../../dados/perfis'
+import { useSessao } from '../../estado/contexto'
+import { useCarregar, type Carga } from '../../estado/useCarregar'
+import { useTelaLarga } from '../../estado/useTelaLarga'
+import { formatarDataDeInstante, iniciaisDe, numeroDoRegistro } from '../../utilitarios/formatos'
+import {
+  acessoQuePerde,
+  buscarCandidatos,
+  filtrarPerfis,
+  nomeCurto,
+  ordenarPerfis,
+  PERFIS_DA_TELA,
+  quemDeuLido,
+  quemDeuTexto,
+  REVISAO_DA_LISTA,
+  tiraPelaTela,
+  type Candidato,
+  type LinhaPerfil,
+} from '../../utilitarios/perfisAMao'
 
-// Perfis automáticos, que acompanham o cadastro de associado (tela Ministros): não são concedidos nem retirados aqui.
-//   ministro          = associado ativo
-//   presidente_igreja = associado ativo marcado como pastor presidente da igreja
-const PERFIS_AUTOMATICOS: readonly Perfil[] = ['ministro', 'presidente_igreja']
-const PERFIS_CONCEDIVEIS = PERFIS.filter((p) => !PERFIS_AUTOMATICOS.includes(p))
+// Administração › Perfis de acesso (rodada 38, perfis-2, 32.1, aprovada em 27/11/2026).
+// A lista dos perfis dados à mão (quem, o perfil, quem deu e quando, até quando), "Dar um perfil" e "Tirar".
+// Decisões do presidente (27/11/2026): no lançamento o perfil fica SEM prazo e a presidência revê a lista em
+// 31/01/2027 (pergunta 10); o "Administrador técnico" sai do seletor, só a IEADESPA o dá, no banco (S9-06); a lista
+// não corta sem avisar e o perfil Ministro não a enche (S9-05); só a presidência dá e tira (o banco garante).
+// No computador, "Dar um perfil" é uma janela sobre a lista; no celular, uma tela própria (?dar=1: o "voltar" do
+// telefone fecha). "Tirar" é uma janela nos dois.
 
-/** Quantas pessoas a lista desenha de uma vez (o resto se acha pela busca). */
-const MAXIMO_NA_TELA = 50
+/** Quantas pessoas o "Para quem" mostra de uma vez (com o aviso "Mostrando 6 de 9"). */
+const ACHADOS_NA_TELA = 6
 
-type Retorno = { sucesso?: string; erro?: string }
+const MOTIVO_CURTO = 'Escreva o motivo (de 3 a 500 letras): ele fica na auditoria.'
 
 export function Acessos() {
-  const [carga, recarregar] = useCarregar(listarPessoasComPerfis)
+  const { estado } = useSessao()
+  const eu = estado.situacao === 'logado' && estado.conta?.tipo === 'ok' ? estado.conta.conta.pessoaId : null
+  const larga = useTelaLarga()
+  const [parametros, setParametros] = useSearchParams()
+  const navigate = useNavigate()
+  const location = useLocation()
+  const dando = parametros.get('dar') === '1'
+  const [carga, recarregar] = useCarregar(listarPerfisDadosAMao)
   const [busca, setBusca] = useState('')
-  const [retorno, setRetorno] = useState<Retorno>({})
+  const [tirando, setTirando] = useState<LinhaPerfil | null>(null)
+  const [sucesso, setSucesso] = useState<string | null>(null)
 
-  function concluir(r: { erro: string | null }, sucesso: string) {
-    setRetorno(r.erro ? { erro: r.erro } : { sucesso })
-    if (!r.erro) recarregar()
+  function abrirDar() {
+    setSucesso(null)
+    navigate({ search: '?dar=1' }, { state: { daqui: true } })
   }
 
+  function fecharDar() {
+    // aberto por esta tela: volta no histórico (o "voltar" do telefone faz o mesmo); por um link: só tira o ?dar=1
+    if ((location.state as { daqui?: boolean } | null)?.daqui) navigate(-1)
+    else setParametros({}, { replace: true })
+  }
+
+  function concluido(mensagem: string) {
+    setSucesso(mensagem)
+    recarregar()
+  }
+
+  const formulario = (
+    <FormularioDar
+      eu={eu}
+      larga={larga}
+      aoFechar={fecharDar}
+      aoDar={(mensagem) => {
+        fecharDar()
+        concluido(mensagem)
+      }}
+    />
+  )
+
+  // celular: "Dar um perfil" toma a tela
+  if (dando && !larga) return <div className="tela-nova">{formulario}</div>
+
+  return (
+    <div className="tela-nova">
+      <CabecalhoFuncao modulo="Administração" titulo="Perfis de acesso" />
+      <div className="busca-com-acao perfis-topo">
+        <label className="campo-busca so-computador">
+          <Icone nome="busca" tamanho={18} />
+          <input
+            type="search"
+            aria-label="Buscar uma pessoa"
+            placeholder="Buscar uma pessoa"
+            value={busca}
+            onChange={(e) => setBusca(e.target.value)}
+          />
+        </label>
+        <button type="button" className="botao botao-com-icone" onClick={abrirDar}>
+          <Icone nome="mais" tamanho={larga ? 16 : 20} traco={2.4} />
+          Dar um perfil
+        </button>
+      </div>
+      <Mensagem sucesso={sucesso} />
+
+      <div className="perfis-corpo">
+        <MostrarCarga carga={carga} recarregar={recarregar}>
+          {(linhas) => (
+            <ListaDePerfis linhas={linhas} termo={larga ? busca : ''} eu={eu} aoTirar={setTirando} />
+          )}
+        </MostrarCarga>
+        <aside className="bloco perfis-lado so-computador" aria-labelledby="perfis-lado-titulo">
+          <h2 id="perfis-lado-titulo">Por enquanto, tudo à mão</h2>
+          <p>
+            A Diretoria ainda não está registrada no sistema. Até ela entrar, cada perfil é dado aqui,{' '}
+            <strong>sem prazo</strong>. Quando entrar, o perfil passa a vir do cargo, sozinho.
+          </p>
+          <p className="perfis-lado-linha">
+            <Icone nome="igreja" tamanho={18} />
+            <span>Quem preside uma igreja não precisa de perfil: o acesso à Minha igreja vem da própria igreja.</span>
+          </p>
+          <p className="perfis-lado-linha">
+            <Icone nome="relogio" tamanho={18} />
+            <span>Sem prazo por enquanto: a presidência revê esta lista em {REVISAO_DA_LISTA}.</span>
+          </p>
+        </aside>
+      </div>
+      <p className="perfis-nota-celular so-celular">
+        <Icone nome="relogio" tamanho={18} />
+        <span>
+          Por enquanto, todo perfil é dado à mão, sem prazo: a presidência revê a lista em {REVISAO_DA_LISTA}. Quando a
+          Diretoria for registrada, ele vem do cargo.
+        </span>
+      </p>
+
+      {dando && larga && (
+        <Janela tituloId="dar-perfil-titulo" classe="janela-dar" aoFechar={fecharDar}>
+          {formulario}
+        </Janela>
+      )}
+      {tirando && (
+        <JanelaTirar
+          linha={tirando}
+          larga={larga}
+          aoFechar={() => setTirando(null)}
+          aoTirar={(mensagem) => {
+            setTirando(null)
+            concluido(mensagem)
+          }}
+        />
+      )}
+    </div>
+  )
+}
+
+function ListaDePerfis({
+  linhas,
+  termo,
+  eu,
+  aoTirar,
+}: {
+  linhas: LinhaPerfil[]
+  termo: string
+  eu: string | null
+  aoTirar: (l: LinhaPerfil) => void
+}) {
+  const todas = ordenarPerfis(linhas)
+  const visiveis = filtrarPerfis(todas, termo)
+  if (todas.length === 0) return <p className="vazio">Nenhum perfil dado à mão por enquanto.</p>
+  return (
+    <div className="perfis-lista">
+      {visiveis.length === 0 ? (
+        <p className="vazio">Ninguém encontrado com esse nome ou perfil.</p>
+      ) : (
+        <div className="tabela-perfis">
+          <div className="tabela-perfis-cabecalho so-computador" aria-hidden="true">
+            <span>Quem</span>
+            <span>Perfil</span>
+            <span>Quem deu</span>
+            <span>Até quando</span>
+            <span />
+          </div>
+          <ul aria-label="Perfis dados à mão">
+            {visiveis.map((l) => (
+              <li key={l.id} aria-label={`${l.pessoa.nome}, ${NOME_DO_PERFIL[l.perfil]}`}>
+                <LinhaDoPerfil l={l} minha={l.pessoa.id === eu} aoTirar={aoTirar} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {visiveis.length < todas.length && (
+        <p className="detalhe">
+          {visiveis.length} de {todas.length}
+        </p>
+      )}
+    </div>
+  )
+}
+
+function LinhaDoPerfil({ l, minha, aoTirar }: { l: LinhaPerfil; minha: boolean; aoTirar: (l: LinhaPerfil) => void }) {
+  const nome = NOME_DO_PERFIL[l.perfil]
+  // o Administrador técnico fica na lista, mas só a IEADESPA o tira, pelo banco: no lugar do botão, o porquê
+  const fixo = !tiraPelaTela(l.perfil)
+  return (
+    <div className={minha || fixo ? 'linha-perfil' : 'linha-perfil com-acao'}>
+      <span className="linha-perfil-quem">
+        <span className="avatar-ministro" aria-hidden="true">
+          {iniciaisDe(l.pessoa.nome)}
+        </span>
+        <span className="linha-perfil-nome">
+          <strong>{l.pessoa.nome}</strong>
+          <span className="so-celular">{nome} · sem prazo</span>
+        </span>
+      </span>
+      <span className="so-computador">
+        <Chip area="assembleias">{nome}</Chip>
+      </span>
+      <span className="linha-perfil-quem-deu so-computador">
+        <span className="somente-leitor">{quemDeuLido(l)}</span>
+        <span aria-hidden="true">{quemDeuTexto(l)}</span>
+      </span>
+      <span className="linha-perfil-prazo so-computador">sem prazo</span>
+      <span className="linha-perfil-acao">
+        {fixo && <span className="linha-perfil-fixo">Dado na instalação</span>}
+        {/* a tela não oferece o "Tirar" no próprio perfil; o banco só barra o último perfil de Presidência */}
+        {!minha && !fixo && (
+          <button
+            type="button"
+            className="linha-perfil-tirar"
+            aria-label={`Tirar o perfil ${nome} de ${l.pessoa.nome}`}
+            onClick={() => aoTirar(l)}
+          >
+            <span className="so-computador">Tirar</span>
+            <span className="so-celular">
+              <Icone nome="seta" tamanho={18} />
+            </span>
+          </button>
+        )}
+      </span>
+    </div>
+  )
+}
+
+/** A janela por cima da tela (o <dialog> do navegador: prende o foco e fecha com o Esc). */
+function Janela({ tituloId, classe, aoFechar, children }: { tituloId: string; classe: string; aoFechar: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null)
+  useLayoutEffect(() => {
+    const janela = ref.current
+    if (janela && !janela.open) janela.showModal()
+    return () => janela?.close()
+  }, [])
+  return (
+    <dialog
+      ref={ref}
+      className={`janela-perfil ${classe}`}
+      aria-labelledby={tituloId}
+      onCancel={(e) => {
+        e.preventDefault()
+        aoFechar()
+      }}
+    >
+      {children}
+    </dialog>
+  )
+}
+
+/**
+ * O "O motivo", com o "fica na auditoria" à direita. Cresce com o texto (o motivo pode ter até 500 letras).
+ * Obrigatório; com `erroId` (o alerta do formulário, quando o erro é do motivo), o leitor de tela lê o erro no campo.
+ */
+function CampoMotivo({ valor, mudar, erroId }: { valor: string; mudar: (v: string) => void; erroId?: string }) {
+  const id = useId()
+  return (
+    <div className="perfis-campo">
+      <div className="perfis-campo-rotulo">
+        <label htmlFor={id}>O motivo</label>
+        <span id={`${id}-dica`}>fica na auditoria</span>
+      </div>
+      <textarea
+        id={id}
+        rows={2}
+        maxLength={500}
+        aria-required="true"
+        aria-invalid={erroId ? true : undefined}
+        aria-describedby={erroId ? `${id}-dica ${erroId}` : `${id}-dica`}
+        value={valor}
+        onChange={(e) => mudar(e.target.value)}
+      />
+    </div>
+  )
+}
+
+function FormularioDar({
+  eu,
+  larga,
+  aoFechar,
+  aoDar,
+}: {
+  eu: string | null
+  larga: boolean
+  aoFechar: () => void
+  aoDar: (mensagem: string) => void
+}) {
+  const [candidatos] = useCarregar(listarQuemPodeReceber)
+  const [termo, setTermo] = useState('')
+  const [escolhido, setEscolhido] = useState<Candidato | null>(null)
+  const [focarBusca, setFocarBusca] = useState(false)
+  const [perfil, setPerfil] = useState<Perfil | null>(null)
+  const [motivo, setMotivo] = useState('')
+  const [erro, setErro] = useState<string | null>(null)
+  const [enviando, setEnviando] = useState(false)
+  const idParaQuem = useId()
+  const idErro = useId()
+  const tituloCelular = useRef<HTMLHeadingElement>(null)
+
+  // celular: a tela nova começa do alto, com o foco no título (o leitor de tela anuncia a tela nova)
+  useEffect(() => {
+    if (larga) return
+    window.scrollTo(0, 0)
+    tituloCelular.current?.focus({ preventScroll: true })
+  }, [larga])
+
+  async function enviar(e: FormEvent) {
+    e.preventDefault()
+    if (enviando) return
+    const texto = motivo.trim()
+    if (!escolhido) return setErro('Escolha para quem é o perfil: busque pelo nome ou pelo e-mail.')
+    if (!perfil) return setErro('Escolha o perfil.')
+    if (texto.length < 3) return setErro(MOTIVO_CURTO)
+    setErro(null)
+    setEnviando(true)
+    const r = await darPerfil(escolhido.id, perfil, texto)
+    setEnviando(false)
+    if (r.erro !== null) return setErro(r.erro)
+    aoDar(`Perfil ${NOME_DO_PERFIL[perfil]} dado a ${escolhido.nome}. A pessoa recebe o aviso no sino.`)
+  }
+
+  const titulo = 'Dar um perfil'
+  return (
+    <form className="perfis-form" noValidate onSubmit={(e) => void enviar(e)}>
+      {larga ? (
+        <h2 id="dar-perfil-titulo">{titulo}</h2>
+      ) : (
+        <div className="titulo-com-voltar">
+          <button type="button" className="voltar-celular perfis-voltar" aria-label="Voltar para os perfis" onClick={aoFechar}>
+            <Icone nome="voltar" tamanho={24} traco={2.4} />
+          </button>
+          <h1 id="dar-perfil-titulo" ref={tituloCelular} tabIndex={-1}>
+            {titulo}
+          </h1>
+        </div>
+      )}
+
+      <div className="perfis-campo">
+        <span className="perfis-campo-rotulo">
+          {/* com a pessoa escolhida, o campo de busca sai: o rótulo passa a nomear o grupo, e não um campo */}
+          {escolhido ? (
+            <span className="perfis-rotulo" id={`${idParaQuem}-rotulo`}>
+              Para quem
+            </span>
+          ) : (
+            <label htmlFor={idParaQuem} id={`${idParaQuem}-rotulo`}>
+              Para quem
+            </label>
+          )}
+        </span>
+        {escolhido ? (
+          <div className="perfis-escolhido" role="group" aria-labelledby={`${idParaQuem}-rotulo`}>
+            <span className="avatar-ministro avatar-pequeno" aria-hidden="true">
+              {iniciaisDe(escolhido.nome)}
+            </span>
+            <span className="perfis-escolhido-nome">
+              {escolhido.nome} · tem acesso ao sistema
+            </span>
+            <button
+              type="button"
+              className="perfis-trocar"
+              aria-label={`Trocar a pessoa (agora: ${escolhido.nome})`}
+              onClick={() => {
+                setEscolhido(null)
+                setFocarBusca(true)
+              }}
+            >
+              <Icone nome="busca" tamanho={18} />
+            </button>
+          </div>
+        ) : (
+          <>
+            <div className="perfis-busca">
+              <input
+                id={idParaQuem}
+                type="search"
+                autoComplete="off"
+                autoFocus={focarBusca}
+                placeholder="Nome ou e-mail de quem já entra no sistema"
+                value={termo}
+                onChange={(e) => setTermo(e.target.value)}
+              />
+              <Icone nome="busca" tamanho={18} />
+            </div>
+            <Achados
+              carga={candidatos}
+              termo={termo}
+              eu={eu}
+              escolher={(c) => {
+                setEscolhido(c)
+                setTermo('')
+                setErro(null)
+              }}
+            />
+          </>
+        )}
+      </div>
+
+      <fieldset className="perfis-opcoes">
+        <legend>O perfil</legend>
+        <div className="perfis-opcoes-grade">
+          {PERFIS_DA_TELA.map((p) => (
+            <label key={p.perfil} className={perfil === p.perfil ? 'opcao-cartao escolhida' : 'opcao-cartao'}>
+              <input type="radio" name="perfil" value={p.perfil} checked={perfil === p.perfil} onChange={() => setPerfil(p.perfil)} />
+              <span>
+                <strong>{p.nome}</strong>
+                <span>{p.libera}</span>
+              </span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+
+      <div className="perfis-prazo">
+        <span className="perfis-rotulo-maiusculo">Até quando</span>
+        <p className="perfis-prazo-caixa">Sem prazo por enquanto: a presidência revê esta lista em {REVISAO_DA_LISTA}.</p>
+      </div>
+
+      <CampoMotivo valor={motivo} mudar={setMotivo} erroId={erro === MOTIVO_CURTO ? idErro : undefined} />
+      {larga && <p className="perfis-nota">A pessoa recebe o aviso no sino.</p>}
+      <Mensagem erro={erro} id={idErro} />
+
+      <div className={larga ? 'perfis-botoes' : 'perfis-botoes perfis-botoes-celular'}>
+        {larga && (
+          <button type="button" className="botao botao-secundario" onClick={aoFechar}>
+            Cancelar
+          </button>
+        )}
+        <button type="submit" className="botao" disabled={enviando}>
+          {enviando ? 'Dando o perfil…' : 'Dar o perfil'}
+        </button>
+      </div>
+    </form>
+  )
+}
+
+/** O que aparece embaixo do "Para quem" enquanto se escreve. */
+function Achados({
+  carga,
+  termo,
+  eu,
+  escolher,
+}: {
+  carga: Carga<Candidato[]>
+  termo: string
+  eu: string | null
+  escolher: (c: Candidato) => void
+}) {
+  if (!termo.trim()) return null
+  if (carga.situacao === 'carregando') return <p className="perfis-achados-aviso">Buscando…</p>
+  if (carga.situacao === 'erro') return <p className="erro">{carga.erro}</p>
+  // a presidência não se dá perfil (o banco também não deixa)
+  const { mostrados, total } = buscarCandidatos(
+    carga.dados.filter((c) => c.id !== eu),
+    termo,
+    ACHADOS_NA_TELA,
+  )
+  if (total === 0) {
+    return (
+      <p className="perfis-achados-aviso" role="status">
+        Ninguém com esse nome entre os associados ativos que já entram no sistema.
+      </p>
+    )
+  }
   return (
     <>
-      <h1>Perfis de acesso</h1>
-      <p className="detalhe">
-        Só a presidência concede e retira perfis. Secretaria, tesouraria e presidência só podem ser dados a{' '}
-        <strong>associados ativos</strong>: como qualquer pessoa pode criar login pelo site, um login sem cadastro de
-        associado ainda não foi conferido. Os perfis <strong>Ministro</strong> e <strong>Presidente de igreja</strong>{' '}
-        vêm automaticamente do cadastro de associado (o presidente de igreja é o pastor presidente marcado na ficha). Retirar
-        um perfil não apaga nada: fica registrado na auditoria.
-      </p>
-      <p className="detalhe">
-        Os cargos da <Link to="/diretoria">Diretoria e Conselho Fiscal</Link> também dão o perfil, enquanto o mandato vale
-        (eles não aparecem nesta lista: o acesso começa na posse e termina sozinho no fim do mandato).
-      </p>
-      <Mensagem sucesso={retorno.sucesso} erro={retorno.erro} />
-
-      <MostrarCarga carga={carga} recarregar={recarregar}>
-        {(pessoas) => {
-          // Com mais de mil pessoas (18/11/2026), desenhar todas deixava a tela lenta: sem busca, aparecem só as que
-          // têm algum perfil; com busca, as primeiras que batem.
-          const termo = busca.trim()
-          const filtradas = termo
-            ? pessoas.filter((p) => contemTexto(p.nome, termo) || contemTexto(p.email, termo))
-            : pessoas.filter((p) => p.perfis_acesso.length > 0)
-          const mostradas = filtradas.slice(0, MAXIMO_NA_TELA)
-          return (
-            <>
-              <label className="busca">
-                Buscar pessoa
-                <input
-                  type="search"
-                  placeholder="Nome ou e-mail"
-                  value={busca}
-                  onChange={(e) => setBusca(e.target.value)}
-                />
-              </label>
-              <p className="detalhe">
-                {!termo
-                  ? `Sem busca, aparecem as pessoas que já têm algum perfil (${filtradas.length}). Para conceder um perfil a outra pessoa, busque pelo nome ou pelo e-mail.`
-                  : filtradas.length > MAXIMO_NA_TELA
-                    ? `Mostrando ${MAXIMO_NA_TELA} de ${filtradas.length}: escreva mais do nome para achar a pessoa.`
-                    : `${filtradas.length} ${filtradas.length === 1 ? 'pessoa encontrada' : 'pessoas encontradas'}.`}
-              </p>
-              <ul className="lista" aria-label="Pessoas">
-                {mostradas.map((pessoa) => (
-                  <LinhaPessoa key={pessoa.id} pessoa={pessoa} concluir={concluir} />
-                ))}
-              </ul>
-              {filtradas.length === 0 && <p className="vazio">Ninguém encontrado.</p>}
-            </>
-          )
-        }}
-      </MostrarCarga>
+      <ul className="perfis-achados" aria-label="Pessoas encontradas">
+        {mostrados.map((c) => (
+          <li key={c.id}>
+            <button type="button" onClick={() => escolher(c)}>
+              <span className="avatar-ministro avatar-pequeno" aria-hidden="true">
+                {iniciaisDe(c.nome)}
+              </span>
+              <span className="perfis-achado-nome">
+                <strong>{c.nome}</strong>
+                <span>
+                  {c.numeroRegistro !== null && `nº ${numeroDoRegistro(c.numeroRegistro)}`}
+                  {c.numeroRegistro !== null && c.email && ' · '}
+                  {c.email}
+                </span>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {total > mostrados.length && (
+        <p className="perfis-achados-aviso" role="status">
+          Mostrando {mostrados.length} de {total}: escreva mais do nome.
+        </p>
+      )}
     </>
   )
 }
 
-function LinhaPessoa({
-  pessoa,
-  concluir,
+function JanelaTirar({
+  linha,
+  larga,
+  aoFechar,
+  aoTirar,
 }: {
-  pessoa: PessoaComPerfis
-  concluir: (r: { erro: string | null }, sucesso: string) => void
+  linha: LinhaPerfil
+  larga: boolean
+  aoFechar: () => void
+  aoTirar: (mensagem: string) => void
 }) {
-  const [novo, setNovo] = useState<Perfil | ''>('')
+  const [motivo, setMotivo] = useState('')
+  const [erro, setErro] = useState<string | null>(null)
   const [enviando, setEnviando] = useState(false)
-  const tem = new Set(pessoa.perfis_acesso.map((p) => p.perfil))
-  const associado = pessoa.associados.find((a) => a.situacao === 'ativo')
-  const opcoes = PERFIS_CONCEDIVEIS.filter((p) => !tem.has(p))
+  const idErro = useId()
+  const nome = NOME_DO_PERFIL[linha.perfil]
+  const curto = nomeCurto(linha.pessoa.nome)
 
-  async function conceder() {
-    if (!novo) return
+  async function enviar(e: FormEvent) {
+    e.preventDefault()
+    if (enviando) return
+    const texto = motivo.trim()
+    if (texto.length < 3) return setErro(MOTIVO_CURTO)
+    setErro(null)
     setEnviando(true)
-    const r = await concederPerfil(pessoa.id, novo)
+    const r = await tirarPerfil(linha.id, texto)
     setEnviando(false)
-    concluir(r, `Perfil ${NOME_DO_PERFIL[novo]} concedido a ${pessoa.nome}.`)
-    setNovo('')
-  }
-
-  async function retirar(id: string, perfil: Perfil) {
-    setEnviando(true)
-    const r = await retirarPerfil(id)
-    setEnviando(false)
-    concluir(r, `Perfil ${NOME_DO_PERFIL[perfil]} retirado de ${pessoa.nome}.`)
+    if (r.erro !== null) return setErro(r.erro)
+    aoTirar(`Perfil ${nome} tirado de ${linha.pessoa.nome}.`)
   }
 
   return (
-    <li className="lista-item lista-item-estatico" aria-label={pessoa.nome}>
-      <strong>{pessoa.nome}</strong>
-      <span>
-        {pessoa.email ?? 'Sem e-mail'}
-        {!pessoa.usuario_id && <span className="etiqueta etiqueta-neutra">Sem login</span>}
-      </span>
-      <span>
-        {associado ? (
-          <span className="etiqueta etiqueta-marca">Associado nº {associado.numero_registro}</span>
-        ) : (
-          <span className="etiqueta">Não é associado: login criado pelo site em {formatarData(pessoa.criado_em)}</span>
-        )}
-      </span>
-      <ul className="perfis perfis-compacto" aria-label={`Perfis de ${pessoa.nome}`}>
-        {pessoa.perfis_acesso.length === 0 && <li className="sem-perfil">Nenhum perfil</li>}
-        {pessoa.perfis_acesso.map((p) => (
-          <li key={p.id}>
-            {NOME_DO_PERFIL[p.perfil]}
-            {!PERFIS_AUTOMATICOS.includes(p.perfil) && (
-              <button
-                type="button"
-                className="chip-remover"
-                aria-label={`Retirar o perfil ${NOME_DO_PERFIL[p.perfil]} de ${pessoa.nome}`}
-                disabled={enviando}
-                onClick={() => void retirar(p.id, p.perfil)}
-              >
-                ×
-              </button>
-            )}
+    <Janela tituloId="tirar-perfil-titulo" classe="janela-tirar" aoFechar={aoFechar}>
+      <form className="perfis-form" noValidate onSubmit={(e) => void enviar(e)}>
+        <div className="perfis-tirar-cabeca">
+          <span className="avatar-ministro avatar-medio" aria-hidden="true">
+            {iniciaisDe(linha.pessoa.nome)}
+          </span>
+          <div>
+            <h2 id="tirar-perfil-titulo">
+              Tirar o perfil {nome} de {linha.pessoa.nome}?
+            </h2>
+            <p className="perfis-tirar-sub">dado em {formatarDataDeInstante(linha.criado_em)} · sem prazo</p>
+          </div>
+        </div>
+        <ul className="perfis-avisos">
+          <li>
+            <Icone nome="cadeado" tamanho={18} />
+            <span>
+              {curto} perde {acessoQuePerde(linha.perfil)} <strong>na hora</strong>.
+              {linha.pessoa.associadoAtivo && ' Continua entrando como ministro.'}
+            </span>
           </li>
-        ))}
-      </ul>
-      {opcoes.length > 0 && (
-        <form
-          className="form-linha form-compacto"
-          onSubmit={(e) => {
-            e.preventDefault()
-            void conceder()
-          }}
-        >
-          <label>
-            <span className="somente-leitor">Perfil para conceder a {pessoa.nome}</span>
-            <select value={novo} onChange={(e) => setNovo(e.target.value as Perfil | '')}>
-              <option value="">Conceder perfil…</option>
-              {opcoes.map((p) => (
-                <option key={p} value={p}>
-                  {NOME_DO_PERFIL[p]}
-                </option>
-              ))}
-            </select>
-          </label>
-          <button type="submit" className="botao botao-secundario" disabled={!novo || enviando}>
-            Conceder
+          <li>
+            <Icone nome="olho" tamanho={18} />
+            <span>O que {curto} fez continua guardado, com o nome de quem fez.</span>
+          </li>
+        </ul>
+        <CampoMotivo valor={motivo} mudar={setMotivo} erroId={erro === MOTIVO_CURTO ? idErro : undefined} />
+        {larga && (
+          <p className="perfis-nota">Não dá para tirar o último perfil de Presidência: sempre fica alguém para dar os perfis.</p>
+        )}
+        <Mensagem erro={erro} id={idErro} />
+        <div className="perfis-botoes">
+          <button type="button" className="botao botao-secundario" onClick={aoFechar}>
+            Cancelar
           </button>
-        </form>
-      )}
-      <details className="acao-recolhida">
-        <summary>Código de acesso</summary>
-        <GerarCodigo pessoaId={pessoa.id} nome={pessoa.nome} temLogin={Boolean(pessoa.usuario_id)} />
-      </details>
-    </li>
+          <button type="submit" className="botao" disabled={enviando}>
+            {enviando ? 'Tirando o perfil…' : 'Tirar o perfil'}
+          </button>
+        </div>
+      </form>
+    </Janela>
   )
 }
