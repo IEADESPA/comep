@@ -827,7 +827,7 @@ function DetalheDoItem({ dados, item, escolha }: { dados: DadosDoPedido; item: I
     return <span>{[fim && `CPF •••.•••.•••-${fim}`, pedido.pessoa?.telefone, pedido.pessoa?.email].filter(Boolean).join(' · ')}</span>
   }
   if (item === 'foto') {
-    if (!pedido.foto_caminho) return <span>não mandou: a foto fica como pendência no perfil dele</span>
+    if (!pedido.foto_caminho) return <span>não mandou: ele manda depois, pelo Meu perfil</span>
     const em = mandadoEm(pedido.foto_caminho)
     const quando = em ? (doDia(em, hojeIso()) ? 'tirada hoje' : `tirada em ${formatarDataDeInstante(em)}`) : 'enviada'
     return <span>{quando} · vai para a credencial</span>
@@ -1012,7 +1012,7 @@ function CartaoAprovar({ dados, igrejaId, escolha, concluir }: { dados: DadosDoP
       <p className="so-computador">
         Aprova os {pedido.foto_caminho ? 4 : 3} itens de uma vez. Ele vira <strong>associado anterior ao sistema</strong> (Estatuto, Art. 7º, a), sem
         assembleia e sem taxa de inscrição, com o próximo número: <strong>{numero}</strong>.
-        {!pedido.foto_caminho && ' A foto fica como pendência no perfil dele.'}
+        {!pedido.foto_caminho && ' A foto ele manda depois, pelo Meu perfil.'}
       </p>
       <CaixaDeNota id="recado-pedido" rotulo="Recado para ele" sub="ele vê no Meu pedido" subCelular="ele vê" valor={recado} aoMudar={setRecado} />
       <span className="so-computador">
@@ -1353,7 +1353,7 @@ function Pronto({ dados, retorno }: PropsVista) {
               {!pedido.foto_caminho && (
                 <li>
                   <Icone nome="camera" tamanho={18} />
-                  <span>Foto do rosto: pendência no perfil dele.</span>
+                  <span>Foto do rosto: ele manda depois, pelo Meu perfil.</span>
                 </li>
               )}
             </ul>

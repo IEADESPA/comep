@@ -25,6 +25,7 @@ import { formatarReais, listarValores, NOME_DA_CATEGORIA, type ValorContribuicao
 import { dadosCredenciais } from '../../dados/credencial'
 import { registrarDesligamento } from '../../dados/encontros'
 import { situacaoDe, type SituacaoContribuicao } from '../../dados/financeiro'
+import { igrejaALigarDe, type MinistroALigar } from '../../dados/ministrosALigar'
 import { useCarregar } from '../../estado/useCarregar'
 import { useUmaVez } from '../../estado/useUmaVez'
 import { formatarData, hojeIso, numeroDoRegistro } from '../../utilitarios/formatos'
@@ -32,6 +33,7 @@ import { erroDaIdentidade, identidadeInicial, identidadeParaGravar } from '../..
 import { TAMANHO_DO_NOME, TAMANHO_DO_TELEFONE } from '../../utilitarios/textoLimpo'
 import { CredencialNaTela, SituacaoAgora } from '../credencial/Credenciais'
 import { formatarDesde } from '../../utilitarios/desdeDoTitulo'
+import { regularizacaoNaFicha } from '../../utilitarios/ministroEmRegularizacao'
 import { FalarPeloWhatsApp } from './FalarPeloWhatsApp'
 
 // Ministros e inscrições › a ficha do ministro (aprovada em 18/11/2026: a ficha em abas, no mesmo formato do Meu perfil).
@@ -59,6 +61,8 @@ type DadosTela = {
   igrejas: Igreja[]
   valores: ValorContribuicao[]
   situacao: SituacaoContribuicao | null
+  /** "em regularização": a igreja que ele escreveu e o prazo (só a secretaria e a presidência leem) */
+  aLigar: MinistroALigar | null
 }
 
 type Retorno = { sucesso?: string; erro?: string }
@@ -74,12 +78,13 @@ function Ficha({ pessoaId, aba }: { pessoaId: string; aba: string }) {
   // "Falar pelo WhatsApp" (parte 11): abre embaixo do alto da ficha, em qualquer aba
   const [falar, setFalar] = useState(false)
   const [carga, recarregar] = useCarregar(async () => {
-    const [ficha, titulos, igrejas, valores, situacao] = await Promise.all([
+    const [ficha, titulos, igrejas, valores, situacao, aLigar] = await Promise.all([
       buscarFicha(pessoaId),
       listarTitulos(),
       listarIgrejas(),
       listarValores(),
       situacaoDe(pessoaId),
+      igrejaALigarDe(pessoaId),
     ])
     if (ficha.erro !== null) return ficha
     if (titulos.erro !== null) return titulos
@@ -91,6 +96,7 @@ function Ficha({ pessoaId, aba }: { pessoaId: string; aba: string }) {
       igrejas: igrejas.dados,
       valores: valores.dados.vigentes,
       situacao: situacao.erro === null ? situacao.dados : null,
+      aLigar: aLigar.erro === null ? aLigar.dados : null,
     })
   })
 
@@ -108,14 +114,14 @@ function Ficha({ pessoaId, aba }: { pessoaId: string; aba: string }) {
         <Link to="/ministros">← Ministros</Link>
       </p>
       <MostrarCarga carga={carga} recarregar={recarregar}>
-        {({ ficha, titulos, igrejas, valores, situacao }) =>
+        {({ ficha, titulos, igrejas, valores, situacao, aLigar }) =>
           !ficha ? (
             <Aviso titulo="Associado não encontrado">
               <p>O cadastro pode ter sido arquivado.</p>
             </Aviso>
           ) : (
             <>
-              <CabecalhoFicha ficha={ficha} situacao={situacao} falar={falar} aoFalar={() => setFalar((f) => !f)} />
+              <CabecalhoFicha ficha={ficha} situacao={situacao} aLigar={aLigar} falar={falar} aoFalar={() => setFalar((f) => !f)} />
               {falar && <FalarPeloWhatsApp ficha={ficha} situacao={situacao} />}
               <AbasDaTela rotulo="Partes da ficha" abas={ABAS(pessoaId)} />
               <Mensagem sucesso={mensagem.sucesso} erro={mensagem.erro} />
@@ -158,9 +164,10 @@ type PropsConteudo = {
 function CabecalhoFicha({
   ficha,
   situacao,
+  aLigar,
   falar,
   aoFalar,
-}: Pick<PropsConteudo, 'ficha' | 'situacao'> & { falar: boolean; aoFalar: () => void }) {
+}: Pick<PropsConteudo, 'ficha' | 'situacao'> & { aLigar: MinistroALigar | null; falar: boolean; aoFalar: () => void }) {
   const { associado } = ficha
   return (
     <section className="bloco cabecalho-ficha" aria-label="O ministro">
@@ -180,7 +187,9 @@ function CabecalhoFicha({
           <Chip area="pessoas">Nº {numeroDoRegistro(associado.numero_registro)}</Chip>
           {associado.pastor_presidente && <Chip area="pessoas">Pastor presidente</Chip>}
           {!associado.tem_login && <Chip area="eventos">Sem login</Chip>}
+          {aLigar && <Chip area="eventos">Em regularização</Chip>}
         </span>
+        {aLigar && <span className="detalhe">{regularizacaoNaFicha(aLigar)}</span>}
       </div>
       <button type="button" className="botao botao-secundario cabecalho-ficha-acoes" aria-expanded={falar} onClick={aoFalar}>
         <Icone nome="conversa" tamanho={18} />

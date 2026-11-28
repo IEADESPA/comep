@@ -6,7 +6,7 @@
 //   - a marca "Eu presido esta igreja" fica guardada e é confirmada ao ligar a igreja;
 //   - a secretaria liga o ministro à igreja depois (ligar_ministro_a_igreja, usada pela tela 9.23 da frente da Igreja);
 //   - o pedido pode ir sem o documento do título (fica "com pendência" e a aprovação espera) e sem a foto (a aprovação
-//     não espera: a foto fica como pendência no perfil).
+//     não espera: ele manda a foto depois, pelo Meu perfil).
 // "Mandar para a AGO" (depois da carga inicial) continua exigindo a igreja cadastrada.
 // Rodar: npm test
 

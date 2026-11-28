@@ -1,5 +1,5 @@
 // O ministro aprovado com a igreja escrita (a regra de 27/11/2026): fica "em regularização" até a secretaria ligar a
-// igreja ao cadastro dele, com prazo até a próxima AGO (configurável pela presidência). O banco guarda em
+// igreja ao cadastro dele, com prazo até a próxima AGO (28/04/2027). O banco guarda em
 // ministros_a_ligar e mostra em vw_ministros_a_ligar (só os que esperam); a secretaria e a presidência veem todos, o
 // ministro vê o dele (supabase/migrations/20261127140000_ministro_em_regularizacao.sql).
 import { cliente, falha, ok, type Resultado } from './cliente'

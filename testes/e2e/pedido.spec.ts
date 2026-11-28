@@ -262,7 +262,7 @@ test('na reunião (carga inicial): o pedido em 3 passos, um item volta, ele foto
   const igreja = itens.getByRole('listitem', { name: 'A igreja' })
   await expect(igreja).toContainText(`${igrejaEscrita}${computador ? ' · bairro Bairro Fictício' : ''}`)
   await expect(igreja).toContainText('escrita por ele: ainda não está no sistema')
-  await expect(itens.getByRole('listitem', { name: 'Foto do rosto' })).toContainText('não mandou: a foto fica como pendência no perfil dele')
+  await expect(itens.getByRole('listitem', { name: 'Foto do rosto' })).toContainText('não mandou: ele manda depois, pelo Meu perfil')
 
   // 4. O documento do título volta, com o motivo (no celular, "Voltar este item" fica embaixo e pergunta qual)
   const documento = itens.getByRole('listitem', { name: 'O documento do título' })
