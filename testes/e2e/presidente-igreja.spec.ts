@@ -122,6 +122,8 @@ test('D-10 (rodada 35): quem preside pede a correção do nome da igreja com o c
   await page.goto('igrejas/conferir/correcoes')
   const cartao = page.getByRole('listitem', { name: `Correção da igreja: ${IGREJA}` }).filter({ hasText: nomeNovo })
   await expect(cartao).toContainText(`Nome · pedido por ${NOME}, que preside a igreja`)
+  // o nome muda de verdade (não só o acento ou as maiúsculas): sem a nota "Só a grafia"
+  await expect(cartao.getByText(/^Só a grafia/)).toHaveCount(0)
   await cartao.getByRole('link', { name: 'Conferir' }).click()
   await expect(page).toHaveURL(/\/igrejas\/conferir\/correcoes\/[0-9a-f-]{36}$/)
   const oPedido = page.getByRole('region', { name: 'O pedido' })
@@ -151,6 +153,13 @@ test('D-10 (rodada 35): quem preside pede a correção do nome da igreja com o c
   await page.goto('minha-igreja')
   await expect(page.getByRole('heading', { name: IGREJA, level: 2 })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Pedir correção do nome da igreja' })).toBeVisible()
+  // o painel "No sino" da aba Dados (rodada 33): a resposta mais nova, ainda não lida, com o motivo
+  const noSino = page.getByRole('region', { name: 'No sino' })
+  const avisoNoPainel = noSino.getByRole('listitem').first()
+  await expect(avisoNoPainel).toContainText('Pedido de correção recusado')
+  await expect(avisoNoPainel).toContainText(motivo)
+  await expect(avisoNoPainel).toContainText(/hoje, \d{2}:\d{2}/)
+  await expect(avisoNoPainel.getByRole('img', { name: 'não lido' })).toBeVisible()
   const sino = await abrirSino(page)
   const aviso = sino.getByRole('list', { name: 'Avisos para você' }).getByRole('listitem').filter({ hasText: motivo })
   await expect(aviso).toContainText('Pedido de correção recusado')

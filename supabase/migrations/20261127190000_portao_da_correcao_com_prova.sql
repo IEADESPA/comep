@@ -13,6 +13,9 @@
 --    outros documentos dela).
 -- 4. A rotina de apagar marca `apagado_em` só no que o Storage confirmou (o arquivo não está mais em storage.objects), e
 --    quem cuida fica sabendo quando ela falha (o administrador técnico e a secretaria, só com os números).
+-- 5. I-3: o painel "No sino" da Minha igreja › Dados (rodada 33) lê os avisos de resposta das correções da igreja.
+-- 6. O e-mail pedido por quem preside: com um pedido esperando, o palpite certo e o errado recebem a mesma resposta
+--    (no item 1, junto da `pedir_correcao_dado` de 5 argumentos).
 
 -- ---------------------------------------------------------------------
 -- 1. O título suspenso não muda pela correção (o resto igual a 20261123150000)
@@ -93,6 +96,19 @@ declare
   v_eu uuid := (select interno.minha_pessoa_id());
   v_id uuid;
 begin
+  -- O e-mail pedido por quem preside (o ministro ainda sem login): com um pedido esperando, o "já há pedido" vem antes
+  -- de comparar com o cadastro. Senão o palpite certo ouvia "O dado já está assim no cadastro" e o errado, "Já há um
+  -- pedido": quem preside descobria o e-mail de hoje (portão de 27/11/2026, menor 1). Só para quem preside a igreja do
+  -- ministro: os outros continuam recebendo a recusa da de 4 argumentos, igual para o pedido que existe e o que não existe.
+  if p_campo = 'email' and v_eu is not null and p_pessoa_id is distinct from v_eu
+     and exists (select 1 from public.vinculos_igreja v
+                 where v.pessoa_id = p_pessoa_id and v.fim is null and v.arquivado_em is null
+                   and v.igreja_id in (select interno.igrejas_que_presido()))
+     and exists (select 1 from public.pedidos_correcao c
+                 where c.pessoa_id = p_pessoa_id and c.campo = 'email' and c.situacao = 'pendente' and c.arquivado_em is null) then
+    raise exception 'Já há um pedido de correção deste dado esperando a secretaria.' using errcode = 'P0001';
+  end if;
+
   v_id := interno.pedir_correcao_dado(p_pessoa_id, p_campo, p_valor, p_referencia);
 
   -- quem preside pede pelo ministro só o nome, o telefone e o e-mail (rodada 36: o resto ele muda direto)

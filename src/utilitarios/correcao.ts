@@ -167,9 +167,17 @@ export const CONFIRA_NO_DOCUMENTO: Partial<Record<CampoCorrecao | CampoCorrecaoI
 /** "O sistema já conferiu": o que veio de public.conferencia_da_correcao, na frase do desenho. */
 export function oSistemaConferiu(
   campo: CampoCorrecao | CampoCorrecaoIgreja,
-  c: { exige_prova?: boolean; anexo: boolean; digitos_ok: boolean | null; unico: boolean | null },
+  c: { exige_prova?: boolean; anexo: boolean; digitos_ok: boolean | null; unico: boolean | null; titulo_suspenso?: boolean | null },
 ): { texto: string; ok: boolean }[] {
   const itens: { texto: string; ok: boolean }[] = []
+  // o título suspenso pela igreja não muda pela correção (o banco recusa o aceite; portão de 27/11/2026, I-1)
+  if (campo === 'titulo' && typeof c.titulo_suspenso === 'boolean') {
+    itens.push(
+      c.titulo_suspenso
+        ? { texto: 'O título está suspenso pela igreja: recuse o pedido', ok: false }
+        : { texto: 'O título não está suspenso pela igreja', ok: true },
+    )
+  }
   if (campo === 'cpf') {
     itens.push({ texto: 'Os dígitos do CPF novo conferem', ok: c.digitos_ok === true })
     itens.push({ texto: 'Nenhum outro ministro tem este CPF', ok: c.unico === true })
@@ -183,6 +191,51 @@ export function oSistemaConferiu(
   const daIgreja = campo === 'igreja_cnpj' || campo === 'igreja_nome'
   itens.push({ texto: daIgreja ? 'O cartão CNPJ veio anexo' : 'O documento veio anexo', ok: c.anexo })
   return itens
+}
+
+/** O visor do documento desenha no máximo estas páginas do PDF (o resto não aparece). */
+export const PAGINAS_NO_VISOR = 20
+
+/** A legenda do visor ("3 páginas") e, no PDF que passa do limite, o aviso de que nem todas aparecem. */
+export function paginasDoVisor(total: number): { legenda: string; aviso: string | null } {
+  if (total <= PAGINAS_NO_VISOR) return { legenda: `${total} ${total === 1 ? 'página' : 'páginas'}`, aviso: null }
+  return {
+    legenda: `mostrando ${PAGINAS_NO_VISOR} de ${total} páginas`,
+    aviso:
+      `Este PDF tem ${total} páginas e aqui aparecem só as ${PAGINAS_NO_VISOR} primeiras. Se o dado não estiver nelas, ` +
+      'recuse e peça o documento só com as páginas que mostram o dado.',
+  }
+}
+
+const semAcento = (texto: string) => texto.normalize('NFD').replace(/\p{M}/gu, '')
+
+/** "a", "a e b", "a, b e c" */
+function emLista(itens: string[]): string {
+  return itens.length < 2 ? (itens[0] ?? '') : `${itens.slice(0, -1).join(', ')} e ${itens.at(-1)}`
+}
+
+/**
+ * A nota do sistema no cartão do pedido do nome da igreja (rodada 35, a fila: 'Só a grafia: o acento de "Cristã".'):
+ * quando o nome pedido muda só os acentos ou as letras maiúsculas, palavra por palavra. O nome que muda de verdade não
+ * tem nota (quem confere lê o cartão CNPJ).
+ */
+export function soAGrafia(antes: string | null, depois: string | null): string | null {
+  if (!antes || !depois) return null
+  const a = antes.trim().split(/\s+/)
+  const d = depois.trim().split(/\s+/)
+  if (a.length !== d.length) return null
+  const acentos: string[] = []
+  let maiusculas = false
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] === d[i]) continue
+    if (semAcento(a[i]).toLowerCase() !== semAcento(d[i]).toLowerCase()) return null
+    if (a[i].toLowerCase() !== d[i].toLowerCase()) acentos.push(`"${d[i]}"`)
+    if (semAcento(a[i]) !== semAcento(d[i])) maiusculas = true
+  }
+  const deAcento = acentos.length === 0 ? null : `${acentos.length === 1 ? 'o acento' : 'os acentos'} de ${emLista(acentos)}`
+  if (maiusculas && deAcento) return `Só a grafia: as letras maiúsculas e ${deAcento}.`
+  if (maiusculas) return 'Só a grafia: as letras maiúsculas e minúsculas.'
+  return deAcento ? `Só a grafia: ${deAcento}.` : null
 }
 
 /** "o CPF", "o nome da mãe": o dado no título do pedido no celular ("Corrigir o CPF"). */

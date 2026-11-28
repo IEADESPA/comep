@@ -15,7 +15,10 @@ import {
   nomeDoArquivoDaProva,
   valorParaLer,
   oSistemaConferiu,
+  PAGINAS_NO_VISOR,
+  paginasDoVisor,
   problemaNoArquivo,
+  soAGrafia,
   tamanhoParaLer,
 } from '../../src/utilitarios/correcao.ts'
 
@@ -132,6 +135,49 @@ describe('a página de conferir (rodada 35, telas 3 e 4; pergunta 2: os quadradi
     // o dado que não pede prova (telefone, e-mail) não fala de documento
     assert.deepEqual(oSistemaConferiu('telefone', { exige_prova: false, anexo: false, digitos_ok: null, unico: null }), [])
   })
+
+  it('o título: se a igreja suspendeu, aceitar não pode (portão de 27/11/2026, I-1)', () => {
+    const base = { exige_prova: true, anexo: true, digitos_ok: null, unico: null }
+    assert.deepEqual(oSistemaConferiu('titulo', { ...base, titulo_suspenso: false }), [
+      { texto: 'O título não está suspenso pela igreja', ok: true },
+      { texto: 'O documento veio anexo', ok: true },
+    ])
+    assert.deepEqual(oSistemaConferiu('titulo', { ...base, titulo_suspenso: true })[0], {
+      texto: 'O título está suspenso pela igreja: recuse o pedido',
+      ok: false,
+    })
+    // o banco antigo, sem a informação: não fala da suspensão
+    assert.deepEqual(oSistemaConferiu('titulo', base), [{ texto: 'O documento veio anexo', ok: true }])
+  })
+})
+
+describe('a nota do sistema no cartão do nome da igreja (rodada 35: "Só a grafia: o acento de Cristã")', () => {
+  it('só o acento', () => {
+    assert.equal(soAGrafia('Comunidade Crista Renovo', 'Comunidade Cristã Renovo'), 'Só a grafia: o acento de "Cristã".')
+    assert.equal(
+      soAGrafia('Igreja Evangelica Crista', 'Igreja Evangélica Cristã'),
+      'Só a grafia: os acentos de "Evangélica" e "Cristã".',
+    )
+    assert.equal(
+      soAGrafia('Igreja Evangelica Crista Missao', 'Igreja Evangélica Cristã Missão'),
+      'Só a grafia: os acentos de "Evangélica", "Cristã" e "Missão".',
+    )
+    // o acento que sai também é só a grafia
+    assert.equal(soAGrafia('Comunidade Cristã', 'Comunidade Crista'), 'Só a grafia: o acento de "Crista".')
+  })
+
+  it('só as maiúsculas, ou as duas coisas', () => {
+    assert.equal(soAGrafia('igreja vida nova', 'Igreja Vida Nova'), 'Só a grafia: as letras maiúsculas e minúsculas.')
+    assert.equal(soAGrafia('igreja crista', 'Igreja Cristã'), 'Só a grafia: as letras maiúsculas e o acento de "Cristã".')
+  })
+
+  it('o nome que muda de verdade, o igual e o vazio: sem a nota', () => {
+    assert.equal(soAGrafia('Igreja Vida Nova', 'Igreja Evangélica Vida Nova'), null)
+    assert.equal(soAGrafia('Igreja Vida Nova', 'Igreja Vida Plena'), null)
+    assert.equal(soAGrafia('Igreja Vida Nova', 'Igreja Vida Nova'), null)
+    assert.equal(soAGrafia(null, 'Igreja Vida Nova'), null)
+    assert.equal(soAGrafia('Igreja Vida Nova', null), null)
+  })
 })
 
 describe('o valor para ler', () => {
@@ -140,5 +186,17 @@ describe('o valor para ler', () => {
     assert.equal(valorParaLer('telefone', null), '(vazio)')
     assert.equal(valorParaLer('email', null), '(o de hoje não aparece aqui)')
     assert.equal(valorParaLer('email', 'novo@teste.local'), 'novo@teste.local')
+  })
+})
+
+describe('o visor do documento: o PDF comprido (portão de 27/11/2026, menor 5)', () => {
+  it('até 20 páginas, só o total; acima, quantas aparecem e o aviso', () => {
+    assert.equal(PAGINAS_NO_VISOR, 20)
+    assert.deepEqual(paginasDoVisor(1), { legenda: '1 página', aviso: null })
+    assert.deepEqual(paginasDoVisor(20), { legenda: '20 páginas', aviso: null })
+    assert.deepEqual(paginasDoVisor(34), {
+      legenda: 'mostrando 20 de 34 páginas',
+      aviso: 'Este PDF tem 34 páginas e aqui aparecem só as 20 primeiras. Se o dado não estiver nelas, recuse e peça o documento só com as páginas que mostram o dado.',
+    })
   })
 })

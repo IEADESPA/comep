@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { arquivoParaConferir } from '../dados/correcoes'
+import { paginasDoVisor } from '../utilitarios/correcao'
 import { Icone } from './Icone'
 
 /**
@@ -73,7 +74,8 @@ export function VisorDoDocumento({
     }
   }, [balde, caminho])
 
-  const detalhe = estado.situacao === 'ok' ? `${estado.paginas} ${estado.paginas === 1 ? 'página' : 'páginas'}` : null
+  const visor = estado.situacao === 'ok' ? paginasDoVisor(estado.paginas) : null
+  const detalhe = visor?.legenda ?? null
 
   return (
     <section className="visor" aria-label={`Documento anexo: ${nome}`}>
@@ -119,6 +121,11 @@ export function VisorDoDocumento({
           Só para conferir · COMEP
         </span>
       </div>
+      {visor?.aviso && (
+        <p className="visor-paginas-demais" role="status">
+          <Icone nome="alerta" tamanho={16} /> {visor.aviso}
+        </p>
+      )}
       <p className="visor-rodape">
         <Icone nome="cadeado" tamanho={14} /> Abre só aqui, para conferir: não se baixa nem vai para o sino.
       </p>

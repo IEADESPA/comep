@@ -5,15 +5,16 @@
 // que não usamos, roda scripts).
 import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist'
 import trabalhador from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
+import { PAGINAS_NO_VISOR } from '../utilitarios/correcao'
 
 GlobalWorkerOptions.workerSrc = trabalhador
 
-/** Desenha cada página do PDF num canvas (na ordem) e devolve quantas páginas ele tem. */
+/** Desenha cada página do PDF num canvas (na ordem, até PAGINAS_NO_VISOR) e devolve quantas páginas ele tem. */
 export async function desenharPaginas(bytes: ArrayBuffer, criarCanvas: () => HTMLCanvasElement): Promise<number> {
   const tarefa = getDocument({ data: new Uint8Array(bytes), disableAutoFetch: true, disableStream: true })
   const pdf = await tarefa.promise
   try {
-    const paginas = Math.min(pdf.numPages, 20)
+    const paginas = Math.min(pdf.numPages, PAGINAS_NO_VISOR)
     for (let n = 1; n <= paginas; n++) {
       const pagina = await pdf.getPage(n)
       // o dobro do tamanho do PDF: nítido na tela do celular e no zoom de 200%

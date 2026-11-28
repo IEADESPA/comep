@@ -6,7 +6,7 @@ import { AbasDaTela, CabecalhoTela, Chip, Selo, type Aba, type TipoSelo } from '
 import { buscarIgreja, type Igreja } from '../../dados/cadastros'
 import { ok } from '../../dados/cliente'
 import { listarItens, type ItemLista } from '../../dados/configuracoes'
-import { anexosDosPedidos, type AnexoDoPedido } from '../../dados/correcoes'
+import { anexosDosPedidos, avisosDasCorrecoesDaIgreja, type AnexoDoPedido, type AvisoDaCorrecao } from '../../dados/correcoes'
 import { minhasIgrejasParaEditar, type IgrejaParaEditar } from '../../dados/igrejaEdita'
 import {
   DOCUMENTOS_DA_REGULARIDADE,
@@ -24,7 +24,7 @@ import { atualizarContatoIgreja, ministrosDaMinhaIgreja, type MinistroDaMinhaIgr
 import { useSessao } from '../../estado/contexto'
 import { agendaProxima } from '../../estado/resumos'
 import { useCarregar } from '../../estado/useCarregar'
-import { diaEMes, formatarCnpj, formatarData, formatarDataDeInstante, hojeIso } from '../../utilitarios/formatos'
+import { diaEMes, formatarCnpj, formatarData, formatarDataDeInstante, hojeIso, quandoNoSino } from '../../utilitarios/formatos'
 import { SeloNivel, type Concluir } from '../igrejas/componentes'
 import { FiliaisDaIgreja } from '../igrejas/Filiais'
 import { PedidosDaIgreja, PedirCorrecaoDaIgreja } from './CorrecaoDaIgreja'
@@ -59,6 +59,8 @@ type CargaMinhaIgreja = {
     pedidos: PedidoCorrecao[]
     /** os anexos dos pedidos da igreja (a lista "Os pedidos de correção da igreja" diz "com a ata") */
     anexos: AnexoDoPedido[]
+    /** o "No sino" da aba Dados (rodada 33): os meus avisos das respostas às correções desta igreja */
+    avisos: AvisoDaCorrecao[]
   } | null
   /** a igreja em que eu tenho o acesso de secretário (sem presidir nenhuma) */
   secretario: IgrejaParaEditar | null
@@ -87,7 +89,12 @@ export function MinhaIgreja() {
     const base = { igreja: igreja.dados, situacao: minha.dados.situacao, documentos: documentos.dados, diretoria: diretoria.dados }
     // suspensa, só o caminho de volta (o banco não abre o resto)
     if (minha.dados.situacao.situacao !== 'regular') return ok<CargaMinhaIgreja>({ minha: minha.dados, base, regular: null, secretario })
-    const [ministros, bairros, pedidos] = await Promise.all([ministrosDaMinhaIgreja(), listarItens('bairros'), listarPedidosCorrecao()])
+    const [ministros, bairros, pedidos, avisos] = await Promise.all([
+      ministrosDaMinhaIgreja(),
+      listarItens('bairros'),
+      listarPedidosCorrecao(),
+      avisosDasCorrecoesDaIgreja(id),
+    ])
     if (ministros.erro !== null) return ministros
     if (bairros.erro !== null) return bairros
     if (pedidos.erro !== null) return pedidos
@@ -96,7 +103,14 @@ export function MinhaIgreja() {
     return ok<CargaMinhaIgreja>({
       minha: minha.dados,
       base,
-      regular: { ministros: ministros.dados, bairros: bairros.dados, pedidos: pedidos.dados, anexos: anexos.erro === null ? anexos.dados : [] },
+      regular: {
+        ministros: ministros.dados,
+        bairros: bairros.dados,
+        pedidos: pedidos.dados,
+        anexos: anexos.erro === null ? anexos.dados : [],
+        // sem os avisos, a aba Dados abre sem o painel (o sino do topo continua com eles)
+        avisos: avisos.erro === null ? avisos.dados : [],
+      },
       secretario,
     })
   })
@@ -197,10 +211,13 @@ export function MinhaIgreja() {
               ) : aba === 'agenda' ? (
                 <AgendaDaIgreja igreja={igreja} />
               ) : (
-                <>
-                  <DadosDaIgreja igreja={igreja} bairros={regular.bairros} pedidos={regular.pedidos} concluir={concluir} />
-                  <PedidosDaIgreja igrejaId={igreja.id} pedidos={regular.pedidos} anexos={regular.anexos} />
-                </>
+                <div className={regular.avisos.length > 0 ? 'dados-com-sino' : undefined}>
+                  <div className="dados-com-sino-principal">
+                    <DadosDaIgreja igreja={igreja} bairros={regular.bairros} pedidos={regular.pedidos} concluir={concluir} />
+                    <PedidosDaIgreja igrejaId={igreja.id} pedidos={regular.pedidos} anexos={regular.anexos} />
+                  </div>
+                  {regular.avisos.length > 0 && <NoSino avisos={regular.avisos} />}
+                </div>
               )}
             </>
           )
@@ -239,6 +256,31 @@ function TopoDaIgreja({ igreja, ministros }: { igreja: Igreja; ministros: Minist
 // ---------------------------------------------------------------------
 // Aba "Dados"
 // ---------------------------------------------------------------------
+
+/**
+ * "No sino" (rodada 33, a tela da resposta): as respostas da secretaria às correções da igreja, ao lado dos dados no
+ * computador e no alto no celular (só a mais nova). O aviso não lido fica destacado, com o ponto vermelho.
+ */
+function NoSino({ avisos }: { avisos: AvisoDaCorrecao[] }) {
+  return (
+    <section className="bloco no-sino" aria-labelledby="titulo-no-sino">
+      <h2 id="titulo-no-sino">No sino</h2>
+      <ul className="no-sino-lista">
+        {avisos.slice(0, 2).map((a, i) => (
+          <li key={`${a.quando}-${i}`} className={a.lida ? 'no-sino-aviso' : 'no-sino-aviso no-sino-novo'}>
+            <Icone nome="sino" tamanho={18} />
+            <span className="no-sino-corpo">
+              <strong>{a.titulo}</strong>
+              <span>{a.texto}</span>
+              <span className="detalhe">{quandoNoSino(a.quando)}</span>
+            </span>
+            {!a.lida && <span className="ponto-nao-lido" role="img" aria-label="não lido" />}
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
 
 /** O formulário do contato: os campos ficam na grade, ao lado do Nome e do CNPJ, e entram nele pelo atributo `form`. */
 const FORM_CONTATO = 'form-contato-igreja'

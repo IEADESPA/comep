@@ -180,6 +180,13 @@ export function quandoFoi(instante: string, agora: Date = new Date()): string {
   return diaMes(instante)
 }
 
+/** O "No sino" da Minha igreja (rodada 33): "hoje, 09:15" ou "20/11/2026, 16:40", no fuso de Parauapebas. */
+export function quandoNoSino(instante: string, agora: Date = new Date()): string {
+  const hora = new Date(instante).toLocaleTimeString('pt-BR', { timeZone: FUSO, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+  const dia = diaIsoDeInstante(instante)
+  return `${dia === diaIsoDeInstante(agora.toISOString()) ? 'hoje' : formatarDataDeInstante(instante)}, ${hora}`
+}
+
 /** As iniciais do nome (a primeira e a última palavra), sem o título abreviado (Pr., Ev., Pb.…). */
 export function iniciaisDe(nome: string): string {
   const partes = nome

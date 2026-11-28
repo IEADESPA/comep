@@ -69,12 +69,30 @@ export async function buscarPedidoCorrecao(id: string): Promise<Resultado<Pedido
   return error ? falha(error) : ok(data)
 }
 
-/** O que o sistema já conferiu (os dígitos, o único e se o documento veio). Só a secretaria e a presidência. */
-export type ConferenciaDoSistema = { exige_prova: boolean; anexo: boolean; digitos_ok: boolean | null; unico: boolean | null }
+/**
+ * O que o sistema já conferiu (os dígitos, o único, se o documento veio e, no pedido do título, se a igreja suspendeu o
+ * título). Só a secretaria e a presidência.
+ */
+export type ConferenciaDoSistema = {
+  exige_prova: boolean
+  anexo: boolean
+  digitos_ok: boolean | null
+  unico: boolean | null
+  titulo_suspenso?: boolean | null
+}
 
 export async function conferenciaDaCorrecao(id: string): Promise<Resultado<ConferenciaDoSistema>> {
   const { data, error } = await cliente().rpc('conferencia_da_correcao', { p_id: id })
   return error ? falha(error) : ok(data as ConferenciaDoSistema)
+}
+
+/** Um aviso do meu sino sobre a resposta a um pedido de correção da igreja. */
+export type AvisoDaCorrecao = { titulo: string; texto: string; quando: string; lida: boolean }
+
+/** O "No sino" da Minha igreja › Dados (rodada 33): os meus avisos das correções desta igreja, dos últimos 30 dias. */
+export async function avisosDasCorrecoesDaIgreja(igrejaId: string): Promise<Resultado<AvisoDaCorrecao[]>> {
+  const { data, error } = await cliente().rpc('avisos_das_correcoes_da_igreja', { p_igreja_id: igrejaId })
+  return error ? falha(error) : ok((data ?? []) as AvisoDaCorrecao[])
 }
 
 /**

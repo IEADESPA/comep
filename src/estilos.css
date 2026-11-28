@@ -6306,6 +6306,27 @@ li.feito .numero-passo {
   margin-top: 2px;
 }
 
+/* O PDF com mais páginas do que o visor mostra (portão de 27/11/2026, menor 5) */
+.visor-paginas-demais {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--cor-aviso-borda);
+  border-radius: 10px;
+  background: var(--cor-aviso-fundo);
+  color: var(--cor-texto);
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+.visor-paginas-demais svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--cor-atencao-texto);
+}
+
 /* A fila das correções da igreja, em cartões (rodada 33) */
 .cartoes-correcao {
   margin: 0;
@@ -6358,6 +6379,11 @@ li.feito .numero-passo {
   font-size: 13.5px;
   font-weight: 600;
   color: var(--cor-ok-forte);
+}
+
+/* A nota do sistema no pedido do nome ("Só a grafia: o acento de 'Cristã'."), no lugar da conferência dos dígitos */
+.nota-do-sistema {
+  font-size: 13.5px;
 }
 
 .correcao-com-documento {
@@ -6758,6 +6784,94 @@ a.mudancas-numero-link {
 }
 
 /* Os pedidos de correção da igreja (rodada 33): o dado, o selo, o antes riscado e o depois */
+/* Minha igreja › Dados com o "No sino" ao lado (rodada 33; portão de 27/11/2026, I-3) */
+.dados-com-sino-principal {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+
+.dados-com-sino {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 330px;
+  gap: 16px;
+  align-items: start;
+}
+
+.no-sino h2 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.no-sino-lista {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.no-sino-aviso {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--cor-fundo);
+  overflow-wrap: anywhere;
+}
+
+.no-sino-aviso > svg {
+  flex: none;
+  color: var(--cor-texto-suave);
+}
+
+.no-sino-novo {
+  background: var(--cor-marca-suave);
+}
+
+.no-sino-novo > svg {
+  color: var(--cor-marca-texto);
+}
+
+.no-sino-corpo {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.no-sino-corpo strong {
+  font-size: 13.5px;
+  color: var(--cor-titulo);
+}
+
+.no-sino-corpo .detalhe {
+  font-size: 12px;
+}
+
+@media (max-width: 899.98px) {
+  .dados-com-sino {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  /* no celular, o painel vem no alto, só com o aviso mais novo */
+  .dados-com-sino > .no-sino {
+    order: -1;
+  }
+
+  .no-sino-aviso + .no-sino-aviso {
+    display: none;
+  }
+}
+
 .lista-pedidos-igreja {
   margin: 0;
   padding: 0;

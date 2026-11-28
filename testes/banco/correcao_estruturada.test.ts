@@ -203,6 +203,16 @@ describe('Parte 4 — correção estruturada no cadastro', () => {
     const gravado = await um<{ valor_atual: string | null; texto: string }>('select valor_atual, texto from public.pedidos_correcao where id = $1', [id])
     assert.equal(gravado.valor_atual, null)
     assert.ok(!gravado.texto.includes('antigo@teste.local'), gravado.texto)
+    // com o pedido esperando, o palpite certo recebe a mesma resposta que o errado (portão de 27/11/2026, menor 1):
+    // "O dado já está assim no cadastro" diria a quem preside que ele acertou o e-mail de hoje
+    for (const palpite of ['antigo@teste.local', 'outro@teste.local']) {
+      await assert.rejects(pedir(pastorA, semLogin, 'email', palpite), (e: { code?: string; message?: string }) => {
+        assert.equal(`${e.code}: ${e.message}`, 'P0001: Já há um pedido de correção deste dado esperando a secretaria.', palpite)
+        return true
+      })
+    }
+    // quem não preside a igreja dele continua recebendo a recusa de sempre (nada sobre o pedido que espera)
+    await assert.rejects(pedir(pastorB, semLogin, 'email', 'antigo@teste.local'), erroComCodigo(SEM_PERMISSAO))
     await responder(secretaria, id, true)
     const p = await um<{ email: string }>('select email from public.pessoas where id = $1', [semLogin])
     assert.equal(p.email, 'certo@teste.local')

@@ -7,7 +7,7 @@ import { Chip } from '../../componentes/Telas'
 import { listarPedidosCorrecao, responderCorrecao, type PedidoCorrecao } from '../../dados/igrejas'
 import { useCarregar } from '../../estado/useCarregar'
 import { useUmaVez } from '../../estado/useUmaVez'
-import { valorParaLer } from '../../utilitarios/correcao'
+import { soAGrafia, valorParaLer } from '../../utilitarios/correcao'
 import { cnpjValido, formatarDataDeInstante } from '../../utilitarios/formatos'
 
 /**
@@ -65,6 +65,8 @@ function CartaoDaCorrecao({ p, aoConcluir }: { p: PedidoCorrecao; aoConcluir: (r
   const [enviando, umaVez] = useUmaVez()
   const nome = p.igreja?.nome ?? 'Igreja'
   const dado = p.campo === 'igreja_cnpj' || p.campo === 'igreja_nome' ? O_DADO[p.campo] : 'Dado'
+  // a nota do sistema no pedido do nome (rodada 35): 'Só a grafia: o acento de "Cristã".'
+  const grafia = p.campo === 'igreja_nome' ? soAGrafia(p.valor_atual, p.valor_pedido) : null
   return (
     <li className="cartao-correcao" aria-label={`Correção da igreja: ${nome}`}>
       <div className="cartao-correcao-topo">
@@ -91,6 +93,7 @@ function CartaoDaCorrecao({ p, aoConcluir }: { p: PedidoCorrecao; aoConcluir: (r
           <Icone nome="check" tamanho={16} traco={2.6} /> Os dígitos do CNPJ conferem
         </span>
       )}
+      {grafia && <span className="detalhe nota-do-sistema">{grafia}</span>}
       {recusando ? (
         <form
           className="recusar-correcao"
