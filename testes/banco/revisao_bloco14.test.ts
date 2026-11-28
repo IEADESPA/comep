@@ -228,7 +228,8 @@ describe('Revisão do bloco 14 — antes do lançamento', () => {
     it('a secretaria gerou a nova senha de um ministro; a presidência dá a ele a tesouraria: o código antigo não troca mais a senha', async () => {
       const { codigo: antigo } = await gerar(secretaria, pessoa[ministro3], 'nova_senha')
       assert.equal(await vale(antigo, 'nova_senha'), true)
-      await chamar(presidencia, "insert into public.perfis_acesso (pessoa_id, perfil) values ($1, 'tesouraria')", [pessoa[ministro3]])
+      // pela tela Perfis de acesso, com o motivo (a API não grava direto em perfis_acesso: o portão de 28/11/2026)
+      await chamar(presidencia, "select public.dar_perfil($1, 'tesouraria', 'Ajudar a tesouraria (teste)')", [pessoa[ministro3]])
       assert.equal(await vale(antigo, 'nova_senha'), false)
       await assert.rejects(
         chamar(null, "select public.redefinir_senha_com_codigo('min3@teste.local', $1, 'SenhaDeQuemGuardou123')", [antigo]),
@@ -246,7 +247,8 @@ describe('Revisão do bloco 14 — antes do lançamento', () => {
     it('o primeiro acesso de quem não tem login também: dar o Conselho Fiscal arquiva o código que a secretaria gerou antes', async () => {
       const { codigo: antigo } = await gerar(secretaria, semLogin, 'primeiro_acesso')
       assert.equal(await vale(antigo, 'primeiro_acesso'), true)
-      await chamar(presidencia, "insert into public.perfis_acesso (pessoa_id, perfil) values ($1, 'conselho_fiscal')", [semLogin])
+      // a quem ainda não tem login, a tela não dá perfil (dar_perfil): só o dono do banco, e o gatilho vale do mesmo jeito
+      await db.query("insert into public.perfis_acesso (pessoa_id, perfil) values ($1, 'conselho_fiscal')", [semLogin])
       assert.equal(await vale(antigo, 'primeiro_acesso'), false)
       // quem guardou o código cria um login com ele: a ficha não fica ligada a esse login
       const intruso = await criarUsuario(db, 'quem.guardou@teste.local', 'Quem Guardou o Código', { codigo_acesso: antigo })
@@ -283,7 +285,7 @@ describe('Revisão do bloco 14 — antes do lançamento', () => {
       await associar(outro)
       const { codigo: deOutro } = await gerar(secretaria, outro, 'primeiro_acesso')
       const { codigo: doMinistro } = await gerar(secretaria, pessoa[ministro], 'nova_senha')
-      await chamar(presidencia, "insert into public.perfis_acesso (pessoa_id, perfil) values ($1, 'tesouraria')", [pessoa[ministro]])
+      await chamar(presidencia, "select public.dar_perfil($1, 'tesouraria', 'Ajudar a tesouraria (teste)')", [pessoa[ministro]])
       assert.equal(await vale(doMinistro, 'nova_senha'), false)
       assert.equal(await vale(deOutro, 'primeiro_acesso'), true)
     })

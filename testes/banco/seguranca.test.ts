@@ -77,24 +77,20 @@ describe('Revisão de segurança antes do lançamento', () => {
     })
   })
 
+  // Dar perfil, só pela tela Perfis de acesso, com o motivo (portão de 28/11/2026)
   describe('2. perfil da diretoria só para associado ativo', () => {
-    it('a presidência não consegue dar "secretaria" a um login criado pelo site (não conferido)', async () => {
-      await assert.rejects(
-        como(db, presidente, async () =>
-          db.query("insert into public.perfis_acesso (pessoa_id, perfil) values ($1, 'secretaria')", [
-            await pessoaDe(estranho),
-          ]),
-        ),
-        erroComCodigo(BLOQUEADO_PELO_BANCO),
+    const darPeloSistema = (pessoa: string, perfil: string) =>
+      como(db, presidente, () =>
+        db.query<{ id: string }>("select public.dar_perfil($1, $2::public.perfil_acesso, 'Motivo do teste') as id", [pessoa, perfil]),
       )
+
+    it('a presidência não consegue dar "secretaria" a um login criado pelo site (não conferido)', async () => {
+      await assert.rejects(darPeloSistema(await pessoaDe(estranho), 'secretaria'), erroComCodigo(BLOQUEADO_PELO_BANCO))
     })
 
     it('dá normalmente a um associado ativo', async () => {
-      const pessoa = await pessoaDe(ministro)
-      const r = await como(db, presidente, () =>
-        db.query("insert into public.perfis_acesso (pessoa_id, perfil) values ($1, 'tesouraria')", [pessoa]),
-      )
-      assert.equal(r.affectedRows, 1)
+      const r = await darPeloSistema(await pessoaDe(ministro), 'tesouraria')
+      assert.ok(r.rows[0].id)
     })
   })
 

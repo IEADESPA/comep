@@ -1367,3 +1367,109 @@ O lançamento de 03/12/2026 leva Ministros e as inscrições, Igrejas, o Finance
 - **O site:** a página da diretoria se chama "Diretoria e Conselho Fiscal" ("Quem conduz o COMEP no mandato atual."). Enquanto a diretoria não for registrada no sistema (os perfis vão à mão no lançamento), ela mostra "A diretoria do COMEP · Em breve", com o botão "Falar com a secretaria pelo WhatsApp" (o número de Configurações › Dados do COMEP; sem número, o botão não aparece).
 
 **Os testes.** `testes/unidade/emBreve.test.ts` confere a lista inteira (um item novo no menu faz falhar até alguém decidir), os endereços de dentro, as rotas do `App.tsx` (toda rota de um módulo "Em breve" passa pela área do módulo) e os quatro novos no Início. O `testes/e2e/em-breve.spec.ts` confere as três telas. Os specs dos módulos "Em breve" pulam com `test.skip(emBreve('/assembleias'), ...)`, lendo a mesma lista, e voltam sozinhos quando o módulo entrar: 14 arquivos inteiros e os testes do módulo em outros 4. Enquanto as Assembleias estiverem "Em breve", o menu recolhido fica sem ponta a ponta (o teste usa as Assembleias).
+
+## Perfis de acesso, a tela nova (perfis-2, rodada 38; ainda na versão 5.5.0-teste.19)
+
+A tela aprovada em 27/11/2026 (perfis-2, opção 1, a 32.1 da fila) entra no lugar da tela velha de Administração ›
+Perfis de acesso, com as decisões do presidente do mesmo dia e as notas da revisão do bloco 14 (S9-05, S9-06 e
+S9-10). Ramo `fase-5.5/perfis-configuracoes`.
+
+**A lista** mostra os perfis dados à mão que estão valendo, com quem deu e quando ("Pr. Fulano, 01/12/2026", ou "na
+instalação" quando foi o dono do banco) e o "Até quando". Vêm todos, de mil em mil, sem corte calado (S9-05). Os
+perfis automáticos (Ministro e Presidente de igreja) não entram, para não encher a lista com todos os associados. O
+Administrador técnico aparece, mas sem o "Tirar" ("Dado na instalação" no lugar): só a IEADESPA o dá e o tira, pelo
+banco. Ao lado, o cartão "Por enquanto, tudo à mão". No celular, a lista compacta com a seta, e a linha inteira abre o
+"Tirar".
+
+**Dar um perfil** é uma janela no computador e uma tela própria no celular (o "voltar" do telefone fecha). O "Para
+quem" acha pelo nome ou pelo e-mail só os associados ativos que já entram no sistema, mostra até 6 e avisa quando há
+mais ("Mostrando 6 de 9"). Os perfis são só 4: Presidência, Secretaria, Tesouraria e Conselho Fiscal. O motivo é
+obrigatório (de 3 a 500 letras), cresce com o texto e fica na auditoria; a pessoa recebe o aviso no sino.
+
+**Tirar** abre a janela com o que a pessoa perde ("na hora"), o motivo, também obrigatório, e a confirmação. O
+próprio perfil não tem o "Tirar". Só a tela esconde: o banco deixa o presidente tirar a própria Presidência quando
+outra pessoa também a tem, e barra a última.
+
+**O leitor de tela:** a coluna "Quem deu" é lida "Dado por Fulano, data" ou "Dado na instalação, data"; o motivo diz
+que é obrigatório e, quando falta, lê a mensagem de erro junto; com a pessoa escolhida, o "Para quem" deixa de ser o
+rótulo de um campo que já não existe; no celular, abrir o "Dar um perfil" leva o foco ao título da tela nova.
+
+**No banco** (testes em `testes/banco/perfis_dados_a_mao.test.ts`):
+
+- `dar_perfil` e `tirar_perfil` (migração `20261127160000_perfis_dados_a_mao.sql`): só a presidência (o mesmo 42501
+  para a linha que existe e a que não existe), o motivo obrigatório, só os 4 perfis da tela e só para quem é associado
+  ativo com acesso ao sistema; o aviso no sino vai com o nome de quem deu;
+- o motivo de dar e o de tirar ficam na tabela e na auditoria, mas a leitura pela tela não os traz (a leitura de
+  `perfis_acesso` passou a ser por colunas);
+- o Administrador técnico só se dá pelo dono do banco (S9-06), nem pela função nem pela gravação direta; e, pela
+  migração `20261128101500_perfis_admin_tecnico_nao_se_tira.sql`, também só se tira por ele;
+- **a API só lê `perfis_acesso`** (migração `20261128150000_perfis_so_pelas_funcoes.sql`, do portão): a gravação
+  direta da fundação (a presidência inserindo e arquivando) saiu, porque contornava o motivo, os 4 perfis, o login e o
+  aviso. Dar e tirar perfil à mão, só pelas duas funções. Os caminhos automáticos (o cadastro, o mandato, a saída do
+  COMEP, a retirada do consentimento) gravam por funções do banco e não mudaram. O motivo passa pela mesma limpeza do
+  nome e do telefone (`interno.sem_invisiveis`): um motivo só de caracteres que não aparecem é recusado;
+- quem sai do COMEP (desligamento ou falecimento registrado) perde na hora os perfis da Secretaria, da Tesouraria e
+  do Conselho Fiscal (S9-10); a Presidência também, menos a última, para sempre haver quem dê os perfis. Quem já
+  tinha saído antes da migração foi acertado nela.
+
+**O roteiro do lançamento:** como o perfil só vai para quem já entra no sistema, e dar o perfil arquiva os códigos de
+primeiro acesso ainda pendentes (S9-02), o passo 3 do `docs/lancamento.md` passou a ser "Primeiro o acesso, depois o
+perfil": o código na ficha do ministro (aba Acesso), a pessoa entra e cria a senha, e só então a presidência dá todos
+os perfis dela de uma vez, com o motivo. A tela de Perfis não gera código (o `docs/configuracao-login.md` dizia que
+sim e foi corrigido).
+
+**Decisões do presidente (27/11/2026) e como ficaram na tela:**
+
+- O perfil dado à mão fica SEM prazo no lançamento, e a presidência revê a lista em 31/01/2027 (o "até quando"
+  obrigatório vem depois). A coluna "Até quando" diz "sem prazo"; no "Dar um perfil", o lugar do "Até quando" diz
+  "Sem prazo por enquanto: a presidência revê esta lista em 31/01/2027."; o cartão do lado e a nota do celular dizem
+  o mesmo, sem o "com prazo" e o "sai sozinho no dia marcado" do desenho.
+- O Administrador técnico saiu do seletor.
+- A lista não corta e não traz o perfil Ministro.
+- Só a presidência dá e tira (a regra do banco não mudou; as funções novas conferem de novo).
+
+**Decidido em 28/11/2026** (o coordenador; o presidente confere na homologação): o Administrador técnico fica na
+lista sem o "Tirar"; o alto da tela no celular fica o do sistema (o seletor de funções e "ADMINISTRAÇÃO / Perfis de
+acesso"), e não o "‹ Perfis de acesso" do desenho: divergência aceita.
+
+**Decisões tomadas sem o desenho:** os textos sem "ele" e "dele" (a pessoa pode ser uma irmã: "Lucas perde o acesso
+da secretaria na hora", "O que Lucas fez continua guardado, com o nome de quem fez", "A pessoa recebe o aviso no
+sino"); o "Continua entrando como ministro" só para quem é associado ativo; as iniciais do avatar passam a pular o
+título "Ir." como já pulavam o "Pr." (o desenho: Ir. Lucas Moraes = LM), no sistema todo; o código de acesso não
+está na linha (como no desenho): continua na ficha do ministro.
+
+**Verificação (27 e 28/11/2026):**
+
+- os testes do banco, escritos antes: vermelho 21 de 21 (as funções não existiam), verde 21 de 21; cinco mutações da
+  migração, e cada uma derrubou de 1 a 8 testes;
+- a unidade: `perfisAMao.test.ts` e `iniciaisDe`, vistos falhar antes;
+- o Administrador técnico sem o "Tirar": o teste do banco falhou antes da migração 20261128101500 (20 de 21) e passou
+  depois; o `tiraPelaTela` foi visto falhar antes;
+- o portão (28/11/2026) aprovou com correções: os testes novos da gravação direta e do motivo só de invisíveis
+  falharam (6 de 27) antes da migração 20261128150000 e passaram (27 de 27) depois; duas mutações (a saída do COMEP
+  sem a Secretaria; a gravação direta aberta de novo) derrubaram 1 e 3 testes novos. Os 7 arquivos de testes do banco
+  que gravavam direto como presidência passaram pelas funções;
+- a reconferência do portão (28/11/2026) aprovou com correções: este roteiro do lançamento, esta seção, as
+  pendências abaixo e o teste do presidente que tira a própria Presidência quando há outra (a mutação que proíbe
+  tirar o próprio perfil o derruba);
+- o `npm test` inteiro, depois da junção com a `main` do lançamento (o PR #63) e do teste da própria Presidência: 1029 de 1029; `tsc -b`, oxlint e o
+  build sem erro;
+- o ponta a ponta, no build local contra o comep-teste, só os specs mexidos, no computador e no celular: o
+  `perfis.spec.ts` falhou no build de antes de cada mudança (a tela nova: 4 de 4; o Administrador técnico: 2 de 2; o
+  leitor de tela e o foco: 3) e passou no build seguinte (no último, 3 testes nos dois tamanhos, 12 de 12 com os 6 de
+  preparo); "nenhuma tela da diretoria fica mais larga", 2 de 2;
+- os pares aprovado × construído no claro e no escuro, no computador e no celular. Deles saíram duas correções: a
+  etiqueta "Administrador técnico" cobria o "Quem deu", e o motivo, no celular, escondia o começo do texto;
+- as migrações 20261127160000, 20261128101500 e 20261128150000 estão aplicadas no comep-teste.
+
+**Pendências declaradas** (do portão e da reconferência):
+
+- **O motivo de DAR não aparece em nenhuma tela** (o M-4 do portão). A API não lê a coluna, de propósito, e a
+  Auditoria só abre "O que mudou" na alteração: a criação do perfil mostra só "Criação · Perfis de acesso · Secretaria
+  de Fulano". O motivo está guardado (`auditoria.dados_depois`), mas a presidência não o lê na revisão de 31/01/2027
+  sem ir ao banco. O motivo de tirar aparece.
+- **Faltam duas provas nos pares** (o M-8): as fotos do "Dar um perfil" no celular estão roladas (não mostram o
+  voltar, o título e o "Para quem"), e nenhuma mostra o "Continua entrando como ministro." (a pessoa do par não é
+  associada ativa). As fotos pedem o comep-teste, que esta correção não usou.
+- **Uma pendência menor na limpeza dos caracteres que não aparecem** (a reconferência), na função de 25/11/2026, de
+  fora deste ramo: registrada à parte, para uma entrega própria.

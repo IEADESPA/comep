@@ -1,4 +1,4 @@
-// Fase 1.1 — cadastros da secretaria/presidência: igrejas, associados, perfis de acesso e auditoria.
+// Fase 1.1 — cadastros da secretaria/presidência: igrejas, associados e auditoria (os perfis de acesso: perfis.spec.ts).
 // Usa dados FICTÍCIOS do banco de teste. O que o teste cria, ele mesmo arquiva no fim (nada se apaga).
 import { expect, test } from '@playwright/test'
 import {
@@ -17,7 +17,6 @@ import {
 
 const IGREJA_A = 'Igreja Fictícia A (teste)'
 const IGREJA_B = 'Igreja Fictícia B (teste)'
-const PESSOA_PERFIS = 'Pessoa Fictícia para Perfis (teste)'
 
 // Sessão da presidência fictícia, guardada em autenticacao.setup.ts (sem novo login a cada teste)
 test.use({ storageState: arquivoDaSessao('presidencia') })
@@ -153,41 +152,6 @@ test('cadastra um associado atual, registra a troca de igreja e arquiva o cadast
   // Arquiva (cadastro de teste, aba Situação) — sai da lista, nada se apaga
   await arquivarCadastroAberto(page)
   await expect(page.getByRole('status').filter({ hasText: `Cadastro de ${nome} arquivado.` })).toBeVisible()
-})
-
-test('a presidência concede e retira um perfil de acesso', async ({ page }) => {
-  await page.goto('acessos')
-  await page.getByLabel('Buscar pessoa').fill(PESSOA_PERFIS)
-  const pessoa = page.getByRole('listitem', { name: PESSOA_PERFIS })
-  const perfis = pessoa.getByRole('list', { name: `Perfis de ${PESSOA_PERFIS}` })
-  const retirar = pessoa.getByRole('button', { name: `Retirar o perfil Tesouraria de ${PESSOA_PERFIS}` })
-
-  // Se uma execução anterior parou no meio, começa do zero
-  if (await retirar.isVisible()) {
-    await retirar.click()
-    await expect(perfis).not.toContainText('Tesouraria')
-  }
-
-  await pessoa.getByLabel(`Perfil para conceder a ${PESSOA_PERFIS}`).selectOption({ label: 'Tesouraria' })
-  await pessoa.getByRole('button', { name: 'Conceder' }).click()
-  await expect(page.getByRole('status').filter({ hasText: `Perfil Tesouraria concedido a ${PESSOA_PERFIS}.` })).toBeVisible()
-  await expect(perfis).toContainText('Tesouraria')
-
-  await retirar.click()
-  await expect(page.getByRole('status').filter({ hasText: `Perfil Tesouraria retirado de ${PESSOA_PERFIS}.` })).toBeVisible()
-  await expect(perfis).not.toContainText('Tesouraria')
-})
-
-test('perfil da diretoria não vai para quem não é associado (login criado pelo site)', async ({ page }) => {
-  const NAO_ASSOCIADO = 'Pessoa Sem Perfil'
-  await page.goto('acessos')
-  await page.getByLabel('Buscar pessoa').fill(NAO_ASSOCIADO)
-  const pessoa = page.getByRole('listitem', { name: NAO_ASSOCIADO })
-  await expect(pessoa).toContainText('Não é associado: login criado pelo site')
-  await pessoa.getByLabel(`Perfil para conceder a ${NAO_ASSOCIADO}`).selectOption({ label: 'Tesouraria' })
-  await pessoa.getByRole('button', { name: 'Conceder' }).click()
-  await expect(page.getByRole('alert')).toContainText('só podem ser dados a associados ativos')
-  await expect(pessoa.getByRole('list', { name: `Perfis de ${NAO_ASSOCIADO}` })).not.toContainText('Tesouraria')
 })
 
 test('nenhuma tela da diretoria fica mais larga que a tela', async ({ page }) => {
