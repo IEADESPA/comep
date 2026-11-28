@@ -91,7 +91,9 @@ test('rodada 35: o ministro pede a correção do CPF com a CNH; a secretaria con
   await expect(sistema).toContainText('Os dígitos do CPF novo conferem')
   await expect(sistema).toContainText('O documento veio anexo')
   await expect(page.getByRole('group', { name: 'Confira no documento' }).getByRole('checkbox')).toHaveCount(2)
-  const visor = page.getByRole('region', { name: `Documento anexo: ${CNH.name}` })
+  // o nome do arquivo no aparelho não fica guardado (portão, I-2: podia trazer o CPF): o visor mostra o do documento
+  const visor = page.getByRole('region', { name: 'Documento anexo: cnh.png' })
+  await expect(page.getByText(CNH.name)).toHaveCount(0)
   await expect(visor).toContainText('enviado por ele')
   await expect(visor.getByRole('img', { name: 'Página 1 de 1 do documento' })).toBeAttached()
   await expect(visor).toContainText('Abre só aqui, para conferir: não se baixa nem vai para o sino.')

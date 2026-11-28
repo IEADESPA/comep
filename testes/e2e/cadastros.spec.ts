@@ -38,6 +38,8 @@ test('cadastra, corrige e arquiva uma igreja; a auditoria registra tudo', async 
   await expect(page.getByRole('alert')).toContainText('CNPJ válido')
 
   await page.getByLabel(/^CNPJ/).fill(cnpjAleatorio())
+  // S7-02 (a): a natureza não vem marcada; a escolha é obrigatória
+  await page.getByRole('radio', { name: /^Organização religiosa/ }).check()
   const sigla = `E2E${Date.now().toString(36).slice(-6).toUpperCase()}${info.project.name.slice(0, 1).toUpperCase()}`
   await page.getByLabel(/^Sigla/).fill(sigla)
   // os passos: endereço e contato, pastor e diretoria, documentos (dá para mandar depois) e revisar
