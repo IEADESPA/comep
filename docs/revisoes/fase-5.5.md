@@ -1128,9 +1128,8 @@ igreja ativada), `20261126170000_igreja_edita_ministros.sql` (a igreja muda dire
   no celular, o ministro aberto mostra também "Mudar a função" e "Saiu da igreja"; o "Quem mexeu" é uma seção da aba
   Privacidade (o sino leva para lá), não uma página própria; no CNPJ não aparece a linha da ata ("aqui não precisa"),
   porque o banco não aceita ata no pedido do CNPJ.
-- **Sem fazer** (✘ nos pares): o painel "No sino" na Minha igreja › Dados (a resposta chega pelo sino de verdade; a
-  tela mostra a situação ao lado do campo e na lista dos pedidos) e a linha da justificativa no cartão da fila ("Só a
-  grafia..."), porque o pedido da rodada 35 não tem o campo do motivo.
+- **Sem fazer na entrega** (✘ nos pares): o painel "No sino" na Minha igreja › Dados e a linha "Só a grafia..." no
+  cartão da fila. Os dois entraram depois, com as correções do portão (abaixo).
 
 **Verificação** (27/11/2026):
 
@@ -1165,3 +1164,47 @@ igreja ativada), `20261126170000_igreja_edita_ministros.sql` (a igreja muda dire
   - o documento logo depois do pedido, no Conferir do celular.
 
   Os 2 pedidos criados para as fotos foram recusados no fim.
+
+**As correções do portão** (27/11 e 28/11/2026; migração `20261127190000_portao_da_correcao_com_prova.sql`). O
+portão aprovou com correções. Entraram:
+
+- **O título suspenso pela igreja não muda pela correção** (I-1):
+  - o ministro não pede a correção do título enquanto durar a suspensão;
+  - a secretaria não aceita o pedido antigo;
+  - "O sistema já conferiu" mostra "O título está suspenso pela igreja: recuse o pedido".
+- **As travas da rotina de apagar** (I-2):
+  - nada de ".." no caminho do anexo, nem no envio ao balde nem no registro;
+  - o nome do arquivo no aparelho não é guardado: fica o nome do documento (`cnh.pdf`, por exemplo), porque o nome
+    podia trazer o CPF;
+  - a marca de apagado vale só para o que o Storage confirmou que saiu;
+  - a falha da rotina avisa o administrador técnico e a secretaria, só com os números e uma vez por dia;
+  - a rotina inteira foi para `supabase/functions/apagar-anexos/rotina.ts`, com teste no Node (um Supabase de mentira:
+    o segredo, os lotes, a falha do Storage, a marca e o aviso).
+- **As duas telas que tinham ficado sem fazer** (I-3):
+  - o painel **"No sino"** na Minha igreja › Dados (rodada 33). Ele mostra até 2 avisos das correções desta igreja,
+    dos últimos 30 dias, com "hoje, 09:15" e a marca "não lido". No celular, vem antes dos campos e mostra 1 aviso.
+    Vem de uma função própria (`avisos_das_correcoes_da_igreja`), que só devolve os avisos de quem pede;
+  - a nota **"Só a grafia: …"** no cartão da fila, quando o nome novo da igreja muda só no acento ou nas maiúsculas.
+- **Os menores:**
+  - o pastor que preside não descobre, pela mensagem de erro, o e-mail que o ministro pediu;
+  - o PDF com mais de 20 páginas avisa que aparecem só as 20 primeiras;
+  - testes novos para regras que já existiam:
+    - o acesso do secretário acaba com a igreja irregular, o secretário desligado, o mandato que acabou e a cobrança
+      em atraso;
+    - ninguém da secretaria desfaz a mudança do próprio cadastro;
+    - o aviso da ativação vai só para a igreja que vinha de "em análise".
+
+**Verificação das correções do portão:**
+
+- **Cada teste novo foi visto falhar antes do código.** As mutações do portão foram refeitas, e todas são pegas, menos
+  uma: a M51 ("o aviso vai mesmo sem quem cadastrou") é equivalente, porque o envio do aviso já ignora a pessoa nula.
+- `npm test`: 852 de 852. `tsc -b`, oxlint e `vite build` sem erro.
+- No comep-teste (com a trava, 28/11):
+  - o `--dry-run` mostrava só a `20261127190000`; o `db push` a aplicou, e a lista seguinte mostra as duas colunas
+    iguais;
+  - `db advisors`: só o WARN que já se conhecia.
+- **O ponta a ponta achou dois testes deste ramo desatualizados**, na integração com os outros ramos do lançamento:
+  - o `cadastros.spec.ts` não marcava a natureza jurídica, que o S7-02 (a) deixou obrigatória (o `ajuda.ts` e o
+    `regularizacao.spec.ts` já marcavam);
+  - o `correcao-anexo.spec.ts` procurava o visor pelo nome do arquivo no aparelho, que agora não fica guardado: o
+    visor mostra "cnh.png". O teste passou a conferir também que o nome do aparelho não aparece.
