@@ -46,7 +46,7 @@ export function FaixaDaFundacao({ ate }: { ate: string }) {
 /** Uma nota curta, em cinza, com o ícone. */
 export function NotaComIcone({ icone, children, className }: { icone: NomeIcone; children: ReactNode; className?: string }) {
   return (
-    <p className={className ? `nota-com-icone ${className}` : 'nota-com-icone'}>
+    <p className={className ? `pedido-nota-com-icone ${className}` : 'pedido-nota-com-icone'}>
       <Icone nome={icone} tamanho={17} />
       <span>{children}</span>
     </p>

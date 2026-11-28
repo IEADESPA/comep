@@ -333,7 +333,7 @@ export function ListaInscricoes() {
                 </li>
               </ul>
             </section>
-            <p className="nota-com-icone">
+            <p className="pedido-nota-com-icone">
               <Icone nome="check" tamanho={17} />
               <span>
                 O número sai na hora da aprovação, na ordem
@@ -688,7 +688,7 @@ function Conferir({ dados, retorno, concluir, escolha, aoLigarIgreja }: PropsVis
               ))}
             </ul>
           </section>
-          <p className="nota-com-icone so-computador">
+          <p className="pedido-nota-com-icone so-computador">
             <Icone nome="olho" tamanho={17} />
             <span>
               Tudo numa tela só: os dados, a foto e o documento do título. Se um item não estiver bom, "Voltar este item" devolve só ele, com o
@@ -958,11 +958,14 @@ function CartaoAprovar({ dados, igrejaId, escolha, concluir }: { dados: DadosDoP
   const [anotacao, setAnotacao] = useState('')
   const [confirmando, setConfirmando] = useState(false)
   const [parecidos, setParecidos] = useState<Parecido[]>([])
+  // o número lido de novo ao abrir a confirmação (M-5): a secretaria e a presidência podem estar aprovando ao mesmo tempo
+  const [proximoNaHora, setProximoNaHora] = useState<number | null>(null)
   const tituloDoAviso = useRef<HTMLHeadingElement>(null)
   const [enviando, umaVez] = useUmaVez()
   const nome = pedido.pessoa?.nome ?? 'O candidato'
   const comIgrejaEscrita = !igrejaId && escolha?.tipo !== 'sistema'
-  const numero = proximo !== null ? `nº ${numeroDoRegistro(proximo)}` : 'o próximo número'
+  const proximoAgora = (confirmando ? proximoNaHora : null) ?? proximo
+  const numero = proximoAgora !== null ? `nº ${numeroDoRegistro(proximoAgora)}` : 'o próximo número'
   const impedimento = !pedido.comprovante_caminho
     ? 'Falta o documento do título: a aprovação espera ele mandar (pelo Meu pedido).'
     : itensRecusados(pedido).length > 0
@@ -971,12 +974,14 @@ function CartaoAprovar({ dados, igrejaId, escolha, concluir }: { dados: DadosDoP
 
   const abrirConfirmacao = () =>
     umaVez(async () => {
-      const achados = await procurarParecidosDoPedido(pedido.id)
+      const [achados, proximoDeAgora] = await Promise.all([procurarParecidosDoPedido(pedido.id), proximoNumeroRegistro()])
       if (achados.erro !== null) {
         concluir(achados, '')
         return
       }
       setParecidos(achados.dados)
+      // sem a leitura nova, fica o número de quando a tela abriu (o banco dá o certo na aprovação, e o aviso diz qual)
+      setProximoNaHora(proximoDeAgora.erro === null ? proximoDeAgora.dados : null)
       setConfirmando(true)
       if (achados.dados.length > 0) setTimeout(() => tituloDoAviso.current?.focus(), 0)
     })
@@ -1022,7 +1027,7 @@ function CartaoAprovar({ dados, igrejaId, escolha, concluir }: { dados: DadosDoP
         <>
           <button
             type="button"
-            className="botao botao-cheio botao-largo"
+            className="botao botao-cheio inscricoes-botao-largo"
             disabled={enviando || impedimento !== null}
             onClick={() => void abrirConfirmacao()}
           >
@@ -1099,7 +1104,7 @@ function CartaoMandarParaAgo({ dados, igrejaId, concluir }: { dados: DadosDoPedi
         O pedido segue o estatuto (Art. 7º): aprova os itens e você assina eletronicamente a ficha como diretor. Depois da assembleia, registre a aprovação
         aqui.
       </p>
-      <button type="button" className="botao botao-cheio botao-largo" disabled={enviando || impedimento !== null} onClick={() => void mandar()}>
+      <button type="button" className="botao botao-cheio inscricoes-botao-largo" disabled={enviando || impedimento !== null} onClick={() => void mandar()}>
         Mandar para a assembleia
       </button>
       {impedimento && <p className="aviso-campo">{impedimento}</p>}
@@ -1292,7 +1297,7 @@ function Pronto({ dados, retorno }: PropsVista) {
     return p.situacao === 'enviado' && (!dono || dono === eu)
   }).length
   const botaoProximo = (
-    <button type="button" className="botao botao-cheio botao-largo" disabled={enviando} onClick={() => void pegarOProximo()}>
+    <button type="button" className="botao botao-cheio inscricoes-botao-largo" disabled={enviando} onClick={() => void pegarOProximo()}>
       <Icone nome="inscricoes" tamanho={18} />
       Pegar o próximo ({esperando} esperando)
     </button>

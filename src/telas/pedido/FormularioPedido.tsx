@@ -449,11 +449,11 @@ export function FormularioPedido({ pessoaId, titulos, igrejas, dadosPessoa, carg
           else irPara(3)
         }}
       >
-        <div className="pedido-coluna">
+        <div className="pedido-passo-coluna">
           <EtapaDoPedido numero={2} titulo="Você e a sua igreja" />
           <CamposVoce voce={voce} aoMudar={setVoce} titulos={titulos} cpfTravado={cpfTravado} comNome={false} />
         </div>
-        <div className="pedido-coluna pedido-coluna-lado">
+        <div className="pedido-passo-coluna pedido-passo-lado">
           <CartaoDaIgreja igreja={igreja} aoMudar={setIgreja} igrejas={igrejas} cargaAberta={cargaAberta} />
           <Mensagem erro={erro} />
           <div className="acoes acoes-direita">
@@ -480,8 +480,8 @@ export function FormularioPedido({ pessoaId, titulos, igrejas, dadosPessoa, carg
       }}
     >
       <EtapaDoPedido numero={3} titulo="A foto e o seu título" />
-      <div className="pedido-colunas">
-        <div className="pedido-coluna">
+      <div className="pedido-passo-colunas">
+        <div className="pedido-passo-coluna">
           <CartaoDoArquivo tipo="foto" arquivo={foto} jaEnviado={false} aoEscolher={(a) => void escolherFoto(a)} />
           <CartaoDoArquivo tipo="comprovante" arquivo={comprovante} jaEnviado={false} aoEscolher={(a) => void escolherComprovante(a)} />
           {semDocumento && (
@@ -494,7 +494,7 @@ export function FormularioPedido({ pessoaId, titulos, igrejas, dadosPessoa, carg
             conferir o título.
           </NotaComIcone>
         </div>
-        <div className="pedido-coluna">
+        <div className="pedido-passo-coluna">
           <section className="bloco para-enviar" aria-labelledby="titulo-para-enviar">
             <span className="rotulo-area" id="titulo-para-enviar">
               Para enviar

@@ -5756,7 +5756,7 @@ a.cabecalho-funcao-modulo:hover {
   cursor: pointer;
 }
 
-.botao-largo {
+.inscricoes-botao-largo {
   width: 100%;
   min-height: 46px;
   display: inline-flex;
@@ -5790,7 +5790,7 @@ a.cabecalho-funcao-modulo:hover {
 }
 
 /* Uma nota pequena, com ícone, embaixo de um bloco */
-.nota-com-icone {
+.pedido-nota-com-icone {
   margin: 0;
   display: flex;
   align-items: flex-start;
@@ -5800,7 +5800,7 @@ a.cabecalho-funcao-modulo:hover {
   color: var(--cor-texto-suave);
 }
 
-.nota-com-icone > svg {
+.pedido-nota-com-icone > svg {
   flex: none;
 }
 
@@ -6435,7 +6435,7 @@ a.cabecalho-funcao-modulo:hover {
     background: none;
   }
 
-  .cartao-decidir .botao-largo {
+  .cartao-decidir .inscricoes-botao-largo {
     min-height: 50px;
     border-radius: 12px;
     font-size: 16px;
@@ -6733,14 +6733,14 @@ a.cabecalho-funcao-modulo:hover {
 
 /* No computador, "Pegar o próximo (N esperando)" numa linha só, na coluna de "Na ficha dele", como o desenho */
 @media (min-width: 900px) {
-  .pronto-lado .botao-largo {
+  .pronto-lado .inscricoes-botao-largo {
     min-height: 42px;
     border-radius: var(--raio);
     font-size: 14.5px;
     white-space: nowrap;
   }
 
-  .pronto-lado .botao-largo > svg {
+  .pronto-lado .inscricoes-botao-largo > svg {
     display: none;
   }
 }
@@ -12081,14 +12081,14 @@ label.botao:has(+ input:focus-visible) {
 
 /* Os passos 2 e 3: uma coluna no celular, duas no computador */
 .pedido-passo,
-.pedido-coluna,
+.pedido-passo-coluna,
 .corrigir-pedido,
 .corrigir-pedido-campos {
   display: flex;
   flex-direction: column;
   gap: 14px;
 }
-.pedido-colunas {
+.pedido-passo-colunas {
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -12354,7 +12354,7 @@ label.botao:has(+ input:focus-visible) {
     gap: 22px;
     align-items: start;
   }
-  .pedido-passo-2 .pedido-coluna-lado {
+  .pedido-passo-2 .pedido-passo-lado {
     padding-top: 62px;
   }
   .igreja-pedido-campos {
@@ -12367,13 +12367,13 @@ label.botao:has(+ input:focus-visible) {
   .cartao-arquivo {
     padding: 12px 14px;
   }
-  .pedido-colunas {
+  .pedido-passo-colunas {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 22px;
     align-items: start;
   }
-  .pedido-colunas > .pedido-coluna:first-child {
+  .pedido-passo-colunas > .pedido-passo-coluna:first-child {
     gap: 12px;
   }
   .pedido-acesso {

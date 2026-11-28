@@ -287,12 +287,6 @@ export async function pegarPedido(id: string): Promise<Resultado<null>> {
   return error ? falha(error) : ok(null)
 }
 
-/** Solta o pedido sem decidir: ele volta para a fila na hora. */
-export async function largarPedido(id: string): Promise<Resultado<null>> {
-  const { error } = await cliente().rpc('largar_pedido', { p_pedido_id: id })
-  return error ? falha(error) : ok(null)
-}
-
 /** O número que o próximo aprovado recebe (mostrado antes de aprovar; a aprovação confirma). */
 export async function proximoNumeroRegistro(): Promise<Resultado<number>> {
   const { data, error } = await cliente().rpc('proximo_numero_registro')
