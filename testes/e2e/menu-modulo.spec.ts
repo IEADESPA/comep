@@ -33,7 +33,8 @@ test.describe('presidência', () => {
 
     await funcoes.getByRole('link', { name: nomeDaFuncao('Pedidos de associação') }).click()
     await expect(page).toHaveURL(/\/inscricoes$/)
-    await expect(page.getByRole('heading', { name: 'Pedidos de associação', level: 1 })).toBeVisible()
+    // a fila ao vivo (rodada 38, 13.11): "Os pedidos de hoje" no computador, "Pedidos de hoje" no celular
+    await expect(page.getByRole('heading', { name: 'Pedidos de hoje', level: 1 })).toBeVisible()
     // os submódulos não são mais abas no alto
     await expect(page.getByRole('tablist')).toHaveCount(0)
 

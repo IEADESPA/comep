@@ -108,8 +108,9 @@ test.describe('pessoa sem perfil', () => {
 
   test('entra, é avisada e vê o caminho para o pedido de associação', async ({ page }) => {
     await page.goto('painel')
-    await expect(page.getByRole('heading', { name: 'Seu pedido de associação' })).toBeVisible()
-    await expect(page.getByText('Este login ainda não tem nenhum perfil no sistema.')).toBeVisible()
+    // o Início de quem pediu (rodada 38, 13.10): o cartão do pedido e, do lado, "Enquanto isso"
+    await expect(page.getByRole('heading', { name: 'O seu pedido de associação' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Enquanto isso' })).toBeVisible()
     await expect(page.getByRole('link', { name: /^(Fazer|Ver) o meu pedido/ })).toBeVisible()
     const menu = await abrirMenu(page)
     await expect(menu.getByRole('link', { name: 'Financeiro', exact: true })).toHaveCount(0)
