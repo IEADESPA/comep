@@ -26,6 +26,7 @@ import { DetalheEvento, EditarEvento, ListaEventos, NovoEvento } from './telas/e
 import { MuralDeAvisos, PainelDaPresidencia } from './telas/avisos/Avisos'
 import { SituacaoDosAvisosPagina } from './telas/avisos/SituacaoDosAvisos'
 import { ComoFuncionaADigital } from './telas/privacidade/Privacidade'
+import { RetirarConsentimento } from './telas/privacidade/RetirarConsentimento'
 import { PortaoDoTermoRota, TermoCompleto } from './telas/privacidade/Termo'
 import { TermoSecretaria } from './telas/privacidade/TermoSecretaria'
 import { DetalheEmprestimo, Patrimonio } from './telas/patrimonio/Patrimonio'
@@ -131,6 +132,7 @@ export default function App() {
               <Route path="meu-perfil" element={<MeuPerfil />} />
               <Route path="meu-perfil/:aba" element={<MeuPerfil />} />
               <Route path="meu-perfil/seguranca/como-funciona" element={<ComoFuncionaADigital />} />
+              <Route path="meu-perfil/privacidade/retirar" element={<RetirarConsentimento />} />
 
               <Route path="minhas-mensalidades" element={<Area caminho="/minhas-mensalidades" />}>
                 <Route index element={<MinhasMensalidades />} />

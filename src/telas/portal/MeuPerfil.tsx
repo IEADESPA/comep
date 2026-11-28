@@ -4,7 +4,7 @@ import { Aviso, BotaoConfirmar, Carregando, Mensagem, MostrarCarga } from '../..
 import { CamposIdentidade } from '../../componentes/CamposIdentidade'
 import { Icone, Ladrilho } from '../../componentes/Icone'
 import { PendenciasCredencial } from '../../componentes/PendenciasCredencial'
-import { AbasDaTela, CabecalhoTela, Chip, FotoOuIniciais, type Aba } from '../../componentes/Telas'
+import { AbasDaTela, CabecalhoTela, Chip, FotoOuIniciais } from '../../componentes/Telas'
 import {
   buscarFicha,
   NOME_DA_FORMA_ADMISSAO,
@@ -24,6 +24,7 @@ import { MinhaPrivacidadeAba, MinhaSeguranca } from '../privacidade/Privacidade'
 import { FormCorrecao, ResumoDaCorrecao, SeloDaCorrecao, type DadoCorrigivel } from './PedidosCorrecao'
 import { atualizarMeusDados, linkDoArquivo } from '../../dados/pedidos'
 import { NOME_DO_PERFIL, type Perfil } from '../../dados/perfis'
+import { ABAS_ASSOCIADO, ABAS_SEM_CADASTRO } from './abasDoPerfil'
 import {
   buscarMeusDados,
   cancelarTroca,
@@ -48,22 +49,6 @@ import { TAMANHO_DO_NOME, TAMANHO_DO_TELEFONE } from '../../utilitarios/textoLim
 
 type Retorno = { sucesso?: string; erro?: string }
 type Concluir = (r: { erro: string | null }, sucesso: string) => boolean
-
-const ABAS_ASSOCIADO: readonly Aba[] = [
-  { para: '/meu-perfil', nome: 'Meus dados', curto: 'Dados' },
-  { para: '/meu-perfil/comep', nome: 'No COMEP' },
-  { para: '/meu-perfil/igreja', nome: 'Minha igreja', curto: 'Igreja' },
-  { para: '/meu-perfil/seguranca', nome: 'Segurança' },
-  { para: '/meu-perfil/privacidade', nome: 'Privacidade' },
-  { para: '/meu-perfil/avisos', nome: 'Avisos' },
-  { para: '/meu-perfil/correcoes', nome: 'Correções' },
-]
-
-const ABAS_SEM_CADASTRO: readonly Aba[] = [
-  { para: '/meu-perfil', nome: 'Meus dados', curto: 'Dados' },
-  { para: '/meu-perfil/seguranca', nome: 'Segurança' },
-  { para: '/meu-perfil/avisos', nome: 'Avisos' },
-]
 
 export function MeuPerfil() {
   const { estado } = useSessao()

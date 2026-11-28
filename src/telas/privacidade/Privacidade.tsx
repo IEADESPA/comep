@@ -4,9 +4,9 @@ import { Mensagem, MostrarCarga } from '../../componentes/Basicos'
 import { Icone, Ladrilho } from '../../componentes/Icone'
 import { MioloEmBreve } from '../Simples'
 import { DIAS_CONECTADO, entrouEm, sairDosOutrosAparelhos } from '../../dados/autenticacao'
-import { meusDados, minhaPrivacidade, pedirExclusao, salvarPrivacidade, type MinhaPrivacidade } from '../../dados/privacidade'
+import { meusDados, minhaPrivacidade, salvarPrivacidade, type MinhaPrivacidade } from '../../dados/privacidade'
 import { useCarregar } from '../../estado/useCarregar'
-import { formatarDataDeInstante, horaCurta } from '../../utilitarios/formatos'
+import { formatarData, formatarDataDeInstante, horaCurta } from '../../utilitarios/formatos'
 import { agruparQuemMexeu } from '../../utilitarios/quemMexeu'
 
 // Meu perfil › Privacidade e Meu perfil › Segurança (rodadas 19, 20 e 22; parte 13).
@@ -23,22 +23,20 @@ function Interruptor({ rotulo, ligado, aoMudar }: { rotulo: string; ligado: bool
 }
 
 const NOME_DA_SITUACAO_PEDIDO = { pendente: 'Esperando a secretaria', atendido: 'Atendido', recusado: 'Não atendido' } as const
+const NOME_DO_PEDIDO = { exclusao: 'Pedido de exclusão', retirada: 'Retirar o consentimento: o desligamento e a exclusão' } as const
 
 /** Meu perfil › Privacidade: o termo aceito, os meus dados, quem mexeu nos dados e as escolhas (rodada 19, "meus-dados"). */
 export function MinhaPrivacidadeAba() {
   const [carga, recarregar] = useCarregar(minhaPrivacidade)
-  return <MostrarCarga carga={carga} recarregar={recarregar}>{(p) => <ConteudoPrivacidade p={p} recarregar={recarregar} />}</MostrarCarga>
+  return <MostrarCarga carga={carga} recarregar={recarregar}>{(p) => <ConteudoPrivacidade p={p} />}</MostrarCarga>
 }
 
-function ConteudoPrivacidade({ p, recarregar }: { p: MinhaPrivacidade; recarregar: () => void }) {
+function ConteudoPrivacidade({ p }: { p: MinhaPrivacidade }) {
   const [retorno, setRetorno] = useState<{ sucesso?: string; erro?: string | null }>({})
   const [whatsapp, setWhatsapp] = useState(p.receber_whatsapp)
   const [aniversario, setAniversario] = useState(p.aparecer_aniversariantes)
-  const [exclusao, setExclusao] = useState('')
-  const [pedindo, setPedindo] = useState(false)
   const [enviando, setEnviando] = useState(false)
   const [atual, ...antes] = p.aceites
-  const pendente = p.pedidos.some((x) => x.situacao === 'pendente')
 
   async function mudar(m: { receber_whatsapp?: boolean; aparecer_aniversariantes?: boolean }) {
     const r = await salvarPrivacidade(m)
@@ -60,18 +58,6 @@ function ConteudoPrivacidade({ p, recarregar }: { p: MinhaPrivacidade; recarrega
     link.click()
     URL.revokeObjectURL(link.href)
     setRetorno({ sucesso: 'Os seus dados foram baixados num arquivo (formato JSON, que abre em qualquer editor de texto).' })
-  }
-
-  async function pedir() {
-    setEnviando(true)
-    const r = await pedirExclusao(exclusao)
-    setEnviando(false)
-    setRetorno(r.erro !== null ? { erro: r.erro } : { sucesso: 'Pedido mandado: a secretaria responde aqui mesmo.' })
-    if (r.erro === null) {
-      setExclusao('')
-      setPedindo(false)
-      recarregar()
-    }
   }
 
   return (
@@ -112,48 +98,34 @@ function ConteudoPrivacidade({ p, recarregar }: { p: MinhaPrivacidade; recarrega
               <Link to="/meu-perfil/correcoes" className="botao botao-secundario">
                 Pedir correção
               </Link>
-              {!pendente && (
-                <button type="button" className="botao botao-secundario" aria-expanded={pedindo} onClick={() => setPedindo((x) => !x)}>
-                  Pedir a exclusão
-                </button>
-              )}
+              {/* rodada 38 (termo-lgpd-3): o "Pedir a exclusão" virou "Retirar o consentimento", com a página do pedido */}
+              <Link to="/meu-perfil/privacidade/retirar" className="botao botao-secundario">
+                Retirar o consentimento
+              </Link>
             </div>
-            {pedindo && (
-              <form
-                className="form-linha"
-                aria-label="Pedir a exclusão"
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  void pedir()
-                }}
-              >
-                <label className="largura-total">
-                  O que você quer que seja excluído *
-                  <textarea required value={exclusao} onChange={(e) => setExclusao(e.target.value)} maxLength={2000} />
-                </label>
-                <button type="submit" className="botao" disabled={enviando}>
-                  Mandar o pedido
-                </button>
-              </form>
-            )}
+            <p className="privacidade-retirar-nota">
+              <strong>Retirar o consentimento</strong> é pedir para sair do COMEP e apagar os seus dados. A secretaria responde em até 15
+              dias.
+            </p>
             {p.pedidos.length > 0 && (
-              <ul className="lista-linhas" aria-label="Os seus pedidos de exclusão">
+              <ul className="lista-linhas" aria-label="Os seus pedidos">
                 {p.pedidos.map((x) => (
                   <li key={x.id} className="linha-aparelho">
                     <span className="linha-corpo">
                       <strong>
                         {NOME_DA_SITUACAO_PEDIDO[x.situacao]} · {formatarDataDeInstante(x.criado_em)}
                       </strong>
-                      <span>{x.texto}</span>
+                      <span>
+                        {x.tipo === 'retirada' ? NOME_DO_PEDIDO.retirada : NOME_DO_PEDIDO.exclusao}
+                        {x.texto && `: ${x.texto}`}
+                      </span>
+                      {x.situacao === 'pendente' && <span>A secretaria responde até {formatarData(x.responder_ate)}.</span>}
                       {x.resposta && <span>Resposta: {x.resposta}</span>}
                     </span>
                   </li>
                 ))}
               </ul>
             )}
-            <span className="detalhe">
-              Alguns registros precisam ficar guardados pelo prazo que a lei manda, mesmo depois que você sai (por exemplo, os pagamentos).
-            </span>
           </section>
         </div>
 

@@ -1,5 +1,5 @@
 // A privacidade (telas novas, Fase 5.5, parte 13): o termo de uso de dados (LGPD), com versão e aceite;
-// Meu perfil › Privacidade (o termo aceito, os meus dados, o pedido de exclusão e quem mexeu nos dados);
+// Meu perfil › Privacidade (o termo aceito, os meus dados, retirar o consentimento e quem mexeu nos dados);
 // a secretaria (as versões, o rascunho, publicar, o lembrete e os pedidos).
 import { cliente, falha, ok, type Resultado } from './cliente'
 
@@ -28,11 +28,21 @@ export type MeuTermo = {
   proxima: Termo | null
   /** a versão a aceitar agora (null: nada a aceitar) */
   pedir: Termo | null
+  /** o último dia em que o "Agora não" ainda vale: 7 dias do primeiro adiamento (termo-lgpd-3; null: nada a adiar) */
+  adiar_ate?: string | null
+  /** ainda dá para adiar (false: passou dos 7 dias, só aceitando) */
+  pode_adiar?: boolean | null
 }
 
 export async function meuTermo(): Promise<Resultado<MeuTermo>> {
   const { data, error } = await cliente().rpc('meu_termo')
   return error ? falha(error) : ok(data as MeuTermo)
+}
+
+/** "Agora não": guarda o primeiro adiamento da versão e devolve o último dia do prazo (7 dias). */
+export async function adiarTermo(termoId: string): Promise<Resultado<string>> {
+  const { data, error } = await cliente().rpc('adiar_termo', { p_termo_id: termoId })
+  return error ? falha(error) : ok(data as string)
 }
 
 export async function aceitarTermo(dados: {
@@ -52,11 +62,24 @@ export async function aceitarTermo(dados: {
   return error ? falha(error) : ok(null)
 }
 
+export type TipoDoPedido = 'exclusao' | 'retirada'
+
 export type MinhaPrivacidade = {
   receber_whatsapp: boolean
   aparecer_aniversariantes: boolean
   aceites: { termo_id: string; versao: number; aceito_em: string; aparelho: string | null }[]
-  pedidos: { id: string; tipo: 'exclusao'; texto: string; situacao: 'pendente' | 'atendido' | 'recusado'; resposta: string | null; criado_em: string; respondido_em: string | null }[]
+  pedidos: {
+    id: string
+    /** exclusao: o que excluir; retirada: retirar o consentimento (o desligamento e a exclusão) */
+    tipo: TipoDoPedido
+    texto: string | null
+    situacao: 'pendente' | 'atendido' | 'recusado'
+    resposta: string | null
+    criado_em: string
+    respondido_em: string | null
+    /** a secretaria responde até este dia (15 dias do pedido) */
+    responder_ate: string
+  }[]
   quem_mexeu: { em: string; quem: string; perfil: string | null; o_que: string; operacao: 'INSERT' | 'UPDATE' | 'DELETE' }[]
 }
 
@@ -81,6 +104,29 @@ export async function pedirExclusao(texto: string): Promise<Resultado<string>> {
   return error ? falha(error) : ok(data as string)
 }
 
+/** Retirar o consentimento (termo-lgpd-3): o nome, o número, o que está em aberto e o pedido que espera a resposta. */
+export type MinhaRetirada = {
+  nome: string
+  /** o número de associado (null: não é associado) */
+  numero: number | null
+  /** o que venceu e não foi pago (0: em dia) */
+  em_aberto: number
+  pedido: { id: string; criado_em: string; responder_ate: string } | null
+}
+
+export async function minhaRetirada(): Promise<Resultado<MinhaRetirada>> {
+  const { data, error } = await cliente().rpc('minha_retirada')
+  if (error) return falha(error)
+  const r = data as MinhaRetirada
+  return ok({ ...r, em_aberto: Number(r.em_aberto) })
+}
+
+/** Pede o desligamento e a exclusão. A dívida não barra o pedido (LGPD, art. 8º, § 5º). */
+export async function pedirRetirada(motivo: string, entendi: boolean): Promise<Resultado<string>> {
+  const { data, error } = await cliente().rpc('pedir_retirada', { p_motivo: motivo, p_entendi: entendi })
+  return error ? falha(error) : ok(data as string)
+}
+
 // ---------- A secretaria ----------
 
 export type VersaoDoTermo = Termo & { aceites: number; faltam: number }
@@ -88,11 +134,15 @@ export type PedidoDoTitular = {
   id: string
   nome: string
   pessoa_id: string
-  tipo: 'exclusao'
-  texto: string
+  tipo: TipoDoPedido
+  texto: string | null
   situacao: 'pendente' | 'atendido' | 'recusado'
   resposta: string | null
   criado_em: string
+  /** a secretaria responde até este dia (15 dias do pedido) */
+  responder_ate: string
+  /** o que venceu e não foi pago (só para a secretaria e a presidência; null para o administrador técnico) */
+  em_aberto: number | null
 }
 export type VersoesDoTermo = { pessoas: number; versoes: VersaoDoTermo[]; pedidos: PedidoDoTitular[] }
 
