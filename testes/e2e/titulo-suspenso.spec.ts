@@ -19,8 +19,12 @@ import {
 const IGREJA = 'Igreja Fictícia do Presidente (teste)'
 const QUEM_PRESIDE = 'Presidente de Igreja de Teste'
 
+// Um passo que não acha o que procura falha logo, sem esgotar o tempo do teste: a limpeza do fim precisa da página
+// aberta para arquivar o ministro de teste.
+test.use({ actionTimeout: 20_000, navigationTimeout: 30_000 })
+
 test('a igreja suspende o título; a ficha do ministro recusa o título novo, recarrega e mostra a suspensão', async ({ page, browser }, info) => {
-  test.setTimeout(150_000)
+  test.setTimeout(180_000)
   const ministro = `Suspenso E2E ${sufixoUnico(info.project.name)}`
   const motivo = 'Motivo fictício do teste automático.'
   const igreja = await browser.newContext({ storageState: arquivoDaSessao('presidenteIgreja') })
@@ -48,7 +52,7 @@ test('a igreja suspende o título; a ficha do ministro recusa o título novo, re
     await expect(mensagemNaTela(p, `${ministro}: título suspenso. Ele recebe no sino, sem o motivo.`)).toBeVisible()
 
     // a ficha aberta de antes: o banco recusa o título novo, e a ficha recarrega com a suspensão
-    await novo.getByLabel('Título', { exact: true }).selectOption({ label: 'Pastor(a)' })
+    await novo.getByLabel(/^Título/).selectOption({ label: 'Pastor(a)' })
     await novo.getByRole('button', { name: 'Registrar o título' }).click()
     await expect(page.getByRole('alert').filter({ hasText: 'O título dele está suspenso pela igreja' })).toBeVisible()
     const suspensao = page.getByRole('note', { name: 'Título suspenso pela igreja' })
