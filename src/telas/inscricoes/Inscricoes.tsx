@@ -857,6 +857,7 @@ function DetalheDoItem({ dados, item, escolha }: { dados: DadosDoPedido; item: I
     <span>
       {pedido.igreja_informada}
       {pedido.denominacao_informada && ` (${pedido.denominacao_informada})`}
+      {pedido.igreja_bairro && ` · bairro ${pedido.igreja_bairro}`}
       {presidente} ·{' '}
       <span className="texto-atencao">
         {escolha?.tipo === 'escrita'
@@ -1188,7 +1189,11 @@ function VistaIgreja({
               <Ladrilho area="pessoas" icone="igreja" tamanho={46} />
               <span>
                 <strong>{escrita}</strong>
-                <span>{[pedido.denominacao_informada, `escrita por ${nomeCurto}`].filter(Boolean).join(' · ')}</span>
+                <span>
+                  {[pedido.igreja_bairro && `bairro ${pedido.igreja_bairro}`, pedido.denominacao_informada, `escrita por ${nomeCurto}`]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </span>
               </span>
             </div>
             <p className="faixa-aviso area-eventos">

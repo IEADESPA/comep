@@ -116,6 +116,12 @@ export function cpfValido(valor: string): boolean {
   return digito(9) === Number(cpf[9]) && digito(10) === Number(cpf[10])
 }
 
+/** "•••.•••.•••-07": só os 2 últimos números (o Meu pedido mostra o CPF assim; vazio se não há CPF inteiro). */
+export function cpfMascarado(valor: string | null | undefined): string {
+  const numeros = limparCpf(valor)
+  return numeros.length === 11 ? `•••.•••.•••-${numeros.slice(9)}` : ''
+}
+
 /** 52998224725 → 529.982.247-25 */
 export function formatarCpf(valor: string | null | undefined): string {
   const cpf = limparCpf(valor)

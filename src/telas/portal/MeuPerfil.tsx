@@ -41,6 +41,7 @@ import { useCarregar } from '../../estado/useCarregar'
 import { formatarData, formatarDataDeInstante, hojeIso } from '../../utilitarios/formatos'
 import { erroDaIdentidade, identidadeInicial, identidadeParaGravar } from '../../utilitarios/identidade'
 import { prepararFoto } from '../../utilitarios/imagens'
+import { formatarDesde } from '../../utilitarios/desdeDoTitulo'
 import { TAMANHO_DO_NOME, TAMANHO_DO_TELEFONE } from '../../utilitarios/textoLimpo'
 
 // /meu-perfil — telas novas (Fase 5.5): a ficha com abas (aprovada: "a ficha com todas as abas").
@@ -423,7 +424,7 @@ function NoComep({
               {ficha.titulos.map((t) => (
                 <li key={t.id}>
                   {t.titulo?.nome}
-                  {t.desde && ` — desde ${formatarData(t.desde)}`}
+                  {t.desde && ` — desde ${formatarDesde(t.desde)}`}
                 </li>
               ))}
             </ol>

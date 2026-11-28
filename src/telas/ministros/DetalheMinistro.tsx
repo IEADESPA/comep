@@ -31,6 +31,7 @@ import { formatarData, hojeIso, numeroDoRegistro } from '../../utilitarios/forma
 import { erroDaIdentidade, identidadeInicial, identidadeParaGravar } from '../../utilitarios/identidade'
 import { TAMANHO_DO_NOME, TAMANHO_DO_TELEFONE } from '../../utilitarios/textoLimpo'
 import { CredencialNaTela, SituacaoAgora } from '../credencial/Credenciais'
+import { formatarDesde } from '../../utilitarios/desdeDoTitulo'
 import { FalarPeloWhatsApp } from './FalarPeloWhatsApp'
 
 // Ministros e inscrições › a ficha do ministro (aprovada em 18/11/2026: a ficha em abas, no mesmo formato do Meu perfil).
@@ -421,7 +422,7 @@ function Titulos({ ficha, titulos, concluir }: Pick<PropsConteudo, 'ficha' | 'ti
           <dt>Atual</dt>
           <dd>
             {ficha.associado.titulo ?? 'Não informado'}
-            {atual?.desde && ` · desde ${formatarData(atual.desde)}`}
+            {atual?.desde && ` · desde ${formatarDesde(atual.desde)}`}
           </dd>
         </dl>
         {anteriores.length > 0 && (
@@ -431,7 +432,7 @@ function Titulos({ ficha, titulos, concluir }: Pick<PropsConteudo, 'ficha' | 'ti
               {anteriores.map((t) => (
                 <li key={t.id}>
                   {t.titulo?.nome}
-                  {t.desde && ` — desde ${formatarData(t.desde)}`}
+                  {t.desde && ` — desde ${formatarDesde(t.desde)}`}
                 </li>
               ))}
             </ol>

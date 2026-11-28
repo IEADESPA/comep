@@ -22,3 +22,11 @@ export function mesmaIgreja(a: string, b: string): boolean {
   const chave = chaveDaIgreja(a)
   return chave !== '' && chave === chaveDaIgreja(b)
 }
+
+/**
+ * O pedido em 3 passos (rodada 38, 13.9): o candidato procura ou escreve o nome da igreja. Se o nome bate com uma igreja
+ * do sistema, ela é a escolhida; senão (null), a igreja vai como ele escreveu.
+ */
+export function igrejaPeloNome<T extends { nome: string }>(escrito: string, igrejas: readonly T[]): T | null {
+  return igrejas.find((i) => mesmaIgreja(escrito, i.nome)) ?? null
+}

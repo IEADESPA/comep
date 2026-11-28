@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { Aviso, Carregando } from '../../componentes/Basicos'
 import { Icone, Ladrilho } from '../../componentes/Icone'
@@ -8,14 +8,19 @@ import { buscarConfigCredencial } from '../../dados/credencial'
 import { situacaoDe } from '../../dados/financeiro'
 import { minhaIgreja } from '../../dados/igrejas'
 import { meuPedido } from '../../dados/pedidos'
+import { notaQueVale, notasDaPessoa } from '../../dados/notasDaSecretaria'
 import { NOME_DO_PERFIL, type MinhaConta } from '../../dados/perfis'
 import { useSessao } from '../../estado/contexto'
 import { useCargaInicial } from '../../estado/useCargaInicial'
 import { useCarregar } from '../../estado/useCarregar'
 import { agendaProxima, paraVoce, type ItemParaVoce } from '../../estado/resumos'
-import { dataPorExtenso, diaEMes, formatarData, saudacaoDaHora } from '../../utilitarios/formatos'
+import { dataPorExtenso, diaEMes, formatarData, hojeIso, saudacaoDaHora } from '../../utilitarios/formatos'
+import { aprovadoHaPouco } from '../../utilitarios/passosDoPedido'
 import { AtivarAvisos } from '../avisos/AvisosNoCelular'
+import { BoasVindas } from '../pedido/MeuPedido'
 import { PassosDoPedido } from '../pedido/PassosDoPedido'
+import { FaixaDaFundacao } from '../pedido/PecasDoPedido'
+import { Selo } from '../../componentes/Telas'
 import { SecaoModulos } from './Modulos'
 
 // Início do sistema (aprovado: Opção 2, "Menu vermelho e blocos por assunto", com o menu curto).
@@ -70,7 +75,7 @@ function InicioDaConta({ conta }: { conta: MinhaConta }) {
     <div className="inicio">
       <div className="inicio-cabecalho">
         <h1>
-          {saudacaoDaHora()}, {primeiroNome}
+          {conta.perfis.length === 0 ? 'Olá' : saudacaoDaHora()}, {primeiroNome}
         </h1>
         <p className="inicio-data">{dataPorExtenso()}</p>
         {conta.perfis.length > 0 && (
@@ -89,6 +94,7 @@ function InicioDaConta({ conta }: { conta: MinhaConta }) {
         <InicioSemPerfil pessoaId={conta.pessoaId} />
       ) : (
         <>
+          {ministro && <BoasVindasRecentes pessoaId={conta.pessoaId} />}
           {ministro && !conta.perfis.includes('presidente_igreja') && <ConviteIgreja pessoaId={conta.pessoaId} />}
           <div className="inicio-blocos">
             <ParaVoce conta={conta} titulo={diretoria ? 'Precisa de você' : 'Para você'} />
@@ -262,57 +268,59 @@ function CredencialNoInicio({ conta }: { conta: MinhaConta }) {
 // ---------------------------------------------------------------------
 
 function InicioSemPerfil({ pessoaId }: { pessoaId: string }) {
+  const { recarregarConta } = useSessao()
   const [carga] = useCarregar(() => meuPedido(pessoaId))
-  const { aberta: cargaAberta } = useCargaInicial()
+  const { aberta: cargaAberta, ate: fimDaCarga, carregando } = useCargaInicial()
   const pedido = carga.situacao === 'ok' ? carga.dados : null
+  // aprovado: a conta ganha o perfil de ministro, e o Início vira o do ministro (com as boas-vindas, nos 7 dias)
+  const aprovado = pedido?.situacao === 'aprovado'
+  useEffect(() => {
+    if (aprovado) recarregarConta()
+  }, [aprovado, recarregarConta])
+
+  if (carga.situacao === 'carregando' || carregando) return <Carregando />
   const semPedido = !pedido || pedido.situacao === 'recusado' || pedido.situacao === 'desistiu'
-  const explica =
-    pedido?.situacao === 'pendencia'
-      ? 'A secretaria pediu uma correção. Abra o pedido para ver o que falta.'
-      : pedido?.situacao === 'recusado'
-        ? 'O último pedido foi recusado. Você pode fazer um novo.'
-        : semPedido
-          ? cargaAberta
-            ? 'Preencha os seus dados e envie os documentos. A secretaria confere e aprova: você entra como associado anterior ao sistema.'
-            : 'Preencha os seus dados e envie os documentos. A secretaria confere e o pedido vai para a assembleia.'
-          : 'A secretaria confere os seus dados e documentos. Se faltar alguma coisa, o aviso aparece aqui e no sino.'
+  const selo = !pedido || semPedido ? null : pedido.situacao === 'pendencia' ? (
+    <Selo tipo="recusado">Um item voltou</Selo>
+  ) : pedido.situacao === 'aguardando_assembleia' && !cargaAberta ? (
+    <Selo tipo="analise">Esperando a assembleia</Selo>
+  ) : (
+    <Selo tipo="analise">Em análise</Selo>
+  )
 
   return (
-    <>
-      <section className="bloco" aria-labelledby="titulo-pedido-inicio">
-        <h2 id="titulo-pedido-inicio">Seu pedido de associação</h2>
-        {carga.situacao === 'carregando' ? (
-          <Carregando />
-        ) : (
-          <>
-            <PassosDoPedido pedido={pedido} cargaAberta={cargaAberta} />
-            <p className="texto-bloco">{explica}</p>
-            <Link to="/meu-pedido" className="link-forte">
-              {semPedido ? 'Fazer o meu pedido →' : 'Ver o meu pedido →'}
-            </Link>
-          </>
-        )}
+    <div className="inicio-pedido">
+      <section className="bloco inicio-pedido-cartao" aria-labelledby="titulo-pedido-inicio">
+        <div className="titulo-com-selo">
+          <h2 id="titulo-pedido-inicio">O seu pedido de associação</h2>
+          {selo && <span className="so-computador">{selo}</span>}
+        </div>
+        <PassosDoPedido pedido={pedido} cargaAberta={cargaAberta} />
+        <Link to="/meu-pedido" className="link-forte">
+          {semPedido ? 'Fazer o meu pedido →' : 'Ver o meu pedido →'}
+        </Link>
       </section>
-      <div className="inicio-duas">
-        <section className="bloco" aria-labelledby="titulo-ja-associado">
-          <h2 id="titulo-ja-associado" style={{ fontSize: 16 }}>
-            Já é associado do COMEP?
-          </h2>
-          <p className="texto-bloco">
-            Peça à secretaria o código de primeiro acesso para ligar o seu cadastro a um login. Este login ainda não tem
-            nenhum perfil no sistema.
-          </p>
-        </section>
+      <div className="inicio-pedido-lado">
+        {cargaAberta && fimDaCarga && <FaixaDaFundacao ate={fimDaCarga} />}
         <section className="bloco" aria-labelledby="titulo-enquanto-isso">
-          <h2 id="titulo-enquanto-isso" style={{ fontSize: 16 }}>
-            Enquanto isso
-          </h2>
-          <p className="texto-bloco">Confira a agenda do COMEP e os avisos no site.</p>
+          <h2 id="titulo-enquanto-isso">Enquanto isso</h2>
+          <p className="texto-bloco">Conheça o COMEP: o estatuto, quem somos e a agenda, no site.</p>
           <Link to="/" className="link-forte">
             Abrir o site →
           </Link>
         </section>
       </div>
-    </>
+    </div>
   )
+}
+
+/** As boas-vindas no Início do ministro, nos 7 dias depois da aprovação (rodada 38, 13.10, "aprovado"). */
+function BoasVindasRecentes({ pessoaId }: { pessoaId: string }) {
+  const [carga] = useCarregar(async () => {
+    const [pedido, notas] = await Promise.all([meuPedido(pessoaId), notasDaPessoa(pessoaId)])
+    if (pedido.erro !== null) return pedido
+    return ok({ pedido: pedido.dados, recado: notas.erro === null ? notaQueVale(notas.dados, 'recado') : null })
+  })
+  if (carga.situacao !== 'ok' || !carga.dados.pedido || !aprovadoHaPouco(carga.dados.pedido, hojeIso())) return null
+  return <BoasVindas pedido={carga.dados.pedido} recado={carga.dados.recado} />
 }

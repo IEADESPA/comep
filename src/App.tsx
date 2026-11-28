@@ -49,7 +49,8 @@ import { DetalheMinistro } from './telas/ministros/DetalheMinistro'
 import { ListaMinistros } from './telas/ministros/ListaMinistros'
 import { NovoMinistro } from './telas/ministros/NovoMinistro'
 import { CorrecoesPedidas } from './telas/ministros/CorrecoesPedidas'
-import { CriarAcessoPedido, MeuPedido } from './telas/pedido/MeuPedido'
+import { ComoSeAssociar, CartazAssociar, CriarAcessoPedido } from './telas/pedido/Associar'
+import { MeuPedido } from './telas/pedido/MeuPedido'
 import { MeuPerfil } from './telas/portal/MeuPerfil'
 import { CadastroDaMinhaIgreja } from './telas/portal/CadastroDaMinhaIgreja'
 import { MinhaIgreja } from './telas/portal/MinhaIgreja'
@@ -62,7 +63,6 @@ import {
   IgrejasPagina,
   PaginaInicial,
   PaginaNaoEncontrada,
-  QueroMeAssociar,
 } from './telas/Site'
 
 // "/comep/" vira "/comep"; com VITE_BASE=/ fica sem prefixo
@@ -89,7 +89,9 @@ export default function App() {
         <Routes>
           {/* Site institucional (público) */}
           <Route index element={<PaginaInicial />} />
-          <Route path="associar" element={<QueroMeAssociar />} />
+          {/* O pedido de associação (rodada 38, 13.9): o "Como se associar", o cartaz do telão e o passo 1 */}
+          <Route path="associar" element={<ComoSeAssociar />} />
+          <Route path="associar/cartaz" element={<CartazAssociar />} />
           <Route path="associar/pedido" element={<CriarAcessoPedido />} />
           <Route path="entrar" element={<Entrar />} />
           <Route path="primeiro-acesso" element={<PrimeiroAcesso />} />

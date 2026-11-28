@@ -4,6 +4,7 @@ import { describe, it } from 'node:test'
 import {
   cnpjValido,
   contemTexto,
+  cpfMascarado,
   formatarCnpj,
   formatarData,
   limparCnpj,
@@ -81,5 +82,12 @@ describe('textos e datas', () => {
   it('formata data do banco para o padrão brasileiro', () => {
     assert.equal(formatarData('2026-01-10'), '10/01/2026')
     assert.equal(formatarData(null), '')
+  })
+
+  it('o CPF mascarado mostra só os 2 últimos números (o Meu pedido, 13.10)', () => {
+    assert.equal(cpfMascarado('12345678907'), '•••.•••.•••-07')
+    assert.equal(cpfMascarado('123.456.789-07'), '•••.•••.•••-07')
+    assert.equal(cpfMascarado(null), '')
+    assert.equal(cpfMascarado('123'), '')
   })
 })

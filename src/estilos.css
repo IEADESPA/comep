@@ -11787,3 +11787,834 @@ a.cabecalho-funcao-modulo:hover {
 .linha-modelo-exclusivo > details {
   flex: 1 1 340px;
 }
+
+/* ---------- O pedido de associação ao vivo (rodada 38, 13.9 e 13.10, aprovadas em 27/11/2026) ----------
+   O cartaz do telão, o "Como se associar", o pedido em 3 passos (criar o acesso; você e a sua igreja; a foto e o
+   título), o "Enviado", o Meu pedido (a lista conferida, um item que voltou, o depois de 10/12) e as boas-vindas. */
+
+.texto-voltou {
+  color: var(--area-pessoas);
+}
+
+.botao-ocupado {
+  opacity: 0.6;
+  pointer-events: none;
+}
+label.botao:has(+ input:focus-visible) {
+  outline: 3px solid var(--cor-marca-texto);
+  outline-offset: 2px;
+}
+
+@media (max-width: 899.98px) {
+  .botao-largo-celular {
+    width: 100%;
+    min-height: 46px;
+  }
+}
+.botao-largo-celular {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.titulo-com-selo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.titulo-com-selo h2 {
+  margin: 0;
+}
+.titulo-com-selo > :last-child:not(:first-child) {
+  margin-left: auto;
+}
+
+/* A etapa: "Passo 2 de 3 · uns 5 minutos", a barra e o título */
+.etapa-pedido {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.etapa-pedido-topo {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--cor-texto-suave);
+}
+.etapa-pedido-topo > :first-child {
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--cor-marca-texto);
+}
+.etapa-pedido-barra {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+.etapa-pedido-barra > span {
+  height: 5px;
+  border-radius: 3px;
+  background: var(--cor-borda);
+}
+.etapa-pedido-barra > span.etapa-feita {
+  background: var(--cor-marca);
+}
+.etapa-pedido h1 {
+  margin: 0;
+  font-family: var(--letra-titulo);
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.2;
+  color: var(--cor-titulo);
+}
+
+/* Os campos do pedido: o rótulo em cima, a dica do lado, 44px de altura */
+.campo-pedido {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+.campo-pedido-rotulo {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+.campo-pedido-rotulo label {
+  display: inline;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--cor-titulo);
+}
+.campo-pedido-rotulo > span,
+.campo-dica {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--cor-texto-suave);
+}
+.campo-pedido input,
+.campo-pedido select {
+  min-height: 44px;
+  font-size: 15px;
+}
+.campos-voce {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.campos-par {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.campo-com-icone {
+  position: relative;
+  display: block;
+}
+.campo-com-icone input {
+  padding-right: 38px;
+}
+.campo-com-icone > svg {
+  position: absolute;
+  right: 13px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--cor-texto-suave);
+  pointer-events: none;
+}
+
+/* A sua igreja: procure ou escreva, o bairro e "Eu presido esta igreja" */
+.cartao-igreja-pedido {
+  gap: 8px;
+}
+.igreja-pedido-campos {
+  display: grid;
+  gap: 8px;
+}
+.cartao-igreja-pedido > .detalhe {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+.opcao-pedido {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border: 1px solid var(--cor-campo-borda);
+  border-radius: 12px;
+  background: var(--cor-campo);
+  cursor: pointer;
+}
+.opcao-pedido input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  flex: none;
+  accent-color: var(--cor-marca);
+}
+.opcao-pedido strong {
+  font-size: 14px;
+  color: var(--cor-titulo);
+}
+.opcao-pedido.opcao-marcada {
+  border: 2px solid var(--cor-marca);
+  padding: 8px 11px;
+  background: var(--cor-marca-suave);
+}
+
+/* A foto do rosto e o documento do título: o cartão inteiro abre a câmera */
+.cartao-arquivo {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px dashed var(--cor-campo-borda);
+  border-radius: 14px;
+  background: var(--cor-campo);
+}
+.cartao-arquivo:focus-within {
+  outline: 3px solid var(--cor-marca-texto);
+  outline-offset: 2px;
+}
+.cartao-arquivo-feito {
+  border: 1px solid var(--area-financas);
+  background: var(--area-financas-fundo);
+}
+.cartao-arquivo-camera {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  background: var(--cor-marca-suave);
+  color: var(--cor-marca-texto);
+}
+.cartao-arquivo-previa {
+  flex: none;
+  width: 46px;
+  height: 56px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  background: #d4d4d8;
+  color: var(--cor-texto-suave);
+  object-fit: cover;
+}
+.cartao-arquivo-texto {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.cartao-arquivo-texto strong {
+  font-size: 14px;
+  line-height: 1.3;
+  color: var(--cor-titulo);
+}
+.cartao-arquivo-texto > span {
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: var(--cor-texto-suave);
+}
+.cartao-arquivo-feito .cartao-arquivo-texto > span {
+  font-weight: 700;
+  color: var(--area-financas);
+}
+.cartao-arquivo-escolher {
+  position: absolute;
+  inset: 0;
+  border-radius: 14px;
+  cursor: pointer;
+}
+.cartao-arquivo-trocar {
+  display: inline;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--cor-marca-texto);
+  cursor: pointer;
+}
+
+/* Para enviar: as três declarações */
+.para-enviar {
+  gap: 10px;
+}
+.declaracoes-pedido {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.declaracoes-pedido .caixa-marcar span {
+  font-size: 13.5px;
+  line-height: 1.4;
+  color: var(--cor-texto);
+}
+.declaracoes-pedido .caixa-marcar .detalhe {
+  color: var(--cor-texto-suave);
+}
+
+/* Os passos 2 e 3: uma coluna no celular, duas no computador */
+.pedido-passo,
+.pedido-coluna,
+.corrigir-pedido,
+.corrigir-pedido-campos {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.pedido-colunas {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.corrigir-pedido-campos {
+  gap: 12px;
+}
+
+/* O passo 1, no site: o cartão do formulário e, do lado, a faixa e a nota */
+.pedido-acesso {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.pedido-acesso-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.pedido-acesso-entrar {
+  margin: 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--cor-texto-suave);
+}
+.pedido-acesso-lado {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* O "Como se associar" */
+.associar .site-largura {
+  padding-top: 4px;
+}
+.associar-colunas,
+.associar-principal,
+.associar-lado {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.associar-topo {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  --area-cor: var(--cor-marca-texto);
+}
+.associar-topo h1 {
+  margin: 0;
+  font-family: var(--letra-titulo);
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1.1;
+  color: var(--cor-titulo);
+}
+.associar-topo p {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: var(--cor-texto);
+}
+.associar-botoes {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.associar-botoes .botao {
+  min-height: 46px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.associar-caminho {
+  gap: 10px;
+}
+
+/* O "Enviado": a mensagem e os próximos passos */
+.pedido-enviado,
+.pedido-enviado-lado {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.pedido-enviado-mensagem {
+  align-items: center;
+  gap: 10px;
+  padding: 22px 16px;
+  text-align: center;
+}
+.pedido-enviado-mensagem h1 {
+  margin: 0;
+  font-family: var(--letra-titulo);
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.15;
+  color: var(--cor-titulo);
+}
+.pedido-enviado-mensagem p {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: var(--cor-texto);
+}
+.pedido-enviado-mensagem p > svg {
+  vertical-align: -2px;
+  color: var(--cor-marca-texto);
+}
+.bola-ok-grande {
+  width: 56px;
+  height: 56px;
+  background: var(--area-financas-fundo);
+}
+@media (max-width: 899.98px) {
+  .titulo-so-computador {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}
+
+/* O Meu pedido: a lista conferida e o lado (os passos, o item que voltou) */
+.meu-pedido-colunas,
+.meu-pedido-lado,
+.meu-pedido-principal {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.meu-pedido {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.lista-conferida {
+  gap: 4px;
+}
+.lista-conferida ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lista-conferida li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 9px 0;
+  border-top: 1px solid var(--cor-borda);
+}
+.lista-conferida-texto {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.lista-conferida-texto strong {
+  font-size: 14px;
+  color: var(--cor-titulo);
+}
+.lista-conferida-texto > span {
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: var(--cor-texto-suave);
+  overflow-wrap: anywhere;
+}
+.lista-conferida-texto > span.texto-voltou {
+  color: var(--area-pessoas);
+}
+.lista-conferida .selo {
+  flex: none;
+  white-space: nowrap;
+}
+
+/* Aprovado: as boas-vindas em vermelho, o que muda e o recado da secretaria */
+.boas-vindas-tela,
+.boas-vindas-colunas {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.boas-vindas {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 18px 16px;
+  border-radius: 18px;
+  background: var(--cor-vermelho);
+  color: #ffffff;
+}
+.boas-vindas-rotulo {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--cor-vermelho-suave);
+}
+.boas-vindas h1 {
+  margin: 0;
+  font-family: var(--letra-titulo);
+  font-size: 23px;
+  font-weight: 800;
+  line-height: 1.15;
+  color: #ffffff;
+}
+.boas-vindas p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--cor-vermelho-suave);
+}
+.boas-vindas p strong {
+  color: #ffffff;
+}
+.recado-da-secretaria {
+  gap: 6px;
+}
+.recado-da-secretaria > p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--cor-texto);
+  overflow-wrap: anywhere;
+}
+.recado-da-secretaria > .detalhe {
+  font-size: 12px;
+}
+
+/* O Início de quem pediu: o pedido em passos e, do lado, a faixa da fundação */
+.inicio-pedido,
+.inicio-pedido-lado {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.inicio-pedido-cartao {
+  gap: 12px;
+}
+
+@media (max-width: 899.98px) {
+  /* no celular, o item que voltou vem antes da lista */
+  .meu-pedido-pendencia .meu-pedido-lado {
+    order: -1;
+  }
+}
+
+@media (min-width: 900px) {
+  .etapa-pedido h1 {
+    font-size: 26px;
+  }
+  .pedido-passo-2 {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 22px;
+    align-items: start;
+  }
+  .pedido-passo-2 .pedido-coluna-lado {
+    padding-top: 62px;
+  }
+  .igreja-pedido-campos {
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+    gap: 10px;
+  }
+  .igreja-pedido-campos:has(> :only-child) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cartao-arquivo {
+    padding: 12px 14px;
+  }
+  .pedido-colunas {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 22px;
+    align-items: start;
+  }
+  .pedido-colunas > .pedido-coluna:first-child {
+    gap: 12px;
+  }
+  .pedido-acesso {
+    display: grid;
+    grid-template-columns: 480px minmax(0, 1fr);
+    gap: 48px;
+    align-items: start;
+    padding-top: 6px;
+  }
+  .pedido-acesso-form {
+    padding: 22px 24px;
+  }
+  .pedido-acesso-lado {
+    padding-top: 30px;
+  }
+  .associar-colunas {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    gap: 40px;
+    align-items: start;
+  }
+  .associar-principal {
+    gap: 20px;
+  }
+  .associar-topo h1 {
+    font-size: 38px;
+  }
+  .associar-topo p {
+    font-size: 17px;
+  }
+  .associar-botoes {
+    flex-direction: row;
+  }
+  .pedido-enviado {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 22px;
+    align-items: center;
+  }
+  .pedido-enviado-mensagem {
+    padding: 38px 30px;
+  }
+  .pedido-enviado-mensagem h1 {
+    font-size: 30px;
+  }
+  .pedido-enviado-mensagem p {
+    font-size: 16px;
+  }
+  .bola-ok-grande {
+    width: 64px;
+    height: 64px;
+  }
+  .meu-pedido-colunas {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    gap: 16px;
+    align-items: start;
+  }
+  .meu-pedido-depois {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  }
+  .boas-vindas {
+    padding: 22px 26px;
+  }
+  .boas-vindas h1 {
+    font-size: 30px;
+  }
+  .boas-vindas p {
+    font-size: 16px;
+  }
+  .boas-vindas-colunas {
+    display: grid;
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+    gap: 16px;
+    align-items: start;
+  }
+  .inicio-pedido {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    gap: 16px;
+    align-items: start;
+  }
+}
+
+/* O cartaz do telão (e para imprimir): o vermelho do COMEP, o QR que abre o "Como se associar" */
+.cartaz-associar {
+  min-height: 100vh;
+  min-height: 100dvh;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 26px 22px;
+  background: #b91c1c;
+  color: #ffffff;
+}
+.cartaz-texto {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.cartaz-marca {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--letra-titulo);
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+.cartaz-associar h1 {
+  margin: 0;
+  font-family: var(--letra-titulo);
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1.1;
+  color: #ffffff;
+}
+.cartaz-explica {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: #fee2e2;
+}
+.cartaz-explica strong {
+  color: #ffffff;
+}
+.cartaz-qr {
+  align-self: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 14px;
+  border-radius: 20px;
+  background: #ffffff;
+  color: #18181b;
+}
+.cartaz-qr svg {
+  width: 170px;
+  height: 170px;
+}
+.cartaz-qr strong {
+  font-size: 15px;
+  letter-spacing: 0.02em;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+.cartaz-qr-computador {
+  display: none;
+}
+.cartaz-passos {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.cartaz-passos li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.cartaz-numero {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: #ffffff;
+  color: #b91c1c;
+  font-family: var(--letra-titulo);
+  font-size: 17px;
+  font-weight: 800;
+}
+.cartaz-passos li > span:last-child {
+  display: flex;
+  flex-direction: column;
+}
+.cartaz-passos strong {
+  font-size: 16px;
+}
+.cartaz-passos li > span:last-child > span {
+  font-size: 13px;
+  color: #fee2e2;
+}
+.cartaz-tenha {
+  margin: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgb(0 0 0 / 0.22);
+  font-size: 13px;
+  line-height: 1.45;
+  color: #ffffff;
+}
+.cartaz-tenha > svg {
+  flex: none;
+}
+@media (min-width: 900px) {
+  .cartaz-associar {
+    flex-direction: row;
+    align-items: center;
+    gap: 56px;
+    padding: 48px 72px;
+  }
+  .cartaz-texto {
+    flex: 1;
+    gap: 22px;
+  }
+  .cartaz-marca {
+    gap: 12px;
+    font-size: 26px;
+  }
+  .cartaz-associar h1 {
+    font-size: 50px;
+    line-height: 1.05;
+  }
+  .cartaz-explica {
+    font-size: 19px;
+  }
+  .cartaz-qr-celular {
+    display: none;
+  }
+  .cartaz-qr-computador {
+    display: flex;
+    padding: 26px;
+  }
+  .cartaz-qr-computador svg {
+    width: 330px;
+    height: 330px;
+  }
+  .cartaz-qr strong {
+    font-size: 20px;
+  }
+  .cartaz-numero {
+    width: 44px;
+    height: 44px;
+    font-size: 22px;
+  }
+  .cartaz-passos strong {
+    font-size: 21px;
+  }
+  .cartaz-passos li > span:last-child > span {
+    font-size: 16px;
+  }
+  .cartaz-tenha {
+    padding: 14px 18px;
+    font-size: 16px;
+  }
+}
+@media print {
+  .cartaz-associar {
+    min-height: auto;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

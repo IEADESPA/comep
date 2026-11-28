@@ -1,24 +1,31 @@
-import { useState } from 'react'
-import { Link, Navigate } from 'react-router'
+import { useEffect, useRef, useState } from 'react'
 import { Aviso, BotaoConfirmar, Carregando, Mensagem, MostrarCarga } from '../../componentes/Basicos'
+import { Icone } from '../../componentes/Icone'
+import { CabecalhoTela, Selo, type TipoSelo } from '../../componentes/Telas'
 import { listarIgrejas, listarTitulos } from '../../dados/cadastros'
 import { ok } from '../../dados/cliente'
-import { criarLogin } from '../../dados/codigos'
-import { desistirDoPedido, ITENS_DO_PEDIDO, meuPedido, meusDados, type ItemPedido, type Pedido } from '../../dados/pedidos'
+import { convocacoesPublicas } from '../../dados/encontros'
+import { notaQueVale, notasDaPessoa, type NotaDaSecretaria } from '../../dados/notasDaSecretaria'
+import { desistirDoPedido, meuPedido, meusDados, type ItemPedido, type MeusDadosBasicos, type Pedido } from '../../dados/pedidos'
 import { useSessao } from '../../estado/contexto'
 import { useCargaInicial } from '../../estado/useCargaInicial'
 import { useCarregar } from '../../estado/useCarregar'
 import { aprovadoNaCargaInicial } from '../../utilitarios/cargaInicial'
-import { formatarData, formatarDataHora } from '../../utilitarios/formatos'
-import { FormularioPedido } from './FormularioPedido'
-import { CampoAcesso, TelaAcesso } from '../acesso/TelaAcesso'
-import { Icone, type Area, type NomeIcone } from '../../componentes/Icone'
-import { CabecalhoTela, Selo, type TipoSelo } from '../../componentes/Telas'
-import { PassosDoPedido } from './PassosDoPedido'
+import { anoDoDesde } from '../../utilitarios/desdeDoTitulo'
+import { cpfMascarado, formatarData, formatarDataDeInstante, horaCurta, numeroDoRegistro } from '../../utilitarios/formatos'
+import { passosDoPedido, type PassoDoPedido } from '../../utilitarios/passosDoPedido'
+import { CorrigirOPedido, FormularioPedido } from './FormularioPedido'
+import { FaixaDeAviso, NotaComIcone } from './PecasDoPedido'
+import { PassosEmTrilho } from './PassosDoPedido'
+
+// O "Meu pedido" (rodada 38, 13.10, "meu-pedido-3", aprovada em 27/11/2026; e os passos 2 e 3 e o "Enviado" da 13.9):
+// quem pediu faz o pedido, acompanha a conferência, manda de novo só o item que voltou e, aprovado, vê o número e o
+// recado da secretaria. Até a data da carga inicial, o pedido termina na secretaria; depois dela, o caminho do estatuto,
+// com a Assembleia Ordinária.
 
 const ABERTOS: readonly Pedido['situacao'][] = ['enviado', 'pendencia', 'aguardando_assembleia']
 
-/** /meu-pedido — o candidato faz, acompanha e corrige o pedido de associação. */
+/** /meu-pedido */
 export function MeuPedido() {
   const { estado } = useSessao()
   if (estado.situacao !== 'logado' || estado.conta === null) return <Carregando />
@@ -33,187 +40,232 @@ export function MeuPedido() {
   return <ConteudoMeuPedido key={pessoaId} pessoaId={pessoaId} jaEhMinistro={perfis.includes('ministro')} />
 }
 
+/** A data da próxima Assembleia Ordinária já convocada (aaaa-mm-dd), se houver. */
+function proximaAgoDe(convocacoes: readonly { tipo: string; inicio: string; situacao: string }[]): string | null {
+  const agora = Date.now()
+  const proxima = convocacoes
+    .filter((c) => c.tipo === 'ago' && c.situacao !== 'realizado' && c.situacao !== 'cancelado' && new Date(c.inicio).getTime() >= agora)
+    .sort((a, b) => a.inicio.localeCompare(b.inicio))[0]
+  return proxima ? proxima.inicio.slice(0, 10) : null
+}
+
+/** O pedido, os dados da pessoa, as listas e o recado que vale (a agenda e o recado só ajudam: sem eles, a tela segue). */
+async function carregarMeuPedido(pessoaId: string) {
+  const [pedido, pessoa, titulos, igrejas, notas, convocacoes] = await Promise.all([
+    meuPedido(pessoaId),
+    meusDados(pessoaId),
+    listarTitulos(),
+    listarIgrejas(),
+    notasDaPessoa(pessoaId),
+    convocacoesPublicas(),
+  ])
+  if (pedido.erro !== null) return pedido
+  if (pessoa.erro !== null) return pessoa
+  if (titulos.erro !== null) return titulos
+  if (igrejas.erro !== null) return igrejas
+  return ok({
+    pedido: pedido.dados,
+    pessoa: pessoa.dados,
+    titulos: titulos.dados,
+    igrejas: igrejas.dados,
+    recado: notas.erro === null ? notaQueVale(notas.dados, 'recado') : null,
+    proximaAgo: convocacoes.erro === null ? proximaAgoDe(convocacoes.dados) : null,
+  })
+}
+
 function ConteudoMeuPedido({ pessoaId, jaEhMinistro }: { pessoaId: string; jaEhMinistro: boolean }) {
   const { recarregarConta } = useSessao()
   const [mensagem, setMensagem] = useState<string | null>(null)
   const [erro, setErro] = useState<string | null>(null)
   const [novoPedido, setNovoPedido] = useState(false)
-  const { aberta: cargaAberta, ate: fimDaCarga } = useCargaInicial()
-  const [carga, recarregar] = useCarregar(async () => {
-    const [pedido, pessoa, titulos, igrejas] = await Promise.all([
-      meuPedido(pessoaId),
-      meusDados(pessoaId),
-      listarTitulos(),
-      listarIgrejas(),
-    ])
-    if (pedido.erro !== null) return pedido
-    if (pessoa.erro !== null) return pessoa
-    if (titulos.erro !== null) return titulos
-    if (igrejas.erro !== null) return igrejas
-    return ok({ pedido: pedido.dados, pessoa: pessoa.dados, titulos: titulos.dados, igrejas: igrejas.dados })
-  })
+  const [acabouDeEnviar, setAcabouDeEnviar] = useState(false)
+  const { aberta: cargaAberta, ate: fimDaCarga, carregando: carregandoCarga } = useCargaInicial()
+  const [carga, recarregar] = useCarregar(() => carregarMeuPedido(pessoaId))
 
-  function concluido(texto: string) {
+  // aprovado: a conta ganha o perfil de ministro, e o sistema se abre (o menu completo)
+  const situacao = carga.situacao === 'ok' ? carga.dados.pedido?.situacao : undefined
+  const jaRecarregou = useRef(false)
+  useEffect(() => {
+    if (situacao === 'aprovado' && !jaEhMinistro && !jaRecarregou.current) {
+      jaRecarregou.current = true
+      recarregarConta()
+    }
+  }, [situacao, jaEhMinistro, recarregarConta])
+
+  function concluido(texto: string | null) {
     setMensagem(texto)
     setErro(null)
     setNovoPedido(false)
     recarregar()
   }
 
-  return (
-    <div className="tela-nova">
-      <CabecalhoTela
-        titulo={
-          <>
-            <span className="so-computador">Meu pedido de associação</span>
-            <span className="so-celular">Meu pedido</span>
-          </>
-        }
-      />
-      <Mensagem sucesso={mensagem} erro={erro} />
-      <MostrarCarga carga={carga} recarregar={recarregar}>
-        {({ pedido, pessoa, titulos, igrejas }) => {
-          const formulario = (correcao?: Pedido) => (
-            <FormularioPedido
-              pessoaId={pessoaId}
-              titulos={titulos}
-              igrejas={igrejas}
-              dadosPessoa={pessoa}
-              pedido={correcao}
-              corrigir={correcao ? recusadosDe(correcao) : undefined}
-              cargaAberta={cargaAberta}
-              aoConcluir={concluido}
-            />
-          )
+  // a data da carga decide o caminho (a reunião ou o estatuto): espera, para não mostrar um e trocar pelo outro
+  if (carregandoCarga) return <Carregando />
 
-          if (jaEhMinistro && (!pedido || pedido.situacao === 'aprovado')) {
+  return (
+    <div className="tela-nova meu-pedido">
+      <MostrarCarga carga={carga} recarregar={recarregar}>
+        {({ pedido, pessoa, titulos, igrejas, recado, proximaAgo }) => {
+          if (!pedido || novoPedido) {
             return (
-              <Aviso titulo="Você já é associado do COMEP">
-                {pedido?.assembleia_data && <p>Aprovado na Assembleia Ordinária de {formatarData(pedido.assembleia_data)}.</p>}
-                {pedido && aprovadoNaCargaInicial(pedido) && <p>Aprovado como associado anterior ao sistema, na carga inicial.</p>}
-                <p>
-                  <Link to="/painel">Ir para o início do Portal do membro</Link>
-                </p>
-              </Aviso>
+              <FormularioPedido
+                pessoaId={pessoaId}
+                titulos={titulos}
+                igrejas={igrejas}
+                dadosPessoa={pessoa}
+                cargaAberta={cargaAberta}
+                aoEnviar={() => {
+                  setAcabouDeEnviar(true)
+                  concluido(null)
+                  window.scrollTo(0, 0)
+                }}
+              />
             )
           }
 
-          if (!pedido || novoPedido) {
+          if (pedido.situacao === 'aprovado') return <BoasVindas pedido={pedido} recado={recado} />
+
+          const passos = passosDoPedido(pedido, cargaAberta, { proximaAgo })
+          if (acabouDeEnviar && pedido.situacao === 'enviado') return <PedidoEnviado passos={passos} cargaAberta={cargaAberta} />
+
+          const naCarga = cargaAberta
+          const instante = pedido.enviado_em ?? pedido.criado_em
+          const enviadoEm = naCarga
+            ? `Enviado em ${formatarDataDeInstante(instante)}, às ${horaCurta(instante)}`
+            : `Enviado em ${formatarDataDeInstante(instante)}`
+          const lista = <OQueASecretariaConferiu pedido={pedido} pessoa={pessoa} />
+          const desistir = ABERTOS.includes(pedido.situacao) && (
+            <section className="bloco painel-perigo">
+              <h2>Desistir do pedido</h2>
+              <BotaoConfirmar
+                texto="Desistir do pedido"
+                confirmar="Confirmar desistência"
+                aviso="Desistir? O pedido fica registrado como desistência. Você pode fazer outro depois."
+                aoConfirmar={async () => {
+                  const r = await desistirDoPedido(pedido.id)
+                  if (r.erro !== null) setErro(r.erro)
+                  else concluido('Pedido encerrado por desistência.')
+                }}
+              />
+            </section>
+          )
+          const cabecalho = (
+            <CabecalhoTela
+              titulo={
+                <>
+                  <span className="so-computador">Meu pedido de associação</span>
+                  <span className="so-celular">Meu pedido</span>
+                </>
+              }
+              sub={<span className="so-computador">{enviadoEm}</span>}
+            />
+          )
+
+          if (pedido.situacao === 'recusado' || pedido.situacao === 'desistiu') {
             return (
               <>
-                <p className="detalhe">
-                  {cargaAberta && fimDaCarga ? (
+                {cabecalho}
+                <Mensagem sucesso={mensagem} erro={erro} />
+                <FaixaDeAviso area={pedido.situacao === 'recusado' ? 'pessoas' : 'assembleias'} icone="x">
+                  {pedido.situacao === 'recusado' ? (
                     <>
-                      <strong>Até {formatarData(fimDaCarga)}:</strong> quem se cadastra entra como associado anterior ao sistema
-                      (Estatuto, Art. 7º, a), sem esperar a assembleia. A secretaria confere e aprova.
+                      <strong>Pedido recusado.</strong> Motivo: {pedido.motivo_recusa ?? '—'}
                     </>
                   ) : (
-                    'Preencha com atenção: a diretoria analisa o pedido e o apresenta na Assembleia Ordinária (2ª quinzena de abril ou de outubro), que decide (Art. 7º).'
+                    <>
+                      <strong>Pedido encerrado por desistência.</strong> Você pode fazer outro pedido quando quiser.
+                    </>
                   )}
-                </p>
-                {formulario()}
+                </FaixaDeAviso>
+                <div className="acoes">
+                  <button type="button" className="botao botao-largo-celular" onClick={() => setNovoPedido(true)}>
+                    Fazer um novo pedido
+                  </button>
+                </div>
               </>
             )
           }
 
-          const destaque = DESTAQUE[pedido.situacao]
+          if (pedido.situacao === 'pendencia') {
+            const aCorrigir = oQueCorrigir(pedido)
+            return (
+              <>
+                {cabecalho}
+                <Mensagem sucesso={mensagem} erro={erro} />
+                <div className="meu-pedido-colunas meu-pedido-pendencia">
+                  <div className="meu-pedido-principal">{lista}</div>
+                  <div className="meu-pedido-lado">
+                    <FaixaDeAviso area="pessoas" icone="alerta">
+                      {textoDaPendencia(pedido)}
+                    </FaixaDeAviso>
+                    <CorrigirOPedido
+                      pessoaId={pessoaId}
+                      pedido={pedido}
+                      titulos={titulos}
+                      igrejas={igrejas}
+                      dadosPessoa={pessoa}
+                      aCorrigir={aCorrigir}
+                      cargaAberta={cargaAberta}
+                      aoEnviar={concluido}
+                    />
+                    <NotaComIcone icone="sino" className="so-computador">
+                      O aviso chegou no sino. Quando você mandar, a secretaria confere de novo só{' '}
+                      {aCorrigir.length > 1 ? 'estes itens' : 'este item'}.
+                    </NotaComIcone>
+                  </div>
+                </div>
+                {desistir}
+              </>
+            )
+          }
+
+          // enviado ou esperando: durante a carga, a lista e os passos
+          if (naCarga) {
+            return (
+              <>
+                {cabecalho}
+                <Mensagem sucesso={mensagem} erro={erro} />
+                <div className="meu-pedido-colunas">
+                  <div className="meu-pedido-principal">{lista}</div>
+                  <div className="meu-pedido-lado">
+                    <section className="bloco" aria-labelledby="titulo-passos">
+                      <h2 id="titulo-passos">Os passos</h2>
+                      <PassosEmTrilho passos={passos} />
+                    </section>
+                    <NotaComIcone icone="conversa">Se faltar alguma coisa, a secretaria avisa aqui e você corrige só aquele item.</NotaComIcone>
+                  </div>
+                </div>
+                {desistir}
+              </>
+            )
+          }
+          // depois da data: o caminho do estatuto, em 4 passos
           return (
             <>
-              <section className={`destaque-pedido area-${destaque.area}`} aria-labelledby="titulo-situacao">
-                <span className="destaque-pedido-icone" aria-hidden="true">
-                  <Icone nome={destaque.icone} tamanho={26} />
-                </span>
-                <span className="destaque-pedido-texto">
-                  <h2 id="titulo-situacao">
-                    {pedido.situacao === 'aguardando_assembleia' && cargaAberta
-                      ? DESTAQUE.enviado.titulo
-                      : pedido.situacao !== 'aprovado'
-                        ? destaque.titulo
-                        : aprovadoNaCargaInicial(pedido)
-                          ? 'Aprovado como associado anterior ao sistema'
-                          : `Aprovado na Assembleia Ordinária de ${formatarData(pedido.assembleia_data)}`}
-                  </h2>
-                  <span>
-                    {pedido.situacao === 'enviado' &&
-                      `Desde ${pedido.enviado_em ? formatarDataHora(pedido.enviado_em) : '—'}. Se faltar alguma coisa, o aviso aparece aqui e no sino.`}
-                    {pedido.situacao === 'pendencia' && pedido.mensagem_pendencia}
-                    {pedido.situacao === 'aguardando_assembleia' &&
-                      (cargaAberta
-                        ? 'A secretaria conferiu a sua ficha. Falta a aprovação: você entra como associado anterior ao sistema, com o seu número.'
-                        : 'A secretaria aceitou a sua ficha. O pedido será votado na próxima Assembleia Ordinária (2ª quinzena de abril ou de outubro).')}
-                    {pedido.situacao === 'aprovado' && (
-                      <>
-                        Bem-vindo ao COMEP!{' '}
-                        <button type="button" className="botao-texto" onClick={recarregarConta}>
-                          Atualizar meu acesso
-                        </button>
-                      </>
-                    )}
-                    {pedido.situacao === 'recusado' && `Motivo: ${pedido.motivo_recusa ?? '—'}`}
-                    {pedido.situacao === 'desistiu' && 'Você pode fazer outro pedido quando quiser.'}
-                  </span>
-                </span>
-              </section>
-
-              <div className="duas-colunas">
-                <section className="aba-conteudo" aria-labelledby="titulo-conferido">
-                  <h2 id="titulo-conferido" className="titulo-secao">
-                    O que a secretaria conferiu
-                  </h2>
-                  <ul className="bloco lista-linhas" aria-labelledby="titulo-conferido">
-                    {itensDoPedido(pedido).map((item) => (
-                      <li key={item.nome}>
-                        <span className="linha-corpo">
-                          <strong>{item.nome}</strong>
-                          <span className="linha-selo">
-                            <Selo tipo={item.selo.tipo}>{item.selo.texto}</Selo>
-                          </span>
-                        </span>
-                        {item.selo.tipo === 'recusado' && pedido.situacao === 'pendencia' && (
-                          <a href="#corrigir-pedido" className="link-forte">
-                            Enviar de novo
-                          </a>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
+              {cabecalho}
+              <Mensagem sucesso={mensagem} erro={erro} />
+              <div className="meu-pedido-colunas meu-pedido-depois">
+                <section className="bloco meu-pedido-principal" aria-labelledby="titulo-passos">
+                  <div className="titulo-com-selo">
+                    <h2 id="titulo-passos">Os passos</h2>
+                    <span className="so-computador">
+                      <Selo tipo="analise">{pedido.situacao === 'aguardando_assembleia' ? 'Esperando a assembleia' : 'Em análise'}</Selo>
+                    </span>
+                  </div>
+                  <PassosEmTrilho passos={passos} />
                 </section>
-                <section className="bloco" aria-labelledby="titulo-passos">
-                  <h2 id="titulo-passos">Os passos</h2>
-                  <PassosDoPedido pedido={pedido} cargaAberta={cargaAberta} />
-                </section>
+                <div className="meu-pedido-lado">
+                  <FaixaDeAviso area="eventos" icone="relogio">
+                    O cadastro de fundação terminou{fimDaCarga ? ` em ${formatarData(fimDaCarga)}` : ''}. Desde então, quem pede
+                    entra pelo caminho do estatuto: a secretaria confere e a assembleia aprova (Art. 7º).
+                  </FaixaDeAviso>
+                  <NotaComIcone icone="sino" className="so-computador">
+                    Você recebe no sino a convocação da assembleia e a resposta.
+                  </NotaComIcone>
+                </div>
               </div>
-
-              {pedido.situacao === 'pendencia' && (
-                <section id="corrigir-pedido" className="aba-conteudo" aria-labelledby="titulo-corrigir">
-                  <h2 id="titulo-corrigir" className="titulo-secao">
-                    Corrigir e enviar de novo
-                  </h2>
-                  {formulario(pedido)}
-                </section>
-              )}
-
-              {ABERTOS.includes(pedido.situacao) && (
-                <section className="bloco painel-perigo">
-                  <h2>Desistir do pedido</h2>
-                  <BotaoConfirmar
-                    texto="Desistir do pedido"
-                    confirmar="Confirmar desistência"
-                    aviso="Desistir? O pedido fica registrado como desistência. Você pode fazer outro depois."
-                    aoConfirmar={async () => {
-                      const r = await desistirDoPedido(pedido.id)
-                      if (r.erro !== null) setErro(r.erro)
-                      else concluido('Pedido encerrado por desistência.')
-                    }}
-                  />
-                </section>
-              )}
-
-              {(pedido.situacao === 'recusado' || pedido.situacao === 'desistiu') && (
-                <button type="button" className="botao" onClick={() => setNovoPedido(true)}>
-                  Fazer um novo pedido
-                </button>
-              )}
+              {pedido.situacao === 'enviado' && lista}
+              {desistir}
             </>
           )
         }}
@@ -222,117 +274,196 @@ function ConteudoMeuPedido({ pessoaId, jaEhMinistro }: { pessoaId: string; jaEhM
   )
 }
 
-const DESTAQUE: Record<Pedido['situacao'], { titulo: string; area: Area; icone: NomeIcone }> = {
-  enviado: { titulo: 'Em análise pela secretaria', area: 'eventos', icone: 'relogio' },
-  pendencia: { titulo: 'A secretaria pediu uma correção', area: 'pessoas', icone: 'alerta' },
-  aguardando_assembleia: { titulo: 'Esperando a Assembleia Ordinária', area: 'assembleias', icone: 'assembleia' },
-  aprovado: { titulo: 'Aprovado', area: 'financas', icone: 'check' },
-  recusado: { titulo: 'Pedido recusado', area: 'pessoas', icone: 'x' },
-  desistiu: { titulo: 'Pedido encerrado por desistência', area: 'assembleias', icone: 'x' },
-}
+// ---------------------------------------------------------------------
+// O "Enviado" (13.9): a resposta chega aqui e no sino
+// ---------------------------------------------------------------------
 
-/** O que a secretaria recusou (o candidato envia de novo só isso). */
-function recusadosDe(pedido: Pedido): ItemPedido[] {
-  return pedido.itens.filter((i) => i.situacao === 'recusado').map((i) => i.item)
-}
-
-/** O selo da secretaria em cada item do pedido (a conferência é item por item desde 18/11/2026). */
-function itensDoPedido(pedido: Pedido): { nome: string; selo: { tipo: TipoSelo; texto: string } }[] {
-  return ITENS_DO_PEDIDO.map(({ chave, nome }) => {
-    const conferido = pedido.itens.find((i) => i.item === chave)
-    const enviado = chave === 'foto' ? Boolean(pedido.foto_caminho) : chave === 'comprovante' ? Boolean(pedido.comprovante_caminho) : true
-    const selo: { tipo: TipoSelo; texto: string } = !enviado
-      ? { tipo: 'recusado', texto: 'Não enviado' }
-      : conferido?.situacao === 'aprovado'
-        ? { tipo: 'aprovado', texto: 'Aprovado pela secretaria' }
-        : conferido?.situacao === 'recusado'
-          ? { tipo: 'recusado', texto: `Recusado: ${conferido.motivo ?? ''}` }
-          : pedido.situacao === 'recusado' || pedido.situacao === 'desistiu'
-            ? { tipo: 'recusado', texto: 'Não conferido' }
-            : { tipo: 'analise', texto: 'Em análise' }
-    return { nome, selo }
-  })
-}
-
-/** /associar/pedido — passo 1: quem ainda não tem login cria o acesso; depois segue para /meu-pedido. */
-export function CriarAcessoPedido() {
-  const { estado } = useSessao()
-  const [nome, setNome] = useState('')
-  const [email, setEmail] = useState('')
-  const [senha, setSenha] = useState('')
-  const [confirmacao, setConfirmacao] = useState('')
-  const [erro, setErro] = useState<string | null>(null)
-  const [enviando, setEnviando] = useState(false)
-
-  if (estado.situacao === 'carregando') return <Carregando />
-  if (estado.situacao === 'logado') return <Navigate to="/meu-pedido" replace />
-
-  async function enviar() {
-    setErro(null)
-    if (senha !== confirmacao) return setErro('As duas senhas não são iguais.')
-    setEnviando(true)
-    const r = await criarLogin(email, senha, { nome })
-    setEnviando(false)
-    if (r.erro !== null) setErro(r.erro)
-  }
-
+function PedidoEnviado({ passos, cargaAberta }: { passos: readonly PassoDoPedido[]; cargaAberta: boolean }) {
+  // na reunião: "hoje, ..." e a secretaria confere "aqui na reunião, em poucos minutos" (o desenho)
+  const doEnviado = cargaAberta
+    ? passos.map((p, i) =>
+        i === 0 ? { ...p, detalhe: `hoje, ${p.detalhe}` } : p.estado === 'agora' ? { ...p, detalhe: 'aqui na reunião, em poucos minutos' } : p,
+      )
+    : passos
   return (
-    <TelaAcesso compacto>
-      <div className="acesso-titulo">
-        <h1>Quero me associar</h1>
-        <p className="acesso-explica">
-          <strong>Passo 1 de 2: crie o seu acesso.</strong> Com ele você envia o pedido, acompanha a análise e, depois de
-          aprovado, entra no Portal do membro.
+    <div className="pedido-enviado">
+      <section className="bloco pedido-enviado-mensagem" aria-labelledby="titulo-enviado">
+        <span className="bola-ok bola-ok-grande" aria-hidden="true">
+          <Icone nome="check" tamanho={30} traco={3} />
+        </span>
+        <h1 id="titulo-enviado">Pedido enviado!</h1>
+        <p>
+          Pode guardar o celular. A resposta aparece aqui e no sino <Icone nome="sino" tamanho={16} />
+          {cargaAberta ? ', ainda hoje.' : '.'}
         </p>
+      </section>
+      <div className="pedido-enviado-lado">
+        <section className="bloco" aria-labelledby="titulo-proximos">
+          <h2 id="titulo-proximos" className="titulo-so-computador">
+            Os próximos passos
+          </h2>
+          <PassosEmTrilho passos={doEnviado} />
+        </section>
+        <NotaComIcone icone="conversa">Se faltar alguma coisa, a secretaria avisa aqui e você corrige só aquele item.</NotaComIcone>
       </div>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault()
-          void enviar()
-        }}
-      >
-        <CampoAcesso rotulo="Nome completo" required autoComplete="name" value={nome} onChange={(e) => setNome(e.target.value)} />
-        <CampoAcesso
-          rotulo="E-mail"
-          type="email"
-          autoComplete="email"
-          placeholder="seu@email.com"
-          required
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-        />
-        <CampoAcesso
-          rotulo="Crie uma senha"
-          detalhe="Pelo menos 8 caracteres, com letras e números."
-          type="password"
-          autoComplete="new-password"
-          required
-          minLength={8}
-          value={senha}
-          onChange={(e) => setSenha(e.target.value)}
-        />
-        <CampoAcesso
-          rotulo="Repita a senha"
-          type="password"
-          autoComplete="new-password"
-          required
-          value={confirmacao}
-          onChange={(e) => setConfirmacao(e.target.value)}
-        />
-        <Mensagem erro={erro} />
-        <button type="submit" className="botao botao-cheio" disabled={enviando}>
-          {enviando ? 'Criando…' : 'Criar acesso e continuar'}
-        </button>
-      </form>
-      <p className="acesso-associar">
-        Já tem login?{' '}
-        <Link to="/entrar" state={{ voltarPara: '/meu-pedido' }}>
-          Entrar
-        </Link>
-      </p>
-      <Link to="/associar" className="link-forte acesso-centro">
-        ← Voltar
-      </Link>
-    </TelaAcesso>
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------
+// Aprovado (13.10): o número, o que muda e o recado da secretaria (também no Início, nos 7 dias seguintes)
+// ---------------------------------------------------------------------
+
+export function BoasVindas({ pedido, recado }: { pedido: Pedido; recado: NotaDaSecretaria | null }) {
+  const quando = pedido.decisao_em ? formatarDataDeInstante(pedido.decisao_em) : null
+  const numero = pedido.associado?.numero_registro
+  const naCarga = aprovadoNaCargaInicial(pedido)
+  return (
+    <div className="boas-vindas-tela">
+      <section className="boas-vindas" aria-labelledby="titulo-boas-vindas">
+        <span className="boas-vindas-rotulo">Pedido aprovado{quando ? ` · ${quando}` : ''}</span>
+        <h1 id="titulo-boas-vindas">Bem-vindo ao COMEP!</h1>
+        <p>
+          {numero !== undefined ? (
+            <>
+              Você é o associado <strong>nº {numeroDoRegistro(numero)}</strong>
+            </>
+          ) : (
+            'Você é associado'
+          )}
+          {naCarga
+            ? `, associado anterior ao sistema (Estatuto, Art. 7º, a)${quando ? `, desde ${quando}` : ''}.`
+            : `, aprovado na Assembleia Ordinária de ${formatarData(pedido.assembleia_data)}.`}
+        </p>
+      </section>
+      <div className={recado ? 'boas-vindas-colunas' : undefined}>
+        <section className="bloco" aria-labelledby="titulo-o-que-muda">
+          <h2 id="titulo-o-que-muda">O que muda agora</h2>
+          <ul className="linhas-com-icone">
+            <li>
+              <Icone nome="grade" tamanho={18} />
+              <span>O sistema se abre: Meu perfil, Minhas mensalidades e os módulos do COMEP.</span>
+            </li>
+            <li>
+              <Icone nome="texto" tamanho={18} />
+              <span>O termo de uso de dados aparece no próximo acesso.</span>
+            </li>
+          </ul>
+        </section>
+        {recado && (
+          <section className="bloco recado-da-secretaria" aria-labelledby="titulo-recado">
+            <span className="rotulo-area" id="titulo-recado">
+              Recado da secretaria
+            </span>
+            <p>"{recado.texto}"</p>
+            {recado.autor?.nome && <span className="detalhe">{recado.autor.nome}, secretaria</span>}
+          </section>
+        )}
+      </div>
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------
+// O que a secretaria conferiu, item por item
+// ---------------------------------------------------------------------
+
+/**
+ * O que o candidato manda de novo: os itens recusados e o documento que ainda não veio. A pendência só com a mensagem
+ * (sem item recusado) abre os dados e a igreja, para ele corrigir o que a mensagem diz.
+ */
+function oQueCorrigir(pedido: Pedido): ItemPedido[] {
+  const recusados = pedido.itens.filter((i) => i.situacao === 'recusado').map((i) => i.item)
+  if (!pedido.comprovante_caminho && !recusados.includes('comprovante')) recusados.push('comprovante')
+  return recusados.length > 0 ? recusados : ['dados_pessoais', 'igreja_titulo']
+}
+
+const NOME_NA_FAIXA: Record<ItemPedido, string> = {
+  dados_pessoais: 'os dados pessoais',
+  igreja_titulo: 'a igreja e o título',
+  foto: 'a foto do rosto',
+  comprovante: 'o documento do título',
+}
+
+/** "Um item voltou: o documento do título. A foto ficou tremida... Mande de novo: só este item." */
+function textoDaPendencia(pedido: Pedido) {
+  const recusados = pedido.itens.filter((i) => i.situacao === 'recusado')
+  if (recusados.length === 0) {
+    // o pedido enviado sem o documento do título (27/11/2026), ou a secretaria que devolveu só com a mensagem
+    return pedido.comprovante_caminho ? (
+      <>
+        <strong>A secretaria pediu uma correção.</strong> {pedido.mensagem_pendencia}
+      </>
+    ) : (
+      <>
+        <strong>Falta o documento do título.</strong> Fotografe a credencial da denominação ou o certificado de consagração e
+        mande por aqui.
+      </>
+    )
+  }
+  const nomes = recusados.map((i) => NOME_NA_FAIXA[i.item])
+  const motivos = recusados.map((i) => i.motivo?.trim()).filter(Boolean)
+  return (
+    <>
+      <strong>{recusados.length === 1 ? 'Um item voltou:' : `${recusados.length} itens voltaram:`}</strong> {nomes.join(' e ')}.{' '}
+      {motivos.length > 0 && `${motivos.join(' ')} `}
+      {recusados.length === 1 ? 'Mande de novo: só este item.' : 'Mande de novo: só estes itens.'}
+    </>
+  )
+}
+
+type LinhaDoItem = { nome: string; detalhe: string; recusado: boolean; selo: { tipo: TipoSelo; texto: string } }
+
+function linhasDoPedido(pedido: Pedido, pessoa: MeusDadosBasicos): LinhaDoItem[] {
+  const enviadoEm = formatarDataDeInstante(pedido.enviado_em ?? pedido.criado_em)
+  const conferido = (item: ItemPedido) => pedido.itens.find((i) => i.item === item)
+  const selo = (item: ItemPedido, feminino = false): LinhaDoItem['selo'] => {
+    const c = conferido(item)
+    if (c?.situacao === 'aprovado') return { tipo: 'aprovado', texto: feminino ? 'Aprovada' : 'Aprovado' }
+    if (c?.situacao === 'recusado') return { tipo: 'recusado', texto: 'Voltou' }
+    return { tipo: 'analise', texto: 'Conferindo' }
+  }
+  const motivo = (item: ItemPedido) => {
+    const c = conferido(item)
+    return c?.situacao === 'recusado' ? (c.motivo?.trim() || 'Voltou: corrija e mande de novo.') : null
+  }
+  const desde = anoDoDesde(pedido.titulo_desde)
+  const igreja = pedido.igreja?.nome ?? (pedido.igreja_informada ? `${pedido.igreja_informada} (escrita por você)` : '')
+  const titulo = [pedido.titulo?.nome, desde && `desde ${desde}`].filter(Boolean).join(' ')
+  const cpf = cpfMascarado(pessoa.cpf)
+  const linha = (nome: string, item: ItemPedido, normal: string, feminino = false): LinhaDoItem => ({
+    nome,
+    detalhe: motivo(item) ?? normal,
+    recusado: motivo(item) !== null,
+    selo: selo(item, feminino),
+  })
+  return [
+    linha('Dados pessoais', 'dados_pessoais', [pessoa.nome, cpf && `CPF ${cpf}`].filter(Boolean).join(' · ')),
+    linha('Igreja e título', 'igreja_titulo', [titulo, igreja].filter(Boolean).join(' · ')),
+    pedido.foto_caminho
+      ? linha('Foto do rosto', 'foto', `enviada em ${enviadoEm}`, true)
+      : { nome: 'Foto do rosto', detalhe: 'ainda não mandou: pode mandar depois', recusado: false, selo: { tipo: 'analise', texto: 'Depois' } },
+    pedido.comprovante_caminho
+      ? linha('O documento do título', 'comprovante', 'a credencial ou o certificado de consagração')
+      : { nome: 'O documento do título', detalhe: 'ainda não mandou', recusado: true, selo: { tipo: 'recusado', texto: 'Falta' } },
+  ]
+}
+
+function OQueASecretariaConferiu({ pedido, pessoa }: { pedido: Pedido; pessoa: MeusDadosBasicos }) {
+  return (
+    <section className="bloco lista-conferida" aria-labelledby="titulo-conferido">
+      <h2 id="titulo-conferido">O que a secretaria conferiu</h2>
+      <ul>
+        {linhasDoPedido(pedido, pessoa).map((linha) => (
+          <li key={linha.nome}>
+            <span className="lista-conferida-texto">
+              <strong>{linha.nome}</strong>
+              <span className={linha.recusado ? 'texto-voltou' : undefined}>{linha.detalhe}</span>
+            </span>
+            <Selo tipo={linha.selo.tipo}>{linha.selo.texto}</Selo>
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }

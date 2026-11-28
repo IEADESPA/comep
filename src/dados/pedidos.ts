@@ -21,6 +21,8 @@ export type DadosPedido = {
   titulo_desde: string
   igreja_id: string
   igreja_informada: string
+  /** o bairro da igreja escrita (opcional; 13.9, decisão de 28/11/2026) */
+  igreja_bairro: string
   denominacao_informada: string
   funcao: string
   pastor_presidente: boolean
@@ -79,7 +81,7 @@ export type Pedido = DadosPedido & {
 }
 
 const CAMPOS_PEDIDO = `
-  id, pessoa_id, situacao, titulo_id, titulo_desde, igreja_id, igreja_informada, denominacao_informada, funcao,
+  id, pessoa_id, situacao, titulo_id, titulo_desde, igreja_id, igreja_informada, igreja_bairro, denominacao_informada, funcao,
   pastor_presidente, foto_caminho, comprovante_caminho, observacoes, declara_principios_fe, declara_estatuto,
   consente_lgpd, declaracoes_em, enviado_em, mensagem_pendencia, aceite_diretor_em, assembleia_data, assembleia_ata,
   motivo_recusa, decisao_em, associado_id, criado_em,
@@ -99,7 +101,8 @@ function paraBanco(d: DadosPedido) {
     titulo_id: d.titulo_id || null,
     titulo_desde: d.titulo_desde || null,
     igreja_id: d.igreja_id || null,
-    igreja_informada: d.igreja_id ? null : vazioParaNulo(d.igreja_informada),
+    igreja_informada: d.igreja_id ? null : vazioParaNulo(semInvisiveis(d.igreja_informada)),
+    igreja_bairro: d.igreja_id ? null : vazioParaNulo(semInvisiveis(d.igreja_bairro)),
     denominacao_informada: d.igreja_id ? null : vazioParaNulo(d.denominacao_informada),
     funcao: vazioParaNulo(d.funcao),
     pastor_presidente: d.pastor_presidente,

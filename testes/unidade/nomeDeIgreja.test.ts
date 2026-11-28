@@ -2,7 +2,7 @@
 // os nomes parecidos ("com ou sem 'Igreja', abreviado ou não") para a secretaria ligar todos de uma vez depois.
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { chaveDaIgreja, mesmaIgreja } from '../../src/utilitarios/nomeDeIgreja.ts'
+import { chaveDaIgreja, igrejaPeloNome, mesmaIgreja } from '../../src/utilitarios/nomeDeIgreja.ts'
 
 describe('o nome da igreja escrita no pedido', () => {
   it('junta com ou sem "Igreja", abreviado ou não, com ou sem acento e maiúscula', () => {
@@ -26,5 +26,17 @@ describe('o nome da igreja escrita no pedido', () => {
 
   it('a chave tira o "Igreja", os sinais e as palavras de ligação', () => {
     assert.equal(chaveDaIgreja('Ig. Evangélica Assembleia de Deus — Bairro da Paz'), 'evangelica assembleia deus bairro paz')
+  })
+
+  it('o pedido em 3 passos: o nome escrito acha a igreja do sistema, ou vai como ele escreveu (13.9)', () => {
+    const igrejas = [
+      { id: 'a', nome: 'Igreja Missão Rio Verde' },
+      { id: 'b', nome: 'Assembleia de Deus Bairro da Paz' },
+    ]
+    assert.equal(igrejaPeloNome('missao rio verde', igrejas)?.id, 'a')
+    assert.equal(igrejaPeloNome('Ig. Assembleia de Deus — Bairro da Paz', igrejas)?.id, 'b')
+    assert.equal(igrejaPeloNome('Igreja Missão Rio Verde II', igrejas), null, 'outra igreja: vai como ele escreveu')
+    assert.equal(igrejaPeloNome('', igrejas), null)
+    assert.equal(igrejaPeloNome('Igreja', igrejas), null)
   })
 })
