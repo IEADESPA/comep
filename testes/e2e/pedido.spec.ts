@@ -332,6 +332,7 @@ test('depois da data: o "Cadastrar ministro" fecha e o pedido segue o estatuto (
   const sufixo = sufixoUnico(info.project.name)
   const nome = `Candidato AGO E2E ${sufixo}`
   const email = `e2e.ago.${sufixo}@example.com`
+  const igrejaEscrita = `Igreja Presidida E2E ${sufixo}`
   const presidida = 'Igreja Fictícia do Presidente (teste)'
 
   // A presidência muda a data nas Configurações e, no fim, devolve uma data que deixa a carga aberta (M-4)
@@ -347,12 +348,13 @@ test('depois da data: o "Cadastrar ministro" fecha e o pedido segue o estatuto (
     await expect(page.getByText(`O cadastro direto de associado anterior ao sistema foi até ${dataBr(ontem)}.`, { exact: false })).toBeVisible()
     await expect(page.getByLabel(/^Nome completo/)).toHaveCount(0)
 
-    // 1. O candidato: o "Como se associar" já mostra a assembleia; ele diz que preside uma igreja do sistema
+    // 1. O candidato: o "Como se associar" já mostra a assembleia; ele escreve a igreja (ainda não está no sistema) e
+    // diz que a preside
     await abrirComoSeAssociar(page)
     await expect(page.getByText(/quem se cadastra entra como associado anterior ao sistema/)).toHaveCount(0)
     await expect(page.getByRole('list', { name: 'Como funciona o pedido' })).toContainText('A Assembleia Ordinária aprova')
     await criarOAcesso(page, nome, email)
-    await preencherOPasso2(page, { celular: '(94) 93333-3333', igreja: presidida, presido: true, achada: true })
+    await preencherOPasso2(page, { celular: '(94) 93333-3333', igreja: igrejaEscrita, presido: true })
     await enviarOPasso3(page)
     await expect(page.getByText(/^Pode guardar o celular\. A resposta aparece aqui e no sino\s*\.$/)).toBeVisible()
     const candidato = await guardarSessao(page)
@@ -365,16 +367,26 @@ test('depois da data: o "Cadastrar ministro" fecha e o pedido segue o estatuto (
     await expect(passos).toContainText('A Assembleia Ordinária aprova')
     await expect(passos).toContainText('o número sai na aprovação')
 
-    // 3. A secretaria manda para a assembleia. S6-03: a igreja já tem pastor presidente, e a conferência tem a saída
-    // (tirar a marca, com a confirmação)
+    // 3. Depois da data, a assembleia só recebe o pedido com uma igreja do sistema: a secretaria liga a igreja escrita a
+    // uma que já está lá. S6-03: essa igreja já tem pastor presidente, e a conferência tem a saída (tirar a marca, com a
+    // confirmação)
     await trocarPara(page, 'presidencia')
     await abrirOPedidoNaFila(page, nome)
     const mandar = page.getByRole('region', { name: 'Mandar para a assembleia' })
     await expect(mandar).toContainText(`A carga inicial terminou em ${dataBr(ontem)}`)
+    await expect(mandar).toContainText('Para a assembleia, o pedido precisa de uma igreja que já está no sistema')
+    await expect(mandar.getByRole('button', { name: 'Mandar para a assembleia' })).toBeDisabled()
+    const igreja = page.getByRole('list', { name: 'O que ele mandou' }).getByRole('listitem', { name: 'A igreja' })
+    await igreja.getByRole('button', { name: 'Ligar a uma igreja' }).click()
+    const daIgreja = page.getByRole('region', { name: 'A igreja deste pedido' })
+    await expect(daIgreja).toContainText(igrejaEscrita)
+    await daIgreja.getByRole('radio', { name: /^Ligar a uma igreja que já está no sistema/ }).check()
+    await daIgreja.getByLabel('Buscar a igreja').fill('Presidente (teste)')
+    await daIgreja.getByRole('list', { name: 'Igrejas no sistema' }).getByRole('radio', { name: presidida }).check()
+    await page.getByRole('button', { name: 'Continuar a conferência' }).click()
+    await expect(igreja).toContainText(`${presidida} · diz que é o pastor presidente · ligada por você (ele escreveu "${igrejaEscrita}")`)
     await mandar.getByRole('button', { name: 'Mandar para a assembleia' }).click()
     await expect(page.getByRole('alert')).toContainText('A igreja já tem um pastor presidente no COMEP')
-    const igreja = page.getByRole('list', { name: 'O que ele mandou' }).getByRole('listitem', { name: 'A igreja' })
-    await expect(igreja).toContainText('diz que é o pastor presidente')
     await igreja.getByRole('button', { name: 'Tirar a marca de pastor presidente' }).click()
     await igreja.getByRole('group', { name: 'Tirar a marca de pastor presidente' }).getByRole('button', { name: 'Tirar a marca', exact: true }).click()
     await expect(mensagemNaTela(page, 'Marca de pastor presidente tirada do pedido.')).toBeVisible()
