@@ -203,7 +203,11 @@ export function vigiarPedidos(page: Page): void {
     if (doSupabase(pedido)) vigia.pendentes.set(pedido, Date.now())
   })
   page.on('requestfailed', (pedido) => {
-    if (doSupabase(pedido)) anotar(pedido, `falhou (${pedido.failure()?.errorText ?? 'sem motivo'})`)
+    if (!doSupabase(pedido)) return
+    const motivo = pedido.failure()?.errorText ?? 'sem motivo'
+    // o ERR_ABORTED é o pedido da página que ficou para trás ao navegar (não diz nada do banco)
+    if (motivo === 'net::ERR_ABORTED') return void vigia.pendentes.delete(pedido)
+    anotar(pedido, `falhou (${motivo})`)
   })
   page.on('requestfinished', (pedido) => {
     if (!doSupabase(pedido)) return
@@ -253,13 +257,12 @@ export async function descreverTela(page: Page): Promise<string> {
   return linhas.join('\n')
 }
 
-/** Espera o alvo aparecer; se não vier, o erro diz o que a tela mostrava (ver descreverTela). */
+/** Espera o alvo aparecer; se não vier, o erro diz o que a tela mostrava (ver descreverTela). O erro do expect vai como "cause". */
 export async function esperarNaTela(page: Page, alvo: Locator, oQueEsperava: string): Promise<void> {
   try {
     await expect(alvo).toBeVisible()
   } catch (erro) {
-    const original = erro instanceof Error ? erro.message.split('\n').slice(0, 3).join(' ') : String(erro)
-    throw new Error(`Não apareceu na tela: ${oQueEsperava}.\n${await descreverTela(page)}\n(${original})`, { cause: erro })
+    throw new Error(`Não apareceu na tela: ${oQueEsperava}.\n${await descreverTela(page)}`, { cause: erro })
   }
 }
 
@@ -323,8 +326,18 @@ export async function cadastrarMinistro(page: Page, dados: MinistroDeTeste): Pro
   // A carga inicial (26/11/2026) fecha o "Cadastrar ministro" depois da data das Configurações: no banco de teste, a
   // presidência estende a data (Configurações › Carga inicial dos associados), senão os testes que cadastram param aqui
   const fechada = page.getByRole('heading', { name: 'A carga inicial terminou' })
-  // No PR #64 e no #65 (28/11/2026), no celular, nem o formulário nem o aviso vieram em 15 s: o erro diz o que veio
-  await esperarNaTela(page, page.getByLabel(/^Nome completo/).or(fechada), 'o formulário "Cadastrar ministro" (ou o aviso da carga inicial)')
+  const formulario = page.getByLabel(/^Nome completo/).or(fechada)
+  // No PR #64 e no #65 (28/11/2026), no celular (a segunda metade da rodada completa), nem o formulário nem o aviso vieram
+  // em 15 s: o comep-teste, no plano grátis, às vezes para alguns segundos sob a carga da rodada (consultas simples
+  // chegaram a 7 s, e o limite do banco é 8 s). Aqui o cadastro é só o preparo do teste: como a pessoa faria, a página
+  // recarrega UMA vez (o registro diz o que a tela mostrava); se não vier de novo, o erro diz o que veio.
+  try {
+    await expect(formulario).toBeVisible()
+  } catch {
+    console.warn(`cadastrarMinistro: o formulário não veio em 15 s; a página recarrega uma vez.\n${await descreverTela(page)}`)
+    await page.reload()
+    await esperarNaTela(page, formulario, 'o formulário "Cadastrar ministro" (ou o aviso da carga inicial), depois de recarregar')
+  }
   if (await fechada.isVisible()) {
     throw new Error('A carga inicial do banco de teste terminou: estenda a data em Configurações › Carga inicial dos associados.')
   }
