@@ -6467,6 +6467,22 @@ li.feito .numero-passo {
   color: var(--cor-atencao-texto);
 }
 
+/* A ficha do ministro › Título: o título suspenso pela igreja (quando, quem e o motivo; I-A, 28/11/2026) */
+.titulo-suspenso {
+  display: grid;
+  gap: 4px;
+  margin-top: 12px;
+}
+
+.titulo-suspenso p {
+  margin: 0;
+}
+
+.titulo-suspenso-motivo {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 /* Ministros › Mudanças das igrejas (rodada 36) */
 .mudancas-busca {
   flex: 0 1 300px;

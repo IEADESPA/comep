@@ -179,6 +179,24 @@ export async function atualizarContato(
   return error ? falha(error) : ok(null)
 }
 
+/** O título suspenso pela igreja, como a ficha mostra: quando, quem suspendeu e o motivo (que só o COMEP lê). */
+export type SuspensaoDoTitulo = {
+  em: string
+  /** "Pr. André (preside a Igreja Vida Nova)" ou "Pb. Daniel (secretário da Igreja Vida Nova, com acesso)" */
+  quem: string
+  motivo: string | null
+}
+
+/** A suspensão do título atual (null = não está suspenso). Só a secretaria e a presidência do COMEP: o banco confere. */
+export async function suspensaoDoTitulo(pessoaId: string): Promise<Resultado<SuspensaoDoTitulo | null>> {
+  const { data, error } = await cliente().rpc('suspensao_do_titulo', { p_pessoa_id: pessoaId })
+  return error ? falha(error) : ok((data as SuspensaoDoTitulo | null) ?? null)
+}
+
+/**
+ * O título novo, pela ficha. Enquanto o título está suspenso pela igreja, o banco recusa (e explica o caminho): a
+ * suspensão só acaba quando a igreja devolve o título ou quando a secretaria a desfaz em Mudanças das igrejas.
+ */
 export async function registrarTitulo(pessoaId: string, tituloId: string, desde: string): Promise<Resultado<null>> {
   const { error } = await cliente()
     .from('titulos_pessoa')
