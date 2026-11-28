@@ -188,7 +188,7 @@ describe('Ministros: o contador começa do maior número que já existe (M-4, D1
     }
     const maior = (await db.query<{ m: number }>('select max(numero_registro) as m from public.associados')).rows[0].m
     // aplica o contador e o que vem depois dele
-    for (const migracao of ['20261127130000', '20261127140000', '20261127140100', '20261128090000']) await aplicarMigracao(db, migracao)
+    for (const migracao of ['20261127130000', '20261127140000', '20261127140100', '20261128093000']) await aplicarMigracao(db, migracao)
     const p = await db.query<{ id: string }>("insert into public.pessoas (nome) values ('Depois do Contador') returning id")
     const r = await db.query<{ n: number }>(
       "insert into public.associados (pessoa_id, forma_admissao) values ($1, 'cadastro_inicial') returning numero_registro as n",
