@@ -75,6 +75,7 @@ describe('O título suspenso pela igreja não some pela ficha do ministro (I-A, 
   const quantasLinhas = async (de: string) =>
     (await um<{ n: number }>('select count(*)::int as n from public.titulos_pessoa where pessoa_id = $1', [de])).n
 
+  let titulosDeAntes = 0
   async function usuarioAssociado(email: string, nome: string, presidente: boolean, tituloInicial = 'Presbítero') {
     const u = await criarUsuario(db, email, nome)
     pessoa[u] = (await um<{ id: string }>('select id from public.pessoas where usuario_id = $1', [u])).id
@@ -85,7 +86,15 @@ describe('O título suspenso pela igreja não some pela ficha do ministro (I-A, 
       presidente,
       presidente ? null : 'Dirigente de congregação',
     ])
-    await db.query('insert into public.titulos_pessoa (pessoa_id, titulo_id) values ($1, $2)', [pessoa[u], titulo[tituloInicial]])
+    // O título de antes do sistema, com a data de criação dele (um minuto depois do ministro anterior): no PGlite o
+    // relógio anda de milissegundo em milissegundo, e uma linha nova gravada no comando seguinte poderia nascer no
+    // mesmo instante que esta (e o banco a recusaria, porque o mesmo ministro não tem duas linhas vivas no mesmo
+    // instante). Os instantes dos testes ficam só os que cada teste escolhe.
+    titulosDeAntes += 1
+    await db.query(
+      "insert into public.titulos_pessoa (pessoa_id, titulo_id, criado_em) values ($1, $2, timestamptz '2021-06-01 09:00-03' + $3 * interval '1 minute')",
+      [pessoa[u], titulo[tituloInicial], titulosDeAntes],
+    )
     return u
   }
 
@@ -356,7 +365,8 @@ describe('O título suspenso pela igreja não some pela ficha do ministro (I-A, 
   it('a linha arquivada que nasceu junto com a que vale não volta a valer: desarquivar a gêmea é recusado', async () => {
     const m = await usuarioAssociado('gemeo3@teste.local', 'Pb. Gêmeo 3 Fictício', false)
     const de = pessoa[m]
-    // o dono das tabelas grava as duas juntas, uma já arquivada (só uma viva: entra)
+    // o dono das tabelas grava as duas juntas (no mesmo comando: o mesmo instante), uma já arquivada. Só uma nasce
+    // viva no instante (a inicial, Presbítero, é de antes): entra
     await db.query(
       'insert into public.titulos_pessoa (pessoa_id, titulo_id, arquivado_em) values ($1, $2, null), ($1, $3, now())',
       [de, titulo.Evangelista, titulo['Pastor(a)']],
@@ -365,10 +375,11 @@ describe('O título suspenso pela igreja não some pela ficha do ministro (I-A, 
     await assert.rejects(arquivarLinha(secretaria, await linhaDoTitulo(de, 'Pastor(a)'), false), erroComCodigo('23505'))
     assert.equal(await vigentes(de), 2) // a inicial (Presbítero, de antes) e o Evangelista
 
-    // a regra é por ministro: dois ministros diferentes recebem o título no mesmo instante, como sempre
-    const outro = await usuarioAssociado('gemeo4@teste.local', 'Pb. Gêmeo 4 Fictício', false)
-    await db.query('insert into public.titulos_pessoa (pessoa_id, titulo_id) values ($1, $3), ($2, $3)', [de, pessoa[outro], titulo['Pastor(a)']])
-    assert.equal((await linhaAtual(de)).nome, 'Pastor(a)')
+    // a regra é por ministro: dois ministros diferentes recebem o título no mesmo comando (o mesmo instante), como sempre
+    const umGemeo = await usuarioAssociado('gemeo4@teste.local', 'Pb. Gêmeo 4 Fictício', false)
+    const outro = await usuarioAssociado('gemeo5@teste.local', 'Pb. Gêmeo 5 Fictício', false)
+    await db.query('insert into public.titulos_pessoa (pessoa_id, titulo_id) values ($1, $3), ($2, $3)', [pessoa[umGemeo], pessoa[outro], titulo['Pastor(a)']])
+    assert.equal((await linhaAtual(pessoa[umGemeo])).nome, 'Pastor(a)')
     assert.equal((await linhaAtual(pessoa[outro])).nome, 'Pastor(a)')
   })
 

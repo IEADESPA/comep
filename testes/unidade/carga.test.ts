@@ -3,6 +3,7 @@
 // o erro num aviso em cima (reconferência do título suspenso, R-1, 28/11/2026). Rodar: npm test
 
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { describe, it } from 'node:test'
 import { proximaCarga, type Carga } from '../../src/utilitarios/carga.ts'
 
@@ -43,5 +44,51 @@ describe('a carga da tela', () => {
   it('as outras telas (sem manter) seguem como antes: a recarga que falha troca a tela pelo erro', () => {
     assert.deepEqual(proximaCarga(aberta, falhou), { situacao: 'erro', erro: SEM_CONEXAO })
     assert.deepEqual(proximaCarga(aberta, falhou, {}), { situacao: 'erro', erro: SEM_CONEXAO })
+  })
+})
+
+// ---------------------------------------------------------------------
+// As ligações nas telas, lidas do texto (como o estilos.test.ts e o emBreve.test.ts): a ficha do ministro pede a
+// opção, e o MostrarCarga mostra o aviso em cima do conteúdo, que continua na tela.
+// ---------------------------------------------------------------------
+
+const lerFonte = (caminho: string) => readFileSync(new URL(`../../src/${caminho}`, import.meta.url), 'utf8')
+
+/** O trecho entre a abertura e o fechamento do parêntese ou da chave que começa em `inicio`. */
+function blocoDesde(texto: string, inicio: number): string {
+  const abre = texto[inicio]
+  const fecha = abre === '(' ? ')' : '}'
+  let nivel = 0
+  for (let i = inicio; i < texto.length; i++) {
+    if (texto[i] === abre) nivel++
+    else if (texto[i] === fecha && --nivel === 0) return texto.slice(inicio, i + 1)
+  }
+  throw new Error(`sem o fechamento de "${abre}"`)
+}
+
+describe('as telas usam a carga como combinado', () => {
+  it('a ficha do ministro (a função Ficha) busca com a opção de manter os dados na falha da recarga', () => {
+    const fonte = lerFonte('telas/ministros/DetalheMinistro.tsx')
+    const ficha = fonte.indexOf('function Ficha(')
+    assert.ok(ficha >= 0, 'a função Ficha sumiu de DetalheMinistro.tsx')
+    const chamada = fonte.indexOf('useCarregar(', ficha)
+    assert.ok(chamada >= 0, 'a Ficha não usa mais o useCarregar')
+    const argumentos = blocoDesde(fonte, chamada + 'useCarregar'.length)
+    assert.match(argumentos, /,\s*\{\s*manterNaFalhaDaRecarga:\s*true\s*\}\s*\)$/)
+  })
+
+  it('o MostrarCarga mostra o erro da recarga num aviso, com o "Tentar de novo", e mostra o conteúdo também', () => {
+    const fonte = lerFonte('componentes/Basicos.tsx')
+    const funcao = fonte.indexOf('export function MostrarCarga')
+    assert.ok(funcao >= 0, 'o MostrarCarga sumiu de Basicos.tsx')
+    const corpo = blocoDesde(fonte, fonte.indexOf('{', fonte.indexOf(') {', funcao)))
+    const aviso = corpo.indexOf('{carga.erroDaRecarga && (')
+    assert.ok(aviso >= 0, 'o aviso da recarga sumiu')
+    const trechoDoAviso = blocoDesde(corpo, aviso + '{carga.erroDaRecarga && '.length)
+    assert.match(trechoDoAviso, /role="alert"/)
+    assert.match(trechoDoAviso, /A tela não se atualizou\./)
+    assert.match(trechoDoAviso, /onClick=\{recarregar\}/)
+    // o conteúdo vem depois do aviso, no mesmo retorno: a tela não é trocada pelo erro
+    assert.ok(corpo.indexOf('{children(carga.dados)}', aviso) > aviso, 'o conteúdo não fica na tela com o aviso')
   })
 })
