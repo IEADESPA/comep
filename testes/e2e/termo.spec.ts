@@ -1,7 +1,10 @@
 // Telas novas, parte 13 (Fase 5.5): o termo de uso de dados (LGPD). O primeiro acesso de um associado fictício: logo
 // depois de criar a senha, o termo aparece na tela inteira (o resumo em 9 pontos, o dado sensível, o opcional e o
-// aceite); "Agora não" deixa entrar e pergunta de novo no próximo acesso; aceito, fica em Meu perfil › Privacidade.
-// A secretaria (aqui, a presidência fictícia) vê as versões e quem aceitou. Também: Meu perfil › Segurança.
+// aceite); "Agora não" deixa entrar por 7 dias e pergunta de novo no próximo acesso; depois do prazo (simulado na
+// resposta do banco), só "Aceitar" ou "Sair do sistema"; aceito, fica em Meu perfil › Privacidade. Rodada 38
+// (termo-lgpd-3): retirar o consentimento é o pedido de desligamento e exclusão, que a secretaria (aqui, a presidência
+// fictícia) vê com o prazo de 15 dias; ela fecha o pedido como "A pessoa desistiu", para não deixar pedido aberto nem
+// desligar ninguém no banco de teste. A secretaria vê as versões e quem aceitou. Também: Meu perfil › Segurança.
 import { expect, test, type Page } from '@playwright/test'
 import { arquivarAssociadoDeTeste, arquivoDaSessao, cadastrarMinistro, abrirAbaDaFicha, mensagemNaTela, sufixoUnico, trocarPara } from './ajuda'
 
@@ -21,8 +24,8 @@ async function arquivarSobrasDeRodadasAnteriores(page: Page) {
   for (const sobra of sobras) await arquivarAssociadoDeTeste(page, sobra)
 }
 
-test('primeiro acesso: o termo na tela inteira, "Agora não", o aceite com o dado sensível e Meu perfil › Privacidade', async ({ page }, info) => {
-  test.setTimeout(240_000)
+test('primeiro acesso: o termo na tela inteira, "Agora não" por 7 dias, o aceite, Privacidade e retirar o consentimento', async ({ page }, info) => {
+  test.setTimeout(300_000)
   await arquivarSobrasDeRodadasAnteriores(page)
   const marca = sufixoUnico(info.project.name)
   const nome = `${PREFIXO} ${marca}`
@@ -58,15 +61,32 @@ test('primeiro acesso: o termo na tela inteira, "Agora não", o aceite com o dad
     await expect(page.getByText('Minuta.', { exact: true })).toBeVisible()
     await page.goBack()
 
-    // "Agora não": entra no sistema
+    // "Agora não": diz até quando adia (7 dias, a data vem do banco) e entra no sistema
+    await expect(page.locator('.termo-nota-adiar')).toContainText(/"Agora não" adia (por 7 dias: )?até \d\d\/\d\d\/\d{4}/)
     await page.getByRole('button', { name: 'Agora não' }).click()
     await expect(titulo).toHaveCount(0)
     await expect(page.locator('.estrutura')).toBeVisible()
 
-    // no próximo acesso (nova aba), pergunta de novo; aceita, com o WhatsApp desligado
+    // depois dos 7 dias (simulado: o banco responde que o prazo terminou), o "Agora não" vira "Sair do sistema"
     const nova = await page.context().newPage()
+    const meuTermo = '**/rest/v1/rpc/meu_termo*'
+    await nova.route(meuTermo, async (rota) => {
+      const resposta = await rota.fetch()
+      const termo = (await resposta.json()) as Record<string, unknown>
+      await rota.fulfill({ response: resposta, json: { ...termo, pode_adiar: false, adiar_ate: '2026-11-20' } })
+    })
     await nova.goto('painel')
     await expect(nova.getByRole('heading', { name: 'O termo de uso dos seus dados', level: 1 })).toBeVisible()
+    await expect(nova.getByRole('button', { name: 'Agora não' })).toHaveCount(0)
+    await expect(nova.getByRole('button', { name: 'Sair do sistema' })).toBeVisible()
+    await expect(nova.getByRole('alert').filter({ hasText: 'O prazo para adiar terminou em 20/11/2026.' })).toContainText(
+      'Não quer aceitar? Fale com a secretaria: é o pedido de desligamento.',
+    )
+    await nova.unroute(meuTermo)
+
+    // no próximo acesso (dentro dos 7 dias), pergunta de novo; aceita, com o WhatsApp desligado
+    await nova.reload()
+    await expect(nova.getByRole('button', { name: 'Agora não' })).toBeVisible()
     await nova.getByRole('switch', { name: 'Receber avisos pelo WhatsApp' }).click()
     await nova.getByRole('checkbox', { name: /^Li e aceito o termo de uso de dados \(versão \d+\), inclusive o uso do dado sensível/ }).check()
     await nova.getByRole('button', { name: 'Aceitar e continuar' }).click()
@@ -81,7 +101,38 @@ test('primeiro acesso: o termo na tela inteira, "Agora não", o aceite com o dad
     await nova.goto('meu-perfil/seguranca')
     await expect(nova.getByRole('region', { name: 'A digital: em breve' })).toContainText('Por enquanto, entre com o seu e-mail e a sua senha.')
     await expect(nova.getByRole('region', { name: 'Os aparelhos em que você entrou' })).toContainText(/entrou em \d\d\/\d\d\/\d{4}, às \d{1,2}h/)
+
+    // retirar o consentimento (termo-lgpd-3): o pedido, sem barrar quem tem mensalidade em aberto
+    await nova.goto('meu-perfil/privacidade')
+    await expect(nova.getByText('é pedir para sair do COMEP e apagar os seus dados. A secretaria responde em até 15 dias.')).toBeVisible()
+    await nova.getByRole('link', { name: 'Retirar o consentimento' }).click()
+    await expect(nova.getByRole('heading', { name: 'Retirar o consentimento', level: 1 })).toBeVisible()
+    await expect(nova.getByRole('region', { name: 'O que acontece' }).getByRole('listitem')).toHaveCount(4)
+    await expect(nova.getByText('Você está em dia.').or(nova.getByText(/^Você tem R\$/)).first()).toBeVisible()
+    const pedirRetirada = nova.getByRole('button', { name: 'Pedir o desligamento e a exclusão' })
+    await expect(pedirRetirada).toBeDisabled()
+    await nova.getByLabel('Quer dizer o motivo?').fill('Teste de ponta a ponta')
+    await nova.getByRole('checkbox', { name: /^Entendi: vou sair do COMEP/ }).check()
+    await pedirRetirada.click()
+    await expect(nova.getByRole('status').filter({ hasText: 'Pedido mandado em' })).toContainText(/A secretaria responde até \d\d\/\d\d\/\d{4}/)
+    await nova.goto('meu-perfil/privacidade')
+    const pedidos = nova.getByRole('list', { name: 'Os seus pedidos' })
+    await expect(pedidos).toContainText('Esperando a secretaria')
+    await expect(pedidos).toContainText(/A secretaria responde até \d\d\/\d\d\/\d{4}\./)
     await nova.close()
+
+    // a presidência vê o pedido com o prazo e a situação das mensalidades, e fecha como "A pessoa desistiu"
+    await trocarPara(page, 'presidencia')
+    await page.goto('configuracoes/termo')
+    const pedido = page.getByRole('listitem', { name: `Pedido de ${nome}` })
+    await expect(pedido).toContainText('Retirada do consentimento: o desligamento e a exclusão: Teste de ponta a ponta')
+    await expect(pedido).toContainText(/Responder até \d\d\/\d\d\/\d{4}/)
+    await expect(pedido).toContainText('Mensalidades')
+    await expect(pedido.getByRole('button', { name: 'Atender: registrar o desligamento' })).toBeDisabled()
+    await pedido.getByLabel('Resposta').fill('Teste de ponta a ponta: fechado sem desligar.')
+    await pedido.getByRole('button', { name: 'A pessoa desistiu' }).click()
+    await expect(mensagemNaTela(page, 'Resposta guardada')).toBeVisible()
+    await expect(pedido).toContainText('Não atendido')
   } finally {
     await arquivarAssociadoDeTeste(page, nome)
   }
@@ -93,5 +144,4 @@ test('a secretaria vê as versões do termo e quem aceitou', async ({ page }) =>
   await expect(page.getByRole('table')).toContainText('Versão 1')
   await expect(page.getByRole('heading', { name: /^Aceitaram a versão \d+$/ })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Pedidos de exclusão' })).toBeVisible()
-  void mensagemNaTela
 })

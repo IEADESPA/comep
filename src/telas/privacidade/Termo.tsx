@@ -229,7 +229,7 @@ function TelaDoTermo({
             </div>
             {!prazo.podeAdiar ? (
               <p className="faixa-icone area-pessoas" role="alert">
-                <Icone nome="alerta" tamanho={18} />
+                <Icone nome="alerta" tamanho={18} traco={2.4} />
                 <span>
                   <strong>O prazo para adiar terminou{prazo.ate ? ` em ${formatarData(prazo.ate)}` : ''}.</strong> Para continuar usando o
                   sistema, aceite o termo. Não quer aceitar? Fale com a secretaria: é o pedido de desligamento.

@@ -17,7 +17,11 @@ import { useCarregar } from '../../estado/useCarregar'
 import { formatarData, formatarDataDeInstante, hojeIso } from '../../utilitarios/formatos'
 
 // Administração › Termo de uso de dados (rodada 19, a tela "Secretaria · versões"; parte 13): as versões, quem
-// aceitou, o lembrete, a versão nova (o rascunho e publicar) e os pedidos de exclusão dos titulares.
+// aceitou, o lembrete, a versão nova (o rascunho e publicar) e os pedidos de exclusão dos titulares. Desde a rodada 38
+// (termo-lgpd-3), também a retirada do consentimento: o prazo de 15 dias, o valor em aberto (que não barra o pedido) e,
+// ao atender, o desligamento a pedido (Estatuto, Art. 8º, I).
+
+const reais = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 
 type Retorno = { sucesso?: string; erro?: string | null }
 
@@ -283,9 +287,15 @@ function PedidosDosTitulares({
 function PedidoTitular({ p, escreve, concluir }: { p: PedidoDoTitular; escreve: boolean; concluir: (r: { erro: string | null }, s: string) => boolean }) {
   const [resposta, setResposta] = useState('')
   const [enviando, setEnviando] = useState(false)
+  const retirada = p.tipo === 'retirada'
+  const atrasado = p.situacao === 'pendente' && p.responder_ate < hojeIso()
   async function responder(atendido: boolean) {
     setEnviando(true)
-    concluir(await responderPedidoTitular(p.id, atendido, resposta), 'Resposta guardada: a pessoa vê em Meu perfil › Privacidade.')
+    const aviso =
+      retirada && atendido
+        ? 'Desligamento registrado (a pedido, Art. 8º, I): a pessoa vê a resposta em Meu perfil › Privacidade.'
+        : 'Resposta guardada: a pessoa vê em Meu perfil › Privacidade.'
+    concluir(await responderPedidoTitular(p.id, atendido, resposta), aviso)
     setEnviando(false)
   }
   return (
@@ -294,19 +304,35 @@ function PedidoTitular({ p, escreve, concluir }: { p: PedidoDoTitular; escreve: 
         <strong>
           {p.nome} · {formatarDataDeInstante(p.criado_em)}
         </strong>
-        <span>{p.texto}</span>
+        <span>
+          {retirada ? 'Retirada do consentimento: o desligamento e a exclusão' : 'Pedido de exclusão'}
+          {p.texto ? `: ${p.texto}` : retirada ? ' (sem motivo)' : ''}
+        </span>
+        {p.situacao === 'pendente' && (
+          <span className={atrasado ? 'texto-perigo' : undefined}>
+            Responder até {formatarData(p.responder_ate)}
+            {atrasado && ' (passou do prazo)'}
+          </span>
+        )}
+        {retirada && p.em_aberto !== null && (
+          <span>{p.em_aberto > 0 ? `Mensalidades em aberto: ${reais(p.em_aberto)} (não impede a saída)` : 'Mensalidades: em dia'}</span>
+        )}
         {p.resposta && <span>Resposta: {p.resposta}</span>}
         {p.situacao === 'pendente' && escreve && (
           <span className="form-linha">
             <label>
               Resposta *
-              <input value={resposta} onChange={(e) => setResposta(e.target.value)} placeholder="O que foi feito, ou por que a lei manda guardar" />
+              <input
+                value={resposta}
+                onChange={(e) => setResposta(e.target.value)}
+                placeholder={retirada ? 'O que foi combinado com a pessoa' : 'O que foi feito, ou por que a lei manda guardar'}
+              />
             </label>
             <button type="button" className="botao" disabled={enviando || resposta.trim().length < 3} onClick={() => void responder(true)}>
-              Atendido
+              {retirada ? 'Atender: registrar o desligamento' : 'Atendido'}
             </button>
             <button type="button" className="botao botao-secundario" disabled={enviando || resposta.trim().length < 3} onClick={() => void responder(false)}>
-              Não dá para atender
+              {retirada ? 'A pessoa desistiu' : 'Não dá para atender'}
             </button>
           </span>
         )}

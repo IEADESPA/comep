@@ -108,7 +108,7 @@ function PedirRetirada({ r, aoPedir }: { r: MinhaRetirada; aoPedir: () => void }
     <section className="bloco retirar-pedido" aria-label="O pedido">
       {r.em_aberto > 0 ? (
         <p className="faixa-icone area-eventos">
-          <Icone nome="alerta" tamanho={18} />
+          <Icone nome="alerta" tamanho={18} traco={2.4} />
           <span>
             <strong>Você tem {reais(r.em_aberto)} em aberto.</strong> Procure a secretaria para combinar o pagamento. O pedido vale
             assim mesmo: o valor fica registrado pelo prazo da lei e, se você voltar, volta com ele.
@@ -116,7 +116,7 @@ function PedirRetirada({ r, aoPedir }: { r: MinhaRetirada; aoPedir: () => void }
         </p>
       ) : (
         <p className="faixa-icone area-financas">
-          <Icone nome="check" tamanho={18} />
+          <Icone nome="check" tamanho={18} traco={2.4} />
           <span>
             <strong>Você está em dia.</strong> Pode sair livremente.
           </span>
@@ -154,7 +154,7 @@ function PedidoMandado({ pedido }: { pedido: NonNullable<MinhaRetirada['pedido']
   return (
     <section className="bloco retirar-pedido" aria-label="O pedido">
       <p className="faixa-icone area-eventos" role="status">
-        <Icone nome="relogio" tamanho={18} />
+        <Icone nome="relogio" tamanho={18} traco={2.4} />
         <span>
           <strong>Pedido mandado em {formatarDataDeInstante(pedido.criado_em)}.</strong> A secretaria responde até{' '}
           {formatarData(pedido.responder_ate)}. Se precisar de mais tempo, ela avisa o motivo e o novo prazo.
