@@ -10,6 +10,7 @@ import { minhaIgreja } from '../../dados/igrejas'
 import { meuPedido } from '../../dados/pedidos'
 import { NOME_DO_PERFIL, type MinhaConta } from '../../dados/perfis'
 import { useSessao } from '../../estado/contexto'
+import { useCargaInicial } from '../../estado/useCargaInicial'
 import { useCarregar } from '../../estado/useCarregar'
 import { agendaProxima, paraVoce, type ItemParaVoce } from '../../estado/resumos'
 import { dataPorExtenso, diaEMes, formatarData, saudacaoDaHora } from '../../utilitarios/formatos'
@@ -262,6 +263,7 @@ function CredencialNoInicio({ conta }: { conta: MinhaConta }) {
 
 function InicioSemPerfil({ pessoaId }: { pessoaId: string }) {
   const [carga] = useCarregar(() => meuPedido(pessoaId))
+  const { aberta: cargaAberta } = useCargaInicial()
   const pedido = carga.situacao === 'ok' ? carga.dados : null
   const semPedido = !pedido || pedido.situacao === 'recusado' || pedido.situacao === 'desistiu'
   const explica =
@@ -270,7 +272,9 @@ function InicioSemPerfil({ pessoaId }: { pessoaId: string }) {
       : pedido?.situacao === 'recusado'
         ? 'O último pedido foi recusado. Você pode fazer um novo.'
         : semPedido
-          ? 'Preencha os seus dados e envie os documentos. A secretaria confere e o pedido vai para a assembleia.'
+          ? cargaAberta
+            ? 'Preencha os seus dados e envie os documentos. A secretaria confere e aprova: você entra como associado anterior ao sistema.'
+            : 'Preencha os seus dados e envie os documentos. A secretaria confere e o pedido vai para a assembleia.'
           : 'A secretaria confere os seus dados e documentos. Se faltar alguma coisa, o aviso aparece aqui e no sino.'
 
   return (
@@ -281,7 +285,7 @@ function InicioSemPerfil({ pessoaId }: { pessoaId: string }) {
           <Carregando />
         ) : (
           <>
-            <PassosDoPedido pedido={pedido} emLinha />
+            <PassosDoPedido pedido={pedido} cargaAberta={cargaAberta} emLinha />
             <p className="texto-bloco">{explica}</p>
             <Link to="/meu-pedido" className="link-forte">
               {semPedido ? 'Fazer o meu pedido →' : 'Ver o meu pedido →'}

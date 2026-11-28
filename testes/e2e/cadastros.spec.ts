@@ -1,9 +1,10 @@
-// Fase 1.1 — cadastros da secretaria/presidência: igrejas, associados, perfis de acesso e auditoria.
+// Fase 1.1 — cadastros da secretaria/presidência: igrejas, associados e auditoria (os perfis de acesso: perfis.spec.ts).
 // Usa dados FICTÍCIOS do banco de teste. O que o teste cria, ele mesmo arquiva no fim (nada se apaga).
 import { expect, test } from '@playwright/test'
 import {
   abrirAbaDaFicha,
   abrirAbaDaIgreja,
+  abrirFichaDoMinistro,
   abrirFuncao,
   arquivarCadastroAberto,
   arquivarIgrejaAberta,
@@ -16,7 +17,6 @@ import {
 
 const IGREJA_A = 'Igreja Fictícia A (teste)'
 const IGREJA_B = 'Igreja Fictícia B (teste)'
-const PESSOA_PERFIS = 'Pessoa Fictícia para Perfis (teste)'
 
 // Sessão da presidência fictícia, guardada em autenticacao.setup.ts (sem novo login a cada teste)
 test.use({ storageState: arquivoDaSessao('presidencia') })
@@ -37,11 +37,15 @@ test('cadastra, corrige e arquiva uma igreja; a auditoria registra tudo', async 
   await expect(page.getByRole('alert')).toContainText('CNPJ válido')
 
   await page.getByLabel(/^CNPJ/).fill(cnpjAleatorio())
+  // S7-02 (a): a natureza não vem marcada; a escolha é obrigatória
+  await page.getByRole('radio', { name: /^Organização religiosa/ }).check()
   const sigla = `E2E${Date.now().toString(36).slice(-6).toUpperCase()}${info.project.name.slice(0, 1).toUpperCase()}`
   await page.getByLabel(/^Sigla/).fill(sigla)
   // os passos: endereço e contato, pastor e diretoria, documentos (dá para mandar depois) e revisar
   for (let passo = 0; passo < 4; passo++) await page.getByRole('button', { name: /^Continuar/ }).click()
-  await expect(page.getByText('Faltam: Estatuto da igreja, Cartão CNPJ, Ata da diretoria.')).toBeVisible()
+  await expect(page.getByText('Faltam: Estatuto da igreja, Cartão CNPJ, Ata da diretoria, Alvará de licenciamento.')).toBeVisible()
+  // regras de 26/11/2026: sem eles, a pendência tem os dias das regras (S7-07), e só depois a igreja é suspensa
+  await expect(page.getByText(/Sem eles, a igreja fica com a pendência por 30 dias, contados de hoje, e depois é suspensa\./)).toBeVisible()
   await page.getByRole('button', { name: 'Cadastrar a igreja' }).click()
   await expect(page.getByRole('status').filter({ hasText: 'Igreja cadastrada.' })).toBeVisible()
   await expect(page.getByRole('heading', { name: nome, level: 1 })).toBeVisible()
@@ -51,10 +55,12 @@ test('cadastra, corrige e arquiva uma igreja; a auditoria registra tudo', async 
   await page.getByRole('button', { name: 'Salvar', exact: true }).click()
   await expect(page.getByRole('status').filter({ hasText: 'Alterações salvas.' })).toBeVisible()
 
-  // sem os documentos, a igreja nova fica regular até o fim da transição, com a pendência (a natureza já veio no cadastro)
+  // sem os documentos, a igreja nova fica regular, com a pendência e os 30 dias contados da ativação (hoje): a regra 1
+  // de 26/11/2026, confirmada em 27/11 (só passado o prazo ela é suspensa; a natureza já veio no cadastro)
+  const ate = new Date(Date.now() + 29 * 86_400_000).toLocaleDateString('pt-BR', { timeZone: 'America/Belem' })
   await abrirAbaDaIgreja(page, 'Situação')
   await expect(page.getByRole('region', { name: 'A igreja', exact: true })).toContainText('Regular')
-  await expect(page.getByText(/^faltam 4 itens \(até /)).toBeVisible()
+  await expect(page.getByText(`faltam 4 itens (até ${ate})`, { exact: true })).toBeVisible()
 
   await arquivarIgrejaAberta(page)
   await expect(page.getByRole('status').filter({ hasText: `Igreja "${nome}" arquivada.` })).toBeVisible()
@@ -102,45 +108,50 @@ test('cadastra um associado atual, registra a troca de igreja e arquiva o cadast
   await page.getByLabel('Buscar ministro', { exact: true }).fill(nome)
   await expect(page.getByRole('list', { name: 'Ministros' })).toContainText(IGREJA_B)
 
+  // Decisão de 25/11/2026: cadastrar de novo o mesmo nome (aqui em maiúsculas) mostra "Já existe no cadastro" e só
+  // segue com a confirmação; "Voltar e conferir" volta aos dados pessoais sem cadastrar
+  await page.goto('ministros/novo')
+  await page.getByLabel(/^Nome completo/).fill(nome.toUpperCase())
+  await page.getByRole('button', { name: /^Continuar/ }).click()
+  await page.getByLabel(/^Igreja \*/).selectOption({ label: IGREJA_A })
+  await page.getByLabel(/^Título ministerial/).selectOption({ label: 'Pastor(a)' })
+  await page.getByRole('button', { name: /^Continuar/ }).click()
+  await page.getByRole('button', { name: 'Cadastrar o ministro' }).click()
+  const aviso = page.getByRole('region', { name: 'Já existe no cadastro' })
+  await expect(aviso.getByRole('listitem').filter({ hasText: nome })).toContainText('associado ativo — mesmo nome')
+  await expect(aviso.getByRole('link', { name: 'Abrir a ficha' }).first()).toBeVisible()
+  await expect(aviso.getByRole('button', { name: 'Cadastrar mesmo assim' })).toBeVisible()
+  await aviso.getByRole('button', { name: 'Voltar e conferir' }).click()
+  await expect(aviso).toHaveCount(0)
+  await expect(page.getByLabel(/^Nome completo/)).toHaveValue(nome.toUpperCase())
+
+  // S6-02 (o mínimo para o lançamento): o desligamento e o falecimento pedem confirmação. Aqui só a pergunta, com
+  // "Cancelar": o desligado não se arquiva, e o teste não deixa sobra no banco de teste
+  await abrirFichaDoMinistro(page, nome)
+  await abrirAbaDaFicha(page, 'Situação')
+  await page.getByText('Registrar desligamento homologado (I, III, IV ou V)').click()
+  const desligar = page.getByRole('form', { name: 'Registrar desligamento' })
+  await desligar.getByLabel(/^Motivo/).selectOption('I')
+  await desligar.getByLabel(/^Data/).fill(new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 10))
+  await desligar.getByLabel(/^A carta do associado/).fill('Carta fictícia do teste')
+  await desligar.getByRole('button', { name: 'Registrar o desligamento' }).click()
+  const confirmarDesligamento = page.getByRole('group', { name: 'Confirmar o desligamento' })
+  await expect(confirmarDesligamento).toContainText(`Registrar o desligamento de ${nome} (I — a pedido, por escrito)`)
+  await expect(confirmarDesligamento).toContainText('Isso não se desfaz pelo sistema.')
+  await confirmarDesligamento.getByRole('button', { name: 'Cancelar' }).click()
+  await expect(confirmarDesligamento).toHaveCount(0)
+  await desligar.getByLabel(/^Motivo/).selectOption('V')
+  await desligar.getByRole('button', { name: 'Registrar falecimento' }).click()
+  const confirmarFalecimento = page.getByRole('group', { name: 'Confirmar o falecimento' })
+  await expect(confirmarFalecimento).toContainText(`Registrar o falecimento de ${nome}`)
+  await expect(confirmarFalecimento.getByRole('button', { name: 'Confirmar o falecimento' })).toBeVisible()
+  await confirmarFalecimento.getByRole('button', { name: 'Cancelar' }).click()
+  // nada foi registrado: continua ativo
+  await expect(page.getByRole('region', { name: 'Admissão no COMEP' })).toContainText('Ativo')
+
   // Arquiva (cadastro de teste, aba Situação) — sai da lista, nada se apaga
-  await page.getByRole('list', { name: 'Ministros' }).getByRole('link').first().click()
   await arquivarCadastroAberto(page)
   await expect(page.getByRole('status').filter({ hasText: `Cadastro de ${nome} arquivado.` })).toBeVisible()
-})
-
-test('a presidência concede e retira um perfil de acesso', async ({ page }) => {
-  await page.goto('acessos')
-  await page.getByLabel('Buscar pessoa').fill(PESSOA_PERFIS)
-  const pessoa = page.getByRole('listitem', { name: PESSOA_PERFIS })
-  const perfis = pessoa.getByRole('list', { name: `Perfis de ${PESSOA_PERFIS}` })
-  const retirar = pessoa.getByRole('button', { name: `Retirar o perfil Tesouraria de ${PESSOA_PERFIS}` })
-
-  // Se uma execução anterior parou no meio, começa do zero
-  if (await retirar.isVisible()) {
-    await retirar.click()
-    await expect(perfis).not.toContainText('Tesouraria')
-  }
-
-  await pessoa.getByLabel(`Perfil para conceder a ${PESSOA_PERFIS}`).selectOption({ label: 'Tesouraria' })
-  await pessoa.getByRole('button', { name: 'Conceder' }).click()
-  await expect(page.getByRole('status').filter({ hasText: `Perfil Tesouraria concedido a ${PESSOA_PERFIS}.` })).toBeVisible()
-  await expect(perfis).toContainText('Tesouraria')
-
-  await retirar.click()
-  await expect(page.getByRole('status').filter({ hasText: `Perfil Tesouraria retirado de ${PESSOA_PERFIS}.` })).toBeVisible()
-  await expect(perfis).not.toContainText('Tesouraria')
-})
-
-test('perfil da diretoria não vai para quem não é associado (login criado pelo site)', async ({ page }) => {
-  const NAO_ASSOCIADO = 'Pessoa Sem Perfil'
-  await page.goto('acessos')
-  await page.getByLabel('Buscar pessoa').fill(NAO_ASSOCIADO)
-  const pessoa = page.getByRole('listitem', { name: NAO_ASSOCIADO })
-  await expect(pessoa).toContainText('Não é associado: login criado pelo site')
-  await pessoa.getByLabel(`Perfil para conceder a ${NAO_ASSOCIADO}`).selectOption({ label: 'Tesouraria' })
-  await pessoa.getByRole('button', { name: 'Conceder' }).click()
-  await expect(page.getByRole('alert')).toContainText('só podem ser dados a associados ativos')
-  await expect(pessoa.getByRole('list', { name: `Perfis de ${NAO_ASSOCIADO}` })).not.toContainText('Tesouraria')
 })
 
 test('nenhuma tela da diretoria fica mais larga que a tela', async ({ page }) => {

@@ -65,15 +65,16 @@ describe('Revisão geral da Fase 3 — correções', () => {
   })
 
   describe('1. CPF e filiação: só a própria pessoa, a secretaria e a presidência', () => {
-    it('Conselho Fiscal e tesouraria não leem CPF nem filiação (mas continuam lendo o nome)', async () => {
+    it('Conselho Fiscal e tesouraria não leem CPF nem filiação (nem o cadastro: S6-04, o nome vem da visão do financeiro)', async () => {
       for (const quem of [fiscal, tesoureiro]) {
         await assert.rejects(
           chamar(quem, 'select cpf, nome_pai, nome_mae from public.pessoas where id = $1', [pessoaMinistro]),
           erroComCodigo(SEM_PERMISSAO),
         )
         await assert.rejects(chamar(quem, 'select public.identidade_pessoa($1)', [pessoaMinistro]), erroComCodigo(SEM_PERMISSAO))
+        // S6-04 (25/11/2026): a tabela das pessoas é da própria pessoa, da secretaria e da presidência
         const r = await chamar(quem, 'select nome from public.pessoas where id = $1', [pessoaMinistro])
-        assert.deepEqual(r.rows, [{ nome: 'Ministro de Teste' }])
+        assert.deepEqual(r.rows, [])
       }
     })
 

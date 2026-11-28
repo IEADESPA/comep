@@ -1,11 +1,14 @@
 // Telas novas, parte 4 (Fase 5.5, 18/11/2026): a correção ESTRUTURADA no cadastro. Nada de texto livre: o ministro
 // (ou o pastor presidente da igreja dele) escolhe o dado numa lista fechada; o banco guarda como está e como deve ficar;
 // a secretaria aceita (a correção entra sozinha no cadastro) ou recusa com o motivo. Rodar: npm test
+// Desde a rodada 35 (26/11/2026), o dado que exige prova vai com o documento anexo (o ajudante `pedir` anexa sozinho; as
+// regras do anexo estão em correcao_anexo.test.ts) e quem preside não pede mais o título, a função e a igreja do
+// ministro: muda direto (rodada 36).
 
 import type { PGlite } from '@electric-sql/pglite'
 import assert from 'node:assert/strict'
 import { before, describe, it } from 'node:test'
-import { como, criarBanco, criarUsuario, darPerfil, erroComCodigo } from './ambiente.ts'
+import { aplicarMigracao, como, criarBanco, criarUsuario, darPerfil, erroComCodigo } from './ambiente.ts'
 
 const SEM_PERMISSAO = '42501'
 const BLOQUEADO_PELO_BANCO = 'P0001'
@@ -27,8 +30,17 @@ describe('Parte 4 — correção estruturada no cadastro', () => {
 
   const chamar = (quem: string | null, sql: string, params: unknown[] = []) => como(db, quem, () => db.query(sql, params))
   const um = async <T>(sql: string, params: unknown[] = []) => (await db.query<T>(sql, params)).rows[0]
-  const pedir = (quem: string, pessoaId: string, campo: string, valor: string | null, referencia: string | null = null) =>
-    chamar(quem, 'select public.pedir_correcao_dado($1, $2, $3, $4) as id', [pessoaId, campo, valor, referencia]).then(
+  // o documento que o dado exige (rodada 35), já mandado para a pasta de quem pede
+  const DOCUMENTO: Record<string, string> = { nome: 'rg', cpf: 'cnh', nome_mae: 'rg', nome_pai: 'rg', titulo: 'certificado_consagracao' }
+  let arquivos = 0
+  async function anexo(quem: string, campo: string) {
+    if (!DOCUMENTO[campo]) return null
+    const caminho = `${pessoa[quem]}/prova-${++arquivos}.pdf`
+    await db.query("insert into storage.objects (bucket_id, name) values ('correcoes', $1)", [caminho])
+    return JSON.stringify({ caminho, documento: DOCUMENTO[campo] })
+  }
+  const pedir = async (quem: string, pessoaId: string, campo: string, valor: string | null, referencia: string | null = null) =>
+    chamar(quem, 'select public.pedir_correcao_dado($1, $2, $3, $4, $5::jsonb) as id', [pessoaId, campo, valor, referencia, await anexo(quem, campo)]).then(
       (r) => (r.rows[0] as { id: string }).id,
     )
   const responder = (quem: string, id: string, aceito: boolean, motivo: string | null = null) =>
@@ -105,7 +117,9 @@ describe('Parte 4 — correção estruturada no cadastro', () => {
   })
 
   it('quem pede: o próprio ministro e o pastor presidente da igreja dele; CPF e filiação, só o próprio', async () => {
-    await pedir(pastorA, pessoa[ministroA], 'titulo', null, presbitero)
+    // rodada 36: o título, quem preside muda direto; o próprio ministro pede, com o certificado
+    await assert.rejects(pedir(pastorA, pessoa[ministroA], 'titulo', null, presbitero), erroComCodigo(SEM_PERMISSAO))
+    await pedir(ministroA, pessoa[ministroA], 'titulo', null, presbitero)
     await assert.rejects(pedir(pastorB, pessoa[ministroA], 'nome', 'Ministro A da Silva'), erroComCodigo(SEM_PERMISSAO))
     await assert.rejects(pedir(ministroB, pessoa[ministroA], 'nome', 'Ministro A da Silva'), erroComCodigo(SEM_PERMISSAO))
     await assert.rejects(pedir(pastorA, pessoa[ministroA], 'cpf', '529.982.247-25'), erroComCodigo(SEM_PERMISSAO))
@@ -159,7 +173,9 @@ describe('Parte 4 — correção estruturada no cadastro', () => {
   })
 
   it('a igreja errada: aceitar encerra o vínculo e abre o da igreja certa, com a mesma função', async () => {
-    const id = await pedir(pastorA, pessoa[ministroA], 'igreja', null, igrejaB)
+    // rodada 36: quem preside muda a igreja direto; o próprio ministro ainda pede a correção do cadastro errado
+    await assert.rejects(pedir(pastorA, pessoa[ministroA], 'igreja', null, igrejaB), erroComCodigo(SEM_PERMISSAO))
+    const id = await pedir(ministroA, pessoa[ministroA], 'igreja', null, igrejaB)
     await responder(secretaria, id, true)
     const v = (await db.query<{ igreja_id: string; funcao: string | null; atual: boolean }>(
       'select igreja_id, funcao, fim is null as atual from public.vinculos_igreja where pessoa_id = $1 order by criado_em',
@@ -175,9 +191,33 @@ describe('Parte 4 — correção estruturada no cadastro', () => {
     await assert.rejects(pedir(ministroB, pessoa[ministroB], 'email', 'novo@teste.local'), erroComCodigo(BLOQUEADO_PELO_BANCO))
     await assert.rejects(pedir(pastorA, semLogin, 'email', 'sem-arroba'), erroComCodigo(BLOQUEADO_PELO_BANCO))
     const id = await pedir(pastorA, semLogin, 'email', 'Certo@Teste.Local')
+    // S5-05 (revisão das telas gerais, 27/11/2026): quem preside não lê o e-mail de hoje do ministro, nem no pedido que
+    // ele mesmo fez (a regra é ele ver só o nome, o telefone, o nº, o título e a função). A secretaria vê na ficha.
+    const lido = (await chamar(pastorA, 'select valor_atual, valor_pedido, texto from public.pedidos_correcao where id = $1', [id]))
+      .rows as { valor_atual: string | null; valor_pedido: string; texto: string }[]
+    assert.equal(lido.length, 1)
+    assert.equal(lido[0].valor_atual, null)
+    assert.equal(lido[0].valor_pedido, 'certo@teste.local')
+    assert.ok(!lido[0].texto.includes('antigo@teste.local'), lido[0].texto)
+    // nem pela auditoria (o pastor não a lê) nem pelo próprio banco: o valor de hoje não fica gravado no pedido
+    const gravado = await um<{ valor_atual: string | null; texto: string }>('select valor_atual, texto from public.pedidos_correcao where id = $1', [id])
+    assert.equal(gravado.valor_atual, null)
+    assert.ok(!gravado.texto.includes('antigo@teste.local'), gravado.texto)
+    // com o pedido esperando, o palpite certo recebe a mesma resposta que o errado (portão de 27/11/2026, menor 1):
+    // "O dado já está assim no cadastro" diria a quem preside que ele acertou o e-mail de hoje
+    for (const palpite of ['antigo@teste.local', 'outro@teste.local']) {
+      await assert.rejects(pedir(pastorA, semLogin, 'email', palpite), (e: { code?: string; message?: string }) => {
+        assert.equal(`${e.code}: ${e.message}`, 'P0001: Já há um pedido de correção deste dado esperando a secretaria.', palpite)
+        return true
+      })
+    }
+    // quem não preside a igreja dele continua recebendo a recusa de sempre (nada sobre o pedido que espera)
+    await assert.rejects(pedir(pastorB, semLogin, 'email', 'antigo@teste.local'), erroComCodigo(SEM_PERMISSAO))
     await responder(secretaria, id, true)
     const p = await um<{ email: string }>('select email from public.pessoas where id = $1', [semLogin])
     assert.equal(p.email, 'certo@teste.local')
+    // o pedido igual ao de hoje continua recusado (o banco compara com o cadastro, não com o pedido)
+    await assert.rejects(pedir(pastorA, semLogin, 'email', 'certo@teste.local'), erroComCodigo(BLOQUEADO_PELO_BANCO))
   })
 
   it('ninguém aceita a correção do próprio cadastro', async () => {
@@ -191,5 +231,31 @@ describe('Parte 4 — correção estruturada no cadastro', () => {
   it('nada se apaga: os pedidos não se excluem', async () => {
     await assert.rejects(chamar(secretaria, 'delete from public.pedidos_correcao'), erroComCodigo(SEM_PERMISSAO))
     await assert.rejects(db.query('delete from public.pedidos_correcao'))
+  })
+})
+
+describe('S5-05 — os pedidos de e-mail gravados antes da correção perdem o e-mail de hoje', () => {
+  it('a migração tira o valor de hoje e a frase com ele; os outros pedidos ficam como estavam', async () => {
+    const antigo = await criarBanco({ antesDe: '20261126170100' })
+    const pessoa = async (nome: string, email: string | null) =>
+      (await antigo.query<{ id: string }>('insert into public.pessoas (nome, email) values ($1, $2) returning id', [nome, email])).rows[0].id
+    const ministro = await pessoa('Ministro Fictício Sem Login', 'reservado@teste.local')
+    const pastor = await pessoa('Pastor Fictício', null)
+    const inserir = (campo: string, atual: string, pedido: string) =>
+      antigo.query(
+        "insert into public.pedidos_correcao (pessoa_id, pedido_por, texto, campo, valor_atual, valor_pedido) values ($1, $2, $3, $4, $5, $6)",
+        [ministro, pastor, `${campo}: ${atual} → ${pedido}`, campo, atual, pedido],
+      )
+    await inserir('email', 'reservado@teste.local', 'novo@teste.local')
+    await inserir('telefone', '(94) 90000-0000', '(94) 91111-1111')
+    await aplicarMigracao(antigo, '20261126170100')
+    const linhas = (await antigo.query<{ campo: string; valor_atual: string | null; texto: string }>(
+      'select campo, valor_atual, texto from public.pedidos_correcao order by campo',
+    )).rows
+    assert.deepEqual(linhas, [
+      { campo: 'email', valor_atual: null, texto: 'E-mail: (o de hoje não aparece aqui) → novo@teste.local' },
+      { campo: 'telefone', valor_atual: '(94) 90000-0000', texto: 'telefone: (94) 90000-0000 → (94) 91111-1111' },
+    ])
+    await antigo.close()
   })
 })

@@ -56,7 +56,10 @@ test.describe('presidência', () => {
     const dia = diaDaqui(info.project.name === 'celular' ? 41 : 40)
     await abrirFuncao(page, 'Pedir emprestado')
     const pedido = page.getByRole('form', { name: 'Pedir emprestado' })
-    await pedido.getByLabel(/^Para \*/).selectOption({ index: 1 })
+    // só a igreja regular pega empréstimo: a primeira que a lista deixa escolher (desde as regras de 26/11/2026, as
+    // igrejas fictícias antigas, sem os documentos, ficam suspensas)
+    const para = pedido.getByLabel(/^Para \*/)
+    await para.selectOption((await para.locator('optgroup[label="Igreja"] option:not([disabled])').first().getAttribute('value')) ?? '')
     await pedido.getByLabel(/^Retirada \*/).fill(dia)
     await pedido.getByLabel(/^Devolução \*/).fill(dia)
     await pedido.getByLabel(/^Para que é \*/).fill('Culto fictício (teste automático)')
@@ -116,6 +119,18 @@ test.describe('Conselho Fiscal', () => {
     await abrirFuncao(page, 'Bens')
     await expect(page.getByRole('listitem', { name: ITEM })).toBeVisible()
     await expect(page.getByText('Cadastrar um bem')).toHaveCount(0)
+  })
+
+  test('vê quem pediu o empréstimo, sem ler o cadastro (S6-04)', async ({ page }) => {
+    // o pedido da presidência fictícia (o teste de cima) já foi devolvido: fica nos anteriores
+    await page.goto('patrimonio')
+    await page.getByRole('tab', { name: 'Anteriores' }).click()
+    await page.getByRole('list', { name: 'Pedidos' }).getByRole('link').filter({ hasText: ITEM }).first().click()
+    await expect(page.getByRole('heading', { name: /^Empréstimo à / })).toBeVisible()
+    // o nome vem da visão do financeiro (a presidência aparece no financeiro); antes da correção, vinha "—"
+    const pedidoPor = page.locator('dt', { hasText: 'Pedido por' }).locator('xpath=following-sibling::dd[1]')
+    await expect(pedidoPor).toContainText(/ em \d{2}\/\d{2}\/\d{4}/)
+    await expect(pedidoPor).not.toHaveText(/^\s*—/)
   })
 })
 

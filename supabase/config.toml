@@ -389,6 +389,12 @@ allow_dynamic_registration = false
 [functions.enviar-avisos]
 verify_jwt = false
 
+# O documento da correção apagado 30 dias depois da resposta (LGPD, rodada 35): a rotina diária confere o próprio
+# segredo (APAGAR_SEGREDO, no cabeçalho x-comep-apagar), por isso não exige o login do Supabase. Para ligar:
+# scripts/ligar-apagar-anexos.mjs (roteiro em docs/lancamento.md).
+[functions.apagar-anexos]
+verify_jwt = false
+
 [edge_runtime]
 enabled = true
 # Supported request policies: `oneshot`, `per_worker`.

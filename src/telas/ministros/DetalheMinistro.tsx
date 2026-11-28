@@ -678,8 +678,22 @@ function Desligamento({ ficha, concluir }: Pick<PropsConteudo, 'ficha' | 'conclu
   const [inciso, setInciso] = useState<Homologado | ''>('')
   const [data, setData] = useState('')
   const [observacao, setObservacao] = useState('')
+  // S6-02 (o mínimo para o lançamento): o registro não se desfaz pelo sistema; a tela pergunta antes
+  const [confirmando, setConfirmando] = useState(false)
   const [enviando, umaVez] = useUmaVez()
   const escolhido = HOMOLOGADOS.find((h) => h.inciso === inciso)
+  const falecimento = inciso === 'V'
+
+  const registrar = () =>
+    umaVez(async () => {
+      if (!inciso) return
+      const certo = concluir(
+        await registrarDesligamento(associado.pessoa_id, inciso, data, observacao),
+        falecimento ? 'Falecimento registrado.' : 'Desligamento registrado.',
+      )
+      if (certo) setConfirmando(false)
+    })
+
   return (
     <section className="bloco" aria-labelledby="titulo-desligamento">
       <h2 id="titulo-desligamento">Desligamento (Art. 8º)</h2>
@@ -702,18 +716,19 @@ function Desligamento({ ficha, concluir }: Pick<PropsConteudo, 'ficha' | 'conclu
               aria-label="Registrar desligamento"
               onSubmit={(e) => {
                 e.preventDefault()
-                if (!inciso) return
-                void umaVez(async () =>
-                  concluir(
-                    await registrarDesligamento(associado.pessoa_id, inciso, data, observacao),
-                    inciso === 'V' ? 'Falecimento registrado.' : 'Desligamento registrado.',
-                  ),
-                )
+                if (inciso) setConfirmando(true)
               }}
             >
               <label>
                 Motivo (Art. 8º) *
-                <select required value={inciso} onChange={(e) => setInciso(e.target.value as Homologado | '')}>
+                <select
+                  required
+                  value={inciso}
+                  onChange={(e) => {
+                    setInciso(e.target.value as Homologado | '')
+                    setConfirmando(false)
+                  }}
+                >
                   <option value="">— escolha —</option>
                   {HOMOLOGADOS.map((h) => (
                     <option key={h.inciso} value={h.inciso}>
@@ -724,7 +739,16 @@ function Desligamento({ ficha, concluir }: Pick<PropsConteudo, 'ficha' | 'conclu
               </label>
               <label className="campo-curto">
                 Data *
-                <input type="date" required max={hojeIso()} value={data} onChange={(e) => setData(e.target.value)} />
+                <input
+                  type="date"
+                  required
+                  max={hojeIso()}
+                  value={data}
+                  onChange={(e) => {
+                    setData(e.target.value)
+                    setConfirmando(false)
+                  }}
+                />
               </label>
               <label>
                 {escolhido?.documento ?? 'Documento ou observação'}
@@ -732,13 +756,36 @@ function Desligamento({ ficha, concluir }: Pick<PropsConteudo, 'ficha' | 'conclu
                   required={inciso === 'I' || inciso === 'III'}
                   maxLength={1000}
                   value={observacao}
-                  onChange={(e) => setObservacao(e.target.value)}
+                  onChange={(e) => {
+                    setObservacao(e.target.value)
+                    setConfirmando(false)
+                  }}
                 />
               </label>
-              <button type="submit" className="botao botao-perigo-cheio" disabled={enviando}>
-                {inciso === 'V' ? 'Registrar falecimento' : 'Registrar o desligamento'}
+              <button type="submit" className="botao botao-perigo-cheio" disabled={enviando || confirmando}>
+                {falecimento ? 'Registrar falecimento' : 'Registrar o desligamento'}
               </button>
             </form>
+            {confirmando && escolhido && (
+              <div
+                className="confirmar-caixa"
+                role="group"
+                aria-label={falecimento ? 'Confirmar o falecimento' : 'Confirmar o desligamento'}
+              >
+                <p>
+                  {falecimento
+                    ? `Registrar o falecimento de ${associado.nome}, em ${formatarData(data)}?`
+                    : `Registrar o desligamento de ${associado.nome} (${escolhido.nome}), em ${formatarData(data)}?`}{' '}
+                  A pessoa perde o perfil de ministro e os cargos que tiver. Isso não se desfaz pelo sistema.
+                </p>
+                <button type="button" className="botao botao-perigo-cheio" disabled={enviando} onClick={() => void registrar()}>
+                  {falecimento ? 'Confirmar o falecimento' : 'Confirmar o desligamento'}
+                </button>{' '}
+                <button type="button" className="botao-texto" onClick={() => setConfirmando(false)}>
+                  Cancelar
+                </button>
+              </div>
+            )}
             {inciso === 'IV' && (
               <p className="detalhe">O sistema confere as faltas seguidas às assembleias (o número está em Configurações).</p>
             )}

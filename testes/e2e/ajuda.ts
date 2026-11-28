@@ -202,6 +202,13 @@ export type MinistroDeTeste = {
 /** Cadastrar ministro, passo a passo (1 Dados pessoais, 2 Igreja e ministério, 3 No COMEP). Termina na ficha. */
 export async function cadastrarMinistro(page: Page, dados: MinistroDeTeste): Promise<void> {
   await page.goto('ministros/novo')
+  // A carga inicial (26/11/2026) fecha o "Cadastrar ministro" depois da data das Configurações: no banco de teste, a
+  // presidência estende a data (Configurações › Carga inicial dos associados), senão os testes que cadastram param aqui
+  const fechada = page.getByRole('heading', { name: 'A carga inicial terminou' })
+  await expect(page.getByLabel(/^Nome completo/).or(fechada)).toBeVisible()
+  if (await fechada.isVisible()) {
+    throw new Error('A carga inicial do banco de teste terminou: estenda a data em Configurações › Carga inicial dos associados.')
+  }
   await page.getByLabel(/^Nome completo/).fill(dados.nome)
   if (dados.telefone) await page.getByLabel(/^Telefone/).fill(dados.telefone)
   await page.getByRole('button', { name: /^Continuar/ }).click()
@@ -211,7 +218,13 @@ export async function cadastrarMinistro(page: Page, dados: MinistroDeTeste): Pro
   await page.getByLabel(/^Título ministerial/).selectOption({ label: dados.titulo ?? 'Pastor(a)' })
   await page.getByRole('button', { name: /^Continuar/ }).click()
   await page.getByRole('button', { name: 'Cadastrar o ministro' }).click()
-  await expect(mensagemNaTela(page, 'Ministro cadastrado.')).toBeVisible()
+  // O banco de teste guarda os cadastros das rodadas antigas, com os mesmos telefones fictícios: o aviso "Já existe no
+  // cadastro" (decisão de 25/11/2026) pode aparecer, e aqui o cadastro segue (o aviso tem o teste dele no cadastros.spec)
+  const cadastrado = mensagemNaTela(page, 'Ministro cadastrado.')
+  const aviso = page.getByRole('region', { name: 'Já existe no cadastro' })
+  await expect(cadastrado.or(aviso)).toBeVisible()
+  if (await aviso.isVisible()) await aviso.getByRole('button', { name: 'Cadastrar mesmo assim' }).click()
+  await expect(cadastrado).toBeVisible()
   await expect(page.getByRole('heading', { name: dados.nome, level: 1 })).toBeVisible()
 }
 
@@ -222,7 +235,7 @@ export const DENOMINACAO_DE_TESTE = 'Denominação Fictícia (teste) (DFT)'
 
 /**
  * Igrejas › Cadastrar igreja: o cadastro completo (com o CNPJ e a natureza), passando os 5 passos sem os documentos
- * (dá para mandar depois; até o fim da transição a igreja fica regular, com a pendência). Termina na ficha e devolve
+ * (dá para mandar depois; até lá a igreja fica suspensa, com os dias para mandar). Termina na ficha e devolve
  * o endereço dela.
  */
 export async function cadastrarIgreja(page: Page, dados: { nome: string; sigla?: string; cnpj?: string }): Promise<string> {
@@ -230,6 +243,8 @@ export async function cadastrarIgreja(page: Page, dados: { nome: string; sigla?:
   await page.getByLabel(/^Nome da igreja/).fill(dados.nome)
   await page.getByLabel(/^Denominação/).selectOption({ label: DENOMINACAO_DE_TESTE })
   await page.getByLabel(/^CNPJ/).fill(dados.cnpj ?? cnpjAleatorio())
+  // S7-02 (a): a natureza não vem marcada; a escolha é obrigatória
+  await page.getByRole('radio', { name: /^Organização religiosa/ }).check()
   if (dados.sigla) await page.getByLabel(/^Sigla/).fill(dados.sigla)
   for (let passo = 0; passo < 4; passo++) await page.getByRole('button', { name: /^Continuar/ }).click()
   await page.getByRole('button', { name: 'Cadastrar a igreja' }).click()

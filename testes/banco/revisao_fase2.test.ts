@@ -237,25 +237,23 @@ describe('Revisão geral da Fase 2', () => {
       )
     })
 
+    // Dar perfil, só pela tela Perfis de acesso, com o motivo (portão de 28/11/2026)
+    const darPeloSistema = (quem: string, pessoa: string, perfil: string) =>
+      chamar(quem, "select public.dar_perfil($1, $2::public.perfil_acesso, 'Motivo do teste')", [pessoa, perfil])
+
     it('ninguém dá perfil a si mesmo', async () => {
       const p = await pessoaDe(presidente)
-      await assert.rejects(
-        chamar(presidente, "insert into public.perfis_acesso (pessoa_id, perfil) values ($1, 'tesouraria')", [p]),
-        erroComCodigo(SEM_PERMISSAO),
-      )
+      await assert.rejects(darPeloSistema(presidente, p, 'tesouraria'), (erro: unknown) => {
+        const e = erro as { code?: string; message?: string }
+        return e.code === SEM_PERMISSAO && /a si mesmo/.test(e.message ?? '')
+      })
     })
 
     it('a mesma pessoa não é da diretoria e do Conselho Fiscal', async () => {
       const presid = await pessoaDe(presidente)
-      await assert.rejects(
-        chamar(vice, "insert into public.perfis_acesso (pessoa_id, perfil) values ($1, 'conselho_fiscal')", [presid]),
-        erroComCodigo(BLOQUEADO_PELO_BANCO),
-      )
+      await assert.rejects(darPeloSistema(vice, presid, 'conselho_fiscal'), erroComCodigo(BLOQUEADO_PELO_BANCO))
       const cons = await pessoaDe(conselheiro)
-      await assert.rejects(
-        chamar(vice, "insert into public.perfis_acesso (pessoa_id, perfil) values ($1, 'tesouraria')", [cons]),
-        erroComCodigo(BLOQUEADO_PELO_BANCO),
-      )
+      await assert.rejects(darPeloSistema(vice, cons, 'tesouraria'), erroComCodigo(BLOQUEADO_PELO_BANCO))
     })
   })
 })

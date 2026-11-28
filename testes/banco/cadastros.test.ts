@@ -189,9 +189,9 @@ describe('Fase 1.1 — cadastros', () => {
       }
     })
 
-    it('a tesouraria vê a lista de associados (vai precisar para as contribuições)', async () => {
+    it('a tesouraria não lê a lista de associados (S6-04: o nome e o número vêm da visão do financeiro)', async () => {
       const r = await como(db, tesoureiro, () => db.query('select id from public.vw_associados'))
-      assert.equal(r.rows.length, 1)
+      assert.equal(r.rows.length, 0)
     })
 
     it('a auditoria registra quem cadastrou', async () => {
@@ -362,16 +362,18 @@ describe('Fase 1.1 — cadastros', () => {
     })
   })
 
+  // Dar e tirar perfil, só pelas funções da tela Perfis de acesso, com o motivo (portão de 28/11/2026)
   describe('perfis de acesso', () => {
+    const presidenciaDe = async (pessoa: string) =>
+      (await db.query<{ id: string }>(
+        "select id from public.perfis_acesso where perfil = 'presidencia' and pessoa_id = $1 and arquivado_em is null",
+        [pessoa],
+      )).rows[0].id
+
     it('não é possível retirar o último perfil de Presidência', async () => {
-      const pessoaPresidente = await pessoaDe(presidente)
+      const propria = await presidenciaDe(await pessoaDe(presidente))
       await assert.rejects(
-        como(db, presidente, () =>
-          db.query(
-            "update public.perfis_acesso set arquivado_em = now() where perfil = 'presidencia' and pessoa_id = $1",
-            [pessoaPresidente],
-          ),
-        ),
+        como(db, presidente, () => db.query("select public.tirar_perfil($1, 'Fim da gestão (teste)')", [propria])),
         erroComCodigo(BLOQUEADO_PELO_BANCO),
       )
     })
@@ -383,17 +385,15 @@ describe('Fase 1.1 — cadastros', () => {
         pessoaSecretaria,
       ])
       await como(db, presidente, () =>
-        db.query("insert into public.perfis_acesso (pessoa_id, perfil) values ($1, 'presidencia')", [
-          pessoaSecretaria,
-        ]),
+        db.query("select public.dar_perfil($1, 'presidencia', 'Vice na reunião (teste)')", [pessoaSecretaria]),
       )
-      const r = await como(db, presidente, () =>
-        db.query(
-          "update public.perfis_acesso set arquivado_em = now() where perfil = 'presidencia' and pessoa_id = $1",
-          [pessoaSecretaria],
-        ),
+      const daSecretaria = await presidenciaDe(pessoaSecretaria)
+      await como(db, presidente, () => db.query("select public.tirar_perfil($1, 'Fim da reunião (teste)')", [daSecretaria]))
+      const r = await db.query<{ arquivada: boolean }>(
+        'select arquivado_em is not null as arquivada from public.perfis_acesso where id = $1',
+        [daSecretaria],
       )
-      assert.equal(r.affectedRows, 1)
+      assert.equal(r.rows[0].arquivada, true)
     })
   })
 

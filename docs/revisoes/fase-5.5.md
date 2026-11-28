@@ -1075,6 +1075,287 @@ A revisão permanente do código inteiro (decisão do presidente de 25/11/2026) 
 - No comep-teste: antes de aplicar, a contagem do que as 5 migrações tocam deu zero em tudo. As 5 (`20261125183527`, `20261125184044`, `20261125185626`, `20261125190111` e `20261125190430`) estão aplicadas e conferidas no histórico, e o banco foi marcado como de teste.
 - Ponta a ponta no computador, contra o comep-teste já com as migrações (o ramo antes de trazer a `main`): 24 de 24 (as sessões; o `cadastros.spec.ts` inteiro, com a igreja e o ministro novo; o CPF do `credencial.spec.ts`; o informe de pagamento do `financeiro.spec.ts`; o `notificacoes.spec.ts` inteiro, com o aparelho falso no banco marcado; o `pedido.spec.ts` inteiro; o `portal-ministro.spec.ts` inteiro, com o telefone, a foto, a troca de igreja e o contato da igreja pelo pastor presidente).
 
+## Antes do lançamento: as regras novas da regularização das igrejas (decisões do presidente de 26/11/2026)
+
+O presidente decidiu em 26/11 seis regras que substituem as de 18/11 (PROJETO.md, seção 4.3, atualizada junto). Elas respondem às perguntas 1 a 4 da revisão do módulo de Igrejas e resolvem os achados S7-03, S7-02 (b), S7-07 e S7-08; o S7-01 e o S7-10 (b) vieram junto. Migrações `20261126150000_regras_regularizacao.sql`, `20261126150100_documento_de_quem_preside.sql` e `20261126150200_regra1_pendencia_da_ativacao.sql` (a leitura da regra 1 confirmada em 27/11, abaixo). As colunas antigas (o fim da transição, os dias do Cartão CNPJ novo, a data da readequação e o prazo guardado da natureza) ficam na tabela, sem uso: nada se apaga.
+
+**As regras:**
+
+1. **Sem a transição até 28/04/2027.** O documento que falta tem 30 dias, contados da **ativação da igreja** no sistema: o cadastro pela secretaria, a ativação da igreja cadastrada pelo pastor ou a regularização da igreja sem registro. Nesses dias a igreja **não fica suspensa**: fica regular, com a pendência e a data ("falta o alvará (até …)"), e o pastor vê no Início "A igreja está em regularização: mande … até …". Passado o prazo sem o documento, ela fica suspensa, e valem os 30 dias de sempre para mandar antes do bloqueio do perfil. Nada conta antes da ativação, então a igreja não nasce bloqueada (S7-03, em que os dias contavam da criação do cadastro). O alvará vencido também tem 30 dias: suspensa no dia seguinte ao vencimento (ou desde a ativação, se ele já tinha vencido), como antes. As igrejas que já existiam ganham como ativação a da auditoria (a igreja nova ativada, a sem registro regularizada) ou, sem ela, o dia do cadastro.
+2. **O alvará do ano.** O alvará que vence em 31/12 só suspende a igreja se o novo não chegar até 31/01; o novo que chegou nesse tempo e espera a conferência não suspende. Depois, valem os 30 dias de sempre.
+3. **A recusa depois do prazo.** O pastor mandou dentro do prazo e a secretaria só recusou depois dele: ele ganha 7 dias, contados da recusa, para mandar de novo, e não perde o perfil na hora. O aviso da recusa diz até quando. Os 7 dias não se somam ao 31/01 do alvará do ano (correção do presidente de 27/11/2026): sem o novo mandado até 31/01, ou com ele recusado, a igreja fica suspensa desde 01/02. Na Central, as duas regras ficam em parágrafos separados.
+4. **A natureza jurídica é a do Cartão CNPJ conferido**, nos dois sentidos (S7-02 b). Com um Cartão conferido, a ficha não muda a natureza: muda-se mandando o Cartão novo.
+5. **A associação privada tem 120 dias** para mudar para organização religiosa, contados da ativação ou da conferência do Cartão CNPJ que mostra "associação privada". O fim do mandato da diretoria não conta mais. Passou do prazo, a igreja fica suspensa.
+6. **A igreja sem registro tem 120 dias**, contados da ativação, para se registrar, e o prazo não se estende. A AGO de 28/04/2027 sai também da credencial de readequação: a credencial e a conferência pelo QR mostram o prazo da igreja do ministro.
+
+Os prazos continuam configuráveis na Central de regularização, e só a presidência os muda: 30 dias para mandar, 31 dias de tolerância do alvará (até 31/01; 0 desliga), 7 dias depois da recusa, 120 dias da associação privada e 120 da igreja sem registro, cada um com os limites também no banco.
+
+**Junto:**
+
+- **S7-01:** quem é da secretaria (ou da presidência) e preside a igreja não confere o próprio documento, nem com a igreja bloqueada: o "preside" passou a ser o vínculo de pastor presidente.
+- **S7-08:** "Salvar as regras" primeiro mostra quantas igrejas mudam de situação hoje (de regular para suspensa, de suspensa para bloqueada e o contrário), pela função `efeito_das_regras`, que não salva nada; só "Confirmar e salvar as regras" grava. "Voltar" desfaz.
+- **S7-07:** os textos que prometiam prazos fixos leem a configuração: a Conferência da igreja nova, o cadastro (o aviso dos documentos que faltam e a associação privada), as limitações da igreja sem registro e a Central. "Passaram os 30 dias" virou "Acabou o prazo para mandar", porque o prazo pode ter os dias depois da recusa.
+- **S7-10 (b):** "Faltam documentos" na Central conta cada igreja uma vez (a associação privada com documento faltando estava nas duas listas).
+- **O que nunca veio não "venceu":** a situação ganhou `nunca_vieram`. A ficha e a Central dizem "Venceu: …" e "Não veio: …", com os nomes; a lista, "4 itens não vieram · faltam 30 dias para mandar"; a Minha igreja suspensa, "suspensa desde …, porque o alvará não veio". A frase da Minha igreja também deixou de dizer a véspera da suspensão como o dia do vencimento, o que ficaria errado com a tolerância do alvará.
+- **O cadastro pela secretaria** avisa também quando falta o alvará: sem ele, a igreja fica com a pendência pelos 30 dias e, depois, suspensa.
+- **No Início do pastor**, o alvará na tolerância de janeiro diz "venceu; mande o novo até 31/01".
+- **Os avisos do sino** (a rotina do dia) dizem o que falta e até quando, e a associação privada diz até quando mudar.
+
+**A leitura da regra 1 (confirmada em 27/11/2026):** a primeira versão deixava a igreja suspensa desde a ativação. O registro da decisão ("igreja em regularização… caso não mande, fica suspensa") pede a outra leitura: nos 30 dias depois da ativação, a pendência com prazo, sem suspender, e só depois a suspensão, com os 30 dias de sempre. A migração `20261126150200` muda só a linha do que nunca veio: o que venceu continua suspendendo no dia seguinte (ou desde a ativação, se já tinha vencido), porque a decisão separa os dois, como o sistema já separava. A situação passa a dizer em `nunca_vieram` também o que nunca veio e ainda está no prazo, para o Início dizer "mande … até", e não "venceu".
+
+**No comep-teste:** as igrejas fictícias antigas, sem documentos, ficam com a pendência por 30 dias contados do cadastro e, depois, suspensas. O ponta a ponta do patrimônio escolhe agora a primeira igreja que a lista deixa escolher (só a regular pega empréstimo).
+
+**Fica para depois do lançamento:** o S7-10 (a) da revisão.
+
+**Fica para antes de 02/01/2027, num item próprio:** o documento mandado dentro dos 30 dias e ainda na conferência não deve suspender a igreja no 31º dia, e os 7 dias da recusa devem contar com a igreja regular e como recusa + 7 (hoje, recusa + 6), como na tela aprovada `minha-igreja-prazos`, que só vai para a homologação depois disso.
+
+**Verificação (27/11/2026):**
+
+- PGlite: `regras_regularizacao.test.ts` (novo, 24 testes, vistos falhar sem as migrações, e o do S7-01 falhando pelo motivo certo só com a primeira), mais os antigos ajustados (`regularizacao`, `credencial_modelos`, e o `ambiente.ts`, que no lugar da transição aberta põe a ativação num dia que não chega, só nos testes). Unidade: `porqueSuspensa`, `separarVencidos`, `oQueSuspendeu` e `fimDaTolerancia`, vistos falhar antes do código.
+- Vermelho do PGlite refeito no fim: sem as duas migrações, 0 de 24; só com a primeira, 23 de 24 (falta o S7-01); com as duas, 24 de 24. Suíte inteira do PGlite, em três partes, 600 de 600; unidade 135 de 135. Tipos, oxlint e build limpos. Com o ramo da correção da Igreja junto (as migrações dos dois), 120 de 120 nos testes da regularização, sem conflito.
+- comep-teste (só os specs do que mudou, no computador): antes da migração, 4 falharam pelo motivo certo (a igreja nova sem documentos "Regular" no lugar de "Suspensa", a Central sem as regras novas, a igreja sem registro sem o "registrar até") e 8 passaram. As duas migrações aplicadas em 27/11; depois, 13 de 13 (cadastros, igrejas, patrimônio e regularização), em 2,6 minutos. O conselheiro de segurança do banco só mostra o aviso já conhecido da proteção de senhas vazadas. As fotos da Central, com a confirmação aberta, no computador e no celular, no claro e no escuro, ficaram com a revisão.
+- A regra 1 confirmada (27/11, migração `20261126150200`): os testes do PGlite mudados falham sem ela (9 de 62: a igreja nova sem documentos "suspensa" no lugar de "regular", os dias da presidência, a igreja antiga) e passam com ela (88 de 88, com a credencial e os avisos); a suíte inteira do PGlite, em três partes, 636 de 636; a unidade (`pendenciaDaAtivacao`, vista falhar antes), 147 de 147; tipos, oxlint e build limpos. No comep-teste, antes da migração, o cadastro e a igreja ativada sem o alvará falharam pelo motivo certo ("Suspensa" no lugar de "Regular"); depois dela, passaram, com o vencido que suspende no dia (o primeiro teste da regularização) e a Central.
+
+## Ministros para o lançamento de 03/12 (ainda na versão 5.5.0-teste.19)
+
+A revisão do módulo Ministros (26/11/2026) achou 5 pontos importantes (S6-01 a S6-05), sem nenhum bloqueio. Quatro precisavam estar prontos antes do lançamento; o S6-02 pedia uma decisão da diretoria, que veio em 25/11 com o S6-04. Tudo ficou no ramo `fase-5.5/ministros-lancamento`, cada ponto no seu commit, com o teste que falha antes e passa depois. Seis migrações novas, de `20261126130000` a `20261126130500` (a última é a carga inicial, item 7), e uma sétima, `20261127130000`, com as correções da revisão do portão (item 8).
+
+**O que mudou:**
+
+1. **S6-01 — o que a secretaria já conferiu no pedido.** Com o pedido devolvido, o que o candidato muda (a igreja e o título, a foto, o comprovante) volta para a análise na hora, e não só no reenvio. O nome e o telefone mudados pela própria pessoa, com o pedido aberto, voltam "Dados pessoais" para a análise. Com o pedido já na assembleia, só a secretaria muda o nome e o telefone; a pessoa vê "fale com a secretaria".
+2. **S6-03 — a marca "sou o pastor presidente" no pedido.** Ela é conferida quando é feita (o pedido novo, ou a marca e a igreja trocadas) e de novo em "Mandar para a AGO". A igreja sem registro e a igreja que já tem presidente barram, com a mensagem para tirar a marca. **Diferença do desenho:** na análise, o item "Igreja e título" ganhou o botão "Tirar a marca de pastor presidente", com confirmação, para a secretaria e a presidência (com o pedido em análise, devolvido ou esperando a AGO). A auditoria do pedido registra quem tirou.
+3. **S6-05 — a troca de igreja com data futura.** A troca vale na data registrada, e o vínculo novo nasce na hora: com a data futura, o ministro já aparecia na igreja nova antes do dia. Agora o banco recusa a data futura (pela ficha e pela aprovação do pedido do ministro). **Diferença de texto:** em Correções pedidas, a data da aprovação vai só até hoje, e o pedido para uma data futura mostra "Pedida para valer a partir de dd/mm/aaaa. A troca vale na data da aprovação: aprove nesse dia.", sem o "Aprovar troca" (o "Recusar" continua). O ministro continua podendo pedir para uma data futura.
+4. **S6-04 — o que a tesouraria e o Conselho Fiscal veem do cadastro** (LGPD; decisão do presidente de 25/11). Eles veem só o nome e o número de registro, e só de quem aparece no financeiro: sem e-mail, sem telefone e sem as observações da secretaria.
+   - Os dois saíram da leitura do cadastro (pessoas, associados, títulos e vínculos com a igreja). A secretaria, a presidência e a própria pessoa continuam como estavam.
+   - Os nomes do Financeiro, do Conselho Fiscal e da Prestação de contas vêm da visão própria `vw_pessoas_financeiro` (o id, o nome e o número). As telas não mudaram.
+   - **Quem "aparece no financeiro":** quem tem cobrança, pagamento informado ou plano de contribuição, e quem fez alguma coisa no financeiro (lançou, autorizou ou conferiu um lançamento ou um pagamento; fechou, analisou ou deu o parecer de um balanço; mandou ou registrou um orçamento; decidiu ou assinou um mês do Conselho Fiscal; perguntou ou respondeu um esclarecimento). Sem esses, as telas perderiam "lançado por", "conferido por" e as assinaturas.
+   - A lista "em dia / em atraso" (`vw_situacao_contribuicao`) mantém, para eles, além do nome e do número, a igreja, a categoria de contribuição e se é jubilado. A tela Contribuições, já aprovada, usa a igreja (o resumo por igreja e a busca) e o jubilado (o selo "Isento (jubilado)" e a conta de quem paga); a categoria vem na mesma visão, que é também a da tela do próprio ministro (Minhas mensalidades). Nada de e-mail, telefone ou endereço. **Falta o presidente confirmar** essa exceção à decisão de 25/11 ("só o nome e o número"); se ele não quiser, a tesouraria perde, nas Contribuições, o resumo por igreja e o selo do jubilado.
+   - **O Patrimônio** (na área das finanças) também abre para os dois: a tesouraria é da equipe que entrega e recebe os bens, e o Conselho Fiscal acompanha. O nome de quem pediu o empréstimo ("Pedido por" e "Aceito por") vem da mesma visão, para eles; a secretaria e a presidência continuam recebendo o nome como antes.
+   - **Para a diretoria saber:**
+     - o jubilado e o isento sem cobrança não aparecem mais para a tesouraria e para o Conselho Fiscal (a conta "isentos fora" deles muda), e o associado novo só aparece depois que as cobranças dele forem geradas ou que ele escolher o plano;
+     - fora do financeiro, eles passam a ver como o ministro vê: o responsável pelo evento não aparece em Eventos e projetos, e a ata assinada mostra o cargo de quem assinou, com "—" no lugar do nome.
+5. **O aviso de cadastro repetido** (decisão de 25/11). Antes de gravar um ministro novo, a tela procura quem já está no cadastro com o mesmo nome (sem diferença de acento, de maiúscula ou de espaço), o mesmo e-mail ou o mesmo telefone (os 8 últimos dígitos). Achou? Mostra "Já existe no cadastro", com o nome, o número, a situação, o que bate e o link para a ficha, e pede "Cadastrar mesmo assim" ou "Voltar e conferir". A busca é só da secretaria e da presidência. **O CPF não entra:** o cadastro do ministro não tem esse campo, e o CPF repetido na ficha o banco já recusa ("Este CPF já está no cadastro de outra pessoa").
+6. **S6-02, o mínimo antes do lançamento: a confirmação.** "Registrar o desligamento" (e o falecimento) não grava mais na hora: pergunta, por exemplo, "Registrar o desligamento de Fulano de Tal (I — a pedido, por escrito), em dd/mm/aaaa?", avisa que a pessoa perde o perfil de ministro e os cargos e que isso não se desfaz pelo sistema, e só grava em "Confirmar o desligamento" (ou "Confirmar o falecimento"). Mudar qualquer campo esconde a pergunta.
+7. **A carga inicial** (decisão do presidente de 26/11; `PROJETO.md`, seção 4.1). O COMEP recomeça do zero, sem lista antiga: o nº de registro começa do 1. Até a data de fim (padrão 10/12/2026, inclusive), quem se cadastra entra como associado anterior ao sistema, sem a AGO.
+   - **Configurações › Carga inicial dos associados:** a data de fim. Todos da diretoria veem; só a presidência salva.
+   - **Na análise do pedido** (em análise, devolvido ou esperando a AGO), o bloco "Carga inicial, até dd/mm/aaaa" com "Aprovar como associado" e a confirmação. Num passo só, os itens ainda não conferidos ficam aprovados por quem aprova, o diretor aceita a ficha (pelos mesmos gatilhos do "Mandar para a AGO": a igreja cadastrada, os itens e a marca de pastor presidente), o associado nasce com o número e o pedido fecha. Antes da confirmação, o aviso de repetido do item 5 (item 8). O item recusado e a falta da igreja cadastrada travam o botão. O "Mandar para a AGO" continua, como botão secundário. O pedido aprovado assim tem o selo "Aprovado na carga inicial".
+   - **Depois da data**, o "Cadastrar ministro" mostra "A carga inicial terminou" no lugar do formulário, e o banco recusa o associado anterior ao sistema por qualquer caminho (o cadastro, a aprovação direta, a tabela). O "Registrar aprovação" da AGO, com a data livre, não muda.
+   - **Diferença do desenho:** a carga inicial não passou por rodada de desenho (o pedido veio direto do presidente, a uma semana do lançamento). O bloco usa as peças que a análise já tinha (a caixa de confirmação, o selo e o texto de detalhe), com o fundo verde-claro do "aprovado".
+   - **Para a operação do dia 03/12:**
+     - a data que conta é a da **aprovação** (o presidente confirmou na rodada 38, em 27/11): o pedido enviado até 10/12 e analisado depois cai no fluxo da AGO, a menos que a presidência estenda a data;
+     - o número segue a ordem das aprovações (com duas pessoas aprovando ao mesmo tempo, pode diferir um pouco da ordem de chegada);
+     - cadastrar antes as igrejas dos ministros esperados poupa o passo mais lento;
+     - o serviço de login limita os cadastros por endereço de internet (o número está no plano do lançamento): com 60 pessoas no mesmo Wi-Fi, pedir que usem os dados do celular ou subir o limite no dia.
+
+8. **A revisão do portão** (27/11). Ela aprovou o ramo, com quatro pontos importantes. O I1 (a data que conta) o presidente confirmou como está, na rodada 38; os outros três foram corrigidos aqui:
+   - **I3 — a falha não gasta número.** A identidade do banco tirava o número antes de tudo: a tentativa que falhava depois (a pessoa que já tinha número, a marca de pastor presidente que ficou velha com o pedido na AGO, o cadastro recusado depois da data) deixava um buraco na numeração. Agora o número vem de um contador numa linha só (`interno.numeracao_associados`), que volta junto com qualquer falha: os números saem 1, 2, 3..., na ordem das aprovações, sem buraco. Como antes, o número é do banco: não se escolhe e não muda. E a aprovação da carga confere esses dois casos antes de escrever, com a saída na mensagem: "Esta pessoa já é associada do COMEP, com o nº N: não precisa aprovar de novo. Recuse este pedido, com o motivo "Já é associado"." e "A igreja já tem um pastor presidente no COMEP. Use "Tirar a marca de pastor presidente", no item "Igreja e título", e aprove de novo".
+   - **I2 — o aviso de repetido também na reunião.** No dia 03/12 todos entram pelo "Quero me associar", e não pelo "Cadastrar ministro". "Aprovar como associado" agora procura antes quem já está no cadastro com o mesmo nome, e-mail ou telefone do candidato (fora ele mesmo): os dois logins da mesma pessoa, ou o ministro que a secretaria cadastrou e que depois fez o pedido. Achou? A confirmação mostra "Já existe no cadastro", com a mesma lista do item 5, e o botão vira "Aprovar mesmo assim". Não trava. **Diferença do desenho:** o aviso não passou por rodada na análise do pedido; usa o texto e a lista aprovados para o "Cadastrar ministro" (decisão de 25/11). A rodada 38 (`inscricoes-ao-vivo`) pode mostrá-lo.
+   - **M3:** a regra "o pedido aprovado sem a data da AGO só com o associado da carga inicial" ganhou o teste que pega quem a tirar.
+   - **I4 — os textos durante a carga** (os textos aprovados da rodada 38, `meu-pedido-3` e `inscricoes-ao-vivo`, em 27/11). Até a data, o pedido termina na secretaria: o passo 3 é "Você é associado — anterior ao sistema, com o seu número" (no Início de quem pediu, no Meu pedido e na análise), o alto do formulário diz "Até dd/mm/aaaa: quem se cadastra entra como associado anterior ao sistema (Estatuto, Art. 7º, a), sem esperar a assembleia. A secretaria confere e aprova.", a ficha aceita diz que falta a aprovação, o diretor assina "ao aprovar o pedido", e o "Cadastrar ministro" diz até quando. Depois da data, voltam os textos do estatuto, com a AGO.
+
+**O que ficou para depois de 03/12 e por quê:**
+
+- **A lista dos aprovados na carga na primeira AGO** (decisão 39). O presidente decidiu na rodada 38 (27/11): a lista vai à AGO de 28/04/2027 só como informe, para constar em ata, sem votação; ninguém perde o número. Ela sai do cadastro (forma de admissão "Associado anterior ao sistema"); não há tela nova.
+
+- **A readmissão do desligado (o resto do S6-02).** A regra foi decidida pela diretoria em 25/11 e está no `PROJETO.md` (seção 4.2): quem volta pela assembleia fica com o **mesmo número de registro**, e os dados que o processo da LGPD já tiver apagado não voltam. Falta construir o pedido de quem está desligado, a aprovação que reativa o registro e o conserto do engano. A produção começa sem desligados, e a confirmação acima evita o engano até lá.
+- **Os achados menores do módulo (S6-06 a S6-10)** seguem a fila da revisão.
+
+**Verificação (26 e 27/11/2026):**
+
+- `npm test`: 808 de 808 em 27/11, com a `main` da segurança (PR #61) junta. tsc e oxlint sem aviso. O build passa, só com o aviso do tamanho do pacote, que já existia.
+- Cada teste novo de banco e de unidade foi visto falhando antes da correção e passando depois:
+  - `pedido_conferido.test` (S6-01): 4 de 7 falhavam;
+  - `pedido_pastor_presidente.test` (S6-03): 6 de 8;
+  - `troca_igreja_futura.test` (S6-05): 2 de 3;
+  - `financeiro_so_o_nome.test` (S6-04): 10 de 13; os 3 que passam são as guardas do que não podia mudar (a secretaria e a presidência lendo o cadastro, e o caixa com o nome de quem lançou e de quem autorizou);
+  - `cadastro_parecidos.test` (o aviso de repetido): 6 de 6;
+  - `carga_inicial.test` (a carga inicial): 6 de 7; o que passava é a guarda de que nada é aprovado sem a AGO fora da carga;
+  - na unidade, o `parecidos.test`, o `nomes.test` (com o nome de quem pediu o empréstimo, no Patrimônio) e o `cargaInicial.test`.
+- Quatro testes antigos esperavam a regra antiga do S6-04 (a tesouraria lendo a lista de associados) e foram acertados à decisão: `cadastros`, `conselho_fiscal`, `financeiro` e `revisao_fase3`.
+- **Com os outros ramos que já estão no comep-teste** (a segurança, o código e as regras da regularização), todos os testes de banco foram rodados juntos numa cópia: as migrações não se atrapalham. No merge do segundo, dois arquivos conflitam, e ficam as duas partes: o `testes/banco/ambiente.ts` (os dois ramos mudam o fim do `criarBanco`) e este documento (as duas seções entram no mesmo ponto).
+- **As 6 migrações no comep-teste** (27/11): o `db push` aplicou só as 6, e a lista seguinte mostra o local e o remoto iguais. O `db advisors` continua só com o aviso conhecido (`auth_leaked_password_protection`). A data da carga inicial lá é 10/12/2026.
+- **O ponta a ponta**, só os specs mexidos, no build local contra o comep-teste:
+  - **visto falhar no build de antes** (a `main`, com as migrações novas), cada um no passo novo: `pedido` (2 de 2: o "Tirar a marca de pastor presidente" e o "Aprovar como associado" não existiam), `portal-ministro` (a troca para daqui a 10 dias ainda tinha o "Aprovar troca"), `cadastros` (sem o aviso "Já existe no cadastro"), `financeiro` (a tesouraria não achava o pagamento conferido), `conselho-fiscal` (a resposta aparecia como "— tesouraria") e `patrimonio` (o Conselho Fiscal via "—" no "Pedido por");
+  - **verde no build novo**, no computador: `pedido` 3 de 3, `financeiro` 2 de 2 e `conselho-fiscal` 2 de 2; em `portal-ministro`, `cadastros` e `patrimonio`, todos os testes deste ramo passaram (2 de 3, 4 de 5 e 3 de 4). Os 3 que falharam criam uma igreja sem documentos e esperam vê-la regular: com a migração das regras da regularização, já aplicada no comep-teste, ela abre suspensa. É do ramo das regras, que traz o acerto;
+  - **verde no celular**, só os testes mexidos: `pedido` 2 de 2, e 1 de 1 em `portal-ministro`, `cadastros` e `patrimonio`;
+  - o teste da carga inicial muda a data e a devolve no fim: conferida no banco depois das rodadas, continua 10/12/2026.
+- **As fotos** do construído (computador e celular, claro e escuro) ao lado do aprovado: a análise do pedido com o bloco da carga inicial e a pergunta, as Configurações, o "Cadastrar ministro" (o passo 1, o aviso de repetido e a carga terminada), as perguntas do desligamento e do falecimento e as Correções pedidas com a troca futura. Tiradas sem gravar nada no banco.
+
+## Revisão permanente, bloco 14: o que entra antes do lançamento (ainda na versão 5.5.0-teste.19)
+
+O revisor permanente revisou as Configurações, os Perfis de acesso, a Auditoria e o Conselho Fiscal (27/11/2026). Três achados precisam entrar antes do lançamento de 03/12: dois foram corrigidos no banco e o terceiro vai pelo roteiro do dia. Cada correção tem o seu teste em `testes/banco/revisao_bloco14.test.ts`, que falha sem a migração dela. Sem tela nova.
+
+**O CPF e a filiação não vão em claro para a auditoria pelo pedido de correção** (S9-03, LGPD; migração `20261127113000_auditoria_mascara_correcao_e_push.sql`): a auditoria já mascarava o CPF e os nomes da mãe e do pai quando a secretaria grava na ficha (revisão da Fase 3). O pedido de correção desses três dados guarda o dado de hoje, o pedido e a frase com os dois, e ia inteiro. Agora os três vão como "(protegido)". A auditoria mostra que houve o pedido, de quem, de que dado e como foi respondido, não o valor. O pedido em si continua inteiro para a secretaria e para quem pediu. O endereço e as duas chaves do aviso no aparelho também passam a ir mascarados (S9-13). O que já tinha entrado na auditoria fica: só no banco de teste, com dados de mentira.
+
+**O código de acesso gerado antes do perfil deixa de valer** (S9-02; migração `20261127113100_codigos_arquivados_ao_dar_perfil.sql`): o código de quem é da diretoria ou do Conselho Fiscal, só a presidência gera (revisões das fases 1 e 2), mas a regra só era conferida na hora de gerar: o código feito antes de a pessoa ganhar o perfil continuava valendo os 7 dias. Agora, quando a pessoa passa a ter perfil da diretoria, do Conselho Fiscal ou de administrador técnico, ou um mandato, os códigos dela ainda não usados são arquivados (nada se apaga), e a presidência gera o novo. A regra continua num lugar só, a geração, que pega a mesma trava por pessoa que o perfil, para não haver corrida.
+
+**A cobrança começa em janeiro de 2027** (S9-01; decisão de 26/11/2026): o sistema não tinha data de início, e um clique em "Gerar cobranças do exercício" cobraria dezembro de 2026 de quem entrar na reunião e desde abril de quem tem data antiga. Sem migração (ela mudaria os testes do Financeiro, que o ramo de Ministros também muda): o `docs/lancamento.md` ganhou o passo, com o bloco SQL que o Claude Code roda na produção antes de abrir o Financeiro. Ele arquiva os 9 valores de 01/04/2026, lança os mesmos valendo em 01/01/2027 e não muda nada se não achar os 9. O teste `testes/banco/lancamento_cobranca_janeiro.test.ts` roda o mesmo bloco, lido do roteiro. A confirmação no botão vem com a tela `fin-lancamento` da rodada 38.
+
+**O roteiro do dia** (`docs/lancamento.md`, seção 2): seis passos, nesta ordem. Primeiro o presidente e o administrador técnico, pelo dono do banco (o administrador técnico nunca pela tela). Depois a cobrança em janeiro. Depois o perfil e só então o código. Sai o registro da diretoria com a ata. Antes do primeiro login, a conferência das duas migrações. E o Conselho Fiscal só aprova os meses sem movimento depois do saldo inicial.
+
+**Verificação (27/11/2026):** os testes novos, rodados antes das correções, falham pelos motivos certos. No bloco 14, 7 dos 11 falham (os 4 que passam são os controles do que não muda), e cada migração sozinha derruba só os seus. No roteiro, com o bloco estragado (a data trocada para dezembro), 3 dos 5 falham. Com as correções, 11 de 11 e 5 de 5.
+
+- `npm test`: 770 de 770; tsc e oxlint sem aviso; o build passa.
+- No comep-teste: as duas migrações aplicadas e conferidas no histórico. Elas só trocam funções e criam gatilhos, sem mexer em dado. Sem ponta a ponta, porque nenhuma tela mudou.
+
+### O portão do bloco 14 (27/11/2026)
+
+O revisor do portão aprovou o ramo com três pontos importantes e alguns menores. Dois são deste ramo e foram corrigidos na migração `20261127170000_recusa_sem_o_dado_e_anual_so_com_valor.sql`, com os testes em `testes/banco/portao_bloco14.test.ts`. O terceiro é da junção com o ramo da correção com prova: quem entrar por último ajusta o teste do S9-03 à função de pedir a correção com o anexo.
+
+**O motivo da recusa também é protegido** (LGPD): ao recusar a correção do CPF ou da filiação, a secretaria pode escrever o dado no motivo. Agora o motivo também vai como "(protegido)" para a auditoria. O aviso da recusa (o sino e a notificação no celular, que aparece na tela bloqueada) diz que o pedido foi recusado e que o motivo está em "Meu perfil › Correções", sem o motivo. Quem pediu lê o motivo inteiro na tela dos pedidos. O aviso se corrige num gatilho da tabela de avisos, e não na função que responde, porque essa função também muda no ramo da correção com prova.
+
+**De janeiro a março de 2027, só o plano mensal** (decisão de 27/11/2026): sem valor anual em vigor no exercício, o sistema recusa o plano anual. A geração cobra como mensal quem tinha escolhido o anual antes. O anual volta sozinho no exercício de abril de 2027, que já tem o valor.
+
+**Os menores:** o roteiro manda dar todos os perfis da pessoa antes de gerar o código, porque um segundo perfil ou um mandato arquiva também o código já gerado. A mensagem do bloco da cobrança, rodado duas vezes, diz que o passo provavelmente já foi feito. E há testes para o arquivamento dos códigos com os perfis secretaria, presidência e administrador técnico e com o mandato que já acabou: tirar cada caso do gatilho faz o teste dele falhar.
+
+**Verificação:** sem a migração nova, 6 dos 16 testes do portão falham pelos motivos certos. Passam os 4 controles e os 6 do arquivamento dos códigos, que se provaram estragando o gatilho de antes de dois jeitos (sem os três perfis; sem a data do mandato): cada um dos 6 falha em pelo menos um deles. Com a migração, 16 de 16. O teste do S9-03 passa a esperar o motivo protegido.
+
+- `npm test`: 786 de 786; tsc e oxlint sem aviso; o build passa.
+- No comep-teste: a migração do portão aplicada e conferida no histórico. Ela só troca funções e cria um gatilho, sem mexer em dado. Sem ponta a ponta, porque nenhuma tela mudou.
+
+## Entrega 5.5.19 — A correção com o documento e a igreja muda os ministros (rodadas 33, 35 e 36; versão 5.5.0-teste.21)
+
+As rodadas 33, 35 e 36 foram aprovadas em 25/11/2026, com as 6 respostas do presidente (`PROJETO.md`, seção 11.6). O
+ramo é `fase-5.5/igreja-correcao-lancamento`. Quatro migrações, uma por assunto:
+`20261126160000_correcao_com_prova.sql` (o anexo da prova), `20261126160100_aviso_ativacao_igreja.sql` (o aviso da
+igreja ativada), `20261126170000_igreja_edita_ministros.sql` (a igreja muda direto) e
+`20261126170100_correcao_email_sem_o_de_hoje.sql` (o S5-05 da revisão das telas gerais).
+
+**O que entrou no banco:**
+
+- **O anexo da prova** (`pedidos_correcao_anexos`, com `interno.aplicar_padroes`, RLS e testes): o documento de cada
+  pedido, o tipo (lista fechada), o balde, o `apagar_em` e o `apagado_em`. O dado que exige prova (o nome, o CPF, a
+  filiação e o título pedido pelo próprio ministro; o nome e o CNPJ da igreja) só sai com o anexo certo: no balde, na
+  pasta de quem pede, enviado por ele, não usado antes, e de um documento que serve para aquele dado.
+- **O balde `correcoes`** (privado, 10 MB, PDF e imagens): cada um envia só na própria pasta; abrem só a secretaria e
+  a presidência, e só até `apagar_em`; ninguém sobrescreve nem apaga pelo aplicativo.
+- **A resposta** marca `apagar_em` (30 dias) nos anexos do balde `correcoes`; no aceito da igreja, o cartão CNPJ (e a
+  ata) entra em Documentos da igreja, conferido.
+- **A igreja muda direto** (`igreja_editores`, `mudancas_igreja`, `titulos_pessoa.suspenso_em`,
+  `vinculos_igreja.filial_id`): as 6 funções de quem preside e do secretário com o acesso, o acesso do secretário
+  (até 2, com as condições e o fim do mandato), a tabela da secretaria e o "Desfazer" com o motivo, o título suspenso
+  (vota, não é votado) e o `historico_dos_meus_dados` do ministro.
+- **A função `apagar-anexos`** (Edge Function) e o `scripts/ligar-apagar-anexos.mjs`: veja a seção 11.6 do `PROJETO.md`
+  e o `docs/lancamento.md`.
+- **O S5-05** (revisão das telas gerais, 27/11/2026): o pedido de correção do e-mail não guarda mais o e-mail de hoje
+  (`valor_atual` vazio e a frase sem ele), por um gatilho antes de gravar, e os pedidos antigos perderam o valor. Quem
+  preside lê os pedidos da igreja e não pode ler o e-mail do ministro (ele vê só o nome, o telefone, o nº, o título
+  e a função). A tela mostra "(o de hoje não aparece aqui)"; a secretaria vê o e-mail na ficha.
+
+**As telas** (cada uma no claro e no escuro, no computador e no celular):
+
+- **Igrejas › Para conferir** ganha 3 subfunções com a contagem: Igrejas novas, Documentos e **Correções da igreja** (os
+  pedidos da igreja em cartões, com o "Os dígitos do CNPJ conferem").
+- **Conferir a correção** (da igreja e do ministro): o pedido, "O que o sistema já conferiu", os itens obrigatórios
+  "Confira no documento" e o documento aberto ao lado, sem baixar, com a marca "Só para conferir" (o pdf.js 6.5.438,
+  carregado só nessas telas e fora do que o aplicativo guarda no aparelho).
+- **Ministros › Correções pedidas**: o pedido com documento leva a "Conferir"; **Ministros › Mudanças das igrejas**
+  (novo, só secretaria e presidência): os 3 números, a busca, a tabela e o "Desfazer".
+- **Minha igreja › Dados**: o "Pedir correção" abre o pedido com o cartão CNPJ anexo; "Esperando a secretaria",
+  "Corrigido em"; a lista "Os pedidos de correção da igreja".
+- **Minha igreja › Ministros**: a lista à esquerda e o ministro à direita (título, consagração, função, ponto,
+  suspender, devolver, saiu da igreja), "Quem muda o quê" e "Quem edita". O secretário com o acesso vê só esta aba.
+- **Meu perfil › Correções**: o pedido com o documento anexo e o quadro "Que dado pede documento"; **Meu perfil ›
+  Privacidade**: "Quem mexeu nos meus dados", com a frase completa e o "Algo errado? Pedir correção".
+
+**O que ficou de fora e por quê:**
+
+- **"Chegou à igreja: vincular"** (pergunta 4): depois do lançamento.
+- **Divergências pequenas do desenho**, a decidir na homologação: o topo da igreja continua o aprovado em
+  `minha-igreja-2`; no celular, o "Qual dado" continua no Meu perfil › Correções (sem ele não há como escolher o dado);
+  no celular, o ministro aberto mostra também "Mudar a função" e "Saiu da igreja"; o "Quem mexeu" é uma seção da aba
+  Privacidade (o sino leva para lá), não uma página própria; no CNPJ não aparece a linha da ata ("aqui não precisa"),
+  porque o banco não aceita ata no pedido do CNPJ.
+- **Sem fazer na entrega** (✘ nos pares): o painel "No sino" na Minha igreja › Dados e a linha "Só a grafia..." no
+  cartão da fila. Os dois entraram depois, com as correções do portão (abaixo).
+
+**Verificação** (27/11/2026):
+
+- `npm test` (PGlite e unidade): 832 de 832. Cada teste novo foi visto falhar antes do código: o anexo da prova, a
+  igreja muda direto (16 de 16 falhando sem a migração), a rotina de apagar (`apagarAnexos.test.ts`), o S5-05 (o pastor
+  lia o e-mail de hoje; com a mutação "sem o update", 1 falha) e as frases do "Quem mexeu". `tsc -b`, oxlint e
+  `vite build` sem erro.
+- **No comep-teste** (com a trava, das 10h43 às 14h24):
+  - `migration list` mostrou que faltavam as 4 deste ramo. O `db push` foi por uma pasta temporária, com cópias das 10
+    migrações que só o remoto tinha (de outros ramos), sem nada em comum com estas 4. Antes, o PGlite com as 80
+    migrações juntas passou: 50 de 50 nos testes deste ramo e 15 de 15 nos da credencial. Depois, a lista mostra as
+    duas colunas iguais;
+  - `db advisors`: só o WARN que já se conhecia (`auth_leaked_password_protection`);
+  - a função `apagar-anexos` publicada e ligada (`scripts/ligar-apagar-anexos.mjs`: o segredo, o Vault e a rotina
+    `30 6 * * *`, 03h30 em Parauapebas). Rodada uma vez: 200, nada a apagar. Sem o cabeçalho, ou com o segredo
+    errado: 401.
+- **O ponta a ponta**, só os specs das telas mexidas (`presidente-igreja`, `correcao-anexo` novo, `portal-ministro` do
+  pastor presidente e `portal` da Privacidade):
+  - **vermelho** contra o build da `main`: os 5 falham, cada um na tela que ainda não existia;
+  - **o verde achou 3 defeitos de verdade**, corrigidos com o teste antes:
+    - a Minha igreja não buscava de novo depois do pedido (o "Esperando a secretaria" não aparecia na volta);
+    - o "Pedir correção" do ministro, aberto logo depois de salvar o título, sumia quando a busca terminava;
+    - os "Desfazer" das Mudanças das igrejas não tinham nome próprio para o leitor de tela;
+  - **verde** no build do ramo, no computador e no celular: os 8 testes mudados.
+- **As fotos**: 40 pares do aprovado ao lado do construído (as 10 telas, computador e celular, claro e escuro),
+  olhados um a um. Eles acharam mais 5 ajustes, feitos depois do verde e conferidos numa página local, porque não
+  mudam nenhum seletor do ponta a ponta:
+  - o espaço da contagem no submenu ("Documentos (7)");
+  - o "Dar o acesso" sem ninguém para escolher;
+  - o "Cancelar" centrado no celular;
+  - "Ele recebe no sino" com maiúscula;
+  - o documento logo depois do pedido, no Conferir do celular.
+
+  Os 2 pedidos criados para as fotos foram recusados no fim.
+
+**As correções do portão** (27/11 e 28/11/2026; migração `20261127190000_portao_da_correcao_com_prova.sql`). O
+portão aprovou com correções. Entraram:
+
+- **O título suspenso pela igreja não muda pela correção** (I-1):
+  - o ministro não pede a correção do título enquanto durar a suspensão;
+  - a secretaria não aceita o pedido antigo;
+  - "O sistema já conferiu" mostra "O título está suspenso pela igreja: recuse o pedido".
+- **As travas da rotina de apagar** (I-2):
+  - nada de ".." no caminho do anexo, nem no envio ao balde nem no registro;
+  - o nome do arquivo no aparelho não é guardado: fica o nome do documento (`cnh.pdf`, por exemplo), porque o nome
+    podia trazer o CPF;
+  - a marca de apagado vale só para o que o Storage confirmou que saiu;
+  - a falha da rotina avisa o administrador técnico e a secretaria, só com os números e uma vez por dia;
+  - a rotina inteira foi para `supabase/functions/apagar-anexos/rotina.ts`, com teste no Node (um Supabase de mentira:
+    o segredo, os lotes, a falha do Storage, a marca e o aviso).
+- **As duas telas que tinham ficado sem fazer** (I-3):
+  - o painel **"No sino"** na Minha igreja › Dados (rodada 33). Ele mostra até 2 avisos das correções desta igreja,
+    dos últimos 30 dias, com "hoje, 09:15" e a marca "não lido". No celular, vem antes dos campos e mostra 1 aviso.
+    Vem de uma função própria (`avisos_das_correcoes_da_igreja`), que só devolve os avisos de quem pede;
+  - a nota **"Só a grafia: …"** no cartão da fila, quando o nome novo da igreja muda só no acento ou nas maiúsculas.
+- **Os menores:**
+  - o pastor que preside não descobre, pela mensagem de erro, o e-mail que o ministro pediu;
+  - o PDF com mais de 20 páginas avisa que aparecem só as 20 primeiras;
+  - testes novos para regras que já existiam:
+    - o acesso do secretário acaba com a igreja irregular, o secretário desligado, o mandato que acabou e a cobrança
+      em atraso;
+    - ninguém da secretaria desfaz a mudança do próprio cadastro;
+    - o aviso da ativação vai só para a igreja que vinha de "em análise".
+
+**Verificação das correções do portão:**
+
+- **Cada teste novo foi visto falhar antes do código.** As mutações do portão foram refeitas, e todas são pegas, menos
+  uma: a M51 ("o aviso vai mesmo sem quem cadastrou") é equivalente, porque o envio do aviso já ignora a pessoa nula.
+- `npm test`: 852 de 852. `tsc -b`, oxlint e `vite build` sem erro.
+- No comep-teste (com a trava, 28/11):
+  - o `--dry-run` mostrava só a `20261127190000`; o `db push` a aplicou, e a lista seguinte mostra as duas colunas
+    iguais;
+  - `db advisors`: só o WARN que já se conhecia;
+  - a função `apagar-anexos` de lá continua a de 26/11, que funciona com esta migração. A nova (a `rotina.ts`) é
+    publicada com o sim do responsável.
+- **O ponta a ponta**, no build da integração do lançamento (este ramo junto com os outros), contra o comep-teste:
+  - **visto falhar:** o teste do D-10 (a resposta chega no sino), no build de antes do portão (076f153), caiu no
+    passo novo, porque o painel "No sino" não existia. O resto do teste passou;
+  - **verde:** o D-10, o `correcao-anexo` e o cadastro da igreja (`cadastros`), no computador e no celular.
+- **As fotos** do aprovado ao lado do construído (computador e celular, claro e escuro): a fila com a nota "Só a
+  grafia" e a Minha igreja › Dados com o "No sino". O painel e a nota estão iguais ao aprovado. A moldura da igreja
+  continua a de `minha-igreja-2`, como antes. O pedido criado para as fotos foi recusado no fim.
+- **O ponta a ponta achou dois testes deste ramo desatualizados**, na integração com os outros ramos do lançamento:
+  - o `cadastros.spec.ts` não marcava a natureza jurídica, que o S7-02 (a) deixou obrigatória (o `ajuda.ts` e o
+    `regularizacao.spec.ts` já marcavam);
+  - o `correcao-anexo.spec.ts` procurava o visor pelo nome do arquivo no aparelho, que agora não fica guardado: o
+    visor mostra "cnh.png". O teste passou a conferir também que o nome do aparelho não aparece.
+
 ## O "Em breve" do lançamento (em-breve-2, rodada 38; ainda na versão 5.5.0-teste.19)
 
 O lançamento de 03/12/2026 leva Ministros e as inscrições, Igrejas, o Financeiro com o caixa e as Minhas mensalidades, o Conselho Fiscal, a Auditoria, os Perfis de acesso, as Configurações, Meu perfil e Minha igreja. O resto ainda não entra. A rodada 37 propôs rótulos e um interruptor e foi reprovada; a rodada 38 (`em-breve-2`, aprovada pelo presidente em 27/11/2026) ficou com o mais simples:
@@ -1086,3 +1367,109 @@ O lançamento de 03/12/2026 leva Ministros e as inscrições, Igrejas, o Finance
 - **O site:** a página da diretoria se chama "Diretoria e Conselho Fiscal" ("Quem conduz o COMEP no mandato atual."). Enquanto a diretoria não for registrada no sistema (os perfis vão à mão no lançamento), ela mostra "A diretoria do COMEP · Em breve", com o botão "Falar com a secretaria pelo WhatsApp" (o número de Configurações › Dados do COMEP; sem número, o botão não aparece).
 
 **Os testes.** `testes/unidade/emBreve.test.ts` confere a lista inteira (um item novo no menu faz falhar até alguém decidir), os endereços de dentro, as rotas do `App.tsx` (toda rota de um módulo "Em breve" passa pela área do módulo) e os quatro novos no Início. O `testes/e2e/em-breve.spec.ts` confere as três telas. Os specs dos módulos "Em breve" pulam com `test.skip(emBreve('/assembleias'), ...)`, lendo a mesma lista, e voltam sozinhos quando o módulo entrar: 14 arquivos inteiros e os testes do módulo em outros 4. Enquanto as Assembleias estiverem "Em breve", o menu recolhido fica sem ponta a ponta (o teste usa as Assembleias).
+
+## Perfis de acesso, a tela nova (perfis-2, rodada 38; ainda na versão 5.5.0-teste.19)
+
+A tela aprovada em 27/11/2026 (perfis-2, opção 1, a 32.1 da fila) entra no lugar da tela velha de Administração ›
+Perfis de acesso, com as decisões do presidente do mesmo dia e as notas da revisão do bloco 14 (S9-05, S9-06 e
+S9-10). Ramo `fase-5.5/perfis-configuracoes`.
+
+**A lista** mostra os perfis dados à mão que estão valendo, com quem deu e quando ("Pr. Fulano, 01/12/2026", ou "na
+instalação" quando foi o dono do banco) e o "Até quando". Vêm todos, de mil em mil, sem corte calado (S9-05). Os
+perfis automáticos (Ministro e Presidente de igreja) não entram, para não encher a lista com todos os associados. O
+Administrador técnico aparece, mas sem o "Tirar" ("Dado na instalação" no lugar): só a IEADESPA o dá e o tira, pelo
+banco. Ao lado, o cartão "Por enquanto, tudo à mão". No celular, a lista compacta com a seta, e a linha inteira abre o
+"Tirar".
+
+**Dar um perfil** é uma janela no computador e uma tela própria no celular (o "voltar" do telefone fecha). O "Para
+quem" acha pelo nome ou pelo e-mail só os associados ativos que já entram no sistema, mostra até 6 e avisa quando há
+mais ("Mostrando 6 de 9"). Os perfis são só 4: Presidência, Secretaria, Tesouraria e Conselho Fiscal. O motivo é
+obrigatório (de 3 a 500 letras), cresce com o texto e fica na auditoria; a pessoa recebe o aviso no sino.
+
+**Tirar** abre a janela com o que a pessoa perde ("na hora"), o motivo, também obrigatório, e a confirmação. O
+próprio perfil não tem o "Tirar". Só a tela esconde: o banco deixa o presidente tirar a própria Presidência quando
+outra pessoa também a tem, e barra a última.
+
+**O leitor de tela:** a coluna "Quem deu" é lida "Dado por Fulano, data" ou "Dado na instalação, data"; o motivo diz
+que é obrigatório e, quando falta, lê a mensagem de erro junto; com a pessoa escolhida, o "Para quem" deixa de ser o
+rótulo de um campo que já não existe; no celular, abrir o "Dar um perfil" leva o foco ao título da tela nova.
+
+**No banco** (testes em `testes/banco/perfis_dados_a_mao.test.ts`):
+
+- `dar_perfil` e `tirar_perfil` (migração `20261127160000_perfis_dados_a_mao.sql`): só a presidência (o mesmo 42501
+  para a linha que existe e a que não existe), o motivo obrigatório, só os 4 perfis da tela e só para quem é associado
+  ativo com acesso ao sistema; o aviso no sino vai com o nome de quem deu;
+- o motivo de dar e o de tirar ficam na tabela e na auditoria, mas a leitura pela tela não os traz (a leitura de
+  `perfis_acesso` passou a ser por colunas);
+- o Administrador técnico só se dá pelo dono do banco (S9-06), nem pela função nem pela gravação direta; e, pela
+  migração `20261128101500_perfis_admin_tecnico_nao_se_tira.sql`, também só se tira por ele;
+- **a API só lê `perfis_acesso`** (migração `20261128150000_perfis_so_pelas_funcoes.sql`, do portão): a gravação
+  direta da fundação (a presidência inserindo e arquivando) saiu, porque contornava o motivo, os 4 perfis, o login e o
+  aviso. Dar e tirar perfil à mão, só pelas duas funções. Os caminhos automáticos (o cadastro, o mandato, a saída do
+  COMEP, a retirada do consentimento) gravam por funções do banco e não mudaram. O motivo passa pela mesma limpeza do
+  nome e do telefone (`interno.sem_invisiveis`): um motivo só de caracteres que não aparecem é recusado;
+- quem sai do COMEP (desligamento ou falecimento registrado) perde na hora os perfis da Secretaria, da Tesouraria e
+  do Conselho Fiscal (S9-10); a Presidência também, menos a última, para sempre haver quem dê os perfis. Quem já
+  tinha saído antes da migração foi acertado nela.
+
+**O roteiro do lançamento:** como o perfil só vai para quem já entra no sistema, e dar o perfil arquiva os códigos de
+primeiro acesso ainda pendentes (S9-02), o passo 3 do `docs/lancamento.md` passou a ser "Primeiro o acesso, depois o
+perfil": o código na ficha do ministro (aba Acesso), a pessoa entra e cria a senha, e só então a presidência dá todos
+os perfis dela de uma vez, com o motivo. A tela de Perfis não gera código (o `docs/configuracao-login.md` dizia que
+sim e foi corrigido).
+
+**Decisões do presidente (27/11/2026) e como ficaram na tela:**
+
+- O perfil dado à mão fica SEM prazo no lançamento, e a presidência revê a lista em 31/01/2027 (o "até quando"
+  obrigatório vem depois). A coluna "Até quando" diz "sem prazo"; no "Dar um perfil", o lugar do "Até quando" diz
+  "Sem prazo por enquanto: a presidência revê esta lista em 31/01/2027."; o cartão do lado e a nota do celular dizem
+  o mesmo, sem o "com prazo" e o "sai sozinho no dia marcado" do desenho.
+- O Administrador técnico saiu do seletor.
+- A lista não corta e não traz o perfil Ministro.
+- Só a presidência dá e tira (a regra do banco não mudou; as funções novas conferem de novo).
+
+**Decidido em 28/11/2026** (o coordenador; o presidente confere na homologação): o Administrador técnico fica na
+lista sem o "Tirar"; o alto da tela no celular fica o do sistema (o seletor de funções e "ADMINISTRAÇÃO / Perfis de
+acesso"), e não o "‹ Perfis de acesso" do desenho: divergência aceita.
+
+**Decisões tomadas sem o desenho:** os textos sem "ele" e "dele" (a pessoa pode ser uma irmã: "Lucas perde o acesso
+da secretaria na hora", "O que Lucas fez continua guardado, com o nome de quem fez", "A pessoa recebe o aviso no
+sino"); o "Continua entrando como ministro" só para quem é associado ativo; as iniciais do avatar passam a pular o
+título "Ir." como já pulavam o "Pr." (o desenho: Ir. Lucas Moraes = LM), no sistema todo; o código de acesso não
+está na linha (como no desenho): continua na ficha do ministro.
+
+**Verificação (27 e 28/11/2026):**
+
+- os testes do banco, escritos antes: vermelho 21 de 21 (as funções não existiam), verde 21 de 21; cinco mutações da
+  migração, e cada uma derrubou de 1 a 8 testes;
+- a unidade: `perfisAMao.test.ts` e `iniciaisDe`, vistos falhar antes;
+- o Administrador técnico sem o "Tirar": o teste do banco falhou antes da migração 20261128101500 (20 de 21) e passou
+  depois; o `tiraPelaTela` foi visto falhar antes;
+- o portão (28/11/2026) aprovou com correções: os testes novos da gravação direta e do motivo só de invisíveis
+  falharam (6 de 27) antes da migração 20261128150000 e passaram (27 de 27) depois; duas mutações (a saída do COMEP
+  sem a Secretaria; a gravação direta aberta de novo) derrubaram 1 e 3 testes novos. Os 7 arquivos de testes do banco
+  que gravavam direto como presidência passaram pelas funções;
+- a reconferência do portão (28/11/2026) aprovou com correções: este roteiro do lançamento, esta seção, as
+  pendências abaixo e o teste do presidente que tira a própria Presidência quando há outra (a mutação que proíbe
+  tirar o próprio perfil o derruba);
+- o `npm test` inteiro, depois da junção com a `main` do lançamento (o PR #63) e do teste da própria Presidência: 1029 de 1029; `tsc -b`, oxlint e o
+  build sem erro;
+- o ponta a ponta, no build local contra o comep-teste, só os specs mexidos, no computador e no celular: o
+  `perfis.spec.ts` falhou no build de antes de cada mudança (a tela nova: 4 de 4; o Administrador técnico: 2 de 2; o
+  leitor de tela e o foco: 3) e passou no build seguinte (no último, 3 testes nos dois tamanhos, 12 de 12 com os 6 de
+  preparo); "nenhuma tela da diretoria fica mais larga", 2 de 2;
+- os pares aprovado × construído no claro e no escuro, no computador e no celular. Deles saíram duas correções: a
+  etiqueta "Administrador técnico" cobria o "Quem deu", e o motivo, no celular, escondia o começo do texto;
+- as migrações 20261127160000, 20261128101500 e 20261128150000 estão aplicadas no comep-teste.
+
+**Pendências declaradas** (do portão e da reconferência):
+
+- **O motivo de DAR não aparece em nenhuma tela** (o M-4 do portão). A API não lê a coluna, de propósito, e a
+  Auditoria só abre "O que mudou" na alteração: a criação do perfil mostra só "Criação · Perfis de acesso · Secretaria
+  de Fulano". O motivo está guardado (`auditoria.dados_depois`), mas a presidência não o lê na revisão de 31/01/2027
+  sem ir ao banco. O motivo de tirar aparece.
+- **Faltam duas provas nos pares** (o M-8): as fotos do "Dar um perfil" no celular estão roladas (não mostram o
+  voltar, o título e o "Para quem"), e nenhuma mostra o "Continua entrando como ministro." (a pessoa do par não é
+  associada ativa). As fotos pedem o comep-teste, que esta correção não usou.
+- **Uma pendência menor na limpeza dos caracteres que não aparecem** (a reconferência), na função de 25/11/2026, de
+  fora deste ramo: registrada à parte, para uma entrega própria.

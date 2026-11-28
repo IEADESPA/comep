@@ -1,6 +1,6 @@
 // A regularização das igrejas (Fase 5.5, parte 5): contas de datas e textos que as telas usam.
 // As regras valem no banco (interno.situacao_igreja); aqui é só o que a tela mostra e calcula antes de mandar.
-import type { SituacaoIgreja, TipoDocumentoIgreja } from '../dados/igrejas'
+import type { NaturezaJuridica, SituacaoIgreja, TipoDocumentoIgreja } from '../dados/igrejas'
 
 /** Os itens que deixam a igreja regular (e o que suspende quando vence). */
 export type ItemRegularidade = 'estatuto' | 'cartao_cnpj' | 'natureza_juridica' | 'ata_diretoria' | 'alvara'
@@ -98,6 +98,53 @@ export function fraseParaMandar(hoje: string, prazoAte: string, oQue = ''): stri
   return dias === 1 ? `último dia para mandar${resto}` : `acabou o prazo para mandar${resto}`
 }
 
+/** O que suspendeu a igreja, em duas listas: o que venceu e o que nunca veio (faltava na ativação). */
+export function separarVencidos(s: Pick<SituacaoIgreja, 'vencidos' | 'nunca_vieram'>): { venceram: ItemRegularidade[]; nuncaVieram: ItemRegularidade[] } {
+  return {
+    venceram: s.vencidos.filter((v) => !s.nunca_vieram?.includes(v)),
+    nuncaVieram: s.vencidos.filter((v) => s.nunca_vieram?.includes(v)),
+  }
+}
+
+/** Para a secretaria, com os nomes: ["Venceu: Alvará de licenciamento", "Não veio: Estatuto"]. */
+export function oQueSuspendeu(s: Pick<SituacaoIgreja, 'vencidos' | 'nunca_vieram'>): string[] {
+  const { venceram, nuncaVieram } = separarVencidos(s)
+  const nomes = (itens: ItemRegularidade[]) => itens.map((v) => NOME_DO_ITEM[v]).join(', ')
+  return [...(venceram.length > 0 ? [`Venceu: ${nomes(venceram)}`] : []), ...(nuncaVieram.length > 0 ? [`Não veio: ${nomes(nuncaVieram)}`] : [])]
+}
+
+/**
+ * Por que a igreja está suspensa, separando o que venceu do que nunca veio (o que faltava na ativação; regras de
+ * 26/11/2026): "o alvará venceu", "4 itens não vieram", "o alvará venceu e o estatuto não veio".
+ */
+export function porqueSuspensa(s: Pick<SituacaoIgreja, 'vencidos' | 'nunca_vieram'>): string {
+  const { venceram, nuncaVieram: nunca } = separarVencidos(s)
+  const partes: string[] = []
+  if (venceram.length > 0) partes.push(`${listaCurta(venceram)} ${venceram.length === 1 ? 'venceu' : 'venceram'}`)
+  if (nunca.length > 0) partes.push(`${listaCurta(nunca)} ${nunca.length === 1 ? 'não veio' : 'não vieram'}`)
+  return partes.join(' e ')
+}
+
+/**
+ * A igreja em regularização (a regra 1, confirmada em 27/11/2026): o que nunca veio e ainda está nos dias para mandar,
+ * contados da ativação, com a igreja regular. Null se não há nada assim (o alvará na tolerância de janeiro venceu; o
+ * novo que espera a conferência não tem data).
+ */
+export function pendenciaDaAtivacao(
+  s: Pick<SituacaoIgreja, 'situacao' | 'pendencias' | 'pendencias_ate' | 'nunca_vieram'>,
+): { itens: ItemRegularidade[]; ate: string } | null {
+  if (s.situacao !== 'regular' || !s.pendencias_ate) return null
+  const itens = s.pendencias.filter((p) => s.nunca_vieram?.includes(p))
+  return itens.length > 0 ? { itens, ate: s.pendencias_ate } : null
+}
+
+/** Até quando vai a tolerância do alvará que vence em 31/12 ("31/01" com 31 dias); null sem tolerância. */
+export function fimDaTolerancia(dias: number): string | null {
+  if (dias <= 0) return null
+  const fim = new Date(Date.UTC(2001, 11, 31 + dias, 12)) // a conta num ano comum
+  return `${String(fim.getUTCDate()).padStart(2, '0')}/${String(fim.getUTCMonth() + 1).padStart(2, '0')}`
+}
+
 /** "2 anos e 1 mês", "5 meses", "43 dias": o tempo que falta, do jeito de falar. */
 export function tempoQueFalta(hoje: string, ate: string): string {
   const dias = diasEntre(hoje, ate)
@@ -155,3 +202,17 @@ export function vencimentoMaisProximo(s: SituacaoIgreja): { item: ItemRegularida
 
 /** O documento que resolve o item (a natureza se resolve com o Cartão CNPJ novo). */
 export const documentoDoItem = (item: ItemRegularidade): TipoDocumentoIgreja => (item === 'natureza_juridica' ? 'cartao_cnpj' : item)
+
+/**
+ * A natureza jurídica que o formulário traz marcada (S7-02 a, revisão de 26/11/2026): a da igreja. Sem a natureza no
+ * cadastro (a igreja nova, a sem registro), nenhuma: quem manda escolhe, olhando o Cartão CNPJ. Antes, tudo começava em
+ * "organização religiosa", e o Cartão da associação privada mandado sem mexer nos botões trocava a natureza da igreja.
+ */
+export function naturezaInicial(daIgreja: NaturezaJuridica | null | undefined | ''): NaturezaJuridica | null {
+  return daIgreja === 'organizacao_religiosa' || daIgreja === 'associacao_privada' ? daIgreja : null
+}
+
+/** O Cartão CNPJ só sai com a natureza marcada (os outros documentos não pedem). */
+export function problemaNaNatureza(tipo: TipoDocumentoIgreja, natureza: NaturezaJuridica | null): string | null {
+  return tipo === 'cartao_cnpj' && natureza === null ? 'Marque a natureza jurídica como está no Cartão CNPJ.' : null
+}

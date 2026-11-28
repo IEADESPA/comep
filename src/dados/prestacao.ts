@@ -1,6 +1,8 @@
 // Financeiro — Fase 2.3: prestação de contas (resumo do exercício, balanço anual, orçamento, relatórios).
+import { idsDasLinhas, pessoaDoMapa } from '../utilitarios/nomes'
 import { cliente, falha, ok, todasAsLinhas, type Resultado } from './cliente'
 import type { SituacaoLancamento, TipoLancamento } from './caixa'
+import { nomesNoFinanceiro } from './nomesNoFinanceiro'
 
 // ---------- Resumo do exercício ----------
 
@@ -65,12 +67,12 @@ export type LancamentoRelatorio = {
 }
 
 export async function lancamentosDoExercicio(exercicio: number): Promise<Resultado<LancamentoRelatorio[]>> {
-  return todasAsLinhas((de, ate) =>
+  const todos = await todasAsLinhas((de, ate) =>
     cliente()
       .from('lancamentos')
       .select(
-        `data, tipo, valor, descricao, situacao, motivo, conta:contas_financeiras(nome, saldo_inicial_em),
-         categoria:categorias_financeiras(nome, sistema), autorizado:pessoas!lancamentos_autorizado_por_fkey(nome)`,
+        `data, tipo, valor, descricao, situacao, motivo, autorizado_por, conta:contas_financeiras(nome, saldo_inicial_em),
+         categoria:categorias_financeiras(nome, sistema)`,
       )
       .gte('data', `${exercicio}-04-01`)
       .lte('data', `${exercicio + 1}-03-31`)
@@ -79,8 +81,13 @@ export async function lancamentosDoExercicio(exercicio: number): Promise<Resulta
       .order('criado_em')
       .order('id')
       .range(de, ate)
-      .returns<LancamentoRelatorio[]>(),
+      .returns<(Omit<LancamentoRelatorio, 'autorizado'> & { autorizado_por: string | null })[]>(),
   )
+  if (todos.erro !== null) return todos
+  // S6-04: o nome de quem autorizou vem da visão do financeiro
+  const nomes = await nomesNoFinanceiro(idsDasLinhas(todos.dados, ['autorizado_por']))
+  if (nomes.erro !== null) return nomes
+  return ok(todos.dados.map(({ autorizado_por, ...l }) => ({ ...l, autorizado: pessoaDoMapa(nomes.dados, autorizado_por) })))
 }
 
 // ---------- Balanço anual ----------
@@ -133,21 +140,42 @@ export async function buscarBalanco(
     .select(
       `id, exercicio, situacao, resumo, nota_tesouraria, fechado_em, analise_diretoria, analisado_em, parecer,
        parecer_texto, parecer_em, assembleia_data, assembleia_ata, aprovado_assembleia, motivo_devolucao,
-       fechado:pessoas!balancos_fechado_por_fkey(id, nome), analisado:pessoas!balancos_analisado_por_fkey(nome),
-       parecerista:pessoas!balancos_parecer_por_fkey(id, nome)`,
+       fechado_por, analisado_por, parecer_por`,
     )
     .eq('exercicio', exercicio)
     .is('arquivado_em', null)
-    .maybeSingle<Balanco>()
+    .maybeSingle<
+      Omit<Balanco, 'fechado' | 'analisado' | 'parecerista'> & {
+        fechado_por: string | null
+        analisado_por: string | null
+        parecer_por: string | null
+      }
+    >()
   if (error) return falha(error)
   if (!data) return ok({ balanco: null, eventos: [] })
   const eventos = await cliente()
     .from('balanco_eventos')
-    .select('id, acao, texto, criado_em, pessoa:pessoas(nome)')
+    .select('id, acao, texto, criado_em, pessoa_id')
     .eq('balanco_id', data.id)
     .order('criado_em', { ascending: false })
-    .returns<EventoBalanco[]>()
-  return eventos.error ? falha(eventos.error) : ok({ balanco: data, eventos: eventos.data })
+    .returns<(Omit<EventoBalanco, 'pessoa'> & { pessoa_id: string | null })[]>()
+  if (eventos.error) return falha(eventos.error)
+  // S6-04: os nomes vêm da visão do financeiro (a tesouraria e o Conselho Fiscal não leem a tabela das pessoas)
+  const nomes = await nomesNoFinanceiro([
+    ...idsDasLinhas([data], ['fechado_por', 'analisado_por', 'parecer_por']),
+    ...idsDasLinhas(eventos.data, ['pessoa_id']),
+  ])
+  if (nomes.erro !== null) return nomes
+  const { fechado_por, analisado_por, parecer_por, ...balanco } = data
+  return ok({
+    balanco: {
+      ...balanco,
+      fechado: pessoaDoMapa(nomes.dados, fechado_por),
+      analisado: pessoaDoMapa(nomes.dados, analisado_por),
+      parecerista: pessoaDoMapa(nomes.dados, parecer_por),
+    },
+    eventos: eventos.data.map(({ pessoa_id, ...e }) => ({ ...e, pessoa: pessoaDoMapa(nomes.dados, pessoa_id) })),
+  })
 }
 
 /** Exercícios que já têm balanço (para a lista de escolha). */
@@ -209,22 +237,28 @@ export async function buscarOrcamento(exercicio: number): Promise<Resultado<Orca
   const { data, error } = await cliente()
     .from('orcamentos')
     .select(
-      `id, exercicio, plano_trabalho, aprovado_em_assembleia, ata, enviado_em,
-       encontro:encontros(id, titulo, inicio, tipo), enviado:pessoas!orcamentos_enviado_por_fkey(nome),
+      `id, exercicio, plano_trabalho, aprovado_em_assembleia, ata, enviado_em, enviado_por,
+       encontro:encontros(id, titulo, inicio, tipo),
        itens:orcamento_itens(categoria_id, valor, arquivado_em),
        atividades:plano_atividades(id, titulo, mes, descricao, responsavel, categoria_id, valor, criado_em, arquivado_em)`,
     )
     .eq('exercicio', exercicio)
     .is('arquivado_em', null)
-    .maybeSingle<Orcamento>()
+    .maybeSingle<Omit<Orcamento, 'enviado'> & { enviado_por: string | null }>()
   if (error) return falha(error)
-  if (data) {
-    data.itens = data.itens.filter((i) => i.arquivado_em === null)
-    data.atividades = data.atividades
+  if (!data) return ok(null)
+  // S6-04: o nome de quem mandou vem da visão do financeiro
+  const nomes = await nomesNoFinanceiro(idsDasLinhas([data], ['enviado_por']))
+  if (nomes.erro !== null) return nomes
+  const { enviado_por, ...orcamento } = data
+  return ok({
+    ...orcamento,
+    enviado: pessoaDoMapa(nomes.dados, enviado_por),
+    itens: orcamento.itens.filter((i) => i.arquivado_em === null),
+    atividades: orcamento.atividades
       .filter((a) => a.arquivado_em === null)
-      .sort((a, b) => (a.mes ?? '9999').localeCompare(b.mes ?? '9999') || a.criado_em.localeCompare(b.criado_em))
-  }
-  return ok(data)
+      .sort((a, b) => (a.mes ?? '9999').localeCompare(b.mes ?? '9999') || a.criado_em.localeCompare(b.criado_em)),
+  })
 }
 
 /** Salva o previsto por categoria; o texto do plano só muda se vier (null mantém). */

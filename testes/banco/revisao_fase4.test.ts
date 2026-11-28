@@ -73,7 +73,10 @@ describe('Revisão geral da Fase 4 — correções', () => {
     it('F7 — perfil retirado não volta a valer por "desarquivar"', async () => {
       const r = await um<{ id: string }>("insert into public.perfis_acesso (pessoa_id, perfil) values ($1, 'secretaria') returning id", [p[6]])
       await db.query('update public.perfis_acesso set arquivado_em = now() where id = $1', [r.id])
-      await assert.rejects(chamar(presid, 'update public.perfis_acesso set arquivado_em = null where id = $1', [r.id]), erroComCodigo(BLOQUEADO_PELO_BANCO))
+      const desarquivar = 'update public.perfis_acesso set arquivado_em = null where id = $1'
+      // a API nem grava na tabela (portão de 28/11/2026); e a trava vale até para o dono do banco
+      await assert.rejects(chamar(presid, desarquivar, [r.id]), erroComCodigo(SEM_PERMISSAO))
+      await assert.rejects(db.query(desarquivar, [r.id]), erroComCodigo(BLOQUEADO_PELO_BANCO))
     })
   })
 
