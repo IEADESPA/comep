@@ -1340,7 +1340,16 @@ portão aprovou com correções. Entraram:
 - No comep-teste (com a trava, 28/11):
   - o `--dry-run` mostrava só a `20261127190000`; o `db push` a aplicou, e a lista seguinte mostra as duas colunas
     iguais;
-  - `db advisors`: só o WARN que já se conhecia.
+  - `db advisors`: só o WARN que já se conhecia;
+  - a função `apagar-anexos` de lá continua a de 26/11, que funciona com esta migração. A nova (a `rotina.ts`) é
+    publicada com o sim do responsável.
+- **O ponta a ponta**, no build da integração do lançamento (este ramo junto com os outros), contra o comep-teste:
+  - **visto falhar:** o teste do D-10 (a resposta chega no sino), no build de antes do portão (076f153), caiu no
+    passo novo, porque o painel "No sino" não existia. O resto do teste passou;
+  - **verde:** o D-10, o `correcao-anexo` e o cadastro da igreja (`cadastros`), no computador e no celular.
+- **As fotos** do aprovado ao lado do construído (computador e celular, claro e escuro): a fila com a nota "Só a
+  grafia" e a Minha igreja › Dados com o "No sino". O painel e a nota estão iguais ao aprovado. A moldura da igreja
+  continua a de `minha-igreja-2`, como antes. O pedido criado para as fotos foi recusado no fim.
 - **O ponta a ponta achou dois testes deste ramo desatualizados**, na integração com os outros ramos do lançamento:
   - o `cadastros.spec.ts` não marcava a natureza jurídica, que o S7-02 (a) deixou obrigatória (o `ajuda.ts` e o
     `regularizacao.spec.ts` já marcavam);
