@@ -2631,6 +2631,15 @@ a.lista-item:hover {
   cursor: pointer;
 }
 
+/* No lugar do "Tirar" do Administrador técnico (só a IEADESPA o tira, pelo banco): o porquê, pequeno e suave */
+.linha-perfil-fixo {
+  max-width: 72px;
+  font-size: 12px;
+  line-height: 1.3;
+  text-align: right;
+  color: var(--cor-texto-suave);
+}
+
 .perfis-lado {
   gap: 10px;
   font-size: 13.5px;
@@ -3029,7 +3038,8 @@ a.lista-item:hover {
   .tabela-perfis-cabecalho,
   .linha-perfil {
     display: grid;
-    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1.2fr) minmax(0, 1.25fr) minmax(0, 1fr) 44px;
+    /* a última coluna cabe o "Tirar" e o "Dado na instalação" do Administrador técnico */
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1.2fr) minmax(0, 1.25fr) minmax(0, 1fr) 72px;
     gap: 12px;
     align-items: center;
     padding: 0 18px;

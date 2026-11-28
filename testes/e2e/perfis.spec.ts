@@ -1,7 +1,8 @@
 // Administração › Perfis de acesso (rodada 38, perfis-2, 32.1, aprovada em 27/11/2026).
 // A presidência dá um perfil (com o motivo, que fica na auditoria) e tira; a lista mostra quem deu e quando, sem
-// prazo (pergunta 10); o "Administrador técnico" não está no seletor (S9-06); quem não é associado ativo com acesso ao
-// sistema não aparece no "Para quem". No computador, "Dar um perfil" é uma janela; no celular, uma tela própria.
+// prazo (pergunta 10); o "Administrador técnico" não está no seletor (S9-06) e, na lista, não tem o "Tirar" (decisão de
+// 28/11/2026); quem não é associado ativo com acesso ao sistema não aparece no "Para quem". No computador, "Dar um
+// perfil" é uma janela; no celular, uma tela própria.
 // Usa só os usuários FICTÍCIOS do banco de teste. O que o teste dá, ele mesmo tira no fim.
 import { expect, test, type Page } from '@playwright/test'
 import { arquivoDaSessao, mensagemNaTela, noCelular } from './ajuda'
@@ -106,6 +107,17 @@ test('a presidência dá um perfil com o motivo, vê quem deu e quando, e tira',
   await tirarSecretariaDoMinistro(page, 'A reunião terminou (teste)')
   await expect(mensagemNaTela(page, `Perfil Secretaria tirado de ${MINISTRO}.`)).toBeVisible()
   await expect(linhaDoMinistro(page)).toHaveCount(0)
+})
+
+test('o Administrador técnico fica na lista, sem o "Tirar": só a IEADESPA o tira, pelo banco', async ({ page }) => {
+  await page.goto('acessos')
+  // o comep-teste tem o perfil dado na instalação, e ninguém o tira pela API (o banco barra)
+  const tecnicos = lista(page).getByRole('listitem', { name: /, Administrador técnico$/ })
+  await expect(tecnicos.first()).toBeVisible()
+  for (const linha of await tecnicos.all()) {
+    await expect(linha).toContainText('Dado na instalação')
+    await expect(linha.getByRole('button', { name: /^Tirar o perfil/ })).toHaveCount(0)
+  }
 })
 
 test('no celular, o "voltar" do telefone fecha o "Dar um perfil"; no computador, o Esc fecha a janela', async ({ page }) => {

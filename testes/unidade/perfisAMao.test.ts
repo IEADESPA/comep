@@ -12,6 +12,7 @@ import {
   ordenarPerfis,
   PERFIS_DA_TELA,
   quemDeuTexto,
+  tiraPelaTela,
   type LinhaPerfil,
 } from '../../src/utilitarios/perfisAMao.ts'
 
@@ -96,5 +97,10 @@ describe('dar e tirar', () => {
     assert.equal(nomeCurto('Ir. Lucas Fictício'), 'Lucas')
     assert.equal(nomeCurto('Pr. Paulo Fictício'), 'Paulo')
     assert.equal(nomeCurto('Maria Fictícia'), 'Maria')
+  })
+
+  it('o Administrador técnico fica na lista sem o "Tirar": só a IEADESPA o tira, pelo banco (28/11/2026)', () => {
+    assert.equal(tiraPelaTela('admin_tecnico'), false)
+    for (const p of PERFIS_DA_TELA) assert.equal(tiraPelaTela(p.perfil), true)
   })
 })

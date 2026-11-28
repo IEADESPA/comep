@@ -32,6 +32,11 @@ export const PERFIS_DA_TELA: readonly { perfil: Perfil; nome: string; libera: st
 /** Os perfis que aparecem na lista: os da tela e o Administrador técnico (dado pela IEADESPA, no banco). */
 export const PERFIS_NA_LISTA: readonly Perfil[] = ['presidencia', 'secretaria', 'tesouraria', 'conselho_fiscal', 'admin_tecnico']
 
+/** Se a linha tem o "Tirar". O Administrador técnico, só a IEADESPA dá e tira, pelo banco (decisão de 28/11/2026). */
+export function tiraPelaTela(perfil: Perfil): boolean {
+  return perfil !== 'admin_tecnico'
+}
+
 const NOME: Record<string, string> = {
   presidencia: 'Presidência',
   secretaria: 'Secretaria',

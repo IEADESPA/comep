@@ -2,7 +2,8 @@
 //   * "Dar um perfil" e "Tirar o perfil" pelas funções dar_perfil e tirar_perfil, sempre com o motivo, que fica na
 //     auditoria; quem deu e quando ficam na própria linha; a pessoa recebe o aviso no sino;
 //   * só a presidência dá e tira (como antes); só a quem já tem acesso ao sistema; os 4 perfis da tela;
-//   * o "Administrador técnico" não se dá pela tela nem pela API: só a IEADESPA, pelo banco (Q11, S9-06);
+//   * o "Administrador técnico" não se dá nem se tira pela tela nem pela API: só a IEADESPA, pelo banco (Q11, S9-06;
+//     o tirar, decisão de 28/11/2026);
 //   * o perfil dado à mão entra sem prazo (Q10): nada de "até quando" no banco por enquanto;
 //   * quem sai do COMEP (desligamento ou falecimento) perde as linhas dos perfis dados à mão (S9-10), sem derrubar o
 //     último perfil de Presidência.
@@ -219,12 +220,19 @@ describe('Perfis de acesso: dados à mão pela tela (rodada 38)', () => {
       await assert.rejects(tirar(presidencia, ministro), erroComCodigo(BLOQUEADO_PELO_BANCO))
     })
 
-    it('a presidência tira o Administrador técnico (só não o dá)', async () => {
+    it('o Administrador técnico não se tira pela tela nem direto na tabela: só pelo dono do banco (28/11/2026)', async () => {
       const admin = (await db.query<{ id: string }>(
         "select id from public.perfis_acesso where pessoa_id = $1 and perfil = 'admin_tecnico' and arquivado_em is null",
         [pessoaCandidato],
       )).rows[0].id
-      await tirar(presidencia, admin, 'Não é o operador da IEADESPA')
+      await assert.rejects(tirar(presidencia, admin, 'Não é o operador da IEADESPA'), erroComCodigo(SEM_PERMISSAO))
+      const arquivarDireto = 'update public.perfis_acesso set arquivado_em = now() where id = $1'
+      await assert.rejects(chamar(presidencia, arquivarDireto, [admin]), erroComCodigo(SEM_PERMISSAO))
+      // o administrador técnico não passa da política de atualização (só a presidência): nenhuma linha muda
+      assert.equal((await chamar(administrador, arquivarDireto, [admin])).affectedRows, 0)
+      assert.equal(await tem(candidato, 'admin_tecnico'), true)
+      // o dono do banco (a IEADESPA, no SQL Editor) continua tirando
+      await db.query('update public.perfis_acesso set arquivado_em = now() where id = $1', [admin])
       assert.equal(await tem(candidato, 'admin_tecnico'), false)
     })
 

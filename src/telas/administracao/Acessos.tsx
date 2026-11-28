@@ -19,6 +19,7 @@ import {
   PERFIS_DA_TELA,
   quemDeuTexto,
   REVISAO_DA_LISTA,
+  tiraPelaTela,
   type Candidato,
   type LinhaPerfil,
 } from '../../utilitarios/perfisAMao'
@@ -198,8 +199,10 @@ function ListaDePerfis({
 
 function LinhaDoPerfil({ l, minha, aoTirar }: { l: LinhaPerfil; minha: boolean; aoTirar: (l: LinhaPerfil) => void }) {
   const nome = NOME_DO_PERFIL[l.perfil]
+  // o Administrador técnico fica na lista, mas só a IEADESPA o tira, pelo banco: no lugar do botão, o porquê
+  const fixo = !tiraPelaTela(l.perfil)
   return (
-    <div className={minha ? 'linha-perfil' : 'linha-perfil com-acao'}>
+    <div className={minha || fixo ? 'linha-perfil' : 'linha-perfil com-acao'}>
       <span className="linha-perfil-quem">
         <span className="avatar-ministro" aria-hidden="true">
           {iniciaisDe(l.pessoa.nome)}
@@ -218,8 +221,9 @@ function LinhaDoPerfil({ l, minha, aoTirar }: { l: LinhaPerfil; minha: boolean; 
       </span>
       <span className="linha-perfil-prazo so-computador">sem prazo</span>
       <span className="linha-perfil-acao">
+        {fixo && <span className="linha-perfil-fixo">Dado na instalação</span>}
         {/* o próprio perfil não se tira por aqui (o banco também não deixa) */}
-        {!minha && (
+        {!minha && !fixo && (
           <button
             type="button"
             className="linha-perfil-tirar"
