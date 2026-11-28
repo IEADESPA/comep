@@ -134,13 +134,13 @@ describe('Fase 4.4 — mandatos e perfis automáticos', () => {
     })
 
     it('Conselho Fiscal e diretoria não se cruzam, nem entre o cargo e o perfil dado à mão', async () => {
-      // o conselheiro (pelo cargo) não recebe perfil da diretoria à mão
+      // o conselheiro (pelo cargo) não recebe perfil da diretoria à mão (pela tela Perfis de acesso, com o motivo)
       await assert.rejects(
-        chamar(presidencia, "insert into public.perfis_acesso (pessoa_id, perfil) values ($1, 'tesouraria')", [p[3]]),
+        chamar(presidencia, "select public.dar_perfil($1, 'tesouraria', 'Ajudar a tesouraria (teste)')", [p[3]]),
         erroComCodigo(BLOQUEADO_PELO_BANCO),
       )
       // quem tem perfil da diretoria à mão não assume cargo no Conselho Fiscal
-      await chamar(presidencia, "insert into public.perfis_acesso (pessoa_id, perfil) values ($1, 'secretaria')", [p[2]])
+      await chamar(presidencia, "select public.dar_perfil($1, 'secretaria', 'Ajudar a secretaria (teste)')", [p[2]])
       const m = await db.query<{ id: string }>("select id from public.mandatos where cargo = 'conselheiro_fiscal' and pessoa_id = $1", [p[6]])
       // tirar alguém do Conselho Fiscal pede a assembleia que tratou disso
       await chamar(presidencia, "select public.encerrar_mandato($1, current_date, 'Renúncia', $2)", [m.rows[0].id, eleicao])

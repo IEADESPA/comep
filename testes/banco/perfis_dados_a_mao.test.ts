@@ -6,7 +6,9 @@
 //     o tirar, decisão de 28/11/2026);
 //   * o perfil dado à mão entra sem prazo (Q10): nada de "até quando" no banco por enquanto;
 //   * quem sai do COMEP (desligamento ou falecimento) perde as linhas dos perfis dados à mão (S9-10), sem derrubar o
-//     último perfil de Presidência.
+//     último perfil de Presidência;
+//   * o portão de 28/11/2026: a API não grava direto em perfis_acesso (dar e tirar só pelas funções, I-1 e T-1), e o
+//     motivo passa pela mesma limpeza do nome e do telefone (M-1).
 // Dados fictícios. Rodar: npm test
 
 import type { PGlite } from '@electric-sql/pglite'
@@ -228,8 +230,8 @@ describe('Perfis de acesso: dados à mão pela tela (rodada 38)', () => {
       await assert.rejects(tirar(presidencia, admin, 'Não é o operador da IEADESPA'), erroComCodigo(SEM_PERMISSAO))
       const arquivarDireto = 'update public.perfis_acesso set arquivado_em = now() where id = $1'
       await assert.rejects(chamar(presidencia, arquivarDireto, [admin]), erroComCodigo(SEM_PERMISSAO))
-      // o administrador técnico não passa da política de atualização (só a presidência): nenhuma linha muda
-      assert.equal((await chamar(administrador, arquivarDireto, [admin])).affectedRows, 0)
+      // nem o próprio administrador técnico: a API só lê a tabela (portão de 28/11/2026)
+      await assert.rejects(chamar(administrador, arquivarDireto, [admin]), erroComCodigo(SEM_PERMISSAO))
       assert.equal(await tem(candidato, 'admin_tecnico'), true)
       // o dono do banco (a IEADESPA, no SQL Editor) continua tirando
       await db.query('update public.perfis_acesso set arquivado_em = now() where id = $1', [admin])
@@ -270,6 +272,23 @@ describe('Perfis de acesso: dados à mão pela tela (rodada 38)', () => {
       assert.deepEqual(await ativas(pessoas[3]), [])
     })
 
+    it('o desligamento arquiva a Secretaria e a Presidência dadas à mão, quando não é a última Presidência (M-3)', async () => {
+      const usuario = await criarUsuario(db, 'm7@teste.local', 'Ministro Fictício 7')
+      const pessoa = await pessoaDe(usuario)
+      await associar(pessoa)
+      await dar(presidencia, pessoa, 'secretaria')
+      await dar(presidencia, pessoa, 'presidencia', 'Vice-presidente na reunião (fictício)')
+      await chamar(presidencia, "select public.registrar_desligamento($1, 'I', current_date, 'Carta fictícia do associado')", [pessoa])
+      assert.deepEqual(await ativas(pessoa), [])
+      const r = await db.query<{ perfil: string; motivo_retirada: string }>(
+        "select perfil::text, motivo_retirada from public.perfis_acesso where pessoa_id = $1 and perfil in ('secretaria', 'presidencia') order by perfil",
+        [pessoa],
+      )
+      assert.deepEqual(r.rows.map((l) => l.perfil), ['presidencia', 'secretaria'])
+      for (const l of r.rows) assert.match(l.motivo_retirada, /saiu do COMEP/i)
+      assert.equal(await tem(presidencia, 'presidencia'), true)
+    })
+
     it('o último perfil de Presidência não derruba o desligamento (e já não vale, porque a pessoa saiu)', async () => {
       // o ministro 5 recebe a Presidência e tira a de quem deu: fica sendo a única
       const deleNovo = (await dar(presidencia, pessoas[4], 'presidencia', 'Presidente eleito (fictício)')).id
@@ -283,6 +302,92 @@ describe('Perfis de acesso: dados à mão pela tela (rodada 38)', () => {
       const linha = (await db.query<{ arquivado_em: string | null }>('select arquivado_em from public.perfis_acesso where id = $1', [deleNovo])).rows[0]
       assert.equal(linha.arquivado_em, null)
       assert.equal(await tem(ministros[4], 'presidencia'), false)
+    })
+  })
+
+  describe('as correções do portão (28/11/2026)', () => {
+    // quem tinha a Presidência saiu do COMEP na parte de cima: o dono do banco a dá a outra pessoa
+    let presidente2: string
+    const linhaAtiva = async (pessoa: string, perfil: string) =>
+      (await db.query<{ id: string }>(
+        'select id from public.perfis_acesso where pessoa_id = $1 and perfil = $2::public.perfil_acesso and arquivado_em is null',
+        [pessoa, perfil],
+      )).rows[0]?.id
+
+    before(async () => {
+      presidente2 = await criarUsuario(db, 'presidencia2@teste.local', 'Pr. Tiago Fictício')
+      await darPerfil(db, presidente2, 'presidencia')
+    })
+
+    describe('o motivo sem os caracteres que não aparecem (M-1)', () => {
+      // a mesma limpeza do nome e do telefone (interno.sem_invisiveis): o invisível sai, o espaço diferente vira espaço
+      const soInvisiveis = ['​​​​', '﻿‍‌‎‏⁠', '​ o​k ­⁠']
+
+      it('só com caracteres invisíveis (ou com menos de 3 letras à vista), não dá nem tira', async () => {
+        for (const motivo of soInvisiveis) {
+          await assert.rejects(dar(presidente2, pessoas[1], 'tesouraria', motivo), erroComCodigo(BLOQUEADO_PELO_BANCO))
+        }
+        assert.equal(await tem(ministros[1], 'tesouraria'), false)
+        const { id } = await dar(presidente2, pessoas[1], 'tesouraria', 'Ajudar na conferência da reunião')
+        for (const motivo of soInvisiveis) {
+          await assert.rejects(tirar(presidente2, id, motivo), erroComCodigo(BLOQUEADO_PELO_BANCO))
+        }
+        assert.equal(await tem(ministros[1], 'tesouraria'), true)
+      })
+
+      it('o motivo fica guardado sem o que não aparece', async () => {
+        const antiga = await linhaAtiva(pessoas[1], 'tesouraria')
+        assert.ok(antiga)
+        await tirar(presidente2, antiga, 'Fim​ da ajuda⁠ ')
+        const { id: nova } = await dar(presidente2, pessoas[1], 'tesouraria', ' Voltou​ a ajudar\t na\nreunião ')
+        const linha = async (id: string) =>
+          (await db.query<{ motivo: string | null; motivo_retirada: string | null }>(
+            'select motivo, motivo_retirada from public.perfis_acesso where id = $1',
+            [id],
+          )).rows[0]
+        assert.equal((await linha(antiga)).motivo_retirada, 'Fim da ajuda')
+        assert.equal((await linha(nova)).motivo, 'Voltou a ajudar na reunião')
+      })
+    })
+
+    describe('a API não grava direto na tabela: dar e tirar só pelas funções (I-1 e T-1)', () => {
+      const inserir = 'insert into public.perfis_acesso (pessoa_id, perfil) values ($1, $2::public.perfil_acesso)'
+      const arquivar = 'update public.perfis_acesso set arquivado_em = now() where id = $1'
+
+      it('a presidência não insere direto: nem sem o motivo, nem a quem não tem login, nem o perfil automático', async () => {
+        const tentativas: [string, string][] = [
+          [pessoas[5], 'tesouraria'],
+          [semLogin, 'secretaria'],
+          [pessoas[5], 'presidente_igreja'],
+        ]
+        for (const [pessoa, perfil] of tentativas) {
+          await assert.rejects(chamar(presidente2, inserir, [pessoa, perfil]), erroComCodigo(SEM_PERMISSAO))
+          assert.equal(await linhaAtiva(pessoa, perfil), undefined)
+        }
+      })
+
+      it('a presidência não arquiva direto: nem o perfil dado à mão, nem o Ministro; pela função, com o motivo, tira', async () => {
+        const dada = (await dar(presidente2, pessoas[5], 'secretaria')).id
+        const ministro = await linhaAtiva(pessoas[5], 'ministro')
+        for (const id of [dada, ministro]) {
+          await assert.rejects(chamar(presidente2, arquivar, [id]), erroComCodigo(SEM_PERMISSAO))
+        }
+        assert.equal(await tem(ministros[5], 'secretaria'), true)
+        assert.equal(await tem(ministros[5], 'ministro'), true)
+        await tirar(presidente2, dada)
+        assert.equal(await tem(ministros[5], 'secretaria'), false)
+      })
+
+      it('ninguém mais insere nem arquiva direto para outra pessoa: a secretaria, o administrador técnico, o ministro e o candidato levam 42501', async () => {
+        const daSecretaria = await linhaAtiva(pessoas[0], 'secretaria')
+        for (const quem of [secretaria, administrador, ministros[5], candidato]) {
+          await assert.rejects(chamar(quem, inserir, [pessoas[0], 'tesouraria']), erroComCodigo(SEM_PERMISSAO))
+          await assert.rejects(chamar(quem, arquivar, [daSecretaria]), erroComCodigo(SEM_PERMISSAO))
+        }
+        await assert.rejects(chamar(null, inserir, [pessoas[0], 'tesouraria']), erroComCodigo(SEM_PERMISSAO))
+        assert.equal(await tem(ministros[0], 'tesouraria'), false)
+        assert.equal(await tem(ministros[0], 'secretaria'), true)
+      })
     })
   })
 })

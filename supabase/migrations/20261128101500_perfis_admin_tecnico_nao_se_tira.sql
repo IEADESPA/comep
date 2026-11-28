@@ -3,9 +3,9 @@
 --
 -- A 20261127160000 já barrou o DAR (pergunta 11 da rodada 38; S9-06): só a IEADESPA, que cuida do banco, dá esse
 -- perfil. Agora o TIRAR segue a mesma regra. Na tela Perfis de acesso, a linha do Administrador técnico continua na
--- lista, mas sem o "Tirar"; aqui o banco barra o tirar_perfil e também a gravação direta do arquivado_em (que a
--- presidência e o administrador técnico têm pela API desde a fundação). O SQL Editor e as migrações rodam sem login
--- (auth.uid() vazio): por eles, a IEADESPA continua tirando.
+-- lista, mas sem o "Tirar"; aqui o banco barra o tirar_perfil e também a gravação direta do arquivado_em (que só a
+-- presidência tinha pela API, desde a fundação; a 20261128150000 fecha essa gravação para todos). O SQL Editor e as
+-- migrações rodam sem login (auth.uid() vazio): por eles, a IEADESPA continua tirando.
 --
 -- Não toca nos caminhos automáticos: a saída do COMEP (S9-10) e os perfis Ministro e Presidente de igreja não
 -- arquivam o Administrador técnico.
