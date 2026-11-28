@@ -89,6 +89,7 @@ function Ficha({ pessoaId, aba }: { pessoaId: string; aba: string }) {
     if (igrejas.erro !== null) return igrejas
     if (valores.erro !== null) return valores
     // a suspensão não pode sumir da tela sem aviso: se a leitura falha, a ficha mostra o erro e o "Tentar de novo"
+    // (na recarga, o aviso de que a tela não se atualizou)
     if (suspensao.erro !== null) return suspensao
     return ok<DadosTela>({
       ficha: ficha.dados,
@@ -98,17 +99,18 @@ function Ficha({ pessoaId, aba }: { pessoaId: string; aba: string }) {
       situacao: situacao.erro === null ? situacao.dados : null,
       suspensao: suspensao.dados,
     })
-  })
+  }, { manterNaFalhaDaRecarga: true })
 
   /**
-   * Depois de cada ação: mostra o resultado e recarrega a ficha, também quando o banco recusa (o dado pode ter mudado
-   * por outro caminho, como o título que a igreja suspendeu depois de a ficha abrir). O que foi digitado fica: a
-   * recarga mantém a tela montada.
+   * Depois de cada ação no banco: mostra o resultado e recarrega a ficha, também quando o banco recusa (o dado pode
+   * ter mudado por outro caminho, como o título que a igreja suspendeu depois de a ficha abrir). O que foi digitado
+   * fica: a recarga mantém a ficha na tela, e, se ela falhar (sem conexão), o aviso aparece em cima, sem trocar a
+   * ficha. O erro conferido na própria tela, antes de ir ao banco, não recarrega (`recarregar: false`).
    */
-  function concluir(r: { erro: string | null }, sucesso: string) {
+  function concluir(r: { erro: string | null }, sucesso: string, { recarregar: buscarDeNovo = true } = {}) {
     setRetorno(r.erro ? { erro: r.erro } : { sucesso })
     setAbaDaMensagem(aba)
-    recarregar()
+    if (buscarDeNovo) recarregar()
     return !r.erro
   }
 
@@ -161,7 +163,7 @@ type PropsConteudo = {
   igrejas: Igreja[]
   valores: ValorContribuicao[]
   situacao: SituacaoContribuicao | null
-  concluir: (r: { erro: string | null }, sucesso: string) => boolean
+  concluir: (r: { erro: string | null }, sucesso: string, opcoes?: { recarregar?: boolean }) => boolean
 }
 
 /** O alto da ficha: as iniciais, o nome e as etiquetas (em dia, título, nº, pastor presidente…). */
@@ -211,7 +213,7 @@ function Dados({ ficha, concluir }: Pick<PropsConteudo, 'ficha' | 'concluir'>) {
 
   async function salvar() {
     const erro = erroDaIdentidade(identidade, false)
-    if (erro) return concluir({ erro }, '')
+    if (erro) return concluir({ erro }, '', { recarregar: false })
     setEnviando(true)
     // Quem já tem login usa o e-mail do próprio login; só se corrige o de quem ainda não tem.
     const r = await atualizarContato(

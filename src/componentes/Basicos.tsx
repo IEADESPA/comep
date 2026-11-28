@@ -29,7 +29,10 @@ export function Aviso({ titulo, children }: { titulo: string; children: ReactNod
   )
 }
 
-/** Mostra "Carregando…", o erro (com "Tentar de novo") ou o conteúdo. */
+/**
+ * Mostra "Carregando…", o erro (com "Tentar de novo") ou o conteúdo. Se a recarga falhou e a tela ficou com os dados
+ * de antes (`erroDaRecarga`), o erro vem num aviso em cima do conteúdo, que continua na tela.
+ */
 export function MostrarCarga<T>({
   carga,
   recarregar,
@@ -50,7 +53,21 @@ export function MostrarCarga<T>({
       </div>
     )
   }
-  return children(carga.dados)
+  return (
+    <>
+      {carga.erroDaRecarga && (
+        <div className="erro-carga erro-recarga" role="alert">
+          <p>
+            <strong>A tela não se atualizou.</strong> {carga.erroDaRecarga} O que está na tela pode estar desatualizado.
+          </p>
+          <button type="button" className="botao botao-secundario" onClick={recarregar}>
+            Tentar de novo
+          </button>
+        </div>
+      )}
+      {children(carga.dados)}
+    </>
+  )
 }
 
 /** Mensagem de resultado de uma ação: sucesso (status) ou erro (alert). */

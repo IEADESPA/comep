@@ -2284,6 +2284,11 @@ h3 {
   margin: 0;
 }
 
+/* A recarga que falhou: o aviso fica em cima, e a tela continua com os dados de antes (R-1, 28/11/2026) */
+.erro-recarga {
+  margin-bottom: 1rem;
+}
+
 /* Listas em forma de cartões (cabem no celular sem rolagem lateral) */
 .lista {
   list-style: none;

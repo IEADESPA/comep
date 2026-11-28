@@ -303,5 +303,94 @@ describe('O título suspenso pela igreja não some pela ficha do ministro (I-A, 
          and a.grantee = 0 and a.privilege_type = 'EXECUTE'`,
     )
     assert.deepEqual(abertasATodos.rows, [])
+    // o gatilho e a leitura da ficha rodam como o dono das tabelas (enxergam todas as linhas do ministro, mesmo de quem
+    // não as vê), com o caminho de busca vazio
+    const comoDono = await db.query<{ funcao: string; dono: boolean; caminho: string[] | null }>(
+      `select p.oid::regprocedure::text as funcao, p.prosecdef as dono, p.proconfig as caminho
+       from pg_proc p
+       where p.oid in ('interno.titulo_suspenso_nao_muda()'::regprocedure, 'interno.suspensao_do_titulo(uuid)'::regprocedure)
+       order by 1`,
+    )
+    assert.deepEqual(comoDono.rows, [
+      { funcao: 'interno.suspensao_do_titulo(uuid)', dono: true, caminho: ['search_path=""'] },
+      { funcao: 'interno.titulo_suspenso_nao_muda()', dono: true, caminho: ['search_path=""'] },
+    ])
+  })
+
+  // A linha que vale é a mais nova sem arquivar (`order by criado_em desc`, em todo lugar). A `criado_em` é a hora da
+  // transação: duas linhas gravadas juntas empatariam, e a escolha entre elas mudaria de uma consulta para a outra (a
+  // suspensão cairia numa e a outra passaria a valer). Por isso duas linhas vivas do mesmo ministro não nascem juntas
+  // (reconferência do ramo, R-2, 28/11/2026).
+
+  it('duas linhas de título vivas do mesmo ministro não nascem no mesmo instante, nas duas ordens: a linha que vale é uma só, e a suspensão pega nela', async () => {
+    let n = 0
+    for (const [primeiro, segundo] of [['Evangelista', 'Pastor(a)'], ['Pastor(a)', 'Evangelista']]) {
+      n += 1
+      const m = await usuarioAssociado(`gemeo${n}@teste.local`, `Pb. Gêmeo ${n} Fictício`, false)
+      const de = pessoa[m]
+      // a secretaria manda as duas linhas num só pedido à API (a tela manda uma por vez)
+      await assert.rejects(
+        chamar(secretaria, 'insert into public.titulos_pessoa (pessoa_id, titulo_id) values ($1, $2), ($1, $3)', [de, titulo[primeiro], titulo[segundo]]),
+        erroComCodigo('23505'),
+      )
+      // nem o dono das tabelas, em dois INSERTs da mesma transação
+      await assert.rejects(
+        db.transaction(async (tx) => {
+          await tx.query('insert into public.titulos_pessoa (pessoa_id, titulo_id) values ($1, $2)', [de, titulo[primeiro]])
+          await tx.query('insert into public.titulos_pessoa (pessoa_id, titulo_id) values ($1, $2)', [de, titulo[segundo]])
+        }),
+        erroComCodigo('23505'),
+      )
+      assert.equal(await vigentes(de), 1)
+      // uma por vez, como a tela faz, entra; e a suspensão da igreja pega na linha que vale
+      await registrarPelaFicha(secretaria, de, titulo[segundo])
+      await suspender(pastorA, de, 'Motivo fictício do gêmeo.')
+      assert.equal(await suspenso(de), true)
+      assert.equal((await linhaAtual(de)).nome, segundo)
+      assert.equal((await suspensaoNaFicha(secretaria, de))?.motivo, 'Motivo fictício do gêmeo.')
+      await devolver(pastorA, de)
+      assert.equal(await suspenso(de), false)
+    }
+  })
+
+  it('a linha arquivada que nasceu junto com a que vale não volta a valer: desarquivar a gêmea é recusado', async () => {
+    const m = await usuarioAssociado('gemeo3@teste.local', 'Pb. Gêmeo 3 Fictício', false)
+    const de = pessoa[m]
+    // o dono das tabelas grava as duas juntas, uma já arquivada (só uma viva: entra)
+    await db.query(
+      'insert into public.titulos_pessoa (pessoa_id, titulo_id, arquivado_em) values ($1, $2, null), ($1, $3, now())',
+      [de, titulo.Evangelista, titulo['Pastor(a)']],
+    )
+    assert.equal((await linhaAtual(de)).nome, 'Evangelista')
+    await assert.rejects(arquivarLinha(secretaria, await linhaDoTitulo(de, 'Pastor(a)'), false), erroComCodigo('23505'))
+    assert.equal(await vigentes(de), 2) // a inicial (Presbítero, de antes) e o Evangelista
+
+    // a regra é por ministro: dois ministros diferentes recebem o título no mesmo instante, como sempre
+    const outro = await usuarioAssociado('gemeo4@teste.local', 'Pb. Gêmeo 4 Fictício', false)
+    await db.query('insert into public.titulos_pessoa (pessoa_id, titulo_id) values ($1, $3), ($2, $3)', [de, pessoa[outro], titulo['Pastor(a)']])
+    assert.equal((await linhaAtual(de)).nome, 'Pastor(a)')
+    assert.equal((await linhaAtual(pessoa[outro])).nome, 'Pastor(a)')
+  })
+
+  it('o dono das tabelas não suspende e arquiva a linha no mesmo comando, nem leva uma linha para quem está suspenso', async () => {
+    const livre = await usuarioAssociado('livre@teste.local', 'Pb. Livre Fictício', false)
+    const preso = await usuarioAssociado('preso@teste.local', 'Pb. Preso Fictício', false)
+    await suspender(pastorA, pessoa[preso], 'Motivo fictício.')
+    const daLivre = (await linhaAtual(pessoa[livre])).id
+
+    // suspender e arquivar juntos: a suspensão ficaria numa linha que não vale
+    const msg = await mensagemDoErro(
+      db.query('update public.titulos_pessoa set suspenso_em = now(), suspenso_por = $2, arquivado_em = now() where id = $1', [daLivre, pessoa[pastorA]]),
+    )
+    assert.ok(msg.startsWith(`${BLOQUEADO_PELO_BANCO}:`), msg)
+    assert.match(msg, /acabou de mudar/)
+    assert.equal(await suspenso(pessoa[livre]), false)
+
+    // levar a linha de quem está livre para quem está suspenso: a linha nova passaria a valer, sem a suspensão
+    await assert.rejects(
+      db.query('update public.titulos_pessoa set pessoa_id = $2 where id = $1', [daLivre, pessoa[preso]]),
+      erroComCodigo(BLOQUEADO_PELO_BANCO),
+    )
+    assert.equal(await suspenso(pessoa[preso]), true)
   })
 })
