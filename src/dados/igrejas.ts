@@ -1,6 +1,7 @@
 // A igreja como instituição (Fase 5.1) e a regularização (Fase 5.5, partes 5 e 6): documentos com validade e partes,
 // a diretoria por cargo com o mandato, a situação calculada (regular, suspensa, sem registro, em análise), o cadastro
 // pela secretaria e pelo próprio pastor, a conferência item por item, as filiais, os pedidos de correção e o resumo.
+import type { DocumentoDaProva } from '../utilitarios/correcao'
 import type { ItemRegularidade } from '../utilitarios/regularizacao'
 import { cliente, falha, ok, type Resultado } from './cliente'
 
@@ -462,6 +463,8 @@ export type PedidoCorrecao = {
   id: string
   /** null = o pedido é da IGREJA (`igreja_id` é a igreja corrigida; D-10) */
   pessoa_id: string | null
+  /** quem pediu (a própria pessoa, ou quem preside a igreja) */
+  pedido_por: string
   /** no pedido da pessoa, a igreja dela; no da igreja, a igreja corrigida */
   igreja_id: string | null
   texto: string
@@ -480,8 +483,8 @@ export type PedidoCorrecao = {
   igreja: { nome: string } | null
 }
 
-const CAMPOS_PEDIDO =
-  'id, pessoa_id, igreja_id, texto, campo, valor_atual, valor_pedido, situacao, resposta, criado_em, respondido_em, ' +
+export const CAMPOS_PEDIDO =
+  'id, pessoa_id, igreja_id, pedido_por, texto, campo, valor_atual, valor_pedido, situacao, resposta, criado_em, respondido_em, ' +
   'pessoa:pessoas!pedidos_correcao_pessoa_id_fkey(nome), autor:pessoas!pedidos_correcao_pedido_por_fkey(nome), ' +
   'igreja:igrejas!pedidos_correcao_igreja_id_fkey(nome)'
 
@@ -495,30 +498,49 @@ export async function listarPedidosCorrecao(filtro: { pessoaId?: string; pendent
 }
 
 /**
+ * O documento anexo ao pedido (rodada 35): o arquivo já mandado para o balde (`correcoes`, na pasta de quem pede; no
+ * pedido da igreja, `igrejas`, na pasta da igreja), que documento é e o nome do arquivo no aparelho.
+ */
+export type AnexoDaCorrecao = { caminho: string; documento: DocumentoDaProva; nome?: string; tamanho?: number }
+
+/**
  * Pede a correção de um dado da lista fechada. O banco guarda como está hoje; no título e na igreja, `referencia`
- * é o escolhido na lista (o `valor` fica vazio).
+ * é o escolhido na lista (o `valor` fica vazio). O dado que exige prova só sai com o `anexo` (utilitarios/correcao.ts).
  */
 export async function pedirCorrecaoDado(
   pessoaId: string,
   campo: CampoCorrecao,
   valor: string,
   referencia: string | null = null,
+  anexo: AnexoDaCorrecao | null = null,
 ): Promise<Resultado<null>> {
   const { error } = await cliente().rpc('pedir_correcao_dado', {
     p_pessoa_id: pessoaId,
     p_campo: campo,
     p_valor: valor.trim() || null,
     p_referencia: referencia,
+    p_anexo: anexo,
   })
   return error ? falha(error) : ok(null)
 }
 
 /**
- * Quem preside a igreja pede a correção do nome ou do CNPJ dela (D-10). O banco confere tudo de novo (os dígitos do
- * CNPJ, o CNPJ de outra igreja, o igual ao de hoje e o pedido que já espera) e guarda como está hoje.
+ * Quem preside a igreja pede a correção do nome ou do CNPJ dela (D-10), com o cartão CNPJ e, no nome, a ata que mudou
+ * o estatuto (opcional; rodada 35). O banco confere tudo de novo (os dígitos do CNPJ, o CNPJ de outra igreja, o igual
+ * ao de hoje, o pedido que já espera e os anexos) e guarda como está hoje.
  */
-export async function pedirCorrecaoDaIgreja(igrejaId: string, campo: CampoCorrecaoIgreja, valor: string): Promise<Resultado<null>> {
-  const { error } = await cliente().rpc('pedir_correcao_da_igreja', { p_igreja_id: igrejaId, p_campo: campo, p_valor: valor.trim() })
+export async function pedirCorrecaoDaIgreja(
+  igrejaId: string,
+  campo: CampoCorrecaoIgreja,
+  valor: string,
+  anexos: ReadonlyArray<AnexoDaCorrecao & { papel: 'prova' | 'ata' }>,
+): Promise<Resultado<null>> {
+  const { error } = await cliente().rpc('pedir_correcao_da_igreja', {
+    p_igreja_id: igrejaId,
+    p_campo: campo,
+    p_valor: valor.trim(),
+    p_anexos: anexos,
+  })
   return error ? falha(error) : ok(null)
 }
 

@@ -11,6 +11,8 @@ import {
   fimDoMandato,
   listaCurta,
   menorMandato,
+  naturezaInicial,
+  problemaNaNatureza,
   somarDias,
   tamanhoDoArquivo,
   tempoQueFalta,
@@ -127,5 +129,25 @@ describe('os avisos (parte 6)', () => {
     assert.equal(listaCurta(['alvara']), 'o alvará')
     assert.equal(listaCurta(['estatuto', 'alvara']), 'o estatuto e o alvará')
     assert.equal(listaCurta(['estatuto', 'cartao_cnpj', 'alvara']), '3 itens')
+  })
+})
+
+// S7-02 (a), revisão do módulo 7 (26/11/2026): o Cartão CNPJ da igreja associação privada, mandado sem mexer nos botões,
+// ia como "organização religiosa" e, conferido, trocava a natureza da igreja e apagava o prazo.
+describe("a natureza jurídica no formulário (S7-02 a)", () => {
+  it("começa na natureza da igreja", () => {
+    assert.equal(naturezaInicial("associacao_privada"), "associacao_privada")
+    assert.equal(naturezaInicial("organizacao_religiosa"), "organizacao_religiosa")
+  })
+  it("sem a natureza no cadastro (igreja nova, sem registro), começa sem nada marcado", () => {
+    assert.equal(naturezaInicial(null), null)
+    assert.equal(naturezaInicial(undefined), null)
+    assert.equal(naturezaInicial(""), null)
+  })
+  it("o Cartão CNPJ só sai com a natureza escolhida; os outros documentos não pedem", () => {
+    assert.equal(problemaNaNatureza("cartao_cnpj", null), "Marque a natureza jurídica como está no Cartão CNPJ.")
+    assert.equal(problemaNaNatureza("cartao_cnpj", "associacao_privada"), null)
+    assert.equal(problemaNaNatureza("estatuto", null), null)
+    assert.equal(problemaNaNatureza("alvara", null), null)
   })
 })

@@ -5,9 +5,10 @@ import { Icone, Ladrilho } from '../../componentes/Icone'
 import { Chip } from '../../componentes/Telas'
 import { DIAS_CONECTADO, entrouEm, sairDosOutrosAparelhos } from '../../dados/autenticacao'
 import { meusDados, minhaPrivacidade, pedirExclusao, salvarPrivacidade, type MinhaPrivacidade } from '../../dados/privacidade'
+import { historicoDosMeusDados } from '../../dados/igrejaEdita'
 import { useCarregar } from '../../estado/useCarregar'
-import { formatarData, formatarDataDeInstante, horaCurta } from '../../utilitarios/formatos'
-import { agruparQuemMexeu } from '../../utilitarios/quemMexeu'
+import { formatarData, formatarDataDeInstante, formatarDiaEHora, horaCurta } from '../../utilitarios/formatos'
+import { historicoParaMostrar } from '../../utilitarios/historicoDosDados'
 
 // Meu perfil › Privacidade e Meu perfil › Segurança (rodadas 19, 20 e 22; parte 13).
 
@@ -158,28 +159,7 @@ function ConteudoPrivacidade({ p, recarregar }: { p: MinhaPrivacidade; recarrega
         </div>
 
         <div className="privacidade-coluna">
-          <section className="bloco" aria-labelledby="titulo-quem-mexeu">
-            <h2 id="titulo-quem-mexeu">Quem mexeu nos seus dados (últimos 90 dias)</h2>
-            {p.quem_mexeu.length === 0 ? (
-              <p className="vazio">Ninguém além de você.</p>
-            ) : (
-              <ul className="lista-linhas" aria-label="Quem mexeu nos seus dados">
-                {agruparQuemMexeu(p.quem_mexeu).map((q, i) => (
-                  <li key={`${q.em}-${i}`} className="linha-aparelho">
-                    <Icone nome="olho" tamanho={20} />
-                    <span className="linha-corpo">
-                      <strong>{q.quem}</strong>
-                      <span>
-                        {formatarDataDeInstante(q.em)} · {q.operacao === 'INSERT' ? 'registrou' : 'mudou'} {q.o_que}
-                        {q.vezes > 1 && ` · ${q.vezes} vezes`}
-                      </span>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <span className="detalhe">Vem do registro automático de toda mudança no sistema (a auditoria).</span>
-          </section>
+          <QuemMexeuNosMeusDados />
 
           <section className="bloco" aria-labelledby="titulo-aparicoes">
             <h2 id="titulo-aparicoes">Avisos e aparições (opcional)</h2>
@@ -207,6 +187,54 @@ function ConteudoPrivacidade({ p, recarregar }: { p: MinhaPrivacidade; recarrega
         </div>
       </div>
     </div>
+  )
+}
+
+/**
+ * "Quem mexeu nos meus dados" (rodada 36, tela 4 no celular, aprovada em 25/11/2026): a frase completa de cada mudança
+ * dos últimos 90 dias, com quem mexeu e o papel dele ("Pr. André Souza (preside a Igreja Vida Nova) mudou o seu título:
+ * Presbítero → Evangelista"), inclusive o que eu mesmo mudei. Algo errado? O pedido de correção.
+ */
+function QuemMexeuNosMeusDados() {
+  const [carga, recarregar] = useCarregar(historicoDosMeusDados)
+  return (
+    <section className="bloco quem-mexeu" aria-labelledby="titulo-quem-mexeu">
+      <h2 id="titulo-quem-mexeu">Quem mexeu nos meus dados</h2>
+      <Link to="/meu-perfil/correcoes" className="botao botao-secundario quem-mexeu-corrigir">
+        Algo errado? Pedir correção
+      </Link>
+      <MostrarCarga carga={carga} recarregar={recarregar}>
+        {(itens) =>
+          itens.length === 0 ? (
+            <p className="vazio">Ninguém mexeu nos seus dados nos últimos 90 dias.</p>
+          ) : (
+            <ul className="lista-quem-mexeu" aria-label="Quem mexeu nos meus dados">
+              {historicoParaMostrar(itens).map(({ em, frase: f, vezes }, i) => {
+                return (
+                  <li key={`${em}-${i}`}>
+                    <span className="detalhe">
+                      {formatarDiaEHora(em)}
+                      {vezes > 1 && ` · ${vezes} vezes`}
+                    </span>
+                    <span>
+                      <strong>{f.quem}</strong>
+                      {f.papel && ` (${f.papel})`} {f.acao}
+                      {(f.antes || f.depois) && (
+                        <>
+                          : <s>{f.antes || '—'}</s> → <strong>{f.depois || '—'}</strong>
+                        </>
+                      )}
+                    </span>
+                    {f.nota && <span className="detalhe">{f.nota}</span>}
+                  </li>
+                )
+              })}
+            </ul>
+          )
+        }
+      </MostrarCarga>
+      <p className="nota-rodape">Os últimos 90 dias. Cada mudança feita pela igreja também chega no sino.</p>
+    </section>
   )
 }
 

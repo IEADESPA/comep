@@ -1,6 +1,6 @@
 // A regularização das igrejas (Fase 5.5, parte 5): contas de datas e textos que as telas usam.
 // As regras valem no banco (interno.situacao_igreja); aqui é só o que a tela mostra e calcula antes de mandar.
-import type { SituacaoIgreja, TipoDocumentoIgreja } from '../dados/igrejas'
+import type { NaturezaJuridica, SituacaoIgreja, TipoDocumentoIgreja } from '../dados/igrejas'
 
 /** Os itens que deixam a igreja regular (e o que suspende quando vence). */
 export type ItemRegularidade = 'estatuto' | 'cartao_cnpj' | 'natureza_juridica' | 'ata_diretoria' | 'alvara'
@@ -202,3 +202,17 @@ export function vencimentoMaisProximo(s: SituacaoIgreja): { item: ItemRegularida
 
 /** O documento que resolve o item (a natureza se resolve com o Cartão CNPJ novo). */
 export const documentoDoItem = (item: ItemRegularidade): TipoDocumentoIgreja => (item === 'natureza_juridica' ? 'cartao_cnpj' : item)
+
+/**
+ * A natureza jurídica que o formulário traz marcada (S7-02 a, revisão de 26/11/2026): a da igreja. Sem a natureza no
+ * cadastro (a igreja nova, a sem registro), nenhuma: quem manda escolhe, olhando o Cartão CNPJ. Antes, tudo começava em
+ * "organização religiosa", e o Cartão da associação privada mandado sem mexer nos botões trocava a natureza da igreja.
+ */
+export function naturezaInicial(daIgreja: NaturezaJuridica | null | undefined | ''): NaturezaJuridica | null {
+  return daIgreja === 'organizacao_religiosa' || daIgreja === 'associacao_privada' ? daIgreja : null
+}
+
+/** O Cartão CNPJ só sai com a natureza marcada (os outros documentos não pedem). */
+export function problemaNaNatureza(tipo: TipoDocumentoIgreja, natureza: NaturezaJuridica | null): string | null {
+  return tipo === 'cartao_cnpj' && natureza === null ? 'Marque a natureza jurídica como está no Cartão CNPJ.' : null
+}

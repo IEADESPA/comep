@@ -162,6 +162,8 @@ test('o pastor cadastra a igreja dele: o convite, os 5 passos e o acompanhamento
   await form.getByLabel(/^Nome da igreja/).fill(igreja)
   await form.getByLabel(/^Denominação/).selectOption({ label: DENOMINACAO_DE_TESTE })
   await form.getByLabel(/^CNPJ/).fill(cnpjAleatorio())
+  // S7-02 (a): a natureza não vem marcada; a escolha é obrigatória
+  await form.getByRole('radio', { name: /^Organização religiosa/ }).check()
   await form.getByRole('button', { name: /^Continuar/ }).click()
   await form.getByRole('button', { name: /^Continuar/ }).click()
   await expect(form.getByText(`Você: ${pastor}`)).toBeVisible()

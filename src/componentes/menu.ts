@@ -76,7 +76,8 @@ export const ITENS_MENU: readonly ItemMenu[] = [
     caminho: '/minha-igreja',
     titulo: 'Minha igreja',
     descricao: 'A sua igreja no COMEP: ministros, documentos e diretoria',
-    perfis: ['presidente_igreja'],
+    // o secretário com o acesso de quem preside (rodada 36) entra só na aba Ministros
+    perfis: ['presidente_igreja', 'secretario_igreja'],
     fase: 1,
     pronto: true,
     icone: 'igreja',
@@ -320,6 +321,9 @@ export type ChavePendencia =
   | 'emprestimos'
   | 'justificativas'
   | 'igrejasConferir'
+  | 'igrejasNovas'
+  | 'igrejasDocumentos'
+  | 'igrejasCorrecoes'
   | 'igrejasSuspensas'
   | 'mesesParaAnalisar'
   | 'esclarecimentos'
@@ -329,6 +333,8 @@ export type Subfuncao = {
   caminho: string
   /** só estes perfis veem a subfunção (dentro de quem vê a função) */
   perfis?: readonly Perfil[]
+  /** a contagem ao lado do nome, entre parênteses ("Documentos (3)") */
+  pendencia?: ChavePendencia
 }
 
 export type Funcao = {
@@ -380,6 +386,8 @@ export const MODULOS: readonly Modulo[] = [
         pendencia: 'pedidosAssociacao',
       },
       { chave: 'correcoes', titulo: 'Correções pedidas', icone: 'editar', caminho: '/ministros/correcoes', pendencia: 'correcoes' },
+      // rodada 36: o que as igrejas mudaram direto nos ministros, com "Desfazer"
+      { chave: 'mudancas', titulo: 'Mudanças das igrejas', icone: 'olho', caminho: '/ministros/mudancas', perfis: SECRETARIA_PRESIDENCIA },
       { chave: 'cadastrar', titulo: 'Cadastrar ministro', icone: 'mais', caminho: '/ministros/novo' },
     ],
   },
@@ -421,7 +429,19 @@ export const MODULOS: readonly Modulo[] = [
           { titulo: 'Sem registro', caminho: '/igrejas/lista/sem-registro' },
         ],
       },
-      { chave: 'conferir', titulo: 'Para conferir', icone: 'check', caminho: '/igrejas/conferir', pendencia: 'igrejasConferir' },
+      {
+        // rodada 33 (opção 2): as correções da igreja separadas das dos ministros, ao lado das igrejas novas e dos documentos
+        chave: 'conferir',
+        titulo: 'Para conferir',
+        icone: 'check',
+        caminho: '/igrejas/conferir',
+        pendencia: 'igrejasConferir',
+        subfuncoes: [
+          { titulo: 'Igrejas novas', caminho: '/igrejas/conferir', pendencia: 'igrejasNovas' },
+          { titulo: 'Documentos', caminho: '/igrejas/conferir/documentos', pendencia: 'igrejasDocumentos' },
+          { titulo: 'Correções da igreja', caminho: '/igrejas/conferir/correcoes', pendencia: 'igrejasCorrecoes' },
+        ],
+      },
       {
         chave: 'regularizacao',
         titulo: 'Central de regularização',

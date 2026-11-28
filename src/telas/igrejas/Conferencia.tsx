@@ -38,12 +38,15 @@ import { resumoDoDocumento } from './regras'
 
 type Retorno = { sucesso?: string; erro?: string }
 
-/** /igrejas/conferir */
-export function ParaConferir() {
+/**
+ * Igrejas › Para conferir, em subfunções (rodada 33, opção 2): /igrejas/conferir (as igrejas novas) e
+ * /igrejas/conferir/documentos (os documentos da "Minha igreja"). As correções da igreja ficam em CorrecoesDaIgreja.
+ */
+export function ParaConferir({ parte }: { parte: 'novas' | 'documentos' }) {
   const location = useLocation()
   const [retorno, setRetorno] = useState<Retorno>({ sucesso: (location.state as { mensagem?: string } | null)?.mensagem })
   const [carga, recarregar] = useCarregar(async () => {
-    const [novas, docs] = await Promise.all([igrejasEmAnalise(), documentosParaConferir()])
+    const [novas, docs] = await Promise.all([parte === 'novas' ? igrejasEmAnalise() : ok([]), parte === 'documentos' ? documentosParaConferir() : ok([])])
     if (novas.erro !== null) return novas
     if (docs.erro !== null) return docs
     // os documentos da igreja nova se conferem na análise dela
@@ -56,14 +59,18 @@ export function ParaConferir() {
   return (
     <div className="tela-nova">
       <CabecalhoFuncao
-        modulo="Igrejas"
-        titulo="Para conferir"
-        sub='O que os pastores mandaram: a igreja nova, cadastrada por eles, e os documentos da "Minha igreja". Conferido, entra; recusado, volta com o motivo.'
+        modulo="Igrejas › Para conferir"
+        titulo={parte === 'novas' ? 'Igrejas novas' : 'Documentos'}
+        sub={
+          parte === 'novas'
+            ? 'As igrejas cadastradas pelos próprios pastores. Confira item por item: conferida, a igreja entra no COMEP.'
+            : 'Os documentos que os pastores mandaram pela "Minha igreja". Conferido, entra; recusado, volta com o motivo.'
+        }
       />
       <Mensagem sucesso={retorno.sucesso} erro={retorno.erro} />
       <MostrarCarga carga={carga} recarregar={recarregar}>
-        {({ novas, docs }) => (
-          <>
+        {({ novas, docs }) =>
+          parte === 'novas' ? (
             <section className="bloco" aria-labelledby="titulo-novas">
               <h2 id="titulo-novas">Igrejas novas ({novas.length})</h2>
               {novas.length === 0 ? (
@@ -88,6 +95,7 @@ export function ParaConferir() {
                 </ul>
               )}
             </section>
+          ) : (
             <section className="bloco" aria-labelledby="titulo-docs">
               <h2 id="titulo-docs">Documentos das igrejas ({docs.length})</h2>
               {docs.length === 0 ? (
@@ -100,8 +108,8 @@ export function ParaConferir() {
                 </ul>
               )}
             </section>
-          </>
-        )}
+          )
+        }
       </MostrarCarga>
     </div>
   )

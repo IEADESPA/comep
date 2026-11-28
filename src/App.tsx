@@ -32,6 +32,7 @@ import { DetalheEmprestimo, Patrimonio } from './telas/patrimonio/Patrimonio'
 import { DetalheVotacao, EditarVotacao, ListaVotacoes, NovaVotacao } from './telas/votacoes/Votacoes'
 import { Diretoria } from './telas/diretoria/Diretoria'
 import { ValidarCredencial } from './telas/credencial/ValidarCredencial'
+import { ConferirCorrecao } from './telas/correcoes/ConferirCorrecao'
 import { Entrar } from './telas/Entrar'
 import { DocumentosConselho, Esclarecimentos, MesDoConselhoPagina, PainelConselho, ParecerDoAno } from './telas/conselho/ConselhoFiscal'
 import { Financeiro } from './telas/financeiro/Financeiro'
@@ -39,6 +40,7 @@ import { MinhasMensalidades } from './telas/financeiro/MinhasMensalidades'
 import { CadastrarIgreja } from './telas/igrejas/CadastrarIgreja'
 import { CentralRegularizacao } from './telas/igrejas/CentralRegularizacao'
 import { AnaliseIgreja, ParaConferir } from './telas/igrejas/Conferencia'
+import { CorrecoesDaIgreja } from './telas/igrejas/CorrecoesDaIgreja'
 import { Denominacoes } from './telas/igrejas/Denominacoes'
 import { FichaIgreja } from './telas/igrejas/FichaIgreja'
 import { PainelIgrejas, TabelaIgrejas } from './telas/igrejas/ListaIgrejas'
@@ -49,6 +51,7 @@ import { DetalheMinistro } from './telas/ministros/DetalheMinistro'
 import { ListaMinistros } from './telas/ministros/ListaMinistros'
 import { NovoMinistro } from './telas/ministros/NovoMinistro'
 import { CorrecoesPedidas } from './telas/ministros/CorrecoesPedidas'
+import { MudancasDasIgrejas } from './telas/ministros/MudancasDasIgrejas'
 import { CriarAcessoPedido, MeuPedido } from './telas/pedido/MeuPedido'
 import { MeuPerfil } from './telas/portal/MeuPerfil'
 import { CadastroDaMinhaIgreja } from './telas/portal/CadastroDaMinhaIgreja'
@@ -217,6 +220,8 @@ export default function App() {
               <Route path="minha-igreja" element={<Area caminho="/minha-igreja" />}>
                 <Route index element={<MinhaIgreja />} />
                 <Route path=":aba" element={<MinhaIgreja />} />
+                <Route path="ministros/:pessoaId" element={<MinhaIgreja />} />
+                <Route path="correcao/:campo" element={<MinhaIgreja />} />
                 <Route path="documentos/:tipo" element={<MinhaIgreja />} />
                 <Route path="documentos/:tipo/:parte" element={<MinhaIgreja />} />
               </Route>
@@ -233,7 +238,10 @@ export default function App() {
                 <Route index element={<PainelIgrejas />} />
                 <Route path="lista" element={<TabelaIgrejas />} />
                 <Route path="lista/:filtro" element={<TabelaIgrejas />} />
-                <Route path="conferir" element={<ParaConferir />} />
+                <Route path="conferir" element={<ParaConferir parte="novas" />} />
+                <Route path="conferir/documentos" element={<ParaConferir parte="documentos" />} />
+                <Route path="conferir/correcoes" element={<CorrecoesDaIgreja />} />
+                <Route path="conferir/correcoes/:id" element={<ConferirCorrecao daIgreja />} />
                 <Route path="conferir/:id" element={<AnaliseIgreja />} />
                 <Route path="regularizacao" element={<CentralRegularizacao />} />
                 <Route path="nova" element={<CadastrarIgreja />} />
@@ -246,6 +254,8 @@ export default function App() {
                 <Route index element={<ListaMinistros />} />
                 <Route path="novo" element={<NovoMinistro />} />
                 <Route path="correcoes" element={<CorrecoesPedidas />} />
+                <Route path="correcoes/:id" element={<ConferirCorrecao daIgreja={false} />} />
+                <Route path="mudancas" element={<MudancasDasIgrejas />} />
                 <Route path=":pessoaId" element={<DetalheMinistro />} />
                 <Route path=":pessoaId/:aba" element={<DetalheMinistro />} />
               </Route>

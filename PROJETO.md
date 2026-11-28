@@ -26,7 +26,7 @@ Organizar a gestão do Conselho em um único sistema gratuito, instalável no no
 
 1. **Custo zero** na fase atual: nada de domínio, servidor ou plano pago.
 2. **Ninguém fica refém**: contas, código e dados pertencem ao Conselho, nunca a uma pessoa.
-3. **Nada se apaga de verdade**: registros são *arquivados*; toda alteração fica registrada (quem, quando, o quê).
+3. **Nada se apaga de verdade**: registros são *arquivados*; toda alteração fica registrada (quem, quando, o quê). **A única exceção** é o documento pessoal anexado como prova numa correção (o RG, a CNH, a certidão, o comprovante do CPF, o certificado de consagração): o arquivo é apagado 30 dias depois da resposta da secretaria e fica só o registro "conferido com a CNH, em tal dia, por tal pessoa" (LGPD; decisão do presidente de 25/11/2026, seção 11.6).
 4. **Cada um vê só o que lhe cabe**: o banco de dados bloqueia o acesso, não só a tela.
 5. **LGPD**: coletar só o necessário, pedir consentimento no cadastro e permitir que o ministro veja e corrija os próprios dados.
 6. **Portabilidade**: o sistema deve poder migrar no futuro para outro servidor sem refazer as telas.
@@ -39,7 +39,7 @@ Organizar a gestão do Conselho em um único sistema gratuito, instalável no no
 |---|---|---|
 | **Visitante** | Qualquer pessoa | Ver o site institucional e as convocações públicas; pedir associação; validar uma carteirinha pelo QR Code |
 | **Ministro** | Pastor ou líder evangélico associado (Art. 7º) | Ver/atualizar o próprio perfil e foto; ver a carteirinha; ver suas contribuições e informar pagamento com comprovante; pedir troca de igreja; confirmar presença em reuniões e assembleias; justificar falta |
-| **Presidente de igreja** | Pastor presidente de uma igreja cadastrada, marcado na ficha do ministro: o perfil vem **automaticamente** e define a categoria de contribuição de R$ 40 (seção 4.4). **Não previsto no estatuto**; mantido e a melhorar (14/11/2026): ele **representa a igreja** diante do COMEP | Tudo do ministro + ver os ministros vinculados à sua igreja e se estão em dia; manter os dados, os documentos e a diretoria da igreja (Fase 5); pedir correções no cadastro dos ministros dela e no nome e no CNPJ da igreja; na Fase 5.5, pedir itens do patrimônio emprestados |
+| **Presidente de igreja** | Pastor presidente de uma igreja cadastrada, marcado na ficha do ministro: o perfil vem **automaticamente** e define a categoria de contribuição de R$ 40 (seção 4.4). **Não previsto no estatuto**; mantido e a melhorar (14/11/2026): ele **representa a igreja** diante do COMEP | Tudo do ministro + ver os ministros vinculados à sua igreja e se estão em dia; manter os dados, os documentos e a diretoria da igreja (Fase 5); mudar direto o título, a consagração, a função e o ponto dos ministros dela e informar quem saiu (rodada 36); pedir, com o documento, a correção do nome deles, e a do nome e do CNPJ da igreja, com o cartão CNPJ; dar a até 2 pessoas da diretoria da igreja o acesso de secretário (seção 4.3), que muda os ministros como ele e não vê o resto da Minha igreja; na Fase 5.5, pedir itens do patrimônio emprestados |
 | **Secretaria** | 1º e 2º secretários (Art. 12, §4º e §5º) | Receber os pedidos de associação e levá-los à assembleia; cadastros de ministros e igrejas; preparar convocações; registrar presença; aceitar ou recusar justificativas de falta (1º secretário); redigir atas (1º secretário); comunicação e avisos (2º secretário) |
 | **Tesouraria** | 1º e 2º tesoureiros (Art. 12, §6º e §7º) | Conferir/confirmar pagamentos; lançar entradas e saídas; preparar o balanço anual e os relatórios |
 | **Presidência** | Presidente e vice-presidente (Art. 12, §2º e §3º) | Visualizar tudo; convocar assembleias; **autorizar despesas** (Art. 12, §2º, VI); assinar atas com o 1º secretário; gerenciar perfis de acesso |
@@ -84,7 +84,15 @@ Organizar a gestão do Conselho em um único sistema gratuito, instalável no no
 
 - Dados pessoais, contato, título ministerial (Pastor(a), Evangelista, Presbítero, Apóstolo(a), Bispo(a) — decisão 9; a lista fica em Configurações), data de consagração, igreja e denominação.
 - Foto (comprimida automaticamente no celular antes do envio).
-- Comprovante do título. RG/CPF digitalizados **não** são exigidos pelo estatuto e não serão pedidos (LGPD).
+- Comprovante do título. RG/CPF digitalizados **não** são exigidos pelo estatuto e não são pedidos no cadastro (LGPD).
+- **A correção com o documento** (rodada 35, aprovada em 25/11/2026). O dado que exige prova só sai com o documento anexo, e quem anexa escolhe que documento é:
+  - o nome completo: RG, CNH ou certidão de casamento; o CPF: RG, CNH ou o comprovante do CPF da Receita; o nome da mãe e o do pai: RG ou certidão de nascimento; o título pedido pelo próprio ministro (inclusive quem preside): o certificado de consagração ou a ata da igreja;
+  - o telefone, o e-mail, a função e a igreja não pedem documento;
+  - o documento só é aberto pela secretaria e pela presidência, na tela, sem botão de baixar e com a marca "Só para conferir"; quem confere marca, item por item, o que viu no documento antes de aceitar;
+  - 30 dias depois da resposta (aceita ou recusada), o arquivo é apagado; a partir desse dia ninguém mais abre (seção 11.6).
+- **A igreja muda direto os dados dos ministros dela** (rodada 36, aprovada em 25/11/2026). Quem preside a igreja, ou o secretário dela com o acesso, muda na hora, sem documento: o título (pôr, trocar, suspender e devolver), a data da consagração, a função, o ponto de encontro onde serve e o "saiu da igreja". Nunca o próprio título nem o de quem preside. Tudo fica no histórico com o nome de quem mudou, o ministro recebe no sino (sem o motivo) e a secretaria do COMEP vê as mudanças (Ministros › Mudanças das igrejas) e desfaz, com o motivo.
+  - **O título suspenso pela igreja:** o título continua o mesmo, suspenso; ele vota normalmente, mas não pode ser votado, e a credencial mostra "título suspenso pela igreja". O motivo, só o COMEP lê.
+  - **Quem mexeu nos meus dados** (Meu perfil › Privacidade): a frase de cada mudança dos últimos 90 dias, com quem mexeu e o papel dele, inclusive o que o próprio ministro mudou, e o "Algo errado? Pedir correção".
 - **Nº de registro** gerado automaticamente pelo banco (vai na carteirinha).
 - Situação do cadastro: **pendente, aguardando assembleia, ativo, desligado, falecido** (nunca apagado). O estatuto **não prevê suspensão**.
   - "pendente" e "aguardando assembleia" são etapas do pedido de associação; o cadastro de associado nasce **ativo**;
@@ -114,7 +122,8 @@ Organizar a gestão do Conselho em um único sistema gratuito, instalável no no
 - **A igreja como instituição** (14/11/2026 — o novo presidente quer um COMEP que represente e apoie as igrejas da cidade, não só os ministros):
   - a igreja guarda o **estatuto**, o **cartão CNPJ** e a **diretoria dela**, com os mandatos; a secretaria do COMEP confere;
   - o **presidente da igreja** a representa diante do COMEP: mantém os dados e os documentos, acompanha os ministros dela (em dia ou não) e pede correções no cadastro deles;
-  - **o nome e o CNPJ da igreja** (D-10: o desenho aprovado da Minha igreja e a decisão de 22/11/2026): quem preside pede a correção pelo "Pedir correção" da Minha igreja › Dados; o sistema confere os dígitos do CNPJ (também o alfanumérico) e se ele não está em outra igreja. A secretaria ou a presidência aceita (a correção entra sozinha no cadastro) ou recusa com o motivo, e a resposta chega no sino de quem pediu. Ninguém aceita o próprio pedido. A denominação continua só com a secretaria;
+  - **o nome e o CNPJ da igreja** (D-10: o desenho aprovado da Minha igreja e a decisão de 22/11/2026; rodadas 33 e 35, 25/11/2026): quem preside pede a correção pelo "Pedir correção" da Minha igreja › Dados, **com o cartão CNPJ anexo** (no nome, também a ata que mudou o estatuto, se o nome mudou de verdade); o sistema confere os dígitos do CNPJ (também o alfanumérico) e se ele não está em outra igreja. A secretaria ou a presidência confere com o cartão aberto ao lado (Igrejas › Para conferir › Correções da igreja) e aceita (a correção entra sozinha no cadastro e o cartão vai para os Documentos da igreja) ou recusa com o motivo, e a resposta chega no sino de quem pediu. Ninguém aceita o próprio pedido. A denominação continua só com a secretaria;
+  - **o secretário com o acesso** (rodada 36): quem preside dá a até 2 pessoas da diretoria da igreja o acesso para mudar os dados dos ministros dela. A pessoa precisa ser ministro associado e em dia e estar na diretoria da ata que vale hoje, e quem preside confirma que o estatuto da igreja põe o cargo dela como responsável pelo cadastro. O acesso vale até o fim do mandato dela e acaba antes se quem preside tirar, se ela deixar de ser associada ou se a igreja deixar de estar regular. O secretário não dá acesso a outros, não mexe nos documentos nem na diretoria e não muda o próprio título;
   - o **peso da igreja** é o número de ministros associados: uma igreja com 50 ministros tem mais voz que uma com 5. Isso serve de base para as regras de apoio (Fase 5.5).
 - **A regularização das igrejas** (decisões do usuário com a diretoria, 18/11/2026; entregas 5.5.8 e 5.5.9; os prazos mudaram com as decisões do presidente de 26/11/2026, abaixo). O COMEP representa a classe diante da prefeitura e das autoridades: as igrejas irregulares queimam o conselho, e as grandes e regulares não entram. Base no estatuto: o Art. 7º (o título comprovado numa denominação, com a carta de uma igreja) e a exigência dos princípios de fé, que não se prova sem estatuto. As regras viram pauta da reforma do estatuto; o sistema já funciona com elas.
   - **A igreja em 3 níveis**, calculados pelo sistema todos os dias, pelas datas dos documentos (ninguém precisa clicar):
@@ -311,7 +320,7 @@ Decisões de 12/11/2026 (administrador técnico, com base na credencial que já 
   - O texto da versão 1 é uma **minuta**: precisa da revisão de um advogado antes do lançamento (o sistema mostra "Minuta").
   - O candidato (sem perfil) dá o consentimento no pedido de associação, como já era.
   - A secretaria (Administração › Termo de uso de dados) vê as versões e quem aceitou, manda o lembrete pelo sino para quem falta, prepara a versão nova e responde os pedidos de exclusão.
-- **Meu perfil › Privacidade:** o termo aceito; baixar os meus dados (um arquivo); pedir correção (Correções) ou exclusão (a secretaria responde, e o que a lei manda guardar fica guardado); quem mexeu nos meus dados nos últimos 90 dias (da auditoria); as escolhas opcionais.
+- **Meu perfil › Privacidade:** o termo aceito; baixar os meus dados (um arquivo); pedir correção (Correções) ou exclusão (a secretaria responde, e o que a lei manda guardar fica guardado); quem mexeu nos meus dados nos últimos 90 dias, com a frase completa de cada mudança (rodada 36); as escolhas opcionais.
 - **Meu perfil › Segurança:** a senha; ficar conectado **30 dias** em cada aparelho (depois, entra de novo); sair dos outros aparelhos. **Sem e-mail e sem SMS.**
 - **A chave de acesso (a digital ou o rosto) fica para quando o servidor for ligado** (Supabase › Authentication › Passkeys). Quando for ligada: obrigatória para quem tem perfil de acesso e para o pastor presidente, para entrar e para assinar; opcional para o ministro; o aplicativo autenticador, sempre opcional. Até lá, todos entram com o e-mail e a senha, e a tela diz "Ainda não ligada".
 
@@ -828,6 +837,16 @@ Antes da Fase 5, uma entrega de ajustes (**4.5**) acerta as regras das fases 2 e
 - recomeça do zero, com todos pelo cadastro do site;
 - os antigos são aprovados pela secretaria e homologados na primeira AGO;
 - a ata, a convocação e as justificativas passam a ser só de quem tem o cargo.
+
+### 11.6 Decisões do presidente de 25/11/2026 (rodadas 33, 35 e 36: a correção com o documento e a igreja muda os ministros)
+
+1. **O documento da prova:** quem anexa escolhe que documento é (RG, CNH, certidão…), e a secretaria confere se é ele mesmo.
+2. **Conferir antes de aceitar:** os itens "Confira no documento" são obrigatórios; sem marcar cada um, a correção não é aceita.
+3. **"Saiu da igreja"** é informado ao ministro pelo sino, com o pedido de informar a igreja nova em Meu perfil.
+4. **"Vincular quem chegou à igreja"** fica para depois do lançamento (03/12/2026).
+5. **O leitor de PDF** (pdf.js, licença Apache) entra numa versão fixa, carregado só nas telas de conferir.
+6. **"Quem mexeu nos meus dados"** mostra também as mudanças feitas pelo próprio ministro.
+7. **A exceção ao "nada se apaga" (LGPD):** o documento pessoal anexado à correção é apagado 30 dias depois da resposta. Até a resposta, ele espera. A partir de `apagar_em`, a regra do armazenamento já não deixa ninguém abrir, mesmo que a rotina atrase; a função `apagar-anexos` roda uma vez por dia, apaga o arquivo e marca `apagado_em`. Fica o registro (o documento, quem conferiu e quando). O cartão CNPJ e a ata são documentos da igreja e não se apagam. O prazo será conferido pelo advogado antes da produção, como os outros.
 
 ## 12. Convenções de desenvolvimento
 

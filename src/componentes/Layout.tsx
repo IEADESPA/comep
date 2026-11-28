@@ -21,7 +21,16 @@ import { useTema } from './tema'
 
 type Aberto = 'sino' | 'menu' | null
 
-const ORDEM_DO_PAPEL: readonly Perfil[] = ['presidencia', 'secretaria', 'tesouraria', 'conselho_fiscal', 'admin_tecnico', 'presidente_igreja', 'ministro']
+const ORDEM_DO_PAPEL: readonly Perfil[] = [
+  'presidencia',
+  'secretaria',
+  'tesouraria',
+  'conselho_fiscal',
+  'admin_tecnico',
+  'presidente_igreja',
+  'secretario_igreja',
+  'ministro',
+]
 
 function papelDe(perfis: readonly Perfil[]): string {
   const principal = ORDEM_DO_PAPEL.find((p) => perfis.includes(p))

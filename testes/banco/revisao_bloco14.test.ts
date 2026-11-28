@@ -89,13 +89,22 @@ describe('Revisão do bloco 14 — antes do lançamento', () => {
         JSON.stringify({ cpf: CPF_HOJE, nome_mae: MAE_HOJE, nome_pai: PAI_HOJE }),
       ])
       assert.equal((r.rows[0] as { r: string }).r, 'ok')
-      // o ministro pede, em "Meu perfil › Corrigir um dado", a correção dos três e do telefone (o controle)
-      const pedir = (campo: string, valor: string) =>
-        chamar(ministro, 'select public.pedir_correcao_dado($1, $2, $3, null) as id', [pessoa[ministro], campo, valor])
-      await pedir('cpf', CPF_PEDIDO)
-      await pedir('nome_mae', MAE_PEDIDA)
-      await pedir('nome_pai', PAI_PEDIDO)
-      await pedir('telefone', '(94) 98888-7777')
+      // o ministro pede, em "Meu perfil › Corrigir um dado", a correção dos três e do telefone (o controle). Desde a
+      // rodada 35 (a correção com prova), o CPF e a filiação só saem com o documento anexo: a CNH para o CPF e a
+      // certidão de nascimento para a filiação, cada uma num arquivo da pasta dele no balde `correcoes`
+      const pedir = async (campo: string, valor: string, documento: string | null) => {
+        let anexo: string | null = null
+        if (documento) {
+          const caminho = `${pessoa[ministro]}/prova-${campo}.pdf`
+          await chamar(ministro, "insert into storage.objects (bucket_id, name) values ('correcoes', $1)", [caminho])
+          anexo = JSON.stringify({ caminho, documento, nome: 'documento.pdf', tamanho: 180_000 })
+        }
+        return chamar(ministro, 'select public.pedir_correcao_dado($1, $2, $3, null, $4::jsonb) as id', [pessoa[ministro], campo, valor, anexo])
+      }
+      await pedir('cpf', CPF_PEDIDO, 'cnh')
+      await pedir('nome_mae', MAE_PEDIDA, 'certidao_nascimento')
+      await pedir('nome_pai', PAI_PEDIDO, 'certidao_nascimento')
+      await pedir('telefone', '(94) 98888-7777', null)
       // a secretaria atende o do CPF e recusa o da mãe (as duas respostas também vão para a auditoria)
       const id = async (campo: string) =>
         (await um<{ id: string }>('select id from public.pedidos_correcao where pessoa_id = $1 and campo = $2', [pessoa[ministro], campo])).id
