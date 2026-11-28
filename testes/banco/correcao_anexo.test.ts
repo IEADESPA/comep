@@ -128,6 +128,18 @@ describe('Rodada 35 — a correção com o documento anexo', () => {
     await enviar(ministroA, 'correcoes', pessoa[ministroA])
     await assert.rejects(enviar(ministroA, 'correcoes', pessoa[pastorA]), erroComCodigo(SEM_PERMISSAO))
     await assert.rejects(enviar(ministroA, 'correcoes', `${pessoa[ministroA]}/../${pessoa[pastorA]}`), erroComCodigo(SEM_PERMISSAO))
+    // ".." no meio do nome: a rotina de apagar recusa esse caminho para sempre, e o arquivo nunca sairia (portão)
+    await assert.rejects(
+      chamar(ministroA, "insert into storage.objects (bucket_id, name) values ('correcoes', $1)", [`${pessoa[ministroA]}/doc..final.pdf`]),
+      erroComCodigo(SEM_PERMISSAO),
+    )
+    await assert.rejects(
+      db.query(
+        "insert into public.pedidos_correcao_anexos (pedido_id, papel, balde, caminho, documento) values (gen_random_uuid(), 'prova', 'correcoes', $1, 'rg')",
+        [`${pessoa[ministroA]}/doc..final.pdf`],
+      ),
+      (e: { code?: string; message?: string }) => e.code === '23514' && /caminho_sem_pontos/.test(e.message ?? ''),
+    )
     await assert.rejects(
       chamar(ministroA, "insert into storage.objects (bucket_id, name) values ('correcoes', $1)", [`${pessoa[ministroA]}/.escondido`]),
       erroComCodigo(SEM_PERMISSAO),
@@ -187,12 +199,21 @@ describe('Rodada 35 — a correção com o documento anexo', () => {
     await assert.rejects(pedir(ministroA, ministroA, 'cpf', CPF_NOVO, null, JSON.stringify([meu])), erroComCodigo(BLOQUEADO_PELO_BANCO))
     // o CPF com os dígitos errados é recusado já no pedido
     await assert.rejects(pedir(ministroA, ministroA, 'cpf', '52998224726', null, anexo(meu, 'cnh')), erroComCodigo(BLOQUEADO_PELO_BANCO))
-    // o certo
-    const id = await pedir(ministroA, ministroA, 'cpf', '529.982.247-25', null, anexo(meu, 'cnh', { nome: 'cnh-frente.jpg', tamanho: 1_200_000 }))
+    // o certo. O nome que o arquivo tinha no aparelho (pode trazer o nome e o CPF) não é guardado: fica o nome do
+    // documento com a extensão (portão de 27/11/2026, LGPD), nem na tabela nem na auditoria
+    const noAparelho = 'CNH Ministro Ficticio 529.982.247-25.pdf'
+    const id = await pedir(ministroA, ministroA, 'cpf', '529.982.247-25', null, anexo(meu, 'cnh', { nome: noAparelho, tamanho: 1_200_000 }))
     assert.deepEqual(
       await um('select papel, balde, caminho, documento, nome_arquivo, tamanho::int, apagar_em, apagado_em from public.pedidos_correcao_anexos where pedido_id = $1', [id]),
-      { papel: 'prova', balde: 'correcoes', caminho: meu, documento: 'cnh', nome_arquivo: 'cnh-frente.jpg', tamanho: 1_200_000, apagar_em: null, apagado_em: null },
+      { papel: 'prova', balde: 'correcoes', caminho: meu, documento: 'cnh', nome_arquivo: 'cnh.pdf', tamanho: 1_200_000, apagar_em: null, apagado_em: null },
     )
+    assert.equal(
+      (await um<{ n: number }>("select count(*)::int as n from public.auditoria where tabela = 'pedidos_correcao_anexos' and (dados_depois::text like '%529.982%' or dados_antes::text like '%529.982%')")).n,
+      0,
+    )
+    // trocar o nome depois também não grava o do aparelho
+    await db.query('update public.pedidos_correcao_anexos set nome_arquivo = $1 where pedido_id = $2', [noAparelho, id])
+    assert.equal((await um<{ nome: string }>('select nome_arquivo as nome from public.pedidos_correcao_anexos where pedido_id = $1', [id])).nome, 'cnh.pdf')
     // o mesmo arquivo não vale para outro pedido
     await assert.rejects(pedir(ministroA, ministroA, 'nome', 'Ministro Fictício A da Silva', null, anexo(meu, 'cnh')), erroComCodigo(BLOQUEADO_PELO_BANCO))
   })
@@ -271,7 +292,7 @@ describe('Rodada 35 — a correção com o documento anexo', () => {
   it('a conferência mostra o que o sistema já conferiu (só para a secretaria e a presidência)', async () => {
     const cpf = (await um<{ id: string }>("select id from public.pedidos_correcao where campo = 'cpf'")).id
     assert.deepEqual((await chamar(secretaria, 'select public.conferencia_da_correcao($1) as c', [cpf])).rows[0], {
-      c: { exige_prova: true, anexo: true, digitos_ok: true, unico: true },
+      c: { exige_prova: true, anexo: true, digitos_ok: true, unico: true, titulo_suspenso: null },
     })
     // outro ministro passa a ter este CPF: a conferência mostra
     await db.query('update public.pessoas set cpf = $1 where id = $2', [CPF_NOVO, pessoa[ministroB]])
@@ -409,6 +430,15 @@ describe('Rodada 35 — a correção com o documento anexo', () => {
       },
     ])
     assert.equal(caminhos.length, 3)
+    // o cartão e a ata da igreja não ganham o dia de apagar (vão para Documentos e ficam)
+    assert.deepEqual(
+      (await db.query("select balde, apagar_em from public.pedidos_correcao_anexos where pedido_id in ($1, $2) order by papel", [cnpj, nome])).rows,
+      [
+        { balde: 'igrejas', apagar_em: null },
+        { balde: 'igrejas', apagar_em: null },
+        { balde: 'igrejas', apagar_em: null },
+      ],
+    )
     // o pedido recusado não entra em Documentos
     const recusado = await pedirDaIgreja(pastorA, igrejaA, 'igreja_cnpj', cnpjCom('778889990001'), [
       { papel: 'prova', documento: 'cartao_cnpj', caminho: await enviar(pastorA, 'igrejas', igrejaA) },
@@ -417,9 +447,52 @@ describe('Rodada 35 — a correção com o documento anexo', () => {
     assert.equal((await um<{ n: number }>('select count(*)::int as n from public.igreja_documentos where igreja_id = $1', [igrejaA])).n, 3)
   })
 
+  it('o "No sino" da Minha igreja › Dados: os avisos das correções desta igreja, só os de quem pede (rodada 33; portão, I-3)', async () => {
+    type Aviso = { titulo: string; texto: string; quando: string; lida: boolean }
+    const avisos = async (quem: string | null, igreja: string) =>
+      ((await chamar(quem, 'select public.avisos_das_correcoes_da_igreja($1) as a', [igreja])).rows[0] as { a: Aviso[] }).a
+    const doPastor = await avisos(pastorA, igrejaA)
+    // os 3 pedidos respondidos no teste de cima, do mais novo para o mais velho (o recusado foi o último)
+    assert.deepEqual(
+      doPastor.map(({ titulo, lida }) => ({ titulo, lida })),
+      [
+        { titulo: 'Pedido de correção recusado', lida: false },
+        { titulo: 'Pedido de correção atendido', lida: false },
+        { titulo: 'Pedido de correção atendido', lida: false },
+      ],
+    )
+    assert.match(doPastor[0].texto, /Motivo: O cartão é de outra igreja\./)
+    assert.ok(doPastor.every((a) => typeof a.quando === 'string'))
+    // o aviso lido continua, marcado como lido
+    await db.query("update public.notificacoes set lida_em = now() where pessoa_id = $1 and titulo = 'Pedido de correção recusado'", [pessoa[pastorA]])
+    assert.equal((await avisos(pastorA, igrejaA))[0].lida, true)
+    // o recado que não é de correção desta igreja não entra
+    await db.query("select interno.notificar(array[$1]::uuid[], 'recado', 'Outro recado', 'Um recado qualquer da secretaria.', '/minha-igreja', 'outro:1')", [
+      pessoa[pastorA],
+    ])
+    assert.equal((await avisos(pastorA, igrejaA)).length, 3)
+    // os avisos são de quem recebeu: o pastor de outra igreja, o ministro, a secretaria e a outra igreja não veem nada
+    assert.deepEqual(await avisos(pastorB, igrejaA), [])
+    assert.deepEqual(await avisos(ministroA, igrejaA), [])
+    assert.deepEqual(await avisos(secretaria, igrejaA), [])
+    assert.deepEqual(await avisos(pastorA, igrejaB), [])
+    // o aviso de mais de 30 dias sai do painel (continua no sino)
+    await db.query(
+      "update public.notificacoes set quando = now() - interval '31 days' where pessoa_id = $1 and titulo = 'Pedido de correção recusado'",
+      [pessoa[pastorA]],
+    )
+    assert.equal((await avisos(pastorA, igrejaA)).length, 2)
+    // o visitante não chama
+    await assert.rejects(chamar(null, 'select public.avisos_das_correcoes_da_igreja($1)', [igrejaA]), erroComCodigo(SEM_PERMISSAO))
+  })
+
   it('a rotina de apagar: só a chave do servidor lista e marca; lista o vencido e o arquivo solto há mais de um dia', async () => {
     await assert.rejects(chamar(secretaria, 'select * from public.anexos_para_apagar(100)'), erroComCodigo(SEM_PERMISSAO))
     await assert.rejects(chamar(ministroA, 'select public.anexos_apagados($1)', [['x']]), erroComCodigo(SEM_PERMISSAO))
+    // nem pela função de dentro (a lista traz o caminho de cada documento; marcar é só da rotina)
+    await assert.rejects(chamar(secretaria, 'select * from interno.anexos_para_apagar(100)'), erroComCodigo(SEM_PERMISSAO))
+    await assert.rejects(chamar(secretaria, 'select interno.anexos_apagados($1)', [['x']]), erroComCodigo(SEM_PERMISSAO))
+    await assert.rejects(chamar(secretaria, 'select public.rotina_de_apagar_falhou(1)'), erroComCodigo(SEM_PERMISSAO))
     // o arquivo solto (mandado e nunca ligado a um pedido) há mais de um dia
     const solto = await enviar(ministroB, 'correcoes', pessoa[ministroB])
     await db.query("update storage.objects set created_at = now() - interval '2 days' where name = $1", [solto])
@@ -440,6 +513,26 @@ describe('Rodada 35 — a correção com o documento anexo', () => {
       [pessoa[ministroA]],
     )).caminho
     assert.ok(!lista.rows.some((r) => r.caminho === nomeRecusado))
+    assert.ok(!lista.rows.some((r) => r.caminho.startsWith(igrejaA)))
+    // o arquivo de um pedido que ainda espera a resposta não é "solto", por mais velho que seja
+    const doPendente = (await um<{ caminho: string }>(
+      "select a.caminho from public.pedidos_correcao_anexos a join public.pedidos_correcao p on p.id = a.pedido_id where p.situacao = 'pendente' and a.balde = 'correcoes' limit 1",
+    )).caminho
+    await db.query("update storage.objects set created_at = now() - interval '60 days' where name = $1", [doPendente])
+    // o solto de menos de um dia ainda fica (o pedido pode estar sendo feito agora)
+    const soltoNovo = await enviar(ministroB, 'correcoes', pessoa[ministroB])
+    await db.query("update storage.objects set created_at = now() - interval '23 hours' where name = $1", [soltoNovo])
+    const lista2 = await comoServidor(() => db.query<{ caminho: string }>('select caminho from public.anexos_para_apagar(100)'))
+    assert.ok(!lista2.rows.some((r) => r.caminho === doPendente), 'o arquivo do pedido pendente')
+    assert.ok(!lista2.rows.some((r) => r.caminho === soltoNovo), 'o solto de 23 horas')
+    // marcar só o que já passou do dia: o do prazo que ainda não venceu não é marcado, nem sem o arquivo no Storage
+    await db.query("delete from storage.objects where bucket_id = 'correcoes' and name = $1", [nomeRecusado])
+    assert.equal((await comoServidor(() => um<{ n: number }>('select public.anexos_apagados($1) as n', [[nomeRecusado]]))).n, 0)
+    assert.equal((await um<{ apagado: boolean }>('select apagado_em is not null as apagado from public.pedidos_correcao_anexos where caminho = $1', [nomeRecusado])).apagado, false)
+    // marcar só o que o Storage confirmou: o arquivo vencido que ainda está no balde não é marcado
+    assert.equal((await comoServidor(() => um<{ n: number }>('select public.anexos_apagados($1) as n', [[vencido]]))).n, 0)
+    // o Storage apagou (a API tira a linha de storage.objects): agora marca
+    await db.query("delete from storage.objects where bucket_id = 'correcoes' and name = $1", [vencido])
     // marcar: o vencido ganha apagado_em; marcar de novo não muda nada (a rotina pode rodar de novo depois de uma restauração)
     assert.equal((await comoServidor(() => um<{ n: number }>('select public.anexos_apagados($1) as n', [[vencido, solto, 'qualquer/coisa.pdf']]))).n, 1)
     assert.equal((await comoServidor(() => um<{ n: number }>('select public.anexos_apagados($1) as n', [[vencido]]))).n, 0)
@@ -451,6 +544,56 @@ describe('Rodada 35 — a correção com o documento anexo', () => {
       [vencido],
     )
     assert.deepEqual(registro, { documento: 'cnh', situacao: 'atendido', quem: 'Secretária Fictícia' })
+  })
+
+  it('a rotina que falha avisa o administrador técnico e a secretaria (só os números; um aviso por dia)', async () => {
+    const admin = await criarUsuario(db, 'admin@teste.local', 'Administrador Fictício')
+    await darPerfil(db, admin, 'admin_tecnico')
+    const pessoaAdmin = (await um<{ id: string }>('select id from public.pessoas where usuario_id = $1', [admin])).id
+    assert.equal((await comoServidor(() => um<{ n: number }>('select public.rotina_de_apagar_falhou(3) as n'))).n, 2)
+    // no mesmo dia, não repete
+    assert.equal((await comoServidor(() => um<{ n: number }>('select public.rotina_de_apagar_falhou(5) as n'))).n, 0)
+    const avisos = (await db.query<{ pessoa_id: string; titulo: string; texto: string }>(
+      "select pessoa_id, titulo, texto from public.notificacoes where chave like 'apagar-anexos-falhou:%' order by pessoa_id",
+    )).rows
+    assert.deepEqual(avisos.map((a) => a.pessoa_id).sort(), [pessoaAdmin, pessoa[secretaria]].sort())
+    assert.equal(avisos[0].titulo, 'A rotina que apaga os documentos falhou')
+    assert.match(avisos[0].texto, /não conseguiu apagar 3 arquivos hoje/)
+    assert.ok(!/[0-9a-f]{8}-[0-9a-f]{4}/.test(avisos[0].texto), 'nenhum caminho no aviso')
+  })
+
+  it('o título suspenso pela igreja não muda pela correção: o ministro não pede, a secretaria vê e não aceita (portão, I-1)', async () => {
+    const presbitero = (await um<{ id: string }>("select id from public.titulos_ministeriais where nome = 'Presbítero'")).id
+    const linha = (await um<{ id: string }>('insert into public.titulos_pessoa (pessoa_id, titulo_id) values ($1, $2) returning id', [pessoa[ministroB], titulo])).id
+    const suspender = () => db.query('update public.titulos_pessoa set suspenso_em = now(), suspenso_por = $2 where id = $1', [linha, pessoa[pastorB]])
+    const suspenso = async () => (await um<{ s: boolean }>('select interno.titulo_suspenso($1) as s', [pessoa[ministroB]])).s
+    // suspenso: o próprio ministro não pede
+    await suspender()
+    const msg = await mensagemDoErro(pedir(ministroB, ministroB, 'titulo', null, presbitero, anexo(await enviar(ministroB, 'correcoes', pessoa[ministroB]), 'certificado_consagracao')))
+    assert.equal(msg, `${BLOQUEADO_PELO_BANCO}: O seu título está suspenso pela igreja: peça a correção do título depois que a igreja devolver o título.`)
+    // o pedido feito antes da suspensão
+    await db.query('update public.titulos_pessoa set suspenso_em = null, suspenso_por = null where id = $1', [linha])
+    const id = await pedir(ministroB, ministroB, 'titulo', null, presbitero, anexo(await enviar(ministroB, 'correcoes', pessoa[ministroB]), 'certificado_consagracao'))
+    const conferencia = async () =>
+      ((await chamar(secretaria, 'select public.conferencia_da_correcao($1) as c', [id])).rows[0] as { c: { titulo_suspenso: boolean | null } }).c.titulo_suspenso
+    assert.equal(await conferencia(), false)
+    await suspender()
+    // a conferência mostra; aceitar é recusado; a suspensão e o título continuam
+    assert.equal(await conferencia(), true)
+    const aceitar = await mensagemDoErro(responder(secretaria, id, true))
+    assert.equal(
+      aceitar,
+      `${BLOQUEADO_PELO_BANCO}: O título dele está suspenso pela igreja: o título não muda enquanto durar a suspensão. Recuse o pedido com esse motivo.`,
+    )
+    assert.equal(await suspenso(), true)
+    assert.deepEqual(
+      (await db.query('select titulo_id from public.titulos_pessoa where pessoa_id = $1 and arquivado_em is null', [pessoa[ministroB]])).rows,
+      [{ titulo_id: titulo }],
+    )
+    assert.equal((await um<{ situacao: string }>('select situacao from public.pedidos_correcao where id = $1', [id])).situacao, 'pendente')
+    // recusar continua podendo
+    await responder(secretaria, id, false, 'O título está suspenso pela igreja.')
+    assert.equal(await suspenso(), true)
   })
 
   it('nada se apaga no banco: o registro do anexo fica', async () => {

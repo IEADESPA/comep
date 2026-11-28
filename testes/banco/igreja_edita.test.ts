@@ -310,6 +310,14 @@ describe('Rodada 36 — a igreja muda direto os dados dos ministros dela', () =>
     await assert.rejects(darAcesso(pastorA, igrejaA, diretoria['Vice-presidente:' + igrejaA], true), erroComCodigo(BLOQUEADO_PELO_BANCO))
     await assert.rejects(darAcesso(pastorA, igrejaA, diretoria['Presidente:' + igrejaA], true), erroComCodigo(BLOQUEADO_PELO_BANCO))
     await assert.rejects(darAcesso(pastorA, igrejaA, NAO_EXISTE, true), erroComCodigo(BLOQUEADO_PELO_BANCO))
+    // em atraso com a mensalidade do COMEP: não (portão de 27/11/2026, menor 7)
+    const atraso = (await um<{ id: string }>(
+      `insert into public.cobrancas (pessoa_id, exercicio, tipo, competencia, vencimento, categoria, valor)
+       values ($1, 2025, 'mensal', '2025-05-01', '2025-05-10', 'nao_presidente', 20) returning id`,
+      [pessoa[secretarioA]],
+    )).id
+    assert.match(await mensagemDoErro(darAcesso(pastorA, igrejaA, diretoria['1º secretário:' + igrejaA], true)), /em atraso/)
+    await db.query('update public.cobrancas set arquivado_em = now() where id = $1', [atraso])
     // o certo: até o fim do mandato dele na diretoria; ele recebe no sino
     const acesso = await darAcesso(pastorA, igrejaA, diretoria['1º secretário:' + igrejaA], true)
     assert.deepEqual(await um("select pessoa_id, cargo, to_char(ate, 'YYYY-MM-DD') as ate, dado_por from public.igreja_editores where id = $1", [acesso]), {
@@ -362,6 +370,22 @@ describe('Rodada 36 — a igreja muda direto os dados dos ministros dela', () =>
     await db.query('update public.vinculos_igreja set fim = current_date where pessoa_id = $1 and fim is null', [pessoa[secretarioA]])
     assert.equal(await pode(), false)
     await db.query('update public.vinculos_igreja set fim = null where pessoa_id = $1', [pessoa[secretarioA]])
+    assert.equal(await pode(), true)
+    // desligado do COMEP: perde na hora (portão de 27/11/2026, menor 7)
+    await db.query("update public.associados set situacao = 'desligado' where pessoa_id = $1", [pessoa[secretarioA]])
+    assert.equal(await pode(), false)
+    await db.query("update public.associados set situacao = 'ativo' where pessoa_id = $1", [pessoa[secretarioA]])
+    assert.equal(await pode(), true)
+    // o cargo dele na diretoria deixou de valer (a linha da ata acabou antes do acesso): perde na hora
+    await db.query('update public.igreja_diretoria set fim = current_date - 1 where id = $1', [diretoria['1º secretário:' + igrejaA]])
+    assert.equal(await pode(), false)
+    await db.query("update public.igreja_diretoria set fim = '2028-12-31' where id = $1", [diretoria['1º secretário:' + igrejaA]])
+    assert.equal(await pode(), true)
+    // a igreja deixou de ser regular: o secretário para (quem preside segue as regras da igreja suspensa)
+    await db.query("update public.igrejas set cadastro = 'sem_registro' where id = $1", [igrejaA])
+    assert.equal(await pode(), false)
+    await assert.rejects(mudarFuncao(secretarioA, pessoa[ministro3], 'Dirigente', null), erroComCodigo(SEM_PERMISSAO))
+    await db.query("update public.igrejas set cadastro = 'completo' where id = $1", [igrejaA])
     assert.equal(await pode(), true)
     // quem preside tira o acesso
     const acesso = (await um<{ id: string }>('select id from public.igreja_editores where pessoa_id = $1 and retirado_em is null', [pessoa[secretarioA]])).id
@@ -492,6 +516,18 @@ describe('Rodada 36 — a igreja muda direto os dados dos ministros dela', () =>
     assert.ok(!JSON.stringify(ministros).includes('cpf'))
     await assert.rejects(chamar(pastorB, 'select public.ministros_da_igreja_para_editar($1)', [igrejaA]), erroComCodigo(SEM_PERMISSAO))
     await assert.rejects(chamar(pastorB, 'select public.ministros_da_igreja_para_editar($1)', [NAO_EXISTE]), erroComCodigo(SEM_PERMISSAO))
+  })
+
+  it('ninguém da secretaria do COMEP desfaz a mudança do próprio cadastro (portão de 27/11/2026, menor 7)', async () => {
+    const secretariaMinistra = await usuarioAssociado('sm@teste.local', 'Ev. Sara Fictícia', igrejaA, false, 'Evangelista')
+    await darPerfil(db, secretariaMinistra, 'secretaria')
+    const id = await mudarFuncao(pastorA, pessoa[secretariaMinistra], 'Líder de louvor', null)
+    const msg = await mensagemDoErro(desfazer(secretariaMinistra, id, 'Quero voltar.'))
+    assert.match(msg, /^42501: Ninguém desfaz a mudança do próprio cadastro/)
+    assert.equal((await vinculoAtual(pessoa[secretariaMinistra])).funcao, 'Líder de louvor')
+    // outra pessoa da secretaria desfaz
+    await desfazer(secretaria, id, 'A função não mudou.')
+    assert.equal((await vinculoAtual(pessoa[secretariaMinistra])).funcao, 'Dirigente de congregação')
   })
 
   it('nada se apaga: as mudanças e os acessos ficam', async () => {

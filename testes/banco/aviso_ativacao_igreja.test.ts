@@ -59,6 +59,20 @@ describe('S7-06 (a) — o aviso no sino quando a igreja é ativada', () => {
       "insert into public.igrejas (nome, cadastro) values ('Igreja Fictícia Sem Registro', 'sem_registro') returning id",
     )).id
     await db.query("update public.igrejas set cadastro = 'completo', cnpj = '11222333000181', natureza_juridica = 'organizacao_religiosa' where id = $1", [semRegistro])
+    // nem a sem registro que o próprio pastor cadastrou pelo sistema (portão de 27/11/2026, menor 8)
+    const doPastorSemRegistro = (await um<{ id: string }>(
+      "insert into public.igrejas (nome, cadastro, cadastrada_por) values ('Igreja Fictícia Sem Registro do Pastor', 'sem_registro', $1) returning id",
+      [pastor],
+    )).id
+    await db.query("update public.igrejas set cadastro = 'completo', cnpj = '11444777000161', natureza_juridica = 'organizacao_religiosa' where id = $1", [
+      doPastorSemRegistro,
+    ])
+    // nem a ativação que tira quem cadastrou (o banco só aceita "em análise" com quem cadastrou)
+    const semQuem = (await um<{ id: string }>(
+      "insert into public.igrejas (nome, cadastro, cadastrada_por) values ('Igreja Fictícia em Análise Sem Quem', 'em_analise', $1) returning id",
+      [pastor],
+    )).id
+    await db.query("update public.igrejas set cadastro = 'completo', cadastrada_por = null where id = $1", [semQuem])
     assert.equal(await quantosAvisos(), antes)
   })
 
