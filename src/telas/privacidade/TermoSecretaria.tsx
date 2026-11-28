@@ -296,6 +296,7 @@ function PedidoTitular({ p, escreve, concluir }: { p: PedidoDoTitular; escreve: 
   const [enviando, setEnviando] = useState(false)
   const retirada = p.tipo === 'retirada'
   const atrasado = p.situacao === 'pendente' && p.responder_ate < hojeIso()
+  const respondeRetirada = p.situacao === 'pendente' && escreve && retirada
   async function responder(atendido: boolean, texto: string) {
     setEnviando(true)
     const aviso = !retirada
@@ -307,7 +308,7 @@ function PedidoTitular({ p, escreve, concluir }: { p: PedidoDoTitular; escreve: 
     setEnviando(false)
   }
   return (
-    <li className="linha-aparelho" aria-label={`Pedido de ${p.nome}`}>
+    <li className={respondeRetirada ? 'linha-aparelho linha-retirada-respondendo' : 'linha-aparelho'} aria-label={`Pedido de ${p.nome}`}>
       <div className="linha-corpo">
         <strong>
           {p.nome} · {formatarDataDeInstante(p.criado_em)}
@@ -326,7 +327,7 @@ function PedidoTitular({ p, escreve, concluir }: { p: PedidoDoTitular; escreve: 
           <span>{p.em_aberto > 0 ? `Mensalidades em aberto: ${reais(p.em_aberto)} (não impede a saída)` : 'Mensalidades: em dia'}</span>
         )}
         {p.resposta && <span>Resposta: {p.resposta}</span>}
-        {p.situacao === 'pendente' && escreve && retirada && <ResponderRetirada p={p} enviando={enviando} responder={responder} />}
+        {respondeRetirada && <ResponderRetirada p={p} enviando={enviando} responder={responder} />}
         {p.situacao === 'pendente' && escreve && !retirada && (
           <span className="form-linha">
             <label>

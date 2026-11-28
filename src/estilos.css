@@ -10006,6 +10006,18 @@ li.feito .numero-passo {
   margin: 0;
 }
 
+/* a linha do pedido com a resposta aberta: o chip no alto; no celular, em cima, e o corpo com a largura toda */
+.lista-linhas > li.linha-retirada-respondendo {
+  align-items: flex-start;
+}
+
+@media (max-width: 899.98px) {
+  .lista-linhas > li.linha-retirada-respondendo {
+    flex-direction: column-reverse;
+    gap: 8px;
+  }
+}
+
 .retirada-sem-volta {
   margin-top: 0;
   font-size: 14px;
