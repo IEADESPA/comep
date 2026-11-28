@@ -1,7 +1,9 @@
 // Financeiro — Fase 2.1: contribuições (mensalidades e anuidade), pagamentos informados e situação.
 // Todas as gravações passam por funções do banco que conferem quem pode fazer o quê.
+import { idsDasLinhas, pessoaDoMapa } from '../utilitarios/nomes'
 import { cliente, falha, ok, type Resultado, todasAsLinhas } from './cliente'
 import type { CategoriaContribuicao } from './configuracoes'
+import { nomesNoFinanceiro } from './nomesNoFinanceiro'
 import { enviarArquivo } from './pedidos'
 
 export type TipoCobranca = 'mensal' | 'anual' | 'inscricao'
@@ -166,14 +168,17 @@ export async function informesPendentes(): Promise<Resultado<InformePendente[]>>
     .from('informes_pagamento')
     .select(
       `id, pessoa_id, data_pagamento, valor, forma, comprovante_caminho, observacao, criado_em,
-       pessoa:pessoas!informes_pagamento_pessoa_id_fkey(nome),
        cobranca:cobrancas(tipo, competencia, exercicio, vencimento)`,
     )
     .eq('situacao', 'pendente')
     .is('arquivado_em', null)
     .order('criado_em')
-    .returns<InformePendente[]>()
-  return error ? falha(error) : ok(data)
+    .returns<Omit<InformePendente, 'pessoa'>[]>()
+  if (error) return falha(error)
+  // S6-04: o nome vem da visão do financeiro (a tesouraria não lê a tabela das pessoas)
+  const nomes = await nomesNoFinanceiro(idsDasLinhas(data, ['pessoa_id']))
+  if (nomes.erro !== null) return nomes
+  return ok(data.map((i) => ({ ...i, pessoa: pessoaDoMapa(nomes.dados, i.pessoa_id) })))
 }
 
 export async function analisarInforme(id: string, confirmar: boolean, motivo: string): Promise<Resultado<null>> {
@@ -313,16 +318,24 @@ export async function informesConferidos(limite = 200): Promise<Resultado<Inform
     .from('informes_pagamento')
     .select(
       `id, pessoa_id, data_pagamento, valor, forma, comprovante_caminho, situacao, motivo_recusa, analisado_em,
-       pessoa:pessoas!informes_pagamento_pessoa_id_fkey(nome),
-       analisado:pessoas!informes_pagamento_analisado_por_fkey(nome),
-       cobranca:cobrancas(tipo, competencia, exercicio)`,
+       analisado_por, cobranca:cobrancas(tipo, competencia, exercicio)`,
     )
     .in('situacao', ['confirmado', 'recusado'])
     .is('arquivado_em', null)
     .order('analisado_em', { ascending: false, nullsFirst: false })
     .limit(limite)
-    .returns<InformeConferido[]>()
-  return error ? falha(error) : ok(data)
+    .returns<(Omit<InformeConferido, 'pessoa' | 'analisado'> & { analisado_por: string | null })[]>()
+  if (error) return falha(error)
+  // S6-04: os nomes vêm da visão do financeiro (a tesouraria e o Conselho Fiscal não leem a tabela das pessoas)
+  const nomes = await nomesNoFinanceiro(idsDasLinhas(data, ['pessoa_id', 'analisado_por']))
+  if (nomes.erro !== null) return nomes
+  return ok(
+    data.map(({ analisado_por, ...i }) => ({
+      ...i,
+      pessoa: pessoaDoMapa(nomes.dados, i.pessoa_id),
+      analisado: pessoaDoMapa(nomes.dados, analisado_por),
+    })),
+  )
 }
 
 /**

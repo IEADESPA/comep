@@ -104,6 +104,11 @@ test('a tesouraria gera as cobranças; o associado escolhe a anuidade e informa 
   await expect(page.getByRole('heading', { name: 'Sem acesso' })).toHaveCount(0)
   await expect(page.getByRole('list', { name: 'Do lançamento do Caixa' }).getByRole('listitem', { name: nome })).toContainText('Em dia')
 
+  // S6-04: a tesouraria não lê mais o cadastro, mas vê de quem é o pagamento e quem conferiu (pela visão do financeiro)
+  await page.goto('financeiro/comprovantes/conferidos')
+  const conferido = page.getByRole('list', { name: 'Pagamentos conferidos' }).getByRole('listitem', { name: `Pagamento de ${nome}` })
+  await expect(conferido).toContainText(/Confirmado por \S/)
+
   // 4. O associado está em dia (pode votar e ser votado)
   await trocarPara(page, associado)
   await page.goto('minhas-mensalidades')

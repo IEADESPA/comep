@@ -189,9 +189,9 @@ describe('Fase 1.1 — cadastros', () => {
       }
     })
 
-    it('a tesouraria vê a lista de associados (vai precisar para as contribuições)', async () => {
+    it('a tesouraria não lê a lista de associados (S6-04: o nome e o número vêm da visão do financeiro)', async () => {
       const r = await como(db, tesoureiro, () => db.query('select id from public.vw_associados'))
-      assert.equal(r.rows.length, 1)
+      assert.equal(r.rows.length, 0)
     })
 
     it('a auditoria registra quem cadastrou', async () => {

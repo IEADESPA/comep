@@ -178,7 +178,8 @@ describe('Revisão do portão — segurança do banco, módulo 1', () => {
     it('o pedido de correção do nome e do telefone já recusa na hora o que o aceite recusaria, e guarda o valor limpo', async () => {
       const { usuario, pessoa } = await associado('ministro.correcao@teste.local', 'Ministro Fictício da Correção')
       const pedir = (campo: string, valor: string) =>
-        chamar(usuario, 'select public.pedir_correcao_dado($1, $2, $3, null) as id', [pessoa, campo, valor]).then((r) => (r.rows[0] as { id: string }).id)
+        // a API é a de 5 argumentos (com o anexo, rodada 35); o tamanho é conferido antes do documento
+        chamar(usuario, 'select public.pedir_correcao_dado($1, $2, $3, null, null) as id', [pessoa, campo, valor]).then((r) => (r.rows[0] as { id: string }).id)
       await assert.rejects(pedir('telefone', '(94) 99999-0000, falar com a secretária da igreja'), recusadoCom(/telefone.*40/))
       await assert.rejects(pedir('nome', `Ministro Fictício ${'Sobrenome '.repeat(15)}`), recusadoCom(/nome.*150/))
       const id = await pedir('telefone', `${DIRECAO[0]}(94) 97777-0000${DIRECAO[1]}`)

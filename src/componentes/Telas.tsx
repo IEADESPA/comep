@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Link, NavLink } from 'react-router'
+import { Link, NavLink, useLocation } from 'react-router'
 import { Icone, type Area } from './Icone'
 
 // Peças das telas novas (Fase 5.5, docs/telas-novas.md): o cabeçalho da tela, as abas (cada aba é um submódulo, com
@@ -22,10 +22,17 @@ export function CabecalhoTela({ titulo, sub, visivel = true }: { titulo: ReactNo
   )
 }
 
-export type Aba = { para: string; nome: string; curto?: string }
+export type Aba = {
+  para: string
+  nome: string
+  curto?: string
+  /** outro começo de endereço que também é desta aba (ex.: o pedido de correção, que é da aba Dados) */
+  tambem?: string
+}
 
 /** As abas da tela (submódulos). Cada uma é um link com endereço próprio. */
 export function AbasDaTela({ rotulo, abas }: { rotulo: string; abas: readonly Aba[] }) {
+  const { pathname } = useLocation()
   return (
     <nav className="abas-tela" aria-label={rotulo}>
       {abas.map((a, i) => (
@@ -33,7 +40,7 @@ export function AbasDaTela({ rotulo, abas }: { rotulo: string; abas: readonly Ab
           key={a.para}
           to={a.para}
           end={i === 0}
-          className={({ isActive }) => (isActive ? 'aba-tela ativa' : 'aba-tela')}
+          className={({ isActive }) => (isActive || (a.tambem && pathname.startsWith(a.tambem)) ? 'aba-tela ativa' : 'aba-tela')}
           aria-label={a.curto ? a.nome : undefined}
         >
           {a.curto ? (

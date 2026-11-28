@@ -1,6 +1,7 @@
 // A igreja como instituição (Fase 5.1) e a regularização (Fase 5.5, partes 5 e 6): documentos com validade e partes,
 // a diretoria por cargo com o mandato, a situação calculada (regular, suspensa, sem registro, em análise), o cadastro
 // pela secretaria e pelo próprio pastor, a conferência item por item, as filiais, os pedidos de correção e o resumo.
+import type { DocumentoDaProva } from '../utilitarios/correcao'
 import type { ItemRegularidade } from '../utilitarios/regularizacao'
 import { cliente, falha, ok, type Resultado } from './cliente'
 
@@ -163,17 +164,25 @@ export type SituacaoIgreja = {
   situacao: NivelIgreja
   /** o que suspendeu a igreja */
   vencidos: ItemRegularidade[]
-  /** o que falta e ainda está no prazo da transição */
+  /** o que nunca veio (faltava na ativação), suspenso ou ainda nos dias para mandar */
+  nunca_vieram?: ItemRegularidade[]
+  /** o que falta e ainda está no prazo, sem suspender (o que nunca veio, nos dias depois da ativação; o alvará na tolerância de janeiro) */
   pendencias: ItemRegularidade[]
+  /** até quando mandar o que falta; null quando o novo já chegou e espera a conferência */
   pendencias_ate?: string | null
   suspensa_desde?: string | null
-  /** o último dos 30 dias para mandar o documento */
+  /** o último dia para mandar o documento (os dias das regras, ou os dias depois da recusa fora do prazo) */
   prazo_ate?: string | null
   perfil_bloqueado: boolean
   alvara_ate?: string | null
   mandato_ate?: string | null
+  /** associação privada: até quando mudar para organização religiosa */
   natureza_prazo?: string | null
   proximo_vencimento?: string | null
+  /** o dia em que a igreja passou a valer: os prazos contam dele */
+  ativada_em?: string | null
+  /** sem registro: até quando se registrar */
+  readequacao_ate?: string | null
 }
 
 export const NOME_DO_NIVEL: Record<NivelIgreja, string> = {
@@ -211,28 +220,50 @@ export async function situacaoDasIgrejas(): Promise<Resultado<SituacaoNaLista[]>
   return error ? falha(error) : ok((data ?? []) as SituacaoNaLista[])
 }
 
+/** As regras da regularização (decisões do presidente de 26/11/2026), em dias. Só a presidência muda. */
 export type RegrasIgrejas = {
-  transicao_ate: string
+  /** para mandar o documento que falta (da ativação) ou que venceu, antes de o pastor perder o perfil */
   dias_para_mandar: number
-  dias_cartao_cnpj: number
-  /** o prazo da readequação dos ministros das igrejas sem registro (Fase 5.5, parte 7) */
-  readequacao_ate: string
+  /** o alvará que vence em 31/12 só suspende depois destes dias (31: até 31/01; 0: sem tolerância) */
+  dias_tolerancia_alvara: number
+  /** mandado no prazo e recusado depois dele: os dias, da recusa, para mandar de novo */
+  dias_apos_recusa: number
+  /** para a associação privada mudar para organização religiosa */
+  dias_natureza: number
+  /** para a igreja sem registro se registrar (a readequação dos ministros dela) */
+  dias_readequacao: number
 }
 
+const CAMPOS_REGRAS = 'dias_para_mandar, dias_tolerancia_alvara, dias_apos_recusa, dias_natureza, dias_readequacao'
+
+/** Os padrões do banco, se a linha das regras ainda não existir. */
+export const REGRAS_PADRAO: RegrasIgrejas = { dias_para_mandar: 30, dias_tolerancia_alvara: 31, dias_apos_recusa: 7, dias_natureza: 120, dias_readequacao: 120 }
+
 export async function regrasDasIgrejas(): Promise<Resultado<RegrasIgrejas>> {
-  const { data, error } = await cliente()
-    .from('config_igrejas')
-    .select('transicao_ate, dias_para_mandar, dias_cartao_cnpj, readequacao_ate')
-    .maybeSingle<RegrasIgrejas>()
+  const { data, error } = await cliente().from('config_igrejas').select(CAMPOS_REGRAS).maybeSingle<RegrasIgrejas>()
   if (error) return falha(error)
-  return ok(data ?? { transicao_ate: '2027-04-28', dias_para_mandar: 30, dias_cartao_cnpj: 90, readequacao_ate: '2027-04-28' })
+  return ok(data ?? REGRAS_PADRAO)
 }
 
 /** Só a presidência muda (o banco confere). */
 export async function salvarRegrasDasIgrejas(regras: RegrasIgrejas): Promise<Resultado<null>> {
-  const { data, error } = await cliente().from('config_igrejas').update(regras).eq('id', true).select('id')
+  const { dias_para_mandar, dias_tolerancia_alvara, dias_apos_recusa, dias_natureza, dias_readequacao } = regras
+  const { data, error } = await cliente()
+    .from('config_igrejas')
+    .update({ dias_para_mandar, dias_tolerancia_alvara, dias_apos_recusa, dias_natureza, dias_readequacao })
+    .eq('id', true)
+    .select('id')
   if (error) return falha(error)
   return data.length === 0 ? { dados: null, erro: 'Só a presidência muda as regras da regularização.' } : ok(null)
+}
+
+export type MudancaDeSituacao = { igreja_id: string; nome: string; antes: 'regular' | 'suspensa' | 'bloqueada'; depois: 'regular' | 'suspensa' | 'bloqueada' }
+export type EfeitoDasRegras = { igrejas: number; mudam: MudancaDeSituacao[] }
+
+/** Antes de salvar (S7-08): quais igrejas mudam de situação hoje com as regras novas. Nada é salvo. */
+export async function efeitoDasRegras(regras: RegrasIgrejas): Promise<Resultado<EfeitoDasRegras>> {
+  const { data, error } = await cliente().rpc('efeito_das_regras', { p_regras: regras })
+  return error ? falha(error) : ok(data as EfeitoDasRegras)
 }
 
 // ---------- O cadastro: pela secretaria, pelo pastor, a conferência item por item ----------
@@ -432,6 +463,8 @@ export type PedidoCorrecao = {
   id: string
   /** null = o pedido é da IGREJA (`igreja_id` é a igreja corrigida; D-10) */
   pessoa_id: string | null
+  /** quem pediu (a própria pessoa, ou quem preside a igreja) */
+  pedido_por: string
   /** no pedido da pessoa, a igreja dela; no da igreja, a igreja corrigida */
   igreja_id: string | null
   texto: string
@@ -450,8 +483,8 @@ export type PedidoCorrecao = {
   igreja: { nome: string } | null
 }
 
-const CAMPOS_PEDIDO =
-  'id, pessoa_id, igreja_id, texto, campo, valor_atual, valor_pedido, situacao, resposta, criado_em, respondido_em, ' +
+export const CAMPOS_PEDIDO =
+  'id, pessoa_id, igreja_id, pedido_por, texto, campo, valor_atual, valor_pedido, situacao, resposta, criado_em, respondido_em, ' +
   'pessoa:pessoas!pedidos_correcao_pessoa_id_fkey(nome), autor:pessoas!pedidos_correcao_pedido_por_fkey(nome), ' +
   'igreja:igrejas!pedidos_correcao_igreja_id_fkey(nome)'
 
@@ -465,30 +498,49 @@ export async function listarPedidosCorrecao(filtro: { pessoaId?: string; pendent
 }
 
 /**
+ * O documento anexo ao pedido (rodada 35): o arquivo já mandado para o balde (`correcoes`, na pasta de quem pede; no
+ * pedido da igreja, `igrejas`, na pasta da igreja), que documento é e o nome do arquivo no aparelho.
+ */
+export type AnexoDaCorrecao = { caminho: string; documento: DocumentoDaProva; nome?: string; tamanho?: number }
+
+/**
  * Pede a correção de um dado da lista fechada. O banco guarda como está hoje; no título e na igreja, `referencia`
- * é o escolhido na lista (o `valor` fica vazio).
+ * é o escolhido na lista (o `valor` fica vazio). O dado que exige prova só sai com o `anexo` (utilitarios/correcao.ts).
  */
 export async function pedirCorrecaoDado(
   pessoaId: string,
   campo: CampoCorrecao,
   valor: string,
   referencia: string | null = null,
+  anexo: AnexoDaCorrecao | null = null,
 ): Promise<Resultado<null>> {
   const { error } = await cliente().rpc('pedir_correcao_dado', {
     p_pessoa_id: pessoaId,
     p_campo: campo,
     p_valor: valor.trim() || null,
     p_referencia: referencia,
+    p_anexo: anexo,
   })
   return error ? falha(error) : ok(null)
 }
 
 /**
- * Quem preside a igreja pede a correção do nome ou do CNPJ dela (D-10). O banco confere tudo de novo (os dígitos do
- * CNPJ, o CNPJ de outra igreja, o igual ao de hoje e o pedido que já espera) e guarda como está hoje.
+ * Quem preside a igreja pede a correção do nome ou do CNPJ dela (D-10), com o cartão CNPJ e, no nome, a ata que mudou
+ * o estatuto (opcional; rodada 35). O banco confere tudo de novo (os dígitos do CNPJ, o CNPJ de outra igreja, o igual
+ * ao de hoje, o pedido que já espera e os anexos) e guarda como está hoje.
  */
-export async function pedirCorrecaoDaIgreja(igrejaId: string, campo: CampoCorrecaoIgreja, valor: string): Promise<Resultado<null>> {
-  const { error } = await cliente().rpc('pedir_correcao_da_igreja', { p_igreja_id: igrejaId, p_campo: campo, p_valor: valor.trim() })
+export async function pedirCorrecaoDaIgreja(
+  igrejaId: string,
+  campo: CampoCorrecaoIgreja,
+  valor: string,
+  anexos: ReadonlyArray<AnexoDaCorrecao & { papel: 'prova' | 'ata' }>,
+): Promise<Resultado<null>> {
+  const { error } = await cliente().rpc('pedir_correcao_da_igreja', {
+    p_igreja_id: igrejaId,
+    p_campo: campo,
+    p_valor: valor.trim(),
+    p_anexos: anexos,
+  })
   return error ? falha(error) : ok(null)
 }
 

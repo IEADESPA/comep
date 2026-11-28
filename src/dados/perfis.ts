@@ -11,11 +11,16 @@ export const PERFIS = [
   'conselho_fiscal',
 ] as const
 
-export type Perfil = (typeof PERFIS)[number]
+/**
+ * `secretario_igreja` é calculado, não se concede: o secretário da diretoria da igreja a quem quem preside deu o acesso
+ * (rodada 36). Abre para ele Minha igreja, só com a aba Ministros. Vem de `minhas_igrejas_para_editar`.
+ */
+export type Perfil = (typeof PERFIS)[number] | 'secretario_igreja'
 
 export const NOME_DO_PERFIL: Record<Perfil, string> = {
   ministro: 'Ministro',
   presidente_igreja: 'Presidente de igreja',
+  secretario_igreja: 'Secretário de igreja, com acesso',
   secretaria: 'Secretaria',
   tesouraria: 'Tesouraria',
   presidencia: 'Presidência',
@@ -57,10 +62,12 @@ export async function buscarMinhaConta(usuarioId: string): Promise<ResultadoCont
   }
   if (!data) return { tipo: 'sem_cadastro' }
 
-  // Os perfis do cargo (mandato em vigor) entram também; se o banco ainda não tiver a função, ficam os dados à mão
-  const doMandato = await cliente().rpc('meus_perfis')
+  // Os perfis do cargo (mandato em vigor) entram também; se o banco ainda não tiver a função, ficam os dados à mão.
+  // O secretário da igreja com o acesso de quem preside (rodada 36) ganha o perfil calculado `secretario_igreja`.
+  const [doMandato, editar] = await Promise.all([cliente().rpc('meus_perfis'), cliente().rpc('minhas_igrejas_para_editar')])
   const perfis = new Set<Perfil>(data.perfis_acesso.map((p) => p.perfil))
   if (!doMandato.error) for (const p of (doMandato.data as string[] | null) ?? []) if ((PERFIS as readonly string[]).includes(p)) perfis.add(p as Perfil)
+  if (!editar.error && ((editar.data as { papel: string }[] | null) ?? []).some((i) => i.papel === 'secretario')) perfis.add('secretario_igreja')
 
   return {
     tipo: 'ok',

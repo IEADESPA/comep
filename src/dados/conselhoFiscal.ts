@@ -1,7 +1,9 @@
 // O Conselho Fiscal mês a mês (telas novas, Fase 5.5, parte 10): os 12 meses do exercício, a aprovação de cada mês,
 // os pedidos de esclarecimento e as respostas da tesouraria, as assinaturas e o parecer do ano.
 // Todas as gravações passam por funções do banco que conferem quem pode fazer o quê.
+import { idsDasLinhas, pessoaDoMapa } from '../utilitarios/nomes'
 import { cliente, falha, ok, type Resultado } from './cliente'
+import { nomesNoFinanceiro } from './nomesNoFinanceiro'
 import { enviarArquivo } from './pedidos'
 
 export type SituacaoMes = 'futuro' | 'aberto' | 'esclarecimento' | 'aprovado' | 'ressalva' | 'mudou' | 'para_analisar'
@@ -92,14 +94,24 @@ export async function listarEsclarecimentos(competencia?: string): Promise<Resul
     .from('esclarecimentos')
     .select(
       `id, competencia, lancamento_id, pergunta, perguntado_em, resposta, resposta_arquivo, respondido_em,
-       perguntado:pessoas!esclarecimentos_perguntado_por_fkey(nome), respondido:pessoas!esclarecimentos_respondido_por_fkey(nome),
-       lancamento:lancamentos(descricao, valor, data, tipo)`,
+       perguntado_por, respondido_por, lancamento:lancamentos(descricao, valor, data, tipo)`,
     )
     .is('arquivado_em', null)
   if (competencia) consulta = consulta.eq('competencia', competencia)
-  const { data, error } = await consulta.order('perguntado_em', { ascending: false }).limit(300).returns<Esclarecimento[]>()
+  const { data, error } = await consulta
+    .order('perguntado_em', { ascending: false })
+    .limit(300)
+    .returns<(Omit<Esclarecimento, 'perguntado' | 'respondido'> & { perguntado_por: string; respondido_por: string | null })[]>()
   if (error) return falha(error)
-  return ok([...data.filter((e) => !e.respondido_em), ...data.filter((e) => e.respondido_em)])
+  // S6-04: os nomes vêm da visão do financeiro (o Conselho Fiscal e a tesouraria não leem a tabela das pessoas)
+  const nomes = await nomesNoFinanceiro(idsDasLinhas(data, ['perguntado_por', 'respondido_por']))
+  if (nomes.erro !== null) return nomes
+  const lista: Esclarecimento[] = data.map(({ perguntado_por, respondido_por, ...e }) => ({
+    ...e,
+    perguntado: pessoaDoMapa(nomes.dados, perguntado_por),
+    respondido: pessoaDoMapa(nomes.dados, respondido_por),
+  }))
+  return ok([...lista.filter((e) => !e.respondido_em), ...lista.filter((e) => e.respondido_em)])
 }
 
 export async function pedirEsclarecimento(competencia: string, lancamentoId: string | null, pergunta: string): Promise<Resultado<string>> {
@@ -132,11 +144,15 @@ export async function responderEsclarecimento(
 export async function assinaturasDoParecer(balancoId: string, desde: string): Promise<Resultado<Assinatura[]>> {
   const { data, error } = await cliente()
     .from('conselho_assinaturas')
-    .select('pessoa_id, assinado_em, pessoa:pessoas!conselho_assinaturas_pessoa_id_fkey(nome)')
+    .select('pessoa_id, assinado_em')
     .eq('balanco_id', balancoId)
     .gte('assinado_em', desde)
     .is('arquivado_em', null)
     .order('assinado_em')
-    .returns<{ pessoa_id: string; assinado_em: string; pessoa: { nome: string } | null }[]>()
-  return error ? falha(error) : ok(data.map((a) => ({ pessoa_id: a.pessoa_id, nome: a.pessoa?.nome ?? '—', em: a.assinado_em })))
+    .returns<{ pessoa_id: string; assinado_em: string }[]>()
+  if (error) return falha(error)
+  // S6-04: os nomes vêm da visão do financeiro
+  const nomes = await nomesNoFinanceiro(idsDasLinhas(data, ['pessoa_id']))
+  if (nomes.erro !== null) return nomes
+  return ok(data.map((a) => ({ pessoa_id: a.pessoa_id, nome: nomes.dados.get(a.pessoa_id) ?? '—', em: a.assinado_em })))
 }

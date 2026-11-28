@@ -143,14 +143,16 @@ describe('Fase 5.1 — a igreja como instituição', () => {
   // A correção é estruturada desde a parte 4 (o dado, como está e como deve ficar): testes/banco/correcao_estruturada.test.ts
   describe('pedidos de correção no cadastro', () => {
     let pedido: string
+    // desde a rodada 35 (26/11/2026) o pedido vai pela versão com o anexo; aqui, só dados que não pedem documento
+    // (as regras do anexo estão em correcao_anexo.test.ts; a função, quem preside muda direto: rodada 36)
     const pedir = (quem: string, pessoaId: string, campo: string, valor: string) =>
-      chamar(quem, 'select public.pedir_correcao_dado($1, $2, $3, null) as id', [pessoaId, campo, valor])
+      chamar(quem, 'select public.pedir_correcao_dado($1, $2, $3, null, null) as id', [pessoaId, campo, valor])
 
     it('o pastor presidente pede para os ministros da sua igreja; não para os de outra; o ministro pede para si', async () => {
-      const r = await pedir(pastorA, pessoa[ministroA], 'funcao', 'Presbítero da congregação')
+      const r = await pedir(pastorA, pessoa[ministroA], 'telefone', '(94) 98765-4321')
       pedido = (r.rows[0] as { id: string }).id
       await assert.rejects(pedir(pastorA, pessoa[ministroB], 'telefone', '(94) 90000-0000'), erroComCodigo(SEM_PERMISSAO))
-      await pedir(ministroB, pessoa[ministroB], 'nome', 'Ministro B Sebastião')
+      await pedir(ministroB, pessoa[ministroB], 'telefone', '(94) 91234-5678')
       await assert.rejects(pedir(ministroA, pessoa[ministroB], 'nome', 'Outro Nome Qualquer'), erroComCodigo(SEM_PERMISSAO))
     })
 
@@ -162,7 +164,7 @@ describe('Fase 5.1 — a igreja como instituição', () => {
     it('a secretaria atende ou recusa (com motivo); o pastor não responde', async () => {
       await assert.rejects(chamar(pastorA, "select public.responder_correcao($1, true, 'ok')", [pedido]), erroComCodigo(SEM_PERMISSAO))
       await assert.rejects(chamar(secretaria, 'select public.responder_correcao($1, false, null)', [pedido]), erroComCodigo(BLOQUEADO_PELO_BANCO))
-      await chamar(secretaria, "select public.responder_correcao($1, true, 'Função corrigida.')", [pedido])
+      await chamar(secretaria, "select public.responder_correcao($1, true, 'Telefone corrigido.')", [pedido])
       const p = await um<{ situacao: string }>('select situacao from public.pedidos_correcao where id = $1', [pedido])
       assert.equal(p.situacao, 'atendido')
     })

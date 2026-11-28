@@ -116,6 +116,15 @@ test('o Conselho aprova um mês, pede esclarecimento noutro, a tesouraria respon
   await trocarPara(page, 'conselho')
   await page.goto(`conselho-fiscal/meses/${b.iso}`)
   await expect(page.getByRole('list', { name: 'Perguntas do mês' })).toContainText('Oferta da reunião mensal, com o recibo.')
+  // S6-04: o Conselho não lê mais o cadastro, mas vê quem perguntou e quem respondeu (pela visão do financeiro);
+  // sem o nome, a tela escreve "Conselho Fiscal" e "tesouraria" no lugar
+  const respondida = page
+    .getByRole('list', { name: 'Perguntas do mês' })
+    .getByRole('listitem')
+    .filter({ hasText: `De onde veio esta oferta? (${sufixo})` })
+  await expect(respondida).toContainText('Oferta da reunião mensal, com o recibo.')
+  await expect(respondida).not.toContainText('— Conselho Fiscal,')
+  await expect(respondida).not.toContainText('— tesouraria,')
   await expect(page.getByRole('list', { name: 'Lançamentos do mês' }).getByRole('listitem', { name: entradaB })).toContainText('respondido')
   await page.getByRole('button', { name: `Dar o parecer de ${b.nome}` }).click()
   await page.getByRole('button', { name: 'Assinar o parecer' }).click()

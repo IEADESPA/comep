@@ -79,6 +79,12 @@ export function formatarDataHora(instante: string): string {
   })
 }
 
+/** "25/11/2026, 08h15": a data e a hora de um instante, no fuso de Parauapebas. */
+export function formatarDiaEHora(instante: string): string {
+  const hora = new Date(instante).toLocaleTimeString('pt-BR', { timeZone: 'America/Belem', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+  return `${formatarDataDeInstante(instante)}, ${hora.replace(':', 'h')}`
+}
+
 /** Hoje, no formato do campo de data (AAAA-MM-DD), no fuso de Parauapebas. */
 export function hojeIso(): string {
   return new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Belem' })
@@ -172,6 +178,13 @@ export function quandoFoi(instante: string, agora: Date = new Date()): string {
   const ontem = diaIsoDeInstante(new Date(agora.getTime() - 86_400_000).toISOString())
   if (dia === ontem) return 'ontem'
   return diaMes(instante)
+}
+
+/** O "No sino" da Minha igreja (rodada 33): "hoje, 09:15" ou "20/11/2026, 16:40", no fuso de Parauapebas. */
+export function quandoNoSino(instante: string, agora: Date = new Date()): string {
+  const hora = new Date(instante).toLocaleTimeString('pt-BR', { timeZone: FUSO, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+  const dia = diaIsoDeInstante(instante)
+  return `${dia === diaIsoDeInstante(agora.toISOString()) ? 'hoje' : formatarDataDeInstante(instante)}, ${hora}`
 }
 
 /** As iniciais do nome (a primeira e a última palavra), sem o título abreviado (Pr., Ir., Ev., Pb.…). */

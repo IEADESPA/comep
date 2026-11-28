@@ -1,6 +1,8 @@
 // Fase 5.5.1 — Patrimônio e empréstimo às igrejas (Art. 18; PROJETO.md, seção 4.12).
 // Os bens do COMEP, o pedido da igreja (com o termo de compromisso), a agenda, a aprovação, a retirada e a devolução.
+import { completarPessoa, idsSemPessoa } from '../utilitarios/nomes'
 import { cliente, falha, ok, type Resultado } from './cliente'
+import { nomesNoFinanceiro } from './nomesNoFinanceiro'
 
 export type FormaAquisicao = 'compra' | 'doacao' | 'legado' | 'outro'
 
@@ -159,6 +161,19 @@ const CAMPOS_EMPRESTIMO = `id, igreja_id, evento_id, solicitante_id, retirada, d
   igreja:igrejas(nome), evento:eventos(titulo), solicitante:pessoas!emprestimos_solicitante_id_fkey(nome),
   itens:emprestimo_itens(id, item_id, quantidade, devolvida, item:patrimonio_itens(nome))`
 
+/**
+ * S6-04 (LGPD, 25/11/2026): a tesouraria, que é da equipe do patrimônio, e o Conselho Fiscal não leem o cadastro, e a
+ * consulta traz vazio o nome de quem pediu. Para eles, o nome vem da visão do financeiro (só o nome, e só de quem
+ * aparece no financeiro). A secretaria e a presidência já o recebem na consulta; para o pastor, nada muda.
+ */
+async function comNomeDeQuemPediu(emprestimos: Emprestimo[]): Promise<Resultado<Emprestimo[]>> {
+  const ids = idsSemPessoa(emprestimos, 'solicitante', 'solicitante_id')
+  if (ids.length === 0) return ok(emprestimos)
+  const nomes = await nomesNoFinanceiro(ids)
+  if (nomes.erro !== null) return nomes
+  return ok(completarPessoa(emprestimos, 'solicitante', 'solicitante_id', nomes.dados))
+}
+
 /** O banco mostra a cada um só o que pode ver: a equipe e o Conselho Fiscal, todos; o pastor, os da sua igreja. */
 export async function listarEmprestimos(): Promise<Resultado<Emprestimo[]>> {
   const { data, error } = await cliente()
@@ -167,12 +182,15 @@ export async function listarEmprestimos(): Promise<Resultado<Emprestimo[]>> {
     .order('retirada', { ascending: false })
     .limit(300)
     .returns<Emprestimo[]>()
-  return error ? falha(error) : ok(data)
+  return error ? falha(error) : comNomeDeQuemPediu(data)
 }
 
 export async function buscarEmprestimo(id: string): Promise<Resultado<Emprestimo | null>> {
   const { data, error } = await cliente().from('emprestimos').select(CAMPOS_EMPRESTIMO).eq('id', id).maybeSingle<Emprestimo>()
-  return error ? falha(error) : ok(data)
+  if (error) return falha(error)
+  if (!data) return ok(null)
+  const completo = await comNomeDeQuemPediu([data])
+  return completo.erro !== null ? completo : ok(completo.dados[0])
 }
 
 /** situacao: regular, suspensa ou sem_registro (Fase 5.5): só a regular pega empréstimo. */

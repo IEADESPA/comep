@@ -3,7 +3,7 @@ import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { Mensagem, MostrarCarga } from '../../componentes/Basicos'
 import { Icone } from '../../componentes/Icone'
 import { CabecalhoFuncao } from '../../componentes/MenuDoModulo'
-import type { NivelIgreja } from '../../dados/igrejas'
+import { listarPedidosCorrecao, type NivelIgreja } from '../../dados/igrejas'
 import { useCarregar } from '../../estado/useCarregar'
 import { contemTexto, hojeIso } from '../../utilitarios/formatos'
 import { diasEntre } from '../../utilitarios/regularizacao'
@@ -30,6 +30,12 @@ export function PainelIgrejas() {
   const location = useLocation()
   const mensagem = (location.state as { mensagem?: string } | null)?.mensagem
   const [carga, recarregar] = useCarregar(carregarIgrejasComSituacao)
+  // rodada 33: as correções da igreja (o nome e o CNPJ) também aparecem aqui; se a busca falhar, a linha só não aparece
+  const [correcoes] = useCarregar(async () => {
+    const r = await listarPedidosCorrecao({ pendentes: true })
+    return r.erro !== null ? r : { dados: r.dados.filter((p) => p.pessoa_id === null).length, erro: null }
+  })
+  const correcoesDaIgreja = correcoes.situacao === 'ok' ? correcoes.dados : 0
   const hoje = hojeIso()
   return (
     <div className="tela-nova">
@@ -58,10 +64,24 @@ export function PainelIgrejas() {
               <div className="dois-blocos">
                 <section className="bloco" aria-labelledby="titulo-atencao">
                   <h2 id="titulo-atencao">Precisam de atenção</h2>
-                  {suspensas.length === 0 && vencendo.length === 0 ? (
+                  {suspensas.length === 0 && vencendo.length === 0 && correcoesDaIgreja === 0 ? (
                     <p className="vazio">Nenhuma igreja suspensa e nada vencendo nos próximos 60 dias.</p>
                   ) : (
                     <ul className="lista-linhas" aria-label="Igrejas que precisam de atenção">
+                      {correcoesDaIgreja > 0 && (
+                        <li>
+                          <span className="chip area-eventos">
+                            <Icone nome="igreja" tamanho={14} />
+                            Igreja
+                          </span>
+                          <Link to="/igrejas/conferir/correcoes" className="linha-corpo linha-link">
+                            <strong>
+                              {correcoesDaIgreja === 1 ? '1 correção da igreja' : `${correcoesDaIgreja} correções da igreja`} para conferir
+                            </strong>
+                            <span>O nome ou o CNPJ que quem preside pediu para corrigir, com o cartão CNPJ.</span>
+                          </Link>
+                        </li>
+                      )}
                       {suspensas.map((l) => (
                         <li key={l.id}>
                           <SeloNivel nivel="suspensa" />

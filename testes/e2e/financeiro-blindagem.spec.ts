@@ -5,6 +5,11 @@
 // O evento FICTÍCIO, com o orçamento já aprovado, vem de testes/dados/semente-blindagem-teste.sql.
 import { expect, test, type Page } from '@playwright/test'
 import { abrirFuncao, arquivoDaSessao, mensagemNaTela, sufixoUnico, trocarPara } from './ajuda'
+import { emBreve } from '../../src/componentes/menu'
+
+// o módulo ainda não entrou no sistema: abre a página "Em breve" (em-breve-2). Volta sozinho quando o item do menu
+// ficar `pronto: true` (src/componentes/menu.ts).
+test.skip(emBreve('/eventos'), 'Eventos e projetos (o evento que chega ao caixa): "Em breve" no lançamento')
 
 const EVENTO = 'Evento fictício da blindagem do caixa (E2E)'
 

@@ -6,9 +6,11 @@ import {
   contemTexto,
   formatarCnpj,
   formatarData,
+  formatarDiaEHora,
   limparCnpj,
   mascararCnpj,
   problemaNoCnpj,
+  quandoNoSino,
 } from '../../src/utilitarios/formatos.ts'
 
 describe('CNPJ', () => {
@@ -81,5 +83,21 @@ describe('textos e datas', () => {
   it('formata data do banco para o padrão brasileiro', () => {
     assert.equal(formatarData('2026-01-10'), '10/01/2026')
     assert.equal(formatarData(null), '')
+  })
+
+  it('a data e a hora no fuso de Parauapebas, como no desenho ("25/11/2026, 08h15")', () => {
+    assert.equal(formatarDiaEHora('2026-11-25T11:15:00Z'), '25/11/2026, 08h15')
+    // 22h30 em Parauapebas ainda é o mesmo dia, embora já seja o dia seguinte em UTC
+    assert.equal(formatarDiaEHora('2026-11-26T01:30:00Z'), '25/11/2026, 22h30')
+  })
+})
+
+describe('o "No sino" da Minha igreja (rodada 33: "hoje, 09:15" e "20/11/2026, 16:40")', () => {
+  it('hoje com a hora; os outros dias com a data e a hora, no fuso de Parauapebas', () => {
+    const agora = new Date('2026-11-28T15:00:00Z') // 12h00 em Parauapebas
+    assert.equal(quandoNoSino('2026-11-28T12:15:00Z', agora), 'hoje, 09:15')
+    assert.equal(quandoNoSino('2026-11-20T19:40:00Z', agora), '20/11/2026, 16:40')
+    // 01h30 do dia 28 em Brasília/UTC ainda é dia 27 em Parauapebas
+    assert.equal(quandoNoSino('2026-11-28T01:30:00Z', agora), '27/11/2026, 22:30')
   })
 })

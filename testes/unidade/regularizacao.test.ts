@@ -11,6 +11,8 @@ import {
   fimDoMandato,
   listaCurta,
   menorMandato,
+  naturezaInicial,
+  problemaNaNatureza,
   somarDias,
   tamanhoDoArquivo,
   tempoQueFalta,
@@ -107,7 +109,7 @@ describe('a localização da filial, pelo link do Google Maps', () => {
 describe('os avisos (parte 6)', () => {
   const base = { situacao: 'regular' as const, vencidos: [], pendencias: [], perfil_bloqueado: false }
 
-  it('o que vence primeiro: o alvará, a ata, a natureza ou o fim da transição', () => {
+  it('o que vence primeiro: o alvará, a ata, a natureza ou o que falta (o alvará na tolerância de janeiro)', () => {
     assert.deepEqual(vencimentoMaisProximo({ ...base, alvara_ate: '2026-12-31', mandato_ate: '2028-12-31', proximo_vencimento: '2026-12-31' }), {
       item: 'alvara',
       ate: '2026-12-31',
@@ -116,7 +118,7 @@ describe('os avisos (parte 6)', () => {
       item: 'ata_diretoria',
       ate: '2026-12-01',
     })
-    assert.deepEqual(vencimentoMaisProximo({ ...base, pendencias: ['estatuto'], proximo_vencimento: '2027-04-28' }), { item: 'estatuto', ate: '2027-04-28' })
+    assert.deepEqual(vencimentoMaisProximo({ ...base, pendencias: ['alvara'], proximo_vencimento: '2028-01-31' }), { item: 'alvara', ate: '2028-01-31' })
     // suspensa, o aviso é outro (a contagem dos 30 dias)
     assert.equal(vencimentoMaisProximo({ ...base, situacao: 'suspensa', proximo_vencimento: '2026-12-31' }), null)
   })
@@ -127,5 +129,25 @@ describe('os avisos (parte 6)', () => {
     assert.equal(listaCurta(['alvara']), 'o alvará')
     assert.equal(listaCurta(['estatuto', 'alvara']), 'o estatuto e o alvará')
     assert.equal(listaCurta(['estatuto', 'cartao_cnpj', 'alvara']), '3 itens')
+  })
+})
+
+// S7-02 (a), revisão do módulo 7 (26/11/2026): o Cartão CNPJ da igreja associação privada, mandado sem mexer nos botões,
+// ia como "organização religiosa" e, conferido, trocava a natureza da igreja e apagava o prazo.
+describe("a natureza jurídica no formulário (S7-02 a)", () => {
+  it("começa na natureza da igreja", () => {
+    assert.equal(naturezaInicial("associacao_privada"), "associacao_privada")
+    assert.equal(naturezaInicial("organizacao_religiosa"), "organizacao_religiosa")
+  })
+  it("sem a natureza no cadastro (igreja nova, sem registro), começa sem nada marcado", () => {
+    assert.equal(naturezaInicial(null), null)
+    assert.equal(naturezaInicial(undefined), null)
+    assert.equal(naturezaInicial(""), null)
+  })
+  it("o Cartão CNPJ só sai com a natureza escolhida; os outros documentos não pedem", () => {
+    assert.equal(problemaNaNatureza("cartao_cnpj", null), "Marque a natureza jurídica como está no Cartão CNPJ.")
+    assert.equal(problemaNaNatureza("cartao_cnpj", "associacao_privada"), null)
+    assert.equal(problemaNaNatureza("estatuto", null), null)
+    assert.equal(problemaNaNatureza("alvara", null), null)
   })
 })
