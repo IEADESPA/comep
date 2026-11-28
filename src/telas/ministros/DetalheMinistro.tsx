@@ -100,11 +100,15 @@ function Ficha({ pessoaId, aba }: { pessoaId: string; aba: string }) {
     })
   })
 
-  /** Depois de cada ação: mostra o resultado e, se deu certo, recarrega a ficha. */
+  /**
+   * Depois de cada ação: mostra o resultado e recarrega a ficha, também quando o banco recusa (o dado pode ter mudado
+   * por outro caminho, como o título que a igreja suspendeu depois de a ficha abrir). O que foi digitado fica: a
+   * recarga mantém a tela montada.
+   */
   function concluir(r: { erro: string | null }, sucesso: string) {
     setRetorno(r.erro ? { erro: r.erro } : { sucesso })
     setAbaDaMensagem(aba)
-    if (!r.erro) recarregar()
+    recarregar()
     return !r.erro
   }
 
