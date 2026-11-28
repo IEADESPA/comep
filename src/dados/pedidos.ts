@@ -3,6 +3,7 @@ import type { Parecido } from './associados'
 import { cliente, falha, ok, type Resultado } from './cliente'
 import { gravarIdentidade, lerIdentidade, type IdentidadeGravada } from './credencial'
 import { semInvisiveis } from '../utilitarios/textoLimpo'
+import { erroDaAprovacaoNaCarga } from '../utilitarios/cargaInicial'
 
 export type SituacaoPedido = 'enviado' | 'pendencia' | 'aguardando_assembleia' | 'aprovado' | 'recusado' | 'desistiu'
 
@@ -245,18 +246,8 @@ export async function aprovarNaCargaInicial(id: string, igrejaId: string): Promi
   const { data, error } = await cliente().rpc('aprovar_na_carga_inicial', { p_pedido_id: id, p_igreja_id: igrejaId || null })
   if (!error) return ok(data as number)
   // O banco confere tudo antes e explica (P0001); o 23505 só sobra quando duas aprovações correm ao mesmo tempo
-  if (error.code === '23505' && error.message.includes('presidente')) {
-    return {
-      dados: null,
-      erro: 'A igreja já tem um pastor presidente no COMEP. Use "Tirar a marca de pastor presidente", no item "A igreja", e aprove de novo (se a presidência da igreja mudou, acerte na ficha do ministro depois).',
-    }
-  }
-  if (error.code === '23505' && error.message.includes('associados_pessoa_unico')) {
-    return {
-      dados: null,
-      erro: 'Esta pessoa já é associada do COMEP: não precisa aprovar de novo. Recuse este pedido, com o motivo "Já é associado".',
-    }
-  }
+  const trocado = erroDaAprovacaoNaCarga(error)
+  if (trocado) return { dados: null, erro: trocado }
   return falha(error)
 }
 

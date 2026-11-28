@@ -2,13 +2,13 @@
 // presidência muda. A regra está em src/utilitarios/cargaInicial.ts e no banco (20261126130500_carga_inicial.sql).
 import { cliente, falha, ok, type Resultado } from './cliente'
 
-/** A data de fim (aaaa-mm-dd), ou null se não veio (a tela trata como fechada). */
+/**
+ * A data de fim (aaaa-mm-dd), ou null se não veio (a tela trata como fechada). Pela função pública (revisão do delta,
+ * I-1): o candidato sem perfil e o visitante do site também leem a data (só ela; a configuração continua fechada).
+ */
 export async function buscarFimDaCargaInicial(): Promise<Resultado<string | null>> {
-  const { data, error } = await cliente()
-    .from('config_carga_inicial')
-    .select('termina_em')
-    .maybeSingle<{ termina_em: string }>()
-  return error ? falha(error) : ok(data?.termina_em ?? null)
+  const { data, error } = await cliente().rpc('fim_da_carga_inicial')
+  return error ? falha(error) : ok((data as string | null) ?? null)
 }
 
 /** Só a presidência muda: sem permissão, o banco não grava nenhuma linha, e a mensagem diz isso. */

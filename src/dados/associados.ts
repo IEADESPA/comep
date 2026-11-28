@@ -154,6 +154,8 @@ export type Parecido = {
   numero_registro: number | null
   situacao: SituacaoDoParecido
   mesmo: CampoParecido[]
+  /** Quantos batem ao todo (a lista traz até 10, quem já tem número primeiro). */
+  total: number
 }
 
 export async function procurarParecidos(dados: Pick<NovoAssociado, 'nome' | 'email' | 'telefone'>): Promise<Resultado<Parecido[]>> {
