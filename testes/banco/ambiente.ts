@@ -107,6 +107,13 @@ export async function criarBanco(opcoes: { antesDe?: string } = {}): Promise<PGl
       end if;
     end;
     $$`)
+  // A carga inicial (26/11/2026) fecha o "Cadastrar ministro" depois de 10/12/2026, e os testes antigos cadastram
+  // ministros direto: aqui ela fica aberta. O carga_inicial.test.ts muda a data quando precisa.
+  await db.exec(`do $$ begin
+    if to_regclass('public.config_carga_inicial') is not null then
+      update public.config_carga_inicial set termina_em = '2999-12-31';
+    end if;
+  end $$`)
   return db
 }
 

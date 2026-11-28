@@ -6,7 +6,9 @@ import { ok } from '../../dados/cliente'
 import { criarLogin } from '../../dados/codigos'
 import { desistirDoPedido, ITENS_DO_PEDIDO, meuPedido, meusDados, type ItemPedido, type Pedido } from '../../dados/pedidos'
 import { useSessao } from '../../estado/contexto'
+import { useCargaInicial } from '../../estado/useCargaInicial'
 import { useCarregar } from '../../estado/useCarregar'
+import { aprovadoNaCargaInicial } from '../../utilitarios/cargaInicial'
 import { formatarData, formatarDataHora } from '../../utilitarios/formatos'
 import { FormularioPedido } from './FormularioPedido'
 import { CampoAcesso, TelaAcesso } from '../acesso/TelaAcesso'
@@ -36,6 +38,7 @@ function ConteudoMeuPedido({ pessoaId, jaEhMinistro }: { pessoaId: string; jaEhM
   const [mensagem, setMensagem] = useState<string | null>(null)
   const [erro, setErro] = useState<string | null>(null)
   const [novoPedido, setNovoPedido] = useState(false)
+  const { aberta: cargaAberta, ate: fimDaCarga } = useCargaInicial()
   const [carga, recarregar] = useCarregar(async () => {
     const [pedido, pessoa, titulos, igrejas] = await Promise.all([
       meuPedido(pessoaId),
@@ -78,6 +81,7 @@ function ConteudoMeuPedido({ pessoaId, jaEhMinistro }: { pessoaId: string; jaEhM
               dadosPessoa={pessoa}
               pedido={correcao}
               corrigir={correcao ? recusadosDe(correcao) : undefined}
+              cargaAberta={cargaAberta}
               aoConcluir={concluido}
             />
           )
@@ -86,6 +90,7 @@ function ConteudoMeuPedido({ pessoaId, jaEhMinistro }: { pessoaId: string; jaEhM
             return (
               <Aviso titulo="Você já é associado do COMEP">
                 {pedido?.assembleia_data && <p>Aprovado na Assembleia Ordinária de {formatarData(pedido.assembleia_data)}.</p>}
+                {pedido && aprovadoNaCargaInicial(pedido) && <p>Aprovado como associado anterior ao sistema, na carga inicial.</p>}
                 <p>
                   <Link to="/painel">Ir para o início do Portal do membro</Link>
                 </p>
@@ -97,8 +102,14 @@ function ConteudoMeuPedido({ pessoaId, jaEhMinistro }: { pessoaId: string; jaEhM
             return (
               <>
                 <p className="detalhe">
-                  Preencha com atenção: a diretoria analisa o pedido e o apresenta na Assembleia Ordinária (2ª quinzena
-                  de abril ou de outubro), que decide (Art. 7º).
+                  {cargaAberta && fimDaCarga ? (
+                    <>
+                      <strong>Até {formatarData(fimDaCarga)}:</strong> quem se cadastra entra como associado anterior ao sistema
+                      (Estatuto, Art. 7º, a), sem esperar a assembleia. A secretaria confere e aprova.
+                    </>
+                  ) : (
+                    'Preencha com atenção: a diretoria analisa o pedido e o apresenta na Assembleia Ordinária (2ª quinzena de abril ou de outubro), que decide (Art. 7º).'
+                  )}
                 </p>
                 {formulario()}
               </>
@@ -114,16 +125,22 @@ function ConteudoMeuPedido({ pessoaId, jaEhMinistro }: { pessoaId: string; jaEhM
                 </span>
                 <span className="destaque-pedido-texto">
                   <h2 id="titulo-situacao">
-                    {pedido.situacao === 'aprovado'
-                      ? `Aprovado na Assembleia Ordinária de ${formatarData(pedido.assembleia_data)}`
-                      : destaque.titulo}
+                    {pedido.situacao === 'aguardando_assembleia' && cargaAberta
+                      ? DESTAQUE.enviado.titulo
+                      : pedido.situacao !== 'aprovado'
+                        ? destaque.titulo
+                        : aprovadoNaCargaInicial(pedido)
+                          ? 'Aprovado como associado anterior ao sistema'
+                          : `Aprovado na Assembleia Ordinária de ${formatarData(pedido.assembleia_data)}`}
                   </h2>
                   <span>
                     {pedido.situacao === 'enviado' &&
                       `Desde ${pedido.enviado_em ? formatarDataHora(pedido.enviado_em) : '—'}. Se faltar alguma coisa, o aviso aparece aqui e no sino.`}
                     {pedido.situacao === 'pendencia' && pedido.mensagem_pendencia}
                     {pedido.situacao === 'aguardando_assembleia' &&
-                      'A secretaria aceitou a sua ficha. O pedido será votado na próxima Assembleia Ordinária (2ª quinzena de abril ou de outubro).'}
+                      (cargaAberta
+                        ? 'A secretaria conferiu a sua ficha. Falta a aprovação: você entra como associado anterior ao sistema, com o seu número.'
+                        : 'A secretaria aceitou a sua ficha. O pedido será votado na próxima Assembleia Ordinária (2ª quinzena de abril ou de outubro).')}
                     {pedido.situacao === 'aprovado' && (
                       <>
                         Bem-vindo ao COMEP!{' '}
@@ -163,7 +180,7 @@ function ConteudoMeuPedido({ pessoaId, jaEhMinistro }: { pessoaId: string; jaEhM
                 </section>
                 <section className="bloco" aria-labelledby="titulo-passos">
                   <h2 id="titulo-passos">Os passos</h2>
-                  <PassosDoPedido pedido={pedido} />
+                  <PassosDoPedido pedido={pedido} cargaAberta={cargaAberta} />
                 </section>
               </div>
 

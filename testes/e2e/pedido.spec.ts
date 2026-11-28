@@ -9,6 +9,7 @@ import {
   cadastrarMinistro,
   cpfAleatorio,
   guardarSessao,
+  mensagemNaTela,
   saudacao,
   sufixoUnico,
   trocarPara,
@@ -117,6 +118,8 @@ test('pedido de associação: envia, recebe pendência, corrige, a diretoria enc
   await page.getByLabel(/^Título ministerial/).selectOption({ label: 'Evangelista' })
   await page.getByLabel(/^Sua igreja/).selectOption({ label: 'Minha igreja não está na lista' })
   await page.getByLabel(/^Nome da sua igreja/).fill('Igreja Informada E2E')
+  // S6-03: ele se diz pastor presidente; a igreja informada (não cadastrada) ainda não tem como ser conferida
+  await page.getByLabel('Sou o pastor presidente desta igreja').check()
   await page.getByLabel(/^Sua foto/).setInputFiles(FOTO)
   await expect(page.getByAltText('Prévia da sua foto')).toBeVisible()
   await page.getByLabel(/^Comprovante do título/).setInputFiles(COMPROVANTE)
@@ -175,6 +178,18 @@ test('pedido de associação: envia, recebe pendência, corrige, a diretoria enc
     await expect(mensagem(page, `${item}: aprovado.`)).toBeVisible()
   }
   await expect(page.getByText('4 de 4 conferidos')).toBeVisible()
+  // S6-03: a marca de pastor presidente é conferida ao mandar para a AGO. A igreja que já tem presidente barra, e a
+  // própria análise tem a saída: tirar a marca (com a confirmação)
+  const igrejaTitulo = conferir.getByRole('listitem', { name: 'Igreja e título' })
+  await expect(igrejaTitulo).toContainText('· pastor presidente')
+  await page.getByLabel(/^Igreja cadastrada do candidato/).selectOption({ label: 'Igreja Fictícia do Presidente (teste)' })
+  await page.getByRole('button', { name: 'Mandar para a AGO' }).click()
+  await expect(page.getByRole('alert')).toContainText('A igreja já tem um pastor presidente no COMEP')
+  await igrejaTitulo.getByRole('button', { name: 'Tirar a marca de pastor presidente' }).click()
+  await igrejaTitulo.getByRole('button', { name: 'Tirar a marca', exact: true }).click()
+  await expect(mensagem(page, 'Marca de pastor presidente tirada do pedido.')).toBeVisible()
+  await expect(igrejaTitulo).not.toContainText('pastor presidente')
+  await expect(igrejaTitulo).toContainText('Aprovado')
   await page.getByLabel(/^Igreja cadastrada do candidato/).selectOption({ label: 'Igreja Fictícia B (teste)' })
   await page.getByRole('button', { name: 'Mandar para a AGO' }).click()
   await expect(mensagem(page, 'Ficha aceita e pedido encaminhado à Assembleia Ordinária.')).toBeVisible()
@@ -200,4 +215,116 @@ test('pedido de associação: envia, recebe pendência, corrige, a diretoria enc
   await trocarPara(page, 'presidencia')
   await abrirFichaDoMinistro(page, nome)
   await arquivarCadastroAberto(page)
+})
+
+/** Um dia antes de hoje (aaaa-mm-dd), no fuso de Parauapebas, como o banco. */
+function ontemEmParauapebas(): string {
+  return new Date(Date.now() - 24 * 60 * 60 * 1000).toLocaleDateString('sv-SE', { timeZone: 'America/Belem' })
+}
+
+const dataBr = (iso: string) => iso.split('-').reverse().join('/')
+
+test('carga inicial: a presidência aprova o pedido como associado num passo só; depois da data, o cadastro direto fecha', async ({
+  page,
+}, info) => {
+  test.setTimeout(150_000)
+  const sufixo = sufixoUnico(info.project.name)
+  const nome = `Candidato Carga E2E ${sufixo}`
+  const email = `e2e.carga.${sufixo}@example.com`
+  // Já cadastrado pela secretaria com o mesmo telefone do candidato: o aviso de repetido na aprovação (revisão do portão).
+  // O aviso mostra até 10, pelo nome: "Abel" vem antes dos candidatos das rodadas antigas, que têm o mesmo telefone
+  const gemeo = `Abel Gêmeo Carga E2E ${sufixo}`
+
+  // 1. O candidato cria o acesso e manda o pedido, com a igreja escolhida da lista
+  await trocarPara(page, null)
+  await page.goto('associar')
+  await page.getByRole('link', { name: 'Fazer meu pedido' }).click()
+  await page.getByLabel('Nome completo').fill(nome)
+  await page.getByLabel('E-mail').fill(email)
+  await page.getByLabel('Crie uma senha').fill('SenhaE2e123')
+  await page.getByLabel('Repita a senha').fill('SenhaE2e123')
+  await page.getByRole('button', { name: 'Criar acesso e continuar' }).click()
+  await expect(page).toHaveURL(/\/meu-pedido$/)
+  await page.getByLabel(/^Telefone/).fill('(94) 92222-2222')
+  await page.getByLabel(/^CPF/).fill(cpfAleatorio())
+  await page.getByLabel(/^Nome da mãe/).fill('Mãe Fictícia da Carga')
+  await page.getByLabel(/^Título ministerial/).selectOption({ label: 'Evangelista' })
+  await page.getByLabel(/^Sua igreja/).selectOption({ label: 'Igreja Fictícia B (teste)' })
+  await page.getByLabel(/^Sua foto/).setInputFiles(FOTO)
+  await expect(page.getByAltText('Prévia da sua foto')).toBeVisible()
+  await page.getByLabel(/^Comprovante do título/).setInputFiles(COMPROVANTE)
+  await page.getByLabel(/princípios do Art\. 7º/).check()
+  await page.getByLabel(/Concordo com o estatuto/).check()
+  await page.getByLabel(/Autorizo o COMEP/).check()
+  await page.getByRole('button', { name: 'Enviar pedido' }).click()
+  await expect(mensagem(page, 'Pedido enviado!')).toBeVisible()
+  const candidato = await guardarSessao(page)
+
+  // 2. Com a carga inicial aberta, a presidência aprova como associado: os itens, o aceite e o nº num passo só. Antes,
+  // alguém com o mesmo telefone já está no cadastro: a confirmação avisa e só segue com "Aprovar mesmo assim"
+  await trocarPara(page, 'presidencia')
+  await cadastrarMinistro(page, { nome: gemeo, telefone: '(94) 92222-2222', igreja: 'Igreja Fictícia A (teste)' })
+  await page.goto('inscricoes')
+  await page.getByRole('list', { name: 'Pedidos' }).getByRole('link', { name: new RegExp(nome) }).click()
+  await expect(page.getByText('0 de 4 conferidos')).toBeVisible()
+  const carga = page.getByRole('group', { name: /^Carga inicial, até \d{2}\/\d{2}\/\d{4}$/ })
+  await carga.getByRole('button', { name: 'Aprovar como associado' }).click()
+  const confirmar = carga.getByRole('group', { name: 'Confirmar a aprovação como associado' })
+  await expect(confirmar).toContainText('Os 4 itens ainda em análise ficam aprovados por você.')
+  const repetido = confirmar.getByRole('region', { name: 'Já existe no cadastro' })
+  await expect(repetido.getByRole('listitem').filter({ hasText: gemeo })).toContainText(/nº \d+ · associado ativo — mesmo telefone · Abrir a ficha$/)
+  await expect(repetido).not.toContainText(nome)
+  await expect(confirmar.getByRole('button', { name: 'Confirmar a aprovação' })).toHaveCount(0)
+  // "Cancelar" não grava nada
+  await confirmar.getByRole('button', { name: 'Cancelar' }).click()
+  await expect(confirmar).toHaveCount(0)
+  await expect(page.getByText('0 de 4 conferidos')).toBeVisible()
+  await carga.getByRole('button', { name: 'Aprovar como associado' }).click()
+  await confirmar.getByRole('button', { name: 'Aprovar mesmo assim' }).click()
+  await expect(mensagem(page, /entrou como associado anterior ao sistema, nº \d{4,}\.$/)).toBeVisible()
+  await expect(page.getByText(/^Aprovado como associado anterior ao sistema, na carga inicial \(Art\. 7º, a\), em /)).toBeVisible()
+  await expect(page.getByText('Aprovado na carga inicial').first()).toBeVisible()
+  await page.getByRole('link', { name: 'Abrir a ficha do associado' }).click()
+  await expect(page.getByText(/^Nº \d{4,}$/)).toBeVisible()
+  await abrirAbaDaFicha(page, 'Situação')
+  await expect(page.getByText('Associado anterior ao sistema (Art. 7º, a)')).toBeVisible()
+
+  // 3. O candidato agora é associado, sem a AGO
+  await trocarPara(page, candidato)
+  await page.goto('meu-pedido')
+  await aceitarTermoSeAparecer(page)
+  await expect(page.getByText(/^Aprovado como associado anterior ao sistema/)).toBeVisible()
+  await page.goto('painel')
+  await expect(page.getByRole('list', { name: 'Seus perfis' })).toContainText('Ministro')
+
+  // 4. Depois da data, o "Cadastrar ministro" fecha. A presidência muda a data nas Configurações e, no fim, volta a de
+  // antes (o banco de teste segue com a carga aberta para os outros testes)
+  await trocarPara(page, 'presidencia')
+  await page.goto('configuracoes#carga-inicial')
+  const secao = page.getByRole('form', { name: 'Carga inicial dos associados' })
+  const campo = secao.getByLabel(/^A carga inicial vai até/)
+  await expect(campo).not.toHaveValue('')
+  const fimDeAntes = await campo.inputValue()
+  const ontem = ontemEmParauapebas()
+  try {
+    await campo.fill(ontem)
+    await secao.getByRole('button', { name: 'Salvar a data' }).click()
+    await expect(mensagemNaTela(page, `A carga inicial vai até ${dataBr(ontem)}.`)).toBeVisible()
+    await expect(secao).toContainText(`Terminou em ${dataBr(ontem)}.`)
+    await page.goto('ministros/novo')
+    await expect(page.getByRole('heading', { name: 'A carga inicial terminou' })).toBeVisible()
+    await expect(page.getByText(`O cadastro direto de associado anterior ao sistema foi até ${dataBr(ontem)}.`, { exact: false })).toBeVisible()
+    await expect(page.getByLabel(/^Nome completo/)).toHaveCount(0)
+  } finally {
+    await page.goto('configuracoes#carga-inicial')
+    await campo.fill(fimDeAntes)
+    await secao.getByRole('button', { name: 'Salvar a data' }).click()
+    await expect(mensagemNaTela(page, `A carga inicial vai até ${dataBr(fimDeAntes)}.`)).toBeVisible()
+  }
+
+  // Limpeza: arquiva os associados de teste (o pedido aprovado fica no histórico)
+  for (const quem of [nome, gemeo]) {
+    await abrirFichaDoMinistro(page, quem)
+    await arquivarCadastroAberto(page)
+  }
 })
