@@ -261,11 +261,13 @@ describe('Fase 2.1 — contribuições', () => {
     })
 
     it('ninguém grava direto nas tabelas (só pelas funções) e nada se apaga', async () => {
+      // o id da pessoa vem antes (S6-04: a tesouraria não lê a tabela das pessoas)
+      const pessoaA = await pessoaDe(ministroA)
       await assert.rejects(
         como(db, tesoureiro, async () =>
           db.query(
             "insert into public.cobrancas (pessoa_id, exercicio, tipo, competencia, vencimento, categoria, valor) values ($1, 2030, 'mensal', '2030-04-01', '2030-04-10', 'nao_presidente', 1)",
-            [await pessoaDe(ministroA)],
+            [pessoaA],
           ),
         ),
         erroComCodigo(SEM_PERMISSAO),

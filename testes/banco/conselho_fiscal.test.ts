@@ -220,9 +220,12 @@ describe('Fase 5.5, parte 10 — o Conselho Fiscal mês a mês', () => {
     await chamar(conselheiro, "select public.parecer_balanco($1, 'favoravel', 'Contas em ordem')", [balanco])
     await chamar(conselheiro2, 'select public.assinar_parecer($1)', [balanco])
     await assert.rejects(chamar(conselheiro2, 'select public.assinar_parecer($1)', [balanco]), erroComCodigo(BLOQUEADO_PELO_BANCO))
-    const a = await chamar(tesoureiro, 'select p.nome from public.conselho_assinaturas a join public.pessoas p on p.id = a.pessoa_id where a.balanco_id = $1 order by a.assinado_em', [
-      balanco,
-    ])
+    // S6-04: o nome de quem assinou vem da visão do financeiro (a tesouraria não lê a tabela das pessoas)
+    const a = await chamar(
+      tesoureiro,
+      'select p.nome from public.conselho_assinaturas a join public.vw_pessoas_financeiro p on p.id = a.pessoa_id where a.balanco_id = $1 order by a.assinado_em',
+      [balanco],
+    )
     assert.deepEqual((a.rows as { nome: string }[]).map((x) => x.nome), ['Conselheiro Um', 'Conselheiro Dois'])
   })
 

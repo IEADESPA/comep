@@ -29,10 +29,12 @@ type Props = {
   pedido?: Pedido
   /** Na correção: só os itens que a secretaria recusou aparecem (vazio ou sem isso: tudo) */
   corrigir?: readonly ItemPedido[]
+  /** A carga inicial aberta (até a data das Configurações): o diretor assina ao aprovar, sem a assembleia */
+  cargaAberta?: boolean
   aoConcluir: (mensagem: string) => void
 }
 
-export function FormularioPedido({ pessoaId, titulos, igrejas, dadosPessoa, pedido, corrigir, aoConcluir }: Props) {
+export function FormularioPedido({ pessoaId, titulos, igrejas, dadosPessoa, pedido, corrigir, cargaAberta = false, aoConcluir }: Props) {
   const correcao = Boolean(pedido)
   // na correção, só aparece o que foi recusado (o resto continua como foi enviado)
   const mostrar = (item: ItemPedido) => !corrigir || corrigir.length === 0 || corrigir.includes(item)
@@ -278,8 +280,8 @@ export function FormularioPedido({ pessoaId, titulos, igrejas, dadosPessoa, pedi
           </span>
         </label>
         <p className="detalhe">
-          Ao enviar, você assina eletronicamente a ficha de associação. Um diretor assina em seguida, ao encaminhar o
-          pedido à Assembleia Ordinária (Art. 7º).
+          Ao enviar, você assina eletronicamente a ficha de associação. Um diretor assina em seguida,{' '}
+          {cargaAberta ? 'ao aprovar o pedido (Art. 7º).' : 'ao encaminhar o pedido à Assembleia Ordinária (Art. 7º).'}
         </p>
       </fieldset>
 

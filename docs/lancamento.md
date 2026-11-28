@@ -40,13 +40,21 @@ As variáveis `TESTE_*` não mudam: o endereço `/comep/teste/` continua no banc
 
 Os avisos no celular da produção: `node scripts/ligar-avisos.mjs --remote=xwdnhdbpdpluotxjiawf --e-o-lancamento` (o script pede a palavra LANÇAMENTO digitada), publicar a função `enviar-avisos` na produção e pôr a chave pública que o script mostra na variável `VAPID_PUBLICA` (passo a passo em `docs/avisos-no-celular.md`). Nenhum segredo aparece na tela.
 
+A rotina que apaga o documento da correção 30 dias depois da resposta (LGPD, rodada 35): publicar a função
+(`npx supabase functions deploy apagar-anexos --remote=xwdnhdbpdpluotxjiawf`) e ligar a rotina diária com
+`node scripts/ligar-apagar-anexos.mjs --remote=xwdnhdbpdpluotxjiawf --e-o-lancamento` (o script pede a palavra
+LANÇAMENTO digitada). Ela roda às 03h30 de Parauapebas. Sem ela, o documento já não abre depois do dia (a regra do balde
+bloqueia), mas o arquivo continua guardado: ligar no mesmo dia do lançamento.
+
 Depois, rodar de novo o fluxo **Verificar e publicar** (Actions → Run workflow, na `main`). Conferir que `https://ieadespa.github.io/comep/` abre **sem** a faixa amarela e que `/comep/teste/` continua **com** ela.
 
-### 2. Primeiros acessos
+### 2. Primeiros acessos e o "dia um"
 
-O sistema começa sem ninguém com perfil. É o "ovo e a galinha": quem dá os perfis é a presidência. Por isso os dois primeiros acessos são dados direto no banco, pelo Claude Code, sem dado nenhum além desses.
+O sistema começa sem ninguém com perfil. É o "ovo e a galinha": quem dá os perfis é a presidência. Por isso os dois primeiros acessos são dados direto no banco, pelo Claude Code, sem dado nenhum além desses. Os seis passos abaixo vão nesta ordem (revisão do bloco 14, 27/11/2026).
 
-> As migrações das fases 2 a 5 precisam estar aplicadas na produção antes deste passo (`npx supabase db push --remote=xwdnhdbpdpluotxjiawf`), depois de passarem pelas travas no teste.
+> As migrações das fases 2 a 5.5 precisam estar aplicadas na produção antes deste passo (`npx supabase db push --remote=xwdnhdbpdpluotxjiawf`), depois de passarem pelas travas no teste. Entre elas, as três do bloco 14: `20261127113000` (a auditoria guarda mascarados o CPF e a filiação do pedido de correção), `20261127113100` (dar um perfil da diretoria ou do Conselho Fiscal arquiva os códigos de acesso pendentes da pessoa) e `20261127170000` (o motivo da recusa da correção do CPF e da filiação, mascarado na auditoria e fora do aviso; e o plano anual só com valor anual em vigor no exercício).
+
+#### Passo 1. O presidente e o administrador técnico, pelo dono do banco
 
 1. **Administrador técnico (IEADESPA):** cria o próprio login no site oficial, em "Quero me associar → criar acesso", e **não** envia pedido.
 2. **Presidente do COMEP:** faz o mesmo, com o e-mail dele.
@@ -56,12 +64,71 @@ O sistema começa sem ninguém com perfil. É o "ovo e a galinha": quem dá os p
    - dá ao administrador técnico o perfil **Administrador técnico**.
 4. **Presidente:** entra e confere o menu completo.
 
+O perfil **Administrador técnico** só se dá assim, pelo dono do banco. A presidência **não** o dá pela tela "Perfis de acesso" (S9-06).
+
+#### Passo 2. A cobrança começa em janeiro de 2027 (antes de abrir o Financeiro)
+
+Decisão de 26/11/2026: a cobrança começa em janeiro de 2027, sem atrasados. Os valores da contribuição vieram valendo desde 01/04/2026. Sem este passo, o botão "Gerar cobranças do exercício" cobra dezembro de 2026 de quem entrar na reunião (com vencimento em 10/12) e, de quem tiver data de admissão antiga ou não tiver data, desde abril. Não há como desfazer em lote.
+
+O **Claude Code** faz, no banco de produção, na mesma sessão do item 3 do passo 1, antes de o presidente entrar (a presidência e a tesouraria são as que geram cobranças): arquiva os 9 valores que valem desde 01/04/2026 e lança os mesmos valendo desde 01/01/2027. O bloco confere a contagem e, se não achar exatamente os 9, não muda nada.
+
+<!-- teste: cobranca-em-janeiro (testes/banco/lancamento_cobranca_janeiro.test.ts roda este bloco) -->
+```sql
+do $$
+declare
+  v_n integer;
+begin
+  with antigos as (
+    update public.valores_contribuicao
+    set arquivado_em = now()
+    where arquivado_em is null and vigente_desde = date '2026-04-01'
+    returning categoria, tipo, valor, aprovado_em_assembleia, ata, observacao
+  )
+  insert into public.valores_contribuicao (categoria, tipo, valor, vigente_desde, aprovado_em_assembleia, ata, observacao)
+  select categoria, tipo, valor, date '2027-01-01', aprovado_em_assembleia, ata,
+         concat_ws(' — ', observacao, 'a cobrança começa em janeiro de 2027 (decisão de 26/11/2026)')
+  from antigos;
+  get diagnostics v_n = row_count;
+  if v_n <> 9 then
+    raise exception 'Esperava 9 valores valendo desde 01/04/2026 e achei %. Nada foi mudado. Se achou 0, o passo provavelmente já foi feito: confira se os valores valem desde 01/01/2027.', v_n;
+  end if;
+end $$;
+```
+
+Depois disso:
+
+- O botão "Gerar cobranças do exercício" (Financeiro › Contribuições, exercício 2026/2027) só gera janeiro, fevereiro e março de 2027. Ele pode ser apertado de novo quando a carga dos associados terminar: gerar de novo não repete nada.
+- Até 31/12/2026, a tela Financeiro › Valores mostra "não definido" em cada valor. É o esperado: os valores estão no histórico, "desde 01/01/2027". Ninguém lança outro valor.
+- **De janeiro a março de 2027, só o plano mensal** (decisão de 27/11/2026): o sistema não aceita o anual enquanto o exercício não tiver valor anual em vigor. O anual começa no exercício de abril de 2027.
+- A confirmação no botão (quantas cobranças e desde que mês) vem com a tela `fin-lancamento` da rodada 38.
+
+#### Passo 3. Primeiro o perfil, depois o código
+
+- A presidência dá os perfis da diretoria e do Conselho Fiscal à mão, em "Perfis de acesso", só a associados ativos.
+- Ao dar o perfil, o sistema arquiva os códigos de acesso que a pessoa tinha pendentes (S9-02).
+- Dê **todos** os perfis da pessoa antes de gerar o código: um segundo perfil, ou um mandato, arquiva também o código que já foi gerado.
+- Em seguida, a presidência gera o código novo na ficha do ministro (**Ministros e inscrições › Ministros**, o ministro, aba **Acesso**: "Gerar código de primeiro acesso"), que vai pelo WhatsApp. A tela de Perfis não gera código. O código de quem tem perfil da diretoria ou do Conselho Fiscal, só a presidência gera.
+- Os códigos de primeiro acesso dos outros associados, a secretaria gera depois que eles estiverem cadastrados.
+
+#### Passo 4. Sem o registro da diretoria com a ata
+
+Sai o passo "registrar a diretoria em exercício em **Diretoria**, com a ata" (decisão de 26/11/2026). No lançamento não há ata: os perfis vão à mão (passo 3), e a Diretoria fica "Em breve". Por isso nenhum perfil vem do cargo por enquanto.
+
+#### Passo 5. O CPF e a filiação no pedido de correção
+
+Com as migrações `20261127113000` (S9-03) e `20261127170000`, a auditoria guarda mascarados o CPF e os nomes da mãe e do pai do pedido de correção ("Meu perfil › Corrigir um dado"), também no motivo da recusa, e o aviso da recusa desses dados vai sem o motivo (quem pediu lê o motivo em "Meu perfil › Correções"). Elas precisam estar na produção **antes do primeiro login**, porque o que entra na auditoria não sai. O Claude Code confere, só lendo, antes do passo 1: `select count(*) from supabase_migrations.schema_migrations where version in ('20261127113000', '20261127113100', '20261127170000')` dá `3`.
+
+#### Passo 6. O Conselho Fiscal só depois do saldo inicial
+
+O Conselho Fiscal só aperta "Aprovar os meses sem movimento" depois de a tesouraria acertar o saldo inicial das contas (S4-01).
+
 A partir daí, tudo é feito pelo sistema:
 
 - cadastrar as igrejas e os associados atuais;
-- gerar os códigos de primeiro acesso, que vão pelo WhatsApp. Para quem é da diretoria, só a presidência gera;
-- registrar a diretoria em exercício em **Diretoria**. O primeiro registro leva a ata ou o documento da eleição. Daí em diante, cada diretoria eleita é registrada com a assembleia instalada no sistema. O cargo dá o perfil sozinho;
-- se ainda faltar alguém, dar os perfis da diretoria em "Perfis de acesso", só a associados ativos;
+- **a carga inicial** (decisão do presidente de 26/11/2026; `PROJETO.md`, seção 4.1): na reunião de 03/12, os ministros fazem o pedido pelo "Quero me associar" e a secretaria aprova cada um com "Aprovar como associado" (associado anterior ao sistema, sem a AGO), até a data de **Configurações › Carga inicial dos associados** (padrão 10/12/2026). Antes da reunião:
+  - conferir essa data;
+  - cadastrar as igrejas dos ministros esperados (o pedido só é aprovado com a igreja cadastrada);
+  - o serviço de login limita os cadastros por endereço de internet: com dezenas de pessoas no mesmo Wi-Fi, pedir que usem os dados do celular ou subir o limite no painel do Supabase para o dia;
 - preencher os dados do site em **Configurações**.
 
 ### 3. Conferência rápida em produção

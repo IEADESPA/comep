@@ -4,6 +4,11 @@
 // No celular, o editor avisa que é feito no computador; o modelo é posto em uso pela tela "Quem recebe".
 import { expect, test, type Page } from '@playwright/test'
 import { arquivoDaSessao, escolherOpcaoCom, mensagemNaTela, noCelular, sufixoUnico } from './ajuda'
+import { emBreve } from '../../src/componentes/menu'
+
+// o módulo ainda não entrou no sistema: abre a página "Em breve" (em-breve-2). Volta sozinho quando o item do menu
+// ficar `pronto: true` (src/componentes/menu.ts).
+test.skip(emBreve('/credenciais'), 'Credenciais: "Em breve" no lançamento')
 
 test.use({ storageState: arquivoDaSessao('presidencia') })
 

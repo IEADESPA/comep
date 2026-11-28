@@ -2,6 +2,7 @@
 // Dados FICTÍCIOS no banco de teste; o que o teste cria, ele mesmo arquiva no fim (nada se apaga).
 import { expect, test } from '@playwright/test'
 import { abrirAbaDaFicha, arquivarCadastroAberto, arquivarIgrejaAberta, arquivoDaSessao, cadastrarIgreja, cadastrarMinistro, sufixoUnico } from './ajuda'
+import { emBreve } from '../../src/componentes/menu'
 
 const mensagem = (page: import('@playwright/test').Page, texto: string) =>
   page.getByRole('status').filter({ hasText: texto })
@@ -196,6 +197,7 @@ test('a diretoria preenche os dados do COMEP e o site mostra; vazio aparece "—
 })
 
 test('credencial: corrigir a data do mandato e, à parte, registrar a posse da nova diretoria (com confirmação)', async ({ page }) => {
+  test.skip(emBreve('/credenciais'), 'Credenciais: "Em breve" no lançamento (src/componentes/menu.ts)')
   // saiu de Configurações para o módulo Credenciais › Validade e verso (telas novas, Fase 5.5); Configurações leva lá
   await page.goto('configuracoes#credencial')
   await page.getByRole('region', { name: 'Credencial', exact: true }).getByRole('link', { name: 'Credenciais › Validade e verso' }).click()

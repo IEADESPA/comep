@@ -9,6 +9,7 @@ import {
   cadastrarIgreja,
   cadastrarMinistro,
   criarAssociadoComLogin,
+  guardarSessao,
   mensagemNaTela,
   pdfFicticio,
   preencherLogin,
@@ -74,7 +75,7 @@ test('o ministro troca a foto e pede troca de igreja, a secretaria aprova; o min
   await expect(page.getByRole('heading', { name: 'Pedir troca de igreja' })).toBeVisible()
   await page.getByLabel(/^Igreja nova/).selectOption({ label: 'Igreja Fictícia B (teste)' })
   await page.getByLabel('Função na igreja nova').fill('Pastor auxiliar')
-  // Troca marcada para daqui a 10 dias: a secretaria precisa conseguir aprovar mesmo assim
+  // Troca marcada para daqui a 10 dias
   const daqui10Dias = new Date(Date.now() + 10 * 86_400_000).toISOString().slice(0, 10)
   await page.getByLabel('A partir de').fill(daqui10Dias)
   await page.getByRole('button', { name: 'Enviar pedido de troca' }).click()
@@ -88,11 +89,31 @@ test('o ministro troca a foto e pede troca de igreja, a secretaria aprova; o min
   await page.getByLabel('Repita a senha nova').fill('NovaSenha789')
   await page.getByRole('button', { name: 'Trocar a senha' }).click()
   await expect(mensagemNaTela(page, 'Senha trocada.')).toBeVisible()
+  const sessaoDoMinistro = await guardarSessao(page)
 
-  // A presidência vê o pedido em Ministros e inscrições › Correções pedidas e aprova
+  // S6-05: a troca vale na data da aprovação. A pedida para daqui a 10 dias espera o dia: a presidência vê o pedido
+  // em Ministros e inscrições › Correções pedidas, sem o "Aprovar troca"
   await trocarPara(page, 'presidencia')
   await page.goto('ministros/correcoes')
   const pedido = page.getByRole('listitem', { name: `Troca de ${nome}` })
+  await expect(pedido).toContainText('Igreja Fictícia B (teste)')
+  await expect(pedido).toContainText(`Pedida para valer a partir de ${daqui10Dias.split('-').reverse().join('/')}`)
+  await expect(pedido.getByRole('button', { name: 'Aprovar troca' })).toHaveCount(0)
+
+  // O ministro cancela e pede de novo, para hoje (a data que o formulário já traz)
+  await trocarPara(page, sessaoDoMinistro)
+  await page.goto('meu-perfil/igreja')
+  await page.locator('summary', { hasText: 'Cancelar o pedido de troca' }).click()
+  await page.getByRole('button', { name: 'Confirmar cancelamento' }).click()
+  await expect(mensagemNaTela(page, 'Pedido de troca cancelado.')).toBeVisible()
+  await page.getByLabel(/^Igreja nova/).selectOption({ label: 'Igreja Fictícia B (teste)' })
+  await page.getByLabel('Função na igreja nova').fill('Pastor auxiliar')
+  await page.getByRole('button', { name: 'Enviar pedido de troca' }).click()
+  await expect(mensagemNaTela(page, 'Pedido de troca de igreja enviado à secretaria.')).toBeVisible()
+
+  // A presidência aprova
+  await trocarPara(page, 'presidencia')
+  await page.goto('ministros/correcoes')
   await expect(pedido).toContainText('Igreja Fictícia B (teste)')
   await pedido.getByRole('button', { name: 'Aprovar troca' }).click()
   await expect(mensagemNaTela(page, `Troca de igreja de ${nome} aprovada.`)).toBeVisible()
@@ -139,13 +160,13 @@ test('o pastor presidente vê os ministros da igreja dele e atualiza o contato d
   })
   await expect(page.getByRole('list', { name: 'Seus perfis' })).toContainText('Presidente de igreja')
   // Minha igreja em abas (telas novas, Fase 5.5): Dados, Documentos, Diretoria, Ministros e Agenda
+  // Ministros (rodada 36): a lista à esquerda; o ministro abre à direita (no celular, na tela toda)
   await page.goto('minha-igreja/ministros')
   await expect(page.getByRole('heading', { name: igreja, level: 2 })).toBeVisible()
-  const ministros = page.getByRole('list', { name: 'Ministros da igreja' })
-  await expect(ministros).toContainText(presidente)
-  await expect(ministros).toContainText(auxiliar)
-  await expect(ministros).toContainText('Evangelista dirigente')
-  await expect(ministros.getByRole('link', { name: '(94) 92222-2222' })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Partes da minha igreja' }).getByRole('link', { name: 'Ministros (2)' })).toBeVisible()
+  const ministros = page.getByRole('navigation', { name: 'Os ministros da igreja' })
+  await expect(ministros.getByRole('link', { name: new RegExp(`${presidente}.*você · preside a igreja`) })).toBeVisible()
+  await expect(ministros.getByRole('link', { name: new RegExp(`${auxiliar}.*Evangelista · Evangelista dirigente`) })).toBeVisible()
 
   await page.getByRole('navigation', { name: 'Partes da minha igreja' }).getByRole('link', { name: 'Dados' }).click()
   await page.getByLabel('Endereço').fill('Rua Fictícia, 100')
@@ -187,20 +208,36 @@ test('o pastor presidente vê os ministros da igreja dele e atualiza o contato d
   await expect(mensagemNaTela(page, 'Ata e diretoria enviadas: a secretaria vai conferir.')).toBeVisible()
   await expect(page.getByText('Ata nova esperando a secretaria')).toBeVisible()
 
+  // rodada 36: quem preside muda o título direto, sem documento e sem esperar a secretaria
   await page.goto('minha-igreja/ministros')
-  // a correção é estruturada: escolhe o dado, vê como está e escolhe como deve ficar (nada de texto livre)
-  await page.getByText(`Pedir correção no cadastro de ${auxiliar}`).click()
+  await page
+    .getByRole('navigation', { name: 'Os ministros da igreja' })
+    .getByRole('link', { name: new RegExp(auxiliar) })
+    .click()
+  const tituloForm = page.getByRole('form', { name: `O título ministerial de ${auxiliar}` })
+  // o rótulo tem as duas formas ("Novo título" no computador, "Como deve ficar" no celular): o nome visível decide
+  await tituloForm.getByRole('combobox', { name: /^(Novo título|Como deve ficar)$/ }).selectOption({ label: 'Presbítero' })
+  await tituloForm.getByLabel('Data da consagração').fill('2026-11-22')
+  await page.getByRole('button', { name: /^Salvar( o título)?$/ }).click()
+  await expect(mensagemNaTela(page, `${auxiliar}: título mudado. Ele recebe no sino.`)).toBeVisible()
+  // o nome, o telefone e o e-mail vão à secretaria: o telefone, sem documento
+  await page.getByRole('button', { name: /^Pedir correção do nome, do telefone ou do e-mail/ }).click()
   const correcaoForm = page.getByRole('form', { name: `Pedir correção no cadastro de ${auxiliar}` })
-  await correcaoForm.getByLabel(/^O que precisa ser corrigido/).selectOption({ label: 'Título ministerial' })
-  await expect(correcaoForm.getByLabel('Como está hoje')).toHaveValue('Evangelista')
-  await correcaoForm.getByLabel(/^Como deve ficar/).selectOption({ label: 'Presbítero' })
-  await correcaoForm.getByRole('button', { name: 'Mandar para a secretaria' }).click()
+  await correcaoForm.getByLabel('Qual dado').selectOption({ label: 'Telefone' })
+  await expect(correcaoForm.getByLabel('Como está')).toHaveValue('(94) 92222-2222')
+  await correcaoForm.getByLabel(/^Como deve ficar/).fill('(94) 94444-4444')
+  await correcaoForm.getByRole('button', { name: 'Mandar o pedido' }).click()
   await expect(mensagemNaTela(page, 'Pedido de correção enviado à secretaria.')).toBeVisible()
-  await expect(page.getByRole('list', { name: 'Pedidos de correção' })).toContainText('Esperando a secretaria')
+  // a lista dos pedidos de correção dos ministros já mostra o pedido, sem recarregar a página
+  await page.goBack()
+  await expect(page).toHaveURL(/\/minha-igreja\/ministros$/)
+  await expect(
+    page.getByRole('list', { name: 'Pedidos de correção' }).getByRole('listitem', { name: `Pedido de correção: ${auxiliar}` }),
+  ).toContainText('Esperando a secretaria')
 
   // A presidência confere o estatuto e atende a correção
   await trocarPara(page, 'presidencia')
-  await page.goto('igrejas/conferir')
+  await page.goto('igrejas/conferir/documentos')
   await expect(page.getByRole('list', { name: 'Documentos para conferir' })).toContainText(igreja)
   await page.goto(`${enderecoIgreja}/documentos`)
   await page.getByRole('listitem', { name: 'Estatuto da igreja' }).getByRole('button', { name: 'Conferir' }).click()
@@ -211,12 +248,20 @@ test('o pastor presidente vê os ministros da igreja dele e atualiza o contato d
   await expect(mensagemNaTela(page, 'Diretoria conferida e aceita.')).toBeVisible()
   await expect(page.getByRole('list', { name: 'Diretoria em vigor' })).toContainText(presidente)
   await expect(page.getByRole('list', { name: 'Diretoria em vigor' })).toContainText('Tesoureira Fictícia de Teste')
+  // a mudança da igreja aparece em Ministros › Mudanças das igrejas (com o "Desfazer")
+  await page.goto('ministros/mudancas')
+  await page.getByLabel('Buscar ministro ou igreja').fill(auxiliar)
+  const mudanca = page.getByRole('table', { name: 'Mudanças feitas pelas igrejas' }).getByRole('row', { name: `${auxiliar}: Título` })
+  await expect(mudanca).toContainText('Evangelista')
+  await expect(mudanca).toContainText('Presbítero')
+  await expect(mudanca.getByRole('button', { name: `Desfazer a mudança de ${auxiliar}` })).toBeVisible()
+  // o telefone pedido: a secretaria aceita na fila (sem documento, não precisa da página de conferir)
   await page.goto('ministros/correcoes')
   const correcao = page.getByRole('listitem', { name: `Correção: ${auxiliar}` })
-  await expect(correcao).toContainText('Título ministerial: Evangelista → Presbítero')
+  await expect(correcao).toContainText('Telefone: (94) 92222-2222 → (94) 94444-4444')
   await correcao.getByRole('button', { name: 'Aceitar' }).click()
   await expect(mensagemNaTela(page, `Correção de ${auxiliar}: aceita e já no cadastro.`)).toBeVisible()
-  // aceita, a correção entrou sozinha no cadastro
+  // o título mudado pela igreja já está no cadastro
   await abrirFichaDoMinistro(page, auxiliar)
   await expect(page.getByRole('region', { name: 'O ministro' })).toContainText('Presbítero')
 

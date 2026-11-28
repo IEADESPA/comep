@@ -4,7 +4,7 @@ import { NOME_DO_PERFIL, type Perfil } from '../dados/perfis'
 import { useSessao } from '../estado/contexto'
 import { contemTexto } from '../utilitarios/formatos'
 import { Icone, Ladrilho, MarcaCaixa, type NomeIcone } from './Icone'
-import { ehDaDiretoria, funcoesVisiveis, itensVisiveis, localizar, moduloAberto, podeVer, ITENS_MENU, type Localizacao } from './menu'
+import { ehDaDiretoria, emBreve, funcoesVisiveis, itensVisiveis, localizar, moduloAberto, podeVer, ITENS_MENU, type Localizacao } from './menu'
 import { MenuDoModulo, SeletorDeFuncao } from './MenuDoModulo'
 import { useMenuRecolhido } from './menuRecolhido'
 import { usePendencias } from '../estado/pendencias'
@@ -21,7 +21,16 @@ import { useTema } from './tema'
 
 type Aberto = 'sino' | 'menu' | null
 
-const ORDEM_DO_PAPEL: readonly Perfil[] = ['presidencia', 'secretaria', 'tesouraria', 'conselho_fiscal', 'admin_tecnico', 'presidente_igreja', 'ministro']
+const ORDEM_DO_PAPEL: readonly Perfil[] = [
+  'presidencia',
+  'secretaria',
+  'tesouraria',
+  'conselho_fiscal',
+  'admin_tecnico',
+  'presidente_igreja',
+  'secretario_igreja',
+  'ministro',
+]
 
 function papelDe(perfis: readonly Perfil[]): string {
   const principal = ORDEM_DO_PAPEL.find((p) => perfis.includes(p))
@@ -56,7 +65,10 @@ function trilhaDe(caminho: string, local: Localizacao | null): string {
     // sem repetir (ex.: "Mural de avisos › Mural de avisos")
     return ['Início', ...partes.filter((p, i): p is string => Boolean(p) && p !== partes[i - 1])].join(' › ')
   }
-  return moduloAberto(caminho)?.titulo ?? 'Início'
+  const aberto = moduloAberto(caminho)
+  // o módulo que ainda não entrou (a página "Em breve", em-breve-2): Início › o módulo
+  if (aberto && emBreve(caminho)) return `Início › ${aberto.titulo}`
+  return aberto?.titulo ?? 'Início'
 }
 
 export function Layout() {
@@ -90,8 +102,9 @@ export function Layout() {
 
   const semPerfil = conta !== null && conta.perfis.length === 0
   const curtos = itensCurtos(pathname, semPerfil)
-  // Dentro de um módulo (com alguma função que a pessoa pode abrir), o menu é o do módulo
-  const achado = localizar(pathname)
+  // Dentro de um módulo (com alguma função que a pessoa pode abrir), o menu é o do módulo; no módulo que ainda não
+  // entrou (a página "Em breve"), fica o menu curto: Início, o módulo e Meu perfil (em-breve-2)
+  const achado = emBreve(pathname) ? null : localizar(pathname)
   const funcoes = achado && conta ? funcoesVisiveis(achado.modulo, conta.perfis) : []
   const local = achado && funcoes.length > 0 ? achado : null
   const pendencias = usePendencias(local?.modulo ?? null, conta?.perfis ?? [], pathname)

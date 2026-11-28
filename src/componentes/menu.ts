@@ -16,8 +16,12 @@ export type ItemMenu = {
   perfis: readonly Perfil[] | 'todos' | 'sem_perfil'
   /** Fase de entrega em que a tela fica pronta (PROJETO.md, seção 9). */
   fase: number
-  /** A tela já funciona (as demais mostram "Em construção"). */
-  pronto?: boolean
+  /**
+   * O módulo já entrou no sistema. `false`: o menu e o Início mostram o item igual aos outros, sem marca nenhuma, e a tela
+   * (com as de dentro, também por quem digita o endereço) abre a página "Em breve" (em-breve-2, aprovada em 27/11/2026).
+   * Não há interruptor: para liberar um módulo, mude para `true` (e o testes/unidade/emBreve.test.ts, que confere a lista).
+   */
+  pronto: boolean
   icone: NomeIcone
   /** a cor do assunto no ícone */
   area: Area
@@ -67,7 +71,7 @@ export const ITENS_MENU: readonly ItemMenu[] = [
     descricao: 'Credencial digital com QR Code e impressão',
     perfis: MINISTRO,
     fase: 3,
-    pronto: true,
+    pronto: false,
     icone: 'credencial',
     area: 'pessoas',
     curto: 'Credencial',
@@ -76,7 +80,8 @@ export const ITENS_MENU: readonly ItemMenu[] = [
     caminho: '/minha-igreja',
     titulo: 'Minha igreja',
     descricao: 'A sua igreja no COMEP: ministros, documentos e diretoria',
-    perfis: ['presidente_igreja'],
+    // o secretário com o acesso de quem preside (rodada 36) entra só na aba Ministros
+    perfis: ['presidente_igreja', 'secretario_igreja'],
     fase: 1,
     pronto: true,
     icone: 'igreja',
@@ -120,7 +125,7 @@ export const ITENS_MENU: readonly ItemMenu[] = [
     descricao: 'Ver, imprimir e conferir as credenciais dos associados',
     perfis: DIRETORIA_CADASTRO,
     fase: 3,
-    pronto: true,
+    pronto: false,
     icone: 'credencial',
     area: 'pessoas',
   },
@@ -161,7 +166,7 @@ export const ITENS_MENU: readonly ItemMenu[] = [
     descricao: 'Assembleias, reuniões mensais, convocações e pauta',
     perfis: ['ministro', 'secretaria', 'presidencia'],
     fase: 4,
-    pronto: true,
+    pronto: false,
     icone: 'assembleia',
     area: 'assembleias',
   },
@@ -171,7 +176,7 @@ export const ITENS_MENU: readonly ItemMenu[] = [
     descricao: 'Conselho Diretor e Conselho Fiscal: cargos e mandatos',
     perfis: ['ministro', 'secretaria', 'tesouraria', 'presidencia', 'conselho_fiscal', 'admin_tecnico'],
     fase: 4,
-    pronto: true,
+    pronto: false,
     icone: 'diretoria',
     area: 'assembleias',
   },
@@ -181,7 +186,7 @@ export const ITENS_MENU: readonly ItemMenu[] = [
     descricao: 'Comissões do Conselho, membros e o que cada uma faz',
     perfis: ['ministro', 'secretaria', 'tesouraria', 'presidencia', 'conselho_fiscal'],
     fase: 5,
-    pronto: true,
+    pronto: false,
     icone: 'comissao',
     area: 'assembleias',
   },
@@ -191,7 +196,7 @@ export const ITENS_MENU: readonly ItemMenu[] = [
     descricao: 'Eventos, inscrições, orçamento e projetos do Conselho',
     perfis: ['ministro', 'secretaria', 'tesouraria', 'presidencia', 'conselho_fiscal'],
     fase: 5,
-    pronto: true,
+    pronto: false,
     icone: 'evento',
     area: 'eventos',
     curto: 'Eventos',
@@ -202,7 +207,7 @@ export const ITENS_MENU: readonly ItemMenu[] = [
     descricao: 'Vote pelo celular: enquetes, votações e os itens da assembleia',
     perfis: ['ministro', 'presidente_igreja', 'secretaria', 'tesouraria', 'presidencia', 'conselho_fiscal'],
     fase: 5.5,
-    pronto: true,
+    pronto: false,
     icone: 'votar',
     area: 'assembleias',
     curto: 'Votações',
@@ -213,7 +218,7 @@ export const ITENS_MENU: readonly ItemMenu[] = [
     descricao: 'Bens do COMEP e o empréstimo às igrejas, com a agenda e o termo',
     perfis: ['presidente_igreja', 'secretaria', 'tesouraria', 'presidencia', 'conselho_fiscal'],
     fase: 5.5,
-    pronto: true,
+    pronto: false,
     icone: 'patrimonio',
     area: 'financas',
   },
@@ -223,7 +228,7 @@ export const ITENS_MENU: readonly ItemMenu[] = [
     descricao: 'Os avisos do Conselho (a secretaria publica)',
     perfis: ['ministro', 'presidente_igreja', 'secretaria', 'tesouraria', 'presidencia', 'conselho_fiscal', 'admin_tecnico'],
     fase: 5,
-    pronto: true,
+    pronto: false,
     icone: 'aviso',
     area: 'eventos',
     curto: 'Mural',
@@ -234,10 +239,54 @@ export const ITENS_MENU: readonly ItemMenu[] = [
     descricao: 'Associados, finanças, presença e agenda num lugar só',
     perfis: ['presidencia'],
     fase: 5,
-    pronto: true,
+    pronto: false,
     icone: 'grade',
     area: 'assembleias',
     curto: 'Painel',
+  },
+  // Os módulos desenhados nas rodadas 16 a 26 que vêm depois do lançamento (em-breve-2, aprovada em 27/11/2026): entram
+  // no menu agora e abrem o "Em breve". O nome e o ícone são os dos desenhos aprovados; quem vê é quem usa o módulo no
+  // desenho (os Relatórios e a Comunicação são da diretoria; a Educação, de todos; a Assessoria, da igreja e da diretoria).
+  {
+    // o Painel da presidência vira a página inicial dos Relatórios para a presidência (decisão de 23/11/2026)
+    caminho: '/relatorios',
+    titulo: 'Relatórios',
+    descricao: 'Os números do COMEP em gráficos e os relatórios para apresentar',
+    perfis: ['secretaria', 'tesouraria', 'presidencia', 'conselho_fiscal'],
+    fase: 6,
+    pronto: false,
+    icone: 'grade',
+    area: 'assembleias',
+  },
+  {
+    caminho: '/comunicacao',
+    titulo: 'Comunicação',
+    descricao: 'Notas públicas, artes para as redes e o kit de imprensa',
+    perfis: ['secretaria', 'presidencia'],
+    fase: 6,
+    pronto: false,
+    icone: 'enviar',
+    area: 'eventos',
+  },
+  {
+    caminho: '/educacao',
+    titulo: 'Educação',
+    descricao: 'Cursos, trilhas, guias rápidos e materiais',
+    perfis: ['ministro', 'presidente_igreja', 'secretaria', 'tesouraria', 'presidencia', 'conselho_fiscal'],
+    fase: 6,
+    pronto: false,
+    icone: 'educacao',
+    area: 'eventos',
+  },
+  {
+    caminho: '/assessoria',
+    titulo: 'Assessoria',
+    descricao: 'Assessoria jurídica e contábil para as igrejas',
+    perfis: ['presidente_igreja', 'secretaria', 'presidencia'],
+    fase: 6,
+    pronto: false,
+    icone: 'assessoria',
+    area: 'pessoas',
   },
   {
     caminho: '/configuracoes',
@@ -297,6 +346,16 @@ export function ehDaDiretoria(perfis: readonly Perfil[]): boolean {
   return perfis.some((p) => PERFIS_DA_DIRETORIA.includes(p))
 }
 
+/**
+ * O endereço é de um módulo que ainda não entrou no sistema (o próprio item ou uma tela de dentro dele, como o telão da
+ * assembleia): a tela abre a página "Em breve" (src/telas/Simples.tsx). Quem decide é o campo `pronto` do item.
+ */
+export function emBreve(endereco: string): boolean {
+  const caminho = endereco.split(/[?#]/)[0]
+  const item = ITENS_MENU.find((i) => caminho === i.caminho || caminho.startsWith(`${i.caminho}/`))
+  return item !== undefined && !item.pronto
+}
+
 /** O módulo aberto agora (para o menu curto e a trilha do topo); null no Início e no Meu perfil. */
 export function moduloAberto(caminhoAtual: string): ItemMenu | null {
   const item = ITENS_MENU.find((i) => caminhoAtual === i.caminho || caminhoAtual.startsWith(`${i.caminho}/`))
@@ -320,6 +379,9 @@ export type ChavePendencia =
   | 'emprestimos'
   | 'justificativas'
   | 'igrejasConferir'
+  | 'igrejasNovas'
+  | 'igrejasDocumentos'
+  | 'igrejasCorrecoes'
   | 'igrejasSuspensas'
   | 'mesesParaAnalisar'
   | 'esclarecimentos'
@@ -329,6 +391,8 @@ export type Subfuncao = {
   caminho: string
   /** só estes perfis veem a subfunção (dentro de quem vê a função) */
   perfis?: readonly Perfil[]
+  /** a contagem ao lado do nome, entre parênteses ("Documentos (3)") */
+  pendencia?: ChavePendencia
 }
 
 export type Funcao = {
@@ -380,6 +444,8 @@ export const MODULOS: readonly Modulo[] = [
         pendencia: 'pedidosAssociacao',
       },
       { chave: 'correcoes', titulo: 'Correções pedidas', icone: 'editar', caminho: '/ministros/correcoes', pendencia: 'correcoes' },
+      // rodada 36: o que as igrejas mudaram direto nos ministros, com "Desfazer"
+      { chave: 'mudancas', titulo: 'Mudanças das igrejas', icone: 'olho', caminho: '/ministros/mudancas', perfis: SECRETARIA_PRESIDENCIA },
       { chave: 'cadastrar', titulo: 'Cadastrar ministro', icone: 'mais', caminho: '/ministros/novo' },
     ],
   },
@@ -421,7 +487,19 @@ export const MODULOS: readonly Modulo[] = [
           { titulo: 'Sem registro', caminho: '/igrejas/lista/sem-registro' },
         ],
       },
-      { chave: 'conferir', titulo: 'Para conferir', icone: 'check', caminho: '/igrejas/conferir', pendencia: 'igrejasConferir' },
+      {
+        // rodada 33 (opção 2): as correções da igreja separadas das dos ministros, ao lado das igrejas novas e dos documentos
+        chave: 'conferir',
+        titulo: 'Para conferir',
+        icone: 'check',
+        caminho: '/igrejas/conferir',
+        pendencia: 'igrejasConferir',
+        subfuncoes: [
+          { titulo: 'Igrejas novas', caminho: '/igrejas/conferir', pendencia: 'igrejasNovas' },
+          { titulo: 'Documentos', caminho: '/igrejas/conferir/documentos', pendencia: 'igrejasDocumentos' },
+          { titulo: 'Correções da igreja', caminho: '/igrejas/conferir/correcoes', pendencia: 'igrejasCorrecoes' },
+        ],
+      },
       {
         chave: 'regularizacao',
         titulo: 'Central de regularização',
@@ -762,23 +840,23 @@ type Grupo = { titulo: string; caminhos: readonly string[] }
 /** Diretoria (proposta aprovada): Pessoas, Assembleias e governo, Finanças, Eventos e avisos (+ o pessoal, se for ministro). */
 export const GRUPOS_DIRETORIA: readonly Grupo[] = [
   { titulo: 'Pessoal', caminhos: ['/minha-credencial', '/minhas-mensalidades', '/minha-igreja'] },
-  { titulo: 'Pessoas', caminhos: ['/ministros', '/inscricoes', '/credenciais', '/igrejas'] },
+  { titulo: 'Pessoas', caminhos: ['/ministros', '/inscricoes', '/credenciais', '/igrejas', '/assessoria'] },
   { titulo: 'Assembleias e governo', caminhos: ['/assembleias', '/votacoes', '/diretoria', '/comissoes'] },
   { titulo: 'Finanças', caminhos: ['/financeiro', '/conselho-fiscal', '/patrimonio'] },
-  { titulo: 'Eventos e avisos', caminhos: ['/eventos', '/avisos'] },
+  { titulo: 'Eventos e avisos', caminhos: ['/eventos', '/avisos', '/comunicacao', '/educacao'] },
 ]
 
 /** Ministro e pastor presidente (proposta aprovada): Pessoal, Assembleias, Eventos e avisos, O Conselho. */
 export const GRUPOS_MINISTRO: readonly Grupo[] = [
   { titulo: 'Pessoal', caminhos: ['/minha-credencial', '/minhas-mensalidades'] },
-  { titulo: 'Minha igreja', caminhos: ['/minha-igreja', '/patrimonio'] },
+  { titulo: 'Minha igreja', caminhos: ['/minha-igreja', '/patrimonio', '/assessoria'] },
   { titulo: 'Assembleias', caminhos: ['/assembleias', '/votacoes', '/assembleias/pedidos'] },
-  { titulo: 'Eventos e avisos', caminhos: ['/eventos', '/avisos'] },
+  { titulo: 'Eventos e avisos', caminhos: ['/eventos', '/avisos', '/educacao'] },
   { titulo: 'O Conselho', caminhos: ['/diretoria', '/comissoes'] },
 ]
 
 /** A linha "Administração" embaixo dos grupos, no Início da diretoria. */
-export const ADMINISTRACAO: readonly string[] = ['/configuracoes', '/acessos', '/auditoria', '/painel-presidencia']
+export const ADMINISTRACAO: readonly string[] = ['/configuracoes', '/acessos', '/auditoria', '/relatorios', '/painel-presidencia']
 
 function modulo(caminho: string, perfis: readonly Perfil[]): ModuloNoInicio | null {
   const item = ITENS_MENU.find((i) => i.caminho === caminho) ?? ATALHOS[caminho]
