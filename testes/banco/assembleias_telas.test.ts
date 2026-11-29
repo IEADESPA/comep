@@ -64,13 +64,25 @@ describe('Parte 14 — assembleias: portaria, roteiro, convidados e resoluções
   describe('a portaria', () => {
     it('só a secretaria e a presidência veem o código; ele tem 6 letras sem as que se confundem', async () => {
       await assert.rejects(chamar(ministro, 'select public.portaria_do_encontro($1)', [hoje]), erroComCodigo(SEM_PERMISSAO))
-      const p = await um<{ codigo: string; segundos: number; presentes: number }>(secretaria, 'select public.portaria_do_encontro($1) as r', [hoje])
+      // o código e o minuto em que ele saiu, na mesma consulta
+      const portaria = async (quem: string) =>
+        (await chamar(quem, 'select public.portaria_do_encontro($1) as r, floor(extract(epoch from now()) / 60)::bigint::text as m', [hoje]))
+          .rows[0] as { r: { codigo: string; segundos: number; presentes: number }; m: string }
+      const primeira = await portaria(secretaria)
+      const p = primeira.r
       assert.match(p.codigo, /^[A-HJ-NP-Z2-9]{6}$/)
       assert.ok(p.segundos >= 1 && p.segundos <= 60)
       assert.equal(p.presentes, 0)
-      // o mesmo minuto, o mesmo código (o segredo é criado uma vez só)
-      const de_novo = await um<{ codigo: string }>(presidencia, 'select public.portaria_do_encontro($1) as r', [hoje])
-      assert.equal(de_novo.codigo, p.codigo)
+      // o segredo é criado uma vez só: a presidência vê o código do mesmo segredo. Cada código é conferido no minuto em
+      // que saiu, e a virada do minuto entre as duas chamadas não derruba o teste.
+      const segunda = await portaria(presidencia)
+      const segredo = await db.query<{ a: string; b: string }>(
+        `select interno.codigo_da_portaria(segredo, $2::bigint) as a, interno.codigo_da_portaria(segredo, $3::bigint) as b
+         from public.encontro_portarias where encontro_id = $1 and arquivado_em is null`,
+        [hoje, primeira.m, segunda.m],
+      )
+      assert.equal(segredo.rows.length, 1)
+      assert.deepEqual([p.codigo, segunda.r.codigo], [segredo.rows[0].a, segredo.rows[0].b])
       // encontro daqui a 40 dias: a portaria ainda não abriu
       await assert.rejects(chamar(secretaria, 'select public.portaria_do_encontro($1)', [futuro]), erroComCodigo(BLOQUEADO_PELO_BANCO))
     })
