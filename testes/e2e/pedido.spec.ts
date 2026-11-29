@@ -7,14 +7,17 @@ import {
   abrirAbaDaFicha,
   abrirFichaDoMinistro,
   aceitarTermoSeAparecer,
+  arquivarAssociadoSeAberto,
   arquivarCadastroAberto,
   cadastrarMinistro,
+  comLimpeza,
   cpfAleatorio,
   guardarSessao,
   mensagemNaTela,
   noCelular,
   saudacao,
   sufixoUnico,
+  telefoneAleatorio,
   trocarPara,
 } from './ajuda'
 
@@ -195,60 +198,67 @@ test('associado antigo: primeiro acesso com código e, depois, senha esquecida c
   const sufixo = sufixoUnico(info.project.name)
   const nome = `Acesso E2E ${sufixo}`
   const email = `e2e.acesso.${sufixo}@example.com`
+  // Telefone da rodada: com o fixo "(94) 90000-0000", os cadastros das rodadas antigas faziam o "Já existe no cadastro"
+  const telefone = telefoneAleatorio()
 
-  // 1. A presidência cadastra o associado (sem login) e gera o código
-  await trocarPara(page, 'presidencia')
-  await cadastrarMinistro(page, { nome, telefone: '(94) 90000-0000', igreja: 'Igreja Fictícia A (teste)' })
-  await abrirAbaDaFicha(page, 'Acesso')
-  await page.getByRole('button', { name: 'Gerar código de primeiro acesso' }).click()
-  const codigo = (await page.locator('.codigo').textContent())?.trim() ?? ''
-  expect(codigo).toMatch(/^[2-9A-Z]{4}-[2-9A-Z]{4}-[2-9A-Z]{4}$/)
-  await expect(page.getByRole('link', { name: 'Enviar pelo WhatsApp' })).toHaveAttribute('href', /wa\.me\/5594900000000/)
+  // Limpeza (arquivar o cadastro de teste) também quando o teste para no meio
+  await comLimpeza(
+    page,
+    async () => {
+      // 1. A presidência cadastra o associado (sem login) e gera o código
+      await trocarPara(page, 'presidencia')
+      await cadastrarMinistro(page, { nome, telefone, igreja: 'Igreja Fictícia A (teste)' })
+      await abrirAbaDaFicha(page, 'Acesso')
+      await page.getByRole('button', { name: 'Gerar código de primeiro acesso' }).click()
+      const codigo = (await page.locator('.codigo').textContent())?.trim() ?? ''
+      expect(codigo).toMatch(/^[2-9A-Z]{4}-[2-9A-Z]{4}-[2-9A-Z]{4}$/)
+      await expect(page.getByRole('link', { name: 'Enviar pelo WhatsApp' })).toHaveAttribute(
+        'href',
+        new RegExp(`wa\\.me/55${telefone.replace(/\D/g, '')}`),
+      )
 
-  // 2. O associado cria o login com o código (sem e-mail nenhum)
-  await trocarPara(page, null)
-  await page.goto('entrar')
-  await page.getByRole('link', { name: /^Primeiro acesso/ }).click()
-  await page.getByLabel('Código de acesso').fill(codigo.toLowerCase())
-  await page.getByLabel('E-mail').fill(email)
-  // Senha só com letras é recusada (precisa de letras e números)
-  await page.getByLabel('Senha nova').fill('somenteletras')
-  await page.getByLabel('Repita a senha').fill('somenteletras')
-  await page.getByRole('button', { name: 'Criar a minha senha' }).click()
-  await expect(page.getByRole('alert')).toContainText('pelo menos 8 caracteres, com letras e números')
-  await page.getByLabel('Senha nova').fill('SenhaE2e123')
-  await page.getByLabel('Repita a senha').fill('SenhaE2e123')
-  await page.getByRole('button', { name: 'Criar a minha senha' }).click()
-  await expect(page).toHaveURL(/\/painel$/)
-  // parte 13: logo depois de entrar, o termo de uso de dados
-  await aceitarTermoSeAparecer(page)
-  await expect(page.getByRole('heading', { name: saudacao('Acesso'), level: 1 })).toBeVisible()
-  await expect(page.getByRole('list', { name: 'Seus perfis' })).toContainText('Ministro')
+      // 2. O associado cria o login com o código (sem e-mail nenhum)
+      await trocarPara(page, null)
+      await page.goto('entrar')
+      await page.getByRole('link', { name: /^Primeiro acesso/ }).click()
+      await page.getByLabel('Código de acesso').fill(codigo.toLowerCase())
+      await page.getByLabel('E-mail').fill(email)
+      // Senha só com letras é recusada (precisa de letras e números)
+      await page.getByLabel('Senha nova').fill('somenteletras')
+      await page.getByLabel('Repita a senha').fill('somenteletras')
+      await page.getByRole('button', { name: 'Criar a minha senha' }).click()
+      await expect(page.getByRole('alert')).toContainText('pelo menos 8 caracteres, com letras e números')
+      await page.getByLabel('Senha nova').fill('SenhaE2e123')
+      await page.getByLabel('Repita a senha').fill('SenhaE2e123')
+      await page.getByRole('button', { name: 'Criar a minha senha' }).click()
+      await expect(page).toHaveURL(/\/painel$/)
+      // parte 13: logo depois de entrar, o termo de uso de dados
+      await aceitarTermoSeAparecer(page)
+      await expect(page.getByRole('heading', { name: saudacao('Acesso'), level: 1 })).toBeVisible()
+      await expect(page.getByRole('list', { name: 'Seus perfis' })).toContainText('Ministro')
 
-  // 3. Esqueceu a senha: a presidência gera o código de nova senha
-  await trocarPara(page, 'presidencia')
-  await abrirFichaDoMinistro(page, nome)
-  await abrirAbaDaFicha(page, 'Acesso')
-  await expect(page.getByText('Tem acesso', { exact: true })).toBeVisible()
-  await page.getByRole('button', { name: 'Gerar código para nova senha' }).click()
-  const codigoSenha = (await page.locator('.codigo').textContent())?.trim() ?? ''
+      // 3. Esqueceu a senha: a presidência gera o código de nova senha
+      await trocarPara(page, 'presidencia')
+      await abrirFichaDoMinistro(page, nome)
+      await abrirAbaDaFicha(page, 'Acesso')
+      await expect(page.getByText('Tem acesso', { exact: true })).toBeVisible()
+      await page.getByRole('button', { name: 'Gerar código para nova senha' }).click()
+      const codigoSenha = (await page.locator('.codigo').textContent())?.trim() ?? ''
 
-  // 4. O associado troca a senha com o código e já entra
-  await trocarPara(page, null)
-  await page.goto('entrar')
-  await page.getByRole('link', { name: 'Esqueci a senha' }).click()
-  await page.getByLabel('Código para nova senha').fill(codigoSenha)
-  await page.getByLabel('E-mail').fill(email)
-  await page.getByLabel('Senha nova').fill('OutraSenha456')
-  await page.getByLabel('Repita a senha').fill('OutraSenha456')
-  await page.getByRole('button', { name: 'Trocar a senha' }).click()
-  await expect(page).toHaveURL(/\/painel$/)
-  await expect(page.getByRole('heading', { name: saudacao('Acesso'), level: 1 })).toBeVisible()
-
-  // Limpeza: arquiva o cadastro de teste
-  await trocarPara(page, 'presidencia')
-  await abrirFichaDoMinistro(page, nome)
-  await arquivarCadastroAberto(page)
+      // 4. O associado troca a senha com o código e já entra
+      await trocarPara(page, null)
+      await page.goto('entrar')
+      await page.getByRole('link', { name: 'Esqueci a senha' }).click()
+      await page.getByLabel('Código para nova senha').fill(codigoSenha)
+      await page.getByLabel('E-mail').fill(email)
+      await page.getByLabel('Senha nova').fill('OutraSenha456')
+      await page.getByLabel('Repita a senha').fill('OutraSenha456')
+      await page.getByRole('button', { name: 'Trocar a senha' }).click()
+      await expect(page).toHaveURL(/\/painel$/)
+      await expect(page.getByRole('heading', { name: saudacao('Acesso'), level: 1 })).toBeVisible()
+    },
+    () => arquivarAssociadoSeAberto(page, nome),
+  )
 })
 
 test('na reunião (carga inicial): o pedido em 3 passos, um item volta, ele fotografa de novo e entra em regularização, com o recado', async ({
