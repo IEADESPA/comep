@@ -488,15 +488,15 @@ export function PassoAPassoIgreja({ quem, listas, eu }: { quem: 'secretaria' | '
 
         {passo === 3 && (
           <div className="documentos-cadastro">
-            <CartaoDocumento titulo="Estatuto da igreja" obrigatorio>
+            <CartaoDocumento titulo="Estatuto da igreja" quando="depois">
               <EscolherArquivos arquivos={docs.estatuto} aoMudar={(a) => setDocs((d) => ({ ...d, estatuto: a }))} rotulo="o estatuto" />
             </CartaoDocumento>
-            <CartaoDocumento titulo="Cartão CNPJ" obrigatorio sub={dados.natureza_juridica ? NOME_DA_NATUREZA[dados.natureza_juridica] : undefined}>
+            <CartaoDocumento titulo="Cartão CNPJ" quando="obrigatorio" sub={dados.natureza_juridica ? NOME_DA_NATUREZA[dados.natureza_juridica] : undefined}>
               <EscolherArquivos arquivos={docs.cartao_cnpj} aoMudar={(a) => setDocs((d) => ({ ...d, cartao_cnpj: a }))} rotulo="o Cartão CNPJ" />
             </CartaoDocumento>
             <CartaoDocumento
               titulo="Ata da eleição da diretoria"
-              obrigatorio
+              quando="depois"
               sub={diretoriaPronta ? `a diretoria do passo 3, até ${formatarData(menorMandato(membros))}` : `antes, complete o passo 3: ${faltaDiretoria}`}
             >
               <EscolherArquivos arquivos={docs.ata_diretoria} aoMudar={(a) => setDocs((d) => ({ ...d, ata_diretoria: a }))} rotulo="a ata" />
@@ -594,11 +594,24 @@ export function PassoAPassoIgreja({ quem, listas, eu }: { quem: 'secretaria' | '
   )
 }
 
-function CartaoDocumento({ titulo, obrigatorio, sub, children }: { titulo: string; obrigatorio?: boolean; sub?: string; children: ReactNode }) {
+/** Quando o documento vai: sem o Cartão CNPJ a igreja não entra; o estatuto e a ata podem ir depois da ativação (a Q5). */
+const QUANDO_VAI = { obrigatorio: 'obrigatório', depois: 'pode ir depois', opcional: 'opcional' } as const
+
+function CartaoDocumento({
+  titulo,
+  quando = 'opcional',
+  sub,
+  children,
+}: {
+  titulo: string
+  quando?: keyof typeof QUANDO_VAI
+  sub?: string
+  children: ReactNode
+}) {
   return (
     <section className="cartao-documento" aria-label={titulo}>
       <h3>
-        {titulo} <span>· {obrigatorio ? 'obrigatório' : 'opcional'}</span>
+        {titulo} <span>· {QUANDO_VAI[quando]}</span>
       </h3>
       {sub && <p className="detalhe">{sub}</p>}
       {children}
