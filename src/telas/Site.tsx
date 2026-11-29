@@ -639,7 +639,7 @@ function InscricaoConfirmada({ feita }: { feita: InscricaoFeita }) {
           ? ` Ela fica confirmada quando a tesouraria do COMEP receber a taxa de ${formatarReais(feita.valor)}.`
           : ' Ela está confirmada.'}
       </p>
-      <p className="detalhe">Guarde o número. Se precisar cancelar, fale com o COMEP pelos contatos da página inicial.</p>
+      <p className="detalhe">Guarde o número. Se precisar cancelar, fale com a secretaria do COMEP.</p>
     </section>
   )
 }

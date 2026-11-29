@@ -1532,7 +1532,7 @@ que está preenchido. Antes, o vazio aparecia como "—"; sem nada preenchido, a
 "Credencial" (Credenciais › Validade e verso) saíram, porque o desenho não as tem. Também sem o desenho:
 
 - quais números do estatuto ficam em Regras e quais em Assembleias;
-- os resumos dos cartões da carga inicial ("Até 31/12/2026 · só a presidência muda", com o "Aberta") e da
+- os resumos dos cartões da carga inicial ("Até 10/12/2026 · só a presidência muda", com o "Aberta") e da
   mensalidade (o valor mensal do não presidente em vigor, o dia e a taxa);
 - o aviso do alto, que só conta o que alguém da secretaria precisa preencher (os dados do COMEP).
 

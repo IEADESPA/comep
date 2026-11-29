@@ -829,7 +829,7 @@ Antes da Fase 5, uma entrega de ajustes (**4.5**) acerta as regras das fases 2 e
   - para a AGO, abril ou o anual pago antes de começar;
   - o pagamento informado no prazo conta como em dia até a conferência.
 - **Jubilado** (20): vota, mas não é votado. A jubilação vai à pauta da assembleia, com o documento da denominação.
-- **Configurações do estatuto** (13): o tempo de mandato e o número de membros do Conselho Fiscal entram em Configurações → Assembleias e reuniões, junto com os números que já estavam lá (antecedência, meses e dia da AGO, 2ª chamada, faltas). Os valores e vencimentos continuam em Configurações → Financeiro.
+- **Configurações do estatuto** (13): o tempo de mandato e o número de membros do Conselho Fiscal ficam em Configurações → Regras do estatuto, com as faltas e o prazo do pedido de AGE; a antecedência, os meses e o dia da AGO e a 2ª chamada ficam em Configurações → Assembleias e reuniões (as Configurações em cartões, rodada 38). Os valores e vencimentos ficam em Configurações → Mensalidade e vencimentos.
 - **Secretário executivo** (27): o cargo dá os perfis da secretaria e da tesouraria. Os eventos ficam com ele na Fase 5.
 
 **No lançamento** (26, 37 a 39):

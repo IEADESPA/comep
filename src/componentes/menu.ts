@@ -291,7 +291,7 @@ export const ITENS_MENU: readonly ItemMenu[] = [
   {
     caminho: '/configuracoes',
     titulo: 'Configurações',
-    descricao: 'Denominações, bairros, títulos e valores da contribuição',
+    descricao: 'Dados do COMEP, bairros, títulos, mensalidade e regras do estatuto',
     perfis: ['secretaria', 'tesouraria', 'presidencia', 'admin_tecnico'],
     fase: 1,
     pronto: true,
