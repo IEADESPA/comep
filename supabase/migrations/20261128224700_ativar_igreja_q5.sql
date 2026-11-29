@@ -8,9 +8,12 @@
 -- O que muda em interno.ativar_igreja (o resto é o mesmo de 20261119100100):
 --   - os itens "dados" e "endereco" aprovados. O item da diretoria deixa de ser exigido (decisão do coordenador de
 --     28/11/2026, pelo texto da Q5: a igreja sem a ata ativa). Ele continua como está, pedindo a ata para ser aprovado;
---     a diretoria e o mandato são conferidos quando a ata chegar, na conferência do documento;
+--     a diretoria e o mandato são conferidos quando a ata chegar, na conferência do documento. Mas o item RECUSADO
+--     barra (decisão do coordenador de 29/11/2026, a confirmar pelo presidente): a recusa é onde a secretaria diz que
+--     quem cadastrou não é quem preside. Mandada a ata de novo, o item volta para a conferência e deixa de barrar;
 --   - quem preside informado: o nome de quem preside no cadastro da igreja (no pedido do pastor, o nome dele; é ele
---     quem vira o pastor presidente na ativação);
+--     quem vira o pastor presidente na ativação), com a mesma limpeza do nome (interno.sem_invisiveis): o nome só de
+--     espaço diferente, de controle ou do que não aparece não vale;
 --   - o Cartão CNPJ conferido (antes ele vinha junto com o estatuto e a ata);
 --   - o documento na fila: o estatuto, a ata, o alvará e os outros não barram, e continuam esperando a conferência. O
 --     Cartão CNPJ na fila barra, mesmo com outro já conferido: vale a natureza do Cartão conferido, e o da fila pode
@@ -45,7 +48,11 @@ begin
                and i.situacao <> 'aprovado') then
     raise exception 'Para ativar, os dados e o endereço da igreja precisam estar aprovados.' using errcode = 'P0001';
   end if;
-  if coalesce(trim(v_igreja.presidente_nome), '') = '' then
+  if exists (select 1 from public.igreja_analise_itens i
+             where i.igreja_id = p_igreja_id and i.arquivado_em is null and i.item = 'diretoria' and i.situacao = 'recusado') then
+    raise exception 'O item "Pastor e diretoria" foi recusado: para ativar, o pastor manda a ata de novo, e o item volta para a conferência.' using errcode = 'P0001';
+  end if;
+  if coalesce(interno.sem_invisiveis(v_igreja.presidente_nome), '') = '' then
     raise exception 'Para ativar, falta quem preside a igreja.' using errcode = 'P0001';
   end if;
   if exists (select 1 from public.igreja_documentos d

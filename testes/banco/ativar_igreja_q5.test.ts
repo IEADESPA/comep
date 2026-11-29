@@ -1,7 +1,8 @@
 // A Q5 da rodada 38 (decisão do presidente de 27/11/2026): para ativar a igreja bastam os dados, o endereço, quem
 // preside e o Cartão CNPJ conferido. O estatuto, a ata e o alvará podem vir nos 30 dias depois da ativação, pelas
 // regras de 26/11/2026 (contados de igrejas.ativada_em). A igreja sem a ata ativa (decisão de 28/11/2026): o item da
-// diretoria deixa de ser exigido e é conferido quando a ata chegar. Na fila, só o Cartão CNPJ barra. Rodar: npm test
+// diretoria deixa de ser exigido e é conferido quando a ata chegar, mas o item RECUSADO barra (29/11/2026). Na fila,
+// só o Cartão CNPJ barra. Rodar: npm test
 
 import type { PGlite } from '@electric-sql/pglite'
 import assert from 'node:assert/strict'
@@ -10,6 +11,15 @@ import { como, criarBanco, criarUsuario, darPerfil, erroComCodigo } from './ambi
 
 const SEM_PERMISSAO = '42501'
 const BLOQUEADO_PELO_BANCO = 'P0001'
+
+/** Barrado pela regra certa: o código e a mensagem (outra trava pode dar o mesmo código). */
+const barrado = (codigo: string, mensagem: RegExp) => (e: { code?: string; message?: string }) => e.code === codigo && mensagem.test(e.message ?? '')
+const SEM_CARTAO = barrado(BLOQUEADO_PELO_BANCO, /o Cartão CNPJ precisa estar conferido/)
+const CARTAO_NA_FILA = barrado(BLOQUEADO_PELO_BANCO, /Cartão CNPJ esperando a conferência/)
+const SEM_OS_ITENS = barrado(BLOQUEADO_PELO_BANCO, /os dados e o endereço da igreja precisam estar aprovados/)
+const DIRETORIA_RECUSADA = barrado(BLOQUEADO_PELO_BANCO, /"Pastor e diretoria" foi recusado/)
+const SEM_QUEM_PRESIDE = barrado(BLOQUEADO_PELO_BANCO, /falta quem preside/)
+const FORA_DA_ANALISE = barrado(BLOQUEADO_PELO_BANCO, /não está em análise/)
 
 type Situacao = {
   situacao: string
@@ -39,6 +49,7 @@ function cnpjFicticio(base: string): string {
 describe('Ativar a igreja — a Q5 (os dados, o endereço, quem preside e o Cartão CNPJ)', () => {
   let db: PGlite
   let secretaria: string
+  let presidencia: string
   let tesouraria: string
   let denominacao: string
   let origem: string
@@ -66,11 +77,17 @@ describe('Ativar a igreja — a Q5 (os dados, o endereço, quem preside e o Cart
     (await valor<{ id: string }>(quem, 'select public.enviar_documento_igreja($1, $2::jsonb) as id', [igreja, JSON.stringify(dados)])).id
   const cartao = async (quem: string, igreja: string, natureza = 'organizacao_religiosa') =>
     enviar(quem, igreja, { tipo: 'cartao_cnpj', natureza, partes: [{ caminho: await arquivo(quem, igreja) }] })
+  const ataDe = async (pastor: string, igreja: string) =>
+    enviar(pastor, igreja, {
+      tipo: 'ata_diretoria',
+      partes: [{ caminho: await arquivo(pastor, igreja) }],
+      diretoria: [{ cargo: 'Presidente', pessoa_id: pessoa[pastor], inicio: await hoje(-30), fim: await hoje(1430) }],
+    })
   const conferir = (quem: string, doc: string, aceito = true, motivo: string | null = null) =>
     chamar(quem, 'select public.conferir_documento_igreja($1, $2, $3)', [doc, aceito, motivo])
   const item = (quem: string, igreja: string, nome: string, aceito = true, motivo: string | null = null) =>
     chamar(quem, 'select public.conferir_item_igreja($1, $2, $3, $4)', [igreja, nome, aceito, motivo])
-  const ativar = (quem: string, igreja: string) => chamar(quem, 'select public.ativar_igreja($1)', [igreja])
+  const ativar = (quem: string | null, igreja: string) => chamar(quem, 'select public.ativar_igreja($1)', [igreja])
   const situacaoDoDocumento = async (id: string) =>
     (await um<{ s: string }>('select situacao::text as s from public.igreja_documentos where id = $1', [id])).s
   const situacaoDoItem = async (igreja: string, nome: string) =>
@@ -120,6 +137,8 @@ describe('Ativar a igreja — a Q5 (os dados, o endereço, quem preside e o Cart
     await db.exec('alter table public.igrejas alter column ativada_em drop default')
     secretaria = await criarUsuario(db, 'secretaria@q5.local', 'Secretaria da Q5')
     await darPerfil(db, secretaria, 'secretaria')
+    presidencia = await criarUsuario(db, 'presidencia@q5.local', 'Presidência da Q5')
+    await darPerfil(db, presidencia, 'presidencia')
     tesouraria = await criarUsuario(db, 'tesouraria@q5.local', 'Tesouraria da Q5')
     await darPerfil(db, tesouraria, 'tesouraria')
     denominacao = (await um<{ id: string }>("insert into public.denominacoes (nome) values ('Denominação da Q5 (fictícia)') returning id")).id
@@ -141,6 +160,12 @@ describe('Ativar a igreja — a Q5 (os dados, o endereço, quem preside e o Cart
       assert.equal(presidente.n, 1)
       // o item da diretoria fica como estava: a diretoria e o mandato são conferidos quando a ata chegar
       assert.equal(await situacaoDoItem(igreja, 'diretoria'), 'analise')
+    })
+
+    it('a presidência também ativa', async () => {
+      const { igreja } = await prontaPelaQ5()
+      await ativar(presidencia, igreja)
+      assert.equal((await cadastro(igreja)).cadastro, 'completo')
     })
 
     it('o que faltou segue as regras de 26/11: 30 dias contados da ativação, sem suspender; depois, suspensa', async () => {
@@ -167,11 +192,7 @@ describe('Ativar a igreja — a Q5 (os dados, o endereço, quem preside e o Cart
     it('o estatuto, a ata e o alvará na fila não barram: ativa, e eles seguem esperando a conferência', async () => {
       const { pastor, igreja } = await pedida()
       const estatuto = await enviar(pastor, igreja, { tipo: 'estatuto', partes: [{ caminho: await arquivo(pastor, igreja) }] })
-      const ata = await enviar(pastor, igreja, {
-        tipo: 'ata_diretoria',
-        partes: [{ caminho: await arquivo(pastor, igreja) }],
-        diretoria: [{ cargo: 'Presidente', pessoa_id: pessoa[pastor], inicio: await hoje(-30), fim: await hoje(1430) }],
-      })
+      const ata = await ataDe(pastor, igreja)
       const alvara = await enviar(pastor, igreja, { tipo: 'alvara', valido_de: await hoje(-10), valido_ate: await hoje(300), partes: [{ caminho: await arquivo(pastor, igreja) }] })
       await conferir(secretaria, await cartao(pastor, igreja))
       await item(secretaria, igreja, 'dados')
@@ -201,7 +222,22 @@ describe('Ativar a igreja — a Q5 (os dados, o endereço, quem preside e o Cart
       const { igreja } = await pedida()
       await item(secretaria, igreja, 'dados')
       await item(secretaria, igreja, 'endereco')
-      await assert.rejects(ativar(secretaria, igreja), erroComCodigo(BLOQUEADO_PELO_BANCO))
+      await assert.rejects(ativar(secretaria, igreja), SEM_CARTAO)
+      assert.equal((await cadastro(igreja)).cadastro, 'em_analise')
+    })
+
+    it('o estatuto, a ata e o alvará conferidos não fazem as vezes do Cartão: não ativa', async () => {
+      const { pastor, igreja } = await pedida()
+      await conferir(secretaria, await enviar(pastor, igreja, { tipo: 'estatuto', partes: [{ caminho: await arquivo(pastor, igreja) }] }))
+      await conferir(secretaria, await ataDe(pastor, igreja))
+      await conferir(
+        secretaria,
+        await enviar(pastor, igreja, { tipo: 'alvara', valido_de: await hoje(-10), valido_ate: await hoje(300), partes: [{ caminho: await arquivo(pastor, igreja) }] }),
+      )
+      await item(secretaria, igreja, 'dados')
+      await item(secretaria, igreja, 'endereco')
+      await item(secretaria, igreja, 'diretoria')
+      await assert.rejects(ativar(secretaria, igreja), SEM_CARTAO)
       assert.equal((await cadastro(igreja)).cadastro, 'em_analise')
     })
 
@@ -210,14 +246,14 @@ describe('Ativar a igreja — a Q5 (os dados, o endereço, quem preside e o Cart
       await item(secretaria, igreja, 'dados')
       await item(secretaria, igreja, 'endereco')
       const primeiro = await cartao(pastor, igreja)
-      await assert.rejects(ativar(secretaria, igreja), erroComCodigo(BLOQUEADO_PELO_BANCO))
+      await assert.rejects(ativar(secretaria, igreja), CARTAO_NA_FILA)
       // mandado de novo, o novo troca o que esperava (o primeiro fica guardado, fora da fila)
       const segundo = await cartao(pastor, igreja)
       const guardado = await um<{ a: boolean }>('select arquivado_em is not null as a from public.igreja_documentos where id = $1', [primeiro])
       assert.equal(guardado.a, true)
-      await assert.rejects(ativar(secretaria, igreja), erroComCodigo(BLOQUEADO_PELO_BANCO))
+      await assert.rejects(ativar(secretaria, igreja), CARTAO_NA_FILA)
       await conferir(secretaria, segundo, false, 'Ilegível')
-      await assert.rejects(ativar(secretaria, igreja), erroComCodigo(BLOQUEADO_PELO_BANCO))
+      await assert.rejects(ativar(secretaria, igreja), SEM_CARTAO)
       await conferir(secretaria, await cartao(pastor, igreja))
       await ativar(secretaria, igreja)
       assert.equal((await cadastro(igreja)).cadastro, 'completo')
@@ -226,17 +262,24 @@ describe('Ativar a igreja — a Q5 (os dados, o endereço, quem preside e o Cart
     it('um Cartão novo na fila, ao lado do conferido: não ativa até a conferência dele', async () => {
       const { pastor, igreja } = await prontaPelaQ5()
       const novo = await cartao(pastor, igreja, 'associacao_privada')
-      await assert.rejects(ativar(secretaria, igreja), erroComCodigo(BLOQUEADO_PELO_BANCO))
+      await assert.rejects(ativar(secretaria, igreja), CARTAO_NA_FILA)
       await conferir(secretaria, novo, false, 'De outra igreja')
       await ativar(secretaria, igreja)
       assert.equal((await cadastro(igreja)).cadastro, 'completo')
     })
 
-    it('sem quem preside: não ativa', async () => {
+    it('o Cartão conferido e depois arquivado não conta', async () => {
       const { igreja } = await prontaPelaQ5()
-      for (const nome of [null, '', '   ']) {
+      await db.query("update public.igreja_documentos set arquivado_em = now() where igreja_id = $1 and tipo = 'cartao_cnpj'", [igreja])
+      await assert.rejects(ativar(secretaria, igreja), SEM_CARTAO)
+      assert.equal((await cadastro(igreja)).cadastro, 'em_analise')
+    })
+
+    it('sem quem preside (vazio, só espaços, ou só o que não aparece): não ativa', async () => {
+      const { igreja } = await prontaPelaQ5()
+      for (const nome of [null, '', '   ', '\t\n', '  ', '​', '　​ ']) {
         await db.query('update public.igrejas set presidente_nome = $2 where id = $1', [igreja, nome])
-        await assert.rejects(ativar(secretaria, igreja), erroComCodigo(BLOQUEADO_PELO_BANCO))
+        await assert.rejects(ativar(secretaria, igreja), SEM_QUEM_PRESIDE, `o nome ${JSON.stringify(nome)} não vale`)
       }
       await db.query("update public.igrejas set presidente_nome = 'Pr. Fictício da Q5' where id = $1", [igreja])
       await ativar(secretaria, igreja)
@@ -247,7 +290,7 @@ describe('Ativar a igreja — a Q5 (os dados, o endereço, quem preside e o Cart
       const { pastor, igreja } = await pedida()
       await conferir(secretaria, await cartao(pastor, igreja))
       await item(secretaria, igreja, 'dados')
-      await assert.rejects(ativar(secretaria, igreja), erroComCodigo(BLOQUEADO_PELO_BANCO))
+      await assert.rejects(ativar(secretaria, igreja), SEM_OS_ITENS)
       await item(secretaria, igreja, 'endereco')
       await ativar(secretaria, igreja)
 
@@ -255,14 +298,36 @@ describe('Ativar a igreja — a Q5 (os dados, o endereço, quem preside e o Cart
       await conferir(secretaria, await cartao(outra.pastor, outra.igreja))
       await item(secretaria, outra.igreja, 'endereco')
       await item(secretaria, outra.igreja, 'dados', false, 'O nome está diferente do Cartão')
-      await assert.rejects(ativar(secretaria, outra.igreja), erroComCodigo(BLOQUEADO_PELO_BANCO))
+      await assert.rejects(ativar(secretaria, outra.igreja), SEM_OS_ITENS)
       assert.equal((await cadastro(outra.igreja)).cadastro, 'em_analise')
+    })
+
+    it('a diretoria recusada barra; o pastor manda a ata de novo, o item volta para a conferência e a igreja ativa', async () => {
+      const { pastor, igreja } = await prontaPelaQ5()
+      await item(secretaria, igreja, 'diretoria', false, 'Quem preside esta igreja é outro pastor')
+      await assert.rejects(ativar(secretaria, igreja), DIRETORIA_RECUSADA)
+      assert.equal((await cadastro(igreja)).cadastro, 'em_analise')
+      assert.equal(await tenhoPerfil(pastor, 'presidente_igreja'), false)
+      // a ata nova põe o item de volta na conferência; na fila, ela não barra (a decisão b)
+      const ata = await ataDe(pastor, igreja)
+      assert.equal(await situacaoDoItem(igreja, 'diretoria'), 'analise')
+      await ativar(secretaria, igreja)
+      assert.equal((await cadastro(igreja)).cadastro, 'completo')
+      assert.equal(await situacaoDoDocumento(ata), 'pendente')
     })
 
     it('a igreja já ativa não se ativa de novo', async () => {
       const { igreja } = await prontaPelaQ5()
       await ativar(secretaria, igreja)
-      await assert.rejects(ativar(secretaria, igreja), erroComCodigo(BLOQUEADO_PELO_BANCO))
+      await assert.rejects(ativar(secretaria, igreja), FORA_DA_ANALISE)
+    })
+
+    it('a igreja arquivada (o cadastro recusado) não se ativa', async () => {
+      const { igreja } = await prontaPelaQ5()
+      await chamar(secretaria, 'update public.igrejas set arquivado_em = now() where id = $1', [igreja])
+      assert.equal((await um<{ a: boolean }>('select arquivado_em is not null as a from public.igrejas where id = $1', [igreja])).a, true)
+      await assert.rejects(ativar(secretaria, igreja), FORA_DA_ANALISE)
+      assert.equal((await cadastro(igreja)).cadastro, 'em_analise')
     })
   })
 
@@ -281,7 +346,7 @@ describe('Ativar a igreja — a Q5 (os dados, o endereço, quem preside e o Cart
       const { pastor, igreja } = await prontaPelaQ5()
       await darPerfil(db, pastor, 'secretaria')
       // a mensagem da regra (sem ela, quem barra é outra trava: ninguém concede perfil a si mesmo, também 42501)
-      await assert.rejects(ativar(pastor, igreja), (e: { code?: string; message?: string }) => e.code === SEM_PERMISSAO && /ele mesmo cadastrou/.test(e.message ?? ''))
+      await assert.rejects(ativar(pastor, igreja), barrado(SEM_PERMISSAO, /ele mesmo cadastrou/))
       assert.equal((await cadastro(igreja)).cadastro, 'em_analise')
     })
   })
