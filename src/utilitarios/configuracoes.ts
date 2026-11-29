@@ -78,24 +78,43 @@ export function ordenarPorUso<T extends { id: string; nome: string }>(itens: rea
   return [...itens].sort((a, b) => (usos.get(b.id) ?? 0) - (usos.get(a.id) ?? 0) || a.nome.localeCompare(b.nome, 'pt-BR'))
 }
 
+/** A frase de sempre do rodapé do site (o estatuto). */
 export const FRASE_INSTITUCIONAL = 'Associação civil de natureza religiosa, sem fins lucrativos · Parauapebas, Pará'
 
+/** O nome e a sigla de hoje: os valores de partida da `dados_comep` e o que o site mostra enquanto os dados não chegam. */
+export const NOME_DE_HOJE = 'Conselho de Ministros Evangélicos de Parauapebas'
+export const SIGLA_DE_HOJE = 'COMEP'
+
+/** O nome e a sigla do alto do site: os de Configurações › Dados do COMEP, ou os de hoje enquanto não carregam. */
+export function nomeESigla(d: Pick<DadosComep, 'nome' | 'sigla'> | null): { nome: string; sigla: string } {
+  return { nome: d?.nome?.trim() || NOME_DE_HOJE, sigla: d?.sigla?.trim() || SIGLA_DE_HOJE }
+}
+
 /**
- * O rodapé do site: a sigla em cima e, embaixo, só o que está preenchido. A prévia "Como aparece no site" (Configurações
- * › Dados do COMEP) usa as mesmas linhas.
+ * A prévia "Como aparece no site" de Configurações › Dados do COMEP, como no desenho (rodada 38): a sigla em cima e,
+ * embaixo, o nome, o WhatsApp e o e-mail, e a reunião mensal. O que está vazio não aparece.
  */
 export function linhasDoRodape(d: DadosComep): { titulo: string; linhas: string[] } {
   const whatsapp = preenchido(d.whatsapp) ? `WhatsApp ${d.whatsapp.trim()}` : null
   const email = preenchido(d.email) ? d.email.trim() : null
-  const contato = [whatsapp, email].filter(Boolean).join(' · ')
+  const { nome, sigla } = nomeESigla(d)
   return {
-    titulo: d.sigla,
-    linhas: [
-      d.nome,
-      FRASE_INSTITUCIONAL,
-      contato,
-      preenchido(d.reunioes_mensais) ? d.reunioes_mensais.trim() : '',
-      preenchido(d.cnpj) ? `CNPJ ${formatarCnpj(d.cnpj)}` : '',
-    ].filter(Boolean),
+    titulo: sigla,
+    linhas: [nome, [whatsapp, email].filter(Boolean).join(' · '), preenchido(d.reunioes_mensais) ? d.reunioes_mensais.trim() : ''].filter(
+      Boolean,
+    ),
+  }
+}
+
+/**
+ * O rodapé do site: "SIGLA — nome", as linhas da prévia e, no fim, a frase de sempre e o CNPJ (quando preenchido), que
+ * o rodapé já tinha antes da rodada 38. Sem os dados (carregando ou com erro), o nome e a sigla de hoje e a frase.
+ */
+export function linhasDoRodapeDoSite(d: DadosComep | null): { titulo: string; linhas: string[] } {
+  const { nome, sigla } = nomeESigla(d)
+  const [, ...contato] = d ? linhasDoRodape(d).linhas : []
+  return {
+    titulo: `${sigla} — ${nome}`,
+    linhas: [...contato, FRASE_INSTITUCIONAL, d && preenchido(d.cnpj) ? `CNPJ ${formatarCnpj(d.cnpj)}` : ''].filter(Boolean),
   }
 }

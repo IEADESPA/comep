@@ -9,6 +9,8 @@ import {
   faltasDosDados,
   juntarComE,
   linhasDoRodape,
+  linhasDoRodapeDoSite,
+  nomeESigla,
   ordenarPorUso,
   resumoDaCarga,
   resumoDaMensalidade,
@@ -156,31 +158,53 @@ describe('As listas: quantos usam', () => {
   })
 })
 
-describe('o rodapé do site (e a prévia "Como aparece no site")', () => {
-  it('o que está vazio não aparece', () => {
-    assert.deepEqual(linhasDoRodape(vazio), {
-      titulo: 'COMEP',
-      linhas: ['Conselho de Ministros Evangélicos de Parauapebas', 'Associação civil de natureza religiosa, sem fins lucrativos · Parauapebas, Pará'],
-    })
-  })
+describe('a prévia "Como aparece no site" (o desenho) e o rodapé do site', () => {
+  const cheio = {
+    ...vazio,
+    whatsapp: '(94) 9 0000-0000',
+    email: 'secretaria@comep.exemplo',
+    reunioes_mensais: 'Toda primeira quinta-feira, às 19h30, na sede',
+    cnpj: '11222333000181',
+  }
 
-  it('com o contato, a reunião e o CNPJ', () => {
-    assert.deepEqual(
-      linhasDoRodape({
-        ...vazio,
-        whatsapp: '(94) 9 0000-0000',
-        email: 'secretaria@comep.exemplo',
-        reunioes_mensais: 'Toda primeira quinta-feira, às 19h30, na sede',
-        cnpj: '11222333000181',
-      }).linhas,
-      [
+  it('a prévia: a sigla e, embaixo, o nome, o contato e a reunião; o que está vazio não aparece', () => {
+    assert.deepEqual(linhasDoRodape(vazio), { titulo: 'COMEP', linhas: ['Conselho de Ministros Evangélicos de Parauapebas'] })
+    assert.deepEqual(linhasDoRodape(cheio), {
+      titulo: 'COMEP',
+      linhas: [
         'Conselho de Ministros Evangélicos de Parauapebas',
-        'Associação civil de natureza religiosa, sem fins lucrativos · Parauapebas, Pará',
         'WhatsApp (94) 9 0000-0000 · secretaria@comep.exemplo',
         'Toda primeira quinta-feira, às 19h30, na sede',
+      ],
+    })
+    assert.deepEqual(linhasDoRodape({ ...vazio, email: ' secretaria@comep.exemplo ' }).linhas.at(-1), 'secretaria@comep.exemplo')
+  })
+
+  it('o rodapé do site: as linhas da prévia e, no fim, a frase de sempre e o CNPJ (quando preenchido)', () => {
+    const frase = 'Associação civil de natureza religiosa, sem fins lucrativos · Parauapebas, Pará'
+    assert.deepEqual(linhasDoRodapeDoSite(vazio), {
+      titulo: 'COMEP — Conselho de Ministros Evangélicos de Parauapebas',
+      linhas: [frase],
+    })
+    assert.deepEqual(linhasDoRodapeDoSite(cheio), {
+      titulo: 'COMEP — Conselho de Ministros Evangélicos de Parauapebas',
+      linhas: [
+        'WhatsApp (94) 9 0000-0000 · secretaria@comep.exemplo',
+        'Toda primeira quinta-feira, às 19h30, na sede',
+        frase,
         'CNPJ 11.222.333/0001-81',
       ],
-    )
-    assert.deepEqual(linhasDoRodape({ ...vazio, email: ' secretaria@comep.exemplo ' }).linhas.at(-1), 'secretaria@comep.exemplo')
+    })
+    // enquanto os dados não chegam (ou se não carregaram), o nome e a sigla de hoje
+    assert.deepEqual(linhasDoRodapeDoSite(null), { titulo: 'COMEP — Conselho de Ministros Evangélicos de Parauapebas', linhas: [frase] })
+  })
+
+  it('o nome e a sigla do alto do site: os dos Dados do COMEP, ou os de hoje enquanto não carregam', () => {
+    assert.deepEqual(nomeESigla(null), { nome: 'Conselho de Ministros Evangélicos de Parauapebas', sigla: 'COMEP' })
+    assert.deepEqual(nomeESigla({ nome: 'Conselho Fictício de Ministros', sigla: 'CFM' }), {
+      nome: 'Conselho Fictício de Ministros',
+      sigla: 'CFM',
+    })
+    assert.deepEqual(nomeESigla({ nome: ' ', sigla: '' }), { nome: 'Conselho de Ministros Evangélicos de Parauapebas', sigla: 'COMEP' })
   })
 })

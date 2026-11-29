@@ -11,13 +11,14 @@ import { NOME_DO_CARGO } from '../dados/diretoria'
 import { buscarDadosComep, diretoriaPublica, igrejasPublicas, numerosPublicos, type DadosComep, type MembroDaDiretoriaPublica } from '../dados/site'
 import { useCarregar } from '../estado/useCarregar'
 import { dataPorExtenso } from '../utilitarios/encontros'
-import { FRASE_INSTITUCIONAL, linhasDoRodape } from '../utilitarios/configuracoes'
+import { linhasDoRodapeDoSite, nomeESigla } from '../utilitarios/configuracoes'
 import { contemTexto, formatarData, formatarDataHora } from '../utilitarios/formatos'
 import { MioloEmBreve } from './Simples'
 
 // Site institucional público. Todo o texto vem do Estatuto do COMEP (PROJETO.md, seção 13).
-// O nome, a sigla, a sede, os contatos e o CNPJ vêm de "Configurações › Dados do COMEP" (decisão 14); o que está vazio
-// não aparece (configuracoes-2, rodada 38).
+// O nome, a sigla, a sede, os contatos e o CNPJ vêm de "Configurações › Dados do COMEP" (decisão 14): o nome e a sigla
+// no alto, no título da página inicial e no rodapé (com os de hoje enquanto não carregam); o que está vazio não aparece
+// (configuracoes-2, rodada 38).
 
 /** Dados públicos do COMEP (null enquanto carrega ou se não carregou). */
 function useDadosComep(): DadosComep | null {
@@ -81,12 +82,14 @@ function Simbolo() {
 }
 
 function CabecalhoSite() {
+  // a sigla de Configurações › Dados do COMEP (configuracoes-2); a de hoje enquanto não carrega
+  const { sigla } = nomeESigla(useDadosComep())
   return (
     <header className="site-topo">
       <div className="site-largura site-topo-conteudo">
-        <Link to="/" className="site-marca" aria-label="COMEP, página inicial">
+        <Link to="/" className="site-marca" aria-label={`${sigla}, página inicial`}>
           <Simbolo />
-          <span>COMEP</span>
+          <span>{sigla}</span>
         </Link>
         <nav className="site-menu" aria-label="Site">
           <Link to="/agenda">Agenda</Link>
@@ -102,16 +105,13 @@ function CabecalhoSite() {
 }
 
 function RodapeSite() {
-  const dados = useDadosComep()
-  // as mesmas linhas da prévia de Configurações › Dados do COMEP (configuracoes-2): o que está vazio não aparece
-  const rodape = dados ? linhasDoRodape(dados) : { titulo: 'COMEP', linhas: ['Conselho de Ministros Evangélicos de Parauapebas', FRASE_INSTITUCIONAL] }
-  const [nome, ...resto] = rodape.linhas
+  // as linhas da prévia de Configurações › Dados do COMEP (configuracoes-2), a frase de sempre e o CNPJ; o que está
+  // vazio não aparece
+  const rodape = linhasDoRodapeDoSite(useDadosComep())
   return (
     <footer className="site-rodape">
-      <strong>
-        {rodape.titulo} — {nome}
-      </strong>
-      {resto.map((linha) => (
+      <strong>{rodape.titulo}</strong>
+      {rodape.linhas.map((linha) => (
         <span key={linha}>{linha}</span>
       ))}
     </footer>
@@ -178,14 +178,15 @@ function ContatoComep() {
 }
 
 export function PaginaInicial() {
+  const { nome, sigla } = nomeESigla(useDadosComep())
   return (
     <div className="site">
       <CabecalhoSite />
       <main>
         <section className="site-hero">
           <div className="site-largura">
-            <p className="site-sobretitulo">COMEP</p>
-            <h1>Conselho de Ministros Evangélicos de Parauapebas</h1>
+            <p className="site-sobretitulo">{sigla}</p>
+            <h1>{nome}</h1>
             <p className="site-lead">
               Pastores e líderes de diferentes denominações, unidos em comunhão e no serviço à cidade, com Jesus Cristo
               como único Senhor e a Bíblia Sagrada como regra de fé e prática.
