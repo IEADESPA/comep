@@ -77,7 +77,12 @@ describe('Parte 4 — correção estruturada no cadastro', () => {
     ministroA = await usuarioAssociado('ma@teste.local', 'Ministro A', igrejaA, false)
     ministroB = await usuarioAssociado('mb@teste.local', 'Ministro B', igrejaB, false)
     await db.query("update public.pessoas set telefone = '(94) 91111-1111' where id = $1", [pessoa[ministroA]])
-    await db.query('insert into public.titulos_pessoa (pessoa_id, titulo_id) values ($1, $2)', [pessoa[ministroA], evangelista])
+    // o título de antes, com a data de criação dele: o título da correção aceita nasce depois, sem cair no mesmo
+    // instante (o mesmo ministro não tem duas linhas de título vivas no mesmo instante, 20261128181500)
+    await db.query("insert into public.titulos_pessoa (pessoa_id, titulo_id, criado_em) values ($1, $2, '2021-06-01 09:00-03')", [
+      pessoa[ministroA],
+      evangelista,
+    ])
     // um ministro sem login (cadastrado pela secretaria, ainda não entrou no sistema)
     semLogin = (await um<{ id: string }>("insert into public.pessoas (nome, email) values ('Ministro Sem Login', 'antigo@teste.local') returning id")).id
     await associar(semLogin, igrejaA, false)

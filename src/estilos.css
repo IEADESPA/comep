@@ -2284,6 +2284,11 @@ h3 {
   margin: 0;
 }
 
+/* A recarga que falhou: o aviso fica em cima, e a tela continua com os dados de antes (R-1, 28/11/2026) */
+.erro-recarga {
+  margin-bottom: 1rem;
+}
+
 /* Listas em forma de cartões (cabem no celular sem rolagem lateral) */
 .lista {
   list-style: none;
@@ -7992,6 +7997,22 @@ a.cabecalho-funcao-modulo:hover {
   font-size: 13.5px;
   font-weight: 600;
   color: var(--cor-atencao-texto);
+}
+
+/* A ficha do ministro › Título: o título suspenso pela igreja (quando, quem e o motivo; I-A, 28/11/2026) */
+.titulo-suspenso {
+  display: grid;
+  gap: 4px;
+  margin-top: 12px;
+}
+
+.titulo-suspenso p {
+  margin: 0;
+}
+
+.titulo-suspenso-motivo {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 /* Ministros › Mudanças das igrejas (rodada 36) */
