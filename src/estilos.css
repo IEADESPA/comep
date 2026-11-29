@@ -13471,7 +13471,32 @@ a.mudancas-numero-link {
   }
 }
 
+.config-dados-fim {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* No celular, uma coluna só, na ordem do desenho: os campos, o logotipo e, no fim, o Salvar */
 @media (max-width: 899.98px) {
+  .config-dados {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .config-dados-coluna {
+    display: contents;
+  }
+
+  .config-dados .config-logotipo {
+    order: 1;
+  }
+
+  .config-dados .config-dados-fim {
+    order: 2;
+  }
+
   .config-salvar .botao {
     width: 100%;
   }

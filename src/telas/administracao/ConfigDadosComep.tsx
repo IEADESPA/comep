@@ -114,7 +114,8 @@ function FormDadosComep({ inicial, podeEditar }: { inicial: DadosComep; podeEdit
           </span>
           <span className="config-logotipo-acao">Em breve</span>
         </div>
-        <p className="config-nota">
+        {/* no celular, o desenho não tem a nota */}
+        <p className="config-nota so-computador">
           <Icone nome="check" tamanho={16} />
           O que estiver vazio não aparece no site. A secretaria preenche depois de entrar; toda mudança fica na auditoria.
         </p>
@@ -131,16 +132,19 @@ function FormDadosComep({ inicial, podeEditar }: { inicial: DadosComep; podeEdit
           {campo('youtube')}
         </div>
         {campo('reunioes_mensais')}
-        <Mensagem sucesso={retorno.sucesso} erro={retorno.erro} />
-        {podeEditar ? (
-          <div className="config-salvar">
-            <button type="submit" className="botao" disabled={enviando}>
-              Salvar
-            </button>
-          </div>
-        ) : (
-          <p className="detalhe">Só a secretaria, a presidência e o administrador técnico mudam estes dados.</p>
-        )}
+        {/* no celular, o fim da tela (como no desenho: o logotipo e, depois, o Salvar) */}
+        <div className="config-dados-fim">
+          <Mensagem sucesso={retorno.sucesso} erro={retorno.erro} />
+          {podeEditar ? (
+            <div className="config-salvar">
+              <button type="submit" className="botao" disabled={enviando}>
+                Salvar
+              </button>
+            </div>
+          ) : (
+            <p className="detalhe">Só a secretaria, a presidência e o administrador técnico mudam estes dados.</p>
+          )}
+        </div>
         <div className="config-previa so-computador">
           <p className="config-rotulo">Como aparece no site</p>
           <div className="config-previa-rodape" aria-label="Como aparece no rodapé do site" role="group">
