@@ -12,6 +12,7 @@ import {
   linhasDoRodapeDoSite,
   nomeESigla,
   ordenarPorUso,
+  posicaoNaLista,
   resumoDaCarga,
   resumoDaMensalidade,
   resumoDasListas,
@@ -206,5 +207,16 @@ describe('a prévia "Como aparece no site" (o desenho) e o rodapé do site', () 
       sigla: 'CFM',
     })
     assert.deepEqual(nomeESigla({ nome: ' ', sigla: '' }), { nome: 'Conselho de Ministros Evangélicos de Parauapebas', sigla: 'COMEP' })
+  })
+})
+
+describe('a posição de um título nas listas de escolha (As listas › Mudar)', () => {
+  it('a posição 0 vale; só o campo vazio (ou o que não é número) volta ao 100 de sempre', () => {
+    assert.equal(posicaoNaLista('0'), 0)
+    assert.equal(posicaoNaLista('15'), 15)
+    assert.equal(posicaoNaLista(' 7 '), 7)
+    assert.equal(posicaoNaLista(''), 100)
+    assert.equal(posicaoNaLista('  '), 100)
+    assert.equal(posicaoNaLista('abc'), 100)
   })
 })

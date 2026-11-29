@@ -210,19 +210,6 @@ As telas aprovadas pelo usuário na página de propostas (roteiro e regras em `d
 - "Para você": votações abertas, pedidos de AGE para assinar, faltas seguidas, a próxima assembleia convocada (com a presença confirmada ou não), eventos com inscrição aberta e a situação da contribuição.
 - O sino é montado com o que já existe: votação aberta, pedido de AGE para assinar, assembleia convocada, aviso no mural e pendência no pedido de associação. O "lido" fica guardado no aparelho.
 
-**Diferenças do desenho** (para o presidente confirmar):
-
-1. **A prévia "Como aparece no site" segue o desenho, mas o rodapé de verdade, não.** A prévia é o bloco vermelho do
-   desenho, com o símbolo, a sigla e as três linhas. O rodapé do site continua com o mesmo visual: cinza, centralizado
-   e sem o símbolo. Ele tem as mesmas linhas e, no fim, a frase de sempre e o CNPJ. O rodapé do site não foi
-   redesenhado nesta rodada.
-2. **No celular, os Dados do COMEP têm todos os campos.** O desenho do celular só mostra o nome, a sigla, o CNPJ, a
-   sede e o WhatsApp. A tela também traz o e-mail, o Instagram, o YouTube, a reunião e o rótulo "Contato e redes". Assim
-   a secretaria muda tudo pelo telefone. A ordem é a do desenho: os campos, o logotipo e o Salvar.
-3. **O "Falta preencher" do cartão não conta o logotipo.** Ele conta o CNPJ, a sede, o WhatsApp e o e-mail. O desenho
-   conta o logotipo ("Falta o CNPJ, a sede e o logotipo"), mas o logotipo ainda não pode ser mandado, e o aviso não
-   sairia nunca.
-
 **Decisões tomadas sem o desenho:**
 
 - A troca claro/escuro no celular fica no Menu (o desenho do celular só mostrava o sino e o Menu).
@@ -1487,7 +1474,7 @@ está na linha (como no desenho): continua na ficha do ministro.
 - **Uma pendência menor na limpeza dos caracteres que não aparecem** (a reconferência), na função de 25/11/2026, de
   fora deste ramo: registrada à parte, para uma entrega própria.
 
-## Configurações em cartões (configuracoes-2, rodada 38; ainda na versão 5.5.0-teste.19)
+## Configurações em cartões (configuracoes-2, rodada 38; ainda na versão 5.5.0-teste.21)
 
 A tela aprovada em 27/11/2026 (configuracoes-2, a 32.2 da fila) entra no lugar da página longa de Administração ›
 Configurações. Ramo `fase-5.5/configuracoes-2`.
@@ -1549,6 +1536,22 @@ alto continua o do sistema (a divergência aceita em 28/11/2026 nas telas da rod
    preenchidos, e ninguém mais os muda pela tela.
 4. O cartão Pagamentos fica "Em breve", sem o "Falta preencher".
 
+**Diferenças do desenho** (para o presidente confirmar):
+
+1. **A prévia "Como aparece no site" segue o desenho, mas o rodapé de verdade, não.** A prévia é o bloco vermelho do
+   desenho, com o símbolo, a sigla e as três linhas. O rodapé do site continua com o mesmo visual: cinza, centralizado
+   e sem o símbolo. Ele tem as mesmas linhas e, no fim, a frase de sempre e o CNPJ. O rodapé do site não foi
+   redesenhado nesta rodada.
+2. **No celular, os Dados do COMEP têm todos os campos.** O desenho do celular só mostra o nome, a sigla, o CNPJ, a
+   sede e o WhatsApp. A tela também traz o e-mail, o Instagram, o YouTube, a reunião e o rótulo "Contato e redes". Assim
+   a secretaria muda tudo pelo telefone. A ordem é a do desenho: os campos, o logotipo e o Salvar.
+3. **O "Falta preencher" do cartão não conta o logotipo.** Ele conta o CNPJ, a sede, o WhatsApp e o e-mail. O desenho
+   conta o logotipo ("Falta o CNPJ, a sede e o logotipo"), mas o logotipo ainda não pode ser mandado, e o aviso não
+   sairia nunca.
+4. **No site, o nome e a sigla novos chegam um instante depois do resto.** Na primeira abertura (ou ao recarregar), o
+   site mostra os de hoje até os dados chegarem; entre as páginas, não pisca. Só aparece no dia em que alguém mudar o
+   nome ou a sigla. Ficam fixos o título da aba, o nome do aplicativo instalado e a descrição para os buscadores.
+
 **Decisões tomadas sem o desenho:** as seções de atalho "Denominações" (que já moram em Igrejas › Denominações) e
 "Credencial" (Credenciais › Validade e verso) saíram, porque o desenho não as tem. Também sem o desenho:
 
@@ -1562,7 +1565,7 @@ alto continua o do sistema (a divergência aceita em 28/11/2026 nas telas da rod
 - os testes do banco, escritos antes: vermelho 8 de 8 (a migração não existia), verde 8 de 8; quatro mutações da
   migração, e cada uma derrubou testes: sem o filtro dos ativos, 1; sem a conferência do perfil, 1; sem a limpeza
   dos invisíveis, 3; contando a igreja arquivada, 2;
-- a unidade (`configuracoesInicio.test.ts`, 14 testes): vista falhar antes (o módulo não existia);
+- a unidade (`configuracoesInicio.test.ts`, 14 testes; 15 depois do portão): vista falhar antes (o módulo não existia);
 - o `npm test` inteiro: 1051 de 1051; `tsc -b`, oxlint e o build sem erro;
 - o ponta a ponta está escrito e não rodou. Os specs que abriam a página longa (`configuracoes`, `conducao` e
   `pedido`) apontam para as páginas novas. O spec novo, `configuracoes-cartoes.spec.ts`, não grava nada no banco.
@@ -1594,9 +1597,20 @@ alto continua o do sistema (a divergência aceita em 28/11/2026 nas telas da rod
 - **Fora do ramo, apontado pelo portão:** a posição 0 de um título agora vale. Antes, gravava 100.
 - **Depois das correções:**
   - os testes do banco: 10 de 10;
-  - a unidade: 15 testes em `configuracoesInicio.test.ts`, vistos falhar antes;
+  - a unidade: 15 testes em `configuracoesInicio.test.ts` (16 com o da posição 0, da reconferência), vistos falhar
+    antes;
   - o `npm test` inteiro: 1054 de 1054;
   - `tsc -b`, oxlint e o build passaram sem erro.
+
+**A reconferência (29/11/2026) aprovou para a homologação, com 7 menores.** Foram corrigidos:
+
+- as "Diferenças do desenho", que estavam numa seção antiga desta revisão;
+- a versão no título desta seção;
+- os textos do `PROJETO.md` e da Auditoria que ficaram para trás;
+- os testes que faltavam: a posição 0, na unidade, e a ordem dos Dados do COMEP no celular, no ponta a ponta, que
+  ainda não rodou.
+
+O item 4 acima foi só declarado.
 
 **Pendente, com o comep-teste:**
 

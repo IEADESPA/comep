@@ -118,3 +118,10 @@ export function linhasDoRodapeDoSite(d: DadosComep | null): { titulo: string; li
     linhas: [...contato, FRASE_INSTITUCIONAL, d && preenchido(d.cnpj) ? `CNPJ ${formatarCnpj(d.cnpj)}` : ''].filter(Boolean),
   }
 }
+
+/** A posição de um título nas listas de escolha, como a tela de As listas grava: a posição 0 vale; só o campo vazio (ou o
+ * que não é número) volta ao 100 de sempre. */
+export function posicaoNaLista(texto: string): number {
+  const numero = Number(texto)
+  return texto.trim() === '' || !Number.isFinite(numero) ? 100 : numero
+}

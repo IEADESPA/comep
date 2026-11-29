@@ -4,7 +4,7 @@
 // Quem não muda vê sem os botões (a tesouraria, nos dados do COMEP e nas listas). Este spec NÃO grava nada no banco:
 // o que grava (os bairros, os valores, os dados do site) está em configuracoes.spec.ts.
 // Usa só os usuários FICTÍCIOS do banco de teste.
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { arquivoDaSessao, noCelular } from './ajuda'
 
 const CARTOES = [
@@ -76,6 +76,14 @@ test.describe('a presidência', () => {
     const previa = page.getByRole('group', { name: 'Como aparece no rodapé do site' })
     if (noCelular(page)) {
       await expect(previa).toBeHidden()
+      // a ordem do desenho do celular: os campos, o logotipo e, no fim, o Salvar; sem a nota
+      await expect(form.getByText(/^O que estiver vazio não aparece no site/)).toBeHidden()
+      const topo = async (l: Locator) => (await l.boundingBox())?.y ?? Number.NaN
+      const reuniao = await topo(form.getByLabel('A reunião mensal'))
+      const logotipo = await topo(form.getByText('O logotipo', { exact: true }))
+      const salvar = await topo(form.getByRole('button', { name: 'Salvar', exact: true }))
+      expect(reuniao, 'o logotipo vem depois dos campos').toBeLessThan(logotipo)
+      expect(logotipo, 'o Salvar vem depois do logotipo').toBeLessThan(salvar)
       return
     }
     await form.getByLabel('Sigla').fill('PREVIA')

@@ -12,7 +12,7 @@ import {
 } from '../../dados/configuracoes'
 import { useCarregar } from '../../estado/useCarregar'
 import { useUmaVez } from '../../estado/useUmaVez'
-import { ordenarPorUso, textoDeUsos } from '../../utilitarios/configuracoes'
+import { ordenarPorUso, posicaoNaLista, textoDeUsos } from '../../utilitarios/configuracoes'
 import { CabecalhoConfig } from './configComum'
 import { algumDe, EDITAM_LISTAS, usePerfisDaConta } from './quemMuda'
 
@@ -259,9 +259,7 @@ function MudarItem({
       aria-label={`Mudar ${item.nome}`}
       onSubmit={(e) => {
         e.preventDefault()
-        // a posição 0 vale (o campo aceita); só o campo vazio volta ao 100 de sempre
-        const posicao = ordem.trim() === '' || !Number.isFinite(Number(ordem)) ? 100 : Number(ordem)
-        aoSalvar({ nome, ...(comOrdem ? { ordem: posicao } : {}) })
+        aoSalvar({ nome, ...(comOrdem ? { ordem: posicaoNaLista(ordem) } : {}) })
       }}
     >
       <label className="config-campo">

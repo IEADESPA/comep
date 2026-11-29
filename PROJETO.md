@@ -161,7 +161,7 @@ Organizar a gestão do Conselho em um único sistema gratuito, instalável no no
     - os demais pagam R$ 20/R$ 200;
   - os valores são definidos pela Assembleia Ordinária (Art. 7º, §3º): ficam configuráveis e guardam o histórico, para os próximos reajustes;
   - vencimentos e escolha entre mensal e anual: pergunta 18.
-- **Taxa de inscrição:** **isenta** (decisão de 12/11/2026). A assembleia pode definir um valor depois, em Configurações → Taxa de inscrição. Quando houver valor, é cobrada uma vez de quem for admitido pela assembleia, com prazo configurável (padrão: 30 dias); quem entrou no cadastro inicial não paga e o jubilado é isento.
+- **Taxa de inscrição:** **isenta** (decisão de 12/11/2026). A assembleia pode definir um valor depois, em Configurações → Mensalidade e vencimentos (a taxa de inscrição). Quando houver valor, é cobrada uma vez de quem for admitido pela assembleia, com prazo configurável (padrão: 30 dias); quem entrou no cadastro inicial não paga e o jubilado é isento.
 - **Informar pagamento**: o ministro anexa o comprovante (PIX/depósito); a tesouraria confere e confirma.
 - Situação automática **em dia / em atraso**, com lista de inadimplentes. Só vota e é votado quem está com a mensalidade em dia (Art. 11; diretoria, 11/11/2026).
 - **Categorias de receita do estatuto** (Art. 17): contribuições dos associados, ofertas, doações e outras receitas.
@@ -213,7 +213,7 @@ Decisões de 12/11/2026 (administrador técnico, com base na credencial que já 
     - se está em dia ou em atraso — em atraso fica **inapto para votar** (Art. 11);
     - até quando a credencial vale;
   - vale também para quem entra no meio do mandato (pergunta 21);
-  - em Configurações → Credencial há **duas ações separadas**, para um erro de digitação não estragar nada:
+  - em Credenciais → Validade e verso há **duas ações separadas**, para um erro de digitação não estragar nada:
     - **corrigir** a data do mandato em curso: todas as credenciais dele acompanham;
     - **registrar o novo mandato** (posse), com confirmação: as credenciais são renovadas.
 - **O que vai na credencial:**
@@ -599,7 +599,7 @@ Decisões na seção 4.5. Revisão: `docs/revisoes/fase-3.md`.
 **3.2 e 3.3 — Credencial digital, validação pública e impressão** (versão 3.0-teste.2) — concluídas em 13/11/2026
 
 - [x] "Minha credencial" (frente e verso na tela, também no app instalado) e, para a secretaria e a presidência, o menu **Credenciais** (todas: ver, imprimir, conferir)
-- [x] QR Code que se atualiza sozinho: página pública com a situação de agora (ativo, em dia ou inapto a votar, válida até o fim do mandato — Configurações → Credencial)
+- [x] QR Code que se atualiza sozinho: página pública com a situação de agora (ativo, em dia ou inapto a votar, válida até o fim do mandato — Credenciais → Validade e verso)
 - [x] Perda ou roubo: a secretaria emite outra credencial e o QR antigo passa a dizer "substituída"
 - [x] Impressão no tamanho de cartão (CR80, 85,6 × 54 mm): 5 por folha A4; uma ou várias de uma vez
 - [x] Ajuste de 13/11/2026: frente e verso **juntos** para dobrar e plastificar; o nome numa linha só e nada cortado; foto 3×4; **validade na credencial** (a impressa é impressa de novo a cada mandato; a digital muda sozinha)
