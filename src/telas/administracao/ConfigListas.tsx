@@ -259,7 +259,9 @@ function MudarItem({
       aria-label={`Mudar ${item.nome}`}
       onSubmit={(e) => {
         e.preventDefault()
-        aoSalvar({ nome, ...(comOrdem ? { ordem: Number(ordem) || 100 } : {}) })
+        // a posição 0 vale (o campo aceita); só o campo vazio volta ao 100 de sempre
+        const posicao = ordem.trim() === '' || !Number.isFinite(Number(ordem)) ? 100 : Number(ordem)
+        aoSalvar({ nome, ...(comOrdem ? { ordem: posicao } : {}) })
       }}
     >
       <label className="config-campo">
