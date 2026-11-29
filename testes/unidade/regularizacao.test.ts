@@ -228,14 +228,23 @@ describe('o que falta para ativar, no texto ao lado do botão', () => {
     assert.equal(faltaParaAtivarEmTexto([]), '')
   })
 
-  it('o que falta, por extenso', () => {
+  it('o que falta, por extenso, com a concordância', () => {
     assert.equal(faltaParaAtivarEmTexto(['endereco']), 'Falta o endereço aprovado.')
-    assert.equal(faltaParaAtivarEmTexto(['dados', 'endereco', 'quem_preside', 'cartao_cnpj']), 'Falta: os dados aprovados, o endereço aprovado, quem preside e o Cartão CNPJ conferido.')
-    assert.equal(faltaParaAtivarEmTexto(['diretoria_recusada']), 'Falta a ata nova: a diretoria foi recusada.')
+    assert.equal(faltaParaAtivarEmTexto(['dados']), 'Faltam os dados aprovados.')
+    assert.equal(faltaParaAtivarEmTexto(['quem_preside']), 'Falta quem preside.')
+    assert.equal(faltaParaAtivarEmTexto(['dados', 'endereco', 'quem_preside', 'cartao_cnpj']), 'Faltam: os dados aprovados, o endereço aprovado, quem preside e o Cartão CNPJ conferido.')
+  })
+
+  it('a diretoria recusada, sozinha ou no meio da lista (um só sinal de dois-pontos)', () => {
+    assert.equal(faltaParaAtivarEmTexto(['diretoria_recusada']), 'Falta a ata nova da diretoria (o item foi recusado).')
+    assert.equal(faltaParaAtivarEmTexto(['diretoria_recusada', 'cartao_cnpj']), 'Faltam: a ata nova da diretoria (o item foi recusado) e o Cartão CNPJ conferido.')
+    const tudo = faltaParaAtivarEmTexto(['dados', 'diretoria_recusada', 'cartao_cnpj', 'cartao_na_fila'])
+    assert.equal(tudo, 'Faltam: os dados aprovados, a ata nova da diretoria (o item foi recusado) e conferir o Cartão CNPJ que chegou.')
+    assert.equal(tudo.split(':').length, 2)
   })
 
   it('o Cartão na fila: conferir o que chegou (sem repetir que falta o conferido)', () => {
     assert.equal(faltaParaAtivarEmTexto(['cartao_cnpj', 'cartao_na_fila']), 'Falta conferir o Cartão CNPJ que chegou.')
-    assert.equal(faltaParaAtivarEmTexto(['endereco', 'cartao_na_fila']), 'Falta: o endereço aprovado e conferir o Cartão CNPJ que chegou.')
+    assert.equal(faltaParaAtivarEmTexto(['endereco', 'cartao_na_fila']), 'Faltam: o endereço aprovado e conferir o Cartão CNPJ que chegou.')
   })
 })

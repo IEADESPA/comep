@@ -174,19 +174,24 @@ export function oQueFaltaParaAtivar(
 const NOME_DA_FALTA: Record<FaltaParaAtivar, string> = {
   dados: 'os dados aprovados',
   endereco: 'o endereço aprovado',
-  diretoria_recusada: 'a ata nova: a diretoria foi recusada',
+  diretoria_recusada: 'a ata nova da diretoria (o item foi recusado)',
   quem_preside: 'quem preside',
   cartao_cnpj: 'o Cartão CNPJ conferido',
   cartao_na_fila: 'conferir o Cartão CNPJ que chegou',
 }
 
-/** "Falta o endereço aprovado.", "Falta: os dados aprovados e o Cartão CNPJ conferido."; vazio quando nada falta. */
+/**
+ * "Falta o endereço aprovado.", "Faltam os dados aprovados.", "Faltam: os dados aprovados e o Cartão CNPJ conferido.";
+ * vazio quando nada falta.
+ */
 export function faltaParaAtivarEmTexto(falta: readonly FaltaParaAtivar[]): string {
   // com o Cartão na fila, o que falta é conferir o que chegou (não repete que falta o conferido)
-  const nomes = falta.filter((f) => f !== 'cartao_cnpj' || !falta.includes('cartao_na_fila')).map((f) => NOME_DA_FALTA[f])
+  const itens = falta.filter((f) => f !== 'cartao_cnpj' || !falta.includes('cartao_na_fila'))
+  const nomes = itens.map((f) => NOME_DA_FALTA[f])
   if (nomes.length === 0) return ''
-  if (nomes.length === 1) return `Falta ${nomes[0]}.`
-  return `Falta: ${nomes.slice(0, -1).join(', ')} e ${nomes[nomes.length - 1]}.`
+  // um só: o verbo concorda com ele ("os dados", no plural)
+  if (nomes.length === 1) return `${itens[0] === 'dados' ? 'Faltam' : 'Falta'} ${nomes[0]}.`
+  return `Faltam: ${nomes.slice(0, -1).join(', ')} e ${nomes[nomes.length - 1]}.`
 }
 
 /** Até quando vai a tolerância do alvará que vence em 31/12 ("31/01" com 31 dias); null sem tolerância. */
