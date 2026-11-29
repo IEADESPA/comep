@@ -210,6 +210,19 @@ As telas aprovadas pelo usuário na página de propostas (roteiro e regras em `d
 - "Para você": votações abertas, pedidos de AGE para assinar, faltas seguidas, a próxima assembleia convocada (com a presença confirmada ou não), eventos com inscrição aberta e a situação da contribuição.
 - O sino é montado com o que já existe: votação aberta, pedido de AGE para assinar, assembleia convocada, aviso no mural e pendência no pedido de associação. O "lido" fica guardado no aparelho.
 
+**Diferenças do desenho** (para o presidente confirmar):
+
+1. **A prévia "Como aparece no site" segue o desenho, mas o rodapé de verdade, não.** A prévia é o bloco vermelho do
+   desenho, com o símbolo, a sigla e as três linhas. O rodapé do site continua com o mesmo visual: cinza, centralizado
+   e sem o símbolo. Ele tem as mesmas linhas e, no fim, a frase de sempre e o CNPJ. O rodapé do site não foi
+   redesenhado nesta rodada.
+2. **No celular, os Dados do COMEP têm todos os campos.** O desenho do celular só mostra o nome, a sigla, o CNPJ, a
+   sede e o WhatsApp. A tela também traz o e-mail, o Instagram, o YouTube, a reunião e o rótulo "Contato e redes". Assim
+   a secretaria muda tudo pelo telefone. A ordem é a do desenho: os campos, o logotipo e o Salvar.
+3. **O "Falta preencher" do cartão não conta o logotipo.** Ele conta o CNPJ, a sede, o WhatsApp e o e-mail. O desenho
+   conta o logotipo ("Falta o CNPJ, a sede e o logotipo"), mas o logotipo ainda não pode ser mandado, e o aviso não
+   sairia nunca.
+
 **Decisões tomadas sem o desenho:**
 
 - A troca claro/escuro no celular fica no Menu (o desenho do celular só mostrava o sino e o Menu).
@@ -1494,10 +1507,12 @@ alto continua o do sistema (a divergência aceita em 28/11/2026 nas telas da rod
 - **Dados do COMEP:** o nome, a sigla, o CNPJ, a sede, o WhatsApp da secretaria, o e-mail, o Instagram, o YouTube e a
   reunião mensal, com a prévia do rodapé do site (no computador), que muda enquanto se escreve. Mudam a secretaria, a
   presidência e o administrador técnico, como no banco; quem só vê encontra os campos travados e o aviso. O logotipo
-  aparece com o símbolo provisório e "Em breve".
+  aparece com o símbolo provisório e "Em breve". No celular, uma coluna só: os campos, o logotipo e, no fim, o Salvar
+  (sem a nota e sem a prévia).
 - **As listas:** os títulos de ministro e os bairros, cada item com quantos o usam ("14 ministros", "nenhuma
   igreja"), os 6 mais usados primeiro e o "Ver os N". O nome do item abre a mudança (nos títulos, também a posição nas
-  listas de escolha). Arquivar pergunta antes; no celular, fica dentro da mudança. No celular, uma lista de cada vez.
+  listas de escolha; a posição 0 vale). Arquivar pergunta antes; no celular, fica dentro da mudança. No celular, uma
+  lista de cada vez.
   Ao lado, "Para que servem" (no computador).
 - **Pagamentos:** "Em breve" até a fin-lancamento, sem o "Falta preencher". A chave PIX e a conta nunca vão para a
   `dados_comep`, que o visitante lê.
@@ -1506,8 +1521,14 @@ alto continua o do sistema (a divergência aceita em 28/11/2026 nas telas da rod
   AGE, e onde ficam os prazos da regularização); as assembleias e reuniões (os meses e o dia da AGO, a convocação, a
   2ª chamada e a reunião mensal); o caixa.
 
-**O site:** o rodapé mostra a sigla e o nome do COMEP (as mesmas linhas da prévia), e o "Fale com o COMEP" só mostra o
-que está preenchido. Antes, o vazio aparecia como "—"; sem nada preenchido, a seção some.
+**O site:**
+
+- **O nome e a sigla** dos Dados do COMEP aparecem em três lugares: no alto do site, no título da página inicial e no
+  rodapé. Enquanto os dados não chegam, o site mostra os de hoje.
+- **O rodapé** tem as linhas da prévia: o nome, o WhatsApp e o e-mail, e a reunião. No fim, vêm a frase de sempre e o
+  CNPJ, quando estiver preenchido.
+- **O "Fale com o COMEP"** só mostra o que está preenchido. Antes, o vazio aparecia como "—". Sem nada preenchido, a
+  seção some.
 
 **No banco** (migração `20261128210000_configuracoes_nome_e_listas.sql`, testes em
 `testes/banco/configuracoes_inicio.test.ts`):
@@ -1544,6 +1565,41 @@ que está preenchido. Antes, o vazio aparecia como "—"; sem nada preenchido, a
 - a unidade (`configuracoesInicio.test.ts`, 14 testes): vista falhar antes (o módulo não existia);
 - o `npm test` inteiro: 1051 de 1051; `tsc -b`, oxlint e o build sem erro;
 - o ponta a ponta está escrito e não rodou. Os specs que abriam a página longa (`configuracoes`, `conducao` e
-  `pedido`) apontam para as páginas novas. O spec novo, `configuracoes-cartoes.spec.ts`, não grava nada no banco;
-- **pendente:** rodar esses specs e tirar os pares aprovado × construído, no claro e no escuro, no computador e no
-  celular. Os dois pedem o comep-teste, e a migração ainda não foi aplicada lá.
+  `pedido`) apontam para as páginas novas. O spec novo, `configuracoes-cartoes.spec.ts`, não grava nada no banco.
+
+**O portão (28/11/2026) não aprovou: 1 bloqueia e 5 menores.** As correções:
+
+- **B-1 (bloqueia):** o `site.spec.ts` esperava o "CNPJ:" e o "Fale com o COMEP" sempre. Agora o site recebe os
+  dados do COMEP pelo `page.route`, sem gravar nada no banco de teste, e o spec confere dois casos: os dados vazios,
+  como começa a produção, e os dados preenchidos.
+  - Os outros specs que olham o alto ou o rodapé do site foram procurados com grep. Só o `em-breve` usa os dados do
+    COMEP, e ele já usava o `page.route`.
+  - Num build ligado a um banco falso, sem o comep-teste, o spec passou inteiro: 16 de 16, no computador e no celular.
+  - Os dois testes novos falham com o site da main. O dos dados preenchidos falha também com o site do ramo antes da
+    correção.
+- **M-1:** seis mutações sobreviviam aos testes do banco, e agora cada uma derruba um teste. Os testes novos conferem:
+  - que a linha de título arquivada não vale;
+  - que o título arquivado sai da contagem;
+  - os dois `revoke`: nem o visitante nem um papel qualquer executam as funções;
+  - o `security definer`: a tesouraria e o administrador técnico, que não leem os títulos das pessoas, recebem a
+    mesma contagem;
+  - que quem entra sem perfil nenhum recebe o 42501.
+- **M-2, M-3 e M-4:** a prévia como no desenho, o nome e a sigla no site e o celular dos Dados na ordem do desenho
+  (acima). O que difere do desenho está nas "Diferenças do desenho".
+- **M-5:** os textos que ficaram para trás:
+  - a descrição das Configurações no menu, que a busca usa;
+  - o `PROJETO.md`;
+  - o exemplo da carga inicial nesta seção;
+  - a inscrição num evento, que mandava falar "pelos contatos da página inicial".
+- **Fora do ramo, apontado pelo portão:** a posição 0 de um título agora vale. Antes, gravava 100.
+- **Depois das correções:**
+  - os testes do banco: 10 de 10;
+  - a unidade: 15 testes em `configuracoesInicio.test.ts`, vistos falhar antes;
+  - o `npm test` inteiro: 1054 de 1054;
+  - `tsc -b`, oxlint e o build passaram sem erro.
+
+**Pendente, com o comep-teste:**
+
+- aplicar a migração `20261128210000`;
+- rodar os specs mexidos (`configuracoes`, `configuracoes-cartoes`, `conducao` e `pedido`);
+- tirar os pares aprovado × construído, no claro e no escuro, no computador e no celular.
