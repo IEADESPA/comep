@@ -338,7 +338,7 @@ test('carga inicial: a presidência aprova o pedido como associado num passo só
     // 4. Depois da data, o "Cadastrar ministro" fecha. A presidência muda a data nas Configurações e, no fim, volta a de
     // antes (o banco de teste segue com a carga aberta para os outros testes)
     await trocarPara(page, 'presidencia')
-    await page.goto('configuracoes#carga-inicial')
+    await page.goto('configuracoes/carga-inicial')
     const secao = page.getByRole('form', { name: 'Carga inicial dos associados' })
     const campo = secao.getByLabel(/^A carga inicial vai até/)
     await expect(campo).not.toHaveValue('')
@@ -354,7 +354,7 @@ test('carga inicial: a presidência aprova o pedido como associado num passo só
       await expect(page.getByText(`O cadastro direto de associado anterior ao sistema foi até ${dataBr(ontem)}.`, { exact: false })).toBeVisible()
       await expect(page.getByLabel(/^Nome completo/)).toHaveCount(0)
     } finally {
-      await page.goto('configuracoes#carga-inicial')
+      await page.goto('configuracoes/carga-inicial')
       await campo.fill(fimDeAntes)
       await secao.getByRole('button', { name: 'Salvar a data' }).click()
       await expect(mensagemNaTela(page, `A carga inicial vai até ${dataBr(fimDeAntes)}.`)).toBeVisible()

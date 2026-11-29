@@ -19,7 +19,7 @@ test.skip(emBreve('/assembleias'), 'Assembleias (a condução): "Em breve" no la
 test.use({ storageState: arquivoDaSessao('presidencia') })
 
 async function regras(page: Page, antecedencia: string, minutos: string) {
-  await page.goto('configuracoes#assembleias')
+  await page.goto('configuracoes/assembleias')
   const form = page.getByRole('form', { name: 'Regras das assembleias' })
   await form.getByLabel(/^Antecedência mínima/).fill(antecedencia)
   await form.getByLabel(/^Minutos até a 2ª chamada/).fill(minutos)
