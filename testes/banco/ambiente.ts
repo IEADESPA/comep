@@ -71,12 +71,24 @@ const MIGRACOES = readdirSync(PASTA_MIGRACOES)
   .filter((arquivo) => arquivo.endsWith('.sql'))
   .sort()
 
+/** A migração que põe o banco no fuso de Parauapebas (alter database ... set timezone to 'America/Belem'). */
+const MIGRACAO_DO_FUSO = '20261112210000'
+
+/** O dia de hoje em Parauapebas (AAAA-MM-DD), o mesmo `current_date` do banco: das 21h à meia-noite, o UTC já é amanhã. */
+export function hojeEmBelem(): string {
+  return new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Belem' })
+}
+
 async function aplicar(db: PGlite, arquivo: string): Promise<void> {
   try {
     await db.exec(readFileSync(join(PASTA_MIGRACOES, arquivo), 'utf8'))
   } catch (erro) {
     throw new Error(`Falha ao aplicar a migração ${arquivo}: ${(erro as Error).message}`)
   }
+  // O `alter database ... set timezone` só vale nas conexões novas (na produção, todas as de depois dela), e o PGlite tem
+  // uma conexão só, aberta antes: a sessão passa para Belém aqui, e as migrações seguintes e os testes rodam como na
+  // produção. Sem isso, o current_date seria o de UTC, e das 21h à meia-noite de Belém ele já é o dia seguinte.
+  if (arquivo.startsWith(MIGRACAO_DO_FUSO)) await db.exec(`set timezone to 'America/Belem'`)
 }
 
 /**
