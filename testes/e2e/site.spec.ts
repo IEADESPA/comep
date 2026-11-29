@@ -1,5 +1,5 @@
 // Site institucional (público): o que qualquer visitante vê.
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './base'
 
 /** Os dados do COMEP como começa a produção: só o nome e a sigla de partida, o resto vazio. */
 const DADOS_VAZIOS = {

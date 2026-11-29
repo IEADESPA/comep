@@ -1,6 +1,6 @@
 // Fase 1.3: portal do ministro (meu perfil, troca de igreja, senha) e painel do presidente de igreja.
 // Dados FICTÍCIOS do banco de teste; os associados e igrejas criados aqui são arquivados no fim.
-import { expect, test } from '@playwright/test'
+import { expect, test } from './base'
 import {
   abrirFichaDoMinistro,
   arquivarAssociadoDeTeste,

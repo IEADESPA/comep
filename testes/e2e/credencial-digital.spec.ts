@@ -1,7 +1,7 @@
 // Fase 3.2/3.3: credencial digital, impressão no tamanho real (85,6 mm, frente e verso juntos para dobrar) e
 // validação pública pelo QR Code; a nova credencial (perda) invalida a antiga. Nome bem comprido: tudo precisa caber
 // (nada cortado nem empurrado). Associado FICTÍCIO criado pelo próprio teste (e arquivado no fim).
-import { expect, test } from '@playwright/test'
+import { expect, test } from './base'
 import {
   arquivarAssociadoDeTeste,
   cpfAleatorio,

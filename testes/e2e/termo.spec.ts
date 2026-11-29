@@ -7,7 +7,7 @@
 // atender mostra o que acontece, sem volta, e pede a confirmação. Aqui ela olha a confirmação sem confirmar e fecha o
 // pedido como "A pessoa desistiu", para não deixar pedido aberto nem desligar ninguém no banco de teste. A secretaria vê
 // as versões e quem aceitou. Também: Meu perfil › Segurança.
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './base'
 import { arquivarAssociadoDeTeste, arquivoDaSessao, cadastrarMinistro, abrirAbaDaFicha, mensagemNaTela, sufixoUnico, trocarPara } from './ajuda'
 
 test.use({ storageState: arquivoDaSessao('presidencia') })

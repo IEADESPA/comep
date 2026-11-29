@@ -2,7 +2,7 @@
 // desenha um texto no editor de tela inteira (no computador), diz quem recebe (a igreja fictícia A), confere quem
 // recebe hoje e a credencial de um ministro dessa igreja, e arquiva o modelo no fim (nada se apaga).
 // No celular, o editor avisa que é feito no computador; o modelo é posto em uso pela tela "Quem recebe".
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './base'
 import { arquivoDaSessao, escolherOpcaoCom, mensagemNaTela, noCelular, sufixoUnico } from './ajuda'
 import { emBreve } from '../../src/componentes/menu'
 

@@ -25,7 +25,8 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   retries: process.env.CI ? 1 : 0,
-  // Só o log na tela: nenhum relatório em arquivo, que poderia levar o rastro com a sessão
+  // Só o log na tela: nenhum relatório em arquivo, que poderia levar o rastro com a sessão (e o relatório HTML mostra
+  // cada "Fill" com o valor digitado, inclusive a senha das contas de teste)
   reporter: 'list',
   // Rede de verdade: o login no Supabase às vezes passa de 5 s (padrão do Playwright)
   timeout: 60_000,
@@ -33,10 +34,13 @@ export default defineConfig({
   use: {
     baseURL: urlExterna ?? 'http://localhost:4173/comep/',
     locale: 'pt-BR',
-    // No GitHub (repositório público), nem rastro nem foto: o rastro guarda a senha digitada no login e a sessão.
-    // No computador, ficam só na pasta local test-results (fora do Git), para achar o defeito.
+    // No GitHub (repositório público), nada de rastro: ele guarda a senha digitada no login e a sessão. A foto da tela
+    // que falhou, sim: os dados do comep-teste são fictícios e o campo de senha sai com bolinhas. O workflow sobe SÓ as
+    // fotos (.png), por poucos dias; o error-context.md fica de fora, porque o resumo da tela dele mostra o texto
+    // digitado num campo de senha. O que a tela tinha e os pedidos sem resposta saem no log (testes/e2e/base.ts).
+    // No computador, tudo fica na pasta local test-results (fora do Git), para achar o defeito.
     trace: process.env.CI ? 'off' : 'retain-on-failure',
-    screenshot: process.env.CI ? 'off' : 'only-on-failure',
+    screenshot: 'only-on-failure',
     // Sem a placa de vídeo: num dos notebooks da equipe, o navegador sem tela com a GPU dá tela azul (regra da bancada)
     launchOptions: { args: ['--disable-gpu'] },
   },

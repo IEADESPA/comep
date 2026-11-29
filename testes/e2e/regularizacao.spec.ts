@@ -3,7 +3,7 @@
 // a presidência confere e a igreja volta a ser regular. Depois, o envio antecipado: o alvará do ano seguinte, mandado
 // antes de vencer, fica guardado e entra sozinho no dia certo.
 // Dados FICTÍCIOS do banco de teste; o pastor e a igreja criados aqui são arquivados no fim (nada se apaga).
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from './base'
 import {
   abrirAbaDaIgreja,
   arquivarAssociadoDeTeste,

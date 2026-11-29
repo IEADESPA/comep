@@ -1,6 +1,6 @@
 // Fase 1.2 (parte 1): configurações, pastor presidente/jubilado e as duas colunas independentes.
 // Dados FICTÍCIOS no banco de teste; o que o teste cria, ele mesmo arquiva no fim (nada se apaga).
-import { expect, test } from '@playwright/test'
+import { expect, test } from './base'
 import {
   abrirAbaDaFicha,
   arquivarCadastroAberto,

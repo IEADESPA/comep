@@ -254,7 +254,19 @@ export async function descreverTela(page: Page): Promise<string> {
       `Pedidos ao Supabase com erro ou demora (os últimos):${vigia.problemas.length ? `\n  ${vigia.problemas.join('\n  ')}` : ' nenhum'}`,
     )
   }
-  return linhas.join('\n')
+  return esconderSenhas(linhas.join('\n'))
+}
+
+/**
+ * O resumo da tela mostra o que foi digitado, inclusive num campo de senha. As senhas das contas de teste (os Secrets
+ * E2E_SENHA_*) saem como "***" também fora do GitHub (que só as esconde no próprio log).
+ */
+function esconderSenhas(texto: string): string {
+  let limpo = texto
+  for (const [nome, valor] of Object.entries(process.env)) {
+    if (nome.startsWith('E2E_SENHA') && valor && valor.length >= 4) limpo = limpo.split(valor).join('***')
+  }
+  return limpo
 }
 
 /** Espera o alvo aparecer; se não vier, o erro diz o que a tela mostrava (ver descreverTela). O erro do expect vai como "cause". */

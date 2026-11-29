@@ -1,5 +1,5 @@
 // Entra uma vez com cada usuário fictício e guarda a sessão (playwright/.auth, fora do repositório).
-import { expect, test as preparar } from '@playwright/test'
+import { expect, test as preparar } from './base'
 import { USUARIOS, arquivoDaSessao, entrar, type NomeUsuario } from './ajuda'
 
 for (const nome of Object.keys(USUARIOS) as NomeUsuario[]) {

@@ -2,7 +2,7 @@
 // 27/11/2026): o pedido de associação ao vivo, do "Como se associar" às boas-vindas, durante a carga inicial (a secretaria
 // aprova na hora, e a igreja escrita deixa o ministro em regularização) e depois da data (o caminho do estatuto, com a
 // assembleia). Tudo com dados FICTÍCIOS no banco de teste (e-mails @example.com). Os associados criados são arquivados no fim.
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from './base'
 import {
   abrirAbaDaFicha,
   abrirFichaDoMinistro,

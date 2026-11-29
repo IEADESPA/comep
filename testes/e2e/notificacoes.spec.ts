@@ -5,7 +5,7 @@
 // pública no build (a variável TESTE_VAPID_PUBLICA do GitHub, ligada em 21/11/2026) e sem ela (a tela diz que o envio
 // ainda vai ser ligado). O Chrome sem tela não tem o serviço de push do navegador: uma inscrição FALSA faz o papel
 // dele, e no fim o teste para de receber (a inscrição é arquivada no banco, e o job enviar-avisos não manda para ela).
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './base'
 
 /** O endereço da inscrição falsa (sempre o mesmo: a sobra de uma rodada cortada é reaproveitada e arquivada no fim). */
 const ENDERECO_FALSO = 'https://e2e.invalid/comep/inscricao-falsa'

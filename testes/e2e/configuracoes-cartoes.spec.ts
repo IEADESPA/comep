@@ -4,7 +4,7 @@
 // Quem não muda vê sem os botões (a tesouraria, nos dados do COMEP e nas listas). Este spec NÃO grava nada no banco:
 // o que grava (os bairros, os valores, os dados do site) está em configuracoes.spec.ts.
 // Usa só os usuários FICTÍCIOS do banco de teste.
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from './base'
 import { arquivoDaSessao, noCelular } from './ajuda'
 
 const CARTOES = [

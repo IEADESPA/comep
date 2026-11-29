@@ -2,7 +2,7 @@
 // No computador, a coluna vermelha vira o menu do módulo (Início, o módulo com "N funções", as funções e as
 // subfunções da função aberta). No celular, um botão logo abaixo da barra vermelha abre a lista das funções.
 // Nada de abas no alto para os submódulos, e nada de barra embaixo no celular.
-import { expect, test } from '@playwright/test'
+import { expect, test } from './base'
 import { abrirFuncao, arquivoDaSessao, funcoesDoModulo, nomeDaFuncao, noCelular } from './ajuda'
 import { emBreve } from '../../src/componentes/menu'
 

@@ -1,6 +1,6 @@
 // Portal do membro: login e "cada um vê só o que lhe cabe", com usuários fictícios do banco de teste.
 // A proteção real dos dados está no banco (testes/banco/); aqui se confere o que cada perfil enxerga.
-import { expect, test } from '@playwright/test'
+import { expect, test } from './base'
 import { USUARIOS, abrirMenu, abrirModulos, arquivoDaSessao, entrar, nomeDaFuncao, preencherLogin, saudacao, sair } from './ajuda'
 import { emBreve } from '../../src/componentes/menu'
 

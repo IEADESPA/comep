@@ -4,7 +4,7 @@
 // extrato com o "De onde veio" levando a essa tela (antes, ao "Sem acesso" de Credenciais) e desfaz o pagamento (a
 // entrada é cancelada). No fim, o modelo é arquivado (nada se apaga). O Conselho Fiscal vê o Caixa, mas não essa
 // subfunção. O modelo nunca fica em uso: os ministros da igreja A continuam com a credencial de sempre.
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './base'
 import { abrirFuncao, arquivoDaSessao, escolherOpcaoCom, funcoesDoModulo, mensagemNaTela, nomeDaFuncao, sufixoUnico, trocarPara } from './ajuda'
 import { emBreve } from '../../src/componentes/menu'
 

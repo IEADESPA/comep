@@ -2,7 +2,7 @@
 // fictício fixo ("Cadeira de teste (E2E)", criado na primeira rodada), pede 2 em nome de uma igreja fictícia, aprova,
 // registra a retirada e a devolução (tudo volta, então a quantidade não muda). As regras finas (agenda, antecedência,
 // termo, baixa do que falta) estão nos testes do banco: testes/banco/patrimonio.test.ts.
-import { expect, test } from '@playwright/test'
+import { expect, test } from './base'
 import { abrirFuncao, abrirModulos, arquivoDaSessao, funcoesDoModulo, mensagemNaTela, nomeDaFuncao } from './ajuda'
 import { emBreve } from '../../src/componentes/menu'
 

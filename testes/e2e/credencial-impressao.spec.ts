@@ -3,7 +3,7 @@
 //     marcas de corte fora dela; com 1 no pedaço, a outra vai para a folha inteira;
 //   * a credencial do ministro de uma igreja sem registro sai cinza, com a faixa de aviso, e a conferência pelo QR
 //     mostra a readequação e o prazo. Igreja e ministro FICTÍCIOS, criados e arquivados pelo próprio teste.
-import { expect, test } from '@playwright/test'
+import { expect, test } from './base'
 import {
   abrirAbaDaIgreja,
   arquivarAssociadoDeTeste,

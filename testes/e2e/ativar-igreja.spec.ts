@@ -4,7 +4,7 @@
 // o acompanhamento dizem a regra nova, e a presidência vê o que falta ao lado do botão, aprova, confere o Cartão e ativa.
 // Dados FICTÍCIOS do banco de teste; o pastor e a igreja criados aqui são arquivados no fim (nada se apaga), também
 // quando o teste para no meio.
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './base'
 import {
   arquivarCadastroAberto,
   arquivarIgrejaAberta,

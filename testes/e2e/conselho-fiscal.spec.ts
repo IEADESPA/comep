@@ -2,7 +2,7 @@
 // O Conselho aprova um mês, pede esclarecimento noutro, a tesouraria responde (com o comprovante) e o Conselho aprova.
 // Usa os dois meses antes do atual (dentro do exercício de hoje). Os lançamentos do teste são de R$ 1,00 e são
 // cancelados no fim: o mês muda de novo, e a próxima execução aprova outra vez (a aprovação antiga fica arquivada).
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './base'
 import { abrirFuncao, funcoesDoModulo, mensagemNaTela, nomeDaFuncao, sufixoUnico, trocarPara } from './ajuda'
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']

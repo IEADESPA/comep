@@ -1,6 +1,6 @@
 // Fase 5.4: mural de avisos e painel da presidência. O aviso fictício vem de testes/dados/semente-mural-teste.sql
 // (quem publica é a secretaria; a publicação é testada no banco: mural_painel.test.ts).
-import { expect, test } from '@playwright/test'
+import { expect, test } from './base'
 import { abrirModulos, arquivoDaSessao } from './ajuda'
 import { emBreve } from '../../src/componentes/menu'
 

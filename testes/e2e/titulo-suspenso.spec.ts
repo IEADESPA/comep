@@ -4,7 +4,7 @@
 // novo: o banco recusa (testes/banco/titulo_suspenso.test.ts), e a ficha recarrega e mostra a suspensão (quando, quem e
 // o motivo, que só o COMEP lê). O "Registrar novo título" dá lugar ao caminho próprio (a igreja devolve, ou a secretaria
 // desfaz em Mudanças das igrejas). Dados FICTÍCIOS; o ministro é arquivado no fim, também quando um passo falha.
-import { expect, test } from '@playwright/test'
+import { expect, test } from './base'
 import {
   abrirAbaDaFicha,
   abrirFichaDoMinistro,

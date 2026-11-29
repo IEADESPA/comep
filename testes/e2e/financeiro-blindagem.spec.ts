@@ -3,7 +3,7 @@
 // origem), entram no saldo e aparecem no mês do Conselho Fiscal. No fim, a inscrição é estornada (o lançamento é
 // cancelado) e a despesa é cancelada no Caixa, e o saldo volta.
 // O evento FICTÍCIO, com o orçamento já aprovado, vem de testes/dados/semente-blindagem-teste.sql.
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './base'
 import { abrirFuncao, arquivoDaSessao, mensagemNaTela, sufixoUnico, trocarPara } from './ajuda'
 import { emBreve } from '../../src/componentes/menu'
 
