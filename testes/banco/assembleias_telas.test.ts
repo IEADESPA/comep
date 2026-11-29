@@ -100,12 +100,28 @@ describe('Parte 14 — assembleias: portaria, roteiro, convidados e resoluções
       )
       assert.notEqual(r.rows[0].a, r.rows[0].b)
       assert.equal(r.rows[0].a, r.rows[0].c)
-      const anterior = await db.query<{ c: string }>(
-        `select interno.codigo_da_portaria(segredo, floor(extract(epoch from now()) / 60)::bigint - 1) as c
-         from public.encontro_portarias where encontro_id = $1`,
-        [hoje],
-      )
-      const r2 = await um<{ resultado: string }>(outro, 'select public.marcar_minha_presenca($1, $2, false) as r', [hoje, anterior.rows[0].c])
+      // O código do minuto anterior e a marcação, na mesma transação: o now() das duas é um só, e a virada do minuto
+      // entre elas não muda a conta. O "outro" entra só nesta transação (set local), porque o como() é da sessão.
+      await db.exec('begin')
+      let r2: { resultado: string }
+      try {
+        const anterior = await db.query<{ c: string }>(
+          `select interno.codigo_da_portaria(segredo, floor(extract(epoch from now()) / 60)::bigint - 1) as c
+           from public.encontro_portarias where encontro_id = $1`,
+          [hoje],
+        )
+        await db.query("select set_config('request.jwt.claim.sub', $1, true)", [outro])
+        await db.exec('set local role authenticated')
+        const marcou = await db.query<{ r: { resultado: string } }>('select public.marcar_minha_presenca($1, $2, false) as r', [
+          hoje,
+          anterior.rows[0].c,
+        ])
+        r2 = marcou.rows[0].r
+        await db.exec('commit')
+      } catch (erro) {
+        await db.exec('rollback')
+        throw erro
+      }
       assert.equal(r2.resultado, 'registrada')
     })
 
