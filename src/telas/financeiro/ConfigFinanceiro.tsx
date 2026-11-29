@@ -488,6 +488,7 @@ export function ContasECategorias({ semTitulo = false }: { semTitulo?: boolean }
                 void umaVez(async () => {
                   const saldo = lerValor(saldoInicial)
                   if (saldo === null) return concluir({ erro: `Saldo inicial inválido. ${DICA_VALOR}.` }, '')
+                  if (saldo < 0) return concluir({ erro: SALDO_NEGATIVO }, '')
                   if (concluir(await criarConta(nomeConta, tipoConta, saldo, desde), `Conta "${nomeConta.trim()}" criada.`)) {
                     setNomeConta('')
                   }
@@ -582,7 +583,12 @@ export function ContasECategorias({ semTitulo = false }: { semTitulo?: boolean }
   )
 }
 
-/** Ajusta o saldo inicial de uma conta. O banco recusa se o período dela já foi fechado na prestação de contas. */
+const SALDO_NEGATIVO = 'O saldo inicial não pode ser negativo.'
+
+/**
+ * Ajusta o saldo inicial de uma conta. O banco recusa (S4-01): o saldo negativo, a conta que já tem lançamento, o mês
+ * que o Conselho Fiscal já aprovou e o período fechado na prestação de contas.
+ */
 function AjustarSaldo({
   conta,
   concluir,
@@ -604,6 +610,7 @@ function AjustarSaldo({
           void umaVez(async () => {
             const numero = lerValor(valor)
             if (numero === null) return concluir({ erro: `Saldo inicial inválido. ${DICA_VALOR}.` }, '')
+            if (numero < 0) return concluir({ erro: SALDO_NEGATIVO }, '')
             concluir(
               await alterarConta(conta.id, { nome: conta.nome, saldo_inicial: numero, saldo_inicial_em: desde }),
               `Saldo inicial de "${conta.nome}" ajustado.`,
@@ -630,7 +637,10 @@ function AjustarSaldo({
           Salvar
         </button>
       </form>
-      <p className="detalhe">Depois que o exercício é fechado na prestação de contas, o saldo inicial não muda mais.</p>
+      <p className="detalhe">
+        O saldo inicial se acerta antes do primeiro lançamento da conta e antes de o Conselho Fiscal aprovar os meses dele.
+        Depois, não muda mais: a correção é um lançamento no Caixa.
+      </p>
     </details>
   )
 }

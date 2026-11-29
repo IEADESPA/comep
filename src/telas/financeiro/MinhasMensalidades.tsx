@@ -20,6 +20,7 @@ import {
 import { useSessao } from '../../estado/contexto'
 import { useCarregar } from '../../estado/useCarregar'
 import { useUmaVez } from '../../estado/useUmaVez'
+import { avisosDaMensalidade } from '../../utilitarios/avisosDaMensalidade'
 import { formatarData, hojeIso } from '../../utilitarios/formatos'
 import { prepararComprovante } from '../../utilitarios/imagens'
 
@@ -234,8 +235,8 @@ function Conteudo({ pessoaId }: { pessoaId: string }) {
 
 function LinhaCobranca({ cobranca: c, hoje, aoPagar }: { cobranca: Cobranca; hoje: string; aoPagar: () => void }) {
   const estado = estadoDaCobranca(c, hoje)
-  const recusado = [...c.informes].sort((a, b) => b.criado_em.localeCompare(a.criado_em)).find((i) => i.situacao === 'recusado')
   const aberta = estado === 'vencida' || estado === 'a_vencer'
+  const avisos = aberta ? avisosDaMensalidade(c) : []
   return (
     <li className="linha-mes" aria-label={nomeDaCobranca(c)}>
       <strong className="linha-mes-nome">{nomeDaCobranca(c)}</strong>
@@ -252,7 +253,11 @@ function LinhaCobranca({ cobranca: c, hoje, aoPagar }: { cobranca: Cobranca; hoj
           Enviar comprovante
         </button>
       )}
-      {aberta && recusado && <span className="linha-mes-aviso">Pagamento informado recusado pela tesouraria: {recusado.motivo_recusa}</span>}
+      {avisos.map((aviso) => (
+        <span key={aviso} className="linha-mes-aviso">
+          {aviso}
+        </span>
+      ))}
     </li>
   )
 }
