@@ -100,6 +100,7 @@ type Dados = {
   buscarMinhaConta: (usuarioId: string) => Promise<ResultadoConta>
   cliente: () => ClienteDoAplicativo
   criarLogin: (email: string, senha: string, extras: { nome?: string; codigoAcesso?: string }) => Promise<{ dados: null; erro: string | null }>
+  redefinirSenha: (email: string, codigo: string, senha: string) => Promise<{ dados: null; erro: string | null }>
 }
 
 /** O que o servidor de mentira faz com cada pedido: responde (status e corpo), falha (sem internet) ou fica sem resposta. */
@@ -109,18 +110,21 @@ describe('com o cliente do aplicativo e um servidor de mentira: a conta de quem 
   let dados: Dados
   const fetchDeVerdade = globalThis.fetch
   let respostas: Record<string, Resposta> = {}
+  /** Os caminhos que chegaram ao servidor de mentira, na ordem. */
+  let pedidos: string[] = []
 
   before(async () => {
     dados = await montar<Dados>(
       'dados-conta',
       `export { buscarMinhaConta } from './src/dados/perfis'
        export { cliente } from './src/dados/cliente'
-       export { criarLogin } from './src/dados/codigos'`,
+       export { criarLogin, redefinirSenha } from './src/dados/codigos'`,
       { VITE_SUPABASE_URL: 'https://exemplo.invalido', VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_ficticia' },
     )
     // o servidor de mentira: o cliente do aplicativo chama o fetch global a cada pedido
     globalThis.fetch = ((endereco: RequestInfo | URL, init?: RequestInit) => {
       const caminho = new URL(String(endereco)).pathname
+      pedidos.push(caminho)
       const resposta = respostas[caminho] ?? { status: 404, corpo: { code: 'PGRST000', message: 'não previsto no teste' } }
       if (resposta === 'sem resposta') {
         return new Promise<Response>((_r, desistir) => init?.signal?.addEventListener('abort', () => desistir(init.signal?.reason)))
@@ -135,6 +139,7 @@ describe('com o cliente do aplicativo e um servidor de mentira: a conta de quem 
     globalThis.fetch = fetchDeVerdade
   })
   beforeEach(() => {
+    pedidos = []
     respostas = {
       '/rest/v1/pessoas': { status: 200, corpo: [{ id: 'p-ficticia', nome: 'Irmã Fictícia', perfis_acesso: [{ perfil: 'secretaria' }] }] },
       '/rest/v1/rpc/meus_perfis': { status: 200, corpo: ['presidencia'] },
@@ -150,6 +155,14 @@ describe('com o cliente do aplicativo e um servidor de mentira: a conta de quem 
     mock.timers.tick(ms)
     for (let i = 0; i < 5; i++) await andar()
   }
+  /**
+   * Espera o pedido chegar ao servidor de mentira antes de o relógio andar: o login (PKCE) calcula o código no
+   * `crypto.subtle`, fora da fila de promessas, e na máquina carregada o pedido sai mais tarde.
+   */
+  async function chegou(caminho: string) {
+    for (let i = 0; i < 10_000 && !pedidos.includes(caminho); i++) await andar()
+    assert.ok(pedidos.includes(caminho), `o pedido ${caminho} não saiu`)
+  }
 
   it('tudo chegou: os perfis à mão, os do mandato e o da igreja', async () => {
     const conta = await dados.buscarMinhaConta('u-ficticio')
@@ -161,6 +174,7 @@ describe('com o cliente do aplicativo e um servidor de mentira: a conta de quem 
     respostas['/rest/v1/rpc/meus_perfis'] = 'sem resposta'
     let conta: ResultadoConta | null = null
     void dados.buscarMinhaConta('u-ficticio').then((c) => (conta = c))
+    await chegou('/rest/v1/rpc/meus_perfis')
     await passar(19_999)
     assert.equal(conta, null)
     await passar(1)
@@ -184,6 +198,7 @@ describe('com o cliente do aplicativo e um servidor de mentira: a conta de quem 
     respostas['/rest/v1/rpc/meus_dados'] = 'sem resposta'
     let erro: { code?: string; message: string } | null | undefined
     void Promise.resolve(dados.cliente().rpc('meus_dados')).then((r) => (erro = r.error))
+    await chegou('/rest/v1/rpc/meus_dados')
     await passar(19_999)
     assert.equal(erro, undefined)
     await passar(1)
@@ -195,6 +210,7 @@ describe('com o cliente do aplicativo e um servidor de mentira: a conta de quem 
     respostas['/rest/v1/rpc/conferir_codigo_acesso'] = 'sem resposta'
     let erro: string | null | undefined
     void dados.criarLogin('ministro@exemplo.invalido', 'senhaFicticia1', { codigoAcesso: 'ABC-123' }).then((r) => (erro = r.erro))
+    await chegou('/rest/v1/rpc/conferir_codigo_acesso')
     await passar(20_000)
     assert.equal(erro, NAO_FOI_POSSIVEL)
   })
@@ -204,7 +220,7 @@ describe('com o cliente do aplicativo e um servidor de mentira: a conta de quem 
     respostas['/auth/v1/signup'] = 'sem resposta'
     let erro: string | null | undefined
     void dados.criarLogin('ministro@exemplo.invalido', 'senhaFicticia1', { codigoAcesso: 'ABC-123' }).then((r) => (erro = r.erro))
-    await passar(0)
+    await chegou('/auth/v1/signup')
     await passar(29_999)
     assert.equal(erro, undefined)
     await passar(1)
@@ -215,6 +231,7 @@ describe('com o cliente do aplicativo e um servidor de mentira: a conta de quem 
     respostas['/auth/v1/signup'] = 'sem resposta'
     let erro: string | null | undefined
     void dados.criarLogin('visitante@exemplo.invalido', 'senhaFicticia1', { nome: 'Pr. Fictício' }).then((r) => (erro = r.erro))
+    await chegou('/auth/v1/signup')
     await passar(30_000)
     assert.equal(erro, 'Não tivemos resposta a tempo. O login pode ter sido criado: tente entrar com o e-mail e a senha antes de criar de novo.')
   })
@@ -229,10 +246,32 @@ describe('com o cliente do aplicativo e um servidor de mentira: a conta de quem 
     assert.equal(await criar(), 'Este e-mail já tem login. Use "Entrar" ou, se esqueceu a senha, peça um código à secretaria.')
   })
 
+  it('a troca da senha com o código que não respondeu a tempo avisa que a senha pode ter sido trocada', async () => {
+    const TROCADA = 'Não tivemos resposta a tempo. A senha pode ter sido trocada: tente entrar com a senha nova antes de pedir um código novo.'
+    respostas['/rest/v1/rpc/redefinir_senha_com_codigo'] = 'sem resposta'
+    let erro: string | null | undefined
+    void dados.redefinirSenha('ministro@exemplo.invalido', 'ABC-123', 'senhaFicticia2').then((r) => (erro = r.erro))
+    await chegou('/rest/v1/rpc/redefinir_senha_com_codigo')
+    await passar(29_999)
+    assert.equal(erro, undefined)
+    await passar(1)
+    assert.equal(erro, TROCADA)
+    // o Safari antigo (o cancelado sem a marca): o mesmo aviso
+    const trocar = async () => (await dados.redefinirSenha('ministro@exemplo.invalido', 'ABC-123', 'senhaFicticia2')).erro
+    respostas['/rest/v1/rpc/redefinir_senha_com_codigo'] = { falha: new DOMException('The operation was aborted.', 'AbortError') }
+    assert.equal(await trocar(), TROCADA)
+    // a recusa do banco e o sem internet continuam como antes
+    respostas['/rest/v1/rpc/redefinir_senha_com_codigo'] = { status: 400, corpo: { code: 'P0001', message: 'Código inválido, vencido ou já usado.' } }
+    assert.equal(await trocar(), 'Código inválido, vencido ou já usado.')
+    respostas['/rest/v1/rpc/redefinir_senha_com_codigo'] = { falha: new TypeError('Failed to fetch') }
+    assert.doesNotMatch((await trocar()) ?? '', /pode ter sido trocada/)
+  })
+
   it('o cliente do aplicativo tem o tempo limite: a lista que não responde desiste em 20 s', async () => {
     respostas['/rest/v1/igrejas'] = 'sem resposta'
     let erro: { message: string } | null | undefined
     void Promise.resolve(dados.cliente().from('igrejas').select('id')).then((r) => (erro = r.error))
+    await chegou('/rest/v1/igrejas')
     await passar(19_999)
     assert.equal(erro, undefined)
     await passar(1)

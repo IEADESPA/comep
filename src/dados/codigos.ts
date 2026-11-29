@@ -1,4 +1,5 @@
 // Códigos de acesso (sem e-mail — PROJETO.md, 4.1): primeiro acesso e senha esquecida.
+import { GRAVACAO_SEM_RESPOSTA } from '../utilitarios/mensagemDeErro'
 import { tempoEsgotadoEm } from '../utilitarios/tempoLimite'
 import { cliente, falha, ok, type Resultado } from './cliente'
 
@@ -83,7 +84,14 @@ export async function redefinirSenha(email: string, codigo: string, senha: strin
     p_codigo: codigo,
     p_senha: senha,
   })
-  if (error) return falha(error)
+  if (error) {
+    const recusa = falha<null>(error)
+    // a troca que não respondeu a tempo pode ter chegado ao banco: a senha nova e o código gasto (o mesmo caso do login)
+    if (recusa.erro === GRAVACAO_SEM_RESPOSTA) {
+      return { dados: null, erro: 'Não tivemos resposta a tempo. A senha pode ter sido trocada: tente entrar com a senha nova antes de pedir um código novo.' }
+    }
+    return recusa
+  }
   const entrada = await cliente().auth.signInWithPassword({ email: email.trim(), password: senha })
   if (entrada.error) return { dados: null, erro: 'Senha trocada. Agora entre com a senha nova.' }
   return ok(null)
