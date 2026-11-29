@@ -11,6 +11,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router'
 import type { ValorSessao } from '../../src/estado/contexto.ts'
 import type { ResultadoConta } from '../../src/dados/perfis.ts'
+import { mensagemDeErro, NAO_FOI_POSSIVEL } from '../../src/utilitarios/mensagemDeErro.ts'
 import { tempoEsgotadoEm } from '../../src/utilitarios/tempoLimite.ts'
 import { montar } from './apoio/montar.ts'
 
@@ -92,17 +93,19 @@ describe('as telas com o cadastro que não chegou', () => {
 type ClienteDoAplicativo = {
   auth: { getSession: () => Promise<unknown> }
   from: (tabela: string) => { select: (colunas: string) => PromiseLike<{ error: { message: string } | null }> }
+  rpc: (funcao: string) => PromiseLike<{ error: { code?: string; message: string } | null }>
 }
 
 type Dados = {
   buscarMinhaConta: (usuarioId: string) => Promise<ResultadoConta>
   cliente: () => ClienteDoAplicativo
+  criarLogin: (email: string, senha: string, extras: { nome?: string; codigoAcesso?: string }) => Promise<{ dados: null; erro: string | null }>
 }
 
-/** O que o servidor de mentira faz com cada pedido: responde (status e corpo) ou fica sem resposta. */
-type Resposta = { status: number; corpo: unknown } | 'sem resposta'
+/** O que o servidor de mentira faz com cada pedido: responde (status e corpo), falha (sem internet) ou fica sem resposta. */
+type Resposta = { status: number; corpo: unknown } | { falha: Error } | 'sem resposta'
 
-describe('a conta de quem entrou (src/dados/perfis.ts), com o cliente do aplicativo', () => {
+describe('com o cliente do aplicativo e um servidor de mentira: a conta de quem entrou, as leituras e o login', () => {
   let dados: Dados
   const fetchDeVerdade = globalThis.fetch
   let respostas: Record<string, Resposta> = {}
@@ -111,7 +114,8 @@ describe('a conta de quem entrou (src/dados/perfis.ts), com o cliente do aplicat
     dados = await montar<Dados>(
       'dados-conta',
       `export { buscarMinhaConta } from './src/dados/perfis'
-       export { cliente } from './src/dados/cliente'`,
+       export { cliente } from './src/dados/cliente'
+       export { criarLogin } from './src/dados/codigos'`,
       { VITE_SUPABASE_URL: 'https://exemplo.invalido', VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_ficticia' },
     )
     // o servidor de mentira: o cliente do aplicativo chama o fetch global a cada pedido
@@ -121,6 +125,7 @@ describe('a conta de quem entrou (src/dados/perfis.ts), com o cliente do aplicat
       if (resposta === 'sem resposta') {
         return new Promise<Response>((_r, desistir) => init?.signal?.addEventListener('abort', () => desistir(init.signal?.reason)))
       }
+      if ('falha' in resposta) return Promise.reject(resposta.falha)
       return Promise.resolve(new Response(JSON.stringify(resposta.corpo), { status: resposta.status, headers: { 'content-type': 'application/json' } }))
     }) as typeof fetch
     // a entrada termina de se preparar antes do relógio de mentira (sem sessão guardada: nenhum pedido)
@@ -152,11 +157,11 @@ describe('a conta de quem entrou (src/dados/perfis.ts), com o cliente do aplicat
     assert.deepEqual(conta.tipo === 'ok' && [...conta.conta.perfis].sort(), ['presidencia', 'secretaria', 'secretario_igreja'])
   })
 
-  it('os perfis do mandato não chegaram a tempo (30 s): a conta fica em erro, e não "ok" com perfis a menos', async () => {
+  it('os perfis do mandato não chegaram a tempo (20 s: a função só lê): a conta fica em erro, e não "ok" com perfis a menos', async () => {
     respostas['/rest/v1/rpc/meus_perfis'] = 'sem resposta'
     let conta: ResultadoConta | null = null
     void dados.buscarMinhaConta('u-ficticio').then((c) => (conta = c))
-    await passar(29_999)
+    await passar(19_999)
     assert.equal(conta, null)
     await passar(1)
     assert.deepEqual(conta, { tipo: 'erro', mensagem: MENSAGEM })
@@ -173,6 +178,55 @@ describe('a conta de quem entrou (src/dados/perfis.ts), com o cliente do aplicat
     respostas['/rest/v1/rpc/minhas_igrejas_para_editar'] = semFuncao
     const conta = await dados.buscarMinhaConta('u-ficticio')
     assert.deepEqual(conta.tipo === 'ok' && conta.conta.perfis, ['secretaria'])
+  })
+
+  it('a leitura por função do banco num botão (baixar os meus dados) desiste em 20 s com o "Tente de novo", e não com o "Pode ter sido gravado"', async () => {
+    respostas['/rest/v1/rpc/meus_dados'] = 'sem resposta'
+    let erro: { code?: string; message: string } | null | undefined
+    void Promise.resolve(dados.cliente().rpc('meus_dados')).then((r) => (erro = r.error))
+    await passar(19_999)
+    assert.equal(erro, undefined)
+    await passar(1)
+    assert.ok(erro, 'desistiu aos 20 s')
+    assert.equal(mensagemDeErro(erro), NAO_FOI_POSSIVEL)
+  })
+
+  it('o primeiro acesso: o código que não foi conferido a tempo pede para tentar de novo (nada foi gravado)', async () => {
+    respostas['/rest/v1/rpc/conferir_codigo_acesso'] = 'sem resposta'
+    let erro: string | null | undefined
+    void dados.criarLogin('ministro@exemplo.invalido', 'senhaFicticia1', { codigoAcesso: 'ABC-123' }).then((r) => (erro = r.erro))
+    await passar(20_000)
+    assert.equal(erro, NAO_FOI_POSSIVEL)
+  })
+
+  it('a criação do login que não respondeu a tempo avisa que o login pode ter sido criado (R-2)', async () => {
+    respostas['/rest/v1/rpc/conferir_codigo_acesso'] = { status: 200, corpo: true }
+    respostas['/auth/v1/signup'] = 'sem resposta'
+    let erro: string | null | undefined
+    void dados.criarLogin('ministro@exemplo.invalido', 'senhaFicticia1', { codigoAcesso: 'ABC-123' }).then((r) => (erro = r.erro))
+    await passar(0)
+    await passar(29_999)
+    assert.equal(erro, undefined)
+    await passar(1)
+    assert.match(erro ?? '', /O login pode ter sido criado: tente entrar com o e-mail e a senha antes de pedir um código novo/)
+  })
+
+  it('o login do pedido de associação (sem código) que não respondeu a tempo: o mesmo aviso, sem falar em código', async () => {
+    respostas['/auth/v1/signup'] = 'sem resposta'
+    let erro: string | null | undefined
+    void dados.criarLogin('visitante@exemplo.invalido', 'senhaFicticia1', { nome: 'Pr. Fictício' }).then((r) => (erro = r.erro))
+    await passar(30_000)
+    assert.equal(erro, 'Não tivemos resposta a tempo. O login pode ter sido criado: tente entrar com o e-mail e a senha antes de criar de novo.')
+  })
+
+  it('a criação do login: o Safari antigo (o cancelado sem a marca) avisa o mesmo; sem internet e o e-mail repetido, como antes', async () => {
+    const criar = async () => (await dados.criarLogin('visitante@exemplo.invalido', 'senhaFicticia1', {})).erro
+    respostas['/auth/v1/signup'] = { falha: new DOMException('The operation was aborted.', 'AbortError') }
+    assert.match((await criar()) ?? '', /O login pode ter sido criado/)
+    respostas['/auth/v1/signup'] = { falha: new TypeError('Failed to fetch') }
+    assert.equal(await criar(), 'Não foi possível criar o login agora. Verifique a internet e tente de novo.')
+    respostas['/auth/v1/signup'] = { status: 422, corpo: { error_code: 'user_already_exists', msg: 'User already registered' } }
+    assert.equal(await criar(), 'Este e-mail já tem login. Use "Entrar" ou, se esqueceu a senha, peça um código à secretaria.')
   })
 
   it('o cliente do aplicativo tem o tempo limite: a lista que não responde desiste em 20 s', async () => {

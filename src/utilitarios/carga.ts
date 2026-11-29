@@ -20,8 +20,8 @@ export type OpcoesDaCarga = {
 /** A carga seguinte, quando chega a resposta da busca. */
 export function proximaCarga<T>(antes: Carga<T>, resposta: Resultado<T>, opcoes: OpcoesDaCarga = {}): Carga<T> {
   if (resposta.erro === null) return { situacao: 'ok', dados: resposta.dados }
-  // a carga é sempre leitura: o aviso de "pode ter sido gravado" não vale aqui (a função do banco que só lê também vai
-  // por POST, e o tempo limite não sabe que ela só lê)
+  // a carga é sempre leitura: o aviso de "pode ter sido gravado" não vale aqui (a função do banco que lê, mas fica fora
+  // da lista das leituras, src/utilitarios/funcoesDeLeitura.ts, sai do tempo limite como gravação)
   const erro = resposta.erro === GRAVACAO_SEM_RESPOSTA ? NAO_FOI_POSSIVEL : resposta.erro
   if (opcoes.manterNaFalhaDaRecarga && antes.situacao === 'ok') {
     return { situacao: 'ok', dados: antes.dados, erroDaRecarga: erro }

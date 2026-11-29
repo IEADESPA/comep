@@ -3,7 +3,8 @@
 // (src/dados/cliente.ts), por onde passam as leituras, as gravações, os arquivos e a entrada no sistema.
 //
 // - Até a resposta começar a chegar: a leitura (GET, HEAD), 20 s; a gravação (POST, PATCH, PUT, DELETE), 30 s. As
-//   funções do banco (rpc) vão por POST, e daqui não se sabe qual só lê: todas ficam com os 30 s.
+//   funções do banco (rpc) vão por POST: as que só leem, da lista de src/utilitarios/funcoesDeLeitura.ts (conferida
+//   com as migrações por um teste), são leitura; as outras ficam como gravação.
 // - O envio de arquivo: 30 s e mais 16 s por MB (cerca de 0,5 Mbit/s, o celular com sinal fraco). Cada parte dos
 //   documentos das igrejas vai até 25 MB (430 s).
 // - Depois que a resposta começa a chegar, o corpo pode demorar (o arquivo grande que está descendo), mas não pode
@@ -17,9 +18,11 @@
 // - Sem AbortSignal.timeout nem AbortSignal.any: o primeiro não para quando a resposta chega (cortaria o arquivo que
 //   está descendo), e o segundo falta nos iPhones com o iOS anterior ao 17.4.
 
+import { FUNCOES_DE_LEITURA } from './funcoesDeLeitura.ts'
+
 /** A leitura (GET e HEAD), até a resposta começar a chegar. */
 export const LIMITE_DA_LEITURA = 20_000
-/** A gravação e as funções do banco (POST, PATCH, PUT, DELETE), até a resposta começar a chegar. */
+/** A gravação e as funções do banco que gravam (POST, PATCH, PUT, DELETE), até a resposta começar a chegar. */
 export const LIMITE_DA_GRAVACAO = 30_000
 /** O tempo a mais por MB enviado (cerca de 0,5 Mbit/s). */
 export const A_MAIS_POR_MEGA = 16_000
@@ -49,10 +52,25 @@ function tipoDo(metodo: string | undefined): TipoDoPedido {
   return LEITURA.has((metodo ?? 'GET').toUpperCase()) ? 'leitura' : 'gravacao'
 }
 
-/** Quanto o pedido pode esperar até a resposta começar a chegar, em milissegundos. */
-export function limiteDoPedido(metodo: string | undefined, corpo: unknown): number {
-  if (tipoDo(metodo) === 'leitura') return LIMITE_DA_LEITURA
+/** O nome da função do banco chamada pelo endereço (`/rest/v1/rpc/<nome>`), ou `undefined`. */
+function funcaoDoBanco(endereco: string): string | undefined {
+  return /\/rest\/v1\/rpc\/([a-z0-9_]+)(?:[?#]|$)/.exec(endereco)?.[1]
+}
+
+/** Leitura ou gravação: pelo método, e a função do banco que só lê é leitura, embora vá por POST. */
+function tipoDoPedido(metodo: string | undefined, endereco: string): TipoDoPedido {
+  const funcao = funcaoDoBanco(endereco)
+  return funcao !== undefined && FUNCOES_DE_LEITURA.has(funcao) ? 'leitura' : tipoDo(metodo)
+}
+
+function limiteDo(tipo: TipoDoPedido, corpo: unknown): number {
+  if (tipo === 'leitura') return LIMITE_DA_LEITURA
   return LIMITE_DA_GRAVACAO + Math.ceil((tamanhoDoArquivo(corpo) / MEGA) * A_MAIS_POR_MEGA)
+}
+
+/** Quanto o pedido pode esperar até a resposta começar a chegar, em milissegundos (pelo método e pelo arquivo). */
+export function limiteDoPedido(metodo: string | undefined, corpo: unknown): number {
+  return limiteDo(tipoDo(metodo), corpo)
 }
 
 /** O erro do tempo esgotado, com a marca da leitura ou da gravação. */
@@ -116,9 +134,10 @@ export function comTempoLimite(buscar: typeof fetch): typeof fetch {
     const deQuemChama = init?.signal ?? undefined
     if (deQuemChama?.aborted) return Promise.reject(deQuemChama.reason)
 
-    const metodo = init?.method ?? (typeof Request !== 'undefined' && endereco instanceof Request ? endereco.method : undefined)
-    const tipo = tipoDo(metodo)
-    const limite = limiteDoPedido(metodo, init?.body)
+    const pedido = typeof Request !== 'undefined' && endereco instanceof Request ? endereco : undefined
+    const metodo = init?.method ?? pedido?.method
+    const tipo = tipoDoPedido(metodo, pedido ? pedido.url : String(endereco))
+    const limite = limiteDo(tipo, init?.body)
     const controle = new AbortController()
     const desistirJunto = () => controle.abort(deQuemChama?.reason)
     deQuemChama?.addEventListener('abort', desistirJunto, { once: true })

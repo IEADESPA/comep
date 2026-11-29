@@ -1,4 +1,5 @@
 // Códigos de acesso (sem e-mail — PROJETO.md, 4.1): primeiro acesso e senha esquecida.
+import { tempoEsgotadoEm } from '../utilitarios/tempoLimite'
 import { cliente, falha, ok, type Resultado } from './cliente'
 
 export type FinalidadeCodigo = 'primeiro_acesso' | 'nova_senha'
@@ -20,7 +21,21 @@ export function senhaForte(senha: string): boolean {
   return senha.length >= 8 && /[A-Za-z]/.test(senha) && /[0-9]/.test(senha)
 }
 
-function mensagemDoLogin(codigo: string | undefined): string {
+/**
+ * O pedido de criar o login que estourou o tempo (src/utilitarios/tempoLimite.ts) pode ter chegado ao servidor: o login
+ * pode ter sido criado, e o código de primeiro acesso, gasto. A marca vem na mensagem do erro; no Safari antigo, que
+ * perde a marca, fica só o pedido cancelado ("aborted"), e só o tempo limite cancela este pedido.
+ */
+function semRespostaATempo(mensagem: string | undefined): boolean {
+  return tempoEsgotadoEm(mensagem ?? '') !== null || /abort/i.test(mensagem ?? '')
+}
+
+function mensagemDoLogin(erro: { code?: string; message?: string }, comCodigo: boolean): string {
+  if (semRespostaATempo(erro.message)) {
+    const antes = comCodigo ? 'antes de pedir um código novo à secretaria' : 'antes de criar de novo'
+    return `Não tivemos resposta a tempo. O login pode ter sido criado: tente entrar com o e-mail e a senha ${antes}.`
+  }
+  const codigo = erro.code
   if (codigo === 'user_already_exists' || codigo === 'email_exists') {
     return 'Este e-mail já tem login. Use "Entrar" ou, se esqueceu a senha, peça um código à secretaria.'
   }
@@ -54,7 +69,7 @@ export async function criarLogin(
       },
     },
   })
-  if (error) return { dados: null, erro: mensagemDoLogin(error.code) }
+  if (error) return { dados: null, erro: mensagemDoLogin(error, Boolean(extras.codigoAcesso)) }
   // Sem confirmação por e-mail, o login já volta com a sessão aberta
   if (!data.session) return { dados: null, erro: 'Login criado, mas não foi possível entrar. Tente "Entrar".' }
   return ok(null)

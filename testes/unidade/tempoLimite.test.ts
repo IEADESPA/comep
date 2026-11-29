@@ -104,7 +104,7 @@ describe('o tempo limite de cada pedido', () => {
     assert.equal(limiteDoPedido(undefined, undefined), 20_000)
   })
 
-  it('a gravação (POST, PATCH, DELETE), e as funções do banco (rpc), que também vão por POST: 30 s', () => {
+  it('a gravação (POST, PATCH, DELETE), pelo método: 30 s (a função do banco que só lê, pelo endereço, fica abaixo)', () => {
     assert.equal(limiteDoPedido('POST', '{"p_igreja_id":"0"}'), 30_000)
     assert.equal(limiteDoPedido('PATCH', '{"nome":"Igreja Fictícia"}'), 30_000)
     assert.equal(limiteDoPedido('DELETE', undefined), 30_000)
@@ -240,6 +240,38 @@ describe('o corpo da resposta', () => {
   })
 })
 
+describe('a resposta vigiada', () => {
+  it('guarda o status, os cabeçalhos (o Content-Range da contagem, o tipo do arquivo) e o endereço', async () => {
+    const buscar = (() =>
+      Promise.resolve(
+        new Response('[1,2]', { status: 206, statusText: 'Partial Content', headers: { 'content-range': '0-1/57', 'content-type': 'application/pdf' } }),
+      )) as typeof fetch
+    const resposta = await comTempoLimite(buscar)(ENDERECO)
+    assert.equal(resposta.status, 206)
+    assert.equal(resposta.statusText, 'Partial Content')
+    assert.equal(resposta.headers.get('content-range'), '0-1/57')
+    assert.equal(resposta.headers.get('content-type'), 'application/pdf')
+    assert.equal(resposta.ok, true)
+    assert.equal(await resposta.text(), '[1,2]')
+  })
+
+  it('o corpo deixado de lado (cancel) cancela o corpo de verdade e larga o sinal de quem chama', async () => {
+    let cancelado: unknown = 'não'
+    const sinais: AbortSignal[] = []
+    const buscar = ((_e: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.signal) sinais.push(init.signal)
+      const corpo = new ReadableStream<Uint8Array>({ cancel: (motivo) => void (cancelado = motivo) })
+      return Promise.resolve(new Response(corpo))
+    }) as typeof fetch
+    const meu = new AbortController()
+    const resposta = await comTempoLimite(buscar)(ENDERECO, { signal: meu.signal })
+    await resposta.body?.cancel('a tela não quis')
+    assert.equal(cancelado, 'a tela não quis')
+    meu.abort(new DOMException('Tarde demais.', 'AbortError'))
+    assert.equal(sinais[0]?.aborted, false)
+  })
+})
+
 describe('a mensagem na tela', () => {
   const doPostgrest = (erro: DOMException) => ({ code: '', message: `${erro.name}: ${erro.message}` })
 
@@ -251,6 +283,27 @@ describe('a mensagem na tela', () => {
     assert.ok(erro)
     assert.equal(mensagemDeErro(doPostgrest(erro)), GRAVACAO_SEM_RESPOSTA)
     assert.match(GRAVACAO_SEM_RESPOSTA, /Pode ter sido gravado: confira na lista antes de mandar de novo\./)
+  })
+
+  it('a função do banco que só lê (a lista das leituras) é leitura: desiste em 20 s e pede para tentar de novo', async () => {
+    // o "ver se já há parecidos" do Novo ministro: nada foi mandado, e não pode dizer "pode ter sido gravado" (R-1)
+    const { buscar } = servidorTravado()
+    const pedido = comTempoLimite(buscar)('https://exemplo.invalido/rest/v1/rpc/parecidos_no_cadastro', { method: 'POST', body: '{"p_nome":"Fictício"}' })
+    const fim = acompanhar(pedido)
+    await passar(19_999)
+    assert.equal(fim().como, 'esperando')
+    await passar(1)
+    const erro = erroDe(fim())
+    assert.ok(erro)
+    assert.equal(tempoEsgotadoEm(erro.message), 'leitura')
+    assert.equal(mensagemDeErro(doPostgrest(erro)), NAO_FOI_POSSIVEL)
+    // a que grava continua gravação, e o nome parecido não engana (só o nome inteiro conta)
+    for (const funcao of ['lancar', 'pegar_pedido', 'parecidos_no_cadastro_x']) {
+      const outro = servidorTravado()
+      const fimDoOutro = acompanhar(comTempoLimite(outro.buscar)(`https://exemplo.invalido/rest/v1/rpc/${funcao}`, { method: 'POST', body: '{}' }))
+      await passar(30_000)
+      assert.equal(tempoEsgotadoEm(erroDe(fimDoOutro())?.message ?? ''), 'gravacao', funcao)
+    }
   })
 
   it('a leitura que estourou o tempo pede para tentar de novo', async () => {
