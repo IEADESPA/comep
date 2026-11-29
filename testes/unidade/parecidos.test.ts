@@ -2,7 +2,7 @@
 
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { oQueBate, situacaoDoParecido, temFicha } from '../../src/utilitarios/parecidos.ts'
+import { maisNoCadastro, oQueBate, situacaoDoParecido, temFicha } from '../../src/utilitarios/parecidos.ts'
 
 describe('o aviso de ministro já cadastrado', () => {
   it('diz o que bate, em português', () => {
@@ -26,5 +26,14 @@ describe('o aviso de ministro já cadastrado', () => {
     assert.ok(temFicha('falecido'))
     assert.ok(!temFicha('arquivado'))
     assert.ok(!temFicha('sem_associacao'))
+  })
+
+  it('diz quantos ficaram fora dos 10 da lista ("e mais N"; revisão do delta, M-2)', () => {
+    const dez = Array.from({ length: 10 }, () => ({ total: 12 }))
+    assert.equal(maisNoCadastro(dez), 'e mais 2 no cadastro: procure pelo nome em Ministros')
+    assert.equal(maisNoCadastro(Array.from({ length: 10 }, () => ({ total: 11 }))), 'e mais 1 no cadastro: procure pelo nome em Ministros')
+    assert.equal(maisNoCadastro(Array.from({ length: 3 }, () => ({ total: 3 }))), null, 'todos na lista: nada a dizer')
+    assert.equal(maisNoCadastro([]), null)
+    assert.equal(maisNoCadastro([{}, {}]), null, 'sem o total (o banco de antes): nada a dizer')
   })
 })

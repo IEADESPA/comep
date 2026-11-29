@@ -4,6 +4,7 @@ import { Aviso, BotaoConfirmar, Mensagem, MostrarCarga } from '../../componentes
 import { CamposIdentidade } from '../../componentes/CamposIdentidade'
 import { GerarCodigo } from '../../componentes/GerarCodigo'
 import { Icone } from '../../componentes/Icone'
+import { NotasNaFicha } from '../../componentes/NotasDaSecretaria'
 import { PendenciasCredencial } from '../../componentes/PendenciasCredencial'
 import { AbasDaTela, Chip, FotoOuIniciais, type Aba } from '../../componentes/Telas'
 import {
@@ -16,7 +17,9 @@ import {
   NOME_DA_SITUACAO,
   registrarTitulo,
   SUGESTOES_FUNCAO,
+  suspensaoDoTitulo,
   type FichaAssociado,
+  type SuspensaoDoTitulo,
 } from '../../dados/associados'
 import { listarIgrejas, listarTitulos, type Igreja, type Titulo } from '../../dados/cadastros'
 import { ok } from '../../dados/cliente'
@@ -24,12 +27,15 @@ import { formatarReais, listarValores, NOME_DA_CATEGORIA, type ValorContribuicao
 import { dadosCredenciais } from '../../dados/credencial'
 import { registrarDesligamento } from '../../dados/encontros'
 import { situacaoDe, type SituacaoContribuicao } from '../../dados/financeiro'
+import { igrejaALigarDe, type MinistroALigar } from '../../dados/ministrosALigar'
 import { useCarregar } from '../../estado/useCarregar'
 import { useUmaVez } from '../../estado/useUmaVez'
-import { formatarData, hojeIso, numeroDoRegistro } from '../../utilitarios/formatos'
+import { formatarData, formatarDiaEHora, hojeIso, numeroDoRegistro } from '../../utilitarios/formatos'
 import { erroDaIdentidade, identidadeInicial, identidadeParaGravar } from '../../utilitarios/identidade'
 import { TAMANHO_DO_NOME, TAMANHO_DO_TELEFONE } from '../../utilitarios/textoLimpo'
 import { CredencialNaTela, SituacaoAgora } from '../credencial/Credenciais'
+import { formatarDesde } from '../../utilitarios/desdeDoTitulo'
+import { regularizacaoNaFicha } from '../../utilitarios/ministroEmRegularizacao'
 import { FalarPeloWhatsApp } from './FalarPeloWhatsApp'
 
 // Ministros e inscrições › a ficha do ministro (aprovada em 18/11/2026: a ficha em abas, no mesmo formato do Meu perfil).
@@ -57,6 +63,10 @@ type DadosTela = {
   igrejas: Igreja[]
   valores: ValorContribuicao[]
   situacao: SituacaoContribuicao | null
+  /** "em regularização": a igreja que ele escreveu e o prazo (só a secretaria e a presidência leem) */
+  aLigar: MinistroALigar | null
+  /** o título suspenso pela igreja (null = não está suspenso) */
+  suspensao: SuspensaoDoTitulo | null
 }
 
 type Retorno = { sucesso?: string; erro?: string }
@@ -72,31 +82,43 @@ function Ficha({ pessoaId, aba }: { pessoaId: string; aba: string }) {
   // "Falar pelo WhatsApp" (parte 11): abre embaixo do alto da ficha, em qualquer aba
   const [falar, setFalar] = useState(false)
   const [carga, recarregar] = useCarregar(async () => {
-    const [ficha, titulos, igrejas, valores, situacao] = await Promise.all([
+    const [ficha, titulos, igrejas, valores, situacao, aLigar, suspensao] = await Promise.all([
       buscarFicha(pessoaId),
       listarTitulos(),
       listarIgrejas(),
       listarValores(),
       situacaoDe(pessoaId),
+      igrejaALigarDe(pessoaId),
+      suspensaoDoTitulo(pessoaId),
     ])
     if (ficha.erro !== null) return ficha
     if (titulos.erro !== null) return titulos
     if (igrejas.erro !== null) return igrejas
     if (valores.erro !== null) return valores
+    // a suspensão não pode sumir da tela sem aviso: se a leitura falha, a ficha mostra o erro e o "Tentar de novo"
+    // (na recarga, o aviso de que a tela não se atualizou)
+    if (suspensao.erro !== null) return suspensao
     return ok<DadosTela>({
       ficha: ficha.dados,
       titulos: titulos.dados,
       igrejas: igrejas.dados,
       valores: valores.dados.vigentes,
       situacao: situacao.erro === null ? situacao.dados : null,
+      aLigar: aLigar.erro === null ? aLigar.dados : null,
+      suspensao: suspensao.dados,
     })
-  })
+  }, { manterNaFalhaDaRecarga: true })
 
-  /** Depois de cada ação: mostra o resultado e, se deu certo, recarrega a ficha. */
-  function concluir(r: { erro: string | null }, sucesso: string) {
+  /**
+   * Depois de cada ação no banco: mostra o resultado e recarrega a ficha, também quando o banco recusa (o dado pode
+   * ter mudado por outro caminho, como o título que a igreja suspendeu depois de a ficha abrir). O que foi digitado
+   * fica: a recarga mantém a ficha na tela, e, se ela falhar (sem conexão), o aviso aparece em cima, sem trocar a
+   * ficha. O erro conferido na própria tela, antes de ir ao banco, não recarrega (`recarregar: false`).
+   */
+  function concluir(r: { erro: string | null }, sucesso: string, { recarregar: buscarDeNovo = true } = {}) {
     setRetorno(r.erro ? { erro: r.erro } : { sucesso })
     setAbaDaMensagem(aba)
-    if (!r.erro) recarregar()
+    if (buscarDeNovo) recarregar()
     return !r.erro
   }
 
@@ -106,21 +128,21 @@ function Ficha({ pessoaId, aba }: { pessoaId: string; aba: string }) {
         <Link to="/ministros">← Ministros</Link>
       </p>
       <MostrarCarga carga={carga} recarregar={recarregar}>
-        {({ ficha, titulos, igrejas, valores, situacao }) =>
+        {({ ficha, titulos, igrejas, valores, situacao, aLigar, suspensao }) =>
           !ficha ? (
             <Aviso titulo="Associado não encontrado">
               <p>O cadastro pode ter sido arquivado.</p>
             </Aviso>
           ) : (
             <>
-              <CabecalhoFicha ficha={ficha} situacao={situacao} falar={falar} aoFalar={() => setFalar((f) => !f)} />
+              <CabecalhoFicha ficha={ficha} situacao={situacao} aLigar={aLigar} falar={falar} aoFalar={() => setFalar((f) => !f)} />
               {falar && <FalarPeloWhatsApp ficha={ficha} situacao={situacao} />}
               <AbasDaTela rotulo="Partes da ficha" abas={ABAS(pessoaId)} />
               <Mensagem sucesso={mensagem.sucesso} erro={mensagem.erro} />
               {aba === 'igreja' ? (
                 <Igrejas ficha={ficha} igrejas={igrejas} concluir={concluir} />
               ) : aba === 'titulo' ? (
-                <Titulos ficha={ficha} titulos={titulos} concluir={concluir} />
+                <Titulos ficha={ficha} titulos={titulos} suspensao={suspensao} concluir={concluir} />
               ) : aba === 'contribuicao' ? (
                 <Contribuicao ficha={ficha} valores={valores} situacao={situacao} />
               ) : aba === 'credencial' ? (
@@ -149,16 +171,17 @@ type PropsConteudo = {
   igrejas: Igreja[]
   valores: ValorContribuicao[]
   situacao: SituacaoContribuicao | null
-  concluir: (r: { erro: string | null }, sucesso: string) => boolean
+  concluir: (r: { erro: string | null }, sucesso: string, opcoes?: { recarregar?: boolean }) => boolean
 }
 
 /** O alto da ficha: as iniciais, o nome e as etiquetas (em dia, título, nº, pastor presidente…). */
 function CabecalhoFicha({
   ficha,
   situacao,
+  aLigar,
   falar,
   aoFalar,
-}: Pick<PropsConteudo, 'ficha' | 'situacao'> & { falar: boolean; aoFalar: () => void }) {
+}: Pick<PropsConteudo, 'ficha' | 'situacao'> & { aLigar: MinistroALigar | null; falar: boolean; aoFalar: () => void }) {
   const { associado } = ficha
   return (
     <section className="bloco cabecalho-ficha" aria-label="O ministro">
@@ -178,7 +201,9 @@ function CabecalhoFicha({
           <Chip area="pessoas">Nº {numeroDoRegistro(associado.numero_registro)}</Chip>
           {associado.pastor_presidente && <Chip area="pessoas">Pastor presidente</Chip>}
           {!associado.tem_login && <Chip area="eventos">Sem login</Chip>}
+          {aLigar && <Chip area="eventos">Em regularização</Chip>}
         </span>
+        {aLigar && <span className="detalhe">{regularizacaoNaFicha(aLigar)}</span>}
       </div>
       <button type="button" className="botao botao-secundario cabecalho-ficha-acoes" aria-expanded={falar} onClick={aoFalar}>
         <Icone nome="conversa" tamanho={18} />
@@ -199,7 +224,7 @@ function Dados({ ficha, concluir }: Pick<PropsConteudo, 'ficha' | 'concluir'>) {
 
   async function salvar() {
     const erro = erroDaIdentidade(identidade, false)
-    if (erro) return concluir({ erro }, '')
+    if (erro) return concluir({ erro }, '', { recarregar: false })
     setEnviando(true)
     // Quem já tem login usa o e-mail do próprio login; só se corrige o de quem ainda não tem.
     const r = await atualizarContato(
@@ -325,7 +350,10 @@ function AbaAcesso({ ficha }: Pick<PropsConteudo, 'ficha'>) {
   )
 }
 
-/** Aba "Situação": a admissão, o desligamento (Art. 8º) e o arquivamento de cadastro feito por engano. */
+/**
+ * Aba "Situação": a admissão, o desligamento (Art. 8º), o recado e a anotação interna da secretaria (rodada 38, 13.11) e
+ * o arquivamento de cadastro feito por engano.
+ */
 function AbaSituacao({ ficha, concluir }: Pick<PropsConteudo, 'ficha' | 'concluir'>) {
   const navigate = useNavigate()
   const { associado } = ficha
@@ -373,6 +401,8 @@ function AbaSituacao({ ficha, concluir }: Pick<PropsConteudo, 'ficha' | 'conclui
         <Desligamento ficha={ficha} concluir={concluir} />
       </div>
 
+      <NotasNaFicha pessoaId={associado.pessoa_id} />
+
       <section className="painel painel-perigo">
         <h2>Arquivar cadastro</h2>
         <p className="detalhe">
@@ -390,8 +420,18 @@ function AbaSituacao({ ficha, concluir }: Pick<PropsConteudo, 'ficha' | 'conclui
   )
 }
 
-/** Aba "Título": o título atual com o histórico e o registro de um título novo. */
-function Titulos({ ficha, titulos, concluir }: Pick<PropsConteudo, 'ficha' | 'titulos' | 'concluir'>) {
+/**
+ * Aba "Título": o título atual com o histórico e o registro de um título novo. O título suspenso pela igreja aparece
+ * com quando, quem suspendeu e o motivo (só o COMEP lê), e não muda pela ficha enquanto durar a suspensão: ela acaba
+ * quando a igreja devolve o título, ou quando a secretaria a desfaz, com o motivo, em Mudanças das igrejas (o banco
+ * recusa o título novo; I-A do portão da integração, 28/11/2026).
+ */
+function Titulos({
+  ficha,
+  titulos,
+  suspensao,
+  concluir,
+}: Pick<PropsConteudo, 'ficha' | 'titulos' | 'concluir'> & { suspensao: SuspensaoDoTitulo | null }) {
   const [tituloId, setTituloId] = useState('')
   const [desde, setDesde] = useState('')
   const [enviando, setEnviando] = useState(false)
@@ -415,9 +455,21 @@ function Titulos({ ficha, titulos, concluir }: Pick<PropsConteudo, 'ficha' | 'ti
           <dt>Atual</dt>
           <dd>
             {ficha.associado.titulo ?? 'Não informado'}
-            {atual?.desde && ` · desde ${formatarData(atual.desde)}`}
+            {atual?.desde && ` · desde ${formatarDesde(atual.desde)}`}
+            {suspensao && ' · suspenso pela igreja'}
           </dd>
         </dl>
+        {suspensao && (
+          <div className="aviso-texto titulo-suspenso" role="note" aria-label="Título suspenso pela igreja">
+            <p>
+              <strong>Título suspenso pela igreja</strong> em {formatarDiaEHora(suspensao.em)}, por {suspensao.quem}.
+            </p>
+            {suspensao.motivo && <p className="titulo-suspenso-motivo">Motivo (só o COMEP vê): {suspensao.motivo}</p>}
+            <p className="detalhe">
+              Ele continua associado e vota, mas não pode ser votado; a credencial mostra "título suspenso pela igreja".
+            </p>
+          </div>
+        )}
         {anteriores.length > 0 && (
           <>
             <h3>Antes</h3>
@@ -425,7 +477,7 @@ function Titulos({ ficha, titulos, concluir }: Pick<PropsConteudo, 'ficha' | 'ti
               {anteriores.map((t) => (
                 <li key={t.id}>
                   {t.titulo?.nome}
-                  {t.desde && ` — desde ${formatarData(t.desde)}`}
+                  {t.desde && ` — desde ${formatarDesde(t.desde)}`}
                 </li>
               ))}
             </ol>
@@ -434,34 +486,50 @@ function Titulos({ ficha, titulos, concluir }: Pick<PropsConteudo, 'ficha' | 'ti
       </section>
       <section className="bloco" aria-labelledby="titulo-novo-titulo">
         <h2 id="titulo-novo-titulo">Registrar novo título</h2>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault()
-            void registrar()
-          }}
-        >
-          <label>
-            Título
-            <select required value={tituloId} onChange={(e) => setTituloId(e.target.value)}>
-              <option value="">— Escolha o título —</option>
-              {titulos.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.nome}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Desde
-            <input type="date" max={hojeIso()} value={desde} onChange={(e) => setDesde(e.target.value)} />
-          </label>
-          <div className="acoes">
-            <button type="submit" className="botao" disabled={enviando}>
-              Registrar o título
-            </button>
-          </div>
-        </form>
-        <p className="detalhe">O título anterior fica no histórico.</p>
+        {suspensao ? (
+          <>
+            <p>
+              O título não muda enquanto durar a suspensão. Ela acaba quando a igreja devolve o título, ou quando a secretaria
+              desfaz a suspensão, com o motivo, em Mudanças das igrejas (quem suspendeu recebe o motivo no sino).
+            </p>
+            <div className="acoes">
+              <Link to="/ministros/mudancas" className="botao botao-secundario">
+                Abrir Mudanças das igrejas
+              </Link>
+            </div>
+          </>
+        ) : (
+          <>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault()
+                void registrar()
+              }}
+            >
+              <label>
+                Título
+                <select required value={tituloId} onChange={(e) => setTituloId(e.target.value)}>
+                  <option value="">— Escolha o título —</option>
+                  {titulos.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.nome}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Desde
+                <input type="date" max={hojeIso()} value={desde} onChange={(e) => setDesde(e.target.value)} />
+              </label>
+              <div className="acoes">
+                <button type="submit" className="botao" disabled={enviando}>
+                  Registrar o título
+                </button>
+              </div>
+            </form>
+            <p className="detalhe">O título anterior fica no histórico.</p>
+          </>
+        )}
       </section>
     </div>
   )

@@ -226,6 +226,10 @@ describe('Fase 1.1 — cadastros', () => {
 
   describe('títulos e igrejas: histórico', () => {
     it('novo título: o atual passa a ser o último registrado', async () => {
+      // O título do cadastro é de alguns testes atrás: no PGlite o relógio anda de milissegundo em milissegundo, e o
+      // mesmo ministro não tem duas linhas de título vivas no mesmo instante (20261128181500). Como na vida (o título
+      // novo vem dias depois), o título do cadastro fica um dia mais velho
+      await db.query("update public.titulos_pessoa set criado_em = criado_em - interval '1 day' where pessoa_id = $1", [pessoaCadastrada])
       await como(db, secretaria, () =>
         db.query('insert into public.titulos_pessoa (pessoa_id, titulo_id) values ($1, $2)', [
           pessoaCadastrada,

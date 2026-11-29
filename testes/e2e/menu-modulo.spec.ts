@@ -35,19 +35,25 @@ test.describe('presidência', () => {
 
     await funcoes.getByRole('link', { name: nomeDaFuncao('Pedidos de associação') }).click()
     await expect(page).toHaveURL(/\/inscricoes$/)
-    await expect(page.getByRole('heading', { name: 'Pedidos de associação', level: 1 })).toBeVisible()
+    // a fila ao vivo (rodada 38, 13.11): "Os pedidos de hoje" no computador, "Pedidos de hoje" no celular
+    await expect(page.getByRole('heading', { name: 'Pedidos de hoje', level: 1 })).toBeVisible()
     // os submódulos não são mais abas no alto
     await expect(page.getByRole('tablist')).toHaveCount(0)
 
-    // o número ao lado de "Pedidos de associação" (contado no banco desde 28/11/2026, sem baixar a lista) é o mesmo da
-    // pílula "Em análise" da lista; sem pedido em análise, o nome fica sem número
-    const pilula = page.getByRole('group', { name: 'Situação dos pedidos' }).getByRole('button', { name: /^Em análise/ })
-    const emAnalise = Number(await pilula.locator('strong').innerText())
+    // o número ao lado de "Pedidos de associação" (contado no banco desde 28/11/2026, sem baixar a lista) é o mesmo do
+    // "Esperando" da fila ao vivo ("Os números de hoje": os pedidos enviados, sem os que voltaram com pendência); sem
+    // pedido esperando, o nome fica sem número
+    const doEsperando = page
+      .locator('dl[aria-label="Os números de hoje"]:visible > div')
+      .filter({ has: page.locator('dt', { hasText: /^Esperando$/ }) })
+      .locator('dd')
+    await expect(doEsperando).toHaveText(/^\d+$/)
+    const esperando = Number(await doEsperando.innerText())
     const noMenu = (await funcoesDoModulo(page)).getByRole('link', { name: nomeDaFuncao('Pedidos de associação') })
     await expect(noMenu).toHaveAccessibleName(
-      emAnalise === 0
+      esperando === 0
         ? /^Pedidos de associação$/
-        : new RegExp(`^Pedidos de associação\\s*, ${emAnalise === 1 ? '1 pendente' : `${emAnalise} pendentes`}$`),
+        : new RegExp(`^Pedidos de associação\\s*, ${esperando === 1 ? '1 pendente' : `${esperando} pendentes`}$`),
     )
 
     await abrirFuncao(page, 'Correções pedidas')
@@ -70,8 +76,8 @@ test.describe('presidência', () => {
 
     // o Início diz o mesmo número ("N pedidos de associação para analisar"), também contado no banco
     const noInicio = page.getByRole('link', { name: /pedidos? de associação para analisar/ })
-    if (emAnalise === 0) await expect(noInicio).toHaveCount(0)
-    else await expect(noInicio).toHaveAccessibleName(new RegExp(`^${emAnalise} pedidos? de associação para analisar`))
+    if (esperando === 0) await expect(noInicio).toHaveCount(0)
+    else await expect(noInicio).toHaveAccessibleName(new RegExp(`^${esperando} pedidos? de associação para analisar`))
   })
 
   test('as subfunções abrem embaixo da função aberta (sanfona)', async ({ page }) => {

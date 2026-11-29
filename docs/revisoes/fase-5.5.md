@@ -1513,8 +1513,9 @@ leves, **sem mudar o resultado de nenhuma**. Ramo `fase-5.5/desempenho`, migraç
   arquivados ou já conferidos contados, a tesouraria vendo a situação, o dia no futuro contado como gerado, a geração
   forçada, os avisos arquivados no sino, o teto do limite, e as funções sem o `search_path` vazio) derrubam agora 1
   teste cada;
-- o ponta a ponta `menu-modulo.spec.ts` confere o número ao lado de "Pedidos de associação" e o do Início contra a
-  pílula "Em análise" da lista; roda na verificação do PR;
+- o ponta a ponta `menu-modulo.spec.ts` confere o número ao lado de "Pedidos de associação" e o do Início contra o
+  "Esperando" da fila ao vivo de Ministros ("Os números de hoje": os pedidos enviados, sem os que voltaram com
+  pendência); roda na verificação do PR;
 - o `npm test` inteiro (1045 de 1045, rodado às 22h30 de Belém), o `tsc -b`, o oxlint e o build sem erro. O ramo traz a correção dos
   testes do banco no fuso de Belém (o mesmo commit do ramo `fase-5.5/e2e-estavel`), sem a qual 2 testes caíam das 21h
   à meia-noite;

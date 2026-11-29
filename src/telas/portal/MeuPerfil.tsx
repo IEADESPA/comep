@@ -4,7 +4,7 @@ import { Aviso, BotaoConfirmar, Carregando, Mensagem, MostrarCarga } from '../..
 import { CamposIdentidade } from '../../componentes/CamposIdentidade'
 import { Icone, Ladrilho } from '../../componentes/Icone'
 import { PendenciasCredencial } from '../../componentes/PendenciasCredencial'
-import { AbasDaTela, CabecalhoTela, Chip, FotoOuIniciais, type Aba } from '../../componentes/Telas'
+import { AbasDaTela, CabecalhoTela, Chip, FotoOuIniciais } from '../../componentes/Telas'
 import {
   buscarFicha,
   NOME_DA_FORMA_ADMISSAO,
@@ -19,12 +19,15 @@ import { buscarConfigCredencial } from '../../dados/credencial'
 import { minhasFaltas, type MinhasFaltas } from '../../dados/encontros'
 import { situacaoDe, type SituacaoContribuicao } from '../../dados/financeiro'
 import { listarPedidosCorrecao } from '../../dados/igrejas'
+import { igrejaALigarDe, type MinistroALigar } from '../../dados/ministrosALigar'
 import { PreferenciasDeAvisos } from '../avisos/AvisosNoCelular'
+import { FaixaDeAviso } from '../pedido/PecasDoPedido'
 import { MinhaPrivacidadeAba, MinhaSeguranca } from '../privacidade/Privacidade'
 import { FormCorrecao, QueDadoPedeDocumento, type DadoCorrigivel } from './FormCorrecao'
 import { ResumoDaCorrecao, SeloDaCorrecao } from './PedidosCorrecao'
 import { atualizarMeusDados, linkDoArquivo } from '../../dados/pedidos'
 import { NOME_DO_PERFIL, type Perfil } from '../../dados/perfis'
+import { ABAS_ASSOCIADO, ABAS_SEM_CADASTRO } from './abasDoPerfil'
 import {
   buscarMeusDados,
   cancelarTroca,
@@ -43,6 +46,8 @@ import { formatarData, formatarDataDeInstante, hojeIso } from '../../utilitarios
 import { O_DADO } from '../../utilitarios/correcao'
 import { erroDaIdentidade, identidadeInicial, identidadeParaGravar } from '../../utilitarios/identidade'
 import { prepararFoto } from '../../utilitarios/imagens'
+import { formatarDesde } from '../../utilitarios/desdeDoTitulo'
+import { prazoDoSelo, regularizacaoNoPerfil } from '../../utilitarios/ministroEmRegularizacao'
 import { TAMANHO_DO_NOME, TAMANHO_DO_TELEFONE } from '../../utilitarios/textoLimpo'
 
 // /meu-perfil — telas novas (Fase 5.5): a ficha com abas (aprovada: "a ficha com todas as abas").
@@ -50,22 +55,6 @@ import { TAMANHO_DO_NOME, TAMANHO_DO_TELEFONE } from '../../utilitarios/textoLim
 
 type Retorno = { sucesso?: string; erro?: string }
 type Concluir = (r: { erro: string | null }, sucesso: string) => boolean
-
-const ABAS_ASSOCIADO: readonly Aba[] = [
-  { para: '/meu-perfil', nome: 'Meus dados', curto: 'Dados' },
-  { para: '/meu-perfil/comep', nome: 'No COMEP' },
-  { para: '/meu-perfil/igreja', nome: 'Minha igreja', curto: 'Igreja' },
-  { para: '/meu-perfil/seguranca', nome: 'Segurança' },
-  { para: '/meu-perfil/privacidade', nome: 'Privacidade' },
-  { para: '/meu-perfil/avisos', nome: 'Avisos' },
-  { para: '/meu-perfil/correcoes', nome: 'Correções' },
-]
-
-const ABAS_SEM_CADASTRO: readonly Aba[] = [
-  { para: '/meu-perfil', nome: 'Meus dados', curto: 'Dados' },
-  { para: '/meu-perfil/seguranca', nome: 'Segurança' },
-  { para: '/meu-perfil/avisos', nome: 'Avisos' },
-]
 
 export function MeuPerfil() {
   const { estado } = useSessao()
@@ -86,7 +75,7 @@ function Conteudo({ pessoaId, perfis, email, aba }: { pessoaId: string; perfis: 
   const { recarregarConta } = useSessao()
   const [retorno, setRetorno] = useState<Retorno>({})
   const [carga, recarregar] = useCarregar(async () => {
-    const [dados, ficha, trocas, igrejas, valores, situacao, faltas, config, titulos] = await Promise.all([
+    const [dados, ficha, trocas, igrejas, valores, situacao, faltas, config, titulos, aLigar] = await Promise.all([
       buscarMeusDados(pessoaId),
       buscarFicha(pessoaId),
       minhasTrocas(pessoaId),
@@ -96,6 +85,7 @@ function Conteudo({ pessoaId, perfis, email, aba }: { pessoaId: string; perfis: 
       minhasFaltas(),
       buscarConfigCredencial(),
       listarTitulos(),
+      igrejaALigarDe(pessoaId),
     ])
     if (dados.erro !== null) return dados
     if (ficha.erro !== null) return ficha
@@ -114,6 +104,8 @@ function Conteudo({ pessoaId, perfis, email, aba }: { pessoaId: string; perfis: 
       situacao: situacao.dados,
       faltas: faltas.dados,
       fimMandato: config.dados?.fim_mandato ?? null,
+      // o ministro aprovado com a igreja só escrita: o selo "Em regularização" (se faltar, o selo some)
+      aLigar: aLigar.erro === null ? aLigar.dados : null,
     })
   })
 
@@ -132,9 +124,14 @@ function Conteudo({ pessoaId, perfis, email, aba }: { pessoaId: string; perfis: 
     <div className="tela-nova">
       <CabecalhoTela titulo="Meu perfil" visivel={false} />
       <MostrarCarga carga={carga} recarregar={recarregar}>
-        {({ dados, ficha, trocas, igrejas, valores, situacao, faltas, fimMandato, titulos }) => (
+        {({ dados, ficha, trocas, igrejas, valores, situacao, faltas, fimMandato, titulos, aLigar }) => (
           <>
-            <CabecalhoPerfil dados={dados} ficha={ficha} situacao={situacao} concluir={concluir} />
+            <CabecalhoPerfil dados={dados} ficha={ficha} situacao={situacao} aLigar={aLigar} concluir={concluir} />
+            {aLigar && (
+              <FaixaDeAviso area="eventos" icone="relogio">
+                {regularizacaoNoPerfil(aLigar)}
+              </FaixaDeAviso>
+            )}
             <AbasDaTela rotulo="Partes do meu perfil" abas={ficha ? ABAS_ASSOCIADO : ABAS_SEM_CADASTRO} />
             <Mensagem sucesso={mensagem.sucesso} erro={mensagem.erro} />
 
@@ -191,11 +188,14 @@ function CabecalhoPerfil({
   dados,
   ficha,
   situacao,
+  aLigar,
   concluir,
 }: {
   dados: MeusDadosCompletos
   ficha: FichaAssociado | null
   situacao: SituacaoContribuicao | null
+  /** a igreja que ele escreveu no pedido e a secretaria ainda não ligou (null quando não está em regularização) */
+  aLigar: MinistroALigar | null
   concluir: Concluir
 }) {
   const [foto, setFoto] = useState<string | null>(null)
@@ -234,6 +234,11 @@ function CabecalhoPerfil({
             {situacao && (situacao.em_dia ? <Chip area="financas">Em dia</Chip> : <Chip area="pessoas">Em atraso</Chip>)}
             {ficha.associado.titulo && <Chip area="assembleias">{ficha.associado.titulo}</Chip>}
             <Chip area="pessoas">Nº {String(ficha.associado.numero_registro).padStart(4, '0')}</Chip>
+            {aLigar && (
+              <span title={prazoDoSelo(aLigar)}>
+                <Chip area="eventos">Em regularização</Chip>
+              </span>
+            )}
           </span>
         )}
       </div>
@@ -425,7 +430,7 @@ function NoComep({
               {ficha.titulos.map((t) => (
                 <li key={t.id}>
                   {t.titulo?.nome}
-                  {t.desde && ` — desde ${formatarData(t.desde)}`}
+                  {t.desde && ` — desde ${formatarDesde(t.desde)}`}
                 </li>
               ))}
             </ol>
