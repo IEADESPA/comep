@@ -116,6 +116,7 @@ describe('Configurações › As listas: quantos usam cada título e cada bairro
   let administrador: string
   let conselheiro: string
   let ministro: string
+  let semPerfil: string
   let evangelista: string
   let presbitero: string
   let missionaria: string
@@ -158,6 +159,8 @@ describe('Configurações › As listas: quantos usam cada título e cada bairro
     administrador = await criarUsuario(db, 'admin@teste.local', 'Administrador Fictício')
     conselheiro = await criarUsuario(db, 'conselho@teste.local', 'Pb. Lucas Fictício')
     ministro = await criarUsuario(db, 'ministro@teste.local', 'Ev. Tiago Fictício')
+    // quem entra no sistema e ainda não tem perfil nenhum
+    semPerfil = await criarUsuario(db, 'semperfil@teste.local', 'Ir. Joana Fictícia')
     await darPerfil(db, secretaria, 'secretaria')
     await darPerfil(db, presidencia, 'presidencia')
     await darPerfil(db, tesouraria, 'tesouraria')
@@ -205,23 +208,55 @@ describe('Configurações › As listas: quantos usam cada título e cada bairro
     assert.equal(u.get(`bairros:${liberdade}`), 0)
   })
 
-  it('o item arquivado sai da contagem (ele também sai das opções)', async () => {
+  it('o título registrado por engano (a linha arquivada) não vale: vale o anterior', async () => {
+    // o Pb. Gabriel ganhou o título de missionária por engano; a secretaria arquivou a linha
+    await ministroCom('Pb. Gabriel Fictício', [presbitero, missionaria])
+    await db.query(
+      `update public.titulos_pessoa set arquivado_em = now()
+       where titulo_id = $1 and pessoa_id = (select id from public.pessoas where nome = 'Pb. Gabriel Fictício')`,
+      [missionaria],
+    )
+    const u = await uso(secretaria)
+    assert.equal(u.get(`titulos_ministeriais:${presbitero}`), 2)
+    assert.equal(u.get(`titulos_ministeriais:${missionaria}`), 0)
+  })
+
+  it('o item arquivado sai da contagem (ele também sai das opções): o bairro e o título', async () => {
     await db.query('update public.bairros set arquivado_em = now() where id = $1', [liberdade])
+    await db.query('update public.titulos_ministeriais set arquivado_em = now() where id = $1', [missionaria])
     const u = await uso(secretaria)
     assert.equal(u.has(`bairros:${liberdade}`), false)
     assert.equal(u.has(`bairros:${centro}`), true)
+    assert.equal(u.has(`titulos_ministeriais:${missionaria}`), false)
+    assert.equal(u.has(`titulos_ministeriais:${evangelista}`), true)
   })
 
   it('quem vê as Configurações chama; os outros e o visitante, não (o mesmo erro)', async () => {
     for (const quem of [presidencia, tesouraria, administrador]) {
-      assert.equal((await uso(quem)).get(`bairros:${centro}`), 2)
+      const u = await uso(quem)
+      assert.equal(u.get(`bairros:${centro}`), 2)
+      // a tesouraria e o administrador técnico não leem os associados nem os títulos das pessoas (RLS): a contagem só
+      // sai certa porque a função roda como a dona (security definer)
+      assert.equal(u.get(`titulos_ministeriais:${evangelista}`), 2, 'a contagem dos títulos é a mesma para todos')
     }
-    for (const quem of [conselheiro, ministro]) {
+    for (const quem of [conselheiro, ministro, semPerfil]) {
       await assert.rejects(uso(quem), erroComCodigo(SEM_PERMISSAO))
     }
     await assert.rejects(
       como(db, null, () => db.query('select * from public.uso_das_listas()')),
       erroComCodigo(SEM_PERMISSAO),
     )
+  })
+
+  it('só quem entra no sistema executa as funções: o visitante e quem não tem papel nenhum, não', async () => {
+    await db.exec('create role papel_qualquer nologin')
+    const pode = async (papel: string, funcao: string) =>
+      (await db.query<{ pode: boolean }>('select has_function_privilege($1, $2, $3) as pode', [papel, funcao, 'execute']))
+        .rows[0].pode
+    for (const funcao of ['public.uso_das_listas()', 'interno.uso_das_listas()']) {
+      assert.equal(await pode('anon', funcao), false, `o visitante executa ${funcao}`)
+      assert.equal(await pode('papel_qualquer', funcao), false, `qualquer papel executa ${funcao} (falta o revoke do public)`)
+      assert.equal(await pode('authenticated', funcao), true, `quem entra no sistema não executa ${funcao}`)
+    }
   })
 })
