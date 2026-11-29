@@ -259,12 +259,15 @@ export async function descreverTela(page: Page): Promise<string> {
 
 /**
  * O resumo da tela mostra o que foi digitado, inclusive num campo de senha. As senhas das contas de teste (os Secrets
- * E2E_SENHA_*) saem como "***" também fora do GitHub (que só as esconde no próprio log).
+ * E2E_SENHA_*) saem como "***" também fora do GitHub (que só as esconde no próprio log). O resumo da tela escreve
+ * as aspas e a barra invertida com escape (\" e \\): a senha é procurada também nessa forma.
  */
 function esconderSenhas(texto: string): string {
   let limpo = texto
   for (const [nome, valor] of Object.entries(process.env)) {
-    if (nome.startsWith('E2E_SENHA') && valor && valor.length >= 4) limpo = limpo.split(valor).join('***')
+    if (!nome.startsWith('E2E_SENHA') || !valor || valor.length < 4) continue
+    const comEscape = JSON.stringify(valor).slice(1, -1)
+    for (const forma of new Set([comEscape, valor])) limpo = limpo.split(forma).join('***')
   }
   return limpo
 }
