@@ -221,3 +221,31 @@ describe('o cliente do aplicativo', () => {
     assert.equal(fonte.match(/createClient\(/g)?.length, 1)
   })
 })
+
+describe('o cadastro que não chega (o tempo estourou ao buscar a conta)', () => {
+  const ler = (caminho: string) => readFileSync(new URL(`../../src/${caminho}`, import.meta.url), 'utf8')
+  /** O corpo da função exportada `nome`, até a próxima função exportada. */
+  function funcao(fonte: string, nome: string): string {
+    const inicio = fonte.indexOf(`export function ${nome}(`)
+    assert.notEqual(inicio, -1, `não achei ${nome}`)
+    const fim = fonte.indexOf('export function ', inicio + 1)
+    return fonte.slice(inicio, fim === -1 ? undefined : fim)
+  }
+
+  it('as telas dos módulos mostram o erro com o "Tentar de novo", e não o "Sem acesso" (o perfil não mudou)', () => {
+    const rotas = ler('componentes/Rotas.tsx')
+    for (const nome of ['ExigePerfil', 'ExigeFuncao']) {
+      const corpo = funcao(rotas, nome)
+      const erro = corpo.search(/tipo === 'erro'\) return <ErroDaConta mensagem=\{[^}]+\} tentarDeNovo=\{recarregarConta\} \/>/)
+      assert.notEqual(erro, -1, `${nome}: falta o erro da conta`)
+      assert.ok(erro < corpo.indexOf('<SemAcesso'), `${nome}: o erro vem antes do "Sem acesso"`)
+    }
+  })
+
+  it('o mesmo aviso do Início ("Algo deu errado", a mensagem e o "Tentar de novo"), num componente só', () => {
+    assert.match(funcao(ler('telas/inicio/Inicio.tsx'), 'Inicio'), /<ErroDaConta mensagem=\{resultado\.mensagem\} tentarDeNovo=\{recarregarConta\} \/>/)
+    const aviso = funcao(ler('componentes/Basicos.tsx'), 'ErroDaConta')
+    assert.match(aviso, /<Aviso titulo="Algo deu errado">/)
+    assert.match(aviso, /onClick=\{tentarDeNovo\}>\s*Tentar de novo\s*</)
+  })
+})

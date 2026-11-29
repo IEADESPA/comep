@@ -30,6 +30,22 @@ export function Aviso({ titulo, children }: { titulo: string; children: ReactNod
 }
 
 /**
+ * O cadastro de quem entrou não chegou (sem internet, ou o servidor não respondeu a tempo): a mensagem e o "Tentar de
+ * novo". O Início e as telas dos módulos mostram o mesmo aviso; nos módulos, ele fica no lugar do "Sem acesso", que
+ * seria engano (o perfil da pessoa não mudou).
+ */
+export function ErroDaConta({ mensagem, tentarDeNovo }: { mensagem: string; tentarDeNovo: () => void }) {
+  return (
+    <Aviso titulo="Algo deu errado">
+      <p>{mensagem}</p>
+      <button type="button" className="botao" onClick={tentarDeNovo}>
+        Tentar de novo
+      </button>
+    </Aviso>
+  )
+}
+
+/**
  * Mostra "Carregando…", o erro (com "Tentar de novo") ou o conteúdo. Se a recarga falhou e a tela ficou com os dados
  * de antes (`erroDaRecarga`), o erro vem num aviso em cima do conteúdo, que continua na tela.
  */
