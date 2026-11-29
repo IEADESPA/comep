@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { Resultado } from '../dados/cliente'
+import { proximaCarga, type Carga, type OpcoesDaCarga } from '../utilitarios/carga'
 
-export type Carga<T> = { situacao: 'carregando' } | { situacao: 'erro'; erro: string } | { situacao: 'ok'; dados: T }
+export type { Carga, OpcoesDaCarga } from '../utilitarios/carga'
 
 /**
  * Busca dados ao abrir a tela. `recarregar()` busca de novo mantendo os dados atuais na tela
- * até chegar a resposta (sem piscar "Carregando…" depois de cada ação).
+ * até chegar a resposta (sem piscar "Carregando…" depois de cada ação). Com `manterNaFalhaDaRecarga`,
+ * a recarga que falha também mantém os dados (e o que foi digitado), com o erro num aviso.
  */
-export function useCarregar<T>(buscar: () => Promise<Resultado<T>>): [Carga<T>, () => void] {
+export function useCarregar<T>(buscar: () => Promise<Resultado<T>>, opcoes: OpcoesDaCarga = {}): [Carga<T>, () => void] {
   const [carga, setCarga] = useState<Carga<T>>({ situacao: 'carregando' })
   const [versao, setVersao] = useState(0)
 
@@ -15,12 +17,12 @@ export function useCarregar<T>(buscar: () => Promise<Resultado<T>>): [Carga<T>, 
     let ativo = true
     buscar().then((r) => {
       if (!ativo) return
-      setCarga(r.erro === null ? { situacao: 'ok', dados: r.dados } : { situacao: 'erro', erro: r.erro })
+      setCarga((antes) => proximaCarga(antes, r, opcoes))
     })
     return () => {
       ativo = false
     }
-    // `buscar` é recriada a cada render; a busca só se repete quando `versao` muda.
+    // `buscar` e `opcoes` são recriadas a cada render; a busca só se repete quando `versao` muda.
     // Telas com parâmetro na rota (ex.: :id) são remontadas com key={id}.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [versao])

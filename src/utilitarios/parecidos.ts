@@ -32,3 +32,14 @@ export function situacaoDoParecido(situacao: SituacaoDoParecido): string {
 export function temFicha(situacao: SituacaoDoParecido): boolean {
   return situacao === 'ativo' || situacao === 'desligado' || situacao === 'falecido'
 }
+
+/**
+ * O aviso mostra até 10 (quem já tem número primeiro); o banco diz quantos batem ao todo. "e mais 2 no cadastro", ou
+ * null quando todos estão na lista (ou o total não veio).
+ */
+export function maisNoCadastro(parecidos: readonly { total?: number }[]): string | null {
+  const total = parecidos[0]?.total
+  if (total === undefined) return null
+  const fora = total - parecidos.length
+  return fora > 0 ? `e mais ${fora} no cadastro: procure pelo nome em Ministros` : null
+}

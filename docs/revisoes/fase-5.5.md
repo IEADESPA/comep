@@ -390,7 +390,7 @@ O lote das Igrejas e da regularização (rodadas 8 a 14, aprovadas em 18/11/2026
 - **Os documentos** (`igreja_documentos`): o alvará de licenciamento; a validade (de quando até quando); a natureza do Cartão CNPJ; a ata que muda a natureza. Nada se substitui: o documento que vale hoje se calcula pelas datas, e o histórico fica. Só o que espera a conferência é trocado pelo novo (e fica guardado).
 - **As partes** (`igreja_documento_partes`): até 20 arquivos de até 25 MB cada (o limite da pasta subiu de 5 para 25 MB). Os documentos antigos viraram documentos de uma parte.
 - **A diretoria vai com a ata** (`igreja_diretoria`): cada cargo com o ministro associado ou o nome completo, e a posse e o fim de cada cargo. A ata vale do primeiro dia da diretoria até o **menor mandato**; mandato sem prazo não entra, e mais de 20 anos também não.
-- **A igreja nova cadastrada pelo pastor** (`igreja_analise_itens`): os dados, o endereço e contato e a diretoria se conferem item por item; os documentos, um a um. "Ativar a igreja" só com tudo aprovado; ativada, o pastor que cadastrou vira o pastor presidente dela.
+- **A igreja nova cadastrada pelo pastor** (`igreja_analise_itens`): os dados, o endereço e contato e a diretoria se conferem item por item; os documentos, um a um. "Ativar a igreja" só com tudo aprovado; ativada, o pastor que cadastrou vira o pastor presidente dela. (Desde a Q5, decisão do presidente de 27/11/2026: ativa com os dados e o endereço aprovados, quem preside e o Cartão CNPJ conferido, e a diretoria não recusada; o estatuto, a ata e o alvará vêm nos 30 dias depois da ativação.)
 - **As filiais** (`igreja_filiais`): congregação, ponto de culto ou célula, o bairro, o responsável (ministro associado da igreja) e a localização opcional.
 - **As regras** (`config_igrejas`, só a presidência muda): o fim da transição (28/04/2027), os 30 dias para mandar o documento vencido e os 90 dias do Cartão CNPJ novo.
 - **O empréstimo do patrimônio** só para a igreja regular, também quando a secretaria pede; e a secretaria (ou a presidência) **registra direto**, já aprovado (a agenda da igreja).
@@ -650,7 +650,7 @@ O módulo das Notificações (rodada 15, a proposta "notificacoes", aprovada em 
 - `notificacoes`: para quem, o assunto (assembleias, votações, mural, contribuição, documentos, pedido e recado), o título, o texto, o link dentro do sistema, a chave que não repete, se é urgente, quando aconteceu, **quando foi lida (por pessoa)** e o envio ao celular. Cada um lê só as suas; ninguém grava direto; nada se apaga.
 - `notificacao_preferencias` (a resposta do primeiro acesso, o que não chega no celular e o silêncio à noite) e `inscricoes_push` (os aparelhos; o mesmo aparelho com outra pessoa passa para ela, como no computador da sede).
 - **Os avisos que o sino já mostrava passam a nascer quando as coisas acontecem** (gatilhos): a assembleia ou a reunião convocada (todos os associados), a votação ou enquete aberta (quem pode votar), o pedido de AGE (quem pode assinar, menos quem abriu), o aviso novo no mural (quem é do COMEP, menos quem publicou), a pendência no pedido de associação, o comprovante conferido (confirmado ou não) e o item ou o documento da igreja devolvido. O que já estava aberto no dia da migração entrou no sino.
-- **Os avisos com data** (`gerar_avisos_do_dia`, uma vez por dia, na primeira leitura ou na rodada do envio): os documentos da igreja 60 e 30 dias antes de vencer e a igreja suspensa (urgente), para o pastor presidente.
+- **Os avisos com data** (`gerar_avisos_do_dia`, uma vez por dia, na primeira leitura ou na rodada do envio): os documentos da igreja 60 e 30 dias antes de vencer e a igreja suspensa (urgente), para o pastor presidente. Desde 28/11/2026 (a seção "Desempenho para o 03/12", no fim), o sino só tenta gerar quando o dia ainda não foi gerado, e sem esperar: se outra conexão está gerando, ele devolve o que já existe, e os avisos do dia aparecem na próxima busca. A rodada do envio continua esperando a trava.
 - `mandar_recado` ("Mandar pelo aplicativo": secretaria, tesouraria e presidência), `lembrar_contribuicoes_em_atraso` (tesouraria e presidência; uma vez por dia para cada pessoa), `situacao_dos_avisos` e, só para a chave secreta do envio, `push_pendentes` e `push_resultado` (404 e 410 arquivam o aparelho).
 
 **As telas:**
@@ -1473,6 +1473,63 @@ está na linha (como no desenho): continua na ficha do ministro.
   associada ativa). As fotos pedem o comep-teste, que esta correção não usou.
 - **Uma pendência menor na limpeza dos caracteres que não aparecem** (a reconferência), na função de 25/11/2026, de
   fora deste ramo: registrada à parte, para uma entrega própria.
+
+## Desempenho para o 03/12 (ainda na versão 5.5.0-teste.19)
+
+No dia 03/12, de 30 a 60 ministros se cadastram ao vivo. Três chamadas feitas a cada troca de tela ficaram mais
+leves, **sem mudar o resultado de nenhuma**. Ramo `fase-5.5/desempenho`, migração `20261128203000_desempenho.sql`
+(as duas funções com `create or replace`; as permissões, o dono e o `search_path` vazio continuam os de antes).
+
+- **O sino não espera a trava dos avisos do dia** (`interno.minhas_notificacoes`):
+  - antes, todo sino chamava `gerar_avisos_do_dia`, que pega uma trava do banco inteiro antes de ver se o dia já foi
+    gerado: os sinos passavam um de cada vez, e, enquanto alguém gerava os avisos, todos esperavam;
+  - agora o sino só tenta gerar quando o dia ainda não foi gerado, e sem esperar (`pg_try_advisory_xact_lock`): se
+    outra conexão está gerando naquele instante, ele devolve o que já existe, e os avisos do dia aparecem na próxima
+    busca do sino;
+  - a geração não mudou: com a trava, ela confere o dia de novo, para não gerar em dobro. A rodada do envio ao
+    celular continua esperando a trava.
+- **A situação das igrejas** (`interno.situacao_das_igrejas`, na lista das igrejas, na Central de regularização e no
+  número de suspensas do menu): o "em dia" passa a ser calculado só para os ministros ativos com vínculo atual, depois
+  da junção com os associados (antes, para cada vínculo atual). As mesmas linhas e os mesmos números.
+- **O número dos pedidos de associação para analisar** (no menu de Ministros e inscrições e no Início): o app pede só a
+  contagem ao banco (`contarPedidosParaAnalisar`), em vez de baixar a lista inteira com as pessoas e os itens. Se a
+  contagem não vier na resposta, o número fica em branco, nunca zero.
+
+**Verificação (28/11/2026):**
+
+- os testes do banco (`testes/banco/desempenho.test.ts`, 16):
+  - o sino e a situação das igrejas, comparados num banco **antes** e **depois** da migração:
+    - o sino com 120 avisos fictícios (arquivados, lidos e mais que o teto de 100) e os limites nulo, zero, negativo,
+      pequeno, o teto e acima dele;
+    - a situação com 8 ministros fictícios em situações diferentes, uma igreja sem ministro e os documentos
+      pendente, arquivado, conferido e recusado;
+  - a trava só na primeira chamada do dia, também com o dia marcado no futuro;
+  - os atributos das duas funções;
+  - a tesouraria e quem não tem perfil sem a situação das igrejas (42501);
+  - a contagem dos pedidos por perfil, igual à lista de antes;
+- contra a versão da `main` (sem a migração), 3 desses testes ficam vermelhos: as chamadas seguintes do sino, que
+  pegavam a trava; as chamadas do "em dia"; e a guarda de que o sino só tenta a trava;
+- as 10 mutações da migração que o portão achou vivas (a igreja sem ministro sumindo da lista, os documentos
+  arquivados ou já conferidos contados, a tesouraria vendo a situação, o dia no futuro contado como gerado, a geração
+  forçada, os avisos arquivados no sino, o teto do limite, e as funções sem o `search_path` vazio) derrubam agora 1
+  teste cada;
+- o ponta a ponta `menu-modulo.spec.ts` confere o número ao lado de "Pedidos de associação" e o do Início contra o
+  "Esperando" da fila ao vivo de Ministros ("Os números de hoje": os pedidos enviados, sem os que voltaram com
+  pendência); roda na verificação do PR;
+- o `npm test` inteiro (1045 de 1045, rodado às 22h30 de Belém), o `tsc -b`, o oxlint e o build sem erro. O ramo traz a correção dos
+  testes do banco no fuso de Belém (o mesmo commit do ramo `fase-5.5/e2e-estavel`), sem a qual 2 testes caíam das 21h
+  à meia-noite;
+- no comep-teste, a migração foi aplicada em 28/11/2026. Ficou provado o "antes" do sino: com a trava presa por outra
+  conexão, o sino antigo esperou até ela soltar. A contagem do "em dia" na forma nova também foi medida, mais leve que
+  a antiga.
+
+**Pendências declaradas:**
+
+- **O "depois" do sino com duas conexões ainda não foi provado no comep-teste:** o dia não gerado, uma conexão
+  segurando a trava e o sino de outra voltando na hora, sem gerar. O banco local de teste tem uma conexão só, e o
+  comep-teste estava sobrecarregado na noite de 28/11. A prova está pronta para quando ele voltar ao normal.
+- Os specs `menu-modulo` e `portal` rodam na verificação do PR.
+- As propostas restantes de desempenho ficam registradas à parte.
 
 ## Configurações em cartões (configuracoes-2, rodada 38; ainda na versão 5.5.0-teste.21)
 

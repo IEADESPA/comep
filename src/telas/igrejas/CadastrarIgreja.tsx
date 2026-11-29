@@ -20,7 +20,7 @@ import {
 import { useCarregar } from '../../estado/useCarregar'
 import { useRegrasDasIgrejas } from '../../estado/useRegrasDasIgrejas'
 import { cnpjValido, formatarData, hojeIso } from '../../utilitarios/formatos'
-import { menorMandato } from '../../utilitarios/regularizacao'
+import { listaPorExtenso, menorMandato } from '../../utilitarios/regularizacao'
 import { EscolherArquivos, FormDiretoria, type ArquivoEscolhido } from './componentes'
 import { diretoriaInicial, faltaNaDiretoria, membrosDaDiretoria, PASSOS_IGREJA, type EstadoDiretoria, type OpcaoMinistro } from './regras'
 
@@ -328,6 +328,9 @@ export function PassoAPassoIgreja({ quem, listas, eu }: { quem: 'secretaria' | '
   const docsObrigatorios = (['estatuto', 'cartao_cnpj', 'ata_diretoria'] as const).filter((t) => docs[t].length === 0)
   // sem o alvará, a igreja entra em regularização, com os dias para mandar (regras de 26/11/2026): o aviso lista ele também
   const faltando = docs.alvara.length === 0 ? [...docsObrigatorios, 'alvara' as const] : docsObrigatorios
+  // a Q5 (27/11/2026): a igreja do pastor só é ativada com o Cartão CNPJ conferido; o estatuto, a ata e o alvará podem
+  // vir nos dias depois da ativação (a ata também quando a diretoria ainda não está completa)
+  const vemDepois = (['estatuto', 'ata_diretoria', 'alvara'] as const).filter((t) => docs[t].length === 0 || (t === 'ata_diretoria' && !diretoriaPronta))
 
   return (
     <form
@@ -485,15 +488,15 @@ export function PassoAPassoIgreja({ quem, listas, eu }: { quem: 'secretaria' | '
 
         {passo === 3 && (
           <div className="documentos-cadastro">
-            <CartaoDocumento titulo="Estatuto da igreja" obrigatorio>
+            <CartaoDocumento titulo="Estatuto da igreja" quando="depois">
               <EscolherArquivos arquivos={docs.estatuto} aoMudar={(a) => setDocs((d) => ({ ...d, estatuto: a }))} rotulo="o estatuto" />
             </CartaoDocumento>
-            <CartaoDocumento titulo="Cartão CNPJ" obrigatorio sub={dados.natureza_juridica ? NOME_DA_NATUREZA[dados.natureza_juridica] : undefined}>
+            <CartaoDocumento titulo="Cartão CNPJ" quando="obrigatorio" sub={dados.natureza_juridica ? NOME_DA_NATUREZA[dados.natureza_juridica] : undefined}>
               <EscolherArquivos arquivos={docs.cartao_cnpj} aoMudar={(a) => setDocs((d) => ({ ...d, cartao_cnpj: a }))} rotulo="o Cartão CNPJ" />
             </CartaoDocumento>
             <CartaoDocumento
               titulo="Ata da eleição da diretoria"
-              obrigatorio
+              quando="depois"
               sub={diretoriaPronta ? `a diretoria do passo 3, até ${formatarData(menorMandato(membros))}` : `antes, complete o passo 3: ${faltaDiretoria}`}
             >
               <EscolherArquivos arquivos={docs.ata_diretoria} aoMudar={(a) => setDocs((d) => ({ ...d, ata_diretoria: a }))} rotulo="a ata" />
@@ -554,7 +557,7 @@ export function PassoAPassoIgreja({ quem, listas, eu }: { quem: 'secretaria' | '
             {faltando.length > 0 && `Faltam: ${faltando.map((t) => NOME_DO_DOCUMENTO[t]).join(', ')}. `}
             {!diretoriaPronta && 'Sem a diretoria completa, a ata não vai agora. '}
             {pastor
-              ? `${docsObrigatorios.length > 0 || !diretoriaPronta ? 'Você pode mandar depois, em "Minha igreja": a secretaria só ativa a igreja com o estatuto, o Cartão CNPJ e a ata conferidos. ' : ''}${docs.alvara.length === 0 ? `Sem o alvará, a igreja entra em regularização: você terá ${regras.dias_para_mandar} dias, da ativação, para mandar; depois, ela fica suspensa.` : ''}`
+              ? `${docs.cartao_cnpj.length === 0 ? 'Você pode mandar depois, em "Minha igreja": a secretaria só ativa a igreja com o Cartão CNPJ conferido. ' : ''}${vemDepois.length > 0 ? `Sem ${listaPorExtenso(vemDepois)}, a igreja entra em regularização: você terá ${regras.dias_para_mandar} dias, da ativação, para mandar; depois, ela fica suspensa.` : ''}`
               : `Dá para mandar depois, na ficha da igreja. Sem eles, a igreja fica com a pendência por ${regras.dias_para_mandar} dias, contados de hoje, e depois é suspensa.`}
           </p>
         )}
@@ -591,11 +594,24 @@ export function PassoAPassoIgreja({ quem, listas, eu }: { quem: 'secretaria' | '
   )
 }
 
-function CartaoDocumento({ titulo, obrigatorio, sub, children }: { titulo: string; obrigatorio?: boolean; sub?: string; children: ReactNode }) {
+/** Quando o documento vai: sem o Cartão CNPJ a igreja não entra; o estatuto e a ata podem ir depois da ativação (a Q5). */
+const QUANDO_VAI = { obrigatorio: 'obrigatório', depois: 'pode ir depois', opcional: 'opcional' } as const
+
+function CartaoDocumento({
+  titulo,
+  quando = 'opcional',
+  sub,
+  children,
+}: {
+  titulo: string
+  quando?: keyof typeof QUANDO_VAI
+  sub?: string
+  children: ReactNode
+}) {
   return (
     <section className="cartao-documento" aria-label={titulo}>
       <h3>
-        {titulo} <span>· {obrigatorio ? 'obrigatório' : 'opcional'}</span>
+        {titulo} <span>· {QUANDO_VAI[quando]}</span>
       </h3>
       {sub && <p className="detalhe">{sub}</p>}
       {children}

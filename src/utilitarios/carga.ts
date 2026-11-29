@@ -1,0 +1,26 @@
+import type { Resultado } from '../dados/cliente'
+
+/** O que a tela mostra de uma busca: carregando, o erro (com "Tentar de novo") ou os dados. */
+export type Carga<T> =
+  | { situacao: 'carregando' }
+  | { situacao: 'erro'; erro: string }
+  // `erroDaRecarga`: a recarga falhou e a tela ficou com os dados de antes (só com `manterNaFalhaDaRecarga`)
+  | { situacao: 'ok'; dados: T; erroDaRecarga?: string }
+
+export type OpcoesDaCarga = {
+  /**
+   * Quando a recarga (depois de uma ação) falha, a tela fica com os dados de antes, e o erro aparece num aviso em
+   * cima, em vez de trocar a tela inteira pelo "Tentar de novo". Serve às telas com formulário: o que foi digitado
+   * não se perde (a ficha do ministro, reconferência do título suspenso, R-1, 28/11/2026).
+   */
+  manterNaFalhaDaRecarga?: boolean
+}
+
+/** A carga seguinte, quando chega a resposta da busca. */
+export function proximaCarga<T>(antes: Carga<T>, resposta: Resultado<T>, opcoes: OpcoesDaCarga = {}): Carga<T> {
+  if (resposta.erro === null) return { situacao: 'ok', dados: resposta.dados }
+  if (opcoes.manterNaFalhaDaRecarga && antes.situacao === 'ok') {
+    return { situacao: 'ok', dados: antes.dados, erroDaRecarga: resposta.erro }
+  }
+  return { situacao: 'erro', erro: resposta.erro }
+}

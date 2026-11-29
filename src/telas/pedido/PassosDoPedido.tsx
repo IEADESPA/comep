@@ -1,27 +1,20 @@
 import { Icone } from '../../componentes/Icone'
-import { passosDoPedido, type PedidoDosPassos } from '../../utilitarios/passosDoPedido'
+import { passosDoPedido, type PassoDoPedido, type PedidoDosPassos } from '../../utilitarios/passosDoPedido'
 
-// Os três passos do pedido de associação, no Início de quem ainda não tem perfil, no "Meu pedido" e na análise. Os
-// textos (com a carga inicial aberta, o pedido termina na secretaria) estão em src/utilitarios/passosDoPedido.ts.
+// Os passos do pedido de associação (rodada 38: `meu-pedido-3`, `associar-ao-vivo` e `inscricoes-ao-vivo`, aprovadas
+// em 27/11/2026): um embaixo do outro, ligados por um traço (verde até onde já foi feito). Os textos (com a carga
+// inicial aberta, o pedido termina na secretaria) estão em src/utilitarios/passosDoPedido.ts.
 
-/** Os passos em linha (notebook) ou um embaixo do outro. */
-export function PassosDoPedido({
-  pedido,
-  cargaAberta,
-  emLinha = false,
-}: {
-  pedido: PedidoDosPassos | null
-  cargaAberta: boolean
-  emLinha?: boolean
-}) {
+/** Os passos, um embaixo do outro, ligados por um traço. */
+export function PassosEmTrilho({ passos, rotulo = 'Os passos do pedido' }: { passos: readonly PassoDoPedido[]; rotulo?: string }) {
   return (
-    <ol className={emLinha ? 'passos passos-linha' : 'passos'}>
-      {passosDoPedido(pedido, cargaAberta).map((p, i) => (
-        <li key={p.titulo} className={`passo passo-${p.estado}`}>
-          <span className="passo-bola" aria-hidden="true">
-            {p.estado === 'feito' ? <Icone nome="check" tamanho={18} traco={3} /> : i + 1}
+    <ol className="passos-trilho" aria-label={rotulo}>
+      {passos.map((p, i) => (
+        <li key={p.titulo} className={`passo-${p.estado}`} aria-current={p.estado === 'agora' ? 'step' : undefined}>
+          <span className="passo-trilho-bola" aria-hidden="true">
+            {p.estado === 'feito' ? <Icone nome="check" tamanho={14} traco={3} /> : i + 1}
           </span>
-          <span className="passo-texto">
+          <span className="passo-trilho-texto">
             <strong>{p.titulo}</strong>
             <span>{p.detalhe}</span>
           </span>
@@ -29,4 +22,9 @@ export function PassosDoPedido({
       ))}
     </ol>
   )
+}
+
+/** Os passos do pedido de quem pediu (o Início, o Meu pedido e o enviado). */
+export function PassosDoPedido({ pedido, cargaAberta }: { pedido: PedidoDosPassos | null; cargaAberta: boolean }) {
+  return <PassosEmTrilho passos={passosDoPedido(pedido, cargaAberta)} />
 }

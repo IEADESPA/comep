@@ -131,7 +131,7 @@ A partir daí, tudo é feito pelo sistema:
 - cadastrar as igrejas e os associados atuais;
 - **a carga inicial** (decisão do presidente de 26/11/2026; `PROJETO.md`, seção 4.1): na reunião de 03/12, os ministros fazem o pedido pelo "Quero me associar" e a secretaria aprova cada um com "Aprovar como associado" (associado anterior ao sistema, sem a AGO), até a data de **Configurações › Carga inicial dos associados** (padrão 10/12/2026). Antes da reunião:
   - conferir essa data;
-  - cadastrar as igrejas dos ministros esperados (o pedido só é aprovado com a igreja cadastrada);
+  - cadastrar as igrejas dos ministros esperados que já se conhece. O ministro cuja igreja ainda não está no sistema não fica de fora: é aprovado e fica "em regularização" até a AGO de 28/04/2027, e a secretaria liga a igreja ao cadastro dele quando ela for cadastrada e ativada. A aprovação espera só o documento do título; a foto do rosto pode vir depois;
   - o serviço de login limita os cadastros por endereço de internet: com dezenas de pessoas no mesmo Wi-Fi, pedir que usem os dados do celular ou subir o limite no painel do Supabase para o dia;
 - preencher os dados do site em **Configurações**.
 
