@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { Mensagem, MostrarCarga } from '../../componentes/Basicos'
 import { Icone } from '../../componentes/Icone'
@@ -25,6 +25,7 @@ import type { Perfil } from '../../dados/perfis'
 import { formatarReais } from '../../dados/configuracoes'
 import { useCarregar } from '../../estado/useCarregar'
 import { useUmaVez } from '../../estado/useUmaVez'
+import { avisoDoMotivo } from '../../utilitarios/avisosDaMensalidade'
 import { formatarData, hojeIso } from '../../utilitarios/formatos'
 import { prepararComprovante } from '../../utilitarios/imagens'
 import { DICA_VALOR, lerValor, PADRAO_VALOR } from '../../utilitarios/valores'
@@ -395,6 +396,7 @@ function LinhaDoExtrato({
 }) {
   const [motivo, setMotivo] = useState('')
   const [enviando, umaVez] = useUmaVez()
+  const idAvisoMotivo = useId()
   const lc = l.linha
   const desfeito = lc !== null && ['cancelado', 'recusado'].includes(lc.situacao)
   // parte 12: o lançamento automático também se cancela (com o motivo), e a origem volta para "a pagar"
@@ -411,6 +413,8 @@ function LinhaDoExtrato({
           : lc?.origem === 'patrimonio'
             ? 'A compra deixa de estar ligada ao bem.'
             : null
+  // M-6: o motivo do estorno da contribuição vai para o associado (no sino e em "Minhas mensalidades")
+  const avisoMotivo = avisoDoMotivo(lc?.origem)
   return (
     <li className={desfeito ? 'fin-linha-extrato fin-desfeito' : 'fin-linha-extrato'} aria-label={l.descricao}>
       <span className="linha-corpo">
@@ -449,9 +453,19 @@ function LinhaDoExtrato({
             }}
           >
             {volta && <span className="detalhe">{volta}</span>}
+            {avisoMotivo && (
+              <span className="detalhe" id={idAvisoMotivo}>
+                {avisoMotivo}
+              </span>
+            )}
             <label>
               Motivo *
-              <input required value={motivo} onChange={(e) => setMotivo(e.target.value)} />
+              <input
+                required
+                value={motivo}
+                onChange={(e) => setMotivo(e.target.value)}
+                aria-describedby={avisoMotivo ? idAvisoMotivo : undefined}
+              />
             </label>
             <button type="submit" className="botao botao-perigo-cheio" disabled={enviando}>
               Cancelar
