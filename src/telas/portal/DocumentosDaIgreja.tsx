@@ -17,7 +17,20 @@ import {
 } from '../../dados/igrejas'
 import { useUmaVez } from '../../estado/useUmaVez'
 import { formatarData, formatarDataDeInstante, hojeIso } from '../../utilitarios/formatos'
-import { diasEntre, diasParaMandar, documentoDoItem, listaCurta, MANDE_AQUI, menorMandato, naturezaInicial, problemaNaNatureza, somarDias, tempoQueFalta, textoDoPrazo } from '../../utilitarios/regularizacao'
+import {
+  diasEntre,
+  diasParaMandar,
+  documentoDoItem,
+  listaCurta,
+  MANDE_AQUI,
+  menorMandato,
+  naturezaInicial,
+  notaDosPrazosDaIgreja,
+  problemaNaNatureza,
+  somarDias,
+  tempoQueFalta,
+  textoDoPrazo,
+} from '../../utilitarios/regularizacao'
 import { EscolherArquivos, FormDiretoria, FormDocumento, LinhaDocumento, PartesDoDocumento, type ArquivoEscolhido, type Concluir } from '../igrejas/componentes'
 import {
   diretoriaEmVigor,
@@ -123,10 +136,7 @@ export function CartoesDocumentos({ dados, concluir }: { dados: DadosDaMinhaIgre
           )
         })}
       </ul>
-      <p className="detalhe">
-        Os avisos dos vencimentos chegam a você, pastor presidente, pelo sino: 60 e 30 dias antes. A responsabilidade é sua; a
-        secretaria não acompanha os prazos. Vencido, a igreja fica suspensa no mesmo dia.
-      </p>
+      <p className="detalhe">{notaDosPrazosDaIgreja(dados.situacao)}</p>
       <section className="bloco" aria-labelledby="titulo-outros-docs">
         <h2 id="titulo-outros-docs">Outros documentos</h2>
         {outros.length === 0 ? (
@@ -489,8 +499,8 @@ export function DiretoriaDaMinhaIgreja({ dados, concluir }: { dados: DadosDaMinh
         )}
         {vigente && (
           <p className="detalhe">
-            Mandato de {formatarData(vigente.valido_de)} a {formatarData(vigente.valido_ate)}: vale o menor mandato. Vencido sem a ata nova, a
-            igreja fica suspensa no mesmo dia.
+            Mandato de {formatarData(vigente.valido_de)} a {formatarData(vigente.valido_ate)}: vale o menor mandato. Sem a ata nova até
+            lá, a igreja fica suspensa no dia seguinte.
           </p>
         )}
         {proxima && <p className="detalhe">A próxima diretoria já foi conferida: entra sozinha em {formatarData(proxima.valido_de)}.</p>}

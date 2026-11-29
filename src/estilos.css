@@ -15580,11 +15580,13 @@ label.botao:has(+ input:focus-visible) {
   gap: 10px;
 }
 
-/* No celular, uma coluna só, na ordem do desenho: os campos, o logotipo e, no fim, o Salvar */
+/* No celular, uma coluna só, na ordem do desenho: os campos, o logotipo e, no fim, o Salvar. Os campos ocupam a largura
+   toda (o "start" da grade do computador, na coluna, encolheria cada campo até a largura do conteúdo) */
 @media (max-width: 899.98px) {
   .config-dados {
     display: flex;
     flex-direction: column;
+    align-items: stretch;
     gap: 10px;
   }
 

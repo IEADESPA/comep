@@ -1,6 +1,7 @@
 // A regularização das igrejas (Fase 5.5, parte 5): contas de datas e textos que as telas usam.
 // As regras valem no banco (interno.situacao_igreja); aqui é só o que a tela mostra e calcula antes de mandar.
 import type { NaturezaJuridica, SituacaoIgreja, TipoDocumentoIgreja } from '../dados/igrejas'
+import { formatarData } from './formatos.ts'
 import { semInvisiveis } from './textoLimpo.ts'
 
 /** Os itens que deixam a igreja regular (e o que suspende quando vence). */
@@ -143,6 +144,22 @@ export function pendenciaDaAtivacao(
   if (s.situacao !== 'regular' || !s.pendencias_ate) return null
   const itens = s.pendencias.filter((p) => s.nunca_vieram?.includes(p))
   return itens.length > 0 ? { itens, ate: s.pendencias_ate } : null
+}
+
+/**
+ * A nota dos prazos na Minha igreja › Documentos (as regras de 26/11/2026): nos dias depois da ativação, a mesma frase e
+ * a mesma data do Início do pastor; sempre, a regra de que, passado o prazo, a igreja fica suspensa no dia seguinte
+ * (o vencimento, a tolerância do alvará do ano ou os dias contados da ativação). A tela 9.25, com a data de cada
+ * documento, vem depois.
+ */
+export function notaDosPrazosDaIgreja(s: Pick<SituacaoIgreja, 'situacao' | 'pendencias' | 'pendencias_ate' | 'nunca_vieram'>): string {
+  const avisos =
+    'Os avisos dos vencimentos chegam a você, pastor presidente, pelo sino: 60 e 30 dias antes. A responsabilidade é sua; a secretaria não acompanha os prazos.'
+  const emRegularizacao = pendenciaDaAtivacao(s)
+  const agora = emRegularizacao
+    ? ` A igreja está em regularização: mande ${listaCurta(emRegularizacao.itens)} até ${formatarData(emRegularizacao.ate)}; depois, ela fica suspensa.`
+    : ''
+  return `${avisos}${agora} Passou do prazo sem o documento, a igreja fica suspensa no dia seguinte.`
 }
 
 /** O que ainda falta para a secretaria ativar a igreja nova (a Q5). */

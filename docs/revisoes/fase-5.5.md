@@ -1675,3 +1675,20 @@ passaram sem erro.
 - aplicar a migração `20261128210000`;
 - rodar os specs mexidos (`configuracoes`, `configuracoes-cartoes`, `conducao` e `pedido`);
 - tirar os pares aprovado × construído, no claro e no escuro, no computador e no celular.
+
+**No comep-teste, com a cadeia inteira (29/11/2026):** a migração `20261128210000` foi aplicada junto com a
+`20261128224700` da Q5. Os specs da Q5 e das Configurações (`ativar-igreja`, `regularizacao`, `configuracoes`,
+`configuracoes-cartoes`, `conducao`, `site` e `pedido`), no computador: 32 passaram; 5 foram pulados de propósito. Os
+pares aprovado × construído, no claro, no computador e no celular, acharam dois acertos, feitos antes do PR:
+
+- **Os Dados do COMEP no celular:** o Nome, o Endereço da sede e A reunião mensal ocupavam meia largura (o Nome saía
+  cortado). O `align-items: start` da grade do computador valia também na coluna do celular; agora os campos ocupam a
+  largura toda, como no desenho. O `configuracoes-cartoes.spec.ts` confere a largura de cada um.
+- **A regra antiga da suspensão "no mesmo dia":** a Minha igreja › Documentos, a diretoria em vigor e a lista das
+  igrejas diziam que a igreja vencida fica suspensa no mesmo dia. Pelas regras de 26/11, passado o prazo, ela fica
+  suspensa no dia seguinte, e o que não veio na ativação tem os dias contados dela. A Minha igreja › Documentos agora
+  diz o mesmo prazo do Início do pastor ("A igreja está em regularização: mande … até …; depois, ela fica suspensa") e
+  a regra do dia seguinte (`notaDosPrazosDaIgreja`, com o teste de unidade; o `ativar-igreja.spec.ts` confere na tela).
+  A tela 9.25 completa, com a data de cada documento, fica para depois.
+- **Fica como está, só anotado:** o quadro da conferência se chama "Para a igreja entrar" (da `main`); o desenho diz
+  "Ativar a igreja".

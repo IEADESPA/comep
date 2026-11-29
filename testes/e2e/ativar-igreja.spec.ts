@@ -164,6 +164,13 @@ test('a Q5: a igreja do pastor ativa só com o Cartão CNPJ; o estatuto, a ata e
     await page.goto('painel')
     await expect(page.getByText('A igreja está em regularização:')).toBeVisible()
     await expect(page.getByText(`mande 3 itens até ${br(dia(29))}; depois, ela fica suspensa`)).toBeVisible()
+
+    // a Minha igreja › Documentos diz o mesmo prazo do Início (as regras de 26/11/2026), e não a regra antiga
+    await page.goto('minha-igreja/documentos')
+    const nota = page.getByText(/^Os avisos dos vencimentos chegam a você/)
+    await expect(nota).toContainText(`A igreja está em regularização: mande 3 itens até ${br(dia(29))}; depois, ela fica suspensa.`)
+    await expect(nota).toContainText('Passou do prazo sem o documento, a igreja fica suspensa no dia seguinte.')
+    await expect(nota).not.toContainText('no mesmo dia')
     passou = true
   } finally {
     // a limpeza roda também quando um passo cai no meio: o pastor e a igreja de teste não ficam no banco de teste.

@@ -84,6 +84,13 @@ test.describe('a presidência', () => {
       const salvar = await topo(form.getByRole('button', { name: 'Salvar', exact: true }))
       expect(reuniao, 'o logotipo vem depois dos campos').toBeLessThan(logotipo)
       expect(logotipo, 'o Salvar vem depois do logotipo').toBeLessThan(salvar)
+      // os campos sozinhos na linha ocupam a largura toda, como no desenho (antes, o Nome ficava cortado, com meia largura)
+      const largura = async (l: Locator) => (await l.boundingBox())?.width ?? Number.NaN
+      const doFormulario = await largura(form)
+      for (const rotulo of ['Nome', 'Endereço da sede', 'A reunião mensal']) {
+        const campo = await largura(form.getByLabel(rotulo, { exact: true }))
+        expect(Math.abs(doFormulario - campo), `o campo "${rotulo}" tem ${campo}px; o formulário, ${doFormulario}px`).toBeLessThanOrEqual(2)
+      }
       return
     }
     await form.getByLabel('Sigla').fill('PREVIA')
