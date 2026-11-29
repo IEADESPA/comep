@@ -31,8 +31,8 @@ export function Aviso({ titulo, children }: { titulo: string; children: ReactNod
 
 /**
  * O cadastro de quem entrou não chegou (sem internet, ou o servidor não respondeu a tempo): a mensagem e o "Tentar de
- * novo". O Início e as telas dos módulos mostram o mesmo aviso; nos módulos, ele fica no lugar do "Sem acesso", que
- * seria engano (o perfil da pessoa não mudou).
+ * novo". O Início, as telas dos módulos, a aba Módulos, o Meu pedido e o Meu perfil mostram o mesmo aviso; nos
+ * módulos, ele fica no lugar do "Sem acesso", que seria engano (o perfil da pessoa não mudou).
  */
 export function ErroDaConta({ mensagem, tentarDeNovo }: { mensagem: string; tentarDeNovo: () => void }) {
   return (

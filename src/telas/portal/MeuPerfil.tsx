@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { Aviso, BotaoConfirmar, Carregando, Mensagem, MostrarCarga } from '../../componentes/Basicos'
+import { Aviso, BotaoConfirmar, Carregando, ErroDaConta, Mensagem, MostrarCarga } from '../../componentes/Basicos'
 import { CamposIdentidade } from '../../componentes/CamposIdentidade'
 import { Icone, Ladrilho } from '../../componentes/Icone'
 import { PendenciasCredencial } from '../../componentes/PendenciasCredencial'
@@ -57,9 +57,11 @@ type Retorno = { sucesso?: string; erro?: string }
 type Concluir = (r: { erro: string | null }, sucesso: string) => boolean
 
 export function MeuPerfil() {
-  const { estado } = useSessao()
+  const { estado, recarregarConta } = useSessao()
   const { aba = 'dados' } = useParams()
   if (estado.situacao !== 'logado' || estado.conta === null) return <Carregando />
+  // o cadastro que não chegou (sem internet, ou o servidor não respondeu a tempo): o erro com o "Tentar de novo"
+  if (estado.conta.tipo === 'erro') return <ErroDaConta mensagem={estado.conta.mensagem} tentarDeNovo={recarregarConta} />
   if (estado.conta.tipo !== 'ok') {
     return (
       <Aviso titulo="Cadastro não encontrado">
