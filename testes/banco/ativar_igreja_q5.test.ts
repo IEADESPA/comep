@@ -316,6 +316,28 @@ describe('Ativar a igreja — a Q5 (os dados, o endereço, quem preside e o Cart
       assert.equal(await situacaoDoDocumento(ata), 'pendente')
     })
 
+    it('a diretoria recusada de OUTRA igreja não barra esta', async () => {
+      const outra = await prontaPelaQ5()
+      await item(secretaria, outra.igreja, 'diretoria', false, 'Quem preside esta igreja é outro pastor')
+      const { igreja } = await prontaPelaQ5()
+      await ativar(secretaria, igreja)
+      assert.equal((await cadastro(igreja)).cadastro, 'completo')
+      // a recusa segue barrando a igreja dela
+      await assert.rejects(ativar(secretaria, outra.igreja), DIRETORIA_RECUSADA)
+    })
+
+    it('o Cartão esperando a conferência em OUTRA igreja não barra esta', async () => {
+      const outra = await pedida()
+      await item(secretaria, outra.igreja, 'dados')
+      await item(secretaria, outra.igreja, 'endereco')
+      await cartao(outra.pastor, outra.igreja)
+      const { igreja } = await prontaPelaQ5()
+      await ativar(secretaria, igreja)
+      assert.equal((await cadastro(igreja)).cadastro, 'completo')
+      // o Cartão na fila segue barrando a igreja dele
+      await assert.rejects(ativar(secretaria, outra.igreja), CARTAO_NA_FILA)
+    })
+
     it('a igreja já ativa não se ativa de novo', async () => {
       const { igreja } = await prontaPelaQ5()
       await ativar(secretaria, igreja)
