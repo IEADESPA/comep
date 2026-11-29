@@ -95,19 +95,28 @@ describe('Ativar a igreja — a Q5 (os dados, o endereço, quem preside e o Cart
   const cadastro = async (igreja: string) =>
     um<{ cadastro: string; ativada_em: string | null }>('select cadastro::text, ativada_em::text from public.igrejas where id = $1', [igreja])
 
-  /** Um ministro associado (com login) de outra igreja, que pede o cadastro da igreja nova. */
-  async function pastorNovo() {
+  /**
+   * Um ministro associado (com login) de outra igreja, que pede o cadastro da igreja nova. Em regularização (a regra de
+   * 27/11/2026), ele foi aprovado com a igreja só escrita: sem vínculo, com a linha aberta em ministros_a_ligar.
+   */
+  async function pastorNovo({ emRegularizacao = false } = {}) {
     const n = ++pastores
     const usuario = await criarUsuario(db, `pastor${n}@q5.local`, `Pastor Fictício Número ${n}`)
     const p = await um<{ id: string }>('select id from public.pessoas where usuario_id = $1', [usuario])
     pessoa[usuario] = p.id
     await db.query("insert into public.associados (pessoa_id, forma_admissao, admitido_em) values ($1, 'cadastro_inicial', '2021-06-01')", [p.id])
-    await db.query('insert into public.vinculos_igreja (pessoa_id, igreja_id, pastor_presidente) values ($1, $2, false)', [p.id, origem])
+    if (emRegularizacao) {
+      await db.query("insert into public.ministros_a_ligar (pessoa_id, igreja_informada, pastor_presidente) values ($1, 'Igreja Escrita Fictícia', true)", [
+        p.id,
+      ])
+    } else {
+      await db.query('insert into public.vinculos_igreja (pessoa_id, igreja_id, pastor_presidente) values ($1, $2, false)', [p.id, origem])
+    }
     return usuario
   }
   /** A igreja pedida pelo pastor (em análise), com os itens "dados", "endereco" e "diretoria" ainda em análise. */
-  async function pedida(natureza = 'organizacao_religiosa') {
-    const pastor = await pastorNovo()
+  async function pedida(natureza = 'organizacao_religiosa', { emRegularizacao = false } = {}) {
+    const pastor = await pastorNovo({ emRegularizacao })
     const igreja = (
       await valor<{ id: string }>(pastor, 'select public.pedir_cadastro_igreja($1::jsonb) as id', [
         JSON.stringify({
@@ -350,6 +359,32 @@ describe('Ativar a igreja — a Q5 (os dados, o endereço, quem preside e o Cart
       assert.equal((await um<{ a: boolean }>('select arquivado_em is not null as a from public.igrejas where id = $1', [igreja])).a, true)
       await assert.rejects(ativar(secretaria, igreja), FORA_DA_ANALISE)
       assert.equal((await cadastro(igreja)).cadastro, 'em_analise')
+    })
+  })
+
+  describe('o ministro em regularização (a regra de 27/11/2026, do ramo de Ministros)', () => {
+    it('ele cadastra a igreja que escreveu: ativada pela Q5, ele vira o pastor presidente e sai da regularização', async () => {
+      const { pastor, igreja } = await pedida('organizacao_religiosa', { emRegularizacao: true })
+      const aberta = 'select count(*)::int as n from public.vw_ministros_a_ligar where pessoa_id = $1'
+      assert.equal((await um<{ n: number }>(aberta, [pessoa[pastor]])).n, 1)
+      await conferir(secretaria, await cartao(pastor, igreja))
+      await item(secretaria, igreja, 'dados')
+      await item(secretaria, igreja, 'endereco')
+      await ativar(secretaria, igreja)
+      assert.equal((await cadastro(igreja)).cadastro, 'completo')
+      // o vínculo novo, de pastor presidente da igreja ativada, fecha a regularização (ligada a ela, por quem ativou)
+      const vinculo = await um<{ igreja_id: string; pastor_presidente: boolean }>(
+        'select igreja_id, pastor_presidente from public.vinculos_igreja where pessoa_id = $1 and fim is null and arquivado_em is null',
+        [pessoa[pastor]],
+      )
+      assert.deepEqual(vinculo, { igreja_id: igreja, pastor_presidente: true })
+      const ligacao = await um<{ igreja_id: string; quem: string }>(
+        'select l.igreja_id, p.nome as quem from public.ministros_a_ligar l join public.pessoas p on p.id = l.ligado_por where l.pessoa_id = $1',
+        [pessoa[pastor]],
+      )
+      assert.deepEqual(ligacao, { igreja_id: igreja, quem: 'Secretaria da Q5' })
+      assert.equal((await um<{ n: number }>(aberta, [pessoa[pastor]])).n, 0)
+      assert.equal(await tenhoPerfil(pastor, 'presidente_igreja'), true)
     })
   })
 
