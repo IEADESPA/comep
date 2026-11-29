@@ -42,6 +42,13 @@ describe('Fase 4.2 — presença e faltas', () => {
   const faltas = async (pessoa: string) =>
     (await db.query<{ n: number }>('select interno.faltas_seguidas($1) as n', [pessoa])).rows[0].n
 
+  /**
+   * Um instante fixo no fuso de Parauapebas (ex.: '2026-11-14 19:00'). As faltas contam do dia em que o associado
+   * entrou no sistema; com horários relativos ("agora menos 30 minutos"), da meia-noite às 00h40 parte das
+   * assembleias caía na véspera e o teste falhava. Com datas fixas, ele não depende do relógio de quem roda.
+   */
+  const emBelem = (diaEHora: string) => `(timestamp '${diaEHora}' at time zone 'America/Belem')`
+
   before(async () => {
     db = await criarBanco()
     secretaria = await criarUsuario(db, 'secretaria@teste.local', 'Secretaria de Teste')
@@ -51,8 +58,13 @@ describe('Fase 4.2 — presença e faltas', () => {
     await darPerfil(db, secretaria, 'secretaria')
     pessoaMinistro = await pessoaDe(ministro)
     pessoaOutro = await pessoaDe(outro)
+    // entraram no sistema em 01/11/2026 (as faltas só contam daí em diante)
     for (const p of [pessoaMinistro, pessoaOutro]) {
-      await db.query("insert into public.associados (pessoa_id, forma_admissao, admitido_em) values ($1, 'cadastro_inicial', '2021-06-01')", [p])
+      await db.query(
+        `insert into public.associados (pessoa_id, forma_admissao, admitido_em, criado_em)
+         values ($1, 'cadastro_inicial', '2021-06-01', ${emBelem('2026-11-01 10:00')})`,
+        [p],
+      )
     }
     hoje = await encontro('reuniao_mensal', "now() - interval '1 hour'")
     futuro = await encontro('ago', "now() + interval '40 days'")
@@ -162,8 +174,8 @@ describe('Fase 4.2 — presença e faltas', () => {
     it('contam só as assembleias (pergunta 22), da mais recente para trás, até uma presença ou uma falta justificada', async () => {
       // a reunião mensal de "hoje" (realizada) não conta
       assert.equal(await faltas(pessoaMinistro), 0)
-      // uma AGE realizada: o ministro esteve; o outro faltou, com justificativa aceita
-      const age = await encontro('age', "now() - interval '40 minutes'", 'realizado')
+      // uma AGE realizada (07/11): o ministro esteve; o outro faltou, com justificativa aceita
+      const age = await encontro('age', emBelem('2026-11-07 19:00'), 'realizado')
       await db.query("insert into public.encontro_presencas (encontro_id, pessoa_id, presente_em, forma) values ($1, $2, now(), 'lista')", [
         age,
         pessoaMinistro,
@@ -175,14 +187,20 @@ describe('Fase 4.2 — presença e faltas', () => {
       assert.equal(await faltas(pessoaMinistro), 0)
       assert.equal(await faltas(pessoaOutro), 0)
       // mais três assembleias depois dela (mais recentes), sem ninguém
-      for (const minutos of [30, 20, 10]) await encontro(minutos === 20 ? 'ago' : 'age', `now() - interval '${minutos} minutes'`, 'realizado')
+      for (const [tipo, dia] of [
+        ['age', '2026-11-14'],
+        ['ago', '2026-11-21'],
+        ['age', '2026-11-28'],
+      ]) {
+        await encontro(tipo, emBelem(`${dia} 19:00`), 'realizado')
+      }
       assert.equal(await faltas(pessoaMinistro), 3)
       assert.equal(await faltas(pessoaOutro), 3)
     })
 
     it('a reunião mensal não conta (pergunta 22, 14/11/2026); a assembleia cancelada também não', async () => {
-      await encontro('reuniao_mensal', "now() - interval '5 minutes'", 'realizado')
-      await encontro('ago', "now() - interval '2 minutes'", 'cancelado')
+      await encontro('reuniao_mensal', emBelem('2026-11-25 19:00'), 'realizado')
+      await encontro('ago', emBelem('2026-11-26 19:00'), 'cancelado')
       assert.equal(await faltas(pessoaMinistro), 3)
     })
 
