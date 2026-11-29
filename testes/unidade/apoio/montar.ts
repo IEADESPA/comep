@@ -1,6 +1,7 @@
 // Monta um pedaço do aplicativo (com as telas em TSX) para os testes de unidade o usarem de verdade: o mesmo rolldown
-// do Vite junta os arquivos de src/ num módulo só, com o JSX e um import.meta.env de mentira. As bibliotecas (react,
-// react-router, o Supabase) ficam de fora do módulo e vêm do node_modules, as mesmas que o teste importa.
+// do Vite (no package.json, na faixa de versão que o Vite usa) junta os arquivos de src/ num módulo só, com o JSX e um
+// import.meta.env de mentira. As bibliotecas (react, react-router, o Supabase) ficam de fora do módulo e vêm do
+// node_modules, as mesmas que o teste importa.
 // O módulo montado vai para node_modules/.tmp/testes-unidade (fora do Git), é importado de lá e apagado em seguida.
 
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
