@@ -8,12 +8,15 @@ import { listarAssociados, NOME_DA_SITUACAO, type Associado } from '../../dados/
 import { ok } from '../../dados/cliente'
 import { listarPendencias } from '../../dados/credencial'
 import { situacaoDeTodos } from '../../dados/financeiro'
+import { listarMinistrosALigar, type MinistroALigar } from '../../dados/ministrosALigar'
 import { useCarregar } from '../../estado/useCarregar'
 import { contemTexto, iniciaisDe, numeroDoRegistro } from '../../utilitarios/formatos'
+import { igrejaNaLista, prazoDoSelo } from '../../utilitarios/ministroEmRegularizacao'
 
 // Módulo "Ministros e inscrições" › Ministros (aprovado em 18/11/2026: opção 1, a tabela).
 // Busca por nome, nº, igreja ou título; filtros Todos, Em dia, Em atraso, Com pendência e Jubilados;
 // as colunas Nome (com as iniciais), Nº, Título, Igreja e Situação. No celular, a lista compacta.
+// O ministro "em regularização" (a regra de 27/11/2026) mostra a igreja que escreveu, "a ligar", e o selo com o prazo.
 
 type Filtro = 'todos' | 'emdia' | 'atraso' | 'pendencia' | 'jubilados'
 
@@ -29,6 +32,8 @@ type Linha = Associado & {
   /** null: sem a situação da contribuição (desligado, ou sem permissão para ver) */
   emDia: boolean | null
   pendencias: string[]
+  /** "em regularização": a igreja que ele escreveu e o prazo (null para os outros e para quem não pode ver) */
+  aLigar: MinistroALigar | null
 }
 
 function passa(l: Linha, filtro: Filtro): boolean {
@@ -50,17 +55,25 @@ function ConteudoListaMinistros({ buscaInicial }: { buscaInicial: string }) {
   const location = useLocation()
   const mensagem = (location.state as { mensagem?: string } | null)?.mensagem
   const [carga, recarregar] = useCarregar(async () => {
-    const [associados, pendencias, situacoes] = await Promise.all([listarAssociados(), listarPendencias(), situacaoDeTodos()])
+    const [associados, pendencias, situacoes, aLigar] = await Promise.all([
+      listarAssociados(),
+      listarPendencias(),
+      situacaoDeTodos(),
+      listarMinistrosALigar(),
+    ])
     if (associados.erro !== null) return associados
     if (pendencias.erro !== null) return pendencias
     const porPessoa = new Map(pendencias.dados.map((p) => [p.pessoa_id, p.pendencias]))
     // a situação da contribuição completa a tabela; se não vier, a coluna fica só com o resto
     const emDia = new Map((situacoes.erro === null ? situacoes.dados : []).map((s) => [s.pessoa_id, s.em_dia]))
+    // os "em regularização" também só completam a tabela (a secretaria e a presidência leem; os outros, nenhum)
+    const aLigarDe = new Map((aLigar.erro === null ? aLigar.dados : []).map((l) => [l.pessoa_id, l]))
     return ok(
       associados.dados.map<Linha>((a) => ({
         ...a,
         emDia: a.situacao === 'ativo' ? (emDia.get(a.pessoa_id) ?? null) : null,
         pendencias: porPessoa.get(a.pessoa_id) ?? [],
+        aLigar: aLigarDe.get(a.pessoa_id) ?? null,
       })),
     )
   })
@@ -104,6 +117,7 @@ function ConteudoListaMinistros({ buscaInicial }: { buscaInicial: string }) {
             (l) =>
               contemTexto(l.nome, termo) ||
               contemTexto(l.igreja, termo) ||
+              contemTexto(l.aLigar?.igreja_informada, termo) ||
               contemTexto(l.titulo, termo) ||
               (/^\d+$/.test(termo) && Number(termo) === l.numero_registro),
           )
@@ -158,6 +172,7 @@ function ConteudoListaMinistros({ buscaInicial }: { buscaInicial: string }) {
 
 function LinhaMinistro({ l }: { l: Linha }) {
   const numero = numeroDoRegistro(l.numero_registro)
+  const igreja = l.igreja ?? (l.aLigar ? igrejaNaLista(l.aLigar) : null)
   return (
     <Link to={`/ministros/${l.pessoa_id}`} className="linha-ministro">
       <span className="avatar-ministro" aria-hidden="true">
@@ -167,7 +182,7 @@ function LinhaMinistro({ l }: { l: Linha }) {
         <strong>{l.nome}</strong>
         <span className="so-celular">
           nº {numero}
-          {l.igreja && ` · ${l.igreja}`}
+          {igreja && ` · ${igreja}`}
         </span>
       </span>
       <span className="linha-ministro-coluna so-computador">
@@ -175,7 +190,7 @@ function LinhaMinistro({ l }: { l: Linha }) {
         {numero}
       </span>
       <span className="linha-ministro-coluna so-computador">{l.titulo ?? '—'}</span>
-      <span className="linha-ministro-coluna so-computador">{l.igreja ?? 'Sem igreja'}</span>
+      <span className="linha-ministro-coluna so-computador">{igreja ?? 'Sem igreja'}</span>
       <span className="linha-ministro-situacao">
         <SituacaoDoMinistro l={l} />
       </span>
@@ -201,6 +216,11 @@ function SituacaoDoMinistro({ l }: { l: Linha }) {
   return (
     <>
       {principal}
+      {l.aLigar && (
+        <span title={prazoDoSelo(l.aLigar)}>
+          <Chip area="eventos">Em regularização</Chip>
+        </span>
+      )}
       {primeira && (
         <span title={`Credencial: ${l.pendencias.join(', ')}`}>
           <Chip area="eventos">

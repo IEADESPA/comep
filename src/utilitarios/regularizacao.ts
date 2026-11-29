@@ -1,6 +1,8 @@
 // A regularização das igrejas (Fase 5.5, parte 5): contas de datas e textos que as telas usam.
 // As regras valem no banco (interno.situacao_igreja); aqui é só o que a tela mostra e calcula antes de mandar.
 import type { NaturezaJuridica, SituacaoIgreja, TipoDocumentoIgreja } from '../dados/igrejas'
+import { formatarData } from './formatos.ts'
+import { semInvisiveis } from './textoLimpo.ts'
 
 /** Os itens que deixam a igreja regular (e o que suspende quando vence). */
 export type ItemRegularidade = 'estatuto' | 'cartao_cnpj' | 'natureza_juridica' | 'ata_diretoria' | 'alvara'
@@ -26,6 +28,12 @@ export const NOME_CURTO: Record<ItemRegularidade, string> = {
 export function listaCurta(itens: readonly ItemRegularidade[]): string {
   if (itens.length <= 2) return itens.map((i) => NOME_CURTO[i]).join(' e ')
   return `${itens.length} itens`
+}
+
+/** "o alvará", "o estatuto e o alvará", "o estatuto, a ata da diretoria e o alvará": todos os nomes, no meio da frase. */
+export function listaPorExtenso(itens: readonly ItemRegularidade[]): string {
+  const nomes = itens.map((i) => NOME_CURTO[i])
+  return nomes.length <= 1 ? (nomes[0] ?? '') : `${nomes.slice(0, -1).join(', ')} e ${nomes[nomes.length - 1]}`
 }
 
 /** "Mande aqui…": o documento que resolve cada item vencido. */
@@ -136,6 +144,71 @@ export function pendenciaDaAtivacao(
   if (s.situacao !== 'regular' || !s.pendencias_ate) return null
   const itens = s.pendencias.filter((p) => s.nunca_vieram?.includes(p))
   return itens.length > 0 ? { itens, ate: s.pendencias_ate } : null
+}
+
+/**
+ * A nota dos prazos na Minha igreja › Documentos (as regras de 26/11/2026): nos dias depois da ativação, a mesma frase e
+ * a mesma data do Início do pastor; sempre, a regra de que, passado o prazo, a igreja fica suspensa no dia seguinte
+ * (o vencimento, a tolerância do alvará do ano ou os dias contados da ativação). A tela 9.25, com a data de cada
+ * documento, vem depois.
+ */
+export function notaDosPrazosDaIgreja(s: Pick<SituacaoIgreja, 'situacao' | 'pendencias' | 'pendencias_ate' | 'nunca_vieram'>): string {
+  const avisos =
+    'Os avisos dos vencimentos chegam a você, pastor presidente, pelo sino: 60 e 30 dias antes. A responsabilidade é sua; a secretaria não acompanha os prazos.'
+  const emRegularizacao = pendenciaDaAtivacao(s)
+  const agora = emRegularizacao
+    ? ` A igreja está em regularização: mande ${listaCurta(emRegularizacao.itens)} até ${formatarData(emRegularizacao.ate)}; depois, ela fica suspensa.`
+    : ''
+  return `${avisos}${agora} Passou do prazo sem o documento, a igreja fica suspensa no dia seguinte.`
+}
+
+/** O que ainda falta para a secretaria ativar a igreja nova (a Q5). */
+export type FaltaParaAtivar = 'dados' | 'endereco' | 'diretoria_recusada' | 'quem_preside' | 'cartao_cnpj' | 'cartao_na_fila'
+
+/**
+ * A Q5 (decisão do presidente de 27/11/2026), a mesma conta do banco (interno.ativar_igreja): os dados e o endereço
+ * aprovados, a diretoria não recusada (29/11/2026; em análise, sem a ata, não barra), quem preside informado (com a
+ * limpeza do banco, interno.sem_invisiveis) e o Cartão CNPJ conferido, sem outro Cartão esperando a conferência. O
+ * estatuto, a ata e o alvará podem vir nos dias depois da ativação. Vazio: o botão se libera.
+ */
+export function oQueFaltaParaAtivar(
+  itens: readonly { item: string; situacao: string }[],
+  documentos: readonly { tipo: TipoDocumentoIgreja; situacao: string }[],
+  presidenteNome: string | null | undefined,
+): FaltaParaAtivar[] {
+  const falta: FaltaParaAtivar[] = []
+  for (const nome of ['dados', 'endereco'] as const) {
+    if (itens.some((i) => i.item === nome && i.situacao !== 'aprovado')) falta.push(nome)
+  }
+  if (itens.some((i) => i.item === 'diretoria' && i.situacao === 'recusado')) falta.push('diretoria_recusada')
+  if (!semInvisiveis(presidenteNome ?? '')) falta.push('quem_preside')
+  const cartoes = documentos.filter((d) => d.tipo === 'cartao_cnpj')
+  if (!cartoes.some((d) => d.situacao === 'conferido')) falta.push('cartao_cnpj')
+  if (cartoes.some((d) => d.situacao === 'pendente')) falta.push('cartao_na_fila')
+  return falta
+}
+
+const NOME_DA_FALTA: Record<FaltaParaAtivar, string> = {
+  dados: 'os dados aprovados',
+  endereco: 'o endereço aprovado',
+  diretoria_recusada: 'a ata nova da diretoria (o item foi recusado)',
+  quem_preside: 'quem preside',
+  cartao_cnpj: 'o Cartão CNPJ conferido',
+  cartao_na_fila: 'conferir o Cartão CNPJ que chegou',
+}
+
+/**
+ * "Falta o endereço aprovado.", "Faltam os dados aprovados.", "Faltam: os dados aprovados e o Cartão CNPJ conferido.";
+ * vazio quando nada falta.
+ */
+export function faltaParaAtivarEmTexto(falta: readonly FaltaParaAtivar[]): string {
+  // com o Cartão na fila, o que falta é conferir o que chegou (não repete que falta o conferido)
+  const itens = falta.filter((f) => f !== 'cartao_cnpj' || !falta.includes('cartao_na_fila'))
+  const nomes = itens.map((f) => NOME_DA_FALTA[f])
+  if (nomes.length === 0) return ''
+  // um só: o verbo concorda com ele ("os dados", no plural)
+  if (nomes.length === 1) return `${itens[0] === 'dados' ? 'Faltam' : 'Falta'} ${nomes[0]}.`
+  return `Faltam: ${nomes.slice(0, -1).join(', ')} e ${nomes[nomes.length - 1]}.`
 }
 
 /** Até quando vai a tolerância do alvará que vence em 31/12 ("31/01" com 31 dias); null sem tolerância. */

@@ -40,7 +40,7 @@ export function ExigeFuncao({ caminho, children }: { caminho: string; children: 
   return pode ? children : <SemAcesso />
 }
 
-function SemAcesso() {
+export function SemAcesso() {
   return (
     <Aviso titulo="Sem acesso">
       <p>O seu perfil não dá acesso a esta área. Se achar que é um engano, procure a secretaria do Conselho.</p>

@@ -243,10 +243,12 @@ describe('Revisão geral da Fase 4 — correções', () => {
     })
 
     it('F16 — faltas só contam depois de o associado entrar no sistema', async () => {
+      // três AGE realizadas antes de ele entrar: contariam como faltas (desde 14/11, a reunião mensal não conta, e o
+      // teste com ela passava mesmo sem esta regra)
       for (const dias of [40, 30, 20]) {
         await db.query(
           `insert into public.encontros (tipo, titulo, inicio, local, situacao, convocado_em, presenca_encerrada_em)
-           values ('reuniao_mensal', 'Reunião', now() - make_interval(days => $1), 'Sede', 'realizado', now(), now())`,
+           values ('age', 'AGE', now() - make_interval(days => $1), 'Sede', 'realizado', now(), now())`,
           [dias],
         )
       }

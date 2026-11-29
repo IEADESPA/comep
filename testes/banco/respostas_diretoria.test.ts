@@ -43,6 +43,20 @@ describe('Entrega 4.5 — respostas de 14/11/2026', () => {
     ).id
   }
 
+  /**
+   * A assembleia num instante fixo de Parauapebas (ex.: '2026-11-20 19:00'). As regras olham o DIA dela em Belém; com
+   * "agora menos 10 minutos", logo depois da meia-noite ela caía na véspera e o teste falhava.
+   */
+  async function assembleiaEm(tipo: string, diaEHora: string): Promise<string> {
+    return (
+      await um<{ id: string }>(
+        `insert into public.encontros (tipo, titulo, inicio, local, situacao, convocado_em)
+         values ($1::public.tipo_encontro, 'Assembleia', $2::timestamp at time zone 'America/Belem', 'Sede', 'convocado', now()) returning id`,
+        [tipo, diaEHora],
+      )
+    ).id
+  }
+
   async function cobranca(pessoa: string, tipo: string, competencia: string, vencimento: string): Promise<string> {
     return (
       await um<{ id: string }>(
@@ -156,8 +170,10 @@ describe('Entrega 4.5 — respostas de 14/11/2026', () => {
 
     it('na assembleia, o que vence no dia dela também precisa estar pago (o anual vence na AGO)', async () => {
       const pessoa = p[4]
-      await cobranca(pessoa, 'anual', 'make_date(interno.exercicio_de(current_date), 4, 1)', 'current_date')
-      const ago = await assembleia('ago', 10)
+      // vence hoje, e a AGO é hoje às 19h (o mesmo dia, a qualquer hora em que o teste rode)
+      const hoje = (await um<{ d: string }>('select current_date::text as d')).d
+      await cobranca(pessoa, 'anual', `make_date(interno.exercicio_de('${hoje}'::date), 4, 1)`, `'${hoje}'::date`)
+      const ago = await assembleiaEm('ago', `${hoje} 19:00`)
       assert.equal(await emDia(pessoa), true, 'vencendo hoje, ainda não está em atraso')
       const r = await chamar(secret, 'select public.lista_presenca($1) as l', [ago])
       const linha = (r.rows[0] as { l: { pessoa_id: string; em_dia: boolean }[] }).l.find((x) => x.pessoa_id === pessoa)
@@ -243,6 +259,9 @@ describe('Entrega 4.5 — respostas de 14/11/2026', () => {
 
     it('IV: só com 3 faltas seguidas às assembleias (a reunião mensal não conta)', async () => {
       const alvo = p[8]
+      // As faltas contam do dia em que ele entrou no sistema. Entrou ontem: as assembleias de há pouco contam sempre,
+      // também logo depois da meia-noite (quando "agora menos 4 minutos" ainda é ontem). A eleição, de 30 dias atrás, não.
+      await db.query("update public.associados set criado_em = now() - interval '1 day' where pessoa_id = $1", [alvo])
       await assembleia('reuniao_mensal', 5, 'realizado')
       await assembleia('age', 4, 'realizado')
       await assembleia('ago', 3, 'realizado')
@@ -332,26 +351,26 @@ describe('Entrega 4.5 — respostas de 14/11/2026', () => {
     })
 
     it('na assembleia, o pagamento informado depois de ela começar não conta', async () => {
-      const ago = await assembleia('age', 10)
+      // a AGE de 20/11/2026, às 19h, no dia em que a mensalidade vence (datas fixas: não dependem do relógio)
+      const age = await assembleiaEm('age', '2026-11-20 19:00')
       const tarde = p[12]
-      const c = await cobranca(tarde, 'mensal', "date_trunc('month', current_date)::date", 'current_date')
-      await db.query("insert into public.informes_pagamento (cobranca_id, pessoa_id, data_pagamento, valor, forma) values ($1, $2, current_date, 20, 'PIX')", [
-        c,
-        tarde,
-      ])
-      const r = await um<{ e: boolean }>('select interno.em_dia_no_encontro($1, $2) as e', [tarde, ago])
+      const c = await cobranca(tarde, 'mensal', "'2026-11-01'::date", "'2026-11-20'::date")
+      const informar = (minutos: number) =>
+        db.query(
+          `insert into public.informes_pagamento (cobranca_id, pessoa_id, data_pagamento, valor, forma, criado_em)
+           values ($1, $2, '2026-11-20', 20, 'PIX', (select inicio + make_interval(mins => $4) from public.encontros where id = $3))`,
+          [c, tarde, age, minutos],
+        )
+      await informar(1)
+      const r = await um<{ e: boolean }>('select interno.em_dia_no_encontro($1, $2) as e', [tarde, age])
       assert.equal(r.e, false, 'informou durante a assembleia')
       // informado antes de começar (no prazo), conta
       await db.query(
         "update public.informes_pagamento set situacao = 'cancelado' where cobranca_id = $1",
         [c],
       )
-      await db.query(
-        `insert into public.informes_pagamento (cobranca_id, pessoa_id, data_pagamento, valor, forma, criado_em)
-         values ($1, $2, current_date, 20, 'PIX', (select inicio - interval '1 minute' from public.encontros where id = $3))`,
-        [c, tarde, ago],
-      )
-      const antes = await um<{ e: boolean }>('select interno.em_dia_no_encontro($1, $2) as e', [tarde, ago])
+      await informar(-1)
+      const antes = await um<{ e: boolean }>('select interno.em_dia_no_encontro($1, $2) as e', [tarde, age])
       assert.equal(antes.e, true)
     })
   })

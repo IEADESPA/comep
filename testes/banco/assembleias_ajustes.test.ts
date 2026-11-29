@@ -131,18 +131,28 @@ describe('Parte 14 — ajustes da revisão', () => {
       const minuto = 'floor(extract(epoch from now()) / 60)::bigint'
 
       // antes da correção: o admin técnico lê o segredo na auditoria e refaz o código da tela
-      const antes = (await quem(sec, 'select public.portaria_do_encontro($1) as r', [id])).rows[0] as { r: { codigo: string } }
+      // o código da tela e o minuto em que ele saiu, na mesma consulta (a virada do minuto não muda a conta)
+      const portaria = async () =>
+        (await quem(sec, `select public.portaria_do_encontro($1) as r, ${minuto}::text as m`, [id])).rows[0] as {
+          r: { codigo: string }
+          m: string
+        }
+      const antes = await portaria()
       const vazado = (
         (await quem(adm, `select dados_depois ->> 'segredo' as s from public.auditoria where tabela = 'encontro_portarias'`)).rows[0] as {
           s: string
         }
       ).s
       assert.match(vazado, /^\\x[0-9a-f]{64}$/, 'o banco de antes da correção deveria mostrar o segredo na auditoria')
-      const refazer = async () =>
+      // refaz o código de um minuto dado (ou o de agora, como faria quem vazou o segredo)
+      const refazer = async (m: string | null = null) =>
         (
-          await antigo.query<{ c: string }>(`select interno.codigo_da_portaria(decode(substr($1, 3), 'hex'), ${minuto}) as c`, [vazado])
+          await antigo.query<{ c: string }>(
+            `select interno.codigo_da_portaria(decode(substr($1, 3), 'hex'), coalesce($2::bigint, ${minuto})) as c`,
+            [vazado, m],
+          )
         ).rows[0].c
-      assert.equal(await refazer(), antes.r.codigo)
+      assert.equal(await refazer(antes.m), antes.r.codigo)
 
       // a correção chega
       await aplicarMigracao(antigo, '20261123140000')
@@ -152,8 +162,8 @@ describe('Parte 14 — ajustes da revisão', () => {
         quem(min, 'select public.marcar_minha_presenca($1, $2, false)', [id, await refazer()]),
         erroComCodigo(BLOQUEADO_PELO_BANCO),
       )
-      const depois = (await quem(sec, 'select public.portaria_do_encontro($1) as r', [id])).rows[0] as { r: { codigo: string } }
-      assert.notEqual(depois.r.codigo, await refazer())
+      const depois = await portaria()
+      assert.notEqual(depois.r.codigo, await refazer(depois.m))
       const marcou = (await quem(min, 'select public.marcar_minha_presenca($1, $2, false) as r', [id, depois.r.codigo])).rows[0] as {
         r: { resultado: string }
       }

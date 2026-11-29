@@ -7,7 +7,17 @@ import { bancoConfigurado } from './dados/cliente'
 import { ProvedorSessao } from './estado/ProvedorSessao'
 import { Acessos } from './telas/administracao/Acessos'
 import { Auditoria } from './telas/administracao/Auditoria'
-import { Configuracoes } from './telas/administracao/Configuracoes'
+import { ConfigDadosComep } from './telas/administracao/ConfigDadosComep'
+import { ConfigListas } from './telas/administracao/ConfigListas'
+import {
+  ConfigAssembleias,
+  ConfigCaixa,
+  ConfigCargaInicial,
+  ConfigMensalidade,
+  ConfigPagamentos,
+  ConfigRegras,
+  Configuracoes,
+} from './telas/administracao/Configuracoes'
 import { NovaSenha, PrimeiroAcesso } from './telas/acesso/PrimeiroAcesso'
 import { CredencialDe, ImprimirCredenciais, ImprimirMinhaCredencial, ListaCredenciais, MinhaCredencial } from './telas/credencial/Credenciais'
 import { EditorTelaInteira } from './telas/credencial/EditorModelo'
@@ -26,6 +36,7 @@ import { DetalheEvento, EditarEvento, ListaEventos, NovoEvento } from './telas/e
 import { MuralDeAvisos, PainelDaPresidencia } from './telas/avisos/Avisos'
 import { SituacaoDosAvisosPagina } from './telas/avisos/SituacaoDosAvisos'
 import { ComoFuncionaADigital } from './telas/privacidade/Privacidade'
+import { RetirarConsentimento } from './telas/privacidade/RetirarConsentimento'
 import { PortaoDoTermoRota, TermoCompleto } from './telas/privacidade/Termo'
 import { TermoSecretaria } from './telas/privacidade/TermoSecretaria'
 import { DetalheEmprestimo, Patrimonio } from './telas/patrimonio/Patrimonio'
@@ -52,7 +63,8 @@ import { ListaMinistros } from './telas/ministros/ListaMinistros'
 import { NovoMinistro } from './telas/ministros/NovoMinistro'
 import { CorrecoesPedidas } from './telas/ministros/CorrecoesPedidas'
 import { MudancasDasIgrejas } from './telas/ministros/MudancasDasIgrejas'
-import { CriarAcessoPedido, MeuPedido } from './telas/pedido/MeuPedido'
+import { ComoSeAssociar, CartazAssociar, CriarAcessoPedido } from './telas/pedido/Associar'
+import { MeuPedido } from './telas/pedido/MeuPedido'
 import { MeuPerfil } from './telas/portal/MeuPerfil'
 import { CadastroDaMinhaIgreja } from './telas/portal/CadastroDaMinhaIgreja'
 import { MinhaIgreja } from './telas/portal/MinhaIgreja'
@@ -65,7 +77,6 @@ import {
   IgrejasPagina,
   PaginaInicial,
   PaginaNaoEncontrada,
-  QueroMeAssociar,
 } from './telas/Site'
 
 // "/comep/" vira "/comep"; com VITE_BASE=/ fica sem prefixo
@@ -96,7 +107,9 @@ export default function App() {
         <Routes>
           {/* Site institucional (público) */}
           <Route index element={<PaginaInicial />} />
-          <Route path="associar" element={<QueroMeAssociar />} />
+          {/* O pedido de associação (rodada 38, 13.9): o "Como se associar", o cartaz do telão e o passo 1 */}
+          <Route path="associar" element={<ComoSeAssociar />} />
+          <Route path="associar/cartaz" element={<CartazAssociar />} />
           <Route path="associar/pedido" element={<CriarAcessoPedido />} />
           <Route path="entrar" element={<Entrar />} />
           <Route path="primeiro-acesso" element={<PrimeiroAcesso />} />
@@ -134,6 +147,7 @@ export default function App() {
               <Route path="meu-perfil" element={<MeuPerfil />} />
               <Route path="meu-perfil/:aba" element={<MeuPerfil />} />
               <Route path="meu-perfil/seguranca/como-funciona" element={<ComoFuncionaADigital />} />
+              <Route path="meu-perfil/privacidade/retirar" element={<RetirarConsentimento />} />
 
               <Route path="minhas-mensalidades" element={<Area caminho="/minhas-mensalidades" />}>
                 <Route index element={<MinhasMensalidades />} />
@@ -270,6 +284,15 @@ export default function App() {
 
               <Route path="configuracoes" element={<Area caminho="/configuracoes" />}>
                 <Route index element={<Configuracoes />} />
+                {/* as páginas dos cartões (configuracoes-2, rodada 38) */}
+                <Route path="dados" element={<ConfigDadosComep />} />
+                <Route path="pagamentos" element={<ConfigPagamentos />} />
+                <Route path="carga-inicial" element={<ConfigCargaInicial />} />
+                <Route path="listas" element={<ConfigListas />} />
+                <Route path="mensalidade" element={<ConfigMensalidade />} />
+                <Route path="regras" element={<ConfigRegras />} />
+                <Route path="assembleias" element={<ConfigAssembleias />} />
+                <Route path="caixa" element={<ConfigCaixa />} />
                 <Route
                   path="avisos"
                   element={

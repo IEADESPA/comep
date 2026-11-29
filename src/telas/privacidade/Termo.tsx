@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { Link, Outlet, useLocation, useSearchParams } from 'react-router'
 import { Carregando, Mensagem, MostrarCarga } from '../../componentes/Basicos'
 import { Icone, Ladrilho, MarcaCaixa, type NomeIcone } from '../../componentes/Icone'
-import { aceitarTermo, meuTermo, versoesDoTermo, type Termo } from '../../dados/privacidade'
+import { aceitarTermo, adiarTermo, meuTermo, versoesDoTermo, type Termo } from '../../dados/privacidade'
 import { useSessao } from '../../estado/contexto'
 import { nomeDoAparelho } from '../../estado/avisosNoAparelho'
 import { useCarregar } from '../../estado/useCarregar'
@@ -11,7 +11,8 @@ import { formatarData } from '../../utilitarios/formatos'
 // O termo de uso de dados (LGPD), com versão (rodadas 19 e 20, aprovadas em 19/11/2026; parte 13):
 //   * a TELA INTEIRA logo depois de entrar, para quem é do COMEP e ainda não aceitou a versão que vale (ou a próxima);
 //   * o resumo em 9 pontos, o dado sensível (a fé) com o consentimento destacado e o opcional como escolha separada;
-//   * "Agora não": o sistema pergunta de novo no próximo acesso;
+//   * "Agora não" adia por 7 dias, contados do primeiro adiamento (termo-lgpd-3, aprovada em 27/11/2026); depois, o
+//     sistema só abre com o termo aceito, e o "Agora não" vira "Sair do sistema", com a faixa que explica o porquê;
 //   * o termo completo (em partes; uma MINUTA, que a diretoria e um advogado conferem), para ler e baixar em PDF.
 
 const ICONES: readonly NomeIcone[] = ['escudo', 'texto', 'alerta', 'check', 'olho', 'igreja', 'cadeado', 'relogio', 'perfil']
@@ -56,6 +57,9 @@ export function PortaoDoTermoRota() {
   )
 }
 
+/** O "Agora não" (termo-lgpd-3): até que dia ele vale e se ainda vale. Sem o dia (banco antigo), vale sem prazo. */
+type PrazoParaAdiar = { podeAdiar: boolean; ate: string | null }
+
 function ConferirTermo({ children }: { children: ReactNode }) {
   const [carga, recarregar] = useCarregar(meuTermo)
   const [adiado, setAdiado] = useState(false)
@@ -63,11 +67,14 @@ function ConferirTermo({ children }: { children: ReactNode }) {
   // sem conseguir ler o termo (sem rede, banco sem a migração), o sistema não trava a pessoa
   if (carga.situacao === 'erro') return children
   const pedir = carga.dados.pedir
-  if (!pedir || adiado || adiadoNesteAcesso(pedir.versao)) return children
+  const prazo: PrazoParaAdiar = { podeAdiar: carga.dados.pode_adiar !== false, ate: carga.dados.adiar_ate ?? null }
+  // passou dos 7 dias: o adiamento guardado neste acesso não vale mais, só aceitando
+  if (!pedir || (prazo.podeAdiar && (adiado || adiadoNesteAcesso(pedir.versao)))) return children
   return (
     <TelaDoTermo
       termo={pedir}
       primeira={carga.dados.atual?.versao === pedir.versao && pedir.versao === 1}
+      prazo={prazo}
       aoAceitar={recarregar}
       aoAdiar={() => {
         try {
@@ -92,8 +99,24 @@ function Interruptor({ rotulo, ligado, aoMudar }: { rotulo: string; ligado: bool
   )
 }
 
-/** A tela inteira do aceite (rodada 20, "termo-lgpd-2": o resumo em 9 pontos, o que mudou, o opcional e o aceite). */
-function TelaDoTermo({ termo, primeira, aoAceitar, aoAdiar }: { termo: Termo; primeira: boolean; aoAceitar: () => void; aoAdiar: () => void }) {
+/**
+ * A tela inteira do aceite (rodada 20, "termo-lgpd-2": o resumo em 9 pontos, o que mudou, o opcional e o aceite), com o
+ * prazo do "Agora não" (rodada 38, "termo-lgpd-3": 7 dias; depois, "Sair do sistema" e a faixa do prazo que terminou).
+ */
+function TelaDoTermo({
+  termo,
+  primeira,
+  prazo,
+  aoAceitar,
+  aoAdiar,
+}: {
+  termo: Termo
+  primeira: boolean
+  prazo: PrazoParaAdiar
+  aoAceitar: () => void
+  aoAdiar: () => void
+}) {
+  const { sair } = useSessao()
   const [li, setLi] = useState(false)
   const [whatsapp, setWhatsapp] = useState(true)
   const [aniversario, setAniversario] = useState(false)
@@ -107,6 +130,16 @@ function TelaDoTermo({ termo, primeira, aoAceitar, aoAdiar }: { termo: Termo; pr
     setEnviando(false)
     if (r.erro !== null) setErro(r.erro)
     else aoAceitar()
+  }
+
+  // "Agora não": o banco guarda o primeiro adiamento (os 7 dias valem em qualquer aparelho)
+  async function adiar() {
+    setEnviando(true)
+    setErro(null)
+    const r = await adiarTermo(termo.id)
+    setEnviando(false)
+    if (r.erro !== null) setErro(r.erro)
+    else aoAdiar()
   }
 
   return (
@@ -153,7 +186,8 @@ function TelaDoTermo({ termo, primeira, aoAceitar, aoAdiar }: { termo: Termo; pr
           </section>
           <div className="termo-lado">
             {termo.mudancas.length > 0 && (
-              <section className="termo-mudou" aria-labelledby="titulo-mudou">
+              // no celular, depois dos 7 dias, sai o "o que mudou" (já foi visto): fica o aceite
+              <section className={prazo.podeAdiar ? 'termo-mudou' : 'termo-mudou so-computador'} aria-labelledby="titulo-mudou">
                 <h2 id="titulo-mudou">O que mudou nesta versão</h2>
                 <ul>
                   {termo.mudancas.map((m) => (
@@ -182,11 +216,39 @@ function TelaDoTermo({ termo, primeira, aoAceitar, aoAdiar }: { termo: Termo; pr
               <button type="button" className="botao" disabled={!li || enviando} onClick={() => void aceitar()}>
                 {enviando ? 'Guardando…' : 'Aceitar e continuar'}
               </button>
-              <button type="button" className="botao botao-secundario" disabled={enviando} onClick={aoAdiar}>
-                Agora não
-              </button>
+              {prazo.podeAdiar ? (
+                <button type="button" className="botao botao-secundario" disabled={enviando} onClick={() => void adiar()}>
+                  Agora não
+                </button>
+              ) : (
+                <button type="button" className="botao botao-secundario botao-com-icone" onClick={() => void sair()}>
+                  <Icone nome="sair" tamanho={18} />
+                  Sair do sistema
+                </button>
+              )}
             </div>
-            <span className="detalhe">"Agora não": o sistema pergunta de novo no próximo acesso.</span>
+            {!prazo.podeAdiar ? (
+              <p className="faixa-icone area-pessoas" role="alert">
+                <Icone nome="alerta" tamanho={18} traco={2.4} />
+                <span>
+                  <strong>O prazo para adiar terminou{prazo.ate ? ` em ${formatarData(prazo.ate)}` : ''}.</strong> Para continuar usando o
+                  sistema, aceite o termo. Não quer aceitar? Fale com a secretaria: é o pedido de desligamento.
+                </span>
+              </p>
+            ) : prazo.ate ? (
+              <p className="termo-nota-adiar">
+                <Icone nome="relogio" tamanho={16} />
+                <span className="so-computador">
+                  "Agora não" adia por <strong>7 dias</strong>: até <strong>{formatarData(prazo.ate)}</strong>. Depois disso, o sistema só
+                  abre com o termo aceito.
+                </span>
+                <span className="so-celular">
+                  "Agora não" adia até <strong>{formatarData(prazo.ate)}</strong> (7 dias).
+                </span>
+              </p>
+            ) : (
+              <span className="detalhe">"Agora não": o sistema pergunta de novo no próximo acesso.</span>
+            )}
           </div>
         </div>
       </div>

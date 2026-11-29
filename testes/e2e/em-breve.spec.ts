@@ -4,7 +4,7 @@
 //   * a parte de uma tela pronta que ainda não chegou: a digital, em Meu perfil › Segurança;
 //   * o site: a diretoria ainda não registrada no sistema.
 // Só lê o banco de teste (nada se grava). Quem decide o que está pronto é o campo `pronto` de src/componentes/menu.ts.
-import { expect, test } from '@playwright/test'
+import { expect, test } from './base'
 import { emBreve } from '../../src/componentes/menu'
 import { abrirMenu, abrirModulos, arquivoDaSessao, noCelular } from './ajuda'
 

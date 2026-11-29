@@ -1,6 +1,6 @@
 // Fase 1.1 — cadastros da secretaria/presidência: igrejas, associados e auditoria (os perfis de acesso: perfis.spec.ts).
 // Usa dados FICTÍCIOS do banco de teste. O que o teste cria, ele mesmo arquiva no fim (nada se apaga).
-import { expect, test } from '@playwright/test'
+import { expect, test } from './base'
 import {
   abrirAbaDaFicha,
   abrirAbaDaIgreja,

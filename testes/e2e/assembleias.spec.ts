@@ -1,6 +1,6 @@
 // Fase 4.1: assembleias e reuniões. A presidência FICTÍCIA prepara uma AGE (pauta e edital), convoca, o site mostra,
 // o ministro vê; depois cancela e arquiva (nada se apaga). Reunião mensal repetida pela secretaria/presidência.
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './base'
 import { arquivoDaSessao, mensagemNaTela, sufixoUnico } from './ajuda'
 import { emBreve } from '../../src/componentes/menu'
 

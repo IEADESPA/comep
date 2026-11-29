@@ -1,6 +1,6 @@
 // Fase 2.2: caixa — a tesouraria lança, o presidente autoriza a despesa, o saldo muda; transferência; tudo desfeito no fim.
 // Os valores são pequenos e o teste cancela o que lançou (motivo "Teste automático"), então o saldo volta ao que era.
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './base'
 import { abrirFuncao, mensagemNaTela, sufixoUnico, trocarPara } from './ajuda'
 
 const CAIXA = 'Caixa (dinheiro)'

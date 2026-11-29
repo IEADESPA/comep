@@ -225,8 +225,8 @@ function ConteudoTabela({ filtro, buscaInicial }: { filtro: string; buscaInicial
                 </div>
               )}
               <p className="detalhe">
-                Regular: estatuto, Cartão CNPJ como organização religiosa, ata da diretoria em dia e alvará válido. Venceu a ata ou o
-                alvará, a igreja fica suspensa no mesmo dia.
+                Regular: estatuto, Cartão CNPJ como organização religiosa, ata da diretoria em dia e alvará válido, ou o que falta
+                ainda no prazo para mandar. Passou do prazo sem o documento, a igreja fica suspensa no dia seguinte.
               </p>
             </>
           )

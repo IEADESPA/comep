@@ -390,7 +390,7 @@ O lote das Igrejas e da regularização (rodadas 8 a 14, aprovadas em 18/11/2026
 - **Os documentos** (`igreja_documentos`): o alvará de licenciamento; a validade (de quando até quando); a natureza do Cartão CNPJ; a ata que muda a natureza. Nada se substitui: o documento que vale hoje se calcula pelas datas, e o histórico fica. Só o que espera a conferência é trocado pelo novo (e fica guardado).
 - **As partes** (`igreja_documento_partes`): até 20 arquivos de até 25 MB cada (o limite da pasta subiu de 5 para 25 MB). Os documentos antigos viraram documentos de uma parte.
 - **A diretoria vai com a ata** (`igreja_diretoria`): cada cargo com o ministro associado ou o nome completo, e a posse e o fim de cada cargo. A ata vale do primeiro dia da diretoria até o **menor mandato**; mandato sem prazo não entra, e mais de 20 anos também não.
-- **A igreja nova cadastrada pelo pastor** (`igreja_analise_itens`): os dados, o endereço e contato e a diretoria se conferem item por item; os documentos, um a um. "Ativar a igreja" só com tudo aprovado; ativada, o pastor que cadastrou vira o pastor presidente dela.
+- **A igreja nova cadastrada pelo pastor** (`igreja_analise_itens`): os dados, o endereço e contato e a diretoria se conferem item por item; os documentos, um a um. "Ativar a igreja" só com tudo aprovado; ativada, o pastor que cadastrou vira o pastor presidente dela. (Desde a Q5, decisão do presidente de 27/11/2026: ativa com os dados e o endereço aprovados, quem preside e o Cartão CNPJ conferido, e a diretoria não recusada; o estatuto, a ata e o alvará vêm nos 30 dias depois da ativação.)
 - **As filiais** (`igreja_filiais`): congregação, ponto de culto ou célula, o bairro, o responsável (ministro associado da igreja) e a localização opcional.
 - **As regras** (`config_igrejas`, só a presidência muda): o fim da transição (28/04/2027), os 30 dias para mandar o documento vencido e os 90 dias do Cartão CNPJ novo.
 - **O empréstimo do patrimônio** só para a igreja regular, também quando a secretaria pede; e a secretaria (ou a presidência) **registra direto**, já aprovado (a agenda da igreja).
@@ -650,7 +650,7 @@ O módulo das Notificações (rodada 15, a proposta "notificacoes", aprovada em 
 - `notificacoes`: para quem, o assunto (assembleias, votações, mural, contribuição, documentos, pedido e recado), o título, o texto, o link dentro do sistema, a chave que não repete, se é urgente, quando aconteceu, **quando foi lida (por pessoa)** e o envio ao celular. Cada um lê só as suas; ninguém grava direto; nada se apaga.
 - `notificacao_preferencias` (a resposta do primeiro acesso, o que não chega no celular e o silêncio à noite) e `inscricoes_push` (os aparelhos; o mesmo aparelho com outra pessoa passa para ela, como no computador da sede).
 - **Os avisos que o sino já mostrava passam a nascer quando as coisas acontecem** (gatilhos): a assembleia ou a reunião convocada (todos os associados), a votação ou enquete aberta (quem pode votar), o pedido de AGE (quem pode assinar, menos quem abriu), o aviso novo no mural (quem é do COMEP, menos quem publicou), a pendência no pedido de associação, o comprovante conferido (confirmado ou não) e o item ou o documento da igreja devolvido. O que já estava aberto no dia da migração entrou no sino.
-- **Os avisos com data** (`gerar_avisos_do_dia`, uma vez por dia, na primeira leitura ou na rodada do envio): os documentos da igreja 60 e 30 dias antes de vencer e a igreja suspensa (urgente), para o pastor presidente.
+- **Os avisos com data** (`gerar_avisos_do_dia`, uma vez por dia, na primeira leitura ou na rodada do envio): os documentos da igreja 60 e 30 dias antes de vencer e a igreja suspensa (urgente), para o pastor presidente. Desde 28/11/2026 (a seção "Desempenho para o 03/12", no fim), o sino só tenta gerar quando o dia ainda não foi gerado, e sem esperar: se outra conexão está gerando, ele devolve o que já existe, e os avisos do dia aparecem na próxima busca. A rodada do envio continua esperando a trava.
 - `mandar_recado` ("Mandar pelo aplicativo": secretaria, tesouraria e presidência), `lembrar_contribuicoes_em_atraso` (tesouraria e presidência; uma vez por dia para cada pessoa), `situacao_dos_avisos` e, só para a chave secreta do envio, `push_pendentes` e `push_resultado` (404 e 410 arquivam o aparelho).
 
 **As telas:**
@@ -1473,3 +1473,222 @@ está na linha (como no desenho): continua na ficha do ministro.
   associada ativa). As fotos pedem o comep-teste, que esta correção não usou.
 - **Uma pendência menor na limpeza dos caracteres que não aparecem** (a reconferência), na função de 25/11/2026, de
   fora deste ramo: registrada à parte, para uma entrega própria.
+
+## Desempenho para o 03/12 (ainda na versão 5.5.0-teste.19)
+
+No dia 03/12, de 30 a 60 ministros se cadastram ao vivo. Três chamadas feitas a cada troca de tela ficaram mais
+leves, **sem mudar o resultado de nenhuma**. Ramo `fase-5.5/desempenho`, migração `20261128203000_desempenho.sql`
+(as duas funções com `create or replace`; as permissões, o dono e o `search_path` vazio continuam os de antes).
+
+- **O sino não espera a trava dos avisos do dia** (`interno.minhas_notificacoes`):
+  - antes, todo sino chamava `gerar_avisos_do_dia`, que pega uma trava do banco inteiro antes de ver se o dia já foi
+    gerado: os sinos passavam um de cada vez, e, enquanto alguém gerava os avisos, todos esperavam;
+  - agora o sino só tenta gerar quando o dia ainda não foi gerado, e sem esperar (`pg_try_advisory_xact_lock`): se
+    outra conexão está gerando naquele instante, ele devolve o que já existe, e os avisos do dia aparecem na próxima
+    busca do sino;
+  - a geração não mudou: com a trava, ela confere o dia de novo, para não gerar em dobro. A rodada do envio ao
+    celular continua esperando a trava.
+- **A situação das igrejas** (`interno.situacao_das_igrejas`, na lista das igrejas, na Central de regularização e no
+  número de suspensas do menu): o "em dia" passa a ser calculado só para os ministros ativos com vínculo atual, depois
+  da junção com os associados (antes, para cada vínculo atual). As mesmas linhas e os mesmos números.
+- **O número dos pedidos de associação para analisar** (no menu de Ministros e inscrições e no Início): o app pede só a
+  contagem ao banco (`contarPedidosParaAnalisar`), em vez de baixar a lista inteira com as pessoas e os itens. Se a
+  contagem não vier na resposta, o número fica em branco, nunca zero.
+
+**Verificação (28/11/2026):**
+
+- os testes do banco (`testes/banco/desempenho.test.ts`, 16):
+  - o sino e a situação das igrejas, comparados num banco **antes** e **depois** da migração:
+    - o sino com 120 avisos fictícios (arquivados, lidos e mais que o teto de 100) e os limites nulo, zero, negativo,
+      pequeno, o teto e acima dele;
+    - a situação com 8 ministros fictícios em situações diferentes, uma igreja sem ministro e os documentos
+      pendente, arquivado, conferido e recusado;
+  - a trava só na primeira chamada do dia, também com o dia marcado no futuro;
+  - os atributos das duas funções;
+  - a tesouraria e quem não tem perfil sem a situação das igrejas (42501);
+  - a contagem dos pedidos por perfil, igual à lista de antes;
+- contra a versão da `main` (sem a migração), 3 desses testes ficam vermelhos: as chamadas seguintes do sino, que
+  pegavam a trava; as chamadas do "em dia"; e a guarda de que o sino só tenta a trava;
+- as 10 mutações da migração que o portão achou vivas (a igreja sem ministro sumindo da lista, os documentos
+  arquivados ou já conferidos contados, a tesouraria vendo a situação, o dia no futuro contado como gerado, a geração
+  forçada, os avisos arquivados no sino, o teto do limite, e as funções sem o `search_path` vazio) derrubam agora 1
+  teste cada;
+- o ponta a ponta `menu-modulo.spec.ts` confere o número ao lado de "Pedidos de associação" e o do Início contra o
+  "Esperando" da fila ao vivo de Ministros ("Os números de hoje": os pedidos enviados, sem os que voltaram com
+  pendência); roda na verificação do PR;
+- o `npm test` inteiro (1045 de 1045, rodado às 22h30 de Belém), o `tsc -b`, o oxlint e o build sem erro. O ramo traz a correção dos
+  testes do banco no fuso de Belém (o mesmo commit do ramo `fase-5.5/e2e-estavel`), sem a qual 2 testes caíam das 21h
+  à meia-noite;
+- no comep-teste, a migração foi aplicada em 28/11/2026. Ficou provado o "antes" do sino: com a trava presa por outra
+  conexão, o sino antigo esperou até ela soltar. A contagem do "em dia" na forma nova também foi medida, mais leve que
+  a antiga.
+
+**Pendências declaradas:**
+
+- **O "depois" do sino com duas conexões ainda não foi provado no comep-teste:** o dia não gerado, uma conexão
+  segurando a trava e o sino de outra voltando na hora, sem gerar. O banco local de teste tem uma conexão só, e o
+  comep-teste estava sobrecarregado na noite de 28/11. A prova está pronta para quando ele voltar ao normal.
+- Os specs `menu-modulo` e `portal` rodam na verificação do PR.
+- As propostas restantes de desempenho ficam registradas à parte.
+
+## Configurações em cartões (configuracoes-2, rodada 38; ainda na versão 5.5.0-teste.21)
+
+A tela aprovada em 27/11/2026 (configuracoes-2, a 32.2 da fila) entra no lugar da página longa de Administração ›
+Configurações. Ramo `fase-5.5/configuracoes-2`.
+
+**O início** tem um cartão por assunto, cada um com o ícone, o nome e um resumo do que está guardado: Dados do COMEP,
+Pagamentos, Carga inicial dos associados, As listas, Mensalidade e vencimentos, Regras do estatuto e Assembleias e
+reuniões. A tesouraria e a presidência veem também o cartão Contas e categorias do caixa. O que falta preencher fica
+em laranja: o aviso no alto ("Falta 1 coisa: …") e o "Falta preencher" no cartão. Embaixo, a nota de que não há
+interruptor de módulos. No computador, 3 cartões por linha. No celular, uma lista só, com a seta ou a situação, sem
+o aviso e sem a nota, como no desenho.
+
+**Cada cartão abre a sua página** (`/configuracoes/dados`, `/pagamentos`, `/carga-inicial`, `/listas`,
+`/mensalidade`, `/regras`, `/assembleias` e `/caixa`). No computador, a página põe o seu nome no fim da trilha do alto
+("Início › Administração › Configurações › Dados do COMEP"). No celular, a seta volta ao início das Configurações; o
+alto continua o do sistema (a divergência aceita em 28/11/2026 nas telas da rodada 38).
+
+- **Dados do COMEP:** o nome, a sigla, o CNPJ, a sede, o WhatsApp da secretaria, o e-mail, o Instagram, o YouTube e a
+  reunião mensal, com a prévia do rodapé do site (no computador), que muda enquanto se escreve. Mudam a secretaria, a
+  presidência e o administrador técnico, como no banco; quem só vê encontra os campos travados e o aviso. O logotipo
+  aparece com o símbolo provisório e "Em breve". No celular, uma coluna só: os campos, o logotipo e, no fim, o Salvar
+  (sem a nota e sem a prévia).
+- **As listas:** os títulos de ministro e os bairros, cada item com quantos o usam ("14 ministros", "nenhuma
+  igreja"), os 6 mais usados primeiro e o "Ver os N". O nome do item abre a mudança (nos títulos, também a posição nas
+  listas de escolha; a posição 0 vale). Arquivar pergunta antes; no celular, fica dentro da mudança. No celular, uma
+  lista de cada vez.
+  Ao lado, "Para que servem" (no computador).
+- **Pagamentos:** "Em breve" até a fin-lancamento, sem o "Falta preencher". A chave PIX e a conta nunca vão para a
+  `dados_comep`, que o visitante lê.
+- **As outras páginas** usam as seções que já existiam: a carga inicial; a mensalidade e os vencimentos (os valores,
+  a taxa de inscrição e o dia); as regras do estatuto (o mandato, o Conselho Fiscal, as faltas e o prazo do pedido de
+  AGE, e onde ficam os prazos da regularização); as assembleias e reuniões (os meses e o dia da AGO, a convocação, a
+  2ª chamada e a reunião mensal); o caixa.
+
+**O site:**
+
+- **O nome e a sigla** dos Dados do COMEP aparecem em três lugares: no alto do site, no título da página inicial e no
+  rodapé. Enquanto os dados não chegam, o site mostra os de hoje.
+- **O rodapé** tem as linhas da prévia: o nome, o WhatsApp e o e-mail, e a reunião. No fim, vêm a frase de sempre e o
+  CNPJ, quando estiver preenchido.
+- **O "Fale com o COMEP"** só mostra o que está preenchido. Antes, o vazio aparecia como "—". Sem nada preenchido, a
+  seção some.
+
+**No banco** (migração `20261128210000_configuracoes_nome_e_listas.sql`, testes em
+`testes/banco/configuracoes_inicio.test.ts`):
+
+- o nome e a sigla do COMEP viram colunas da `dados_comep`, com os valores de partida ("Conselho de Ministros
+  Evangélicos de Parauapebas" e "COMEP"), de 3 a 120 e de 2 a 20 letras, e com a mesma limpeza do nome das pessoas
+  (`interno.sem_invisiveis`): um nome só de caracteres que não aparecem é recusado. Quem muda é quem já mudava os
+  outros dados;
+- `uso_das_listas()` conta quantos usam cada item das listas que não foi arquivado. No título, conta os associados
+  ativos cujo título atual (o último) é aquele. No bairro, conta as igrejas que não foram arquivadas. Só quem abre as
+  Configurações pode chamar (o mesmo 42501 para os outros e para o visitante).
+
+**Para o presidente confirmar** (padrões aceitos pelo coordenador em 28/11/2026):
+
+1. O logotipo fica "Em breve" neste ramo (ainda não há onde guardar o arquivo).
+2. O nome e a sigla entram como colunas novas, com os valores de partida e os limites acima.
+3. O telefone e o Facebook saíram da tela, e as colunas ficam no banco. O site ainda mostra os dois se estiverem
+   preenchidos, e ninguém mais os muda pela tela.
+4. O cartão Pagamentos fica "Em breve", sem o "Falta preencher".
+
+**Diferenças do desenho** (para o presidente confirmar):
+
+1. **A prévia "Como aparece no site" segue o desenho, mas o rodapé de verdade, não.** A prévia é o bloco vermelho do
+   desenho, com o símbolo, a sigla e as três linhas. O rodapé do site continua com o mesmo visual: cinza, centralizado
+   e sem o símbolo. Ele tem as mesmas linhas e, no fim, a frase de sempre e o CNPJ. O rodapé do site não foi
+   redesenhado nesta rodada.
+2. **No celular, os Dados do COMEP têm todos os campos.** O desenho do celular só mostra o nome, a sigla, o CNPJ, a
+   sede e o WhatsApp. A tela também traz o e-mail, o Instagram, o YouTube, a reunião e o rótulo "Contato e redes". Assim
+   a secretaria muda tudo pelo telefone. A ordem é a do desenho: os campos, o logotipo e o Salvar.
+3. **O "Falta preencher" do cartão não conta o logotipo.** Ele conta o CNPJ, a sede, o WhatsApp e o e-mail. O desenho
+   conta o logotipo ("Falta o CNPJ, a sede e o logotipo"), mas o logotipo ainda não pode ser mandado, e o aviso não
+   sairia nunca.
+4. **No site, o nome e a sigla novos chegam um instante depois do resto.** Na primeira abertura (ou ao recarregar), o
+   site mostra os de hoje até os dados chegarem; entre as páginas, não pisca. Só aparece no dia em que alguém mudar o
+   nome ou a sigla. Ficam fixos o título da aba, o nome do aplicativo instalado e a descrição para os buscadores.
+
+**Decisões tomadas sem o desenho:** as seções de atalho "Denominações" (que já moram em Igrejas › Denominações) e
+"Credencial" (Credenciais › Validade e verso) saíram, porque o desenho não as tem. Também sem o desenho:
+
+- quais números do estatuto ficam em Regras e quais em Assembleias;
+- os resumos dos cartões da carga inicial ("Até 10/12/2026 · só a presidência muda", com o "Aberta") e da
+  mensalidade (o valor mensal do não presidente em vigor, o dia e a taxa);
+- o aviso do alto, que só conta o que alguém da secretaria precisa preencher (os dados do COMEP).
+
+**Verificação (28/11/2026), sem o banco de teste** (ele descansa até 29/11):
+
+- os testes do banco, escritos antes: vermelho 8 de 8 (a migração não existia), verde 8 de 8; quatro mutações da
+  migração, e cada uma derrubou testes: sem o filtro dos ativos, 1; sem a conferência do perfil, 1; sem a limpeza
+  dos invisíveis, 3; contando a igreja arquivada, 2;
+- a unidade (`configuracoesInicio.test.ts`, 14 testes; 15 depois do portão): vista falhar antes (o módulo não existia);
+- o `npm test` inteiro: 1051 de 1051; `tsc -b`, oxlint e o build sem erro;
+- o ponta a ponta está escrito e não rodou. Os specs que abriam a página longa (`configuracoes`, `conducao` e
+  `pedido`) apontam para as páginas novas. O spec novo, `configuracoes-cartoes.spec.ts`, não grava nada no banco.
+
+**O portão (28/11/2026) não aprovou: 1 bloqueia e 5 menores.** As correções:
+
+- **B-1 (bloqueia):** o `site.spec.ts` esperava o "CNPJ:" e o "Fale com o COMEP" sempre. Agora o site recebe os
+  dados do COMEP pelo `page.route`, sem gravar nada no banco de teste, e o spec confere dois casos: os dados vazios,
+  como começa a produção, e os dados preenchidos.
+  - Os outros specs que olham o alto ou o rodapé do site foram procurados com grep. Só o `em-breve` usa os dados do
+    COMEP, e ele já usava o `page.route`.
+  - Num build ligado a um banco falso, sem o comep-teste, o spec passou inteiro: 16 de 16, no computador e no celular.
+  - Os dois testes novos falham com o site da main. O dos dados preenchidos falha também com o site do ramo antes da
+    correção.
+- **M-1:** seis mutações sobreviviam aos testes do banco, e agora cada uma derruba um teste. Os testes novos conferem:
+  - que a linha de título arquivada não vale;
+  - que o título arquivado sai da contagem;
+  - os dois `revoke`: nem o visitante nem um papel qualquer executam as funções;
+  - o `security definer`: a tesouraria e o administrador técnico, que não leem os títulos das pessoas, recebem a
+    mesma contagem;
+  - que quem entra sem perfil nenhum recebe o 42501.
+- **M-2, M-3 e M-4:** a prévia como no desenho, o nome e a sigla no site e o celular dos Dados na ordem do desenho
+  (acima). O que difere do desenho está nas "Diferenças do desenho".
+- **M-5:** os textos que ficaram para trás:
+  - a descrição das Configurações no menu, que a busca usa;
+  - o `PROJETO.md`;
+  - o exemplo da carga inicial nesta seção;
+  - a inscrição num evento, que mandava falar "pelos contatos da página inicial".
+- **Fora do ramo, apontado pelo portão:** a posição 0 de um título agora vale. Antes, gravava 100.
+- **Depois das correções:**
+  - os testes do banco: 10 de 10;
+  - a unidade: 15 testes em `configuracoesInicio.test.ts` (16 com o da posição 0, da reconferência), vistos falhar
+    antes;
+  - o `npm test` inteiro: 1054 de 1054;
+  - `tsc -b`, oxlint e o build passaram sem erro.
+
+**A reconferência (29/11/2026) aprovou para a homologação, com 7 menores.** Foram corrigidos:
+
+- as "Diferenças do desenho", que estavam numa seção antiga desta revisão;
+- a versão no título desta seção;
+- os textos do `PROJETO.md` e da Auditoria que ficaram para trás;
+- os testes que faltavam: a posição 0, na unidade, e a ordem dos Dados do COMEP no celular, no ponta a ponta, que
+  ainda não rodou.
+
+O item 4 acima foi só declarado. Depois dos acertos, o `npm test` inteiro deu 1055 de 1055; `tsc -b`, o oxlint e o build
+passaram sem erro.
+
+**Pendente, com o comep-teste:**
+
+- aplicar a migração `20261128210000`;
+- rodar os specs mexidos (`configuracoes`, `configuracoes-cartoes`, `conducao` e `pedido`);
+- tirar os pares aprovado × construído, no claro e no escuro, no computador e no celular.
+
+**No comep-teste, com a cadeia inteira (29/11/2026):** a migração `20261128210000` foi aplicada junto com a
+`20261128224700` da Q5. Os specs da Q5 e das Configurações (`ativar-igreja`, `regularizacao`, `configuracoes`,
+`configuracoes-cartoes`, `conducao`, `site` e `pedido`), no computador: 32 passaram; 5 foram pulados de propósito. Os
+pares aprovado × construído, no claro, no computador e no celular, acharam dois acertos, feitos antes do PR:
+
+- **Os Dados do COMEP no celular:** o Nome, o Endereço da sede e A reunião mensal ocupavam meia largura (o Nome saía
+  cortado). O `align-items: start` da grade do computador valia também na coluna do celular; agora os campos ocupam a
+  largura toda, como no desenho. O `configuracoes-cartoes.spec.ts` confere a largura de cada um.
+- **A regra antiga da suspensão "no mesmo dia":** a Minha igreja › Documentos, a diretoria em vigor e a lista das
+  igrejas diziam que a igreja vencida fica suspensa no mesmo dia. Pelas regras de 26/11, passado o prazo, ela fica
+  suspensa no dia seguinte, e o que não veio na ativação tem os dias contados dela. A Minha igreja › Documentos agora
+  diz o mesmo prazo do Início do pastor ("A igreja está em regularização: mande … até …; depois, ela fica suspensa") e
+  a regra do dia seguinte (`notaDosPrazosDaIgreja`, com o teste de unidade; o `ativar-igreja.spec.ts` confere na tela).
+  A tela 9.25 completa, com a data de cada documento, fica para depois.
+- **Fica como está, só anotado:** o quadro da conferência se chama "Para a igreja entrar" (da `main`); o desenho diz
+  "Ativar a igreja".

@@ -3,7 +3,7 @@
 // contagem antes do fim; a presidência encerra e o ministro vê o resultado. A enquete fica encerrada no banco de teste
 // (nada se apaga), com "E2E" no título. As regras finas (voto secreto, maiorias, prazo, item da pauta) estão nos testes
 // do banco: testes/banco/votacoes.test.ts.
-import { expect, test } from '@playwright/test'
+import { expect, test } from './base'
 import { abrirFuncao, arquivoDaSessao, mensagemNaTela, sufixoUnico } from './ajuda'
 import { emBreve } from '../../src/componentes/menu'
 

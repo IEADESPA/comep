@@ -28,6 +28,7 @@ import { useCarregar } from '../../estado/useCarregar'
 import { useRegrasDasIgrejas } from '../../estado/useRegrasDasIgrejas'
 import { useUmaVez } from '../../estado/useUmaVez'
 import { formatarCnpj, formatarData, formatarDataDeInstante } from '../../utilitarios/formatos'
+import { faltaParaAtivarEmTexto, oQueFaltaParaAtivar } from '../../utilitarios/regularizacao'
 import { ProgressoConferencia } from '../inscricoes/Inscricoes'
 import { LinhaDocumento, type Concluir } from './componentes'
 import { resumoDoDocumento } from './regras'
@@ -180,6 +181,11 @@ function Analise({ id }: { id: string }) {
             )
           }
           const conferencia = conferenciaDaIgrejaNova(itens, documentos)
+          // a Q5 (27/11/2026): os dados, o endereço, quem preside e o Cartão CNPJ (e a diretoria não recusada, 29/11/2026);
+          // o resto ganha os dias depois da ativação
+          const falta = oQueFaltaParaAtivar(itens, documentos, igreja.presidente_nome)
+          // a diretoria recusada barra a ativação: aí a ata não "pode vir depois"
+          const diretoriaRecusada = falta.includes('diretoria_recusada')
           const ultimo = (tipo: DocumentoIgreja['tipo']) => documentos.find((d) => d.tipo === tipo)
           const ata = ultimo('ata_diretoria')
           const daAta = ata ? diretoria.filter((m) => m.documento_id === ata.id) : []
@@ -201,7 +207,9 @@ function Analise({ id }: { id: string }) {
             diretoria:
               daAta.length > 0
                 ? `${daAta.map((m) => `${m.cargo}: ${m.nome}`).join(' · ')} · mandato até ${formatarData(ata?.valido_ate)}`
-                : 'falta mandar a ata com a diretoria',
+                : diretoriaRecusada
+                  ? 'a ata com a diretoria ainda não veio: recusado o item, a igreja só é ativada com a ata nova'
+                  : `a ata com a diretoria ainda não veio: pode vir depois (${regras.dias_para_mandar} dias, da ativação)`,
           }
           return (
             <>
@@ -243,9 +251,11 @@ function Analise({ id }: { id: string }) {
                             <span className="linha-corpo">
                               <strong>{NOME_DO_DOCUMENTO[tipo]}</strong>
                               <span>
-                                {tipo === 'alvara'
-                                  ? `ainda não veio: a igreja pode entrar e mandar depois (${regras.dias_para_mandar} dias, da ativação, ou fica suspensa)`
-                                  : 'ainda não veio: o pastor precisa mandar'}
+                                {tipo === 'cartao_cnpj'
+                                  ? 'ainda não veio: sem ele a igreja não entra'
+                                  : tipo === 'ata_diretoria' && diretoriaRecusada
+                                    ? 'ainda não veio: com a diretoria recusada, a igreja só entra com a ata nova'
+                                    : `ainda não veio: a igreja pode entrar e mandar depois (${regras.dias_para_mandar} dias, da ativação, ou fica suspensa)`}
                               </span>
                             </span>
                           </li>
@@ -259,13 +269,14 @@ function Analise({ id }: { id: string }) {
                   <section className="bloco" aria-labelledby="titulo-entrar">
                     <h2 id="titulo-entrar">Para a igreja entrar</h2>
                     <p className="detalhe">
-                      Com os {conferencia.total} itens aprovados, o botão se libera. Ativada, a igreja fica regular e o pastor que cadastrou vira
-                      o pastor presidente dela.
+                      Libera com os dados, o endereço, quem preside e o Cartão CNPJ conferidos. O que ainda faltar ganha prazo, contado do dia
+                      da ativação. Ativada, a igreja fica regular e o pastor que cadastrou vira o pastor presidente dela.
                     </p>
                     <button
                       type="button"
                       className="botao botao-cheio"
-                      disabled={!conferencia.tudo || ativando}
+                      disabled={falta.length > 0 || ativando}
+                      aria-describedby={falta.length > 0 ? 'falta-para-ativar' : undefined}
                       onClick={() =>
                         void umaVez(async () => {
                           const r = await ativarIgreja(igreja.id)
@@ -276,6 +287,11 @@ function Analise({ id }: { id: string }) {
                     >
                       Ativar a igreja
                     </button>
+                    {falta.length > 0 && (
+                      <p className="detalhe" id="falta-para-ativar">
+                        {faltaParaAtivarEmTexto(falta)}
+                      </p>
+                    )}
                     <p className="detalhe">Recusou um item? Ele volta para o pastor com o motivo, e só aquele item é enviado de novo.</p>
                   </section>
                   {ata && (

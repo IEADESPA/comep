@@ -8,7 +8,7 @@
 // (testes/banco/conducao.test.ts). A votação pelo celular aberta pela condução (o item 2) aparece na condução e no
 // telão (revisão da parte 14, achado 5); a do módulo Votações está em votacoes.spec.ts. Um teste à parte, também no
 // celular (uma reunião mensal, sem esperar), confere a ordem do desenho do celular, o telão e o fechamento.
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from './base'
 import { arquivoDaSessao, cancelarEArquivarEncontro, mensagemNaTela, reuniaoMensalPublicada, sufixoUnico } from './ajuda'
 import { emBreve } from '../../src/componentes/menu'
 
@@ -19,7 +19,7 @@ test.skip(emBreve('/assembleias'), 'Assembleias (a condução): "Em breve" no la
 test.use({ storageState: arquivoDaSessao('presidencia') })
 
 async function regras(page: Page, antecedencia: string, minutos: string) {
-  await page.goto('configuracoes#assembleias')
+  await page.goto('configuracoes/assembleias')
   const form = page.getByRole('form', { name: 'Regras das assembleias' })
   await form.getByLabel(/^Antecedência mínima/).fill(antecedencia)
   await form.getByLabel(/^Minutos até a 2ª chamada/).fill(minutos)

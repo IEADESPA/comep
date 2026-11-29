@@ -1,6 +1,6 @@
 // Telas novas (Fase 5.5): a moldura do sistema. Menu curto, modo claro/escuro guardado no aparelho,
 // o sino e, no celular, a navegação EM CIMA (nada de barra embaixo: lá ficam os botões do aparelho).
-import { expect, test } from '@playwright/test'
+import { expect, test } from './base'
 import { abrirMenu, arquivoDaSessao, saudacao } from './ajuda'
 
 test.use({ storageState: arquivoDaSessao('ministro') })

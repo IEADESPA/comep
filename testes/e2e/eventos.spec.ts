@@ -1,7 +1,7 @@
 // Fase 5.3: eventos e o site vivo. A presidência FICTÍCIA prepara e publica um evento com inscrição aberta ao público;
 // o site mostra o evento; um visitante (sem login) se inscreve pelo site; a inscrição aparece no sistema. No fim, o
 // evento é cancelado e arquivado. (O pagamento da taxa, que entra no caixa, é testado só no banco: eventos.test.ts.)
-import { expect, test } from '@playwright/test'
+import { expect, test } from './base'
 import { abrirFuncao, arquivoDaSessao, mensagemNaTela, sufixoUnico } from './ajuda'
 import { emBreve } from '../../src/componentes/menu'
 

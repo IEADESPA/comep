@@ -4,7 +4,7 @@
 // 28/11/2026); quem não é associado ativo com acesso ao sistema não aparece no "Para quem". No computador, "Dar um
 // perfil" é uma janela; no celular, uma tela própria.
 // Usa só os usuários FICTÍCIOS do banco de teste. O que o teste dá, ele mesmo tira no fim.
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './base'
 import { arquivoDaSessao, mensagemNaTela, noCelular } from './ajuda'
 
 const MINISTRO = 'Ministro de Teste'

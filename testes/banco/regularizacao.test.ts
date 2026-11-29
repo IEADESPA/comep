@@ -599,10 +599,10 @@ describe('Fase 5.5 — a regularização das igrejas', () => {
       assert.deepEqual(r, { situacao: 'analise', bairro_id: bairro })
     })
 
-    it('"Ativar a igreja" só com tudo aprovado; ativa, o pastor vira o pastor presidente dela', async () => {
+    it('"Ativar a igreja" barra com o endereço recusado e com o Cartão CNPJ na fila; ativa, o pastor vira o pastor presidente dela', async () => {
       await assert.rejects(chamar(secretaria, 'select public.ativar_igreja($1)', [igreja]), erroComCodigo(BLOQUEADO_PELO_BANCO))
       await item(secretaria, 'endereco', true)
-      // os documentos ainda esperam a conferência
+      // o Cartão CNPJ ainda espera a conferência (pela Q5, de 27/11/2026, só ele barra; ativar_igreja_q5.test.ts)
       await assert.rejects(chamar(secretaria, 'select public.ativar_igreja($1)', [igreja]), erroComCodigo(BLOQUEADO_PELO_BANCO))
       const docs = await chamar(secretaria, "select id from public.igreja_documentos where igreja_id = $1 and situacao = 'pendente'", [igreja])
       for (const d of docs.rows as { id: string }[]) await conferir(secretaria, d.id)

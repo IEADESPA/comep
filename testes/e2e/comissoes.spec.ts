@@ -1,7 +1,7 @@
 // Fase 5.2: comissões. A presidência FICTÍCIA cria uma comissão, indica o ministro fictício como coordenador e
 // registra uma reunião; o ministro (coordenador) vê a comissão e registra uma atividade. No fim, a comissão é encerrada
 // (fica em "Encerradas" no banco de teste, com o nome "E2E").
-import { expect, test } from '@playwright/test'
+import { expect, test } from './base'
 import { abrirFuncao, arquivoDaSessao, mensagemNaTela, sufixoUnico } from './ajuda'
 import { emBreve } from '../../src/componentes/menu'
 

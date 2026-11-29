@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
 import { Mensagem, MostrarCarga } from '../componentes/Basicos'
 import { Icone } from '../componentes/Icone'
@@ -11,13 +11,14 @@ import { NOME_DO_CARGO } from '../dados/diretoria'
 import { buscarDadosComep, diretoriaPublica, igrejasPublicas, numerosPublicos, type DadosComep, type MembroDaDiretoriaPublica } from '../dados/site'
 import { useCarregar } from '../estado/useCarregar'
 import { dataPorExtenso } from '../utilitarios/encontros'
-import { contemTexto, formatarCnpj, formatarData, formatarDataHora } from '../utilitarios/formatos'
+import { linhasDoRodapeDoSite, nomeESigla } from '../utilitarios/configuracoes'
+import { contemTexto, formatarData, formatarDataHora } from '../utilitarios/formatos'
 import { MioloEmBreve } from './Simples'
 
 // Site institucional público. Todo o texto vem do Estatuto do COMEP (PROJETO.md, seção 13).
-// Sede, contatos e CNPJ vêm de "Configurações → Dados do COMEP no site" (decisão 14); vazio aparece "—".
-
-const SEM_DADO = '—'
+// O nome, a sigla, a sede, os contatos e o CNPJ vêm de "Configurações › Dados do COMEP" (decisão 14): o nome e a sigla
+// no alto, no título da página inicial e no rodapé (com os de hoje enquanto não carregam); o que está vazio não aparece
+// (configuracoes-2, rodada 38).
 
 /** Dados públicos do COMEP (null enquanto carrega ou se não carregou). */
 function useDadosComep(): DadosComep | null {
@@ -80,13 +81,15 @@ function Simbolo() {
   )
 }
 
-function CabecalhoSite() {
+export function CabecalhoSite() {
+  // a sigla de Configurações › Dados do COMEP (configuracoes-2); a de hoje enquanto não carrega
+  const { sigla } = nomeESigla(useDadosComep())
   return (
     <header className="site-topo">
       <div className="site-largura site-topo-conteudo">
-        <Link to="/" className="site-marca" aria-label="COMEP, página inicial">
+        <Link to="/" className="site-marca" aria-label={`${sigla}, página inicial`}>
           <Simbolo />
-          <span>COMEP</span>
+          <span>{sigla}</span>
         </Link>
         <nav className="site-menu" aria-label="Site">
           <Link to="/agenda">Agenda</Link>
@@ -101,73 +104,73 @@ function CabecalhoSite() {
   )
 }
 
-function RodapeSite() {
-  const dados = useDadosComep()
+export function RodapeSite() {
+  // as linhas da prévia de Configurações › Dados do COMEP (configuracoes-2), a frase de sempre e o CNPJ; o que está
+  // vazio não aparece
+  const rodape = linhasDoRodapeDoSite(useDadosComep())
   return (
     <footer className="site-rodape">
-      <strong>COMEP — Conselho de Ministros Evangélicos de Parauapebas</strong>
-      <span>Associação civil de natureza religiosa, sem fins lucrativos · Parauapebas, Pará</span>
-      <span>CNPJ: {dados?.cnpj ? formatarCnpj(dados.cnpj) : SEM_DADO}</span>
+      <strong>{rodape.titulo}</strong>
+      {rodape.linhas.map((linha) => (
+        <span key={linha}>{linha}</span>
+      ))}
     </footer>
   )
 }
 
+/** Fale com o COMEP: só o que a secretaria preencheu (o que está vazio não aparece; sem nada, a seção não aparece). */
 function ContatoComep() {
   const d = useDadosComep()
+  if (!d) return null
   const redes = [
-    d?.instagram && { nome: 'Instagram', href: linkDaRede(d.instagram, 'https://instagram.com/'), texto: d.instagram },
-    d?.facebook && { nome: 'Facebook', href: linkDaRede(d.facebook, 'https://facebook.com/'), texto: d.facebook },
-    d?.youtube && { nome: 'YouTube', href: linkDaRede(d.youtube, 'https://youtube.com/@'), texto: d.youtube },
+    d.instagram && { nome: 'Instagram', href: linkDaRede(d.instagram, 'https://instagram.com/'), texto: d.instagram },
+    d.facebook && { nome: 'Facebook', href: linkDaRede(d.facebook, 'https://facebook.com/'), texto: d.facebook },
+    d.youtube && { nome: 'YouTube', href: linkDaRede(d.youtube, 'https://youtube.com/@'), texto: d.youtube },
   ].filter((r): r is { nome: string; href: string; texto: string } => Boolean(r))
+  type Item = { titulo: string; valor: ReactNode }
+  const talvez: (Item | null)[] = [
+    d.endereco_sede ? { titulo: 'Sede', valor: d.endereco_sede } : null,
+    d.reunioes_mensais ? { titulo: 'Reuniões mensais', valor: d.reunioes_mensais } : null,
+    d.telefone ? { titulo: 'Telefone', valor: <a href={`tel:${soNumeros(d.telefone)}`}>{d.telefone}</a> } : null,
+    d.whatsapp
+      ? {
+          titulo: 'WhatsApp',
+          valor: (
+            <a href={linkDoWhatsapp(d.whatsapp)} target="_blank" rel="noreferrer">
+              {d.whatsapp}
+            </a>
+          ),
+        }
+      : null,
+    d.email ? { titulo: 'E-mail', valor: <a href={`mailto:${d.email}`}>{d.email}</a> } : null,
+    redes.length > 0
+      ? {
+          titulo: 'Redes sociais',
+          valor: redes.map((r, i) => (
+            <span key={r.nome}>
+              {i > 0 && ' · '}
+              <a href={r.href} target="_blank" rel="noreferrer" aria-label={`${r.nome}: ${r.texto}`}>
+                {r.nome}
+              </a>
+            </span>
+          )),
+        }
+      : null,
+  ]
+  const itens = talvez.filter((i): i is Item => i !== null)
+  if (itens.length === 0) return null
 
   return (
     <section className="site-secao site-secao-alt" aria-labelledby="titulo-contato">
       <div className="site-largura">
         <h2 id="titulo-contato">Fale com o COMEP</h2>
         <dl className="site-contatos">
-          <div>
-            <dt>Sede</dt>
-            <dd>{d?.endereco_sede || SEM_DADO}</dd>
-          </div>
-          <div>
-            <dt>Reuniões mensais</dt>
-            <dd>{d?.reunioes_mensais || SEM_DADO}</dd>
-          </div>
-          <div>
-            <dt>Telefone</dt>
-            <dd>{d?.telefone ? <a href={`tel:${soNumeros(d.telefone)}`}>{d.telefone}</a> : SEM_DADO}</dd>
-          </div>
-          <div>
-            <dt>WhatsApp</dt>
-            <dd>
-              {d?.whatsapp ? (
-                <a href={linkDoWhatsapp(d.whatsapp)} target="_blank" rel="noreferrer">
-                  {d.whatsapp}
-                </a>
-              ) : (
-                SEM_DADO
-              )}
-            </dd>
-          </div>
-          <div>
-            <dt>E-mail</dt>
-            <dd>{d?.email ? <a href={`mailto:${d.email}`}>{d.email}</a> : SEM_DADO}</dd>
-          </div>
-          <div>
-            <dt>Redes sociais</dt>
-            <dd>
-              {redes.length === 0
-                ? SEM_DADO
-                : redes.map((r, i) => (
-                    <span key={r.nome}>
-                      {i > 0 && ' · '}
-                      <a href={r.href} target="_blank" rel="noreferrer" aria-label={`${r.nome}: ${r.texto}`}>
-                        {r.nome}
-                      </a>
-                    </span>
-                  ))}
-            </dd>
-          </div>
+          {itens.map((i) => (
+            <div key={i.titulo}>
+              <dt>{i.titulo}</dt>
+              <dd>{i.valor}</dd>
+            </div>
+          ))}
         </dl>
       </div>
     </section>
@@ -175,14 +178,15 @@ function ContatoComep() {
 }
 
 export function PaginaInicial() {
+  const { nome, sigla } = nomeESigla(useDadosComep())
   return (
     <div className="site">
       <CabecalhoSite />
       <main>
         <section className="site-hero">
           <div className="site-largura">
-            <p className="site-sobretitulo">COMEP</p>
-            <h1>Conselho de Ministros Evangélicos de Parauapebas</h1>
+            <p className="site-sobretitulo">{sigla}</p>
+            <h1>{nome}</h1>
             <p className="site-lead">
               Pastores e líderes de diferentes denominações, unidos em comunhão e no serviço à cidade, com Jesus Cristo
               como único Senhor e a Bíblia Sagrada como regra de fé e prática.
@@ -245,81 +249,6 @@ export function PaginaInicial() {
         <AvisosDoSite />
 
         <ContatoComep />
-      </main>
-      <RodapeSite />
-    </div>
-  )
-}
-
-export function QueroMeAssociar() {
-  return (
-    <div className="site">
-      <CabecalhoSite />
-      <main className="site-secao">
-        <div className="site-largura site-texto">
-          <p>
-            <Link to="/">← Página inicial</Link>
-          </p>
-          <h1>Quero me associar</h1>
-          <p>
-            Podem se associar ao COMEP pastores e líderes evangélicos de Parauapebas que compartilhem os objetivos e os
-            princípios do Conselho.
-          </p>
-
-          <h2>Requisitos</h2>
-          <ul className="site-lista">
-            <li>
-              Ter <strong>título ministerial reconhecido pela sua denominação</strong>.
-            </li>
-            <li>
-              Fazer parte de uma igreja reconhecidamente evangélica, que tenha como princípios:
-              <ul>
-                <li>Deus subsiste em três pessoas: Pai, Filho e Espírito Santo;</li>
-                <li>o único meio de salvação é o Senhor Jesus Cristo;</li>
-                <li>a Bíblia Sagrada é a revelação infalível de Deus para o seu povo;</li>
-                <li>a santa Igreja universal é a comunidade dos santos.</li>
-              </ul>
-            </li>
-            <li>Concordar com o estatuto e o regimento interno do COMEP.</li>
-          </ul>
-
-          <h2>Compromissos do associado</h2>
-          <ul className="site-lista">
-            <li>Participar das reuniões mensais e das assembleias.</li>
-            <li>Contribuir com a taxa de inscrição e com a contribuição definida em assembleia.</li>
-            <li>Zelar pela unidade do corpo de Cristo.</li>
-          </ul>
-
-          <h2>Como funciona</h2>
-          <ol className="site-passos">
-            <li>
-              <strong>Pedido:</strong> você cria o seu acesso e envia seus dados, sua foto e o comprovante do seu título.
-            </li>
-            <li>
-              <strong>Análise:</strong> a diretoria analisa o pedido e um diretor assina a ficha com você.
-            </li>
-            <li>
-              <strong>Assembleia:</strong> o pedido é apresentado e votado na Assembleia Ordinária (abril ou outubro).
-            </li>
-            <li>
-              <strong>Bem-vindo:</strong> aprovado, você passa a ter acesso ao Portal do membro. A taxa de inscrição,
-              quando houver, é definida pela assembleia (hoje é isenta).
-            </li>
-          </ol>
-
-          <div className="site-acoes site-acoes-pedido">
-            <Link to="/associar/pedido" className="botao">
-              Fazer meu pedido
-            </Link>
-            <Link to="/painel" className="botao botao-secundario">
-              Já sou associado: Portal do membro
-            </Link>
-          </div>
-          <p className="detalhe">
-            Já é associado e ainda não tem login? Peça um código à secretaria e use o{' '}
-            <Link to="/primeiro-acesso">primeiro acesso</Link>.
-          </p>
-        </div>
       </main>
       <RodapeSite />
     </div>
@@ -635,7 +564,7 @@ function InscricaoConfirmada({ feita }: { feita: InscricaoFeita }) {
           ? ` Ela fica confirmada quando a tesouraria do COMEP receber a taxa de ${formatarReais(feita.valor)}.`
           : ' Ela está confirmada.'}
       </p>
-      <p className="detalhe">Guarde o número. Se precisar cancelar, fale com o COMEP pelos contatos da página inicial.</p>
+      <p className="detalhe">Guarde o número. Se precisar cancelar, fale com a secretaria do COMEP.</p>
     </section>
   )
 }

@@ -1,7 +1,7 @@
 // Fase 3.1: dados da credencial — o associado preenche CPF e filiação no perfil (depois, só a secretaria corrige);
 // a secretaria (aqui, a presidência) vê as pendências na ficha, corrige e filtra a lista.
 // Associado FICTÍCIO criado pelo próprio teste (e arquivado no fim).
-import { expect, test } from '@playwright/test'
+import { expect, test } from './base'
 import {
   abrirFichaDoMinistro,
   arquivarAssociadoDeTeste,

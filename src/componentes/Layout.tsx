@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { NOME_DO_PERFIL, type Perfil } from '../dados/perfis'
 import { useSessao } from '../estado/contexto'
@@ -8,6 +8,7 @@ import { ehDaDiretoria, emBreve, funcoesVisiveis, itensVisiveis, localizar, modu
 import { MenuDoModulo, SeletorDeFuncao } from './MenuDoModulo'
 import { useMenuRecolhido } from './menuRecolhido'
 import { usePendencias } from '../estado/pendencias'
+import { DefinirFimDaTrilha } from '../estado/trilha'
 import { PainelAvisos } from './Sino'
 import { useSino } from './useSino'
 import { useTema } from './tema'
@@ -80,6 +81,9 @@ export function Layout() {
   const aberto: Aberto = abertoEm.tela === chaveDaTela ? abertoEm.qual : null
   const setAberto = (qual: Aberto) => setAbertoEm({ qual, tela: chaveDaTela })
   const [tema, alternarTema] = useTema()
+  // o fim da trilha que a tela aberta pediu (useNaTrilha); a tela tira ao sair
+  const [fimDaTrilha, setFimDaTrilha] = useState<string | null>(null)
+  const definirFimDaTrilha = useCallback((titulo: string | null) => setFimDaTrilha(titulo), [])
 
   const conta = estado.situacao === 'logado' && estado.conta?.tipo === 'ok' ? estado.conta.conta : null
   const sino = useSino(conta)
@@ -178,7 +182,10 @@ export function Layout() {
         <header className="topo">
           {/* Notebook: a barra branca */}
           <div className="topo-computador">
-            <span className="topo-trilha">{trilhaDe(pathname, local)}</span>
+            <span className="topo-trilha">
+              {trilhaDe(pathname, local)}
+              {local && fimDaTrilha && ` › ${fimDaTrilha}`}
+            </span>
             {conta && ehDaDiretoria(conta.perfis) && <BuscaTopo perfis={conta.perfis} />}
             <button type="button" className="botao-quadrado" aria-label={temaTexto} title={temaTexto} onClick={alternarTema}>
               <Icone nome={tema === 'escuro' ? 'sol' : 'lua'} tamanho={19} />
@@ -323,7 +330,9 @@ export function Layout() {
         <main className="area-conteudo" ref={areaConteudo}>
           <div className="conteudo">
             {local && <SeletorDeFuncao key={pathname} local={local} funcoes={funcoes} pendencias={pendencias} />}
-            <Outlet />
+            <DefinirFimDaTrilha.Provider value={definirFimDaTrilha}>
+              <Outlet />
+            </DefinirFimDaTrilha.Provider>
           </div>
         </main>
       </div>

@@ -1,6 +1,6 @@
 // Fase 5.5.4: site vivo — a diretoria e as igrejas do COMEP aparecem no site a partir do sistema (qualquer visitante,
 // sem login). Usa a diretoria fictícia (testes/dados/semente-diretoria-teste.sql) e as igrejas fictícias da semente.
-import { expect, test } from '@playwright/test'
+import { expect, test } from './base'
 
 test('a diretoria no site: Conselho Diretor e Conselho Fiscal, sem login', async ({ page }) => {
   await page.goto('./')

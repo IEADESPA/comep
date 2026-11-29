@@ -3,7 +3,7 @@
 // com o código de primeiro acesso). A igreja é regular e ele está em dia. O primeiro teste só lê. O do D-10 pede a
 // correção do nome da igreja, com um cartão CNPJ fictício (uma foto de 1 ponto), e a presidência fictícia RECUSA,
 // para o nome da igreja fictícia nunca mudar (o pedido recusado fica no histórico: nada se apaga).
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './base'
 import { arquivoDaSessao, mensagemNaTela, sufixoUnico, trocarPara } from './ajuda'
 
 test.use({ storageState: arquivoDaSessao('presidenteIgreja') })

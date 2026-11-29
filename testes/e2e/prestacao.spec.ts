@@ -2,7 +2,7 @@
 // O exercício 2021/2022 do banco de TESTE é reservado a estes testes: o ciclo do balanço termina sempre
 // "reprovado pela assembleia" (devolvido à tesouraria), para poder rodar de novo. O 2025/2026 vem da
 // semente fictícia (testes/dados/semente-prestacao-teste.sql), já aprovado.
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './base'
 import { readFileSync } from 'node:fs'
 import { abrirFuncao, funcoesDoModulo, mensagemNaTela, nomeDaFuncao, sufixoUnico, trocarPara, type NomeUsuario } from './ajuda'
 

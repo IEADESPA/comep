@@ -1,7 +1,7 @@
 // Fase 5.5 (telas novas, parte 5): o módulo Igrejas da secretaria — o painel, a tabela por situação, a igreja sem
 // registro (cadastro simples, com as limitações), a Central de regularização e a tradição das denominações.
 // Dados FICTÍCIOS do banco de teste; a igreja criada aqui é arquivada no fim (nada se apaga).
-import { expect, test } from '@playwright/test'
+import { expect, test } from './base'
 import { abrirAbaDaIgreja, abrirFuncao, arquivarIgrejaAberta, arquivoDaSessao, DENOMINACAO_DE_TESTE, mensagemNaTela, sufixoUnico } from './ajuda'
 
 test.use({ storageState: arquivoDaSessao('presidencia') })

@@ -165,9 +165,19 @@ jobs:
           E2E_SENHA_TESOURARIA: ${{ secrets.E2E_SENHA_TESOURARIA }}
           E2E_SENHA_CONSELHO: ${{ secrets.E2E_SENHA_CONSELHO }}
           E2E_SENHA_PRESIDENTE_IGREJA: ${{ secrets.E2E_SENHA_PRESIDENTE_IGREJA }}
-      # Nada do ponta a ponta sobe como artefato: o repositório é público, e o rastro (trace) do Playwright guardava a
-      # senha digitada no login e a sessão das contas de teste (23/11/2026). O log do reporter "list" basta; no
-      # GitHub, o playwright.config.ts não grava rastro nem foto.
+      # O repositório é público. O rastro (trace) do Playwright guardava a senha digitada no login e a sessão das contas
+      # de teste (23/11/2026): ele continua desligado no GitHub. Desde 29/11/2026 sobem SÓ as fotos das telas que
+      # falharam (.png, inclusive as das tentativas que passaram na repetição), por 5 dias: os dados do comep-teste são
+      # fictícios e o campo de senha sai com bolinhas. O error-context.md e o relatório HTML NÃO sobem: eles guardam o
+      # texto digitado, inclusive a senha. O que a tela tinha e os pedidos sem resposta saem no log (testes/e2e/base.ts).
+      - name: Fotos das telas que falharam
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: fotos-das-falhas-tentativa-${{ github.run_attempt }}
+          path: test-results/**/*.png
+          retention-days: 5
+          if-no-files-found: ignore
 
   publicar:
     name: Publicar no GitHub Pages

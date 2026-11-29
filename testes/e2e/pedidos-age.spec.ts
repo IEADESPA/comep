@@ -3,7 +3,7 @@
 // associada e o ministro fictício está em atraso de propósito — então aqui se confere que as telas abrem, que as
 // assinaturas aparecem e que quem está em atraso não assina nem abre pedido. O caminho todo (assinar, a meta de 3/5 ou do
 // Conselho Diretor, marcar a AGE) está nos testes do banco: testes/banco/pedidos_age.test.ts.
-import { expect, test } from '@playwright/test'
+import { expect, test } from './base'
 import { arquivoDaSessao } from './ajuda'
 import { emBreve } from '../../src/componentes/menu'
 

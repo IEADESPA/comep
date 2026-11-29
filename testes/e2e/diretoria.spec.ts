@@ -2,7 +2,7 @@
 // diretoria eleita, com a assembleia (instalada) que elegeu — a AGO fictícia de semente-eleicao-teste.sql. Quem está
 // em atraso não pode ser votado (Art. 11): o ministro fictício está em atraso, então a tentativa é recusada e nada se
 // grava no banco de teste.
-import { expect, test } from '@playwright/test'
+import { expect, test } from './base'
 import { arquivoDaSessao } from './ajuda'
 import { emBreve } from '../../src/componentes/menu'
 

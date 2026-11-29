@@ -5,7 +5,7 @@
 // associado de teste é arquivado.
 // Por que não a conta fixa e2e.ministro: o balde aceita até 10 arquivos por dia de cada pessoa, e as rodadas do mesmo
 // dia (o computador, o celular, as novas tentativas e os outros ramos) estouravam o teto dela (28/11/2026).
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './base'
 import { arquivarAssociadoDeTeste, cpfAleatorio, criarAssociadoComLogin, mensagemNaTela, sufixoUnico, trocarPara } from './ajuda'
 
 /** A CNH fictícia: uma foto PNG de 1 ponto (o visor desenha a foto; o conteúdo não importa). */

@@ -1,7 +1,7 @@
 // Fase 2.1: contribuições — a tesouraria gera, o associado escolhe o plano e informa o pagamento, a tesouraria confirma.
 // Associado FICTÍCIO criado pelo próprio teste (e arquivado no fim). Vale em qualquer dia do ano.
 // D-16: os planos em "Valores e planos" contam só quem paga hoje.
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './base'
 import { abrirFuncao, arquivarAssociadoDeTeste, criarAssociadoComLogin, mensagemNaTela, sufixoUnico, trocarPara } from './ajuda'
 
 const COMPROVANTE = {

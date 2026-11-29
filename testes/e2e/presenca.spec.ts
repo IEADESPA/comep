@@ -3,7 +3,7 @@
 // portaria (ou abre o QR dela, que traz o código no endereço), a secretaria lê a credencial (a página de validação
 // mostra o botão) e a secretaria marca pelo nome. O ministro confirma que vai, justifica a falta e a presidência
 // (no lugar do 1º secretário) decide.
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './base'
 import { arquivoDaSessao, cancelarEArquivarEncontro, mensagemNaTela, reuniaoMensalPublicada, sufixoUnico } from './ajuda'
 import { emBreve } from '../../src/componentes/menu'
 

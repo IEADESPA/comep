@@ -1,7 +1,16 @@
 // Fase 1.2 (parte 1): configurações, pastor presidente/jubilado e as duas colunas independentes.
 // Dados FICTÍCIOS no banco de teste; o que o teste cria, ele mesmo arquiva no fim (nada se apaga).
-import { expect, test } from '@playwright/test'
-import { abrirAbaDaFicha, arquivarCadastroAberto, arquivarIgrejaAberta, arquivoDaSessao, cadastrarIgreja, cadastrarMinistro, sufixoUnico } from './ajuda'
+import { expect, test } from './base'
+import {
+  abrirAbaDaFicha,
+  arquivarCadastroAberto,
+  arquivarIgrejaAberta,
+  arquivoDaSessao,
+  cadastrarIgreja,
+  cadastrarMinistro,
+  noCelular,
+  sufixoUnico,
+} from './ajuda'
 import { emBreve } from '../../src/componentes/menu'
 
 const mensagem = (page: import('@playwright/test').Page, texto: string) =>
@@ -10,34 +19,50 @@ const mensagem = (page: import('@playwright/test').Page, texto: string) =>
 // Sessão da presidência fictícia, guardada em autenticacao.setup.ts (sem novo login a cada teste)
 test.use({ storageState: arquivoDaSessao('presidencia') })
 
-test('a presidência adiciona, altera e arquiva um bairro', async ({ page }, info) => {
+test('a presidência adiciona, muda e arquiva um bairro (Configurações › As listas)', async ({ page }, info) => {
   const nome = `Bairro E2E ${sufixoUnico(info.project.name)}`
-  const bairros = page.locator('#bairros')
+  const bairros = page.getByRole('region', { name: 'Bairros', exact: true })
   const lista = bairros.getByRole('list', { name: 'Bairros' })
+  // aparecem os 6 mais usados; o bairro novo (ninguém usa) pode ficar no "Ver os N"
+  const verTodos = async () => {
+    const botao = bairros.getByRole('button', { name: /^Ver os \d+$/ })
+    await expect(botao.or(lista.getByRole('listitem').filter({ hasText: nome })).first()).toBeVisible()
+    if (await botao.isVisible()) await botao.click()
+  }
 
-  await page.goto('configuracoes')
-  await bairros.getByLabel('Novo item').fill(nome)
+  await page.goto('configuracoes/listas')
+  // no celular, uma lista de cada vez
+  if (noCelular(page)) await page.getByRole('group', { name: 'Qual lista' }).getByRole('button', { name: 'Bairros' }).click()
+  await bairros.getByRole('button', { name: 'Novo em Bairros' }).click()
+  await bairros.getByLabel('Nome do bairro').fill(nome)
   await bairros.getByRole('button', { name: 'Adicionar' }).click()
   await expect(mensagem(page, `"${nome}" adicionado.`)).toBeVisible()
-  await expect(lista).toContainText(nome)
+  await verTodos()
+  await expect(lista.getByRole('listitem').filter({ hasText: nome })).toContainText('nenhuma igreja')
 
   // Nome repetido é recusado
-  await bairros.getByLabel('Novo item').fill(nome.toUpperCase())
+  await bairros.getByRole('button', { name: 'Novo em Bairros' }).click()
+  await bairros.getByLabel('Nome do bairro').fill(nome.toUpperCase())
   await bairros.getByRole('button', { name: 'Adicionar' }).click()
   await expect(bairros.getByRole('alert')).toContainText('Já existe')
+  await bairros.getByRole('button', { name: 'Cancelar' }).click()
 
-  await bairros.getByRole('button', { name: `Alterar ${nome}` }).click()
+  await bairros.getByRole('button', { name: `Mudar ${nome}` }).click()
   await bairros.getByLabel('Nome', { exact: true }).fill(`${nome} alterado`)
   await bairros.getByRole('button', { name: 'Salvar' }).click()
+  await expect(mensagem(page, 'Alteração salva.')).toBeVisible()
   await expect(lista).toContainText(`${nome} alterado`)
 
+  // arquivar pergunta antes (no celular, o "Arquivar" fica dentro do "Mudar")
+  await bairros.getByRole('button', { name: `Mudar ${nome} alterado` }).click()
   await bairros.getByRole('button', { name: `Arquivar ${nome} alterado` }).click()
+  await bairros.getByRole('button', { name: `Confirmar — Arquivar ${nome} alterado` }).click()
   await expect(mensagem(page, `"${nome} alterado" arquivado.`)).toBeVisible()
   await expect(lista).not.toContainText(nome)
 })
 
 test('mostra os valores da contribuição; a presidência lança e arquiva um valor', async ({ page }) => {
-  await page.goto('configuracoes')
+  await page.goto('configuracoes/mensalidade')
   const vigentes = page.getByRole('list', { name: 'Valores em vigor' })
   await expect(vigentes.getByRole('listitem', { name: 'Presidente de igreja', exact: true })).toContainText('Mensal: R$ 40,00')
   await expect(vigentes.getByRole('listitem', { name: 'Presidente de igreja', exact: true })).toContainText(
@@ -72,7 +97,7 @@ test('mostra os valores da contribuição; a presidência lança e arquiva um va
 })
 
 test('a taxa de inscrição hoje é isenta; a presidência programa um valor futuro (e arquiva no fim)', async ({ page }) => {
-  await page.goto('configuracoes')
+  await page.goto('configuracoes/mensalidade')
   const taxa = page.locator('#inscricao')
   await expect(taxa.getByText(/^Hoje:/)).toHaveText(/^Hoje: Isenta/)
   const vigentes = page.getByRole('list', { name: 'Valores em vigor' })
@@ -157,20 +182,23 @@ test('no computador, o menu não rola junto com o conteúdo', async ({ page }, i
   await expect(page.getByRole('button', { name: 'Sair' })).toBeInViewport()
 })
 
-test('a diretoria preenche os dados do COMEP e o site mostra; vazio aparece "—"', async ({ page }, info) => {
+test('a diretoria preenche os dados do COMEP e o site mostra; o que está vazio não aparece', async ({ page }, info) => {
   const sufixo = sufixoUnico(info.project.name)
-  const secao = page.locator('#site')
-  const reunioes = secao.getByLabel('Reuniões mensais')
-  const instagram = secao.getByLabel('Instagram')
+  const form = page.getByRole('form', { name: 'Dados do COMEP' })
+  const reunioes = form.getByLabel('A reunião mensal')
+  const instagram = form.getByLabel('Instagram')
+  const salvar = async () => {
+    await form.getByRole('button', { name: 'Salvar', exact: true }).click()
+    await expect(mensagem(page, 'Dados do COMEP salvos. Já aparecem no site.')).toBeVisible()
+  }
 
-  await page.goto('configuracoes')
+  await page.goto('configuracoes/dados')
   // Guarda o que já estava preenchido, para devolver no fim
   const antes = { reunioes: await reunioes.inputValue(), instagram: await instagram.inputValue() }
 
   await reunioes.fill(`Teste E2E ${sufixo}`)
   await instagram.fill(`@comep_e2e_${sufixo}`)
-  await secao.getByRole('button', { name: 'Salvar dados do site' }).click()
-  await expect(mensagem(page, 'Dados do site salvos.')).toBeVisible()
+  await salvar()
 
   await page.goto('./')
   const contatos = page.getByRole('region', { name: 'Fale com o COMEP' })
@@ -180,27 +208,26 @@ test('a diretoria preenche os dados do COMEP e o site mostra; vazio aparece "—
     `https://instagram.com/comep_e2e_${sufixo}`,
   )
 
-  // Vazio aparece como "—"
-  await page.goto('configuracoes')
+  // O que está vazio não aparece (antes aparecia "—")
+  await page.goto('configuracoes/dados')
   await reunioes.fill('')
-  await secao.getByRole('button', { name: 'Salvar dados do site' }).click()
-  await expect(mensagem(page, 'Dados do site salvos.')).toBeVisible()
+  await salvar()
   await page.goto('./')
-  await expect(contatos.getByRole('definition').nth(1)).toHaveText('—')
+  await expect(contatos.getByRole('link', { name: `Instagram: @comep_e2e_${sufixo}` })).toBeVisible()
+  await expect(contatos.getByText('Reuniões mensais', { exact: true })).toHaveCount(0)
 
   // Devolve os valores de antes
-  await page.goto('configuracoes')
+  await page.goto('configuracoes/dados')
   await reunioes.fill(antes.reunioes)
   await instagram.fill(antes.instagram)
-  await secao.getByRole('button', { name: 'Salvar dados do site' }).click()
-  await expect(mensagem(page, 'Dados do site salvos.')).toBeVisible()
+  await salvar()
 })
 
 test('credencial: corrigir a data do mandato e, à parte, registrar a posse da nova diretoria (com confirmação)', async ({ page }) => {
   test.skip(emBreve('/credenciais'), 'Credenciais: "Em breve" no lançamento (src/componentes/menu.ts)')
-  // saiu de Configurações para o módulo Credenciais › Validade e verso (telas novas, Fase 5.5); Configurações leva lá
-  await page.goto('configuracoes#credencial')
-  await page.getByRole('region', { name: 'Credencial', exact: true }).getByRole('link', { name: 'Credenciais › Validade e verso' }).click()
+  // saiu de Configurações para o módulo Credenciais › Validade e verso (telas novas, Fase 5.5); as Configurações em
+  // cartões (configuracoes-2) não têm mais o atalho
+  await page.goto('credenciais/validade')
   await expect(page).toHaveURL(/\/credenciais\/validade$/)
   const secao = page.getByRole('region', { name: 'Validade das credenciais', exact: true })
   await expect(secao.getByLabel('Fim do mandato da diretoria em curso')).toBeVisible()

@@ -1,6 +1,6 @@
 // Portal do membro: login e "cada um vê só o que lhe cabe", com usuários fictícios do banco de teste.
 // A proteção real dos dados está no banco (testes/banco/); aqui se confere o que cada perfil enxerga.
-import { expect, test } from '@playwright/test'
+import { expect, test } from './base'
 import { USUARIOS, abrirMenu, abrirModulos, arquivoDaSessao, entrar, nomeDaFuncao, preencherLogin, saudacao, sair } from './ajuda'
 import { emBreve } from '../../src/componentes/menu'
 
@@ -119,8 +119,9 @@ test.describe('pessoa sem perfil', () => {
 
   test('entra, é avisada e vê o caminho para o pedido de associação', async ({ page }) => {
     await page.goto('painel')
-    await expect(page.getByRole('heading', { name: 'Seu pedido de associação' })).toBeVisible()
-    await expect(page.getByText('Este login ainda não tem nenhum perfil no sistema.')).toBeVisible()
+    // o Início de quem pediu (rodada 38, 13.10): o cartão do pedido e, do lado, "Enquanto isso"
+    await expect(page.getByRole('heading', { name: 'O seu pedido de associação' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Enquanto isso' })).toBeVisible()
     await expect(page.getByRole('link', { name: /^(Fazer|Ver) o meu pedido/ })).toBeVisible()
     const menu = await abrirMenu(page)
     await expect(menu.getByRole('link', { name: 'Financeiro', exact: true })).toHaveCount(0)

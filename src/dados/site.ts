@@ -3,6 +3,9 @@ import { cliente, falha, ok, type Resultado } from './cliente'
 import type { Cargo } from './diretoria'
 
 export type DadosComep = {
+  /** o nome e a sigla nunca ficam vazios (o banco não deixa) */
+  nome: string
+  sigla: string
   cnpj: string | null
   endereco_sede: string | null
   telefone: string | null
@@ -14,19 +17,23 @@ export type DadosComep = {
   reunioes_mensais: string | null
 }
 
-export const CAMPOS_DADOS_COMEP: { campo: keyof DadosComep; rotulo: string; dica?: string }[] = [
-  { campo: 'endereco_sede', rotulo: 'Sede (endereço)' },
-  { campo: 'reunioes_mensais', rotulo: 'Reuniões mensais', dica: 'Ex.: Toda 1ª segunda-feira do mês, às 19h' },
-  { campo: 'telefone', rotulo: 'Telefone' },
-  { campo: 'whatsapp', rotulo: 'WhatsApp' },
-  { campo: 'email', rotulo: 'E-mail' },
-  { campo: 'instagram', rotulo: 'Instagram', dica: '@usuario ou o endereço completo' },
-  { campo: 'facebook', rotulo: 'Facebook', dica: 'Endereço da página' },
-  { campo: 'youtube', rotulo: 'YouTube', dica: 'Endereço do canal' },
-  { campo: 'cnpj', rotulo: 'CNPJ' },
-]
+/** Todas as colunas: o site mostra também o telefone e o Facebook, que a tela nova (configuracoes-2) não muda mais. */
+const COLUNAS = 'nome, sigla, cnpj, endereco_sede, telefone, whatsapp, email, instagram, facebook, youtube, reunioes_mensais'
 
-const COLUNAS = CAMPOS_DADOS_COMEP.map((c) => c.campo).join(', ')
+/** O que a tela Configurações › Dados do COMEP muda (configuracoes-2, rodada 38). */
+export type CampoDoFormulario = 'nome' | 'sigla' | 'cnpj' | 'endereco_sede' | 'whatsapp' | 'email' | 'instagram' | 'youtube' | 'reunioes_mensais'
+
+export const CAMPOS_DO_FORMULARIO: readonly CampoDoFormulario[] = [
+  'nome',
+  'sigla',
+  'cnpj',
+  'endereco_sede',
+  'whatsapp',
+  'email',
+  'instagram',
+  'youtube',
+  'reunioes_mensais',
+]
 
 let emMemoria: Promise<Resultado<DadosComep>> | null = null
 
@@ -43,9 +50,13 @@ export function buscarDadosComep(): Promise<Resultado<DadosComep>> {
   return emMemoria
 }
 
-export async function salvarDadosComep(dados: DadosComep): Promise<Resultado<null>> {
+/** Grava só o que a tela muda (o telefone e o Facebook ficam como estão). O banco limpa o nome e a sigla. */
+export async function salvarDadosComep(dados: Pick<DadosComep, CampoDoFormulario>): Promise<Resultado<null>> {
   const linha = Object.fromEntries(
-    Object.entries(dados).map(([campo, valor]) => [campo, typeof valor === 'string' && valor.trim() ? valor.trim() : null]),
+    CAMPOS_DO_FORMULARIO.map((campo) => {
+      const valor = dados[campo]
+      return [campo, typeof valor === 'string' && valor.trim() ? valor.trim() : null]
+    }),
   )
   const { error } = await cliente().from('dados_comep').update(linha).eq('id', true)
   emMemoria = null

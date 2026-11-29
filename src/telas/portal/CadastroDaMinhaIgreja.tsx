@@ -26,8 +26,10 @@ import {
 } from '../../dados/igrejas'
 import { useSessao } from '../../estado/contexto'
 import { useCarregar } from '../../estado/useCarregar'
+import { useRegrasDasIgrejas } from '../../estado/useRegrasDasIgrejas'
 import { useUmaVez } from '../../estado/useUmaVez'
 import { formatarData, formatarDataDeInstante } from '../../utilitarios/formatos'
+import { oQueFaltaParaAtivar } from '../../utilitarios/regularizacao'
 import { PassoAPassoIgreja, type Listas } from '../igrejas/CadastrarIgreja'
 import { FormDocumento, type Concluir } from '../igrejas/componentes'
 import { documentosDoTipo } from '../igrejas/regras'
@@ -162,6 +164,12 @@ function Acompanhar({
   concluir: Concluir
 }) {
   const conferencia = conferenciaDaIgrejaNova(itens, documentos)
+  // a Q5 (27/11/2026): a secretaria ativa com os dados, o endereço e o Cartão CNPJ; o resto vai nos dias depois
+  const falta = oQueFaltaParaAtivar(itens, documentos, igreja.presidente_nome)
+  const pronta = falta.length === 0
+  // a diretoria recusada barra a ativação: aí a ata não "pode ir depois"
+  const diretoriaRecusada = falta.includes('diretoria_recusada')
+  const regras = useRegrasDasIgrejas()
   const recusados = [
     ...itens.filter((i) => i.situacao === 'recusado').map((i) => `${NOME_DO_ITEM_ANALISE[i.item]}: ${i.motivo ?? ''}`),
     ...DOCUMENTOS_DA_REGULARIDADE.map((t) => documentosDoTipo(documentos, t).recusado)
@@ -174,12 +182,23 @@ function Acompanhar({
   const detalhe: Record<ItemAnalise, string> = {
     dados: [igreja.nome, igreja.denominacao?.nome, igreja.natureza_juridica && NOME_DA_NATUREZA[igreja.natureza_juridica]].filter(Boolean).join(' · '),
     endereco: [igreja.endereco, igreja.bairro?.nome, igreja.telefone].filter(Boolean).join(' · ') || 'não informado',
-    diretoria: daAta.length > 0 ? `${daAta.map((m) => `${m.cargo}: ${m.nome}`).join(' · ')} · até ${formatarData(ata?.valido_ate)}` : 'falta mandar a ata com a diretoria',
+    diretoria:
+      daAta.length > 0
+        ? `${daAta.map((m) => `${m.cargo}: ${m.nome}`).join(' · ')} · até ${formatarData(ata?.valido_ate)}`
+        : diretoriaRecusada
+          ? 'a ata com a diretoria ainda não veio: recusado o item, a igreja só é ativada com a ata nova'
+          : 'a ata com a diretoria ainda não veio (pode ir depois da ativação)',
   }
   const passos = [
     { titulo: 'Cadastro enviado', detalhe: formatarDataDeInstante(igreja.criado_em), estado: 'feito' },
     { titulo: 'Conferência da secretaria', detalhe: `${conferencia.aprovados} de ${conferencia.total} itens aprovados`, estado: 'agora' },
-    { titulo: 'Igreja ativa no COMEP', detalhe: 'quando tudo for aprovado', estado: 'depois' },
+    {
+      titulo: 'Igreja ativa no COMEP',
+      detalhe: diretoriaRecusada
+        ? 'com os dados, o endereço e o Cartão CNPJ aprovados e a ata nova da diretoria; o resto pode ir depois'
+        : 'com os dados, o endereço e o Cartão CNPJ aprovados; o resto pode ir depois',
+      estado: 'depois',
+    },
   ]
   return (
     <>
@@ -190,9 +209,12 @@ function Acompanhar({
         </p>
       </div>
       <section className={recusados.length > 0 ? 'faixa-resultado faixa-perigo' : 'faixa-resultado'} aria-label="A conferência">
-        <strong>{conferencia.tudo ? 'Tudo aprovado: falta a secretaria ativar a igreja' : 'A secretaria está conferindo'}</strong>
+        <strong>
+          {conferencia.tudo ? 'Tudo aprovado: falta a secretaria ativar a igreja' : pronta ? 'Pronta para ativar: falta a secretaria ativar a igreja' : 'A secretaria está conferindo'}
+        </strong>
         <span>
           {conferencia.aprovados} de {conferencia.total} itens aprovados.
+          {pronta && !conferencia.tudo && ` O que ainda faltar vai depois da ativação: ${regras.dias_para_mandar} dias, contados dela; depois, a igreja fica suspensa.`}
           {recusados.length > 0 && ` Voltou: ${recusados.join('; ')}. Mande de novo só o que voltou.`}
         </span>
       </section>
@@ -216,7 +238,7 @@ function Acompanhar({
               />
             ))}
             {DOCUMENTOS_DA_REGULARIDADE.map((tipo) => (
-              <DocumentoDoPastor key={tipo} igreja={igreja} tipo={tipo} d={ultimoDe(tipo)} concluir={concluir} />
+              <DocumentoDoPastor key={tipo} igreja={igreja} tipo={tipo} d={ultimoDe(tipo)} diretoriaRecusada={diretoriaRecusada} concluir={concluir} />
             ))}
           </ul>
         </section>
@@ -377,7 +399,20 @@ function CorrigirDados({ igreja, item, aoConcluir }: { igreja: Igreja; item: 'da
   )
 }
 
-function DocumentoDoPastor({ igreja, tipo, d, concluir }: { igreja: Igreja; tipo: TipoDocumentoIgreja; d: DocumentoIgreja | undefined; concluir: Concluir }) {
+function DocumentoDoPastor({
+  igreja,
+  tipo,
+  d,
+  diretoriaRecusada,
+  concluir,
+}: {
+  igreja: Igreja
+  tipo: TipoDocumentoIgreja
+  d: DocumentoIgreja | undefined
+  /** o item "Pastor e diretoria" recusado: a ata deixa de "poder ir depois" */
+  diretoriaRecusada: boolean
+  concluir: Concluir
+}) {
   const [mandando, setMandando] = useState(false)
   const nome = NOME_DO_DOCUMENTO[tipo]
   const precisa = !d || d.situacao === 'recusado'
@@ -387,7 +422,13 @@ function DocumentoDoPastor({ igreja, tipo, d, concluir }: { igreja: Igreja; tipo
         <strong>{nome}</strong>
         <span className="linha-selo">
           {!d ? (
-            <Selo tipo="recusado">{tipo === 'alvara' ? 'Ainda não veio (pode ir depois)' : 'Falta mandar'}</Selo>
+            <Selo tipo="recusado">
+              {tipo === 'cartao_cnpj'
+                ? 'Falta mandar (sem ele a igreja não entra)'
+                : tipo === 'ata_diretoria' && diretoriaRecusada
+                  ? 'Falta mandar (a diretoria foi recusada)'
+                  : 'Ainda não veio (pode ir depois)'}
+            </Selo>
           ) : d.situacao === 'conferido' ? (
             <Selo tipo="aprovado">Aprovado pela secretaria</Selo>
           ) : d.situacao === 'pendente' ? (
