@@ -124,7 +124,7 @@ Com as migrações `20261127113000` (S9-03) e `20261127170000`, a auditoria guar
 
 #### Passo 6. O Conselho Fiscal só depois do saldo inicial
 
-O Conselho Fiscal só aperta "Aprovar os meses sem movimento" depois de a tesouraria acertar o saldo inicial das contas (S4-01).
+O Conselho Fiscal só aperta "Aprovar os meses sem movimento" depois de a tesouraria acertar o saldo inicial das contas (S4-01). A tesouraria acerta o saldo inicial de cada conta **antes do primeiro lançamento dela**: desde a migração `20261129200000`, o saldo inicial não muda depois do primeiro lançamento da conta nem dentro de um mês que o Conselho Fiscal já aprovou (a correção, depois disso, é um lançamento no Caixa).
 
 A partir daí, tudo é feito pelo sistema:
 
