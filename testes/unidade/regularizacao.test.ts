@@ -10,8 +10,10 @@ import {
   fraseParaMandar,
   fimDoMandato,
   listaCurta,
+  listaPorExtenso,
   menorMandato,
   naturezaInicial,
+  oQueFaltaParaAtivar,
   problemaNaNatureza,
   somarDias,
   tamanhoDoArquivo,
@@ -149,5 +151,62 @@ describe("a natureza jurídica no formulário (S7-02 a)", () => {
     assert.equal(problemaNaNatureza("cartao_cnpj", "associacao_privada"), null)
     assert.equal(problemaNaNatureza("estatuto", null), null)
     assert.equal(problemaNaNatureza("alvara", null), null)
+  })
+})
+
+describe('o que a ativação da igreja pede (a Q5, 27/11/2026)', () => {
+  const aprovados = [
+    { item: 'dados', situacao: 'aprovado' },
+    { item: 'endereco', situacao: 'aprovado' },
+    { item: 'diretoria', situacao: 'analise' },
+  ] as const
+  const cartaoConferido = { tipo: 'cartao_cnpj', situacao: 'conferido' } as const
+
+  it('os dados, o endereço, quem preside e o Cartão conferido: nada falta, sem o estatuto, a ata e o alvará', () => {
+    assert.deepEqual(oQueFaltaParaAtivar(aprovados, [cartaoConferido], 'Pr. Fictício'), [])
+  })
+
+  it('o estatuto, a ata e o alvará na fila (ou recusados) não barram', () => {
+    const fila = [
+      { tipo: 'estatuto', situacao: 'pendente' },
+      { tipo: 'ata_diretoria', situacao: 'recusado' },
+      { tipo: 'alvara', situacao: 'pendente' },
+    ] as const
+    assert.deepEqual(oQueFaltaParaAtivar(aprovados, [...fila, cartaoConferido], 'Pr. Fictício'), [])
+  })
+
+  it('cada item que falta', () => {
+    assert.deepEqual(
+      oQueFaltaParaAtivar(
+        [
+          { item: 'dados', situacao: 'recusado' },
+          { item: 'endereco', situacao: 'analise' },
+        ],
+        [],
+        '   ',
+      ),
+      ['dados', 'endereco', 'quem_preside', 'cartao_cnpj'],
+    )
+    assert.deepEqual(oQueFaltaParaAtivar(aprovados, [cartaoConferido], null), ['quem_preside'])
+    assert.deepEqual(oQueFaltaParaAtivar(aprovados, [{ tipo: 'cartao_cnpj', situacao: 'recusado' }], 'Pr. Fictício'), ['cartao_cnpj'])
+  })
+
+  it('o Cartão na fila barra, mesmo ao lado do conferido', () => {
+    assert.deepEqual(oQueFaltaParaAtivar(aprovados, [{ tipo: 'cartao_cnpj', situacao: 'pendente' }], 'Pr. Fictício'), [
+      'cartao_cnpj',
+      'cartao_na_fila',
+    ])
+    assert.deepEqual(oQueFaltaParaAtivar(aprovados, [{ tipo: 'cartao_cnpj', situacao: 'pendente' }, cartaoConferido], 'Pr. Fictício'), [
+      'cartao_na_fila',
+    ])
+  })
+})
+
+describe('a lista por extenso, no meio da frase', () => {
+  it('um, dois e três nomes, com o "e" no fim', () => {
+    assert.equal(listaPorExtenso([]), '')
+    assert.equal(listaPorExtenso(['alvara']), 'o alvará')
+    assert.equal(listaPorExtenso(['estatuto', 'alvara']), 'o estatuto e o alvará')
+    assert.equal(listaPorExtenso(['estatuto', 'ata_diretoria', 'alvara']), 'o estatuto, a ata da diretoria e o alvará')
   })
 })

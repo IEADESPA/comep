@@ -28,6 +28,12 @@ export function listaCurta(itens: readonly ItemRegularidade[]): string {
   return `${itens.length} itens`
 }
 
+/** "o alvará", "o estatuto e o alvará", "o estatuto, a ata da diretoria e o alvará": todos os nomes, no meio da frase. */
+export function listaPorExtenso(itens: readonly ItemRegularidade[]): string {
+  const nomes = itens.map((i) => NOME_CURTO[i])
+  return nomes.length <= 1 ? (nomes[0] ?? '') : `${nomes.slice(0, -1).join(', ')} e ${nomes[nomes.length - 1]}`
+}
+
 /** "Mande aqui…": o documento que resolve cada item vencido. */
 export const MANDE_AQUI: Record<ItemRegularidade, string> = {
   estatuto: 'o estatuto',
@@ -136,6 +142,30 @@ export function pendenciaDaAtivacao(
   if (s.situacao !== 'regular' || !s.pendencias_ate) return null
   const itens = s.pendencias.filter((p) => s.nunca_vieram?.includes(p))
   return itens.length > 0 ? { itens, ate: s.pendencias_ate } : null
+}
+
+/** O que ainda falta para a secretaria ativar a igreja nova (a Q5). */
+export type FaltaParaAtivar = 'dados' | 'endereco' | 'quem_preside' | 'cartao_cnpj' | 'cartao_na_fila'
+
+/**
+ * A Q5 (decisão do presidente de 27/11/2026), a mesma conta do banco (interno.ativar_igreja): os dados e o endereço
+ * aprovados, quem preside informado e o Cartão CNPJ conferido, sem outro Cartão esperando a conferência. O estatuto, a
+ * ata e o alvará podem vir nos dias depois da ativação. Vazio: o botão se libera.
+ */
+export function oQueFaltaParaAtivar(
+  itens: readonly { item: string; situacao: string }[],
+  documentos: readonly { tipo: TipoDocumentoIgreja; situacao: string }[],
+  presidenteNome: string | null | undefined,
+): FaltaParaAtivar[] {
+  const falta: FaltaParaAtivar[] = []
+  for (const nome of ['dados', 'endereco'] as const) {
+    if (itens.some((i) => i.item === nome && i.situacao !== 'aprovado')) falta.push(nome)
+  }
+  if (!presidenteNome?.trim()) falta.push('quem_preside')
+  const cartoes = documentos.filter((d) => d.tipo === 'cartao_cnpj')
+  if (!cartoes.some((d) => d.situacao === 'conferido')) falta.push('cartao_cnpj')
+  if (cartoes.some((d) => d.situacao === 'pendente')) falta.push('cartao_na_fila')
+  return falta
 }
 
 /** Até quando vai a tolerância do alvará que vence em 31/12 ("31/01" com 31 dias); null sem tolerância. */
