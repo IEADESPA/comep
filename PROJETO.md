@@ -342,8 +342,8 @@ Decisões de 12/11/2026 (administrador técnico, com base na credencial que já 
 
 Pedido de 11/11/2026: o que muda com o tempo não fica preso no código, e sim numa tela de **Configurações**:
 
-- **Dados do COMEP no site:** sede, reuniões mensais, telefone, WhatsApp, e-mail, redes sociais e CNPJ (decisão 14). Vazio aparece como "—" no site.
-- **Listas:** denominações (tipos de igreja), bairros e títulos de ministro. A secretaria, a presidência e o administrador técnico incluem, renomeiam e arquivam itens.
+- **Dados do COMEP:** o nome e a sigla, o CNPJ, a sede, o WhatsApp da secretaria, o e-mail, o Instagram, o YouTube e a reunião mensal (decisão 14). Desde as Configurações em cartões (rodada 38, aprovada em 27/11/2026), o que estiver vazio não aparece no site (antes, aparecia "—"), e o telefone e o Facebook saíram da tela (as colunas ficam no banco).
+- **Listas:** bairros e títulos de ministro, cada item com quantos o usam (as denominações ficam em Igrejas › Denominações). A secretaria, a presidência e o administrador técnico incluem, renomeiam e arquivam itens.
 - **Valores da contribuição:** a tesouraria e a presidência lançam o valor novo, com a data em que passa a valer e a assembleia que aprovou. O valor anterior fica no histórico.
 - **Carga inicial dos associados** (26/11/2026): a data de fim da carga inicial (seção 4.1). Só a presidência muda.
 - Arquivar um item tira ele das opções, mas não apaga nada: o que já usava esse item continua guardado.

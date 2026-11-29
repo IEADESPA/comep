@@ -1473,3 +1473,77 @@ está na linha (como no desenho): continua na ficha do ministro.
   associada ativa). As fotos pedem o comep-teste, que esta correção não usou.
 - **Uma pendência menor na limpeza dos caracteres que não aparecem** (a reconferência), na função de 25/11/2026, de
   fora deste ramo: registrada à parte, para uma entrega própria.
+
+## Configurações em cartões (configuracoes-2, rodada 38; ainda na versão 5.5.0-teste.19)
+
+A tela aprovada em 27/11/2026 (configuracoes-2, a 32.2 da fila) entra no lugar da página longa de Administração ›
+Configurações. Ramo `fase-5.5/configuracoes-2`.
+
+**O início** tem um cartão por assunto, cada um com o ícone, o nome e um resumo do que está guardado: Dados do COMEP,
+Pagamentos, Carga inicial dos associados, As listas, Mensalidade e vencimentos, Regras do estatuto e Assembleias e
+reuniões. A tesouraria e a presidência veem também o cartão Contas e categorias do caixa. O que falta preencher fica
+em laranja: o aviso no alto ("Falta 1 coisa: …") e o "Falta preencher" no cartão. Embaixo, a nota de que não há
+interruptor de módulos. No computador, 3 cartões por linha. No celular, uma lista só, com a seta ou a situação, sem
+o aviso e sem a nota, como no desenho.
+
+**Cada cartão abre a sua página** (`/configuracoes/dados`, `/pagamentos`, `/carga-inicial`, `/listas`,
+`/mensalidade`, `/regras`, `/assembleias` e `/caixa`). No computador, a página põe o seu nome no fim da trilha do alto
+("Início › Administração › Configurações › Dados do COMEP"). No celular, a seta volta ao início das Configurações; o
+alto continua o do sistema (a divergência aceita em 28/11/2026 nas telas da rodada 38).
+
+- **Dados do COMEP:** o nome, a sigla, o CNPJ, a sede, o WhatsApp da secretaria, o e-mail, o Instagram, o YouTube e a
+  reunião mensal, com a prévia do rodapé do site (no computador), que muda enquanto se escreve. Mudam a secretaria, a
+  presidência e o administrador técnico, como no banco; quem só vê encontra os campos travados e o aviso. O logotipo
+  aparece com o símbolo provisório e "Em breve".
+- **As listas:** os títulos de ministro e os bairros, cada item com quantos o usam ("14 ministros", "nenhuma
+  igreja"), os 6 mais usados primeiro e o "Ver os N". O nome do item abre a mudança (nos títulos, também a posição nas
+  listas de escolha). Arquivar pergunta antes; no celular, fica dentro da mudança. No celular, uma lista de cada vez.
+  Ao lado, "Para que servem" (no computador).
+- **Pagamentos:** "Em breve" até a fin-lancamento, sem o "Falta preencher". A chave PIX e a conta nunca vão para a
+  `dados_comep`, que o visitante lê.
+- **As outras páginas** usam as seções que já existiam: a carga inicial; a mensalidade e os vencimentos (os valores,
+  a taxa de inscrição e o dia); as regras do estatuto (o mandato, o Conselho Fiscal, as faltas e o prazo do pedido de
+  AGE, e onde ficam os prazos da regularização); as assembleias e reuniões (os meses e o dia da AGO, a convocação, a
+  2ª chamada e a reunião mensal); o caixa.
+
+**O site:** o rodapé mostra a sigla e o nome do COMEP (as mesmas linhas da prévia), e o "Fale com o COMEP" só mostra o
+que está preenchido. Antes, o vazio aparecia como "—"; sem nada preenchido, a seção some.
+
+**No banco** (migração `20261128210000_configuracoes_nome_e_listas.sql`, testes em
+`testes/banco/configuracoes_inicio.test.ts`):
+
+- o nome e a sigla do COMEP viram colunas da `dados_comep`, com os valores de partida ("Conselho de Ministros
+  Evangélicos de Parauapebas" e "COMEP"), de 3 a 120 e de 2 a 20 letras, e com a mesma limpeza do nome das pessoas
+  (`interno.sem_invisiveis`): um nome só de caracteres que não aparecem é recusado. Quem muda é quem já mudava os
+  outros dados;
+- `uso_das_listas()` conta quantos usam cada item das listas que não foi arquivado. No título, conta os associados
+  ativos cujo título atual (o último) é aquele. No bairro, conta as igrejas que não foram arquivadas. Só quem abre as
+  Configurações pode chamar (o mesmo 42501 para os outros e para o visitante).
+
+**Para o presidente confirmar** (padrões aceitos pelo coordenador em 28/11/2026):
+
+1. O logotipo fica "Em breve" neste ramo (ainda não há onde guardar o arquivo).
+2. O nome e a sigla entram como colunas novas, com os valores de partida e os limites acima.
+3. O telefone e o Facebook saíram da tela, e as colunas ficam no banco. O site ainda mostra os dois se estiverem
+   preenchidos, e ninguém mais os muda pela tela.
+4. O cartão Pagamentos fica "Em breve", sem o "Falta preencher".
+
+**Decisões tomadas sem o desenho:** as seções de atalho "Denominações" (que já moram em Igrejas › Denominações) e
+"Credencial" (Credenciais › Validade e verso) saíram, porque o desenho não as tem. Também sem o desenho:
+
+- quais números do estatuto ficam em Regras e quais em Assembleias;
+- os resumos dos cartões da carga inicial ("Até 31/12/2026 · só a presidência muda", com o "Aberta") e da
+  mensalidade (o valor mensal do não presidente em vigor, o dia e a taxa);
+- o aviso do alto, que só conta o que alguém da secretaria precisa preencher (os dados do COMEP).
+
+**Verificação (28/11/2026), sem o banco de teste** (ele descansa até 29/11):
+
+- os testes do banco, escritos antes: vermelho 8 de 8 (a migração não existia), verde 8 de 8; quatro mutações da
+  migração, e cada uma derrubou testes: sem o filtro dos ativos, 1; sem a conferência do perfil, 1; sem a limpeza
+  dos invisíveis, 3; contando a igreja arquivada, 2;
+- a unidade (`configuracoesInicio.test.ts`, 14 testes): vista falhar antes (o módulo não existia);
+- o `npm test` inteiro: 1051 de 1051; `tsc -b`, oxlint e o build sem erro;
+- o ponta a ponta está escrito e não rodou. Os specs que abriam a página longa (`configuracoes`, `conducao` e
+  `pedido`) apontam para as páginas novas. O spec novo, `configuracoes-cartoes.spec.ts`, não grava nada no banco;
+- **pendente:** rodar esses specs e tirar os pares aprovado × construído, no claro e no escuro, no computador e no
+  celular. Os dois pedem o comep-teste, e a migração ainda não foi aplicada lá.
