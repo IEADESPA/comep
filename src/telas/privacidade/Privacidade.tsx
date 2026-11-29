@@ -7,7 +7,7 @@ import { DIAS_CONECTADO, entrouEm, sairDosOutrosAparelhos } from '../../dados/au
 import { meusDados, minhaPrivacidade, salvarPrivacidade, type MinhaPrivacidade } from '../../dados/privacidade'
 import { historicoDosMeusDados } from '../../dados/igrejaEdita'
 import { useCarregar } from '../../estado/useCarregar'
-import { formatarData, formatarDataDeInstante, formatarDiaEHora, horaCurta } from '../../utilitarios/formatos'
+import { formatarData, formatarDataDeInstante, formatarDiaEHora, hojeIso, horaCurta } from '../../utilitarios/formatos'
 import { historicoParaMostrar } from '../../utilitarios/historicoDosDados'
 
 // Meu perfil › Privacidade e Meu perfil › Segurança (rodadas 19, 20 e 22; parte 13).
@@ -60,7 +60,7 @@ function ConteudoPrivacidade({ p }: { p: MinhaPrivacidade }) {
     const arquivo = new Blob([JSON.stringify(r.dados, null, 2)], { type: 'application/json' })
     const link = document.createElement('a')
     link.href = URL.createObjectURL(arquivo)
-    link.download = `meus-dados-comep-${new Date().toISOString().slice(0, 10)}.json`
+    link.download = `meus-dados-comep-${hojeIso()}.json`
     link.click()
     URL.revokeObjectURL(link.href)
     setRetorno({ sucesso: 'Os seus dados foram baixados num arquivo (formato JSON, que abre em qualquer editor de texto).' })
