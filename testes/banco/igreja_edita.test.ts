@@ -9,12 +9,13 @@
 import type { PGlite } from '@electric-sql/pglite'
 import assert from 'node:assert/strict'
 import { before, describe, it } from 'node:test'
-import { como, criarBanco, criarUsuario, darPerfil, erroComCodigo } from './ambiente.ts'
+import { como, criarBanco, criarUsuario, darPerfil, erroComCodigo, hojeEmBelem } from './ambiente.ts'
 
 const SEM_PERMISSAO = '42501'
 const BLOQUEADO_PELO_BANCO = 'P0001'
 const NAO_EXISTE = '00000000-0000-4000-8000-000000000000'
-const hoje = () => new Date().toISOString().slice(0, 10)
+// o dia de hoje do banco (Belém): das 21h à meia-noite, o dia em UTC já é o seguinte, e a data seria "no futuro"
+const hoje = hojeEmBelem
 
 describe('Rodada 36 — a igreja muda direto os dados dos ministros dela', () => {
   let db: PGlite
