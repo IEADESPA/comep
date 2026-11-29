@@ -28,7 +28,7 @@ import { useCarregar } from '../../estado/useCarregar'
 import { useRegrasDasIgrejas } from '../../estado/useRegrasDasIgrejas'
 import { useUmaVez } from '../../estado/useUmaVez'
 import { formatarCnpj, formatarData, formatarDataDeInstante } from '../../utilitarios/formatos'
-import { oQueFaltaParaAtivar } from '../../utilitarios/regularizacao'
+import { faltaParaAtivarEmTexto, oQueFaltaParaAtivar } from '../../utilitarios/regularizacao'
 import { ProgressoConferencia } from '../inscricoes/Inscricoes'
 import { LinhaDocumento, type Concluir } from './componentes'
 import { resumoDoDocumento } from './regras'
@@ -181,8 +181,9 @@ function Analise({ id }: { id: string }) {
             )
           }
           const conferencia = conferenciaDaIgrejaNova(itens, documentos)
-          // a Q5 (27/11/2026): os dados, o endereço, quem preside e o Cartão CNPJ; o resto ganha os dias depois da ativação
-          const podeAtivar = oQueFaltaParaAtivar(itens, documentos, igreja.presidente_nome).length === 0
+          // a Q5 (27/11/2026): os dados, o endereço, quem preside e o Cartão CNPJ (e a diretoria não recusada, 29/11/2026);
+          // o resto ganha os dias depois da ativação
+          const falta = oQueFaltaParaAtivar(itens, documentos, igreja.presidente_nome)
           const ultimo = (tipo: DocumentoIgreja['tipo']) => documentos.find((d) => d.tipo === tipo)
           const ata = ultimo('ata_diretoria')
           const daAta = ata ? diretoria.filter((m) => m.documento_id === ata.id) : []
@@ -268,7 +269,8 @@ function Analise({ id }: { id: string }) {
                     <button
                       type="button"
                       className="botao botao-cheio"
-                      disabled={!podeAtivar || ativando}
+                      disabled={falta.length > 0 || ativando}
+                      aria-describedby={falta.length > 0 ? 'falta-para-ativar' : undefined}
                       onClick={() =>
                         void umaVez(async () => {
                           const r = await ativarIgreja(igreja.id)
@@ -279,6 +281,11 @@ function Analise({ id }: { id: string }) {
                     >
                       Ativar a igreja
                     </button>
+                    {falta.length > 0 && (
+                      <p className="detalhe" id="falta-para-ativar">
+                        {faltaParaAtivarEmTexto(falta)}
+                      </p>
+                    )}
                     <p className="detalhe">Recusou um item? Ele volta para o pastor com o motivo, e só aquele item é enviado de novo.</p>
                   </section>
                   {ata && (

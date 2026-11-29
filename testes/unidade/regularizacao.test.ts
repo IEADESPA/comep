@@ -6,6 +6,7 @@ import {
   coordenadasDoLink,
   diasEntre,
   diasParaMandar,
+  faltaParaAtivarEmTexto,
   documentoDoItem,
   fraseParaMandar,
   fimDoMandato,
@@ -191,6 +192,17 @@ describe('o que a ativação da igreja pede (a Q5, 27/11/2026)', () => {
     assert.deepEqual(oQueFaltaParaAtivar(aprovados, [{ tipo: 'cartao_cnpj', situacao: 'recusado' }], 'Pr. Fictício'), ['cartao_cnpj'])
   })
 
+  it('quem preside: a mesma limpeza do banco (o espaço diferente e o que não aparece não valem)', () => {
+    for (const nome of ['', '\t\n', '\u00a0\u00a0', '\u200b', '\u3000\u200b ']) {
+      assert.deepEqual(oQueFaltaParaAtivar(aprovados, [cartaoConferido], nome), ['quem_preside'], JSON.stringify(nome))
+    }
+  })
+
+  it('a diretoria recusada barra (decisão de 29/11/2026); em análise, não', () => {
+    const recusada = [aprovados[0], aprovados[1], { item: 'diretoria', situacao: 'recusado' }] as const
+    assert.deepEqual(oQueFaltaParaAtivar(recusada, [cartaoConferido], 'Pr. Fictício'), ['diretoria_recusada'])
+  })
+
   it('o Cartão na fila barra, mesmo ao lado do conferido', () => {
     assert.deepEqual(oQueFaltaParaAtivar(aprovados, [{ tipo: 'cartao_cnpj', situacao: 'pendente' }], 'Pr. Fictício'), [
       'cartao_cnpj',
@@ -208,5 +220,22 @@ describe('a lista por extenso, no meio da frase', () => {
     assert.equal(listaPorExtenso(['alvara']), 'o alvará')
     assert.equal(listaPorExtenso(['estatuto', 'alvara']), 'o estatuto e o alvará')
     assert.equal(listaPorExtenso(['estatuto', 'ata_diretoria', 'alvara']), 'o estatuto, a ata da diretoria e o alvará')
+  })
+})
+
+describe('o que falta para ativar, no texto ao lado do botão', () => {
+  it('nada falta: nenhum texto', () => {
+    assert.equal(faltaParaAtivarEmTexto([]), '')
+  })
+
+  it('o que falta, por extenso', () => {
+    assert.equal(faltaParaAtivarEmTexto(['endereco']), 'Falta o endereço aprovado.')
+    assert.equal(faltaParaAtivarEmTexto(['dados', 'endereco', 'quem_preside', 'cartao_cnpj']), 'Falta: os dados aprovados, o endereço aprovado, quem preside e o Cartão CNPJ conferido.')
+    assert.equal(faltaParaAtivarEmTexto(['diretoria_recusada']), 'Falta a ata nova: a diretoria foi recusada.')
+  })
+
+  it('o Cartão na fila: conferir o que chegou (sem repetir que falta o conferido)', () => {
+    assert.equal(faltaParaAtivarEmTexto(['cartao_cnpj', 'cartao_na_fila']), 'Falta conferir o Cartão CNPJ que chegou.')
+    assert.equal(faltaParaAtivarEmTexto(['endereco', 'cartao_na_fila']), 'Falta: o endereço aprovado e conferir o Cartão CNPJ que chegou.')
   })
 })

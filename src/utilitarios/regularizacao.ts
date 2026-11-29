@@ -1,6 +1,7 @@
 // A regularização das igrejas (Fase 5.5, parte 5): contas de datas e textos que as telas usam.
 // As regras valem no banco (interno.situacao_igreja); aqui é só o que a tela mostra e calcula antes de mandar.
 import type { NaturezaJuridica, SituacaoIgreja, TipoDocumentoIgreja } from '../dados/igrejas'
+import { semInvisiveis } from './textoLimpo.ts'
 
 /** Os itens que deixam a igreja regular (e o que suspende quando vence). */
 export type ItemRegularidade = 'estatuto' | 'cartao_cnpj' | 'natureza_juridica' | 'ata_diretoria' | 'alvara'
@@ -145,12 +146,13 @@ export function pendenciaDaAtivacao(
 }
 
 /** O que ainda falta para a secretaria ativar a igreja nova (a Q5). */
-export type FaltaParaAtivar = 'dados' | 'endereco' | 'quem_preside' | 'cartao_cnpj' | 'cartao_na_fila'
+export type FaltaParaAtivar = 'dados' | 'endereco' | 'diretoria_recusada' | 'quem_preside' | 'cartao_cnpj' | 'cartao_na_fila'
 
 /**
  * A Q5 (decisão do presidente de 27/11/2026), a mesma conta do banco (interno.ativar_igreja): os dados e o endereço
- * aprovados, quem preside informado e o Cartão CNPJ conferido, sem outro Cartão esperando a conferência. O estatuto, a
- * ata e o alvará podem vir nos dias depois da ativação. Vazio: o botão se libera.
+ * aprovados, a diretoria não recusada (29/11/2026; em análise, sem a ata, não barra), quem preside informado (com a
+ * limpeza do banco, interno.sem_invisiveis) e o Cartão CNPJ conferido, sem outro Cartão esperando a conferência. O
+ * estatuto, a ata e o alvará podem vir nos dias depois da ativação. Vazio: o botão se libera.
  */
 export function oQueFaltaParaAtivar(
   itens: readonly { item: string; situacao: string }[],
@@ -161,11 +163,30 @@ export function oQueFaltaParaAtivar(
   for (const nome of ['dados', 'endereco'] as const) {
     if (itens.some((i) => i.item === nome && i.situacao !== 'aprovado')) falta.push(nome)
   }
-  if (!presidenteNome?.trim()) falta.push('quem_preside')
+  if (itens.some((i) => i.item === 'diretoria' && i.situacao === 'recusado')) falta.push('diretoria_recusada')
+  if (!semInvisiveis(presidenteNome ?? '')) falta.push('quem_preside')
   const cartoes = documentos.filter((d) => d.tipo === 'cartao_cnpj')
   if (!cartoes.some((d) => d.situacao === 'conferido')) falta.push('cartao_cnpj')
   if (cartoes.some((d) => d.situacao === 'pendente')) falta.push('cartao_na_fila')
   return falta
+}
+
+const NOME_DA_FALTA: Record<FaltaParaAtivar, string> = {
+  dados: 'os dados aprovados',
+  endereco: 'o endereço aprovado',
+  diretoria_recusada: 'a ata nova: a diretoria foi recusada',
+  quem_preside: 'quem preside',
+  cartao_cnpj: 'o Cartão CNPJ conferido',
+  cartao_na_fila: 'conferir o Cartão CNPJ que chegou',
+}
+
+/** "Falta o endereço aprovado.", "Falta: os dados aprovados e o Cartão CNPJ conferido."; vazio quando nada falta. */
+export function faltaParaAtivarEmTexto(falta: readonly FaltaParaAtivar[]): string {
+  // com o Cartão na fila, o que falta é conferir o que chegou (não repete que falta o conferido)
+  const nomes = falta.filter((f) => f !== 'cartao_cnpj' || !falta.includes('cartao_na_fila')).map((f) => NOME_DA_FALTA[f])
+  if (nomes.length === 0) return ''
+  if (nomes.length === 1) return `Falta ${nomes[0]}.`
+  return `Falta: ${nomes.slice(0, -1).join(', ')} e ${nomes[nomes.length - 1]}.`
 }
 
 /** Até quando vai a tolerância do alvará que vence em 31/12 ("31/01" com 31 dias); null sem tolerância. */
