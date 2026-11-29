@@ -11,7 +11,7 @@ import { listarEventos } from '../dados/eventos'
 import { cobrancasEmAbertoDe, exercicioDe, informesPendentes, situacaoDe } from '../dados/financeiro'
 import { listarPedidosCorrecao, minhaIgreja, type MinhaIgrejaResumo } from '../dados/igrejas'
 import { listarEmprestimos } from '../dados/patrimonio'
-import { listarPedidos } from '../dados/pedidos'
+import { contarPedidosParaAnalisar } from '../dados/pedidos'
 import { listarPedidosAge } from '../dados/pedidosAge'
 import type { MinhaConta, Perfil } from '../dados/perfis'
 import { trocasPendentes } from '../dados/portal'
@@ -102,7 +102,7 @@ export async function paraVoce(conta: MinhaConta): Promise<ItemParaVoce[]> {
     ministro ? seguro(() => situacaoDe(pessoaId)) : null,
     ministro ? seguro(() => cobrancasEmAbertoDe(pessoaId)) : null,
     ministro ? seguro(listarEventos) : null,
-    cadastro ? seguro(listarPedidos) : null,
+    cadastro ? seguro(contarPedidosParaAnalisar) : null,
     cadastro ? seguro(trocasPendentes) : null,
     cadastro ? seguro(() => listarPedidosCorrecao({ pendentes: true })) : null,
     cadastro ? seguro(listarJustificativas) : null,
@@ -119,9 +119,8 @@ export async function paraVoce(conta: MinhaConta): Promise<ItemParaVoce[]> {
   }
 
   // A diretoria: o que espera a decisão de alguém da secretaria, da presidência ou da tesouraria
-  if (inscricoes) {
-    const n = inscricoes.filter((p) => p.situacao === 'enviado').length
-    contagem('inscricoes', 'pessoas', 'inscricoes', n, 'pedido de associação para analisar', 'pedidos de associação para analisar', '/inscricoes')
+  if (inscricoes !== null) {
+    contagem('inscricoes', 'pessoas', 'inscricoes', inscricoes, 'pedido de associação para analisar', 'pedidos de associação para analisar', '/inscricoes')
   }
   if (despesas) {
     const n = despesas.length

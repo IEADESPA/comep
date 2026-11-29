@@ -99,7 +99,12 @@ describe('Rodada 36 — a igreja muda direto os dados dos ministros dela', () =>
       presidente,
       presidente ? null : 'Dirigente de congregação',
     ])
-    await db.query('insert into public.titulos_pessoa (pessoa_id, titulo_id) values ($1, $2)', [pessoa[u], titulo[tituloInicial]])
+    // o título de antes, com a data de criação dele: o título que a igreja muda nasce depois, sem cair no mesmo instante
+    // (o mesmo ministro não tem duas linhas de título vivas no mesmo instante, 20261128181500)
+    await db.query("insert into public.titulos_pessoa (pessoa_id, titulo_id, criado_em) values ($1, $2, '2021-06-01 09:00-03')", [
+      pessoa[u],
+      titulo[tituloInicial],
+    ])
     return u
   }
 

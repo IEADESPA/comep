@@ -80,7 +80,7 @@ function Simbolo() {
   )
 }
 
-function CabecalhoSite() {
+export function CabecalhoSite() {
   return (
     <header className="site-topo">
       <div className="site-largura site-topo-conteudo">
@@ -101,7 +101,7 @@ function CabecalhoSite() {
   )
 }
 
-function RodapeSite() {
+export function RodapeSite() {
   const dados = useDadosComep()
   return (
     <footer className="site-rodape">
@@ -245,81 +245,6 @@ export function PaginaInicial() {
         <AvisosDoSite />
 
         <ContatoComep />
-      </main>
-      <RodapeSite />
-    </div>
-  )
-}
-
-export function QueroMeAssociar() {
-  return (
-    <div className="site">
-      <CabecalhoSite />
-      <main className="site-secao">
-        <div className="site-largura site-texto">
-          <p>
-            <Link to="/">← Página inicial</Link>
-          </p>
-          <h1>Quero me associar</h1>
-          <p>
-            Podem se associar ao COMEP pastores e líderes evangélicos de Parauapebas que compartilhem os objetivos e os
-            princípios do Conselho.
-          </p>
-
-          <h2>Requisitos</h2>
-          <ul className="site-lista">
-            <li>
-              Ter <strong>título ministerial reconhecido pela sua denominação</strong>.
-            </li>
-            <li>
-              Fazer parte de uma igreja reconhecidamente evangélica, que tenha como princípios:
-              <ul>
-                <li>Deus subsiste em três pessoas: Pai, Filho e Espírito Santo;</li>
-                <li>o único meio de salvação é o Senhor Jesus Cristo;</li>
-                <li>a Bíblia Sagrada é a revelação infalível de Deus para o seu povo;</li>
-                <li>a santa Igreja universal é a comunidade dos santos.</li>
-              </ul>
-            </li>
-            <li>Concordar com o estatuto e o regimento interno do COMEP.</li>
-          </ul>
-
-          <h2>Compromissos do associado</h2>
-          <ul className="site-lista">
-            <li>Participar das reuniões mensais e das assembleias.</li>
-            <li>Contribuir com a taxa de inscrição e com a contribuição definida em assembleia.</li>
-            <li>Zelar pela unidade do corpo de Cristo.</li>
-          </ul>
-
-          <h2>Como funciona</h2>
-          <ol className="site-passos">
-            <li>
-              <strong>Pedido:</strong> você cria o seu acesso e envia seus dados, sua foto e o comprovante do seu título.
-            </li>
-            <li>
-              <strong>Análise:</strong> a diretoria analisa o pedido e um diretor assina a ficha com você.
-            </li>
-            <li>
-              <strong>Assembleia:</strong> o pedido é apresentado e votado na Assembleia Ordinária (abril ou outubro).
-            </li>
-            <li>
-              <strong>Bem-vindo:</strong> aprovado, você passa a ter acesso ao Portal do membro. A taxa de inscrição,
-              quando houver, é definida pela assembleia (hoje é isenta).
-            </li>
-          </ol>
-
-          <div className="site-acoes site-acoes-pedido">
-            <Link to="/associar/pedido" className="botao">
-              Fazer meu pedido
-            </Link>
-            <Link to="/painel" className="botao botao-secundario">
-              Já sou associado: Portal do membro
-            </Link>
-          </div>
-          <p className="detalhe">
-            Já é associado e ainda não tem login? Peça um código à secretaria e use o{' '}
-            <Link to="/primeiro-acesso">primeiro acesso</Link>.
-          </p>
-        </div>
       </main>
       <RodapeSite />
     </div>

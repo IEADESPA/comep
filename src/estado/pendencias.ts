@@ -10,7 +10,7 @@ import { listarJustificativas } from '../dados/encontros'
 import { exercicioDe, informesPendentes } from '../dados/financeiro'
 import { documentosParaConferir, igrejasEmAnalise, listarPedidosCorrecao, situacaoDasIgrejas } from '../dados/igrejas'
 import { listarEmprestimos } from '../dados/patrimonio'
-import { listarPedidos } from '../dados/pedidos'
+import { contarPedidosParaAnalisar } from '../dados/pedidos'
 import type { Perfil } from '../dados/perfis'
 import { trocasPendentes } from '../dados/portal'
 import { hojeIso } from '../utilitarios/formatos'
@@ -21,6 +21,16 @@ async function quantos<T>(busca: () => Promise<Resultado<T[]>>, conta: (lista: T
   try {
     const r = await busca()
     return r.erro === null ? conta(r.dados) : null
+  } catch {
+    return null
+  }
+}
+
+/** O número que o banco já conta (sem baixar a lista). */
+async function numero(busca: () => Promise<Resultado<number>>): Promise<number | null> {
+  try {
+    const r = await busca()
+    return r.erro === null ? r.dados : null
   } catch {
     return null
   }
@@ -57,7 +67,7 @@ const soma = (...numeros: (number | null)[]) => (numeros.every((n) => n === null
 const CONTAGENS: Record<ChavePendencia, { quem: readonly Perfil[]; contar: () => Promise<number | null> }> = {
   pedidosAssociacao: {
     quem: ['secretaria', 'presidencia'],
-    contar: () => quantos(listarPedidos, (l) => l.filter((p) => p.situacao === 'enviado').length),
+    contar: () => numero(contarPedidosParaAnalisar),
   },
   // as correções dos ministros e as trocas de igreja (as da igreja ficam em Igrejas › Para conferir, rodada 33)
   correcoes: {
