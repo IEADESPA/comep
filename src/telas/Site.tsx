@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
 import { Mensagem, MostrarCarga } from '../componentes/Basicos'
 import { Icone } from '../componentes/Icone'
@@ -11,13 +11,13 @@ import { NOME_DO_CARGO } from '../dados/diretoria'
 import { buscarDadosComep, diretoriaPublica, igrejasPublicas, numerosPublicos, type DadosComep, type MembroDaDiretoriaPublica } from '../dados/site'
 import { useCarregar } from '../estado/useCarregar'
 import { dataPorExtenso } from '../utilitarios/encontros'
-import { contemTexto, formatarCnpj, formatarData, formatarDataHora } from '../utilitarios/formatos'
+import { FRASE_INSTITUCIONAL, linhasDoRodape } from '../utilitarios/configuracoes'
+import { contemTexto, formatarData, formatarDataHora } from '../utilitarios/formatos'
 import { MioloEmBreve } from './Simples'
 
 // Site institucional público. Todo o texto vem do Estatuto do COMEP (PROJETO.md, seção 13).
-// Sede, contatos e CNPJ vêm de "Configurações → Dados do COMEP no site" (decisão 14); vazio aparece "—".
-
-const SEM_DADO = '—'
+// O nome, a sigla, a sede, os contatos e o CNPJ vêm de "Configurações › Dados do COMEP" (decisão 14); o que está vazio
+// não aparece (configuracoes-2, rodada 38).
 
 /** Dados públicos do COMEP (null enquanto carrega ou se não carregou). */
 function useDadosComep(): DadosComep | null {
@@ -103,71 +103,74 @@ function CabecalhoSite() {
 
 function RodapeSite() {
   const dados = useDadosComep()
+  // as mesmas linhas da prévia de Configurações › Dados do COMEP (configuracoes-2): o que está vazio não aparece
+  const rodape = dados ? linhasDoRodape(dados) : { titulo: 'COMEP', linhas: ['Conselho de Ministros Evangélicos de Parauapebas', FRASE_INSTITUCIONAL] }
+  const [nome, ...resto] = rodape.linhas
   return (
     <footer className="site-rodape">
-      <strong>COMEP — Conselho de Ministros Evangélicos de Parauapebas</strong>
-      <span>Associação civil de natureza religiosa, sem fins lucrativos · Parauapebas, Pará</span>
-      <span>CNPJ: {dados?.cnpj ? formatarCnpj(dados.cnpj) : SEM_DADO}</span>
+      <strong>
+        {rodape.titulo} — {nome}
+      </strong>
+      {resto.map((linha) => (
+        <span key={linha}>{linha}</span>
+      ))}
     </footer>
   )
 }
 
+/** Fale com o COMEP: só o que a secretaria preencheu (o que está vazio não aparece; sem nada, a seção não aparece). */
 function ContatoComep() {
   const d = useDadosComep()
+  if (!d) return null
   const redes = [
-    d?.instagram && { nome: 'Instagram', href: linkDaRede(d.instagram, 'https://instagram.com/'), texto: d.instagram },
-    d?.facebook && { nome: 'Facebook', href: linkDaRede(d.facebook, 'https://facebook.com/'), texto: d.facebook },
-    d?.youtube && { nome: 'YouTube', href: linkDaRede(d.youtube, 'https://youtube.com/@'), texto: d.youtube },
+    d.instagram && { nome: 'Instagram', href: linkDaRede(d.instagram, 'https://instagram.com/'), texto: d.instagram },
+    d.facebook && { nome: 'Facebook', href: linkDaRede(d.facebook, 'https://facebook.com/'), texto: d.facebook },
+    d.youtube && { nome: 'YouTube', href: linkDaRede(d.youtube, 'https://youtube.com/@'), texto: d.youtube },
   ].filter((r): r is { nome: string; href: string; texto: string } => Boolean(r))
+  type Item = { titulo: string; valor: ReactNode }
+  const talvez: (Item | null)[] = [
+    d.endereco_sede ? { titulo: 'Sede', valor: d.endereco_sede } : null,
+    d.reunioes_mensais ? { titulo: 'Reuniões mensais', valor: d.reunioes_mensais } : null,
+    d.telefone ? { titulo: 'Telefone', valor: <a href={`tel:${soNumeros(d.telefone)}`}>{d.telefone}</a> } : null,
+    d.whatsapp
+      ? {
+          titulo: 'WhatsApp',
+          valor: (
+            <a href={linkDoWhatsapp(d.whatsapp)} target="_blank" rel="noreferrer">
+              {d.whatsapp}
+            </a>
+          ),
+        }
+      : null,
+    d.email ? { titulo: 'E-mail', valor: <a href={`mailto:${d.email}`}>{d.email}</a> } : null,
+    redes.length > 0
+      ? {
+          titulo: 'Redes sociais',
+          valor: redes.map((r, i) => (
+            <span key={r.nome}>
+              {i > 0 && ' · '}
+              <a href={r.href} target="_blank" rel="noreferrer" aria-label={`${r.nome}: ${r.texto}`}>
+                {r.nome}
+              </a>
+            </span>
+          )),
+        }
+      : null,
+  ]
+  const itens = talvez.filter((i): i is Item => i !== null)
+  if (itens.length === 0) return null
 
   return (
     <section className="site-secao site-secao-alt" aria-labelledby="titulo-contato">
       <div className="site-largura">
         <h2 id="titulo-contato">Fale com o COMEP</h2>
         <dl className="site-contatos">
-          <div>
-            <dt>Sede</dt>
-            <dd>{d?.endereco_sede || SEM_DADO}</dd>
-          </div>
-          <div>
-            <dt>Reuniões mensais</dt>
-            <dd>{d?.reunioes_mensais || SEM_DADO}</dd>
-          </div>
-          <div>
-            <dt>Telefone</dt>
-            <dd>{d?.telefone ? <a href={`tel:${soNumeros(d.telefone)}`}>{d.telefone}</a> : SEM_DADO}</dd>
-          </div>
-          <div>
-            <dt>WhatsApp</dt>
-            <dd>
-              {d?.whatsapp ? (
-                <a href={linkDoWhatsapp(d.whatsapp)} target="_blank" rel="noreferrer">
-                  {d.whatsapp}
-                </a>
-              ) : (
-                SEM_DADO
-              )}
-            </dd>
-          </div>
-          <div>
-            <dt>E-mail</dt>
-            <dd>{d?.email ? <a href={`mailto:${d.email}`}>{d.email}</a> : SEM_DADO}</dd>
-          </div>
-          <div>
-            <dt>Redes sociais</dt>
-            <dd>
-              {redes.length === 0
-                ? SEM_DADO
-                : redes.map((r, i) => (
-                    <span key={r.nome}>
-                      {i > 0 && ' · '}
-                      <a href={r.href} target="_blank" rel="noreferrer" aria-label={`${r.nome}: ${r.texto}`}>
-                        {r.nome}
-                      </a>
-                    </span>
-                  ))}
-            </dd>
-          </div>
+          {itens.map((i) => (
+            <div key={i.titulo}>
+              <dt>{i.titulo}</dt>
+              <dd>{i.valor}</dd>
+            </div>
+          ))}
         </dl>
       </div>
     </section>

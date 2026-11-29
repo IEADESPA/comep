@@ -13183,3 +13183,467 @@ a.mudancas-numero-link {
     padding: 40px 30px;
   }
 }
+
+/* ---------- Administração › Configurações em cartões (configuracoes-2, 32.2, rodada 38) ----------
+   O início: o aviso laranja do que falta, um cartão por assunto (3 por linha no computador; no celular, uma lista só,
+   com o ícone, o nome, o resumo e a situação ou a seta) e a nota de que não há interruptor de módulos.
+   As páginas: Dados do COMEP (duas colunas, com a prévia do rodapé do site) e As listas (os títulos e os bairros com
+   quantos usam e o "Para que servem"; no celular, uma lista de cada vez). As outras usam as seções que já existiam. */
+.config-inicio,
+.config-pagina {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.config-pagina .painel {
+  margin-bottom: 0;
+}
+
+.config-aviso {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--area-eventos);
+  border-radius: var(--raio);
+  background: var(--area-eventos-fundo);
+  color: var(--cor-texto);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.config-aviso > svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--area-eventos);
+}
+
+.config-aviso p {
+  margin: 0;
+}
+
+.config-cartoes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.config-cartoes > li {
+  display: flex;
+  min-width: 0;
+}
+
+.config-cartao {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "icone titulo titulo"
+    "resumo resumo situacao";
+  align-items: center;
+  gap: 8px 10px;
+  padding: 16px 18px;
+  background: var(--cor-superficie);
+  border: 1px solid var(--cor-borda);
+  border-radius: 16px;
+  color: var(--cor-texto);
+  text-decoration: none;
+}
+
+.config-cartao:hover {
+  border-color: var(--cor-campo-borda);
+}
+
+.config-cartao.config-cartao-falta {
+  border-color: var(--area-eventos);
+}
+
+.config-cartao:focus-visible {
+  outline: 2px solid var(--cor-marca-texto);
+  outline-offset: 2px;
+}
+
+.config-cartao-icone {
+  grid-area: icone;
+  display: inline-flex;
+}
+
+.config-cartao-titulo {
+  grid-area: titulo;
+  font-size: 15px;
+  line-height: 1.25;
+  color: var(--cor-titulo);
+}
+
+.config-cartao-resumo {
+  grid-area: resumo;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--cor-texto-suave);
+}
+
+.config-cartao-situacao,
+.config-cartao-seta {
+  grid-area: situacao;
+  display: inline-flex;
+}
+
+.config-nota {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--cor-texto-suave);
+}
+
+.config-nota > svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+@media (min-width: 900px) {
+  .config-cartoes {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 899.98px) {
+  .config-cartoes {
+    gap: 0;
+    padding: 4px 14px;
+    background: var(--cor-superficie);
+    border: 1px solid var(--cor-borda);
+    border-radius: 16px;
+  }
+
+  .config-cartao,
+  .config-cartao.config-cartao-falta {
+    grid-template-areas:
+      "icone titulo situacao"
+      "icone resumo situacao";
+    gap: 0 10px;
+    padding: 8px 0;
+    background: none;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .config-cartoes > li + li .config-cartao {
+    border-top: 1px solid var(--cor-borda);
+  }
+
+  .config-cartao-icone {
+    color: var(--cor-marca-texto);
+  }
+
+  .config-cartao-titulo {
+    font-size: 14px;
+  }
+
+  .config-cartao-resumo {
+    font-size: 12px;
+    line-height: 1.3;
+  }
+
+  .config-cartao-seta {
+    color: var(--cor-texto-suave);
+  }
+}
+
+/* Dados do COMEP */
+.config-dados {
+  display: grid;
+  gap: 16px 20px;
+  align-items: start;
+}
+
+.config-dados-coluna {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.config-rotulo {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--cor-texto-suave);
+}
+
+.config-campo {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--cor-titulo);
+}
+
+.config-campo input {
+  width: 100%;
+}
+
+.config-dupla {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.config-logotipo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px dashed var(--cor-campo-borda);
+  border-radius: 12px;
+  background: var(--cor-campo);
+}
+
+.config-logotipo .marca-caixa {
+  background: var(--cor-marca);
+  color: #ffffff;
+}
+
+.config-logotipo-texto {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  font-size: 12px;
+  color: var(--cor-texto-suave);
+}
+
+.config-logotipo-texto strong {
+  font-size: 13.5px;
+  color: var(--cor-titulo);
+}
+
+.config-logotipo-acao {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--cor-texto-suave);
+}
+
+.config-salvar {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.config-previa {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.config-previa-rodape {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--cor-vermelho);
+  color: rgba(255, 255, 255, 0.88);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.config-previa-marca {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: #ffffff;
+}
+
+@media (min-width: 900px) {
+  .config-dados {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 899.98px) {
+  .config-salvar .botao {
+    width: 100%;
+  }
+}
+
+/* As listas */
+.config-listas {
+  display: grid;
+  gap: 14px;
+  align-items: start;
+}
+
+.bloco.config-lista {
+  gap: 2px;
+}
+
+.config-lista-cabeca {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 4px;
+}
+
+.bloco .config-lista-cabeca h2 {
+  font-size: 16px;
+}
+
+.config-novo {
+  margin-left: auto;
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.config-itens {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.config-itens > li {
+  border-top: 1px solid var(--cor-borda);
+}
+
+.config-item {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+}
+
+.config-item-nome {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--cor-titulo);
+}
+
+button.config-item-nome {
+  min-height: 32px;
+  cursor: pointer;
+}
+
+button.config-item-nome:hover {
+  text-decoration: underline;
+}
+
+.config-item-uso {
+  font-size: 12.5px;
+  color: var(--cor-texto-suave);
+  white-space: nowrap;
+}
+
+.config-item-arquivar {
+  min-width: 70px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.config-item-arquivar .botao-texto {
+  text-decoration: none;
+  color: var(--cor-texto-suave);
+  font-weight: 700;
+}
+
+.config-ver-todos {
+  align-self: flex-start;
+  padding: 4px 0 0;
+  text-decoration: none;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.config-lista-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 0;
+}
+
+.config-lista-botoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.bloco.config-para-que {
+  gap: 9px;
+}
+
+.bloco.config-para-que h2 {
+  font-size: 15px;
+}
+
+.config-para-que-linha {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+.config-para-que-linha > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--cor-marca-texto);
+}
+
+.config-segmentos {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  overflow: hidden;
+  border: 1px solid var(--cor-campo-borda);
+  border-radius: 12px;
+}
+
+.config-segmentos button {
+  min-height: 44px;
+  border: 0;
+  background: var(--cor-superficie);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--cor-titulo);
+  cursor: pointer;
+}
+
+.config-segmentos button + button {
+  border-left: 1px solid var(--cor-campo-borda);
+}
+
+.config-segmentos button[aria-pressed="true"] {
+  background: var(--cor-marca-suave);
+  color: var(--cor-marca-texto);
+}
+
+@media (min-width: 900px) {
+  .config-listas {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 270px;
+  }
+}
+
+@media (max-width: 899.98px) {
+  .config-lista-escondida {
+    display: none;
+  }
+}

@@ -7,7 +7,17 @@ import { bancoConfigurado } from './dados/cliente'
 import { ProvedorSessao } from './estado/ProvedorSessao'
 import { Acessos } from './telas/administracao/Acessos'
 import { Auditoria } from './telas/administracao/Auditoria'
-import { Configuracoes } from './telas/administracao/Configuracoes'
+import { ConfigDadosComep } from './telas/administracao/ConfigDadosComep'
+import { ConfigListas } from './telas/administracao/ConfigListas'
+import {
+  ConfigAssembleias,
+  ConfigCaixa,
+  ConfigCargaInicial,
+  ConfigMensalidade,
+  ConfigPagamentos,
+  ConfigRegras,
+  Configuracoes,
+} from './telas/administracao/Configuracoes'
 import { NovaSenha, PrimeiroAcesso } from './telas/acesso/PrimeiroAcesso'
 import { CredencialDe, ImprimirCredenciais, ImprimirMinhaCredencial, ListaCredenciais, MinhaCredencial } from './telas/credencial/Credenciais'
 import { EditorTelaInteira } from './telas/credencial/EditorModelo'
@@ -270,6 +280,15 @@ export default function App() {
 
               <Route path="configuracoes" element={<Area caminho="/configuracoes" />}>
                 <Route index element={<Configuracoes />} />
+                {/* as páginas dos cartões (configuracoes-2, rodada 38) */}
+                <Route path="dados" element={<ConfigDadosComep />} />
+                <Route path="pagamentos" element={<ConfigPagamentos />} />
+                <Route path="carga-inicial" element={<ConfigCargaInicial />} />
+                <Route path="listas" element={<ConfigListas />} />
+                <Route path="mensalidade" element={<ConfigMensalidade />} />
+                <Route path="regras" element={<ConfigRegras />} />
+                <Route path="assembleias" element={<ConfigAssembleias />} />
+                <Route path="caixa" element={<ConfigCaixa />} />
                 <Route
                   path="avisos"
                   element={

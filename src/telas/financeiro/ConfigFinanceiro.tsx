@@ -435,7 +435,8 @@ export function TaxaInscricao({ podeEditar, aoMudar }: { podeEditar: boolean; ao
 // Contas e categorias do caixa (tesouraria e presidência)
 // ---------------------------------------------------------------------
 
-export function ContasECategorias() {
+/** `semTitulo`: na página própria das Configurações (configuracoes-2), o título já está no alto; fica só para o leitor. */
+export function ContasECategorias({ semTitulo = false }: { semTitulo?: boolean } = {}) {
   const [carga, recarregar] = useCarregar(async () => {
     const [contas, categorias] = await Promise.all([saldos(), listarCategoriasFinanceiras()])
     if (contas.erro !== null) return contas
@@ -459,7 +460,9 @@ export function ContasECategorias() {
 
   return (
     <section className="painel" id="caixa" aria-labelledby="titulo-caixa-config">
-      <h2 id="titulo-caixa-config">Contas e categorias do caixa</h2>
+      <h2 id="titulo-caixa-config" className={semTitulo ? 'somente-leitor' : undefined}>
+        Contas e categorias do caixa
+      </h2>
       <MostrarCarga carga={carga} recarregar={recarregar}>
         {({ contas, categorias }) => (
           <>

@@ -49,6 +49,17 @@ export async function arquivarItem(tabela: TabelaLista, id: string): Promise<Res
   return error ? falha(error) : ok(null)
 }
 
+/** Configurações › As listas: quantos usam cada título e cada bairro (a chave é o id do item). */
+export type UsoDasListas = Record<'titulos_ministeriais' | 'bairros', Map<string, number>>
+
+export async function usoDasListas(): Promise<Resultado<UsoDasListas>> {
+  const { data, error } = await cliente().rpc('uso_das_listas')
+  if (error) return falha(error)
+  const uso: UsoDasListas = { titulos_ministeriais: new Map(), bairros: new Map() }
+  for (const l of (data ?? []) as { lista: keyof UsoDasListas; id: string; usos: number }[]) uso[l.lista]?.set(l.id, l.usos)
+  return ok(uso)
+}
+
 // ---------- Valores da contribuição ----------
 
 export type CategoriaContribuicao = 'presidente_igreja' | 'nao_presidente' | 'jubilado'

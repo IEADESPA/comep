@@ -1,362 +1,193 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { Mensagem, MostrarCarga } from '../../componentes/Basicos'
+import { Icone, Ladrilho, type NomeIcone } from '../../componentes/Icone'
+import { MioloEmBreve } from '../Simples'
+import { CabecalhoFuncao } from '../../componentes/MenuDoModulo'
+import { SemAcesso } from '../../componentes/Rotas'
+import { Chip } from '../../componentes/Telas'
 import { buscarFimDaCargaInicial, salvarFimDaCargaInicial } from '../../dados/cargaInicial'
-import { alterarItem, arquivarItem, criarItem, listarItens, type ItemLista, type TabelaLista } from '../../dados/configuracoes'
-import type { Perfil } from '../../dados/perfis'
-import { buscarDadosComep, CAMPOS_DADOS_COMEP, salvarDadosComep, type DadosComep } from '../../dados/site'
-import { useSessao } from '../../estado/contexto'
+import { listarItens, listarValores } from '../../dados/configuracoes'
+import { buscarConfigAssembleias, salvarConfigAssembleias, type ConfigAssembleias } from '../../dados/encontros'
+import { buscarConfigFinanceiro } from '../../dados/financeiro'
+import { buscarDadosComep } from '../../dados/site'
 import { useCarregar } from '../../estado/useCarregar'
 import { useUmaVez } from '../../estado/useUmaVez'
-import { buscarConfigAssembleias, salvarConfigAssembleias, type ConfigAssembleias } from '../../dados/encontros'
 import { cargaInicialAberta } from '../../utilitarios/cargaInicial'
-import { cnpjValido, formatarCnpj, formatarData, hojeIso, limparCnpj } from '../../utilitarios/formatos'
+import {
+  faltasDosDados,
+  resumoDaCarga,
+  resumoDaMensalidade,
+  resumoDasListas,
+  resumoDosDados,
+  textoDoAviso,
+} from '../../utilitarios/configuracoes'
+import { formatarData, hojeIso } from '../../utilitarios/formatos'
 import { ContasECategorias, TaxaInscricao, Valores, Vencimentos } from '../financeiro/ConfigFinanceiro'
+import { CabecalhoConfig } from './configComum'
+import { algumDe, EDITAM_VALORES, usePerfisDaConta } from './quemMuda'
+
+// Administração › Configurações em cartões (configuracoes-2, 32.2, rodada 38, aprovada em 27/11/2026): o início com um
+// cartão por assunto, e o que falta preencher em laranja, no alto. Cada cartão abre a sua página (as rotas em App.tsx):
+// Dados do COMEP (ConfigDadosComep.tsx), Pagamentos ("Em breve" até a fin-lancamento), a carga inicial, As listas
+// (ConfigListas.tsx), a mensalidade e os vencimentos, as regras do estatuto, as assembleias e reuniões e o caixa.
+// Não há interruptor de módulos (decisão de 26/11/2026): o "Em breve" é do código (src/componentes/menu.ts).
 
 type Retorno = { sucesso?: string; erro?: string }
 
-/** Mesmas regras do banco (RLS): quem pode mexer em cada parte. */
-const EDITAM_LISTAS: readonly Perfil[] = ['secretaria', 'presidencia', 'admin_tecnico']
-const EDITAM_VALORES: readonly Perfil[] = ['tesouraria', 'presidencia']
+type Cartao = {
+  para: string
+  icone: NomeIcone
+  titulo: string
+  resumo: string
+  situacao?: { texto: string; tipo: 'falta' | 'aberta' }
+}
+
+type Resumo = { cartoes: Cartao[]; faltam: string[] }
+
+/** O resumo de cada cartão. Uma parte que não carregou fica com o texto geral, sem derrubar o início. */
+async function carregarResumo(veCaixa: boolean): Promise<{ dados: Resumo; erro: null }> {
+  const hoje = hojeIso()
+  const [dados, carga, titulos, bairros, valores, financeiro] = await Promise.all([
+    buscarDadosComep(),
+    buscarFimDaCargaInicial(),
+    listarItens('titulos_ministeriais'),
+    listarItens('bairros'),
+    listarValores(),
+    buscarConfigFinanceiro(),
+  ])
+  const faltasDados = dados.erro === null ? faltasDosDados(dados.dados) : []
+  const resumoCarga = carga.erro === null ? resumoDaCarga(carga.dados, hoje) : null
+  const cartoes: Cartao[] = [
+    {
+      para: '/configuracoes/dados',
+      icone: 'igreja',
+      titulo: 'Dados do COMEP',
+      resumo: dados.erro === null ? resumoDosDados(faltasDados) : 'O nome, o contato e as redes',
+      situacao: faltasDados.length > 0 ? { texto: 'Falta preencher', tipo: 'falta' } : undefined,
+    },
+    // a chave PIX e a conta são da fin-lancamento (10.10): até ela chegar, a página é "Em breve", sem o "Falta preencher"
+    { para: '/configuracoes/pagamentos', icone: 'mensalidade', titulo: 'Pagamentos', resumo: 'A chave PIX, o banco e a conta' },
+    {
+      para: '/configuracoes/carga-inicial',
+      icone: 'ministros',
+      titulo: 'Carga inicial dos associados',
+      resumo: resumoCarga?.texto ?? 'Só a presidência muda',
+      situacao: resumoCarga?.aberta ? { texto: 'Aberta', tipo: 'aberta' } : undefined,
+    },
+    {
+      para: '/configuracoes/listas',
+      icone: 'grade',
+      titulo: 'As listas',
+      resumo:
+        titulos.erro === null && bairros.erro === null
+          ? resumoDasListas(titulos.dados.length, bairros.dados.length)
+          : 'Títulos de ministro e bairros',
+    },
+    {
+      para: '/configuracoes/mensalidade',
+      icone: 'financeiro',
+      titulo: 'Mensalidade e vencimentos',
+      resumo: resumoDaMensalidade(
+        valores.erro === null ? [...valores.dados.vigentes, ...valores.dados.historico] : [],
+        financeiro.erro === null ? financeiro.dados.dia_vencimento_mensal : null,
+        hoje,
+      ),
+    },
+    { para: '/configuracoes/regras', icone: 'documento', titulo: 'Regras do estatuto', resumo: 'Mandato, prazos e regularização' },
+    { para: '/configuracoes/assembleias', icone: 'assembleia', titulo: 'Assembleias e reuniões', resumo: 'Os meses da AGO e a reunião mensal' },
+  ]
+  if (veCaixa) {
+    cartoes.push({ para: '/configuracoes/caixa', icone: 'texto', titulo: 'Contas e categorias do caixa', resumo: 'Dinheiro com a tesouraria e o banco' })
+  }
+  return { dados: { cartoes, faltam: faltasDados.length > 0 ? ['os dados do COMEP (a secretaria preenche)'] : [] }, erro: null }
+}
 
 export function Configuracoes() {
-  const { estado } = useSessao()
-  const perfis = estado.situacao === 'logado' && estado.conta?.tipo === 'ok' ? estado.conta.conta.perfis : []
-  const editaListas = perfis.some((p) => EDITAM_LISTAS.includes(p))
-  const editaValores = perfis.some((p) => EDITAM_VALORES.includes(p))
-  // A taxa de inscrição grava em "valores": a seção de valores recarrega junto
-  const [versaoValores, setVersaoValores] = useState(0)
-  const [versaoTaxa, setVersaoTaxa] = useState(0)
+  const perfis = usePerfisDaConta()
+  const veCaixa = algumDe(perfis, EDITAM_VALORES)
+  const [carga, recarregar] = useCarregar(() => carregarResumo(veCaixa))
 
   return (
-    <>
-      <h1>Configurações</h1>
-      <p className="detalhe">
-        As listas e os valores que o sistema usa. Arquivar um item tira ele das opções, mas não apaga nada: o que já usava
-        esse item continua guardado.
-      </p>
-
-      <nav className="atalhos-secao" aria-label="Partes das configurações">
-        <a href="#site">Dados do COMEP no site</a>
-        <a href="#denominacoes">Denominações</a>
-        <a href="#bairros">Bairros</a>
-        <a href="#titulos">Títulos de ministro</a>
-        <a href="#valores">Valores da contribuição</a>
-        <a href="#inscricao">Taxa de inscrição</a>
-        <a href="#credencial">Credencial</a>
-        <a href="#assembleias">Assembleias e reuniões</a>
-        <a href="#carga-inicial">Carga inicial dos associados</a>
-        <a href="#vencimentos">Vencimentos</a>
-        {editaValores && <a href="#caixa">Contas e categorias do caixa</a>}
-      </nav>
-
-      <DadosDoSite podeEditar={editaListas} />
-      {/* as denominações foram para o módulo Igrejas, com a tradição (telas novas, Fase 5.5) */}
-      <section className="painel" id="denominacoes" aria-labelledby="titulo-denominacoes-config">
-        <h2 id="titulo-denominacoes-config">Denominações (tipos de igreja)</h2>
-        <p className="detalhe">
-          As denominações agora ficam no módulo Igrejas, com a tradição de cada uma: <Link to="/igrejas/denominacoes">Igrejas › Denominações</Link>.
-        </p>
-      </section>
-      <ListaConfiguravel
-        tabela="bairros"
-        ancora="bairros"
-        titulo="Bairros"
-        descricao="Bairros de Parauapebas, usados no cadastro das igrejas."
-        podeEditar={editaListas}
-      />
-      <ListaConfiguravel
-        tabela="titulos_ministeriais"
-        ancora="titulos"
-        titulo="Títulos de ministro"
-        descricao="Títulos aceitos pelo Conselho (Art. 7º). A ordem é a mesma das listas de escolha."
-        comOrdem
-        podeEditar={editaListas}
-      />
-      <Valores key={`valores-${versaoValores}`} podeEditar={editaValores} aoMudar={() => setVersaoTaxa((v) => v + 1)} />
-      <TaxaInscricao key={`taxa-${versaoTaxa}`} podeEditar={editaValores} aoMudar={() => setVersaoValores((v) => v + 1)} />
-      <Vencimentos podeEditar={editaValores} />
-      {/* a validade e o texto do verso foram para o módulo Credenciais › Validade e verso (telas novas, Fase 5.5) */}
-      <section className="painel" id="credencial" aria-labelledby="titulo-config-credencial">
-        <h2 id="titulo-config-credencial">Credencial</h2>
-        <p className="detalhe">
-          A validade (o fim do mandato da diretoria), a posse da nova diretoria e o texto do verso agora ficam no módulo
-          Credenciais: <Link to="/credenciais/validade">Credenciais › Validade e verso</Link>. Os modelos (o desenho de cada
-          grupo) ficam em <Link to="/credenciais/modelos">Credenciais › Modelos</Link>.
-        </p>
-      </section>
-      {/* as regras (números do estatuto) são da presidência; a secretaria só vê */}
-      <RegrasAssembleias podeEditar={perfis.includes('presidencia')} />
-      {/* a data de fim da carga inicial é da presidência (decisão de 26/11/2026); quem é do COMEP só vê */}
-      <CargaInicial podeEditar={perfis.includes('presidencia')} />
-      {editaValores && <ContasECategorias />}
-    </>
-  )
-}
-
-// ---------------------------------------------------------------------
-// Listas (denominações, bairros, títulos)
-// ---------------------------------------------------------------------
-
-type PropsLista = {
-  tabela: TabelaLista
-  ancora: string
-  titulo: string
-  descricao: string
-  comSigla?: boolean
-  comOrdem?: boolean
-  podeEditar: boolean
-}
-
-function ListaConfiguravel({ tabela, ancora, titulo, descricao, comSigla, comOrdem, podeEditar }: PropsLista) {
-  const [carga, recarregar] = useCarregar(() => listarItens(tabela))
-  const [retorno, setRetorno] = useState<Retorno>({})
-  const [nome, setNome] = useState('')
-  const [sigla, setSigla] = useState('')
-  const [editando, setEditando] = useState<string | null>(null)
-  const [enviando, setEnviando] = useState(false)
-
-  function concluir(r: { erro: string | null }, sucesso: string) {
-    setRetorno(r.erro !== null ? { erro: r.erro } : { sucesso })
-    if (r.erro === null) recarregar()
-    return r.erro === null
-  }
-
-  async function adicionar(itens: ItemLista[]) {
-    setEnviando(true)
-    const proximaOrdem = Math.max(0, ...itens.map((i) => i.ordem ?? 0)) + 10
-    const r = await criarItem(tabela, {
-      nome,
-      ...(comSigla ? { sigla } : {}),
-      ...(comOrdem ? { ordem: proximaOrdem } : {}),
-    })
-    setEnviando(false)
-    if (concluir(r, `"${nome.trim()}" adicionado.`)) {
-      setNome('')
-      setSigla('')
-    }
-  }
-
-  async function arquivar(item: ItemLista) {
-    concluir(await arquivarItem(tabela, item.id), `"${item.nome}" arquivado.`)
-  }
-
-  return (
-    <section className="painel" id={ancora} aria-labelledby={`titulo-${ancora}`}>
-      <h2 id={`titulo-${ancora}`}>{titulo}</h2>
-      <p className="detalhe">{descricao}</p>
+    <div className="config-inicio">
+      <CabecalhoFuncao modulo="Administração › Configurações" titulo="Configurações" />
       <MostrarCarga carga={carga} recarregar={recarregar}>
-        {(itens) => (
-          <>
-            {itens.length === 0 ? (
-              <p className="vazio">Nenhum item ainda.</p>
-            ) : (
-              <ul className="lista-simples" aria-label={titulo}>
-                {itens.map((item) =>
-                  editando === item.id ? (
-                    <li key={item.id}>
-                      <EditarItem
-                        item={item}
-                        comSigla={comSigla}
-                        comOrdem={comOrdem}
-                        aoCancelar={() => setEditando(null)}
-                        aoSalvar={async (dados) => {
-                          const certo = concluir(await alterarItem(tabela, item.id, dados), 'Alteração salva.')
-                          if (certo) setEditando(null)
-                        }}
-                      />
-                    </li>
-                  ) : (
-                    <li key={item.id}>
-                      <span>
-                        {item.nome}
-                        {item.sigla && <span className="detalhe"> ({item.sigla})</span>}
+        {({ cartoes, faltam }) => {
+          const aviso = textoDoAviso(faltam)
+          return (
+            <>
+              {aviso && (
+                <div className="config-aviso so-computador" role="note">
+                  <Icone nome="alerta" tamanho={20} />
+                  <p>
+                    <strong>{aviso.inicio}</strong> {aviso.resto}
+                  </p>
+                </div>
+              )}
+              <ul className="config-cartoes" aria-label="Partes das configurações">
+                {cartoes.map((c) => (
+                  <li key={c.para}>
+                    <Link to={c.para} className={c.situacao?.tipo === 'falta' ? 'config-cartao config-cartao-falta' : 'config-cartao'}>
+                      <span className="config-cartao-icone so-computador">
+                        <Ladrilho area="assembleias" icone={c.icone} tamanho={40} />
                       </span>
-                      {podeEditar && (
-                        <span className="acoes-item">
-                          <button
-                            type="button"
-                            className="botao-texto"
-                            aria-label={`Alterar ${item.nome}`}
-                            onClick={() => setEditando(item.id)}
-                          >
-                            Alterar
-                          </button>
-                          <button
-                            type="button"
-                            className="botao-texto"
-                            aria-label={`Arquivar ${item.nome}`}
-                            onClick={() => void arquivar(item)}
-                          >
-                            Arquivar
-                          </button>
+                      <span className="config-cartao-icone so-celular">
+                        <Icone nome={c.icone} tamanho={20} />
+                      </span>
+                      <strong className="config-cartao-titulo">{c.titulo}</strong>
+                      <span className="config-cartao-resumo">{c.resumo}</span>
+                      {c.situacao ? (
+                        <span className="config-cartao-situacao">
+                          <Chip area={c.situacao.tipo === 'falta' ? 'eventos' : 'financas'}>{c.situacao.texto}</Chip>
+                        </span>
+                      ) : (
+                        <span className="config-cartao-seta so-celular" aria-hidden="true">
+                          <Icone nome="seta" tamanho={18} />
                         </span>
                       )}
-                    </li>
-                  ),
-                )}
+                    </Link>
+                  </li>
+                ))}
               </ul>
-            )}
-
-            {podeEditar && (
-              <form
-                className="form-linha"
-                aria-label={`Adicionar em ${titulo}`}
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  void adicionar(itens)
-                }}
-              >
-                <label>
-                  Novo item
-                  <input required value={nome} onChange={(e) => setNome(e.target.value)} />
-                </label>
-                {comSigla && (
-                  <label>
-                    Sigla (opcional)
-                    <input value={sigla} onChange={(e) => setSigla(e.target.value)} />
-                  </label>
-                )}
-                <button type="submit" className="botao" disabled={enviando}>
-                  Adicionar
-                </button>
-              </form>
-            )}
-          </>
-        )}
+              <p className="config-nota so-computador">
+                <Icone nome="x" tamanho={16} />
+                Não há interruptor de módulos: o que ainda não está pronto abre a página "Em breve" sozinho, a cada
+                atualização do sistema.
+              </p>
+            </>
+          )
+        }}
       </MostrarCarga>
-      <Mensagem sucesso={retorno.sucesso} erro={retorno.erro} />
-    </section>
-  )
-}
-
-function EditarItem({
-  item,
-  comSigla,
-  comOrdem,
-  aoSalvar,
-  aoCancelar,
-}: {
-  item: ItemLista
-  comSigla?: boolean
-  comOrdem?: boolean
-  aoSalvar: (dados: Omit<ItemLista, 'id'>) => Promise<void>
-  aoCancelar: () => void
-}) {
-  const [nome, setNome] = useState(item.nome)
-  const [sigla, setSigla] = useState(item.sigla ?? '')
-  const [ordem, setOrdem] = useState(String(item.ordem ?? 100))
-
-  return (
-    <form
-      className="form-linha form-compacto"
-      aria-label={`Alterar ${item.nome}`}
-      onSubmit={(e) => {
-        e.preventDefault()
-        void aoSalvar({
-          nome,
-          ...(comSigla ? { sigla } : {}),
-          ...(comOrdem ? { ordem: Number(ordem) || 100 } : {}),
-        })
-      }}
-    >
-      <label>
-        Nome
-        <input required value={nome} onChange={(e) => setNome(e.target.value)} />
-      </label>
-      {comSigla && (
-        <label>
-          Sigla
-          <input value={sigla} onChange={(e) => setSigla(e.target.value)} />
-        </label>
-      )}
-      {comOrdem && (
-        <label className="campo-curto">
-          Posição
-          <input type="number" min={0} step={1} value={ordem} onChange={(e) => setOrdem(e.target.value)} />
-        </label>
-      )}
-      <button type="submit" className="botao">
-        Salvar
-      </button>
-      <button type="button" className="botao botao-secundario" onClick={aoCancelar}>
-        Cancelar
-      </button>
-    </form>
+    </div>
   )
 }
 
 // ---------------------------------------------------------------------
-// Dados do COMEP no site (decisão 14): o que estiver vazio aparece como "—"
+// Pagamentos: a chave PIX, o banco e a conta (a tela é da fin-lancamento, 10.10; até lá, "Em breve")
 // ---------------------------------------------------------------------
 
-function DadosDoSite({ podeEditar }: { podeEditar: boolean }) {
-  const [carga, recarregar] = useCarregar(buscarDadosComep)
+export function ConfigPagamentos() {
   return (
-    <section className="painel" id="site" aria-labelledby="titulo-site">
-      <h2 id="titulo-site">Dados do COMEP no site</h2>
-      <p className="detalhe">
-        Aparecem na página inicial (Fale com o COMEP) e no rodapé. O que ficar em branco aparece como "—".
-      </p>
-      <MostrarCarga carga={carga} recarregar={recarregar}>
-        {(dados) => <FormDadosDoSite inicial={dados} podeEditar={podeEditar} />}
-      </MostrarCarga>
-    </section>
-  )
-}
-
-function FormDadosDoSite({ inicial, podeEditar }: { inicial: DadosComep; podeEditar: boolean }) {
-  const [dados, setDados] = useState<DadosComep>({ ...inicial, cnpj: formatarCnpj(inicial.cnpj) || null })
-  const [retorno, setRetorno] = useState<Retorno>({})
-  const [enviando, setEnviando] = useState(false)
-
-  async function salvar() {
-    const cnpj = dados.cnpj ? limparCnpj(dados.cnpj) : ''
-    if (cnpj && !cnpjValido(cnpj)) {
-      setRetorno({ erro: 'CNPJ inválido. Confira os números ou deixe em branco.' })
-      return
-    }
-    setEnviando(true)
-    const r = await salvarDadosComep({ ...dados, cnpj: cnpj || null })
-    setEnviando(false)
-    setRetorno(r.erro !== null ? { erro: r.erro } : { sucesso: 'Dados do site salvos. Já aparecem na página inicial.' })
-  }
-
-  return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault()
-        void salvar()
-      }}
-    >
-      <div className="grade-form">
-        {CAMPOS_DADOS_COMEP.map(({ campo, rotulo, dica }) => (
-          <label key={campo} className={campo === 'endereco_sede' || campo === 'reunioes_mensais' ? 'largura-total' : ''}>
-            {rotulo}
-            <input
-              value={dados[campo] ?? ''}
-              placeholder={dica}
-              disabled={!podeEditar}
-              type={campo === 'email' ? 'email' : 'text'}
-              onChange={(e) => setDados((d) => ({ ...d, [campo]: e.target.value }))}
-            />
-          </label>
-        ))}
+    <div className="config-pagina">
+      <CabecalhoConfig titulo="Pagamentos" />
+      <div className="bloco em-breve-cartao">
+        <MioloEmBreve
+          area="financas"
+          icone="mensalidade"
+          nome="Pagamentos"
+          titulo="h2"
+          frase="Esta parte do sistema está sendo preparada e chega numa próxima atualização."
+        />
+        <Link to="/configuracoes" className="botao">
+          Voltar às Configurações
+        </Link>
       </div>
-      <Mensagem sucesso={retorno.sucesso} erro={retorno.erro} />
-      {podeEditar && (
-        <div className="acoes">
-          <button type="submit" className="botao" disabled={enviando}>
-            Salvar dados do site
-          </button>
-        </div>
-      )}
-    </form>
+    </div>
   )
 }
 
 // ---------------------------------------------------------------------
-// Assembleias e reuniões: os números do estatuto (se o estatuto mudar, muda aqui)
+// Carga inicial dos associados
 // ---------------------------------------------------------------------
 
 /**
@@ -364,38 +195,41 @@ function FormDadosDoSite({ inicial, podeEditar }: { inicial: DadosComep; podeEdi
  * começa do 1). Até a data, quem se cadastra entra como associado anterior ao sistema, sem a AGO. Só a presidência
  * muda a data; o banco confere de novo (supabase/migrations/20261126130500_carga_inicial.sql).
  */
-function CargaInicial({ podeEditar }: { podeEditar: boolean }) {
+export function ConfigCargaInicial() {
+  const podeEditar = usePerfisDaConta().includes('presidencia')
   const [carga, recarregar] = useCarregar(buscarFimDaCargaInicial)
   const [retorno, setRetorno] = useState<Retorno>({})
   const [enviando, umaVez] = useUmaVez()
   return (
-    <section className="painel" id="carga-inicial" aria-labelledby="titulo-carga-inicial">
-      <h2 id="titulo-carga-inicial">Carga inicial dos associados</h2>
-      <p className="detalhe">
-        O COMEP recomeçou do zero, sem lista antiga: o nº de registro começa do 1, na ordem das aprovações. Até esta data
-        (inclusive), quem se cadastra entra como associado anterior ao sistema (Art. 7º, a), sem a Assembleia Ordinária:
-        pelo "Cadastrar ministro" ou pelo "Aprovar como associado" no pedido. Depois dela, vale o pedido de associação com
-        a AGO.
-      </p>
-      <MostrarCarga carga={carga} recarregar={recarregar}>
-        {(fim) => (
-          <FormCargaInicial
-            key={fim ?? ''}
-            fim={fim ?? ''}
-            podeEditar={podeEditar}
-            enviando={enviando}
-            aoSalvar={(novo) =>
-              void umaVez(async () => {
-                const r = await salvarFimDaCargaInicial(novo)
-                setRetorno(r.erro !== null ? { erro: r.erro } : { sucesso: `A carga inicial vai até ${formatarData(novo)}.` })
-                if (r.erro === null) recarregar()
-              })
-            }
-          />
-        )}
-      </MostrarCarga>
-      <Mensagem sucesso={retorno.sucesso} erro={retorno.erro} />
-    </section>
+    <div className="config-pagina">
+      <CabecalhoConfig titulo="Carga inicial dos associados" />
+      <section className="painel" id="carga-inicial" aria-label="Carga inicial dos associados">
+        <p className="detalhe">
+          O COMEP recomeçou do zero, sem lista antiga: o nº de registro começa do 1, na ordem das aprovações. Até esta data
+          (inclusive), quem se cadastra entra como associado anterior ao sistema (Art. 7º, a), sem a Assembleia Ordinária:
+          pelo "Cadastrar ministro" ou pelo "Aprovar como associado" no pedido. Depois dela, vale o pedido de associação com
+          a AGO.
+        </p>
+        <MostrarCarga carga={carga} recarregar={recarregar}>
+          {(fim) => (
+            <FormCargaInicial
+              key={fim ?? ''}
+              fim={fim ?? ''}
+              podeEditar={podeEditar}
+              enviando={enviando}
+              aoSalvar={(novo) =>
+                void umaVez(async () => {
+                  const r = await salvarFimDaCargaInicial(novo)
+                  setRetorno(r.erro !== null ? { erro: r.erro } : { sucesso: `A carga inicial vai até ${formatarData(novo)}.` })
+                  if (r.erro === null) recarregar()
+                })
+              }
+            />
+          )}
+        </MostrarCarga>
+        <Mensagem sucesso={retorno.sucesso} erro={retorno.erro} />
+      </section>
+    </div>
   )
 }
 
@@ -442,30 +276,136 @@ function FormCargaInicial({
   )
 }
 
+// ---------------------------------------------------------------------
+// Mensalidade e vencimentos; contas e categorias do caixa (as seções do Financeiro)
+// ---------------------------------------------------------------------
+
+export function ConfigMensalidade() {
+  const podeEditar = algumDe(usePerfisDaConta(), EDITAM_VALORES)
+  // A taxa de inscrição grava em "valores": a seção de valores recarrega junto
+  const [versaoValores, setVersaoValores] = useState(0)
+  const [versaoTaxa, setVersaoTaxa] = useState(0)
+  return (
+    <div className="config-pagina">
+      <CabecalhoConfig titulo="Mensalidade e vencimentos" />
+      <Valores key={`valores-${versaoValores}`} podeEditar={podeEditar} aoMudar={() => setVersaoTaxa((v) => v + 1)} />
+      <TaxaInscricao key={`taxa-${versaoTaxa}`} podeEditar={podeEditar} aoMudar={() => setVersaoValores((v) => v + 1)} />
+      <Vencimentos podeEditar={podeEditar} />
+    </div>
+  )
+}
+
+export function ConfigCaixa() {
+  const ve = algumDe(usePerfisDaConta(), EDITAM_VALORES)
+  return (
+    <div className="config-pagina">
+      <CabecalhoConfig titulo="Contas e categorias do caixa" />
+      {/* como antes: só a tesouraria e a presidência (o banco também confere) */}
+      {ve ? <ContasECategorias semTitulo /> : <SemAcesso />}
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------
+// Regras do estatuto; assembleias e reuniões (os números do estatuto: se o estatuto mudar, muda aqui)
+// ---------------------------------------------------------------------
+
+type CampoNumero = Exclude<keyof ConfigAssembleias, 'meses_ago'>
+
+const NUMEROS: Record<CampoNumero, { rotulo: string; min: number; max: number }> = {
+  anos_mandato: { rotulo: 'Mandato da diretoria e do Conselho Fiscal, em anos (Art. 12)', min: 1, max: 10 },
+  membros_conselho_fiscal: { rotulo: 'Membros do Conselho Fiscal (Art. 14)', min: 1, max: 9 },
+  faltas_aviso: { rotulo: 'Faltas seguidas às assembleias, sem justificativa, para avisar o associado', min: 1, max: 12 },
+  faltas_pauta: { rotulo: 'Faltas seguidas às assembleias para homologar o desligamento (Art. 8º, IV)', min: 1, max: 12 },
+  prazo_pedido_age_dias: { rotulo: 'Dias para colher as assinaturas do pedido de AGE (Art. 16, §3º)', min: 1, max: 180 },
+  antecedencia_dias: { rotulo: 'Antecedência mínima da convocação, em dias (Art. 16, §2º)', min: 0, max: 365 },
+  minutos_segunda_chamada: { rotulo: 'Minutos até a 2ª chamada (Art. 16, §4º)', min: 0, max: 600 },
+  dia_minimo_ago: { rotulo: 'A AGO pode ser a partir do dia (Art. 16, §6º: 2ª quinzena = 16)', min: 1, max: 28 },
+}
+
+/** Regras do estatuto: o mandato, o Conselho Fiscal e os prazos (as faltas e o pedido de AGE). */
+const DO_ESTATUTO: readonly CampoNumero[] = ['anos_mandato', 'membros_conselho_fiscal', 'faltas_aviso', 'faltas_pauta', 'prazo_pedido_age_dias']
+/** Assembleias e reuniões: os meses e o dia da AGO, a convocação e a 2ª chamada. */
+const DAS_ASSEMBLEIAS: readonly CampoNumero[] = ['dia_minimo_ago', 'antecedencia_dias', 'minutos_segunda_chamada']
+
+export function ConfigRegras() {
+  return (
+    <div className="config-pagina">
+      <CabecalhoConfig titulo="Regras do estatuto" />
+      <RegrasAssembleias
+        rotulo="Regras do estatuto"
+        campos={DO_ESTATUTO}
+        texto="Os números vêm do estatuto de 2021. Se o estatuto for reformado, a presidência ajusta aqui, e o sistema passa a seguir os novos."
+      />
+      <section className="painel" aria-labelledby="titulo-regras-regularizacao-config">
+        <h2 id="titulo-regras-regularizacao-config">A regularização das igrejas</h2>
+        <p className="detalhe">
+          Os prazos para a igreja mandar os documentos ficam com a regularização, em{' '}
+          <Link to="/igrejas/regularizacao">Igrejas › Regularização</Link>. Só a presidência muda.
+        </p>
+      </section>
+    </div>
+  )
+}
+
+export function ConfigAssembleias() {
+  const [dados] = useCarregar(buscarDadosComep)
+  const reuniao = dados.situacao === 'ok' ? dados.dados.reunioes_mensais : null
+  return (
+    <div className="config-pagina">
+      <CabecalhoConfig titulo="Assembleias e reuniões" />
+      <RegrasAssembleias
+        rotulo="Regras das assembleias"
+        campos={DAS_ASSEMBLEIAS}
+        comMeses
+        texto="Os números vêm do estatuto de 2021. Se o estatuto for reformado, a presidência ajusta aqui. A assembleia já convocada continua com a 2ª chamada da regra que valia na convocação."
+      />
+      <section className="painel" aria-labelledby="titulo-reuniao-mensal-config">
+        <h2 id="titulo-reuniao-mensal-config">A reunião mensal</h2>
+        <p className="detalhe">
+          {reuniao ? <strong>{reuniao}</strong> : 'Ainda não escrita.'} O dia e o horário aparecem no site e se mudam em{' '}
+          <Link to="/configuracoes/dados">Dados do COMEP</Link>.
+        </p>
+      </section>
+    </div>
+  )
+}
+
 const MESES_CURTOS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
 
-function RegrasAssembleias({ podeEditar }: { podeEditar: boolean }) {
+/** As regras são da presidência; quem é do COMEP só vê. As duas páginas gravam a linha inteira (o resto não muda). */
+function RegrasAssembleias({
+  rotulo,
+  campos,
+  comMeses = false,
+  texto,
+}: {
+  rotulo: string
+  campos: readonly CampoNumero[]
+  comMeses?: boolean
+  texto: string
+}) {
+  const podeEditar = usePerfisDaConta().includes('presidencia')
   const [carga, recarregar] = useCarregar(buscarConfigAssembleias)
   const [retorno, setRetorno] = useState<Retorno>({})
   const [enviando, umaVez] = useUmaVez()
   return (
-    <section className="painel" id="assembleias" aria-labelledby="titulo-regras-assembleias">
-      <h2 id="titulo-regras-assembleias">Assembleias e reuniões</h2>
-      <p className="detalhe">
-        Os números vêm do estatuto de 2021. Se o estatuto for reformado, a presidência ajusta aqui, e o sistema passa a
-        seguir os novos. A assembleia já convocada continua com a 2ª chamada da regra que valia na convocação.
-      </p>
+    <section className="painel" id="assembleias" aria-label={rotulo}>
+      <p className="detalhe">{texto}</p>
       <MostrarCarga carga={carga} recarregar={recarregar}>
         {(config) => (
           <FormRegrasAssembleias
             key={JSON.stringify(config)}
+            rotulo={rotulo}
             config={config}
+            campos={campos}
+            comMeses={comMeses}
             podeEditar={podeEditar}
             enviando={enviando}
             aoSalvar={(nova) =>
               void umaVez(async () => {
                 const r = await salvarConfigAssembleias(nova)
-                setRetorno(r.erro !== null ? { erro: r.erro } : { sucesso: 'Regras das assembleias salvas.' })
+                setRetorno(r.erro !== null ? { erro: r.erro } : { sucesso: `${rotulo} salvas.` })
                 if (r.erro === null) recarregar()
               })
             }
@@ -478,77 +418,78 @@ function RegrasAssembleias({ podeEditar }: { podeEditar: boolean }) {
 }
 
 function FormRegrasAssembleias({
+  rotulo,
   config,
+  campos,
+  comMeses,
   podeEditar,
   enviando,
   aoSalvar,
 }: {
+  rotulo: string
   config: ConfigAssembleias
+  campos: readonly CampoNumero[]
+  comMeses: boolean
   podeEditar: boolean
   enviando: boolean
   aoSalvar: (config: ConfigAssembleias) => void
 }) {
   const [c, setC] = useState(config)
   // avisar vem antes de levar à pauta (o banco também confere)
-  const faltasInvertidas = c.faltas_aviso > c.faltas_pauta
-  const numero = (campo: keyof Omit<ConfigAssembleias, 'meses_ago'>, rotulo: string, min: number, max: number) => (
-    <label>
-      {rotulo}
-      <input
-        type="number"
-        min={min}
-        max={max}
-        required
-        value={c[campo]}
-        disabled={!podeEditar}
-        onChange={(e) => setC({ ...c, [campo]: Number(e.target.value) })}
-      />
-    </label>
-  )
+  const faltasInvertidas = campos.includes('faltas_aviso') && c.faltas_aviso > c.faltas_pauta
   return (
     <form
-      aria-label="Regras das assembleias"
+      aria-label={rotulo}
       onSubmit={(e) => {
         e.preventDefault()
         aoSalvar(c)
       }}
     >
       <div className="grade-form">
-        {numero('antecedencia_dias', 'Antecedência mínima da convocação, em dias (Art. 16, §2º)', 0, 365)}
-        {numero('minutos_segunda_chamada', 'Minutos até a 2ª chamada (Art. 16, §4º)', 0, 600)}
-        {numero('dia_minimo_ago', 'A AGO pode ser a partir do dia (Art. 16, §6º: 2ª quinzena = 16)', 1, 28)}
-        {numero('faltas_aviso', 'Faltas seguidas às assembleias, sem justificativa, para avisar o associado', 1, 12)}
-        {numero('faltas_pauta', 'Faltas seguidas às assembleias para homologar o desligamento (Art. 8º, IV)', 1, 12)}
-        {numero('anos_mandato', 'Mandato da diretoria e do Conselho Fiscal, em anos (Art. 12)', 1, 10)}
-        {numero('membros_conselho_fiscal', 'Membros do Conselho Fiscal (Art. 14)', 1, 9)}
-        {numero('prazo_pedido_age_dias', 'Dias para colher as assinaturas do pedido de AGE (Art. 16, §3º)', 1, 180)}
+        {campos.map((campo) => (
+          <label key={campo}>
+            {NUMEROS[campo].rotulo}
+            <input
+              type="number"
+              min={NUMEROS[campo].min}
+              max={NUMEROS[campo].max}
+              required
+              value={c[campo]}
+              disabled={!podeEditar}
+              onChange={(e) => setC({ ...c, [campo]: Number(e.target.value) })}
+            />
+          </label>
+        ))}
       </div>
-      <fieldset className="pauta-campos">
-        <legend>Meses da Assembleia Geral Ordinária (Art. 16, §6º)</legend>
-        <div className="editor-marcas">
-          {MESES_CURTOS.map((nome, i) => (
-            <label key={nome} className="caixa-marcar">
-              <input
-                type="checkbox"
-                disabled={!podeEditar}
-                checked={c.meses_ago.includes(i + 1)}
-                onChange={(e) =>
-                  setC({
-                    ...c,
-                    meses_ago: e.target.checked ? [...c.meses_ago, i + 1].sort((a, b) => a - b) : c.meses_ago.filter((m) => m !== i + 1),
-                  })
-                }
-              />
-              {nome}
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      {comMeses && (
+        <fieldset className="pauta-campos">
+          <legend>Meses da Assembleia Geral Ordinária (Art. 16, §6º)</legend>
+          <div className="editor-marcas">
+            {MESES_CURTOS.map((nome, i) => (
+              <label key={nome} className="caixa-marcar">
+                <input
+                  type="checkbox"
+                  disabled={!podeEditar}
+                  checked={c.meses_ago.includes(i + 1)}
+                  onChange={(e) =>
+                    setC({
+                      ...c,
+                      meses_ago: e.target.checked ? [...c.meses_ago, i + 1].sort((a, b) => a - b) : c.meses_ago.filter((m) => m !== i + 1),
+                    })
+                  }
+                />
+                {nome}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
       {faltasInvertidas && (
         <p className="aviso-texto" role="alert">
           As faltas para avisar o associado não podem ser mais que as faltas para levar à pauta.
         </p>
       )}
+      {!podeEditar && <p className="detalhe">Só a presidência muda as regras.</p>}
       {podeEditar && (
         <div className="acoes">
           <button type="submit" className="botao" disabled={enviando || c.meses_ago.length === 0 || faltasInvertidas}>

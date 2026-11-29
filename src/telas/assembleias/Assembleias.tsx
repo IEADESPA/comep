@@ -123,7 +123,7 @@ export function ListaEncontros() {
           <Link className="botao botao-secundario" to="/assembleias/faltas">
             Faltas e justificativas
           </Link>
-          <Link className="botao botao-secundario" to="/configuracoes#assembleias">
+          <Link className="botao botao-secundario" to="/configuracoes/assembleias">
             Regras (prazos do estatuto)
           </Link>
         </div>
