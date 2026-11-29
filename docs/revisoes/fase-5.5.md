@@ -1610,7 +1610,8 @@ alto continua o do sistema (a divergência aceita em 28/11/2026 nas telas da rod
 - os testes que faltavam: a posição 0, na unidade, e a ordem dos Dados do COMEP no celular, no ponta a ponta, que
   ainda não rodou.
 
-O item 4 acima foi só declarado.
+O item 4 acima foi só declarado. Depois dos acertos, o `npm test` inteiro deu 1055 de 1055; `tsc -b`, o oxlint e o build
+passaram sem erro.
 
 **Pendente, com o comep-teste:**
 
