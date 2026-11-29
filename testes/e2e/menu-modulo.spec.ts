@@ -39,6 +39,17 @@ test.describe('presidência', () => {
     // os submódulos não são mais abas no alto
     await expect(page.getByRole('tablist')).toHaveCount(0)
 
+    // o número ao lado de "Pedidos de associação" (contado no banco desde 28/11/2026, sem baixar a lista) é o mesmo da
+    // pílula "Em análise" da lista; sem pedido em análise, o nome fica sem número
+    const pilula = page.getByRole('group', { name: 'Situação dos pedidos' }).getByRole('button', { name: /^Em análise/ })
+    const emAnalise = Number(await pilula.locator('strong').innerText())
+    const noMenu = (await funcoesDoModulo(page)).getByRole('link', { name: nomeDaFuncao('Pedidos de associação') })
+    await expect(noMenu).toHaveAccessibleName(
+      emAnalise === 0
+        ? /^Pedidos de associação$/
+        : new RegExp(`^Pedidos de associação\\s*, ${emAnalise === 1 ? '1 pendente' : `${emAnalise} pendentes`}$`),
+    )
+
     await abrirFuncao(page, 'Correções pedidas')
     await expect(page).toHaveURL(/\/ministros\/correcoes$/)
     await expect(page.getByRole('heading', { name: 'Correções pedidas', level: 1 })).toBeVisible()
@@ -56,6 +67,11 @@ test.describe('presidência', () => {
       await page.goto('painel')
       await expect(page.getByRole('button', { name: /^Funções do módulo/ })).toHaveCount(0)
     }
+
+    // o Início diz o mesmo número ("N pedidos de associação para analisar"), também contado no banco
+    const noInicio = page.getByRole('link', { name: /pedidos? de associação para analisar/ })
+    if (emAnalise === 0) await expect(noInicio).toHaveCount(0)
+    else await expect(noInicio).toHaveAccessibleName(new RegExp(`^${emAnalise} pedidos? de associação para analisar`))
   })
 
   test('as subfunções abrem embaixo da função aberta (sanfona)', async ({ page }) => {

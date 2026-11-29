@@ -190,6 +190,7 @@ export async function listarPedidos(): Promise<Resultado<Pedido[]>> {
 /**
  * Quantos pedidos esperam a análise da diretoria (situação "enviado"): o número do menu e do Início. Conta no banco, sem
  * baixar a lista inteira com as pessoas e os itens (no comep-teste, 9 ms em vez de 234 ms, a cada troca de tela).
+ * Sem a contagem na resposta, é falha (o número fica em branco), nunca zero.
  */
 export async function contarPedidosParaAnalisar(): Promise<Resultado<number>> {
   const { count, error } = await cliente()
@@ -197,7 +198,8 @@ export async function contarPedidosParaAnalisar(): Promise<Resultado<number>> {
     .select('id', { count: 'exact', head: true })
     .eq('situacao', 'enviado')
     .is('arquivado_em', null)
-  return error ? falha(error) : ok(count ?? 0)
+  if (error) return falha(error)
+  return count === null ? falha({ message: 'A contagem dos pedidos não veio na resposta.' }) : ok(count)
 }
 
 export async function buscarPedido(id: string): Promise<Resultado<Pedido | null>> {
