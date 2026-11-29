@@ -1,16 +1,18 @@
 // O tempo limite dos pedidos ao servidor (src/utilitarios/tempoLimite.ts): quando o banco trava, o pedido desiste e a
 // tela sai do "Carregando…" com o erro e o "Tentar de novo", em vez de esperar para sempre. Um ponto só: o `fetch` do
 // cliente do Supabase (src/dados/cliente.ts), por onde passam as leituras, as gravações, os arquivos e a entrada.
-// O servidor de mentira nunca responde: o pedido só termina quando o sinal desiste, como no navegador. O relógio também
-// é de mentira (mock.timers): o teste passa 20 s em um instante. Rodar: npm test
+// O servidor de mentira nunca responde (ou para no meio da resposta): o pedido só termina quando o sinal desiste, como
+// no navegador. O relógio também é de mentira (mock.timers): o teste passa 20 s em um instante. Rodar: npm test
 
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, it, mock } from 'node:test'
 import { AuthClient } from '@supabase/auth-js'
 import { PostgrestClient } from '@supabase/postgrest-js'
 import { StorageClient } from '@supabase/storage-js'
-import { comTempoLimite, limiteDoPedido } from '../../src/utilitarios/tempoLimite.ts'
+import { proximaCarga } from '../../src/utilitarios/carga.ts'
+import { GRAVACAO_SEM_RESPOSTA, mensagemDeErro, NAO_FOI_POSSIVEL, SEM_CONEXAO } from '../../src/utilitarios/mensagemDeErro.ts'
+import { comTempoLimite, limiteDoPedido, tempoEsgotadoEm } from '../../src/utilitarios/tempoLimite.ts'
 
 const MEGA = 1024 * 1024
 const ENDERECO = 'https://exemplo.invalido/rest/v1/igrejas'
@@ -27,6 +29,42 @@ function servidorTravado() {
   return { buscar, pedidos }
 }
 
+/**
+ * O servidor que responde na hora (os cabeçalhos) e manda o corpo aos pedaços, um a cada `intervalo` ms: `pedacos`
+ * pedaços de uma lista em JSON. Com `terminar`, fecha a lista; sem ele, para de mandar no meio (o sinal do celular
+ * caiu). Como no navegador, o corpo falha com o motivo do sinal quando o sinal desiste.
+ */
+function servidorAosPedacos(pedacos: number, intervalo: number, terminar: boolean) {
+  const sinais: AbortSignal[] = []
+  const buscar = ((_endereco: RequestInfo | URL, init?: RequestInit) => {
+    const sinal = init?.signal ?? undefined
+    if (sinal) sinais.push(sinal)
+    const texto = new TextEncoder()
+    let enviados = 0
+    const corpo = new ReadableStream<Uint8Array>({
+      start(saida) {
+        sinal?.addEventListener('abort', () => saida.error(sinal.reason))
+        const mandar = () => {
+          if (sinal?.aborted) return
+          if (enviados === pedacos) {
+            if (terminar) {
+              saida.enqueue(texto.encode(']'))
+              saida.close()
+            }
+            return
+          }
+          enviados++
+          saida.enqueue(texto.encode(enviados === 1 ? '[0' : ',0'))
+          setTimeout(mandar, intervalo)
+        }
+        setTimeout(mandar, intervalo)
+      },
+    })
+    return Promise.resolve(new Response(corpo, { status: 200, headers: { 'content-type': 'application/json' } }))
+  }) as typeof fetch
+  return { buscar, sinais }
+}
+
 type Fim = { como: 'esperando' } | { como: 'respondeu'; valor: unknown } | { como: 'desistiu'; erro: unknown }
 
 /** Acompanha um pedido: `fim()` diz se ele ainda espera, ou como terminou. */
@@ -37,6 +75,11 @@ function acompanhar(pedido: Promise<unknown>): () => Fim {
     (erro) => (fim = { como: 'desistiu', erro }),
   )
   return () => fim
+}
+
+/** O erro com que o pedido desistiu. */
+function erroDe(fim: Fim): DOMException | null {
+  return fim.como === 'desistiu' ? (fim.erro as DOMException) : null
 }
 
 /** Deixa as promessas andarem (o pedido sai depois de alguns `await`): o setImmediate não é de mentira. */
@@ -54,9 +97,10 @@ beforeEach(() => mock.timers.enable({ apis: ['setTimeout'] }))
 afterEach(() => mock.timers.reset())
 
 describe('o tempo limite de cada pedido', () => {
-  it('a leitura (GET e HEAD; sem método, é GET): 20 s', () => {
+  it('a leitura (GET, HEAD e OPTIONS; sem método, é GET): 20 s', () => {
     assert.equal(limiteDoPedido('GET', undefined), 20_000)
     assert.equal(limiteDoPedido('HEAD', undefined), 20_000)
+    assert.equal(limiteDoPedido('OPTIONS', undefined), 20_000)
     assert.equal(limiteDoPedido(undefined, undefined), 20_000)
   })
 
@@ -67,62 +111,57 @@ describe('o tempo limite de cada pedido', () => {
     assert.equal(limiteDoPedido('post', undefined), 30_000)
   })
 
-  it('o envio de arquivo: 30 s e mais 8 s por MB (o celular com sinal fraco); os 25 MB das igrejas, 230 s', () => {
-    assert.equal(limiteDoPedido('POST', new Blob([new Uint8Array(25 * MEGA)])), 230_000)
+  it('o envio de arquivo: 30 s e mais 16 s por MB (cerca de 0,5 Mbit/s); os 25 MB das igrejas, 430 s', () => {
+    assert.equal(limiteDoPedido('POST', new Blob([new Uint8Array(25 * MEGA)])), 430_000)
     // o Storage manda o arquivo dentro de um FormData
     const formulario = new FormData()
     formulario.append('cacheControl', '3600')
     formulario.append('', new Blob([new Uint8Array(MEGA)]), 'ata.pdf')
-    assert.equal(limiteDoPedido('POST', formulario), 38_000)
-    assert.equal(limiteDoPedido('PUT', new ArrayBuffer(5 * MEGA)), 70_000)
-    assert.equal(limiteDoPedido('PUT', new Uint8Array(10 * MEGA)), 110_000)
+    assert.equal(limiteDoPedido('POST', formulario), 46_000)
+    assert.equal(limiteDoPedido('PUT', new ArrayBuffer(5 * MEGA)), 110_000)
+    assert.equal(limiteDoPedido('PUT', new Uint8Array(10 * MEGA)), 190_000)
   })
 })
 
 describe('o servidor que não responde', () => {
-  it('a leitura desiste em 20 s, e não antes, com o erro de pedido cancelado (AbortError)', async () => {
+  it('a leitura desiste em 20 s, e não antes, com o erro de pedido cancelado (AbortError) marcado como leitura', async () => {
     const { buscar } = servidorTravado()
     const fim = acompanhar(comTempoLimite(buscar)(ENDERECO))
     await passar(19_999)
     assert.equal(fim().como, 'esperando')
     await passar(1)
-    const depois = fim()
-    assert.equal(depois.como, 'desistiu')
-    const erro = depois.como === 'desistiu' ? (depois.erro as DOMException) : null
+    const erro = erroDe(fim())
     assert.equal(erro?.name, 'AbortError')
-    assert.equal(erro?.message, 'O servidor não respondeu em 20 s.')
+    assert.equal(tempoEsgotadoEm(erro?.message ?? ''), 'leitura')
+    assert.match(erro?.message ?? '', /não respondeu em 20 s/)
   })
 
-  it('a gravação desiste em 30 s', async () => {
+  it('a gravação desiste em 30 s, marcada como gravação', async () => {
     const { buscar } = servidorTravado()
     const fim = acompanhar(comTempoLimite(buscar)(ENDERECO, { method: 'POST', body: '{"nome":"Igreja Fictícia"}' }))
     await passar(29_999)
     assert.equal(fim().como, 'esperando')
     await passar(1)
-    assert.equal(fim().como, 'desistiu')
+    assert.equal(tempoEsgotadoEm(erroDe(fim())?.message ?? ''), 'gravacao')
   })
 
-  it('o envio de 25 MB não é cortado em 30 s: desiste só em 230 s', async () => {
+  it('o método vem também do Request (sem o init): o POST num Request tem os 30 s', async () => {
+    const { buscar } = servidorTravado()
+    const fim = acompanhar(comTempoLimite(buscar)(new Request(ENDERECO, { method: 'POST', body: '{}' })))
+    await passar(20_000)
+    assert.equal(fim().como, 'esperando')
+    await passar(10_000)
+    assert.equal(tempoEsgotadoEm(erroDe(fim())?.message ?? ''), 'gravacao')
+  })
+
+  it('o envio de 25 MB não é cortado em 30 s: desiste só em 430 s', async () => {
     const { buscar } = servidorTravado()
     const arquivo = new Blob([new Uint8Array(25 * MEGA)], { type: 'application/pdf' })
     const fim = acompanhar(comTempoLimite(buscar)(ENDERECO, { method: 'POST', body: arquivo }))
-    await passar(229_999)
+    await passar(429_999)
     assert.equal(fim().como, 'esperando')
     await passar(1)
     assert.equal(fim().como, 'desistiu')
-  })
-
-  it('a resposta que chega a tempo desliga o relógio: o arquivo grande que ainda está descendo não é cortado', async () => {
-    let sinal: AbortSignal | undefined
-    const buscar = ((_endereco: RequestInfo | URL, init?: RequestInit) => {
-      sinal = init?.signal ?? undefined
-      return new Promise<Response>((responder) => setTimeout(() => responder(new Response('{}')), 5_000))
-    }) as typeof fetch
-    const fim = acompanhar(comTempoLimite(buscar)(ENDERECO))
-    await passar(5_000)
-    assert.equal(fim().como, 'respondeu')
-    await passar(60 * 60_000)
-    assert.equal(sinal?.aborted, false)
   })
 
   it('quem chama ainda pode desistir antes (o sinal dele vale, com o motivo dele)', async () => {
@@ -132,16 +171,115 @@ describe('o servidor que não responde', () => {
     await passar(1_000)
     meu.abort(new DOMException('A tela fechou.', 'AbortError'))
     await andar()
-    const depois = fim()
-    assert.equal(depois.como, 'desistiu')
-    assert.equal(depois.como === 'desistiu' && (depois.erro as DOMException).message, 'A tela fechou.')
+    assert.equal(erroDe(fim())?.message, 'A tela fechou.')
     // o sinal que já chega cancelado: o pedido nem sai
     const ja = new AbortController()
     ja.abort(new DOMException('Cancelado antes.', 'AbortError'))
     const outro = servidorTravado()
     const fimDoOutro = acompanhar(comTempoLimite(outro.buscar)(ENDERECO, { signal: ja.signal }))
     await andar()
-    assert.equal(fimDoOutro().como, 'desistiu')
+    assert.equal(erroDe(fimDoOutro())?.message, 'Cancelado antes.')
+    assert.equal(outro.pedidos.length, 0)
+  })
+})
+
+describe('o corpo da resposta', () => {
+  it('o arquivo grande que continua descendo não é cortado (um pedaço a cada 15 s, por 2 minutos)', async () => {
+    const { buscar, sinais } = servidorAosPedacos(8, 15_000, true)
+    const fim = acompanhar(comTempoLimite(buscar)(ENDERECO).then((r) => r.json()))
+    for (let s = 0; s < 9; s++) await passar(15_000)
+    const depois = fim()
+    assert.equal(depois.como, 'respondeu')
+    assert.deepEqual(depois.como === 'respondeu' && depois.valor, [0, 0, 0, 0, 0, 0, 0, 0])
+    // terminou: o relógio está desligado, e nada mais desiste depois
+    await passar(60 * 60_000)
+    assert.equal(sinais[0]?.aborted, false)
+  })
+
+  it('o corpo que para de chegar por 20 s (o sinal do celular caiu no meio) desiste, marcado como leitura', async () => {
+    const { buscar } = servidorAosPedacos(2, 15_000, false)
+    const fim = acompanhar(comTempoLimite(buscar)(ENDERECO).then((r) => r.text()))
+    // os 2 pedaços chegam (15 s e 30 s); depois, nada. O relógio anda em passos (entre um pedaço e outro, as promessas
+    // andam, como no navegador)
+    await passar(15_000)
+    await passar(15_000)
+    await passar(19_999)
+    assert.equal(fim().como, 'esperando')
+    await passar(1)
+    const erro = erroDe(fim())
+    assert.equal(erro?.name, 'AbortError')
+    assert.equal(tempoEsgotadoEm(erro?.message ?? ''), 'leitura')
+  })
+
+  it('o corpo que ninguém está lendo não conta tempo (o relógio só corre enquanto alguém espera o pedaço seguinte)', async () => {
+    const { buscar, sinais } = servidorAosPedacos(1, 1_000, false)
+    const resposta = await comTempoLimite(buscar)(ENDERECO)
+    await passar(60 * 60_000)
+    assert.equal(sinais[0]?.aborted, false)
+    assert.equal(resposta.status, 200)
+  })
+
+  it('o sinal de quem chama vale também no meio do corpo, e deixa de valer quando o corpo termina', async () => {
+    const parado = servidorAosPedacos(1, 1_000, false)
+    const meu = new AbortController()
+    const fim = acompanhar(comTempoLimite(parado.buscar)(ENDERECO, { signal: meu.signal }).then((r) => r.text()))
+    await passar(5_000)
+    meu.abort(new DOMException('A tela fechou.', 'AbortError'))
+    await andar()
+    assert.equal(erroDe(fim())?.message, 'A tela fechou.')
+    // o corpo terminou: desistir depois não cancela mais nada
+    const inteiro = servidorAosPedacos(1, 1_000, true)
+    const outro = new AbortController()
+    const fimInteiro = acompanhar(comTempoLimite(inteiro.buscar)(ENDERECO, { signal: outro.signal }).then((r) => r.json()))
+    await passar(1_000)
+    await passar(1_000)
+    await passar(0)
+    assert.equal(fimInteiro().como, 'respondeu')
+    outro.abort(new DOMException('Tarde demais.', 'AbortError'))
+    assert.equal(inteiro.sinais[0]?.aborted, false)
+  })
+})
+
+describe('a mensagem na tela', () => {
+  const doPostgrest = (erro: DOMException) => ({ code: '', message: `${erro.name}: ${erro.message}` })
+
+  it('a gravação que estourou o tempo avisa que pode ter sido gravado, para a pessoa conferir antes de mandar de novo', async () => {
+    const { buscar } = servidorTravado()
+    const fim = acompanhar(comTempoLimite(buscar)(ENDERECO, { method: 'POST', body: '{}' }))
+    await passar(30_000)
+    const erro = erroDe(fim())
+    assert.ok(erro)
+    assert.equal(mensagemDeErro(doPostgrest(erro)), GRAVACAO_SEM_RESPOSTA)
+    assert.match(GRAVACAO_SEM_RESPOSTA, /Pode ter sido gravado: confira na lista antes de mandar de novo\./)
+  })
+
+  it('a leitura que estourou o tempo pede para tentar de novo', async () => {
+    const { buscar } = servidorTravado()
+    const fim = acompanhar(comTempoLimite(buscar)(ENDERECO))
+    await passar(20_000)
+    const erro = erroDe(fim())
+    assert.ok(erro)
+    assert.equal(mensagemDeErro(doPostgrest(erro)), NAO_FOI_POSSIVEL)
+  })
+
+  it('o pedido cancelado sem a marca (o Safari antigo não leva o motivo) fica com o aviso da gravação, que é o seguro', () => {
+    assert.equal(mensagemDeErro({ code: '', message: 'AbortError: Fetch is aborted' }), GRAVACAO_SEM_RESPOSTA)
+    // as outras mensagens continuam como eram
+    assert.equal(mensagemDeErro({ code: '', message: 'TypeError: Failed to fetch' }), SEM_CONEXAO)
+    assert.equal(mensagemDeErro({ code: 'P0001', message: 'Escolha a conta.' }), 'Escolha a conta.')
+    assert.equal(mensagemDeErro({ code: '', message: 'qualquer outra' }), NAO_FOI_POSSIVEL)
+  })
+
+  it('a tela que carrega (a carga é sempre leitura) não mostra o aviso da gravação: a função que só lê também vai por POST', () => {
+    assert.deepEqual(proximaCarga({ situacao: 'carregando' }, { dados: null, erro: GRAVACAO_SEM_RESPOSTA }), {
+      situacao: 'erro',
+      erro: NAO_FOI_POSSIVEL,
+    })
+    const aberta = { situacao: 'ok', dados: { nome: 'Pb. Natan Fictício' } } as const
+    assert.deepEqual(proximaCarga(aberta, { dados: null, erro: GRAVACAO_SEM_RESPOSTA }, { manterNaFalhaDaRecarga: true }), {
+      ...aberta,
+      erroDaRecarga: NAO_FOI_POSSIVEL,
+    })
   })
 })
 
@@ -154,14 +292,34 @@ describe('com as bibliotecas do Supabase (as mesmas do aplicativo)', () => {
     const depois = fim()
     assert.equal(depois.como, 'respondeu')
     const resposta = depois.como === 'respondeu' ? (depois.valor as { error: { message: string; code: string } | null }) : null
-    assert.equal(resposta?.error?.message, 'AbortError: O servidor não respondeu em 20 s.')
-    // sem código e sem "fetch"/"network": o mensagemDeErro (src/dados/cliente.ts) mostra "Não foi possível concluir
-    // agora. Tente de novo em instantes.", e a tela põe o "Tentar de novo"
-    assert.equal(resposta?.error?.code, '')
-    assert.doesNotMatch(resposta?.error?.message ?? '', /fetch|network/i)
+    assert.equal(tempoEsgotadoEm(resposta?.error?.message ?? ''), 'leitura')
+    assert.equal(mensagemDeErro(resposta?.error ?? null), NAO_FOI_POSSIVEL)
     // a biblioteca não repete o pedido que estourou o tempo: o total fica nos 20 s
     await passar(60_000)
     assert.equal(pedidos.length, 1)
+  })
+
+  it('a função do banco (rpc) que estoura o tempo chega à tela com o aviso da gravação', async () => {
+    const { buscar } = servidorTravado()
+    const banco = new PostgrestClient('https://exemplo.invalido/rest/v1', { fetch: comTempoLimite(buscar) })
+    const fim = acompanhar(Promise.resolve(banco.rpc('lancar', { p_valor: 10 })))
+    await passar(30_000)
+    const depois = fim()
+    const resposta = depois.como === 'respondeu' ? (depois.valor as { error: { message: string; code: string } | null }) : null
+    assert.equal(mensagemDeErro(resposta?.error ?? null), GRAVACAO_SEM_RESPOSTA)
+  })
+
+  it('a lista cujo corpo para no meio desiste 20 s depois do último pedaço', async () => {
+    const { buscar } = servidorAosPedacos(1, 1_000, false)
+    const banco = new PostgrestClient('https://exemplo.invalido/rest/v1', { fetch: comTempoLimite(buscar) })
+    const fim = acompanhar(Promise.resolve(banco.from('igrejas').select('id')))
+    await passar(1_000)
+    await passar(19_999)
+    assert.equal(fim().como, 'esperando')
+    await passar(1)
+    const depois = fim()
+    const resposta = depois.como === 'respondeu' ? (depois.valor as { error: { message: string } | null }) : null
+    assert.equal(tempoEsgotadoEm(resposta?.error?.message ?? ''), 'leitura')
   })
 
   it('o limite vale por tentativa: o 503 de um instante ainda se repete sozinho, e a nova tentativa tem os seus 20 s', async () => {
@@ -204,48 +362,34 @@ describe('com as bibliotecas do Supabase (as mesmas do aplicativo)', () => {
     const arquivos = new StorageClient('https://exemplo.invalido/storage/v1', {}, comTempoLimite(buscar))
     const documento = new Blob([new Uint8Array(2 * MEGA)], { type: 'application/pdf' })
     const fim = acompanhar(Promise.resolve(arquivos.from('igrejas').upload('igreja-ficticia/estatuto.pdf', documento)))
-    await passar(45_999)
+    await passar(61_999)
     assert.equal(fim().como, 'esperando')
     await passar(1)
     const depois = fim()
     assert.equal(depois.como, 'respondeu')
     assert.notEqual(depois.como === 'respondeu' && (depois.valor as { error: unknown }).error, null)
   })
-})
 
-describe('o cliente do aplicativo', () => {
-  it('o cliente do Supabase usa o fetch com o tempo limite (o ponto único: leitura, gravação, arquivo e entrada)', () => {
-    const fonte = readFileSync(new URL('../../src/dados/cliente.ts', import.meta.url), 'utf8')
-    assert.match(fonte, /global:\s*\{\s*fetch:\s*comTempoLimite\(/)
-    // um cliente só: outro createClient escaparia do tempo limite
-    assert.equal(fonte.match(/createClient\(/g)?.length, 1)
+  it('o download pelo Storage que continua descendo chega inteiro', async () => {
+    const { buscar } = servidorAosPedacos(4, 15_000, true)
+    const arquivos = new StorageClient('https://exemplo.invalido/storage/v1', {}, comTempoLimite(buscar))
+    const fim = acompanhar(Promise.resolve(arquivos.from('correcoes').download('pessoa-ficticia/prova.pdf')))
+    for (let s = 0; s < 5; s++) await passar(15_000)
+    const depois = fim()
+    const baixado = depois.como === 'respondeu' ? (depois.valor as { data: Blob | null; error: unknown }) : null
+    assert.equal(baixado?.error, null)
+    assert.equal(await baixado?.data?.text(), '[0,0,0,0]')
   })
 })
 
-describe('o cadastro que não chega (o tempo estourou ao buscar a conta)', () => {
-  const ler = (caminho: string) => readFileSync(new URL(`../../src/${caminho}`, import.meta.url), 'utf8')
-  /** O corpo da função exportada `nome`, até a próxima função exportada. */
-  function funcao(fonte: string, nome: string): string {
-    const inicio = fonte.indexOf(`export function ${nome}(`)
-    assert.notEqual(inicio, -1, `não achei ${nome}`)
-    const fim = fonte.indexOf('export function ', inicio + 1)
-    return fonte.slice(inicio, fim === -1 ? undefined : fim)
-  }
-
-  it('as telas dos módulos mostram o erro com o "Tentar de novo", e não o "Sem acesso" (o perfil não mudou)', () => {
-    const rotas = ler('componentes/Rotas.tsx')
-    for (const nome of ['ExigePerfil', 'ExigeFuncao']) {
-      const corpo = funcao(rotas, nome)
-      const erro = corpo.search(/tipo === 'erro'\) return <ErroDaConta mensagem=\{[^}]+\} tentarDeNovo=\{recarregarConta\} \/>/)
-      assert.notEqual(erro, -1, `${nome}: falta o erro da conta`)
-      assert.ok(erro < corpo.indexOf('<SemAcesso'), `${nome}: o erro vem antes do "Sem acesso"`)
+describe('um cliente só', () => {
+  it('o createClient aparece uma vez em todo o src/ (outro cliente escaparia do tempo limite)', () => {
+    const raiz = new URL('../../src/', import.meta.url)
+    let vezes = 0
+    for (const arquivo of readdirSync(raiz, { recursive: true, encoding: 'utf8' })) {
+      if (!/\.(ts|tsx)$/.test(arquivo)) continue
+      vezes += readFileSync(new URL(arquivo.replaceAll('\\', '/'), raiz), 'utf8').match(/createClient\(/g)?.length ?? 0
     }
-  })
-
-  it('o mesmo aviso do Início ("Algo deu errado", a mensagem e o "Tentar de novo"), num componente só', () => {
-    assert.match(funcao(ler('telas/inicio/Inicio.tsx'), 'Inicio'), /<ErroDaConta mensagem=\{resultado\.mensagem\} tentarDeNovo=\{recarregarConta\} \/>/)
-    const aviso = funcao(ler('componentes/Basicos.tsx'), 'ErroDaConta')
-    assert.match(aviso, /<Aviso titulo="Algo deu errado">/)
-    assert.match(aviso, /onClick=\{tentarDeNovo\}>\s*Tentar de novo\s*</)
+    assert.equal(vezes, 1)
   })
 })

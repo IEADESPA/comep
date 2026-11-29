@@ -2,28 +2,35 @@
 // "Tentar de novo", em vez de ficar no "Carregando…" para sempre. Fica num ponto só: o `fetch` do cliente do Supabase
 // (src/dados/cliente.ts), por onde passam as leituras, as gravações, os arquivos e a entrada no sistema.
 //
-// - A leitura (GET, HEAD): 20 s. A gravação (POST, PATCH, PUT, DELETE): 30 s. As funções do banco (rpc) vão por POST,
-//   e daqui não se sabe qual só lê: todas ficam com os 30 s.
-// - O envio de arquivo: 30 s e mais 8 s por MB (cerca de 1 Mbit/s, o celular com sinal fraco). Cada parte dos
-//   documentos das igrejas vai até 25 MB, e 30 s cortariam o envio de quem está com a internet lenta.
-// - O relógio para quando a resposta começa a chegar: o banco travado não responde nada, e o arquivo grande que já
-//   está descendo (o documento da correção) não é cortado no meio.
+// - Até a resposta começar a chegar: a leitura (GET, HEAD), 20 s; a gravação (POST, PATCH, PUT, DELETE), 30 s. As
+//   funções do banco (rpc) vão por POST, e daqui não se sabe qual só lê: todas ficam com os 30 s.
+// - O envio de arquivo: 30 s e mais 16 s por MB (cerca de 0,5 Mbit/s, o celular com sinal fraco). Cada parte dos
+//   documentos das igrejas vai até 25 MB (430 s).
+// - Depois que a resposta começa a chegar, o corpo pode demorar (o arquivo grande que está descendo), mas não pode
+//   parar: 20 s sem chegar nada, enquanto alguém espera o pedaço seguinte, e o pedido desiste (o sinal do celular caiu).
 // - O pedido que estoura o tempo termina com o erro de pedido cancelado (AbortError). A biblioteca do PostgREST não
-//   repete esse erro sozinha, e a tela mostra a mensagem de sempre ("Não foi possível concluir agora. Tente de novo em
-//   instantes.") com o "Tentar de novo". O limite vale por tentativa: nas leituras, o 503 de um instante, que a
-//   biblioteca repete sozinha (até 3 vezes), dá à nova tentativa os seus 20 s.
+//   repete esse erro sozinha. O limite vale por tentativa: nas leituras, o 503 de um instante, que ela repete sozinha,
+//   dá à nova tentativa os seus 20 s.
+// - A mensagem do erro leva a marca da leitura ou da gravação: na gravação, a tela avisa que pode ter sido gravado
+//   (src/utilitarios/mensagemDeErro.ts).
+// - O sinal de quem chama continua valendo até o fim do corpo.
 // - Sem AbortSignal.timeout nem AbortSignal.any: o primeiro não para quando a resposta chega (cortaria o arquivo que
 //   está descendo), e o segundo falta nos iPhones com o iOS anterior ao 17.4.
 
-/** A leitura (GET e HEAD). */
+/** A leitura (GET e HEAD), até a resposta começar a chegar. */
 export const LIMITE_DA_LEITURA = 20_000
-/** A gravação e as funções do banco (POST, PATCH, PUT, DELETE). */
+/** A gravação e as funções do banco (POST, PATCH, PUT, DELETE), até a resposta começar a chegar. */
 export const LIMITE_DA_GRAVACAO = 30_000
-/** O tempo a mais por MB enviado (cerca de 1 Mbit/s). */
-export const A_MAIS_POR_MEGA = 8_000
+/** O tempo a mais por MB enviado (cerca de 0,5 Mbit/s). */
+export const A_MAIS_POR_MEGA = 16_000
+/** O corpo da resposta que para de chegar. */
+export const LIMITE_DO_SILENCIO = 20_000
+
+export type TipoDoPedido = 'leitura' | 'gravacao'
 
 const MEGA = 1024 * 1024
 const LEITURA = new Set(['GET', 'HEAD', 'OPTIONS'])
+const MARCA: Record<TipoDoPedido, string> = { leitura: '[tempo esgotado: leitura]', gravacao: '[tempo esgotado: gravação]' }
 
 /** O tamanho, em bytes, do arquivo que vai no corpo do pedido (o texto das gravações conta como zero). */
 function tamanhoDoArquivo(corpo: unknown): number {
@@ -38,10 +45,69 @@ function tamanhoDoArquivo(corpo: unknown): number {
   return 0
 }
 
-/** Quanto o pedido pode esperar pela resposta, em milissegundos. */
+function tipoDo(metodo: string | undefined): TipoDoPedido {
+  return LEITURA.has((metodo ?? 'GET').toUpperCase()) ? 'leitura' : 'gravacao'
+}
+
+/** Quanto o pedido pode esperar até a resposta começar a chegar, em milissegundos. */
 export function limiteDoPedido(metodo: string | undefined, corpo: unknown): number {
-  if (LEITURA.has((metodo ?? 'GET').toUpperCase())) return LIMITE_DA_LEITURA
+  if (tipoDo(metodo) === 'leitura') return LIMITE_DA_LEITURA
   return LIMITE_DA_GRAVACAO + Math.ceil((tamanhoDoArquivo(corpo) / MEGA) * A_MAIS_POR_MEGA)
+}
+
+/** O erro do tempo esgotado, com a marca da leitura ou da gravação. */
+function tempoEsgotado(tipo: TipoDoPedido, texto: string): DOMException {
+  return new DOMException(`${MARCA[tipo]} ${texto}`, 'AbortError')
+}
+
+/** Se a mensagem do erro é a do tempo esgotado: de uma leitura ou de uma gravação. */
+export function tempoEsgotadoEm(mensagem: string): TipoDoPedido | null {
+  if (mensagem.includes(MARCA.leitura)) return 'leitura'
+  if (mensagem.includes(MARCA.gravacao)) return 'gravacao'
+  return null
+}
+
+/**
+ * A mesma resposta, com o corpo vigiado: cada pedaço esperado tem até LIMITE_DO_SILENCIO para chegar. O relógio só
+ * corre enquanto alguém espera o pedaço seguinte (o corpo que ninguém lê não desiste). `aoTerminar` desliga o sinal de
+ * quem chama quando o corpo termina, falha ou é deixado de lado.
+ */
+function vigiarCorpo(resposta: Response, desistir: (erro: DOMException) => void, tipo: TipoDoPedido, aoTerminar: () => void): Response {
+  const original = resposta.body
+  if (!original) {
+    aoTerminar()
+    return resposta
+  }
+  const leitor = original.getReader()
+  const segundos = LIMITE_DO_SILENCIO / 1000
+  const corpo = new ReadableStream<Uint8Array>({
+    async pull(saida) {
+      const relogio = setTimeout(
+        () => desistir(tempoEsgotado(tipo, `O servidor parou de responder no meio da resposta (${segundos} s sem chegar nada).`)),
+        LIMITE_DO_SILENCIO,
+      )
+      try {
+        const { done, value } = await leitor.read()
+        if (done) {
+          aoTerminar()
+          saida.close()
+        } else saida.enqueue(value)
+      } catch (erro) {
+        aoTerminar()
+        saida.error(erro)
+      } finally {
+        clearTimeout(relogio)
+      }
+    },
+    cancel(motivo) {
+      aoTerminar()
+      return leitor.cancel(motivo)
+    },
+    // sem fila: o pedaço só é pedido (e o relógio só corre) quando alguém lê
+  }, { highWaterMark: 0 })
+  const vigiada = new Response(corpo, { status: resposta.status, statusText: resposta.statusText, headers: resposta.headers })
+  Object.defineProperties(vigiada, { url: { value: resposta.url }, redirected: { value: resposta.redirected } })
+  return vigiada
 }
 
 /** O `fetch` com o tempo limite de cada pedido. O sinal de quem chama continua valendo. */
@@ -51,17 +117,24 @@ export function comTempoLimite(buscar: typeof fetch): typeof fetch {
     if (deQuemChama?.aborted) return Promise.reject(deQuemChama.reason)
 
     const metodo = init?.method ?? (typeof Request !== 'undefined' && endereco instanceof Request ? endereco.method : undefined)
+    const tipo = tipoDo(metodo)
     const limite = limiteDoPedido(metodo, init?.body)
     const controle = new AbortController()
     const desistirJunto = () => controle.abort(deQuemChama?.reason)
     deQuemChama?.addEventListener('abort', desistirJunto, { once: true })
-    const relogio = setTimeout(() => {
-      controle.abort(new DOMException(`O servidor não respondeu em ${Math.round(limite / 1000)} s.`, 'AbortError'))
-    }, limite)
+    const largarQuemChama = () => deQuemChama?.removeEventListener('abort', desistirJunto)
+    const relogio = setTimeout(() => controle.abort(tempoEsgotado(tipo, `O servidor não respondeu em ${Math.round(limite / 1000)} s.`)), limite)
 
-    return buscar(endereco, { ...init, signal: controle.signal }).finally(() => {
-      clearTimeout(relogio)
-      deQuemChama?.removeEventListener('abort', desistirJunto)
-    })
+    return buscar(endereco, { ...init, signal: controle.signal }).then(
+      (resposta) => {
+        clearTimeout(relogio)
+        return vigiarCorpo(resposta, (erro) => controle.abort(erro), tipo, largarQuemChama)
+      },
+      (erro: unknown) => {
+        clearTimeout(relogio)
+        largarQuemChama()
+        throw erro
+      },
+    )
   }
 }
