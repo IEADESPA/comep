@@ -3,6 +3,7 @@
 // elas usam as funções desta pasta. Numa migração de servidor, só src/dados/ muda.
 
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import { comTempoLimite } from '../utilitarios/tempoLimite'
 
 const url = import.meta.env.VITE_SUPABASE_URL
 const chavePublica = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
@@ -18,6 +19,9 @@ const supabase: SupabaseClient | null =
           autoRefreshToken: true,
           detectSessionInUrl: true,
         },
+        // Todo pedido tem tempo limite (a leitura 20 s, a gravação 30 s, o arquivo conforme o tamanho): quando o banco
+        // trava, a tela sai do "Carregando…" com o erro e o "Tentar de novo" (src/utilitarios/tempoLimite.ts)
+        global: { fetch: comTempoLimite((endereco, init) => fetch(endereco, init)) },
       })
     : null
 
