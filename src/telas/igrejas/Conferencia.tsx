@@ -184,6 +184,8 @@ function Analise({ id }: { id: string }) {
           // a Q5 (27/11/2026): os dados, o endereço, quem preside e o Cartão CNPJ (e a diretoria não recusada, 29/11/2026);
           // o resto ganha os dias depois da ativação
           const falta = oQueFaltaParaAtivar(itens, documentos, igreja.presidente_nome)
+          // a diretoria recusada barra a ativação: aí a ata não "pode vir depois"
+          const diretoriaRecusada = falta.includes('diretoria_recusada')
           const ultimo = (tipo: DocumentoIgreja['tipo']) => documentos.find((d) => d.tipo === tipo)
           const ata = ultimo('ata_diretoria')
           const daAta = ata ? diretoria.filter((m) => m.documento_id === ata.id) : []
@@ -205,7 +207,9 @@ function Analise({ id }: { id: string }) {
             diretoria:
               daAta.length > 0
                 ? `${daAta.map((m) => `${m.cargo}: ${m.nome}`).join(' · ')} · mandato até ${formatarData(ata?.valido_ate)}`
-                : `a ata com a diretoria ainda não veio: pode vir depois (${regras.dias_para_mandar} dias, da ativação)`,
+                : diretoriaRecusada
+                  ? 'a ata com a diretoria ainda não veio: recusado o item, a igreja só é ativada com a ata nova'
+                  : `a ata com a diretoria ainda não veio: pode vir depois (${regras.dias_para_mandar} dias, da ativação)`,
           }
           return (
             <>
@@ -249,7 +253,9 @@ function Analise({ id }: { id: string }) {
                               <span>
                                 {tipo === 'cartao_cnpj'
                                   ? 'ainda não veio: sem ele a igreja não entra'
-                                  : `ainda não veio: a igreja pode entrar e mandar depois (${regras.dias_para_mandar} dias, da ativação, ou fica suspensa)`}
+                                  : tipo === 'ata_diretoria' && diretoriaRecusada
+                                    ? 'ainda não veio: com a diretoria recusada, a igreja só entra com a ata nova'
+                                    : `ainda não veio: a igreja pode entrar e mandar depois (${regras.dias_para_mandar} dias, da ativação, ou fica suspensa)`}
                               </span>
                             </span>
                           </li>
