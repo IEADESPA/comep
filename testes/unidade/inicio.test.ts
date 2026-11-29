@@ -56,12 +56,12 @@ describe('os módulos na página inicial', () => {
     assert.equal(administracao.length, 0)
   })
 
-  it('o pastor presidente ganha o grupo "Minha igreja" (com o patrimônio)', () => {
+  it('o pastor presidente ganha o grupo "Minha igreja" (com o patrimônio e a assessoria)', () => {
     const { grupos } = modulosDoInicio(['presidente_igreja'])
     const minhaIgreja = grupos.find((g) => g.titulo === 'Minha igreja')
     assert.deepEqual(
       minhaIgreja?.modulos.map((m) => m.caminho),
-      ['/minha-igreja', '/patrimonio'],
+      ['/minha-igreja', '/patrimonio', '/assessoria'],
     )
   })
 

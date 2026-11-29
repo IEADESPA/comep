@@ -4,6 +4,11 @@
 // termo, baixa do que falta) estão nos testes do banco: testes/banco/patrimonio.test.ts.
 import { expect, test } from '@playwright/test'
 import { abrirFuncao, abrirModulos, arquivoDaSessao, funcoesDoModulo, mensagemNaTela, nomeDaFuncao } from './ajuda'
+import { emBreve } from '../../src/componentes/menu'
+
+// o módulo ainda não entrou no sistema: abre a página "Em breve" (em-breve-2). Volta sozinho quando o item do menu
+// ficar `pronto: true` (src/componentes/menu.ts).
+test.skip(emBreve('/patrimonio'), 'Patrimônio: "Em breve" no lançamento')
 
 const ITEM = 'Cadeira de teste (E2E)'
 
@@ -51,7 +56,10 @@ test.describe('presidência', () => {
     const dia = diaDaqui(info.project.name === 'celular' ? 41 : 40)
     await abrirFuncao(page, 'Pedir emprestado')
     const pedido = page.getByRole('form', { name: 'Pedir emprestado' })
-    await pedido.getByLabel(/^Para \*/).selectOption({ index: 1 })
+    // só a igreja regular pega empréstimo: a primeira que a lista deixa escolher (desde as regras de 26/11/2026, as
+    // igrejas fictícias antigas, sem os documentos, ficam suspensas)
+    const para = pedido.getByLabel(/^Para \*/)
+    await para.selectOption((await para.locator('optgroup[label="Igreja"] option:not([disabled])').first().getAttribute('value')) ?? '')
     await pedido.getByLabel(/^Retirada \*/).fill(dia)
     await pedido.getByLabel(/^Devolução \*/).fill(dia)
     await pedido.getByLabel(/^Para que é \*/).fill('Culto fictício (teste automático)')

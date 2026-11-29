@@ -4,11 +4,12 @@
 // Nada de abas no alto para os submódulos, e nada de barra embaixo no celular.
 import { expect, test } from '@playwright/test'
 import { abrirFuncao, arquivoDaSessao, funcoesDoModulo, nomeDaFuncao, noCelular } from './ajuda'
+import { emBreve } from '../../src/componentes/menu'
 
 test.describe('presidência', () => {
   test.use({ storageState: arquivoDaSessao('presidencia') })
 
-  test('Ministros e inscrições: as quatro funções, a aberta marcada, e a volta ao Início', async ({ page }) => {
+  test('Ministros e inscrições: as cinco funções, a aberta marcada, e a volta ao Início', async ({ page }) => {
     await page.goto('ministros')
     await expect(page.getByRole('heading', { name: 'Ministros', level: 1 })).toBeVisible()
 
@@ -16,18 +17,19 @@ test.describe('presidência', () => {
       // o botão da função aberta fica logo abaixo da barra vermelha, na metade de cima da tela
       const botao = page.getByRole('button', { name: /^Funções do módulo/ })
       await expect(botao).toContainText('Ministros')
-      await expect(botao).toContainText('4 funções')
+      await expect(botao).toContainText('5 funções')
       const caixa = await botao.boundingBox()
       expect(caixa!.y, 'o botão fica no alto').toBeLessThan((page.viewportSize()?.height ?? 0) / 2)
     } else {
       const coluna = page.getByRole('navigation', { name: 'Menu principal' })
       await expect(coluna).toContainText('Ministros e inscrições')
-      await expect(coluna).toContainText('4 funções')
+      await expect(coluna).toContainText('5 funções')
       await expect(coluna.getByRole('link', { name: nomeDaFuncao('Ministros') })).toHaveAttribute('aria-current', 'page')
     }
 
     const funcoes = await funcoesDoModulo(page)
-    for (const f of ['Ministros', 'Pedidos de associação', 'Correções pedidas', 'Cadastrar ministro']) {
+    // a rodada 36 (25/11/2026) pôs "Mudanças das igrejas" para a secretaria e a presidência: são 5 funções
+    for (const f of ['Ministros', 'Pedidos de associação', 'Correções pedidas', 'Mudanças das igrejas', 'Cadastrar ministro']) {
       await expect(funcoes.getByRole('link', { name: nomeDaFuncao(f) })).toBeVisible()
     }
 
@@ -91,6 +93,7 @@ test.describe('presidência: o menu recolhido', () => {
   // rodada 18, menu-recolhido opção 1 (parte 14): o trilho de ícones, só no computador
   test('recolher deixa só os ícones, com o nome ao passar o mouse, e a escolha fica guardada', async ({ page }) => {
     test.skip(noCelular(page), 'no celular nada muda: lá não existe a coluna')
+    test.skip(emBreve('/assembleias'), 'Assembleias: "Em breve" no lançamento (src/componentes/menu.ts)')
     await page.goto('assembleias')
     const coluna = page.getByRole('navigation', { name: 'Menu principal' })
     await expect(coluna).toContainText('7 funções')
@@ -117,6 +120,7 @@ test.describe('ministro', () => {
   test.use({ storageState: arquivoDaSessao('ministro') })
 
   test('vê só as funções do perfil dele (Assembleias sem preparar nem faltas)', async ({ page }) => {
+    test.skip(emBreve('/assembleias'), 'Assembleias: "Em breve" no lançamento (src/componentes/menu.ts)')
     await page.goto('assembleias')
     await expect(page.getByRole('heading', { name: 'Assembleias e reuniões', level: 1 })).toBeVisible()
     const funcoes = await funcoesDoModulo(page)

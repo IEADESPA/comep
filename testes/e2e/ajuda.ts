@@ -235,7 +235,7 @@ export const DENOMINACAO_DE_TESTE = 'Denominação Fictícia (teste) (DFT)'
 
 /**
  * Igrejas › Cadastrar igreja: o cadastro completo (com o CNPJ e a natureza), passando os 5 passos sem os documentos
- * (dá para mandar depois; até o fim da transição a igreja fica regular, com a pendência). Termina na ficha e devolve
+ * (dá para mandar depois; até lá a igreja fica suspensa, com os dias para mandar). Termina na ficha e devolve
  * o endereço dela.
  */
 export async function cadastrarIgreja(page: Page, dados: { nome: string; sigla?: string; cnpj?: string }): Promise<string> {
@@ -243,6 +243,8 @@ export async function cadastrarIgreja(page: Page, dados: { nome: string; sigla?:
   await page.getByLabel(/^Nome da igreja/).fill(dados.nome)
   await page.getByLabel(/^Denominação/).selectOption({ label: DENOMINACAO_DE_TESTE })
   await page.getByLabel(/^CNPJ/).fill(dados.cnpj ?? cnpjAleatorio())
+  // S7-02 (a): a natureza não vem marcada; a escolha é obrigatória
+  await page.getByRole('radio', { name: /^Organização religiosa/ }).check()
   if (dados.sigla) await page.getByLabel(/^Sigla/).fill(dados.sigla)
   for (let passo = 0; passo < 4; passo++) await page.getByRole('button', { name: /^Continuar/ }).click()
   await page.getByRole('button', { name: 'Cadastrar a igreja' }).click()

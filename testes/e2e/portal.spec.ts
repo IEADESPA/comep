@@ -2,6 +2,7 @@
 // A proteção real dos dados está no banco (testes/banco/); aqui se confere o que cada perfil enxerga.
 import { expect, test } from '@playwright/test'
 import { USUARIOS, abrirMenu, abrirModulos, arquivoDaSessao, entrar, nomeDaFuncao, preencherLogin, saudacao, sair } from './ajuda'
+import { emBreve } from '../../src/componentes/menu'
 
 test('senha errada mostra uma mensagem clara', async ({ page }) => {
   await preencherLogin(page, USUARIOS.presidencia.email, 'senha-errada-de-proposito')
@@ -43,7 +44,8 @@ test.describe('presidência', () => {
       await expect(completo.getByRole('link', { name: item, exact: true })).toBeVisible()
     }
     await completo.getByRole('link', { name: 'Eventos e projetos', exact: true }).click()
-    await expect(page.getByRole('heading', { name: 'Eventos e projetos', level: 1 })).toBeVisible()
+    // enquanto o módulo não entrou no sistema, o clique abre a página "Em breve" (em-breve-2)
+    await expect(page.getByRole('heading', { name: emBreve('/eventos') ? 'Em breve' : 'Eventos e projetos', level: 1 })).toBeVisible()
 
     await sair(page)
     await expect(page).toHaveURL(/\/entrar$/)
@@ -88,18 +90,27 @@ test.describe('ministro', () => {
   })
 
   test('o Início abre a credencial já com o QR Code grande (D-02)', async ({ page }) => {
+    test.skip(emBreve('/minha-credencial'), 'Minha credencial: "Em breve" no lançamento (src/componentes/menu.ts)')
     await page.goto('painel')
     await page.getByRole('link', { name: 'Mostrar o QR Code' }).click()
     await expect(page).toHaveURL(/\/minha-credencial\?qr=1$/)
     await expect(page.getByRole('dialog', { name: 'QR Code da credencial' })).toBeVisible()
   })
 
-  test('Privacidade: "quem mexeu nos seus dados" junta as linhas iguais do mesmo dia (D-13)', async ({ page }) => {
+  test('Privacidade: "quem mexeu nos meus dados", com a frase completa, junta as linhas iguais do mesmo dia (D-13; rodada 36)', async ({
+    page,
+  }) => {
     await page.goto('meu-perfil/privacidade')
-    await expect(page.getByRole('heading', { name: 'Quem mexeu nos seus dados (últimos 90 dias)' })).toBeVisible()
+    const quemMexeu = page.getByRole('region', { name: 'Quem mexeu nos meus dados' })
+    await expect(quemMexeu).toBeVisible()
+    await expect(quemMexeu.getByRole('link', { name: 'Algo errado? Pedir correção' })).toHaveAttribute('href', /\/meu-perfil\/correcoes$/)
+    await expect(quemMexeu).toContainText('Os últimos 90 dias. Cada mudança feita pela igreja também chega no sino.')
     // o ministro fictício tem as mensalidades registradas de uma vez (enquanto estiverem nos últimos 90 dias)
-    const linhas = await page.getByRole('list', { name: 'Quem mexeu nos seus dados' }).getByRole('listitem').allInnerTexts()
-    expect(new Set(linhas).size).toBe(linhas.length)
+    const lista = page.getByRole('list', { name: 'Quem mexeu nos meus dados' })
+    if ((await lista.count()) > 0) {
+      const linhas = await lista.getByRole('listitem').allInnerTexts()
+      expect(new Set(linhas).size).toBe(linhas.length)
+    }
   })
 })
 

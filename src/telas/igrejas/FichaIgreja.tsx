@@ -23,7 +23,7 @@ import { listarEmprestimos, type SituacaoEmprestimo } from '../../dados/patrimon
 import { useCarregar } from '../../estado/useCarregar'
 import { useUmaVez } from '../../estado/useUmaVez'
 import { cnpjValido, formatarCnpj, formatarData, formatarDataDeInstante, hojeIso } from '../../utilitarios/formatos'
-import { MANDE_AQUI, NOME_DO_ITEM, textoDosDiasParaMandar } from '../../utilitarios/regularizacao'
+import { MANDE_AQUI, NOME_DO_ITEM, oQueSuspendeu, textoDosDiasParaMandar } from '../../utilitarios/regularizacao'
 import { Limitacoes } from './CadastrarIgreja'
 import { FormDocumento, LinhaDocumento, SeloNivel, type Concluir } from './componentes'
 import { descreverSituacao, diretoriaEmVigor, type OpcaoMinistro } from './regras'
@@ -629,9 +629,9 @@ function AbaSituacao({ igreja, situacao, ministros, concluir }: { igreja: Igreja
               <div className="faixa-resultado faixa-perigo">
                 <strong>Suspensa desde {formatarData(situacao.suspensa_desde)}</strong>
                 <span>
-                  Venceu: {situacao.vencidos.map((v) => NOME_DO_ITEM[v]).join(', ')}.{' '}
+                  {oQueSuspendeu(situacao).map((t) => `${t}. `).join('')}
                   {situacao.perfil_bloqueado
-                    ? 'Passaram os 30 dias sem o documento: o perfil de pastor presidente foi bloqueado (ele continua ministro associado).'
+                    ? 'Acabou o prazo para mandar: o perfil de pastor presidente foi bloqueado (ele continua ministro associado).'
                     : `O pastor presidente tem até ${formatarData(situacao.prazo_ate)} para mandar ${situacao.vencidos.map((v) => MANDE_AQUI[v]).join(' e ')} (${textoDosDiasParaMandar(hoje, situacao.prazo_ate!)}).`}{' '}
                   A secretaria também pode mandar pela igreja, na aba Documentos.
                 </span>
@@ -711,7 +711,8 @@ function AbaSituacao({ igreja, situacao, ministros, concluir }: { igreja: Igreja
 
 function Regularizar({ igreja, concluir }: { igreja: Igreja; concluir: Concluir }) {
   const [cnpj, setCnpj] = useState('')
-  const [natureza, setNatureza] = useState<NaturezaJuridica>('organizacao_religiosa')
+  // S7-02 (a): nada marcado; quem regulariza escolhe a natureza olhando o Cartão CNPJ
+  const [natureza, setNatureza] = useState<NaturezaJuridica | null>(null)
   const [enviando, umaVez] = useUmaVez()
   return (
     <form
@@ -719,6 +720,7 @@ function Regularizar({ igreja, concluir }: { igreja: Igreja; concluir: Concluir 
       aria-label="Regularizar a igreja"
       onSubmit={(e) => {
         e.preventDefault()
+        if (!natureza) return
         void umaVez(async () => concluir(await regularizarIgreja(igreja.id, cnpj, natureza), 'Igreja regularizada: agora é cadastro completo. Mande os documentos.'))
       }}
     >
@@ -732,16 +734,16 @@ function Regularizar({ igreja, concluir }: { igreja: Igreja; concluir: Concluir 
         <input required value={cnpj} onChange={(e) => setCnpj(e.target.value)} placeholder="00.000.000/0000-00" />
       </label>
       <fieldset className="opcoes-radio">
-        <legend>Natureza jurídica (como está no Cartão CNPJ)</legend>
+        <legend>Natureza jurídica (como está no Cartão CNPJ) *</legend>
         {(Object.keys(NOME_DA_NATUREZA) as NaturezaJuridica[]).map((n) => (
           <label key={n} className="caixa-marcar">
-            <input type="radio" name="natureza-regularizar" checked={natureza === n} onChange={() => setNatureza(n)} />
+            <input type="radio" name="natureza-regularizar" required checked={natureza === n} onChange={() => setNatureza(n)} />
             {NOME_DA_NATUREZA[n]}
           </label>
         ))}
       </fieldset>
       <div className="acoes">
-        <button type="submit" className="botao" disabled={enviando || !cnpjValido(cnpj)}>
+        <button type="submit" className="botao" disabled={enviando || !cnpjValido(cnpj) || !natureza}>
           Regularizar a igreja
         </button>
       </div>

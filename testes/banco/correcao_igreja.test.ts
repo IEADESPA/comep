@@ -45,8 +45,16 @@ describe('D-10 — a correção do nome e do CNPJ da igreja', () => {
 
   const chamar = (quem: string | null, sql: string, params: unknown[] = []) => como(db, quem, () => db.query(sql, params))
   const um = async <T>(sql: string, params: unknown[] = []) => (await db.query<T>(sql, params)).rows[0]
-  const pedir = (quem: string | null, igreja: string, campo: string, valor: string | null) =>
-    chamar(quem, 'select public.pedir_correcao_da_igreja($1, $2, $3) as id', [igreja, campo, valor]).then(
+  // rodada 35: o pedido vai com o cartão CNPJ, já mandado para a pasta da igreja (as regras do anexo estão em
+  // correcao_anexo.test.ts); aqui o arquivo entra pelo dono do banco, para o teste ver o erro da função, não o do balde
+  let cartoes = 0
+  async function cartao(igreja: string) {
+    const caminho = `${igreja}/cartao-${++cartoes}.pdf`
+    await db.query("insert into storage.objects (bucket_id, name) values ('igrejas', $1)", [caminho])
+    return JSON.stringify([{ papel: 'prova', documento: 'cartao_cnpj', caminho }])
+  }
+  const pedir = async (quem: string | null, igreja: string, campo: string, valor: string | null) =>
+    chamar(quem, 'select public.pedir_correcao_da_igreja($1, $2, $3, $4::jsonb) as id', [igreja, campo, valor, await cartao(igreja)]).then(
       (r) => (r.rows[0] as { id: string }).id,
     )
   const responder = (quem: string, id: string, aceito: boolean, motivo: string | null = null) =>
@@ -234,10 +242,18 @@ describe('D-10 — a correção do nome e do CNPJ da igreja', () => {
   })
 
   it('o pedido da pessoa também avisa quem pediu, sem o dado no aviso (ele pode aparecer na tela do celular)', async () => {
-    const pedirDado = (quem: string, de: string, campo: string, valor: string) =>
-      chamar(quem, 'select public.pedir_correcao_dado($1, $2, $3, null) as id', [pessoa[de], campo, valor]).then(
+    // rodada 35: o nome vai com o documento, na pasta de quem pede
+    const pedirDado = async (quem: string, de: string, campo: string, valor: string) => {
+      let anexo: string | null = null
+      if (campo === 'nome') {
+        const caminho = `${pessoa[quem]}/rg-${++cartoes}.jpg`
+        await db.query("insert into storage.objects (bucket_id, name) values ('correcoes', $1)", [caminho])
+        anexo = JSON.stringify({ caminho, documento: 'rg' })
+      }
+      return chamar(quem, 'select public.pedir_correcao_dado($1, $2, $3, null, $4::jsonb) as id', [pessoa[de], campo, valor, anexo]).then(
         (r) => (r.rows[0] as { id: string }).id,
       )
+    }
     // o próprio ministro pede o telefone; quem preside a igreja dele pede o nome
     const telefone = await pedirDado(ministroA, ministroA, 'telefone', '(94) 98888-7777')
     const nome = await pedirDado(pastorA, ministroA, 'nome', 'Ministro A da Silva Fictício')

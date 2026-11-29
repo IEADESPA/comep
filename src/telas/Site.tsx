@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { Mensagem, MostrarCarga } from '../componentes/Basicos'
+import { Icone } from '../componentes/Icone'
 import { avisosPublicos } from '../dados/avisos'
 import { formatarReais } from '../dados/configuracoes'
 import { convocacoesPublicas, NOME_DO_TIPO, type ConvocacaoPublica } from '../dados/encontros'
@@ -11,6 +12,7 @@ import { buscarDadosComep, diretoriaPublica, igrejasPublicas, numerosPublicos, t
 import { useCarregar } from '../estado/useCarregar'
 import { dataPorExtenso } from '../utilitarios/encontros'
 import { contemTexto, formatarCnpj, formatarData, formatarDataHora } from '../utilitarios/formatos'
+import { MioloEmBreve } from './Simples'
 
 // Site institucional público. Todo o texto vem do Estatuto do COMEP (PROJETO.md, seção 13).
 // Sede, contatos e CNPJ vêm de "Configurações → Dados do COMEP no site" (decisão 14); vazio aparece "—".
@@ -33,6 +35,12 @@ function linkDaRede(valor: string, base: string): string {
 
 function soNumeros(valor: string): string {
   return valor.replace(/\D/g, '')
+}
+
+/** O link do WhatsApp do COMEP (com o 55 do Brasil quando a diretoria digitou só o DDD e o número). */
+function linkDoWhatsapp(valor: string): string {
+  const numero = soNumeros(valor)
+  return `https://wa.me/${numero.length <= 11 ? `55${numero}` : numero}`
 }
 
 const FINALIDADES = [
@@ -106,7 +114,6 @@ export function RodapeSite() {
 
 function ContatoComep() {
   const d = useDadosComep()
-  const whatsapp = d?.whatsapp ? soNumeros(d.whatsapp) : ''
   const redes = [
     d?.instagram && { nome: 'Instagram', href: linkDaRede(d.instagram, 'https://instagram.com/'), texto: d.instagram },
     d?.facebook && { nome: 'Facebook', href: linkDaRede(d.facebook, 'https://facebook.com/'), texto: d.facebook },
@@ -134,7 +141,7 @@ function ContatoComep() {
             <dt>WhatsApp</dt>
             <dd>
               {d?.whatsapp ? (
-                <a href={`https://wa.me/${whatsapp.length <= 11 ? `55${whatsapp}` : whatsapp}`} target="_blank" rel="noreferrer">
+                <a href={linkDoWhatsapp(d.whatsapp)} target="_blank" rel="noreferrer">
                   {d.whatsapp}
                 </a>
               ) : (
@@ -633,19 +640,37 @@ function AvisosDoSite() {
 /** /diretoria-do-comep — o Conselho Diretor e o Conselho Fiscal com mandato valendo hoje. */
 export function DiretoriaPagina() {
   const [carga, recarregar] = useCarregar(diretoriaPublica)
+  const dados = useDadosComep()
   return (
     <div className="site">
       <CabecalhoSite />
       <main className="site-secao">
         <div className="site-largura site-texto">
-          <h1>Diretoria</h1>
-          <p>
-            O COMEP é dirigido pelo Conselho Diretor, eleito em Assembleia Geral, e as contas são acompanhadas pelo Conselho
-            Fiscal (Art. 12 e 14 do Estatuto).
-          </p>
+          <h1>Diretoria e Conselho Fiscal</h1>
+          <p>Quem conduz o COMEP no mandato atual.</p>
           <MostrarCarga carga={carga} recarregar={recarregar}>
             {(membros) => {
-              if (membros.length === 0) return <p className="vazio">A diretoria ainda não foi registrada no sistema.</p>
+              // a diretoria ainda não registrada no sistema (o módulo Diretoria vem depois do lançamento; os perfis vão
+              // à mão): "Em breve", com o WhatsApp da secretaria (em-breve-2, aprovada em 27/11/2026)
+              if (membros.length === 0) {
+                return (
+                  <section className="bloco site-em-breve" aria-label="A diretoria do COMEP: em breve">
+                    <MioloEmBreve
+                      area="assembleias"
+                      icone="diretoria"
+                      nome="A diretoria do COMEP"
+                      titulo="h2"
+                      frase="Os nomes da diretoria e do Conselho Fiscal aparecem aqui em breve."
+                    />
+                    {dados?.whatsapp && (
+                      <a href={linkDoWhatsapp(dados.whatsapp)} className="botao-linha" target="_blank" rel="noreferrer">
+                        <Icone nome="conversa" tamanho={17} />
+                        Falar com a secretaria pelo WhatsApp
+                      </a>
+                    )}
+                  </section>
+                )
+              }
               const diretor = membros.filter((m) => m.cargo !== 'conselheiro_fiscal')
               const fiscal = membros.filter((m) => m.cargo === 'conselheiro_fiscal')
               const lista = (itens: MembroDaDiretoriaPublica[], rotulo: string) => (

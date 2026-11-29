@@ -6,6 +6,11 @@
 // subfunção. O modelo nunca fica em uso: os ministros da igreja A continuam com a credencial de sempre.
 import { expect, test, type Page } from '@playwright/test'
 import { abrirFuncao, arquivoDaSessao, escolherOpcaoCom, funcoesDoModulo, mensagemNaTela, nomeDaFuncao, sufixoUnico, trocarPara } from './ajuda'
+import { emBreve } from '../../src/componentes/menu'
+
+// o módulo ainda não entrou no sistema: abre a página "Em breve" (em-breve-2). Volta sozinho quando o item do menu
+// ficar `pronto: true` (src/componentes/menu.ts).
+test.skip(emBreve('/credenciais'), 'Credenciais (o modelo exclusivo): "Em breve" no lançamento')
 
 test.use({ storageState: arquivoDaSessao('presidencia') })
 

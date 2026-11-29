@@ -1,19 +1,19 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
 import { Aviso, Carregando, Mensagem, MostrarCarga } from '../../componentes/Basicos'
 import { Icone, Ladrilho } from '../../componentes/Icone'
 import { AbasDaTela, CabecalhoTela, Chip, Selo, type Aba, type TipoSelo } from '../../componentes/Telas'
-import { buscarIgreja, listarIgrejas, listarTitulos, type Igreja, type Titulo } from '../../dados/cadastros'
+import { buscarIgreja, type Igreja } from '../../dados/cadastros'
 import { ok } from '../../dados/cliente'
 import { listarItens, type ItemLista } from '../../dados/configuracoes'
+import { anexosDosPedidos, avisosDasCorrecoesDaIgreja, type AnexoDoPedido, type AvisoDaCorrecao } from '../../dados/correcoes'
+import { minhasIgrejasParaEditar, type IgrejaParaEditar } from '../../dados/igrejaEdita'
 import {
   DOCUMENTOS_DA_REGULARIDADE,
   listarDiretoriaIgreja,
   listarDocumentosIgreja,
   listarPedidosCorrecao,
   minhaIgreja,
-  NOME_DO_CAMPO,
-  pedirCorrecaoDaIgreja,
   type CampoCorrecaoIgreja,
   type MinhaIgrejaResumo,
   type PedidoCorrecao,
@@ -24,25 +24,28 @@ import { atualizarContatoIgreja, ministrosDaMinhaIgreja, type MinistroDaMinhaIgr
 import { useSessao } from '../../estado/contexto'
 import { agendaProxima } from '../../estado/resumos'
 import { useCarregar } from '../../estado/useCarregar'
-import { useUmaVez } from '../../estado/useUmaVez'
-import { cnpjValido, diaEMes, formatarCnpj, formatarData, hojeIso, mascararCnpj, problemaNoCnpj } from '../../utilitarios/formatos'
+import { diaEMes, formatarCnpj, formatarData, formatarDataDeInstante, hojeIso, quandoNoSino } from '../../utilitarios/formatos'
 import { SeloNivel, type Concluir } from '../igrejas/componentes'
 import { FiliaisDaIgreja } from '../igrejas/Filiais'
+import { PedidosDaIgreja, PedirCorrecaoDaIgreja } from './CorrecaoDaIgreja'
 import { CartoesDocumentos, DiretoriaDaMinhaIgreja, IgrejaSuspensa, PaginaDocumento, type DadosDaMinhaIgreja } from './DocumentosDaIgreja'
-import { FormCorrecao, ListaDePedidos } from './PedidosCorrecao'
+import { MinistrosEditaveis } from './MinistrosEditaveis'
 
 /**
  * /minha-igreja — o pastor presidente representa a igreja diante do COMEP (14/11/2026).
  * Telas novas (Fase 5.5): as abas Dados, Documentos (em cartões, com a validade; o cartão abre a página do documento),
  * Diretoria, Ministros, Filiais e Agenda, cada uma com endereço próprio. Suspensa, a igreja mostra só o caminho de
  * volta, com a contagem dos 30 dias (rodada 12).
+ * Rodadas 33, 35 e 36 (25/11/2026): o "Pedir correção" do nome e do CNPJ abre o pedido com o cartão CNPJ anexo
+ * (/minha-igreja/correcao/:campo); a aba Ministros vira a lista à esquerda e o ministro à direita, onde quem preside
+ * muda direto o título, a função e o ponto. O secretário com o acesso vê só a aba Ministros.
  */
 
-const ABAS: readonly Aba[] = [
-  { para: '/minha-igreja', nome: 'Dados' },
+const abasDaIgreja = (ministros: number): readonly Aba[] => [
+  { para: '/minha-igreja', nome: 'Dados', tambem: '/minha-igreja/correcao' },
   { para: '/minha-igreja/documentos', nome: 'Documentos', curto: 'Docs' },
   { para: '/minha-igreja/diretoria', nome: 'Diretoria' },
-  { para: '/minha-igreja/ministros', nome: 'Ministros' },
+  { para: '/minha-igreja/ministros', nome: `Ministros (${ministros})` },
   { para: '/minha-igreja/filiais', nome: 'Filiais' },
   { para: '/minha-igreja/agenda', nome: 'Agenda' },
 ]
@@ -50,19 +53,32 @@ const ABAS: readonly Aba[] = [
 type CargaMinhaIgreja = {
   minha: MinhaIgrejaResumo | null
   base: Omit<DadosDaMinhaIgreja, 'ministros'> | null
-  regular: { ministros: MinistroDaMinhaIgreja[]; bairros: ItemLista[]; pedidos: PedidoCorrecao[]; titulos: Titulo[]; igrejas: Igreja[] } | null
+  regular: {
+    ministros: MinistroDaMinhaIgreja[]
+    bairros: ItemLista[]
+    pedidos: PedidoCorrecao[]
+    /** os anexos dos pedidos da igreja (a lista "Os pedidos de correção da igreja" diz "com a ata") */
+    anexos: AnexoDoPedido[]
+    /** o "No sino" da aba Dados (rodada 33): os meus avisos das respostas às correções desta igreja */
+    avisos: AvisoDaCorrecao[]
+  } | null
+  /** a igreja em que eu tenho o acesso de secretário (sem presidir nenhuma) */
+  secretario: IgrejaParaEditar | null
 }
 
 const opcoesDe = (ministros: MinistroDaMinhaIgreja[]) => ministros.map((m) => ({ pessoa_id: m.pessoa_id, nome: m.nome, numero: m.numero_registro }))
 
+const CAMPOS_DA_IGREJA: Record<string, CampoCorrecaoIgreja> = { nome: 'igreja_nome', cnpj: 'igreja_cnpj' }
+
 export function MinhaIgreja() {
-  const { aba = 'dados', tipo, parte = 'atual' } = useParams()
+  const { aba = 'dados', tipo, parte = 'atual', campo, pessoaId = '' } = useParams()
   const location = useLocation()
   const [retorno, setRetorno] = useState<{ sucesso?: string; erro?: string; caminho?: string }>({})
   const [carga, recarregar] = useCarregar(async () => {
-    const minha = await minhaIgreja()
+    const [minha, editaveis] = await Promise.all([minhaIgreja(), minhasIgrejasParaEditar()])
     if (minha.erro !== null) return minha
-    const vazio: CargaMinhaIgreja = { minha: minha.dados, base: null, regular: null }
+    const secretario = editaveis.erro === null ? (editaveis.dados.find((e) => e.papel === 'secretario') ?? null) : null
+    const vazio: CargaMinhaIgreja = { minha: minha.dados, base: null, regular: null, secretario }
     if (!minha.dados || minha.dados.cadastro !== 'completo') return ok<CargaMinhaIgreja>(vazio)
     const id = minha.dados.igreja_id
     const [igreja, documentos, diretoria] = await Promise.all([buscarIgreja(id), listarDocumentosIgreja(id), listarDiretoriaIgreja(id)])
@@ -72,17 +88,18 @@ export function MinhaIgreja() {
     if (!igreja.dados) return ok<CargaMinhaIgreja>(vazio)
     const base = { igreja: igreja.dados, situacao: minha.dados.situacao, documentos: documentos.dados, diretoria: diretoria.dados }
     // suspensa, só o caminho de volta (o banco não abre o resto)
-    if (minha.dados.situacao.situacao !== 'regular') return ok<CargaMinhaIgreja>({ minha: minha.dados, base, regular: null })
-    const [ministros, bairros, pedidos, titulos, igrejas] = await Promise.all([
+    if (minha.dados.situacao.situacao !== 'regular') return ok<CargaMinhaIgreja>({ minha: minha.dados, base, regular: null, secretario })
+    const [ministros, bairros, pedidos, avisos] = await Promise.all([
       ministrosDaMinhaIgreja(),
       listarItens('bairros'),
       listarPedidosCorrecao(),
-      listarTitulos(),
-      listarIgrejas(),
+      avisosDasCorrecoesDaIgreja(id),
     ])
     if (ministros.erro !== null) return ministros
     if (bairros.erro !== null) return bairros
     if (pedidos.erro !== null) return pedidos
+    const daIgreja = pedidos.dados.filter((p) => p.pessoa_id === null).map((p) => p.id)
+    const anexos = daIgreja.length > 0 ? await anexosDosPedidos(daIgreja) : ok<AnexoDoPedido[]>([])
     return ok<CargaMinhaIgreja>({
       minha: minha.dados,
       base,
@@ -90,10 +107,11 @@ export function MinhaIgreja() {
         ministros: ministros.dados,
         bairros: bairros.dados,
         pedidos: pedidos.dados,
-        // as listas da correção (o título e a igreja certos se escolhem, não se digitam)
-        titulos: titulos.erro === null ? titulos.dados : ([] as Titulo[]),
-        igrejas: igrejas.erro === null ? igrejas.dados : ([] as Igreja[]),
+        anexos: anexos.erro === null ? anexos.dados : [],
+        // sem os avisos, a aba Dados abre sem o painel (o sino do topo continua com eles)
+        avisos: avisos.erro === null ? avisos.dados : [],
       },
+      secretario,
     })
   })
   const concluir: Concluir = (r, sucesso) => {
@@ -108,7 +126,11 @@ export function MinhaIgreja() {
     <div className="tela-nova">
       <CabecalhoTela titulo="Minha igreja" visivel={false} />
       <MostrarCarga carga={carga} recarregar={recarregar}>
-        {({ minha, base, regular }) => {
+        {({ minha, base, regular, secretario }) => {
+          // o secretário com o acesso (rodada 36): só a aba Ministros da igreja em que ele tem o acesso
+          if ((!minha || !base) && secretario) {
+            return <IgrejaDoSecretario igreja={secretario} rota={pessoaId} mensagem={mensagem} />
+          }
           if (!minha || !base) {
             return minha?.cadastro === 'em_analise' ? (
               <Aviso titulo="A sua igreja está em análise">
@@ -150,30 +172,52 @@ export function MinhaIgreja() {
             )
           }
           const { igreja } = base
+          const campoDaIgreja = campo ? (CAMPOS_DA_IGREJA[campo] ?? null) : null
+          const naCorrecao = location.pathname.startsWith('/minha-igreja/correcao/')
+          const naLista = location.pathname.startsWith('/minha-igreja/ministros')
           return (
             <>
-              <TopoDaIgreja igreja={igreja} ministros={regular.ministros} />
-              <AbasDaTela rotulo="Partes da minha igreja" abas={ABAS} />
+              {/* no celular, o pedido e o ministro aberto tomam a tela toda, com a seta de voltar (rodadas 35 e 36) */}
+              <div className={naCorrecao || (naLista && pessoaId) ? 'topo-e-abas so-computador' : 'topo-e-abas'}>
+                <TopoDaIgreja igreja={igreja} ministros={regular.ministros} />
+                <AbasDaTela rotulo="Partes da minha igreja" abas={abasDaIgreja(regular.ministros.length)} />
+              </div>
               <Mensagem sucesso={mensagem.sucesso} erro={mensagem.erro} />
-              {aba === 'documentos' ? (
+              {naCorrecao ? (
+                campoDaIgreja ? (
+                  <PedirCorrecaoDaIgreja igreja={igreja} campo={campoDaIgreja} aoMandar={recarregar} />
+                ) : (
+                  <Aviso titulo="Este dado não se corrige por aqui">
+                    <p>
+                      Pela igreja, a correção é do nome ou do CNPJ. <Link to="/minha-igreja">Voltar aos dados da igreja</Link>
+                    </p>
+                  </Aviso>
+                )
+              ) : aba === 'documentos' ? (
                 <CartoesDocumentos dados={dados} concluir={concluir} />
               ) : aba === 'diretoria' ? (
                 <DiretoriaDaMinhaIgreja dados={dados} concluir={concluir} />
-              ) : aba === 'ministros' ? (
-                <MinistrosDaIgreja
-                  ministros={regular.ministros}
+              ) : naLista ? (
+                <MinistrosEditaveis
+                  igrejaId={igreja.id}
+                  papel="preside"
+                  rota={pessoaId}
                   pedidos={regular.pedidos}
-                  titulos={regular.titulos}
-                  igrejas={regular.igrejas}
-                  nomeDaIgreja={igreja.nome}
-                  concluir={concluir}
+                  telefones={new Map(regular.ministros.map((m) => [m.pessoa_id, m.telefone]))}
+                  aoMudar={recarregar}
                 />
               ) : aba === 'filiais' ? (
                 <FiliaisDaIgreja igrejaId={igreja.id} ministros={dados.ministros} bairros={regular.bairros} podeMudar />
               ) : aba === 'agenda' ? (
                 <AgendaDaIgreja igreja={igreja} />
               ) : (
-                <DadosDaIgreja igreja={igreja} bairros={regular.bairros} pedidos={regular.pedidos} concluir={concluir} />
+                <div className={regular.avisos.length > 0 ? 'dados-com-sino' : undefined}>
+                  <div className="dados-com-sino-principal">
+                    <DadosDaIgreja igreja={igreja} bairros={regular.bairros} pedidos={regular.pedidos} concluir={concluir} />
+                    <PedidosDaIgreja igrejaId={igreja.id} pedidos={regular.pedidos} anexos={regular.anexos} />
+                  </div>
+                  {regular.avisos.length > 0 && <NoSino avisos={regular.avisos} />}
+                </div>
               )}
             </>
           )
@@ -213,6 +257,31 @@ function TopoDaIgreja({ igreja, ministros }: { igreja: Igreja; ministros: Minist
 // Aba "Dados"
 // ---------------------------------------------------------------------
 
+/**
+ * "No sino" (rodada 33, a tela da resposta): as respostas da secretaria às correções da igreja, ao lado dos dados no
+ * computador e no alto no celular (só a mais nova). O aviso não lido fica destacado, com o ponto vermelho.
+ */
+function NoSino({ avisos }: { avisos: AvisoDaCorrecao[] }) {
+  return (
+    <section className="bloco no-sino" aria-labelledby="titulo-no-sino">
+      <h2 id="titulo-no-sino">No sino</h2>
+      <ul className="no-sino-lista">
+        {avisos.slice(0, 2).map((a, i) => (
+          <li key={`${a.quando}-${i}`} className={a.lida ? 'no-sino-aviso' : 'no-sino-aviso no-sino-novo'}>
+            <Icone nome="sino" tamanho={18} />
+            <span className="no-sino-corpo">
+              <strong>{a.titulo}</strong>
+              <span>{a.texto}</span>
+              <span className="detalhe">{quandoNoSino(a.quando)}</span>
+            </span>
+            {!a.lida && <span className="ponto-nao-lido" role="img" aria-label="não lido" />}
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
 /** O formulário do contato: os campos ficam na grade, ao lado do Nome e do CNPJ, e entram nele pelo atributo `form`. */
 const FORM_CONTATO = 'form-contato-igreja'
 
@@ -234,8 +303,16 @@ function DadosDaIgreja({
   pedidos: PedidoCorrecao[]
   concluir: (r: { erro: string | null }, sucesso: string) => void
 }) {
-  const esperando = (campo: CampoCorrecaoIgreja) =>
-    pedidos.some((p) => p.pessoa_id === null && p.igreja_id === igreja.id && p.campo === campo && p.situacao === 'pendente')
+  const daIgreja = (campo: CampoCorrecaoIgreja) => pedidos.filter((p) => p.pessoa_id === null && p.igreja_id === igreja.id && p.campo === campo)
+  const esperando = (campo: CampoCorrecaoIgreja) => daIgreja(campo).some((p) => p.situacao === 'pendente')
+  // "Corrigido em": a última correção aceita deste dado, nos últimos 30 dias (rodada 33)
+  const limite = diaHaTrintaDias()
+  const corrigidoEm = (campo: CampoCorrecaoIgreja) => {
+    const aceitos = daIgreja(campo)
+      .filter((p) => p.situacao === 'atendido' && p.respondido_em && p.respondido_em.slice(0, 10) >= limite)
+      .sort((a, b) => (b.respondido_em ?? '').localeCompare(a.respondido_em ?? ''))
+    return aceitos[0] ? formatarDataDeInstante(aceitos[0].respondido_em) : null
+  }
   const [endereco, setEndereco] = useState(igreja.endereco ?? '')
   const [bairroId, setBairroId] = useState(igreja.bairro_id ?? '')
   const [telefone, setTelefone] = useState(igreja.telefone ?? '')
@@ -258,18 +335,10 @@ function DadosDaIgreja({
       <h3 id="titulo-contato-igreja" className="somente-leitor">
         Dados e contato da igreja
       </h3>
-      {/* O pedido de correção do Nome e do CNPJ abre um formulário próprio no lugar do campo; por isso a grade fica fora
-          do formulário do contato (formulário dentro de formulário não existe), e cada campo do contato entra nele pelo
-          atributo `form`. */}
+      {/* O Nome e o CNPJ (com o "Pedir correção", que abre a página do pedido) ficam na mesma grade do contato; cada campo
+          do contato entra no formulário dele pelo atributo `form`. */}
       <div className="grade-form dados-da-igreja">
-        <CampoDaIgreja
-          igrejaId={igreja.id}
-          campo="igreja_nome"
-          rotulo="Nome"
-          atual={igreja.nome}
-          esperando={esperando('igreja_nome')}
-          concluir={concluir}
-        />
+        <CampoDaIgreja campo="igreja_nome" rotulo="Nome" atual={igreja.nome} esperando={esperando('igreja_nome')} corrigidoEm={corrigidoEm('igreja_nome')} />
         <label>
           Sigla (vai na credencial)
           <input
@@ -288,12 +357,11 @@ function DadosDaIgreja({
           <input value={igreja.denominacao?.nome ?? 'Não informada'} disabled />
         </label>
         <CampoDaIgreja
-          igrejaId={igreja.id}
           campo="igreja_cnpj"
           rotulo="CNPJ"
           atual={formatarCnpj(igreja.cnpj)}
           esperando={esperando('igreja_cnpj')}
-          concluir={concluir}
+          corrigidoEm={corrigidoEm('igreja_cnpj')}
         />
         <label className="largura-total">
           Endereço
@@ -349,7 +417,7 @@ function DadosDaIgreja({
       >
         <p className="detalhe">
           Nome, CNPJ e denominação (com cadeado) são atualizados pela secretaria. Para corrigir o nome ou o CNPJ, use o
-          "Pedir correção". O COMEP representa e apoia as igrejas da cidade: quanto mais ministros associados e em dia, mais
+          "Pedir correção", com o cartão CNPJ anexo. O COMEP representa e apoia as igrejas da cidade: quanto mais ministros associados e em dia, mais
           a igreja é representada no Conselho.
         </p>
         <div className="acoes">
@@ -363,48 +431,28 @@ function DadosDaIgreja({
 }
 
 /**
- * O Nome e o CNPJ da igreja: com cadeado (a secretaria atualiza) e, ao lado do rótulo, o "Pedir correção" (D-10,
- * desenho minha-igreja-2). Ele abre, no lugar do campo, "Como está", "Como deve ficar" e "Mandar para a secretaria".
- * Com um pedido esperando, o link vira "Esperando a secretaria" (o banco aceita um só pedido por dado).
+ * O Nome e o CNPJ da igreja: com cadeado (a secretaria atualiza) e, ao lado do rótulo, o "Pedir correção", que abre o
+ * pedido com o cartão CNPJ anexo (rodada 35). Com um pedido esperando, o link vira "Esperando a secretaria" (o banco
+ * aceita um só pedido por dado); corrigido nos últimos 30 dias, "Corrigido em dd/mm/aaaa" (rodada 33), que também
+ * leva ao pedido, se precisar de outra correção.
  */
 function CampoDaIgreja({
-  igrejaId,
   campo,
   rotulo,
   atual,
   esperando,
-  concluir,
+  corrigidoEm,
 }: {
-  igrejaId: string
   campo: CampoCorrecaoIgreja
   rotulo: string
   /** como está hoje, já formatado ('' = não informado) */
   atual: string
   esperando: boolean
-  concluir: (r: { erro: string | null }, sucesso: string) => void
+  /** o dia em que a secretaria aceitou a última correção deste dado (só nos últimos 30 dias) */
+  corrigidoEm: string | null
 }) {
-  const id = useId()
-  const [aberto, setAberto] = useState(false)
-  const [valor, setValor] = useState('')
-  const [enviando, umaVez] = useUmaVez()
-  // o "Pedir correção" some quando o formulário abre (o foco vai para o "Como deve ficar"); no Cancelar, o foco volta
-  const botao = useRef<HTMLButtonElement>(null)
-  const devolverFoco = useRef(false)
-  useEffect(() => {
-    if (!aberto && devolverFoco.current) {
-      devolverFoco.current = false
-      botao.current?.focus()
-    }
-  }, [aberto])
-  const cnpj = campo === 'igreja_cnpj'
-  const problema = cnpj ? problemaNoCnpj(valor) : null
-  const pronto = cnpj ? cnpjValido(valor) : valor.trim().length >= 3
-  const fechar = (voltarAoBotao: boolean) => {
-    devolverFoco.current = voltarAoBotao
-    setAberto(false)
-    setValor('')
-  }
-
+  const id = `campo-${campo}`
+  const para = `/minha-igreja/correcao/${campo === 'igreja_cnpj' ? 'cnpj' : 'nome'}`
   return (
     <div className="campo-com-link" role="group" aria-labelledby={`${id}-rotulo`}>
       <span className="rotulo-com-link">
@@ -416,145 +464,48 @@ function CampoDaIgreja({
             <Icone nome="relogio" tamanho={14} traco={2.4} />
             Esperando a secretaria
           </span>
+        ) : corrigidoEm ? (
+          <Link to={para} className="marca-correcao area-financas" aria-label={`${rotulo}: corrigido em ${corrigidoEm}. Pedir outra correção`}>
+            Corrigido em {corrigidoEm}
+          </Link>
         ) : (
-          !aberto && (
-            <button ref={botao} type="button" className="botao-link link-pequeno" aria-label={PEDIR_CORRECAO_DO[campo]} onClick={() => setAberto(true)}>
-              Pedir correção
-            </button>
-          )
+          <Link to={para} className="botao-link link-pequeno" aria-label={PEDIR_CORRECAO_DO[campo]}>
+            Pedir correção
+          </Link>
         )}
       </span>
-      {aberto && !esperando ? (
-        <form
-          className="correcao-no-lugar"
-          aria-label={`Pedir correção: ${NOME_DO_CAMPO[campo]}`}
-          onSubmit={(e) => {
-            e.preventDefault()
-            void umaVez(async () => {
-              const r = await pedirCorrecaoDaIgreja(igrejaId, campo, valor)
-              concluir(r, 'Pedido de correção enviado à secretaria.')
-              if (r.erro === null) fechar(false)
-            })
-          }}
-        >
-          <label>
-            Como está
-            <input value={atual || 'Não informado'} disabled />
-          </label>
-          <label>
-            Como deve ficar *
-            {cnpj ? (
-              <input
-                required
-                autoFocus
-                inputMode="text"
-                autoCapitalize="characters"
-                autoComplete="off"
-                maxLength={18}
-                placeholder="00.000.000/0000-00"
-                aria-describedby={problema ? `${id}-problema` : undefined}
-                aria-invalid={problema ? true : undefined}
-                value={valor}
-                onChange={(e) => setValor(mascararCnpj(e.target.value))}
-              />
-            ) : (
-              <input required autoFocus minLength={3} maxLength={200} autoComplete="off" value={valor} onChange={(e) => setValor(e.target.value)} />
-            )}
-          </label>
-          {problema && (
-            <p id={`${id}-problema`} className="erro" role="alert">
-              {problema}
-            </p>
-          )}
-          <div className="acoes">
-            <button type="submit" className="botao" disabled={enviando || !pronto}>
-              Mandar para a secretaria
-            </button>
-            <button type="button" className="botao botao-secundario" onClick={() => fechar(true)}>
-              Cancelar
-            </button>
-          </div>
-        </form>
-      ) : (
-        <input aria-labelledby={`${id}-rotulo`} value={atual || 'Não informado'} disabled />
-      )}
+      <input aria-labelledby={`${id}-rotulo`} value={atual || 'Não informado'} disabled />
     </div>
   )
 }
 
 // ---------------------------------------------------------------------
-// Aba "Ministros"
+// O secretário com o acesso (rodada 36): só a aba Ministros
 // ---------------------------------------------------------------------
 
-/** O título, a função e a marca de pastor presidente, que só entra se a função ainda não diz isso (D-09). */
-function descricaoDoMinistro(m: MinistroDaMinhaIgreja): string {
-  const partes = [m.titulo, m.funcao].filter((p): p is string => Boolean(p))
-  const jaDiz = partes.some((p) => p.toLocaleLowerCase('pt-BR').includes('pastor presidente'))
-  if (m.pastor_presidente && !jaDiz) partes.push('pastor presidente')
-  return partes.join(' · ')
-}
-
-function MinistrosDaIgreja({
-  ministros,
-  pedidos,
-  titulos,
-  igrejas,
-  nomeDaIgreja,
-  concluir,
+function IgrejaDoSecretario({
+  igreja,
+  rota,
+  mensagem,
 }: {
-  ministros: MinistroDaMinhaIgreja[]
-  pedidos: PedidoCorrecao[]
-  titulos: Titulo[]
-  igrejas: Igreja[]
-  nomeDaIgreja: string
-  concluir: (r: { erro: string | null }, sucesso: string) => void
+  igreja: IgrejaParaEditar
+  rota: string
+  mensagem: { sucesso?: string; erro?: string }
 }) {
   return (
     <>
-      <section className="bloco" aria-labelledby="titulo-ministros-minha-igreja">
-        <h3 id="titulo-ministros-minha-igreja">Ministros da igreja ({ministros.length})</h3>
-        <ul className="lista-linhas" aria-label="Ministros da igreja">
-          {ministros.map((m) => (
-            <li key={m.pessoa_id} className="ministro-da-igreja">
-              <span className="linha-corpo">
-                <strong>
-                  <span className="numero">Nº {String(m.numero_registro).padStart(4, '0')}</span> {m.nome}
-                </strong>
-                <span>{descricaoDoMinistro(m)}</span>
-                {m.telefone && (
-                  <span>
-                    <a href={`tel:${m.telefone.replace(/[^\d+]/g, '')}`}>{m.telefone}</a>
-                  </span>
-                )}
-                <details className="acao-recolhida">
-                  <summary>Pedir correção no cadastro de {m.nome}</summary>
-                  <FormCorrecao
-                    pessoaId={m.pessoa_id}
-                    rotulo={`Pedir correção no cadastro de ${m.nome}`}
-                    dados={[
-                      { campo: 'nome', atual: m.nome },
-                      { campo: 'telefone', atual: m.telefone ?? '' },
-                      { campo: 'titulo', atual: m.titulo ?? '' },
-                      { campo: 'funcao', atual: m.funcao ?? '' },
-                      { campo: 'igreja', atual: nomeDaIgreja },
-                      { campo: 'email', atual: '' },
-                    ]}
-                    titulos={titulos}
-                    igrejas={igrejas}
-                    aoConcluir={concluir}
-                  />
-                </details>
-              </span>
-              {m.em_dia ? <Chip area="financas">Em dia</Chip> : <Chip area="pessoas">Em atraso</Chip>}
-            </li>
-          ))}
-        </ul>
-        <p className="detalhe">Em atraso = alguma contribuição vencida e não paga. Quem está em atraso não vota nem é votado (Art. 11).</p>
-      </section>
-      <section className="bloco" aria-labelledby="titulo-correcoes-igreja">
-        <h3 id="titulo-correcoes-igreja">Pedidos de correção</h3>
-        <ListaDePedidos pedidos={pedidos} nomes={new Map(ministros.map((m) => [m.pessoa_id, m.nome]))} />
-      </section>
+      <div className={rota ? 'topo-e-abas so-computador' : 'topo-e-abas'}>
+        <section className="bloco topo-igreja" aria-labelledby="titulo-dados-igreja">
+          <Ladrilho area="pessoas" icone="igreja" tamanho={52} />
+          <div className="topo-igreja-texto">
+            <h2 id="titulo-dados-igreja">{igreja.nome}</h2>
+            <span className="detalhe">você tem o acesso de secretário desta igreja</span>
+          </div>
+        </section>
+        <AbasDaTela rotulo="Partes da minha igreja" abas={[{ para: '/minha-igreja/ministros', nome: 'Ministros', tambem: '/minha-igreja' }]} />
+      </div>
+      <Mensagem sucesso={mensagem.sucesso} erro={mensagem.erro} />
+      <MinistrosEditaveis igrejaId={igreja.igreja_id} papel="secretario" rota={rota} pedidos={[]} />
     </>
   )
 }
