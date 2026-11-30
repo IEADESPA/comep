@@ -160,8 +160,9 @@ O Claude Code faz: cria a marca `v1.0` no GitHub e registra o aceite e a data em
 | Item | Situação |
 |---|---|
 | Estrutura do banco de produção | ✅ 12/11/2026: as 9 migrações aplicadas numa produção vazia, sem erro |
-| Migrações que faltam na produção | A partir de `20261112153856_limite_arquivos.sql`: limite de arquivos, toda a Fase 2 (contribuições, caixa, taxa de inscrição, Conselho Fiscal, prestação de contas e revisão geral) toda a Fase 3 (dados da credencial, credencial digital e impressão, validade por mandato, editor do modelo e revisão geral) e toda a Fase 4 (assembleias e reuniões, presença e faltas, quórum, votações, desligamentos e ata, diretoria e mandatos, revisão geral e a entrega 4.5 com as respostas de 14/11/2026) e a Fase 5 até aqui (a igreja como instituição, as comissões, os eventos, o mural e o painel da presidência). Já passaram pelas travas no teste e são aplicadas no lançamento, junto com as que vierem até o fim da Fase 5.5 |
-| Login da produção (`docs/configuracao-login.md`) | ✅ 12/11/2026: sem confirmação por e-mail, senha de 8 caracteres com letras e números, endereço do site |
+| Migrações da produção | ✅ 30/11/2026: o `db push` aplicou as 92 que faltavam (101 no total, até `20261129200000_financeiro_achados_revisao.sql`), sem erro. As conferências bateram: `interno.ambiente.de_teste` = falso, fuso `America/Belem`, os 9 valores de contribuição e nenhum login. A `20261129210000` (o #69) vai depois, com um `db push` próprio |
+| Login da produção (`docs/configuracao-login.md`) | ✅ 12/11/2026: sem confirmação por e-mail, senha de 8 caracteres com letras e números, endereço do site. 30/11/2026: limite de cadastros e entradas subiu de 30 para 200 a cada 5 minutos, até o fim da carga inicial (10/12) |
 | Conferência da produção | ✅ 12/11/2026: mesmas regras do teste. O visitante recebe "sem permissão" em tudo, exceto os dados do site. 0 logins, 0 cadastros. Títulos e valores carregados. Pasta de arquivos privada |
 | Backup da produção | ✅ Entra no backup semanal (banco + arquivos) |
-| Site oficial | No banco de **teste** até o passo 1 |
+| Avisos no celular e limpeza dos documentos | ✅ 30/11/2026: `enviar-avisos` e `apagar-anexos` publicadas; os avisos ligados (a rotina a cada 5 minutos). A rotina diária da `apagar-anexos` é ligada à parte |
+| Site oficial | ✅ 30/11/2026: lançado, ligado à **produção** (as variáveis do GitHub trocadas no dia) |
