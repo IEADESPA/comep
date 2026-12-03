@@ -226,4 +226,50 @@ describe('Os achados IMPORTANTES do Financeiro (S4-01, S4-02, S4-07)', () => {
       assert.equal(Number((await um<{ n: string }>('select count(*) as n from public.notificacoes')).n), antes)
     })
   })
+
+  // Os MENORES do portão (29/11/2026). Os meses de 04/2024 a 03/2025 já estão aprovados (o teste do S4-01).
+  describe('Os menores do portão: M-2, M-3 e M-7', () => {
+    const saldoDa = async (conta: string) =>
+      (await um<{ s: string }>('select saldo_inicial::text as s from public.contas_financeiras where id = $1', [conta])).s
+
+    it('M-2: o lançamento cancelado ou recusado não tranca o saldo inicial; o que espera a autorização tranca', async () => {
+      const conta = id(await criarConta(tesouraria, 'Conta do engano', 0, '2025-06-01'))
+      const engano = await lancar(tesouraria, conta, 'entrada', ofertas, '2025-07-01', 10, 'Oferta lançada na conta errada')
+      await chamar(tesouraria, "select public.cancelar_lancamento($1, 'Conta errada')", [engano])
+      const despesa = await lancar(tesouraria, conta, 'saida', material, '2025-07-02', 5, 'Material de limpeza')
+      await assert.rejects(alterarConta(tesouraria, conta, 'Conta do engano', 100, '2025-06-01'), recusa(/já tem lançamentos/))
+      await chamar(presidencia, "select public.autorizar_despesa($1, false, 'Sem nota fiscal')", [despesa])
+      await alterarConta(tesouraria, conta, 'Conta do engano', 100, '2025-06-01')
+      assert.equal(await saldoDa(conta), '100.00')
+    })
+
+    it('M-3: a recusa pelo mês aprovado diz o motivo de verdade', async () => {
+      // a conta zerada que já existia nos meses aprovados: o saldo dela não muda, nem com a data depois desses meses
+      const antiga = id(await criarConta(tesouraria, 'Conta antiga zerada', 0, '2024-10-15'))
+      await assert.rejects(
+        alterarConta(tesouraria, antiga, 'Conta antiga zerada', 500, '2025-12-01'),
+        recusa(/aprovou as contas até 03\/2025, e esta conta já existia nesses meses \(desde 15\/10\/2024\).*lançamento de ajuste no Caixa/s),
+      )
+      // a conta de depois dos meses aprovados não leva o saldo para dentro deles
+      const nova = id(await criarConta(tesouraria, 'Conta de depois', 0, '2025-06-01'))
+      await assert.rejects(
+        alterarConta(tesouraria, nova, 'Conta de depois', 50, '2024-10-01'),
+        recusa(/aprovou as contas até 03\/2025: o saldo inicial não pode ter data nesses meses\. Use uma data a partir de 01\/04\/2025/),
+      )
+      await alterarConta(tesouraria, nova, 'Conta de depois', 50, '2025-04-01')
+      assert.equal(await saldoDa(nova), '50.00')
+    })
+
+    it('M-7: o saldo infinito ou grande demais dá a mensagem, não o erro cru do banco', async () => {
+      for (const saldo of ['Infinity', '1e10', '9999999999.995']) {
+        await assert.rejects(criarConta(tesouraria, 'Conta infinita', saldo, '2025-06-01'), recusa(/saldo inicial/), saldo)
+      }
+      const conta = id(await criarConta(tesouraria, 'Conta finita', 0, '2025-06-01'))
+      await assert.rejects(alterarConta(tesouraria, conta, 'Conta finita', 'Infinity', '2025-06-01'), recusa(/saldo inicial/))
+      await assert.rejects(alterarConta(tesouraria, conta, 'Conta finita', '-Infinity', '2025-06-01'), recusa(/negativo/))
+      // o maior que cabe na conta passa
+      await alterarConta(tesouraria, conta, 'Conta finita', '9999999999.99', '2025-06-01')
+      assert.equal(await saldoDa(conta), '9999999999.99')
+    })
+  })
 })
