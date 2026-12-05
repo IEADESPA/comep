@@ -17,7 +17,7 @@ const barrado = (codigo: string, mensagem: RegExp) => (e: { code?: string; messa
 const SEM_CARTAO = barrado(BLOQUEADO_PELO_BANCO, /o Cartão CNPJ precisa estar conferido/)
 const CARTAO_NA_FILA = barrado(BLOQUEADO_PELO_BANCO, /Cartão CNPJ esperando a conferência/)
 const SEM_OS_ITENS = barrado(BLOQUEADO_PELO_BANCO, /os dados e o endereço da igreja precisam estar aprovados/)
-const DIRETORIA_RECUSADA = barrado(BLOQUEADO_PELO_BANCO, /"Pastor e diretoria" foi recusado/)
+const DIRETORIA_RECUSADA = barrado(BLOQUEADO_PELO_BANCO, /"Presidente e diretoria" foi recusado/)
 const SEM_QUEM_PRESIDE = barrado(BLOQUEADO_PELO_BANCO, /falta quem preside/)
 const FORA_DA_ANALISE = barrado(BLOQUEADO_PELO_BANCO, /não está em análise/)
 

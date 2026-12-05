@@ -267,7 +267,7 @@ describe('O ministro em regularização: aprovado com a igreja escrita (27/11/20
       // a mesma igreja já tem presidente: a marca trava, com a saída; sem confirmar a marca, liga
       const q = await pedidoDe('presidente-repetido', { presidente: true })
       await aprovarNaCarga(secretaria, q.pedido)
-      await assert.rejects(ligar(secretaria, q.pessoa, igrejaNova), rejeitaCom(BLOQUEADO_PELO_BANCO, /já tem um pastor presidente.*sem a marca/s))
+      await assert.rejects(ligar(secretaria, q.pessoa, igrejaNova), rejeitaCom(BLOQUEADO_PELO_BANCO, /já tem um presidente no COMEP.*sem a marca de presidente da igreja/s))
       assert.deepEqual(await vinculoDe(q.pessoa), [])
       await ligar(secretaria, q.pessoa, igrejaNova, false)
       assert.deepEqual(await vinculoDe(q.pessoa), [{ igreja_id: igrejaNova, funcao: 'Pastor', pastor_presidente: false }])
