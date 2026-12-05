@@ -61,7 +61,7 @@ test('a igreja sem registro: o cadastro simples, as limitações e o caminho par
 
   // a aba Situação: as limitações e o "Regularizar a igreja"; a agenda não registra empréstimo
   await abrirAbaDaIgreja(page, 'Situação')
-  await expect(page.getByRole('list', { name: 'O que fica limitado' })).toContainText('Ninguém recebe o perfil de pastor presidente')
+  await expect(page.getByRole('list', { name: 'O que fica limitado' })).toContainText('Ninguém recebe o perfil de presidente da igreja')
   // regras de 26/11/2026: o prazo para se registrar conta do cadastro (120 dias, nas regras)
   await expect(page.getByRole('list', { name: 'O que fica limitado' })).toContainText('Tem 120 dias para se regularizar')
   await expect(page.getByText(/^sem CNPJ, estatuto e ata: cadastro simples · registrar até \d{2}\/\d{2}\/\d{4}$/)).toBeVisible()

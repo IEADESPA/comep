@@ -75,7 +75,7 @@ function Troca({
         <Link to={`/ministros/${troca.pessoa_id}`}>{nome}</Link> → {destino}
       </strong>
       <span>
-        {[troca.funcao, troca.pastor_presidente && 'como pastor presidente', `pedido em ${formatarData(troca.criado_em)}`]
+        {[troca.funcao, troca.pastor_presidente && 'como presidente da igreja', `pedido em ${formatarData(troca.criado_em)}`]
           .filter(Boolean)
           .join(' · ')}
       </span>

@@ -48,7 +48,7 @@ const FINALIDADES = [
   {
     titulo: 'Comunhão',
     texto:
-      'Reuniões periódicas entre pastores de diversas denominações, para intercâmbio, amizade e companheirismo, respeitadas as diferenças doutrinárias.',
+      'Reuniões periódicas entre ministros de diversas denominações, para intercâmbio, amizade e companheirismo, respeitadas as diferenças doutrinárias.',
   },
   { titulo: 'Unidade', texto: 'Trabalhar em prol da unidade visível do corpo de Cristo.' },
   {
@@ -188,7 +188,7 @@ export function PaginaInicial() {
             <p className="site-sobretitulo">{sigla}</p>
             <h1>{nome}</h1>
             <p className="site-lead">
-              Pastores e líderes de diferentes denominações, unidos em comunhão e no serviço à cidade, com Jesus Cristo
+              Ministros de diferentes denominações, unidos em comunhão e no serviço à cidade, com Jesus Cristo
               como único Senhor e a Bíblia Sagrada como regra de fé e prática.
             </p>
             <div className="site-acoes">
@@ -206,7 +206,7 @@ export function PaginaInicial() {
           <div className="site-largura">
             <h2 id="quem-somos">Quem somos</h2>
             <p>
-              O COMEP é uma associação civil de natureza religiosa, sem fins lucrativos, formada por pastores e líderes
+              O COMEP é uma associação civil de natureza religiosa, sem fins lucrativos, formada por ministros
               evangélicos de Parauapebas. É independente: não é subordinado a igrejas, denominações ou convenções, e
               respeita a autonomia de cada uma delas.
             </p>
@@ -234,7 +234,7 @@ export function PaginaInicial() {
             <div>
               <h2>Quer fazer parte?</h2>
               <p>
-                Podem se associar pastores e líderes evangélicos de Parauapebas com título reconhecido pela sua
+                Podem se associar ministros evangélicos de Parauapebas com título reconhecido pela sua
                 denominação, que compartilhem os objetivos e os princípios do Conselho.
               </p>
               <Link to="/associar" className="botao">
@@ -728,7 +728,7 @@ export function IgrejasPagina() {
         <div className="site-largura site-texto">
           <h1>Igrejas do COMEP</h1>
           <p>
-            As igrejas de Parauapebas que têm pastores e líderes associados ao Conselho. Cada igreja mantém a sua autonomia; o
+            As igrejas de Parauapebas que têm ministros associados ao Conselho. Cada igreja mantém a sua autonomia; o
             COMEP as representa e apoia.
           </p>
           <MostrarCarga carga={carga} recarregar={recarregar}>

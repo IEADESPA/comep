@@ -141,8 +141,8 @@ export function MinhaIgreja() {
             ) : (
               <Aviso titulo="Nenhuma igreja encontrada">
                 <p>
-                  Este painel é do pastor presidente. Se você preside uma igreja e ela não aparece aqui, peça à secretaria para marcar
-                  você como pastor presidente na sua ficha.
+                  Este painel é do presidente da igreja. Se você preside uma igreja e ela não aparece aqui, peça à secretaria para marcar
+                  você como presidente da igreja na sua ficha.
                 </p>
               </Aviso>
             )

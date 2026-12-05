@@ -30,7 +30,7 @@ export function PendenciasCredencial({
             {propria ? (
               <>
                 Foto, CPF e filiação você preenche em <Link to="/meu-perfil">Meu perfil</Link>. Título, igreja e função são
-                com a secretaria. A sigla e o CNPJ da igreja: o pastor presidente informa (o CNPJ, à secretaria).
+                com a secretaria. A sigla e o CNPJ da igreja: o presidente da igreja informa (o CNPJ, à secretaria).
               </>
             ) : (
               'Foto, CPF e filiação: o próprio associado preenche no perfil, ou a secretaria na ficha do ministro. Sigla e CNPJ: no cadastro da igreja.'

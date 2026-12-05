@@ -97,7 +97,7 @@ export function descreverSituacao(s: SituacaoIgreja, hoje: string): string {
   if (s.situacao === 'em_analise') return 'a secretaria está conferindo o cadastro'
   if (s.situacao === 'suspensa') {
     const o = porqueSuspensa(s)
-    if (s.perfil_bloqueado) return `${o} · perfil do pastor bloqueado`
+    if (s.perfil_bloqueado) return `${o} · perfil do presidente da igreja bloqueado`
     return `${o} · ${s.prazo_ate ? fraseParaMandar(hoje, s.prazo_ate) : 'acabou o prazo para mandar'}`
   }
   if (s.pendencias.length > 0) {
@@ -135,7 +135,7 @@ export async function carregarIgrejasComSituacao() {
   return ok(igrejas.dados.map<LinhaIgreja>((i) => ({ ...i, s: porId.get(i.id) ?? null })))
 }
 
-export const PASSOS_IGREJA = ['Dados da igreja', 'Endereço e contato', 'Pastor e diretoria', 'Documentos', 'Revisar'] as const
+export const PASSOS_IGREJA = ['Dados da igreja', 'Endereço e contato', 'Presidente e diretoria', 'Documentos', 'Revisar'] as const
 
 /** O documento de cada tipo: o que vale hoje, o seguinte já conferido (o antecipado), o que espera a conferência e o recusado. */
 export function documentosDoTipo(documentos: DocumentoIgreja[], tipo: DocumentoIgreja['tipo'], hoje = hojeIso()) {

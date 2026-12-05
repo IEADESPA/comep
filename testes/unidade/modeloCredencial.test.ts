@@ -131,7 +131,7 @@ describe('dados na credencial', () => {
     assert.equal(valores.desde, '01/06/2021')
     assert.equal(valores.validade, '31/12/2029')
     assert.equal(valores.igreja, 'IEADMEP')
-    assert.equal(valores.titulo_funcao, 'Pastor(a) · Pastor(a) presidente da congregação')
+    assert.equal(valores.titulo_funcao, 'Pastor(a) · Presidente da igreja')
   })
 
   it('dado obrigatório que falta aparece como "—"; o pai, se não houver, fica em branco', () => {

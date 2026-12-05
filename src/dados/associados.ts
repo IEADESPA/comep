@@ -20,7 +20,7 @@ export const NOME_DA_FORMA_ADMISSAO: Record<FormaAdmissao, string> = {
 }
 
 const MENSAGEM_PRESIDENTE_REPETIDO =
-  'Esta igreja já tem um pastor presidente marcado. Desmarque o anterior na ficha dele primeiro.'
+  'Esta igreja já tem um presidente marcado. Desmarque o anterior na ficha dele primeiro.'
 
 /**
  * Sugestões para o campo "função na igreja" (texto livre).

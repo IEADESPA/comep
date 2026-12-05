@@ -63,7 +63,7 @@ export function Valores({ podeEditar, aoMudar }: { podeEditar: boolean; aoMudar:
       <h2 id="titulo-valores">Valores da contribuição</h2>
       <p className="detalhe">
         Definidos pela Assembleia Ordinária (Art. 7º, §3º). Um valor novo não apaga o anterior: passa a valer na data de
-        início, e o histórico fica guardado. O presidente de igreja é quem tem esse perfil (pastor presidente marcado na
+        início, e o histórico fica guardado. O presidente de igreja é quem tem esse perfil (marcado como presidente da igreja na
         ficha do ministro).
       </p>
       <MostrarCarga carga={carga} recarregar={recarregar}>

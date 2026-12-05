@@ -518,7 +518,7 @@ function MinhaIgrejaEHistorico({
                 <span className="linha-corpo">
                   <strong>
                     {v.igreja?.nome}
-                    {v === atual && v.pastor_presidente && ' · pastor presidente'}
+                    {v === atual && v.pastor_presidente && ' · presidente da igreja'}
                   </strong>
                   <span>
                     {[v.funcao, `${v.inicio ? formatarData(v.inicio) : '?'} ${v.fim ? `a ${formatarData(v.fim)}` : 'até hoje'}`]
@@ -602,7 +602,7 @@ function MinhaIgrejaEHistorico({
                   checked={troca.pastorPresidente}
                   onChange={(e) => setTroca({ ...troca, pastorPresidente: e.target.checked })}
                 />
-                Serei o pastor presidente da igreja nova
+                Serei o presidente da igreja nova
               </label>
               <label>
                 Observação

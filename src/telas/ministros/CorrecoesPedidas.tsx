@@ -14,7 +14,7 @@ export function CorrecoesPedidas() {
       <CabecalhoFuncao
         modulo="Ministros e inscrições"
         titulo="Correções pedidas"
-        sub="Os ministros pedem pelo perfil, e o pastor presidente, pela igreja. O pedido com documento se confere com ele aberto ao lado. Aceita, a correção entra sozinha no cadastro."
+        sub="Os ministros pedem pelo perfil, e o presidente da igreja, pela Minha igreja. O pedido com documento se confere com ele aberto ao lado. Aceita, a correção entra sozinha no cadastro."
       />
       <CorrecoesPendentes />
       <TrocasPendentes />

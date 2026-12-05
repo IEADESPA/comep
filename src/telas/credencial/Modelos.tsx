@@ -58,7 +58,7 @@ const CONDICOES: readonly { tipo: TipoCondicao; nome: string; grupo: 'Da pessoa'
   { tipo: 'cargo', nome: 'Cargo na diretoria do COMEP', grupo: 'Da pessoa' },
   { tipo: 'titulo', nome: 'Título ministerial', grupo: 'Da pessoa' },
   { tipo: 'tempo', nome: 'Tempo de COMEP (anos)', grupo: 'Da pessoa' },
-  { tipo: 'pastor_presidente', nome: 'Pastor presidente de igreja', grupo: 'Da pessoa' },
+  { tipo: 'pastor_presidente', nome: 'Presidente de igreja', grupo: 'Da pessoa' },
   { tipo: 'jubilado', nome: 'Jubilado', grupo: 'Da pessoa' },
   { tipo: 'comissao', nome: 'Membro de uma comissão', grupo: 'Da pessoa' },
   { tipo: 'admissao', nome: 'Forma de admissão', grupo: 'Da pessoa' },
@@ -113,7 +113,7 @@ function resumoDaRegra(m: ModeloGrupo, o: Opcoes | null): string {
   if (m.tipo === 'readequacao') return 'Os ministros das igrejas sem registro (em readequação)'
   const partes = m.regra.condicoes.map((c) => {
     if (c.tipo === 'tempo') return `${c.anos} anos ou mais de COMEP`
-    if (c.tipo === 'pastor_presidente') return 'pastores presidentes'
+    if (c.tipo === 'pastor_presidente') return 'presidentes de igreja'
     if (c.tipo === 'jubilado') return 'jubilados'
     if (c.tipo === 'periodo') return `de ${formatarData(c.de ?? '')} a ${formatarData(c.ate ?? '')}`
     if (c.tipo === 'mandato') return `até ${formatarData(c.ate ?? '')} (o mandato)`
@@ -810,7 +810,7 @@ function EditarCondicao({
         </label>
       )}
       {(c.tipo === 'pastor_presidente' || c.tipo === 'jubilado') && (
-        <span className="detalhe">{c.tipo === 'jubilado' ? 'Os jubilados.' : 'Os pastores presidentes das igrejas (marcados na ficha).'}</span>
+        <span className="detalhe">{c.tipo === 'jubilado' ? 'Os jubilados.' : 'Os presidentes das igrejas (marcados na ficha).'}</span>
       )}
       {c.tipo === 'periodo' && (
         <div className="form-linha">
@@ -902,7 +902,7 @@ function Exclusivo({
             {daIgreja.map((a) => (
               <option key={a.pessoa_id} value={a.pessoa_id}>
                 {a.nome}
-                {a.pastor_presidente ? ', pastor presidente' : ''}
+                {a.pastor_presidente ? ', presidente da igreja' : ''}
               </option>
             ))}
           </select>

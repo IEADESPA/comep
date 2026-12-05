@@ -99,7 +99,7 @@ export function PainelIgrejas() {
                               {vencendo.length === 1 ? '1 igreja tem documento' : `${vencendo.length} igrejas têm documento`} vencendo nos
                               próximos 60 dias
                             </strong>
-                            <span>Os avisos vão ao pastor presidente; a responsabilidade é dele.</span>
+                            <span>Os avisos vão ao presidente da igreja; a responsabilidade é dele.</span>
                           </Link>
                         </li>
                       )}

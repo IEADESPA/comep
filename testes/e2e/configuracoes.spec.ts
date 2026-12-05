@@ -148,8 +148,8 @@ test('pastor presidente paga como presidente de igreja; a jubilação é da asse
   await expect(contribuicao).toContainText('Categoria: Presidente de igreja — R$ 40,00 por mês ou R$ 400,00 por ano')
 
   await abrirAbaDaFicha(page, 'Igreja')
-  await page.getByRole('button', { name: 'Desmarcar pastor presidente' }).click()
-  await expect(mensagem(page, 'Desmarcado como pastor presidente.')).toBeVisible()
+  await page.getByRole('button', { name: 'Desmarcar presidente da igreja' }).click()
+  await expect(mensagem(page, 'Desmarcado como presidente da igreja.')).toBeVisible()
   await abrirAbaDaFicha(page, 'Contribuição')
   await expect(contribuicao).toContainText('Categoria: Não presidente de igreja — R$ 20,00 por mês')
 

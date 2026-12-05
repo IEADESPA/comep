@@ -629,7 +629,7 @@ export function IgrejaSuspensa({ dados, concluir }: { dados: DadosDaMinhaIgreja;
                 ['Empréstimos do patrimônio', 'bloqueados'],
                 ['Pedidos e correções dos ministros', 'bloqueados'],
                 ['O contato e as filiais da igreja', 'bloqueados'],
-                ['O seu perfil de pastor presidente', `bloqueado em ${formatarData(somarDias(prazo, 1))}, se o documento não chegar`],
+                ['O seu perfil de presidente da igreja', `bloqueado em ${formatarData(somarDias(prazo, 1))}, se o documento não chegar`],
               ].map(([t, s]) => (
                 <li key={t} className="limite-ruim">
                   <Icone nome="cadeado" tamanho={17} traco={2.4} />
