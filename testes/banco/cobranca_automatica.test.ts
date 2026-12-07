@@ -5,6 +5,10 @@
 // O regime especial (decisão do presidente de 07/12/2026): as mensalidades só valem desde 01/04/2027. Os testes montam
 // os 9 valores como na produção (valendo desde 01/04/2027) e provam que nada é cobrado antes.
 //
+// Nada antecipado (o B5 do portão, 07/12/2026, o caminho conservador enquanto o presidente não decide): a rotina só gera
+// o exercício de hoje, a partir do 1º dia dele (1º de abril). No dia do deploy (07/12/2026) ela não cria nada, e o
+// 2027/2028 nasce em 01/04/2027 (antes disso, só pelo botão "Gerar agora", se a tesouraria quiser).
+//
 // O "hoje" de cada rodada vem do parâmetro `p_agora` (um instante), como o pg_cron chamaria às 06h00 UTC (03h00 em
 // Parauapebas). Dados de mentira. Rodar: npm test
 
@@ -90,13 +94,27 @@ async function montar() {
 const MESES_2027 = ['2027-04', '2027-05', '2027-06', '2027-07', '2027-08', '2027-09', '2027-10', '2027-11', '2027-12', '2028-01', '2028-02', '2028-03']
 
 describe('A cobrança automática — a rotina diária (Onda 1, entrega 1)', () => {
-  describe('em dezembro de 2026, com o regime especial', () => {
+  describe('nada antecipado: o exercício só a partir do 1º dia dele (o portão, B5)', () => {
+    it('em 07/12/2026 (o dia do deploy) a rotina não cria nada; em 01/04/2027 cria o exercício 2027/2028', async () => {
+      const m = await montar()
+      const total = async () => (await m.db.query<{ n: number }>('select count(*)::int as n from public.cobrancas')).rows[0].n
+      for (const dia of ['2026-12-07', '2026-12-31', '2027-01-15', '2027-03-31']) {
+        assert.equal(await m.rodar(madrugada(dia)), 0, dia)
+      }
+      assert.equal(await total(), 0)
+      assert.deepEqual(await m.avisos(m.tesouraria), [])
+      assert.equal(await m.rodar(madrugada('2027-04-01')), 4 * 12)
+      assert.deepEqual((await m.cobrancas('antigo')).map((c) => c.competencia), MESES_2027)
+    })
+  })
+
+  describe('a partir de 01/04/2027, com o regime especial', () => {
     let m: Awaited<ReturnType<typeof montar>>
     let criadasNaPrimeira: number
 
     before(async () => {
       m = await montar()
-      criadasNaPrimeira = await m.rodar(madrugada('2026-12-08'))
+      criadasNaPrimeira = await m.rodar(madrugada('2027-04-01'))
     })
 
     it('não cobra nada antes de abril de 2027 e gera abril/2027 a março/2028 de cada associado ativo', async () => {
@@ -130,14 +148,14 @@ describe('A cobrança automática — a rotina diária (Onda 1, entrega 1)', () 
     })
 
     it('rodar de novo no mesmo dia e no dia seguinte não cria nada nem avisa de novo', async () => {
-      assert.equal(await m.rodar(madrugada('2026-12-08')), 0)
-      assert.equal(await m.rodar(madrugada('2026-12-09')), 0)
+      assert.equal(await m.rodar(madrugada('2027-04-01')), 0)
+      assert.equal(await m.rodar(madrugada('2027-04-02')), 0)
       assert.equal((await m.avisos(m.tesouraria)).length, 1)
     })
 
     it('o associado aprovado depois entra na rodada seguinte, e o aviso do dia conta só as dele', async () => {
-      await m.associar('novo', { admitido: '2026-12-20' })
-      assert.equal(await m.rodar(madrugada('2026-12-21')), 12)
+      await m.associar('novo', { admitido: '2027-04-20' })
+      assert.equal(await m.rodar(madrugada('2027-04-21')), 12)
       assert.deepEqual(
         (await m.cobrancas('novo')).map((c) => c.competencia),
         MESES_2027,
@@ -145,7 +163,7 @@ describe('A cobrança automática — a rotina diária (Onda 1, entrega 1)', () 
       const lista = await m.avisos(m.tesouraria)
       assert.equal(lista.length, 2)
       assert.match(lista[1].texto, /12 cobranças novas/)
-      assert.equal(lista[1].chave, 'cobrancas-geradas:2026-12-21')
+      assert.equal(lista[1].chave, 'cobrancas-geradas:2027-04-21')
     })
 
     it('a cobrança cancelada à mão pela tesouraria não volta pela rotina', async () => {
@@ -156,7 +174,7 @@ describe('A cobrança automática — a rotina diária (Onda 1, entrega 1)', () 
         )
       ).rows[0].id
       await como(m.db, m.tesouraria, () => m.db.query("select public.cancelar_cobranca($1, 'Cancelada à mão no teste')", [alvo]))
-      assert.equal(await m.rodar(madrugada('2026-12-22')), 0)
+      assert.equal(await m.rodar(madrugada('2027-04-22')), 0)
       assert.ok(!(await m.cobrancas('antigo')).some((c) => c.competencia === '2027-05'))
     })
   })
@@ -169,7 +187,7 @@ describe('A cobrança automática — a rotina diária (Onda 1, entrega 1)', () 
       await m.db.query("insert into public.associados (pessoa_id, forma_admissao, admitido_em) values ($1, 'cadastro_inicial', '2020-01-01')", [eu])
       await como(m.db, usuario, () => m.db.query("select public.escolher_plano($1, 2027, 'anual')", [eu]))
       assert.equal((await m.db.query<{ n: number }>('select count(*)::int as n from public.cobrancas where pessoa_id = $1', [eu])).rows[0].n, 0)
-      await m.rodar(madrugada('2026-12-08'))
+      await m.rodar(madrugada('2027-04-01'))
       const lista = (
         await m.db.query<Cobranca>(
           "select tipo::text as tipo, exercicio, valor::text as valor, to_char(competencia, 'YYYY-MM') as competencia from public.cobrancas where pessoa_id = $1 and situacao <> 'cancelada'",
@@ -193,7 +211,7 @@ describe('A cobrança automática — a rotina diária (Onda 1, entrega 1)', () 
         end $$;
         create trigger falha_de_teste before insert on public.cobrancas for each row execute function public.falha_de_teste();
       `)
-      assert.equal(await m.rodar(madrugada('2026-12-08')), 3 * 12)
+      assert.equal(await m.rodar(madrugada('2027-04-01')), 3 * 12)
       assert.deepEqual(await m.cobrancas('antigo'), [])
       assert.equal((await m.cobrancas('reuniao')).length, 12)
       for (const quem of [m.admin, m.tesouraria]) {
@@ -217,12 +235,15 @@ describe('A cobrança automática — a rotina diária (Onda 1, entrega 1)', () 
       )
     })
 
-    it('quando já há valor que começa a valer no exercício seguinte, ele entra com o valor novo', async () => {
+    it('o valor que começa no exercício seguinte não antecipa nada: o 2028/2029 nasce em 01/04/2028, com o valor novo', async () => {
       const m = await montar()
       await m.db.exec(
         "insert into public.valores_contribuicao (categoria, tipo, valor, vigente_desde) values ('nao_presidente', 'mensal', 25, '2028-04-01')",
       )
       await m.rodar(madrugada('2027-10-20'))
+      await m.rodar(madrugada('2028-03-31'))
+      assert.deepEqual((await m.cobrancas('antigo')).map((c) => c.competencia), MESES_2027)
+      await m.rodar(madrugada('2028-04-01'))
       const lista = await m.cobrancas('antigo')
       assert.equal(lista.length, 24)
       assert.ok(lista.filter((c) => c.exercicio === 2028).every((c) => c.valor === '25.00'))
@@ -237,14 +258,11 @@ describe('A cobrança automática — a rotina diária (Onda 1, entrega 1)', () 
         (await m.db.query<{ d: string }>("select to_char(interno.hoje_comep('2027-04-01 02:30:00+00'), 'YYYY-MM-DD') as d")).rows[0].d,
         '2027-03-31',
       )
-      // com um valor que começa em 2028: no dia 31/03/2027 o "próximo" é 2027/2028; em 01/04/2027, é 2028/2029
-      await m.db.exec(
-        "insert into public.valores_contribuicao (categoria, tipo, valor, vigente_desde) values ('nao_presidente', 'mensal', 25, '2028-04-01')",
-      )
-      await m.rodar('2027-04-01 02:30:00+00')
-      assert.ok(!(await m.cobrancas('antigo')).some((c) => c.exercicio === 2028))
+      // às 23h30 de 31/03 ainda é o exercício 2026/2027 (nada, pelo regime especial); às 03h de 01/04, o 2027/2028
+      assert.equal(await m.rodar('2027-04-01 02:30:00+00'), 0)
+      assert.deepEqual(await m.cobrancas('antigo'), [])
       await m.rodar('2027-04-01 06:00:00+00')
-      assert.ok((await m.cobrancas('antigo')).some((c) => c.exercicio === 2028))
+      assert.deepEqual((await m.cobrancas('antigo')).map((c) => c.competencia), MESES_2027)
     })
   })
 
@@ -252,7 +270,7 @@ describe('A cobrança automática — a rotina diária (Onda 1, entrega 1)', () 
     it('sem ninguém na tesouraria, o aviso vai para a presidência', async () => {
       const m = await montar()
       await m.db.query("update public.perfis_acesso set arquivado_em = now() where perfil = 'tesouraria'")
-      await m.rodar(madrugada('2026-12-08'))
+      await m.rodar(madrugada('2027-04-01'))
       assert.equal((await m.avisos(m.presidencia)).length, 1)
     })
 
@@ -292,13 +310,14 @@ describe('A cobrança automática — a rotina diária (Onda 1, entrega 1)', () 
     it('um valor lançado por engano valendo desde janeiro de 2027 não vira cobrança de janeiro a março pela rotina', async () => {
       const m = await montar()
       await valorPorEngano(m)
-      assert.equal(await m.rodar(madrugada('2027-01-05')), 4 * 12)
-      assert.equal(await antesDeAbril(m), 0)
-      assert.deepEqual((await m.cobrancas('antigo')).map((c) => c.competencia), MESES_2027)
-      // e nos dias seguintes também não
+      assert.equal(await m.rodar(madrugada('2027-01-05')), 0)
       await m.rodar(madrugada('2027-02-10'))
       await m.rodar(madrugada('2027-03-31'))
       assert.equal(await antesDeAbril(m), 0)
+      // e em 01/04/2027 só o exercício novo
+      assert.equal(await m.rodar(madrugada('2027-04-01')), 4 * 12)
+      assert.equal(await antesDeAbril(m), 0)
+      assert.deepEqual((await m.cobrancas('antigo')).map((c) => c.competencia), MESES_2027)
     })
 
     it('a data vem da configuração, não do código: sem ela, a rotina segue só os valores', async () => {
@@ -308,7 +327,7 @@ describe('A cobrança automática — a rotina diária (Onda 1, entrega 1)', () 
       await m.rodar(madrugada('2027-01-05'))
       assert.deepEqual(
         (await m.cobrancas('antigo')).map((c) => c.competencia),
-        ['2027-01', '2027-02', '2027-03', ...MESES_2027],
+        ['2027-01', '2027-02', '2027-03'],
       )
     })
 
@@ -370,7 +389,7 @@ describe('A cobrança automática — a rotina diária (Onda 1, entrega 1)', () 
         }
       }
       assert.equal(await como(m.db, m.tesouraria, () => naTransacao(() => m.db.query('select public.gerar_cobrancas(2027)'))), 1)
-      assert.equal(await naTransacao(() => m.rodar(madrugada('2026-12-08'))), 1)
+      assert.equal(await naTransacao(() => m.rodar(madrugada('2027-04-01'))), 1)
       assert.equal(await minhaTrava(), 0)
     })
   })

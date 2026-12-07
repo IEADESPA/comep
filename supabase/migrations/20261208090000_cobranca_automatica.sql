@@ -4,10 +4,10 @@
 --   * uma rotina diária no banco, às 3 h de Parauapebas, gera sozinha as cobranças que faltarem, sem duplicar. Ela usa
 --     a mesma `interno.gerar_cobrancas_pessoa` do botão (20261127170000): o que já existe não se repete, a cobrança
 --     cancelada à mão não volta, o jubilado é isento e o mês sem valor em vigor não é cobrado;
---   * os exercícios de cada rodada: o corrente e, quando já houver valor que COMEÇA a valer no exercício seguinte, também
---     o seguinte. É o caso do regime especial (decisão do presidente de 07/12/2026): os valores valem desde 01/04/2027,
---     e em dezembro de 2026 a rotina já gera abril de 2027 a março de 2028, sem nada antes de abril. Em tempo normal,
---     com os valores antigos, ela não gera dois anos à frente (o valor reajustado pela AGO entraria velho);
+--   * o exercício de cada rodada: só o de hoje, a partir do 1º dia dele (1º de abril), nunca antecipado (o B5 do portão,
+--     07/12/2026: o caminho conservador enquanto o presidente não decide se antecipa em dezembro). No regime especial
+--     (os valores valem desde 01/04/2027), a rotina não cria nada no dia do deploy, e o 2027/2028 nasce em 01/04/2027;
+--     antes disso, só pelo botão, se a tesouraria quiser. O valor reajustado pela AGO entra no exercício certo;
 --   * a tesouraria recebe um aviso no sino SÓ quando a rodada cria cobrança nova (sem ninguém na tesouraria, a
 --     presidência). A falha de um associado não para a rodada: ela segue com os outros e avisa o administrador técnico
 --     e a tesouraria, só com o número;
@@ -42,31 +42,7 @@ comment on function interno.hoje_comep(timestamptz) is
 
 
 -- ---------------------------------------------------------------------
--- 2. Os exercícios que a rotina gera num dia
--- ---------------------------------------------------------------------
-create function interno.exercicios_a_gerar(p_hoje date)
-returns integer[]
-language sql
-stable
-security definer
-set search_path = ''
-as $$
-  select case
-    when exists (
-      select 1 from public.valores_contribuicao v
-      where v.arquivado_em is null and v.tipo in ('mensal', 'anual')
-        and interno.exercicio_de(v.vigente_desde) = interno.exercicio_de(p_hoje) + 1
-    ) then array[interno.exercicio_de(p_hoje), interno.exercicio_de(p_hoje) + 1]
-    else array[interno.exercicio_de(p_hoje)]
-  end;
-$$;
-comment on function interno.exercicios_a_gerar(date) is
-  'O exercício de hoje e, quando já há valor que começa a valer no exercício seguinte, também o seguinte (regime '
-  'especial: em dezembro de 2026, o 2027/2028). Onda 1, 07/12/2026.';
-
-
--- ---------------------------------------------------------------------
--- 3. Quem recebe o aviso das cobranças: a tesouraria; sem ninguém nela, a presidência
+-- 2. Quem recebe o aviso das cobranças: a tesouraria; sem ninguém nela, a presidência
 -- ---------------------------------------------------------------------
 create function interno.pessoas_com_perfil(p_perfis public.perfil_acesso[])
 returns uuid[]
@@ -95,7 +71,7 @@ $$;
 
 
 -- ---------------------------------------------------------------------
--- 4. A guarda do regime especial: de quando a rotina gera (o portão de 07/12/2026, M5)
+-- 3. A guarda do regime especial: de quando a rotina gera (o portão de 07/12/2026, M5)
 -- ---------------------------------------------------------------------
 alter table public.config_financeiro
   add column cobranca_automatica_desde date
@@ -110,7 +86,7 @@ update public.config_financeiro set cobranca_automatica_desde = '2027-04-01' whe
 
 
 -- ---------------------------------------------------------------------
--- 5. A rotina
+-- 4. A rotina
 -- ---------------------------------------------------------------------
 create function interno.rodar_cobrancas(p_agora timestamptz default now())
 returns integer
@@ -119,42 +95,34 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_hoje       date := interno.hoje_comep(p_agora);
-  v_exercicios integer[] := interno.exercicios_a_gerar(interno.hoje_comep(p_agora));
-  v_exercicio  integer;
-  v_pessoa     uuid;
-  v_criadas    integer;
-  v_total      integer := 0;
-  v_onde       text[] := '{}';
-  v_falharam   uuid[] := '{}';
-  v_desde      date;
+  v_hoje      date := interno.hoje_comep(p_agora);
+  -- só o exercício de hoje: ele começou em 1º de abril (nunca o seguinte antecipado; o B5 do portão)
+  v_exercicio integer := interno.exercicio_de(interno.hoje_comep(p_agora));
+  v_pessoa    uuid;
+  v_total     integer := 0;
+  v_falharam  uuid[] := '{}';
+  v_desde     date;
 begin
   -- a mesma trava do botão, antes das travas por pessoa: um espera o outro terminar (sem a trava em cruz)
   perform pg_advisory_xact_lock(hashtext('comep: gerar cobranças'));
   select c.cobranca_automatica_desde into v_desde from public.config_financeiro c where c.id;
 
-  foreach v_exercicio in array v_exercicios loop
-    -- a guarda do regime especial: nada de exercício que começa antes da data configurada (o 1º de abril dele)
-    continue when v_desde is not null and make_date(v_exercicio, 4, 1) < v_desde;
-    v_criadas := 0;
-    for v_pessoa in
-      select a.pessoa_id from public.associados a
-      where a.arquivado_em is null and a.situacao = 'ativo'
-      order by a.numero_registro
-    loop
-      -- cada associado na sua própria subtransação: a falha de um não desfaz nem para os outros
-      begin
-        v_criadas := v_criadas + interno.gerar_cobrancas_pessoa(v_pessoa, v_exercicio);
-      exception when others then
-        if not v_pessoa = any (v_falharam) then
-          v_falharam := v_falharam || v_pessoa;
-        end if;
-      end;
-    end loop;
-    if v_criadas > 0 then
-      v_onde := v_onde || (v_exercicio || '/' || (v_exercicio + 1));
-    end if;
-    v_total := v_total + v_criadas;
+  -- a guarda do regime especial: nada de exercício que começa antes da data configurada (o 1º de abril dele)
+  if v_desde is not null and make_date(v_exercicio, 4, 1) < v_desde then
+    return 0;
+  end if;
+
+  for v_pessoa in
+    select a.pessoa_id from public.associados a
+    where a.arquivado_em is null and a.situacao = 'ativo'
+    order by a.numero_registro
+  loop
+    -- cada associado na sua própria subtransação: a falha de um não desfaz nem para os outros
+    begin
+      v_total := v_total + interno.gerar_cobrancas_pessoa(v_pessoa, v_exercicio);
+    exception when others then
+      v_falharam := v_falharam || v_pessoa;
+    end;
   end loop;
 
   -- o aviso só quando criou: um por dia (a chave tem o dia)
@@ -162,7 +130,7 @@ begin
     perform interno.notificar(
       interno.quem_cuida_das_cobrancas(), 'mensalidade', 'Cobranças novas geradas',
       'O sistema gerou sozinho ' || v_total || case when v_total = 1 then ' cobrança nova' else ' cobranças novas' end
-        || ' (exercício ' || array_to_string(v_onde, ' e ') || '). Confira em Financeiro › Contribuições › Cobranças do ano.',
+        || ' (exercício ' || v_exercicio || '/' || (v_exercicio + 1) || '). Confira em Financeiro › Contribuições › Cobranças do ano.',
       '/financeiro/contribuicoes/cobrancas', 'cobrancas-geradas:' || to_char(v_hoje, 'YYYY-MM-DD'));
   end if;
 
@@ -181,14 +149,14 @@ begin
 end;
 $$;
 comment on function interno.rodar_cobrancas(timestamptz) is
-  'A rotina diária das cobranças (Onda 1, 07/12/2026): gera o que faltar nos exercícios de hoje (interno.exercicios_a_gerar) '
-  'para cada associado ativo, pela interno.gerar_cobrancas_pessoa, e avisa a tesouraria só quando cria. Não gera exercício '
+  'A rotina diária das cobranças (Onda 1, 07/12/2026): gera o que faltar no exercício de hoje, a partir do 1º dia dele '
+  '(nunca o seguinte antecipado) para cada associado ativo, pela interno.gerar_cobrancas_pessoa, e avisa a tesouraria só quando cria. Não gera exercício '
   'que começa antes de config_financeiro.cobranca_automatica_desde. Pega a trava do botão antes de tudo. Só o dono do banco '
   'roda (o pg_cron, às 06h00 UTC). O p_agora existe para o teste.';
 
 
 -- ---------------------------------------------------------------------
--- 6. O botão ("Gerar agora"): a mesma trava e a mesma ordem da rotina (o portão de 07/12/2026)
+-- 5. O botão ("Gerar agora"): a mesma trava e a mesma ordem da rotina (o portão de 07/12/2026)
 --    (o resto como na 20261112155108: só a tesouraria ou a presidência, o exercício escolhido, sem a guarda)
 -- ---------------------------------------------------------------------
 create or replace function interno.gerar_cobrancas(p_exercicio integer)
@@ -222,7 +190,7 @@ comment on function interno.gerar_cobrancas(integer) is
 
 
 -- ---------------------------------------------------------------------
--- 7. O agendamento: só com o pg_cron e fora do banco de teste
+-- 6. O agendamento: só com o pg_cron e fora do banco de teste
 -- ---------------------------------------------------------------------
 create function interno.agendar_rotina(p_nome text, p_agenda text, p_comando text)
 returns boolean
@@ -251,10 +219,9 @@ comment on function interno.agendar_rotina(text, text, text) is
 
 
 -- ---------------------------------------------------------------------
--- 8. Permissões: nada disso é da API (o botão fica com as da 20261112155108)
+-- 7. Permissões: nada disso é da API (o botão fica com as da 20261112155108)
 -- ---------------------------------------------------------------------
 revoke all on function interno.hoje_comep(timestamptz) from public;
-revoke all on function interno.exercicios_a_gerar(date) from public;
 revoke all on function interno.pessoas_com_perfil(public.perfil_acesso[]) from public;
 revoke all on function interno.quem_cuida_das_cobrancas() from public;
 revoke all on function interno.rodar_cobrancas(timestamptz) from public;
@@ -262,6 +229,6 @@ revoke all on function interno.agendar_rotina(text, text, text) from public;
 
 
 -- ---------------------------------------------------------------------
--- 9. Todo dia às 03h00 de Parauapebas (06h00 UTC)
+-- 8. Todo dia às 03h00 de Parauapebas (06h00 UTC)
 -- ---------------------------------------------------------------------
 select interno.agendar_rotina('gerar-cobrancas', '0 6 * * *', 'select interno.rodar_cobrancas()');
