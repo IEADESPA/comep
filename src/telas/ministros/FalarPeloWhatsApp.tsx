@@ -9,7 +9,7 @@ import { mandarRecado, type AssuntoRecado } from '../../dados/notificacoes'
 import { privacidadeDe } from '../../dados/privacidade'
 import { useCarregar } from '../../estado/useCarregar'
 import { diaMes, horaCurta } from '../../utilitarios/formatos'
-import { linkDoWhatsApp, numeroDoWhatsApp, telefoneFormatado, tratamento } from '../../utilitarios/whatsapp'
+import { linkDoWhatsApp, numeroDoWhatsApp, telefoneFormatado, tratamento, whatsAppNaFicha } from '../../utilitarios/whatsapp'
 
 // Falar pelo WhatsApp (rodada 15, a proposta "notificacoes", tela "WhatsApp da secretaria"; parte 11):
 // na ficha do ministro, a secretaria escolhe a mensagem pronta, ajusta se quiser e abre o WhatsApp DELA com o texto.
@@ -41,9 +41,10 @@ const TITULO: Record<Pronta, string> = {
 export function FalarPeloWhatsApp({ ficha, situacao }: { ficha: FichaAssociado; situacao: SituacaoContribuicao | null }) {
   const { associado } = ficha
   const [encontros] = useCarregar(listarEncontros)
-  // parte 13: só com os avisos pelo WhatsApp ligados (Meu perfil › Privacidade); sem escolha, vale "não" (S4, 07/12/2026)
+  // parte 13: só com os avisos pelo WhatsApp ligados (Meu perfil › Privacidade); sem escolha, vale "não" (S4, 07/12/2026).
+  // Enquanto a escolha carrega, ou se a leitura falhar, o botão fica fechado (src/utilitarios/whatsapp.ts).
   const [privacidade] = useCarregar(() => privacidadeDe(associado.pessoa_id))
-  const semWhatsapp = privacidade.situacao === 'ok' && !privacidade.dados.receber_whatsapp
+  const whatsapp = whatsAppNaFicha(privacidade)
   const [agora] = useState(() => new Date().toISOString())
   const proxima =
     encontros.situacao === 'ok'
@@ -122,13 +123,17 @@ export function FalarPeloWhatsApp({ ficha, situacao }: { ficha: FichaAssociado; 
           <textarea value={texto} maxLength={1000} onChange={(e) => setEditado(e.target.value)} />
         </label>
       </div>
-      {semWhatsapp && (
+      {whatsapp !== 'ligado' && (
         <p className="detalhe" role="note">
-          Esta pessoa não ligou os avisos pelo WhatsApp (Meu perfil › Privacidade). Mande pelo aplicativo.
+          {whatsapp === 'conferindo'
+            ? 'Conferindo se esta pessoa ligou os avisos pelo WhatsApp…'
+            : whatsapp === 'sem_resposta'
+              ? 'Não deu para saber se esta pessoa ligou os avisos pelo WhatsApp. Mande pelo aplicativo.'
+              : 'Esta pessoa não ligou os avisos pelo WhatsApp (Meu perfil › Privacidade). Mande pelo aplicativo.'}
         </p>
       )}
       <div className="falar-whatsapp-acoes">
-        {!semWhatsapp && (
+        {whatsapp === 'ligado' && (
           <a className="botao" href={linkDoWhatsApp(associado.telefone, texto)} target="_blank" rel="noreferrer">
             <Icone nome="conversa" tamanho={18} />
             Abrir no WhatsApp

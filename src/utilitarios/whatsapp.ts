@@ -1,6 +1,20 @@
 // O botão do WhatsApp (sem custo, sem API paga: PROJETO.md, seção 4.8): abre o WhatsApp de quem clica, já com a
 // mensagem escrita. Quem envia é a própria pessoa (a secretaria); o sistema não manda nada sozinho.
 
+import type { Carga } from './carga'
+
+/**
+ * O "Abrir no WhatsApp" na ficha do ministro (S4, 07/12/2026): só para quem ligou os avisos (Meu perfil ›
+ * Privacidade). Enquanto a escolha carrega, ou se a leitura falhar, fica fechado: sem saber, vale "não".
+ */
+export type WhatsAppNaFicha = 'ligado' | 'desligado' | 'conferindo' | 'sem_resposta'
+
+export function whatsAppNaFicha(escolha: Carga<{ receber_whatsapp: boolean }>): WhatsAppNaFicha {
+  if (escolha.situacao === 'carregando') return 'conferindo'
+  if (escolha.situacao === 'erro') return 'sem_resposta'
+  return escolha.dados.receber_whatsapp ? 'ligado' : 'desligado'
+}
+
 /** Só os números do telefone, com o 55 do Brasil quando vier com DDD (10 ou 11 números). Vazio se não der. */
 export function numeroDoWhatsApp(telefone: string | null | undefined): string {
   const numero = (telefone ?? '').replace(/\D/g, '')

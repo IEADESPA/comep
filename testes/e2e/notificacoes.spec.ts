@@ -39,6 +39,8 @@ function inscricaoFalsa(endereco: string) {
 import { abrirFichaDoMinistro, arquivoDaSessao, mensagemNaTela, sufixoUnico } from './ajuda'
 
 const MINISTRO = 'Ministro de Teste'
+/** A escolha do WhatsApp da pessoa, que a ficha do ministro lê (privacidade_de). */
+const PRIVACIDADE_DE = '**/rest/v1/rpc/privacidade_de*'
 
 async function abrirSino(page: Page) {
   await page.getByRole('button', { name: /^Avisos/ }).click()
@@ -52,6 +54,8 @@ test.describe('a presidência fala com o ministro', () => {
 
   test('na ficha: a mensagem pronta, o WhatsApp com o texto e o "Mandar pelo aplicativo"', async ({ page }, info) => {
     const marca = sufixoUnico(info.project.name)
+    // o WhatsApp só abre para quem ligou os avisos (S4, 07/12/2026); aqui o banco responde que o ministro ligou
+    await page.route(PRIVACIDADE_DE, (rota) => rota.fulfill({ json: { receber_whatsapp: true } }))
     await abrirFichaDoMinistro(page, MINISTRO)
     await page.getByRole('button', { name: 'Falar pelo WhatsApp' }).click()
     const conversa = page.getByRole('region', { name: 'Falar com o ministro' })
@@ -75,6 +79,34 @@ test.describe('a presidência fala com o ministro', () => {
     if (await teto.isVisible()) {
       info.annotations.push({ type: 'teto', description: 'o teto de 30 recados do dia chegou: o recado desta rodada não foi mandado' })
     }
+  })
+
+  test('na ficha: sem os avisos ligados, ou sem saber a escolha, o WhatsApp fica fechado (S4, 07/12/2026)', async ({ page }) => {
+    const NAO_LIGOU = 'Esta pessoa não ligou os avisos pelo WhatsApp (Meu perfil › Privacidade). Mande pelo aplicativo.'
+    const SEM_RESPOSTA = 'Não deu para saber se esta pessoa ligou os avisos pelo WhatsApp. Mande pelo aplicativo.'
+    // enquanto a escolha carrega: fechado (a resposta do banco fica parada até o teste soltar)
+    let responder: (receber: boolean) => void = () => undefined
+    await page.route(PRIVACIDADE_DE, (rota) => {
+      responder = (receber) => void rota.fulfill({ json: { receber_whatsapp: receber } })
+    })
+    await abrirFichaDoMinistro(page, MINISTRO)
+    await page.getByRole('button', { name: 'Falar pelo WhatsApp' }).click()
+    const conversa = page.getByRole('region', { name: 'Falar com o ministro' })
+    const abrir = conversa.getByRole('link', { name: 'Abrir no WhatsApp' })
+    await expect(conversa.getByText('Conferindo se esta pessoa ligou os avisos pelo WhatsApp…')).toBeVisible()
+    await expect(abrir).toHaveCount(0)
+    // a pessoa não ligou: fechado, e a tela diz por quê; o "Mandar pelo aplicativo" continua
+    responder(false)
+    await expect(conversa.getByText(NAO_LIGOU)).toBeVisible()
+    await expect(abrir).toHaveCount(0)
+    await expect(conversa.getByRole('button', { name: 'Mandar pelo aplicativo' })).toBeVisible()
+    // a leitura falhou: fechado também
+    await page.unroute(PRIVACIDADE_DE)
+    await page.route(PRIVACIDADE_DE, (rota) => rota.fulfill({ status: 400, json: { code: 'P0001', message: 'Falha simulada no teste.' } }))
+    await page.reload()
+    await page.getByRole('button', { name: 'Falar pelo WhatsApp' }).click()
+    await expect(conversa.getByText(SEM_RESPOSTA)).toBeVisible()
+    await expect(abrir).toHaveCount(0)
   })
 
   test('Administração › Avisos e notificações mostra quantos ativaram e o envio', async ({ page }) => {

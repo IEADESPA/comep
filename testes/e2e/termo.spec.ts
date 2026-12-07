@@ -78,6 +78,9 @@ test('primeiro acesso: o termo na tela inteira, "Agora não" por 7 dias, o aceit
       const termo = (await resposta.json()) as Record<string, unknown>
       await rota.fulfill({ response: resposta, json: { ...termo, pode_adiar: false, adiar_ate: '2026-11-20' } })
     })
+    // e a leitura das escolhas falha (simulado): a tela não mostra "desligado" no lugar do que está gravado (portão, B2)
+    const minhaPrivacidade = '**/rest/v1/rpc/minha_privacidade*'
+    await nova.route(minhaPrivacidade, (rota) => rota.fulfill({ status: 400, json: { code: 'P0001', message: 'Falha simulada no teste.' } }))
     await nova.goto('painel')
     await expect(nova.getByRole('heading', { name: 'O termo de uso dos seus dados', level: 1 })).toBeVisible()
     await expect(nova.getByRole('button', { name: 'Agora não' })).toHaveCount(0)
@@ -85,7 +88,10 @@ test('primeiro acesso: o termo na tela inteira, "Agora não" por 7 dias, o aceit
     await expect(nova.getByRole('alert').filter({ hasText: 'O prazo para adiar terminou em 20/11/2026.' })).toContainText(
       'Não quer aceitar? Fale com a secretaria: é o pedido de desligamento.',
     )
+    await expect(nova.getByText('Não deu para ler as suas escolhas agora: elas ficam como estão.', { exact: false })).toBeVisible()
+    await expect(nova.getByRole('switch', { name: 'Receber avisos pelo WhatsApp' })).toHaveCount(0)
     await nova.unroute(meuTermo)
+    await nova.unroute(minhaPrivacidade)
 
     // no próximo acesso (dentro dos 7 dias), pergunta de novo; aceita sem mexer no WhatsApp, que fica desligado
     await nova.reload()

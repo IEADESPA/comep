@@ -15,8 +15,11 @@
 --    correção), por `igrejas_para_escolher`. A visão das pendências da credencial deixa de ler o CNPJ direto.
 --
 -- 2. S4 (S2-03; decisão de 25/11/2026): o consentimento do WhatsApp, que o termo chama de opcional, valia "sim" para
---    quem nunca escolheu. Agora nasce "não" e só vale "sim" para quem ligou. A escolha já gravada de cada pessoa não
---    muda: muda só o padrão da coluna e o que se responde quando não há escolha.
+--    quem nunca escolheu. Agora nasce "não" e só vale "sim" para quem ligou. O "sim" gravado até aqui nasceu marcado
+--    (a tela do termo vinha com o WhatsApp ligado, e a linha criada só com os aniversariantes ganhava o padrão "sim"):
+--    pela decisão do presidente de 07/12/2026 ("pode pedir de novo a escolha do WhatsApp"), ele não vale como
+--    consentimento e volta a "não"; a pessoa escolhe de novo, com a opção desmarcada. Nada se apaga: a auditoria guarda
+--    o antes de cada linha. Os aniversariantes sempre nasceram "não" e ficam como estão.
 --
 -- 3. A conferência dos documentos da igreja (decisão de 07/12/2026): o documento que a secretaria ou a presidência
 --    lança pela ficha da igreja (o módulo Igrejas: a ficha e o cadastro da igreja) entra já conferido, mesmo quando
@@ -158,6 +161,10 @@ $$;
 alter table public.privacidade_escolhas alter column receber_whatsapp set default false;
 comment on column public.privacidade_escolhas.receber_whatsapp is
   'Opcional (LGPD, art. 7º, I, e art. 8º): só vale "sim" para quem ligou. Sem escolha, é "não" (decisão de 25/11/2026).';
+
+-- o "sim" que nasceu marcado não vale como consentimento (decisão do presidente de 07/12/2026): volta a "não", e a
+-- pessoa escolhe de novo (o gatilho da auditoria guarda o "sim" de antes de cada linha)
+update public.privacidade_escolhas set receber_whatsapp = false where receber_whatsapp and arquivado_em is null;
 
 create or replace function interno.minha_privacidade()
 returns jsonb

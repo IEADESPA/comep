@@ -207,13 +207,24 @@ function TelaDoTermo({
             )}
             <section className="termo-escolhe" aria-labelledby="titulo-escolhe">
               <h2 id="titulo-escolhe">Você escolhe (opcional)</h2>
-              <Interruptor rotulo="Receber avisos pelo WhatsApp" ligado={whatsapp} aoMudar={(v) => setMudou((m) => ({ ...m, receber_whatsapp: v }))} />
-              <Interruptor
-                rotulo="Aparecer na lista de aniversariantes"
-                ligado={aniversario}
-                aoMudar={(v) => setMudou((m) => ({ ...m, aparecer_aniversariantes: v }))}
-              />
-              <span className="detalhe">Muda quando quiser, em Meu perfil › Privacidade.</span>
+              {/* sem saber o que a pessoa já escolheu, a tela não mostra "desligado" no lugar do gravado (portão, B2) */}
+              {gravado.situacao === 'carregando' ? (
+                <span className="detalhe">Carregando as suas escolhas…</span>
+              ) : gravado.situacao === 'erro' ? (
+                <span className="detalhe" role="note">
+                  Não deu para ler as suas escolhas agora: elas ficam como estão. Mude quando quiser, em Meu perfil › Privacidade.
+                </span>
+              ) : (
+                <>
+                  <Interruptor rotulo="Receber avisos pelo WhatsApp" ligado={whatsapp} aoMudar={(v) => setMudou((m) => ({ ...m, receber_whatsapp: v }))} />
+                  <Interruptor
+                    rotulo="Aparecer na lista de aniversariantes"
+                    ligado={aniversario}
+                    aoMudar={(v) => setMudou((m) => ({ ...m, aparecer_aniversariantes: v }))}
+                  />
+                  <span className="detalhe">Muda quando quiser, em Meu perfil › Privacidade.</span>
+                </>
+              )}
             </section>
             <label className="termo-aceite">
               <input type="checkbox" checked={li} onChange={(e) => setLi(e.target.checked)} />

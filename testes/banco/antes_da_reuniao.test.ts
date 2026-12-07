@@ -456,20 +456,57 @@ describe('Antes da reunião (14/12/2026)', () => {
 // O que já estava gravado quando a migração chega
 // -----------------------------------------------------------------------
 describe('Antes da reunião — o que já existia na produção', () => {
-  it('o WhatsApp: a escolha gravada fica como está (o "sim" e o "não"); só o padrão muda', async () => {
+  // Decisão do presidente (07/12/2026, B3 do portão): o "sim" do WhatsApp gravado antes nasceu marcado na tela (ou pelo
+  // padrão da coluna) e não vale como consentimento. A migração o volta a "não" e a pessoa escolhe de novo, com a opção
+  // desmarcada. Nada se apaga: a auditoria guarda o antes. Os aniversariantes sempre nasceram "não": ficam como estão.
+  it('o WhatsApp: o "sim" gravado antes volta a "não" (a pessoa escolhe de novo); o "não" e os aniversariantes ficam', async () => {
     const db = await criarBanco({ antesDe: MIGRACAO })
-    const escolheuSim = await criarUsuario(db, 'sim@antes.local', 'Escolheu Sim Fictício')
+    const um = async <T>(sql: string, params: unknown[] = []) => (await db.query<T>(sql, params)).rows[0]
+    const termo = (await um<{ id: string }>('select id from public.termos_uso where publicado_em is not null and arquivado_em is null order by versao desc limit 1')).id
+    const aceitouSemMexer = await criarUsuario(db, 'aceitou@antes.local', 'Aceitou com o Sim Marcado Fictício')
+    const ligou = await criarUsuario(db, 'ligou@antes.local', 'Ligou na Privacidade Fictício')
+    const soAniversario = await criarUsuario(db, 'aniversario@antes.local', 'Só os Aniversariantes Fictício')
     const escolheuNao = await criarUsuario(db, 'nao@antes.local', 'Escolheu Não Fictício')
-    await como(db, escolheuSim, () => db.query('select public.salvar_privacidade($1::jsonb)', [JSON.stringify({ receber_whatsapp: true })]))
+    // a tela antiga mandava o WhatsApp já marcado
+    await como(db, aceitouSemMexer, () => db.query("select public.aceitar_termo($1, 'Celular · Chrome', true, true, false)", [termo]))
+    await como(db, ligou, () => db.query('select public.salvar_privacidade($1::jsonb)', [JSON.stringify({ receber_whatsapp: true })]))
+    // só os aniversariantes: a linha nasceu com o padrão da coluna ("sim" no WhatsApp)
+    await como(db, soAniversario, () => db.query('select public.salvar_privacidade($1::jsonb)', [JSON.stringify({ aparecer_aniversariantes: true })]))
     await como(db, escolheuNao, () => db.query('select public.salvar_privacidade($1::jsonb)', [JSON.stringify({ receber_whatsapp: false })]))
-    const antes = (await db.query('select pessoa_id, receber_whatsapp, atualizado_em from public.privacidade_escolhas order by pessoa_id')).rows
+    const escolhas = async () =>
+      (await db.query<{ pessoa_id: string; receber_whatsapp: boolean; aparecer_aniversariantes: boolean; atualizado_em: string }>(
+        'select e.pessoa_id, p.usuario_id, e.receber_whatsapp, e.aparecer_aniversariantes, e.atualizado_em from public.privacidade_escolhas e join public.pessoas p on p.id = e.pessoa_id where e.arquivado_em is null order by p.nome',
+      )).rows as { usuario_id: string; pessoa_id: string; receber_whatsapp: boolean; aparecer_aniversariantes: boolean; atualizado_em: string }[]
+    const antes = await escolhas()
+    assert.deepEqual(antes.map((e) => e.receber_whatsapp), [true, false, true, true])
+    // na auditoria, as mudanças do WhatsApp de "sim" para "não" (a linha do "não" já tem uma: nasceu "sim" e mudou)
+    const desligadas = async () =>
+      (await um<{ n: number }>(
+        "select count(*)::int as n from public.auditoria where tabela = 'privacidade_escolhas' and operacao = 'UPDATE' and (dados_antes ->> 'receber_whatsapp')::boolean and not (dados_depois ->> 'receber_whatsapp')::boolean",
+      )).n
+    const desligadasAntes = await desligadas()
+
     await aplicarMigracao(db, MIGRACAO)
-    const depois = (await db.query('select pessoa_id, receber_whatsapp, atualizado_em from public.privacidade_escolhas order by pessoa_id')).rows
-    assert.deepEqual(depois, antes)
+
+    const depois = await escolhas()
+    // nenhuma linha some; todos ficam com "não" no WhatsApp; os aniversariantes não mudam
+    assert.deepEqual(depois.map((e) => e.pessoa_id), antes.map((e) => e.pessoa_id))
+    assert.deepEqual(depois.map((e) => e.receber_whatsapp), [false, false, false, false])
+    assert.deepEqual(depois.map((e) => e.aparecer_aniversariantes), antes.map((e) => e.aparecer_aniversariantes))
+    // quem já tinha "não" não é tocado
+    const nao = (lista: typeof antes) => lista.find((e) => e.usuario_id === escolheuNao)
+    assert.deepEqual(nao(depois)?.atualizado_em, nao(antes)?.atualizado_em)
+    // a auditoria guarda o "sim" de antes de cada um dos três
+    assert.equal((await desligadas()) - desligadasAntes, 3)
+    // o padrão da coluna passa a ser "não"
     const padrao = await db.query<{ d: string }>(
       "select column_default as d from information_schema.columns where table_schema = 'public' and table_name = 'privacidade_escolhas' and column_name = 'receber_whatsapp'",
     )
     assert.equal(padrao.rows[0].d, 'false')
+    // a pessoa liga de novo, de forma ativa, e vale "sim"
+    await como(db, ligou, () => db.query('select public.salvar_privacidade($1::jsonb)', [JSON.stringify({ receber_whatsapp: true })]))
+    const p = await como(db, ligou, () => db.query<{ p: { receber_whatsapp: boolean } }>('select public.minha_privacidade() as p'))
+    assert.equal(p.rows[0].p.receber_whatsapp, true)
   })
 
   it('o documento mandado antes por quem é da presidência e preside a igreja: ele mesmo resolve, com o motivo', async () => {
@@ -501,5 +538,112 @@ describe('Antes da reunião — o que já existia na produção', () => {
     assert.equal(depois.situacao, 'conferido')
     assert.equal(depois.conferido_por, p)
     assert.match(depois.motivo_conferencia, /antes de 07\/12\/2026/)
+  })
+})
+
+// -----------------------------------------------------------------------
+// O caso real do presidente (portão de 07/12/2026, A1): ele tem Ministro, Presidente de igreja e Presidência, preside a
+// própria igreja (cadastrada pela secretaria, ativa) e mandou ANTES da migração os 4 documentos pela tela antiga (sem o
+// caminho). Antes: ninguém confere (ele é o único da presidência). Depois: ele confere os 4 sozinho, a diretoria passa
+// a valer e as pendências zeram; na igreja suspensa (S7-01), ela volta a regular.
+// -----------------------------------------------------------------------
+describe('Antes da reunião — o caso real do presidente (os 4 documentos de antes)', () => {
+  const MOTIVO_DE_ANTES = 'Lançado pela secretaria/presidência pela tela de antes de 07/12/2026; conferido por quem lançou.'
+  type Situacao = { situacao: string; pendencias: string[]; vencidos: string[]; alvara_ate: string | null; mandato_ate: string | null }
+
+  async function cenario(suspensa: boolean) {
+    const db = await criarBanco({ antesDe: MIGRACAO })
+    const um = async <T>(sql: string, params: unknown[] = []) => (await db.query<T>(sql, params)).rows[0]
+    const dia = async (dias: number) => (await um<{ d: string }>('select (current_date + $1::int)::text as d', [dias])).d
+    const situacao = async (igreja: string) => (await um<{ s: Situacao }>('select interno.situacao_igreja($1) as s', [igreja])).s
+    if (suspensa) await db.query('update public.config_igrejas set dias_tolerancia_alvara = 0')
+    const denominacao = (await um<{ id: string }>("insert into public.denominacoes (nome) values ('Denominação do Presidente (fictícia)') returning id")).id
+    const secretaria = await criarUsuario(db, 'secretaria@presidente.local', 'Secretaria do Caso Real Fictícia')
+    await darPerfil(db, secretaria, 'secretaria')
+    // a igreja dele foi cadastrada pela secretaria (com registro), como na produção
+    const igreja = await como(db, secretaria, async () =>
+      (await db.query<{ id: string }>('select public.cadastrar_igreja($1::jsonb) as id', [
+        JSON.stringify({ nome: 'Igreja do Presidente (fictícia)', denominacao_id: denominacao, cnpj: cnpjFicticio('112223330007'), natureza_juridica: 'organizacao_religiosa' }),
+      ])).rows[0].id,
+    )
+    await db.query('update public.igrejas set ativada_em = current_date - $2::int where id = $1', [igreja, suspensa ? 400 : 3])
+    const presidente = await criarUsuario(db, 'presidente@presidente.local', 'Presidente do Caso Real Fictício')
+    const p = (await um<{ id: string }>('select id from public.pessoas where usuario_id = $1', [presidente])).id
+    await db.query("insert into public.associados (pessoa_id, forma_admissao, admitido_em) values ($1, 'cadastro_inicial', '2021-06-01')", [p])
+    await db.query('insert into public.vinculos_igreja (pessoa_id, igreja_id, pastor_presidente) values ($1, $2, true)', [p, igreja])
+    await darPerfil(db, presidente, 'presidencia')
+    const perfis = (await db.query<{ perfil: string }>('select perfil::text from public.perfis_acesso where pessoa_id = $1 and arquivado_em is null order by 1', [p])).rows
+    assert.deepEqual(perfis.map((r) => r.perfil), ['ministro', 'presidencia', 'presidente_igreja'])
+    assert.equal((await situacao(igreja)).situacao, suspensa ? 'suspensa' : 'regular')
+
+    // ANTES da migração: ele manda os 4 pela tela antiga (sem dizer o caminho)
+    let n = 0
+    const enviar = (dados: Record<string, unknown>) =>
+      como(db, presidente, async () => {
+        const caminho = `${igreja}/presidente-${++n}.pdf`
+        await db.query("insert into storage.objects (bucket_id, name) values ('igrejas', $1)", [caminho])
+        return (await db.query<{ id: string }>('select public.enviar_documento_igreja($1, $2::jsonb) as id', [igreja, JSON.stringify({ ...dados, partes: [{ caminho }] })])).rows[0].id
+      })
+    const conferir = (id: string) => como(db, presidente, () => db.query('select public.conferir_documento_igreja($1, true, $2)', [id, '']))
+    const docs = {
+      estatuto: await enviar({ tipo: 'estatuto' }),
+      cartao_cnpj: await enviar({ tipo: 'cartao_cnpj', natureza: 'organizacao_religiosa' }),
+      alvara: await enviar({ tipo: 'alvara', valido_de: await dia(-30), valido_ate: await dia(300) }),
+      ata_diretoria: await enviar({
+        tipo: 'ata_diretoria',
+        diretoria: [
+          { cargo: 'Presidente', pessoa_id: p, inicio: await dia(-200), fim: await dia(1000) },
+          { cargo: 'Secretário', nome: 'Secretário Fictício da Silva', inicio: await dia(-200), fim: await dia(1000) },
+        ],
+      }),
+    }
+    for (const id of Object.values(docs)) await assert.rejects(conferir(id), erroComCodigo(SEM_PERMISSAO))
+
+    await aplicarMigracao(db, MIGRACAO)
+
+    // DEPOIS: os 4 continuam pendentes, sem o caminho gravado, e ele os confere sozinho (motivo vazio, como a tela manda)
+    const situacaoDos = async () =>
+      (await db.query<{ tipo: string; situacao: string; canal: string | null; dele: boolean; motivo_conferencia: string | null }>(
+        'select tipo::text, situacao::text, canal, conferido_por is not distinct from enviado_por as dele, motivo_conferencia from public.igreja_documentos where igreja_id = $1 and arquivado_em is null order by 1',
+        [igreja],
+      )).rows
+    assert.deepEqual((await situacaoDos()).map((d) => [d.tipo, d.situacao, d.canal]), [
+      ['alvara', 'pendente', null],
+      ['ata_diretoria', 'pendente', null],
+      ['cartao_cnpj', 'pendente', null],
+      ['estatuto', 'pendente', null],
+    ])
+    assert.equal((await db.query('select 1 from interno.diretoria_que_vale($1)', [igreja])).rows.length, 0)
+    for (const id of Object.values(docs)) await conferir(id)
+    for (const d of await situacaoDos()) {
+      assert.equal(d.situacao, 'conferido', d.tipo)
+      assert.equal(d.dele, true, d.tipo)
+      assert.equal(d.motivo_conferencia, MOTIVO_DE_ANTES, d.tipo)
+    }
+    // a auditoria tem as 4 conferências dele, com o motivo
+    const auditoria = (await db.query<{ usuario_id: string; motivo: string }>(
+      "select usuario_id, dados_depois ->> 'motivo_conferencia' as motivo from public.auditoria where tabela = 'igreja_documentos' and operacao = 'UPDATE' and registro_id::text = any($1::text[]) and dados_depois ->> 'situacao' = 'conferido'",
+      [Object.values(docs)],
+    )).rows
+    assert.equal(auditoria.length, 4)
+    assert.ok(auditoria.every((a) => a.usuario_id === presidente && a.motivo === MOTIVO_DE_ANTES))
+    // a diretoria da ata passa a valer, e as pendências da igreja zeram
+    const diretoria = (await db.query<{ cargo: string }>('select cargo from interno.diretoria_que_vale($1) order by ordem', [igreja])).rows
+    assert.deepEqual(diretoria.map((d) => d.cargo), ['Presidente', 'Secretário'])
+    const s = await situacao(igreja)
+    assert.equal(s.situacao, 'regular')
+    assert.deepEqual([s.pendencias, s.vencidos], [[], []])
+    assert.ok(s.alvara_ate && s.mandato_ate)
+    // o que ele manda agora pela Minha igreja continua esperando outra pessoa
+    const novo = await enviar({ tipo: 'outro', descricao: 'Regimento fictício', pela_secretaria: false })
+    await assert.rejects(conferir(novo), erroComCodigo(SEM_PERMISSAO))
+  }
+
+  it('a igreja ativa (dentro do prazo, como na produção): ele confere os 4, a diretoria vale e as pendências zeram', async () => {
+    await cenario(false)
+  })
+
+  it('a igreja suspensa (S7-01, sem nenhum documento conferido): ele confere os 4 e ela volta a regular', async () => {
+    await cenario(true)
   })
 })
