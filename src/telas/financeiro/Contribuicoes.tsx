@@ -524,7 +524,7 @@ function TabelaPorIgreja({ exercicio, atual, aoEscolher }: { exercicio: number; 
   )
 }
 
-/** /financeiro/contribuicoes/cobrancas — gerar as cobranças do exercício e o resumo dele. */
+/** /financeiro/contribuicoes/cobrancas — o resumo do exercício; as cobranças se geram sozinhas (a rotina das 3 h) e o "Gerar agora". */
 export function CobrancasDoAno({ concluir, somenteLeitura }: { concluir: Concluir; somenteLeitura: boolean }) {
   const hoje = hojeIso()
   const atual = exercicioDe(hoje)
@@ -556,13 +556,14 @@ export function CobrancasDoAno({ concluir, somenteLeitura }: { concluir: Conclui
               })
             }
           >
-            Gerar cobranças do exercício
+            Gerar agora
           </button>
         )}
       </div>
       <p className="detalhe">
-        Gera, para cada associado ativo, as mensalidades (ou a anuidade, para quem escolheu) pelo valor da categoria. Jubilado não
-        recebe cobrança. Pode gerar de novo quando entrar associado novo: nada se repete.
+        O sistema gera sozinho, todo dia às 3 h, as cobranças que faltam para cada associado ativo: as mensalidades (ou a anuidade,
+        para quem escolheu) pelo valor da categoria. Jubilado não recebe cobrança. &quot;Gerar agora&quot; faz o mesmo na hora, para o
+        exercício escolhido: nada se repete.
       </p>
       <ResumoCobrancas key={`${exercicio}-${versao}`} exercicio={exercicio} hoje={hoje} />
     </>

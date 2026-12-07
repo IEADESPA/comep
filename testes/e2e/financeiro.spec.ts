@@ -51,7 +51,7 @@ test('a tesouraria gera as cobranças; o associado escolhe a anuidade e informa 
   await trocarPara(page, 'presidencia')
   await page.goto('financeiro')
   await abrirFuncao(page, 'Cobranças do ano', 'Contribuições')
-  await page.getByRole('button', { name: 'Gerar cobranças do exercício' }).click()
+  await page.getByRole('button', { name: 'Gerar agora' }).click()
   await expect(mensagemNaTela(page, /cobrança\(s\) gerada\(s\)/)).toBeVisible()
 
   // 2. O associado vê as mensalidades, escolhe a anuidade e informa o pagamento
