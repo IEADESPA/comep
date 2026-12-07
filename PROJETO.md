@@ -878,7 +878,7 @@ Postas em prática na migração `20261207120000_antes_da_reuniao.sql`.
    - o ministro cadastrado na igreja vê o mesmo que quem a preside, sem editar; a ata e os outros documentos, só quem preside e a secretaria;
    - a secretaria e a presidência veem todas as fichas. A tesouraria, o Conselho Fiscal e o administrador técnico veem o nome (nenhuma tela deles mostra a ficha).
 3. **O WhatsApp é opcional e nasce desmarcado** (S4): sem escolha, vale "não".
-   - O "sim" gravado antes nasceu marcado (a tela do termo vinha com o WhatsApp ligado) e **não vale como consentimento**: a migração o volta a "não", e cada um escolhe de novo, de forma ativa, com a opção desmarcada (o termo v2 pede). Nada se apaga: a auditoria guarda a escolha de antes.
+   - O "sim" gravado antes nasceu marcado (a tela do termo vinha com o WhatsApp ligado) e **não vale como consentimento**: a migração o volta a "não", e cada um escolhe de novo, de forma ativa, com a opção desmarcada (o termo v2 pede). Nada se apaga: a auditoria guarda a escolha de antes, e a pessoa vê a mudança em Meu perfil › Privacidade, "Quem mexeu nos meus dados" ("O sistema mudou as suas escolhas de avisos e aparições"), que passa a mostrar essas escolhas.
    - Os aniversariantes sempre nasceram desmarcados e ficam como estão.
    - Na versão nova do termo, a tela mostra o que a pessoa já escolheu e só muda o que ela mexer.
    - Na ficha do ministro, o "Abrir no WhatsApp" só aparece para quem ligou os avisos; enquanto a escolha não chega, ou se a leitura falhar, fica fechado (o "Mandar pelo aplicativo" continua).

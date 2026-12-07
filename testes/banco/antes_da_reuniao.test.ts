@@ -503,10 +503,21 @@ describe('Antes da reunião — o que já existia na produção', () => {
       "select column_default as d from information_schema.columns where table_schema = 'public' and table_name = 'privacidade_escolhas' and column_name = 'receber_whatsapp'",
     )
     assert.equal(padrao.rows[0].d, 'false')
-    // a pessoa liga de novo, de forma ativa, e vale "sim"
+    // a pessoa vê a mudança em Meu perfil › Privacidade, "Quem mexeu nos meus dados" (reconferência, R-4): "O sistema
+    // mudou as suas escolhas"; quem já tinha "não" não vê mudança nenhuma
+    type Item = { tipo: string; o_que?: string; operacao?: string; quem: string; proprio?: boolean }
+    const escolhasNoHistorico = async (usuario: string) =>
+      ((await como(db, usuario, () => db.query<{ h: Item[] | null }>('select public.historico_dos_meus_dados() as h'))).rows[0].h ?? []).filter(
+        (i) => i.tipo === 'outro' && i.o_que === 'privacidade_escolhas',
+      )
+    const doSistema = (itens: Item[]) => itens.filter((i) => i.quem === 'O sistema' && i.operacao === 'UPDATE' && i.proprio === false)
+    for (const usuario of [aceitouSemMexer, ligou, soAniversario]) assert.equal(doSistema(await escolhasNoHistorico(usuario)).length, 1)
+    assert.equal(doSistema(await escolhasNoHistorico(escolheuNao)).length, 0)
+    // a pessoa liga de novo, de forma ativa, e vale "sim" (no histórico, "Você mudou")
     await como(db, ligou, () => db.query('select public.salvar_privacidade($1::jsonb)', [JSON.stringify({ receber_whatsapp: true })]))
     const p = await como(db, ligou, () => db.query<{ p: { receber_whatsapp: boolean } }>('select public.minha_privacidade() as p'))
     assert.equal(p.rows[0].p.receber_whatsapp, true)
+    assert.ok((await escolhasNoHistorico(ligou)).some((i) => i.proprio === true && i.operacao === 'UPDATE'))
   })
 
   it('o documento mandado antes por quem é da presidência e preside a igreja: ele mesmo resolve, com o motivo', async () => {

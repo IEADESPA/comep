@@ -7,7 +7,7 @@
 import { test as base } from '@playwright/test'
 import { descreverTela, vigiarPedidos } from './ajuda'
 
-export { expect, type Locator, type Page } from '@playwright/test'
+export { expect, type Locator, type Page, type Route } from '@playwright/test'
 
 export const test = base.extend({
   // o 2º parâmetro é o "use" do Playwright; com outro nome, a regra dos hooks do React (oxlint) não o confunde

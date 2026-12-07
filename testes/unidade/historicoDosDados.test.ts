@@ -85,6 +85,13 @@ describe('o "Quem mexeu nos meus dados"', () => {
     )
     assert.equal(fraseDoHistorico({ tipo: 'outro', em: EM, quem: 'O sistema', proprio: false, o_que: 'cobrancas', operacao: 'INSERT' }).acao, 'registrou as suas mensalidades')
   })
+
+  it('as escolhas de avisos e aparições: a volta do WhatsApp a "não" (07/12/2026) e o que a própria pessoa muda', () => {
+    const doSistema = fraseDoHistorico({ tipo: 'outro', em: EM, quem: 'O sistema', proprio: false, o_que: 'privacidade_escolhas', operacao: 'UPDATE' })
+    assert.deepEqual([doSistema.quem, doSistema.acao], ['O sistema', 'mudou as suas escolhas de avisos e aparições'])
+    const dela = fraseDoHistorico({ tipo: 'outro', em: EM, quem: 'Pr. Fictício', proprio: true, o_que: 'privacidade_escolhas', operacao: 'UPDATE' })
+    assert.deepEqual([dela.quem, dela.acao], ['Você', 'mudou as suas escolhas de avisos e aparições'])
+  })
 })
 
 describe('a tabela da secretaria: "Mudanças feitas pelas igrejas"', () => {

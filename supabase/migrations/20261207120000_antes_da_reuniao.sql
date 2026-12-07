@@ -19,7 +19,8 @@
 --    (a tela do termo vinha com o WhatsApp ligado, e a linha criada só com os aniversariantes ganhava o padrão "sim"):
 --    pela decisão do presidente de 07/12/2026 ("pode pedir de novo a escolha do WhatsApp"), ele não vale como
 --    consentimento e volta a "não"; a pessoa escolhe de novo, com a opção desmarcada. Nada se apaga: a auditoria guarda
---    o antes de cada linha. Os aniversariantes sempre nasceram "não" e ficam como estão.
+--    o antes de cada linha. Os aniversariantes sempre nasceram "não" e ficam como estão. A pessoa vê a mudança em
+--    Meu perfil › Privacidade, "Quem mexeu nos meus dados", que passa a mostrar as escolhas de avisos e aparições.
 --
 -- 3. A conferência dos documentos da igreja (decisão de 07/12/2026): o documento que a secretaria ou a presidência
 --    lança pela ficha da igreja (o módulo Igrejas: a ficha e o cadastro da igreja) entra já conferido, mesmo quando
@@ -38,7 +39,8 @@
 -- `enviar_documento_igreja` parte da definição de 20261204220000_termo_presidente_da_igreja.sql (a do texto
 -- "presidente da igreja"); `conferir_documento_igreja`, da de 20261119100100_regularizacao_igrejas.sql;
 -- `minha_privacidade`, da de 20261128090000_termo_adiar_e_retirar.sql; `privacidade_de`, da de
--- 20261121120000_termo_privacidade.sql. "create or replace" mantém as permissões. Nada se apaga.
+-- 20261121120000_termo_privacidade.sql; `historico_dos_meus_dados`, da de 20261126170000_igreja_edita_ministros.sql.
+-- "create or replace" mantém as permissões. Nada se apaga.
 -- =====================================================================
 
 
@@ -215,6 +217,129 @@ begin
   end if;
   select * into v_esc from public.privacidade_escolhas where pessoa_id = p_pessoa and arquivado_em is null;
   return jsonb_build_object('receber_whatsapp', coalesce(v_esc.receber_whatsapp, false));
+end;
+$$;
+
+-- "Quem mexeu nos meus dados" (Meu perfil › Privacidade) passa a mostrar as escolhas de avisos e aparições (reconferência
+-- de 07/12/2026, R-4): quem tinha o "sim" vê que "O sistema mudou as suas escolhas" no dia desta migração, e o que a
+-- própria pessoa muda aparece como "Você mudou". Só o nome do dado, nunca o valor (a regra da função). Parte da definição
+-- de 20261126170000_igreja_edita_ministros.sql; a única mudança é 'privacidade_escolhas' na lista das tabelas.
+create or replace function interno.historico_dos_meus_dados()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_eu      uuid := (select interno.minha_pessoa_id());
+  v_usuario uuid := (select auth.uid());
+  v_desde   timestamptz := now() - interval '90 days';
+begin
+  if v_eu is null then
+    raise exception 'Entre no sistema para ver o histórico dos seus dados.' using errcode = '42501';
+  end if;
+  return coalesce((
+    with momentos as (
+      select m.criado_em as t from public.mudancas_igreja m where m.pessoa_id = v_eu
+      union
+      select m.desfeita_em from public.mudancas_igreja m where m.pessoa_id = v_eu and m.desfeita_em is not null
+      union
+      select c.respondido_em from public.pedidos_correcao c where c.pessoa_id = v_eu and c.respondido_em is not null
+    ),
+    da_igreja as (
+      select m.criado_em as em, jsonb_build_object(
+        'tipo', 'igreja',
+        'em', m.criado_em,
+        'quem', q.nome,
+        'como', m.papel,
+        'igreja', g.nome,
+        'campo', m.campo,
+        'antes', m.antes,
+        'depois', m.depois,
+        'desfeita', m.desfeita_em is not null,
+        'desfeita_em', m.desfeita_em
+      ) as item
+      from public.mudancas_igreja m
+      join public.pessoas q on q.id = m.feito_por
+      join public.igrejas g on g.id = m.igreja_id
+      where m.pessoa_id = v_eu and m.arquivado_em is null and m.criado_em > v_desde
+      order by m.criado_em desc
+      limit 60
+    ),
+    correcoes as (
+      select c.respondido_em as em, jsonb_build_object(
+        'tipo', 'correcao',
+        'em', c.respondido_em,
+        'quem', r.nome,
+        'campo', c.campo,
+        'documento', (select a.documento from public.pedidos_correcao_anexos a
+                      where a.pedido_id = c.id and a.papel = 'prova' and a.arquivado_em is null
+                      order by a.criado_em desc limit 1),
+        'pedido_por_mim', c.pedido_por = v_eu
+      ) as item
+      from public.pedidos_correcao c
+      left join public.pessoas r on r.id = c.respondido_por
+      where c.pessoa_id = v_eu and c.situacao = 'atendido' and c.campo is not null and c.arquivado_em is null
+        and c.respondido_em > v_desde
+      order by c.respondido_em desc
+      limit 60
+    ),
+    achados as (
+      (select a.tabela, a.operacao, a.usuario_id, a.ocorrido_em, a.dados_antes, a.dados_depois
+         from public.auditoria a
+        where a.tabela = 'pessoas' and a.registro_id = v_eu::text and a.ocorrido_em > v_desde
+        order by a.ocorrido_em desc
+        limit 60)
+      union all
+      (select a.tabela, a.operacao, a.usuario_id, a.ocorrido_em, null::jsonb, null::jsonb
+         from public.auditoria a
+        where coalesce(a.dados_depois ->> 'pessoa_id', a.dados_antes ->> 'pessoa_id') = v_eu::text
+          and a.tabela in ('associados', 'vinculos_igreja', 'titulos_pessoa', 'cobrancas', 'informes_pagamento',
+                           'pedidos_correcao', 'pedidos_associacao', 'perfis_acesso', 'privacidade_escolhas')
+          and a.ocorrido_em > v_desde
+        order by a.ocorrido_em desc
+        limit 60)
+    ),
+    da_auditoria as (
+      select a.ocorrido_em as em, case when a.tabela = 'pessoas' then jsonb_build_object(
+          'tipo', 'cadastro',
+          'em', a.ocorrido_em,
+          'quem', coalesce(p.nome, 'O sistema'),
+          'proprio', a.usuario_id is not distinct from v_usuario and v_usuario is not null,
+          'operacao', a.operacao,
+          -- só o nome dos campos que mudaram, nunca o valor
+          'campos', coalesce((
+            select jsonb_agg(k order by k)
+            from jsonb_object_keys(coalesce(a.dados_depois, '{}'::jsonb)) k
+            where a.operacao = 'UPDATE' and k not in ('atualizado_em', 'criado_em', 'criado_por')
+              and (a.dados_antes -> k) is distinct from (a.dados_depois -> k)
+          ), '[]'::jsonb)
+        ) else jsonb_build_object(
+          'tipo', 'outro',
+          'em', a.ocorrido_em,
+          'quem', coalesce(p.nome, 'O sistema'),
+          'proprio', a.usuario_id is not distinct from v_usuario and v_usuario is not null,
+          'o_que', a.tabela,
+          'operacao', a.operacao
+        ) end as item
+      from achados a
+      left join public.pessoas p on p.usuario_id = a.usuario_id
+      where a.ocorrido_em not in (select t from momentos)
+    )
+    select jsonb_agg(t.item order by t.em desc)
+    from (
+      select * from (
+        select em, item from da_igreja
+        union all
+        select em, item from correcoes
+        union all
+        select em, item from da_auditoria
+      ) u
+      order by u.em desc
+      limit 60
+    ) t
+  ), '[]'::jsonb);
 end;
 $$;
 

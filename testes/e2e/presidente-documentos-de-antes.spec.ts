@@ -2,8 +2,12 @@
 // real do presidente. Ele é ministro, preside a igreja dele e tem o perfil Presidência; lançou os 4 documentos da igreja
 // pela ficha, na tela de antes (sem dizer o caminho), e eles ficaram esperando a conferência: ninguém conferia o que ele
 // mesmo mandou. Com a migração 20261207120000, o documento sem o caminho gravado pode ser conferido por quem o lançou,
-// se ele é da secretaria ou da presidência: ele confere os 4 sozinho, a diretoria da ata passa a valer e a igreja, que
-// estava suspensa (sem os documentos), volta a ser regular.
+// se ele é da secretaria ou da presidência: ele confere os 4 sozinho, a diretoria da ata passa a valer e a igreja volta
+// a ser regular, sem pendências.
+// A igreja nova sem os documentos NÃO fica suspensa (tem os 30 dias: PROJETO.md, 4.3, e cadastros.spec.ts). Para provar a
+// volta, a presidência a deixa suspensa de fato antes: lança pela ficha o alvará que venceu ontem (o histórico, como na
+// regularizacao.spec.ts). A mesma conta foi provada no banco (PGlite), depois da migração: cadastrada, "regular"; com o
+// alvará vencido, "suspensa"; depois dos 4 conferidos por ele, "regular", sem pendências nem vencidos.
 // A "tela de antes" é simulada aqui: a rota tira do pedido o `pela_secretaria`, como o site antigo mandava.
 // Roda só depois que a migração 20261207120000_antes_da_reuniao estiver no comep-teste.
 // Dados FICTÍCIOS do banco de teste; o perfil dado aqui é tirado e o pastor e a igreja são arquivados no fim.
@@ -28,11 +32,17 @@ const ENVIAR_DOCUMENTO = '**/rest/v1/rpc/enviar_documento_igreja*'
 
 /** A data de daqui a N dias (aaaa-mm-dd), no fuso de Parauapebas. */
 const dia = (dias: number) => new Date(Date.now() + dias * 86_400_000).toLocaleDateString('sv-SE', { timeZone: 'America/Belem' })
+const br = (iso: string) => iso.split('-').reverse().join('/')
+/** O último dia do alvará vencido: ontem (se ontem foi 31/12, anteontem, porque o alvará de 31/12 tem a tolerância de janeiro). */
+const ontemSemTolerancia = () => (dia(-1).endsWith('-12-31') ? dia(-2) : dia(-1))
 
 const listaDePerfis = (page: Page) => page.getByRole('list', { name: 'Perfis dados à mão' })
 
-/** Na ficha da igreja (aba Documentos), manda um documento; com a rota da tela de antes, ele fica esperando. */
-async function mandarPelaFicha(page: Page, documento: string, preencher?: (form: Locator) => Promise<void>) {
+/**
+ * Na ficha da igreja (aba Documentos), manda um documento e confere o selo dele na lista: "Conferido" (a presidência,
+ * pela ficha) ou "Esperando a conferência" (o presidente, com a rota da tela de antes).
+ */
+async function mandarPelaFicha(page: Page, documento: string, selo: 'Conferido' | 'Esperando a conferência', preencher?: (form: Locator) => Promise<void>) {
   if (!(await page.getByRole('form', { name: 'Mandar um documento' }).isVisible())) await page.getByText('Mandar um documento pela igreja').click()
   const form = page.getByRole('form', { name: 'Mandar um documento' })
   await form.getByRole('combobox', { name: 'Documento' }).selectOption({ label: documento })
@@ -40,7 +50,7 @@ async function mandarPelaFicha(page: Page, documento: string, preencher?: (form:
   await form.getByLabel('Escolher os arquivos do documento').setInputFiles(pdfFicticio(`${documento}.pdf`))
   await form.getByRole('button', { name: 'Mandar o documento' }).click()
   await expect(mensagemNaTela(page, `${documento}: enviado.`)).toBeVisible()
-  await expect(page.getByRole('listitem', { name: documento }).filter({ hasText: 'Esperando a conferência' })).toBeVisible()
+  await expect(page.getByRole('listitem', { name: documento }).filter({ hasText: selo })).toBeVisible()
 }
 
 /** Limpeza que não trava: a presidência tira o perfil Presidência do pastor de teste, se ele ainda tiver. */
@@ -57,7 +67,7 @@ async function tirarPresidenciaSeTiver(page: Page, pastor: string) {
   await expect(mensagemNaTela(page, `Perfil Presidência tirado de ${pastor}.`)).toBeVisible()
 }
 
-test('o presidente confere sozinho os 4 documentos que lançou pela tela de antes: a diretoria vale e a igreja volta a ser regular (A1)', async ({ page }, info) => {
+test('o presidente confere sozinho os 4 documentos que lançou pela tela de antes: a diretoria vale e a igreja suspensa volta a ser regular, sem pendências (A1)', async ({ page }, info) => {
   test.setTimeout(240_000)
   const sufixo = sufixoUnico(info.project.name)
   const igreja = `Igreja do Presidente E2E ${sufixo}`
@@ -68,11 +78,18 @@ test('o presidente confere sozinho os 4 documentos que lançou pela tela de ante
   await comLimpeza(
     page,
     async () => {
-      // 1. A presidência cadastra a igreja (sem os documentos, ela fica suspensa)
+      // 1. A presidência cadastra a igreja (sem os documentos ela fica regular, com os 30 dias) e lança pela ficha o
+      //    alvará que venceu ontem (o histórico): ele entra conferido e a igreja fica suspensa hoje
       await trocarPara(page, 'presidencia')
       endereco = await cadastrarIgreja(page, { nome: igreja })
+      await abrirAbaDaIgreja(page, 'Documentos')
+      await mandarPelaFicha(page, 'Alvará de licenciamento', 'Conferido', async (form) => {
+        await form.getByLabel('Vale a partir de *').fill(dia(-366))
+        await form.getByLabel('Vale até *').fill(ontemSemTolerancia())
+      })
       await abrirAbaDaIgreja(page, 'Situação')
       await expect(page.getByRole('region', { name: 'A igreja', exact: true })).toContainText('Suspensa')
+      await expect(page.getByText(`Suspensa desde ${br(dia(0))}`)).toBeVisible()
 
       // 2. O pastor presidente dela (ministro associado, com login) recebe também o perfil Presidência
       const sessaoDoPresidente = await criarAssociadoComLogin(page, { nome: pastor, email, senha: 'SenhaE2e123', igreja, pastorPresidente: true })
@@ -94,17 +111,18 @@ test('o presidente confere sozinho os 4 documentos que lançou pela tela de ante
         await rota.continue({ postData: JSON.stringify(corpo) })
       })
       await page.goto(`${endereco}/documentos`)
-      await mandarPelaFicha(page, 'Estatuto da igreja')
-      await mandarPelaFicha(page, 'Cartão CNPJ')
-      await mandarPelaFicha(page, 'Alvará de licenciamento', async (form) => {
+      await mandarPelaFicha(page, 'Estatuto da igreja', 'Esperando a conferência')
+      await mandarPelaFicha(page, 'Cartão CNPJ', 'Esperando a conferência')
+      await mandarPelaFicha(page, 'Alvará de licenciamento', 'Esperando a conferência', async (form) => {
         await form.getByLabel('Vale a partir de *').fill(dia(-30))
         await form.getByLabel('Vale até *').fill(dia(300))
       })
-      await mandarPelaFicha(page, 'Ata da diretoria', async (form) => {
+      await mandarPelaFicha(page, 'Ata da diretoria', 'Esperando a conferência', async (form) => {
         await form.getByLabel('Posse (data da ata) *').fill(dia(-30))
         await form.getByLabel('Nome completo 1').fill('Presidente Fictício da Igreja')
       })
       await page.unroute(ENVIAR_DOCUMENTO)
+      await expect(page.getByRole('region', { name: 'A igreja', exact: true })).toContainText('4 itens para conferir')
 
       // 4. Ele mesmo confere: os 3 documentos na lista e a ata na Diretoria ("Conferir e aceitar")
       for (const documento of ['Estatuto da igreja', 'Cartão CNPJ', 'Alvará de licenciamento']) {
@@ -116,9 +134,13 @@ test('o presidente confere sozinho os 4 documentos que lançou pela tela de ante
       await expect(mensagemNaTela(page, 'Diretoria conferida e aceita.')).toBeVisible()
       await expect(page.getByRole('list', { name: 'Diretoria em vigor' })).toContainText('Presidente Fictício da Igreja')
 
-      // 5. A igreja volta a ser regular, sem nada esperando
+      // 5. A igreja, que estava suspensa, volta a ser regular, sem pendências e sem nada esperando
       await abrirAbaDaIgreja(page, 'Situação')
-      await expect(page.getByRole('region', { name: 'A igreja', exact: true })).toContainText('Regular')
+      const cabecalho = page.getByRole('region', { name: 'A igreja', exact: true })
+      await expect(cabecalho).toContainText('Regular')
+      await expect(cabecalho).not.toContainText('para conferir')
+      await expect(page.getByText(/^Suspensa desde/)).toHaveCount(0)
+      await expect(page.getByRole('list', { name: 'O que falta' })).toHaveCount(0)
       await abrirAbaDaIgreja(page, 'Documentos')
       await expect(page.getByRole('list', { name: 'Documentos da igreja' }).getByText('Esperando a conferência')).toHaveCount(0)
     },

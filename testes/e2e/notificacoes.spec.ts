@@ -5,7 +5,7 @@
 // pública no build (a variável TESTE_VAPID_PUBLICA do GitHub, ligada em 21/11/2026) e sem ela (a tela diz que o envio
 // ainda vai ser ligado). O Chrome sem tela não tem o serviço de push do navegador: uma inscrição FALSA faz o papel
 // dele, e no fim o teste para de receber (a inscrição é arquivada no banco, e o job enviar-avisos não manda para ela).
-import { expect, test, type Page } from './base'
+import { expect, test, type Page, type Route } from './base'
 
 /** O endereço da inscrição falsa (sempre o mesmo: a sobra de uma rodada cortada é reaproveitada e arquivada no fim). */
 const ENDERECO_FALSO = 'https://e2e.invalid/comep/inscricao-falsa'
@@ -84,19 +84,24 @@ test.describe('a presidência fala com o ministro', () => {
   test('na ficha: sem os avisos ligados, ou sem saber a escolha, o WhatsApp fica fechado (S4, 07/12/2026)', async ({ page }) => {
     const NAO_LIGOU = 'Esta pessoa não ligou os avisos pelo WhatsApp (Meu perfil › Privacidade). Mande pelo aplicativo.'
     const SEM_RESPOSTA = 'Não deu para saber se esta pessoa ligou os avisos pelo WhatsApp. Mande pelo aplicativo.'
-    // enquanto a escolha carrega: fechado (a resposta do banco fica parada até o teste soltar)
-    let responder: (receber: boolean) => void = () => undefined
-    await page.route(PRIVACIDADE_DE, (rota) => {
-      responder = (receber) => void rota.fulfill({ json: { receber_whatsapp: receber } })
-    })
+    // enquanto a escolha carrega: fechado (o pedido fica parado na rota até o teste soltar; o que chegar depois de
+    // solto já recebe a resposta)
+    const parados: Route[] = []
+    let resposta: boolean | null = null
+    await page.route(PRIVACIDADE_DE, (rota) =>
+      resposta === null ? void parados.push(rota) : rota.fulfill({ json: { receber_whatsapp: resposta } }),
+    )
     await abrirFichaDoMinistro(page, MINISTRO)
     await page.getByRole('button', { name: 'Falar pelo WhatsApp' }).click()
     const conversa = page.getByRole('region', { name: 'Falar com o ministro' })
     const abrir = conversa.getByRole('link', { name: 'Abrir no WhatsApp' })
     await expect(conversa.getByText('Conferindo se esta pessoa ligou os avisos pelo WhatsApp…')).toBeVisible()
     await expect(abrir).toHaveCount(0)
-    // a pessoa não ligou: fechado, e a tela diz por quê; o "Mandar pelo aplicativo" continua
-    responder(false)
+    // a pessoa não ligou: fechado, e a tela diz por quê; o "Mandar pelo aplicativo" continua. Só solta depois de o
+    // pedido chegar à rota (a nota "Conferindo…" aparece antes de o pedido sair)
+    await expect.poll(() => parados.length, { message: 'o pedido da escolha do WhatsApp chegou à rota' }).toBeGreaterThan(0)
+    resposta = false
+    for (const rota of parados.splice(0)) await rota.fulfill({ json: { receber_whatsapp: false } })
     await expect(conversa.getByText(NAO_LIGOU)).toBeVisible()
     await expect(abrir).toHaveCount(0)
     await expect(conversa.getByRole('button', { name: 'Mandar pelo aplicativo' })).toBeVisible()
