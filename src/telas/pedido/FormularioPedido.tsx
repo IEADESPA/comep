@@ -2,7 +2,7 @@ import { useEffect, useId, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Mensagem } from '../../componentes/Basicos'
 import { Icone } from '../../componentes/Icone'
-import type { Igreja, Titulo } from '../../dados/cadastros'
+import type { IgrejaParaEscolher, Titulo } from '../../dados/cadastros'
 import {
   atualizarMeusDados,
   enviarArquivo,
@@ -42,7 +42,7 @@ function voceInicial(pessoa: MeusDadosBasicos, pedido?: Pedido): Voce {
   }
 }
 
-function igrejaInicial(igrejas: readonly Igreja[], pedido?: Pedido): IgrejaDoPedido {
+function igrejaInicial(igrejas: readonly IgrejaParaEscolher[], pedido?: Pedido): IgrejaDoPedido {
   const daLista = pedido?.igreja_id ? igrejas.find((i) => i.id === pedido.igreja_id)?.nome : undefined
   return {
     texto: daLista ?? pedido?.igreja_informada ?? '',
@@ -70,7 +70,7 @@ function erroDoPasso2(voce: Voce, igreja: IgrejaDoPedido, cpfTravado: boolean, c
 function dadosDoPedido(
   voce: Voce,
   igreja: IgrejaDoPedido,
-  igrejas: readonly Igreja[],
+  igrejas: readonly IgrejaParaEscolher[],
   arquivos: { foto: string | null; comprovante: string | null },
   declarou: boolean,
 ): DadosPedido {
@@ -191,7 +191,7 @@ function CartaoDaIgreja({
 }: {
   igreja: IgrejaDoPedido
   aoMudar: (i: IgrejaDoPedido) => void
-  igrejas: readonly Igreja[]
+  igrejas: readonly IgrejaParaEscolher[]
   cargaAberta: boolean
 }) {
   const idLista = useId()
@@ -376,7 +376,7 @@ function Declaracoes({ marcadas, aoMudar }: { marcadas: ReadonlySet<string>; aoM
 type Props = {
   pessoaId: string
   titulos: readonly Titulo[]
-  igrejas: readonly Igreja[]
+  igrejas: readonly IgrejaParaEscolher[]
   dadosPessoa: MeusDadosBasicos
   cargaAberta: boolean
   aoEnviar: () => void
@@ -525,7 +525,7 @@ type PropsCorrigir = {
   pessoaId: string
   pedido: Pedido
   titulos: readonly Titulo[]
-  igrejas: readonly Igreja[]
+  igrejas: readonly IgrejaParaEscolher[]
   dadosPessoa: MeusDadosBasicos
   /** os itens que a secretaria recusou, e o documento que ainda não veio */
   aCorrigir: readonly ItemPedido[]

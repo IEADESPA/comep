@@ -12,7 +12,7 @@ import {
   SUGESTOES_FUNCAO,
   type FichaAssociado,
 } from '../../dados/associados'
-import { listarIgrejas, listarTitulos, type Igreja, type Titulo } from '../../dados/cadastros'
+import { igrejasParaEscolher, listarTitulos, type IgrejaParaEscolher, type Titulo } from '../../dados/cadastros'
 import { ok } from '../../dados/cliente'
 import { formatarReais, listarValores, NOME_DA_CATEGORIA, type ValorContribuicao } from '../../dados/configuracoes'
 import { buscarConfigCredencial } from '../../dados/credencial'
@@ -80,7 +80,7 @@ function Conteudo({ pessoaId, perfis, email, aba }: { pessoaId: string; perfis: 
       buscarMeusDados(pessoaId),
       buscarFicha(pessoaId),
       minhasTrocas(pessoaId),
-      listarIgrejas(),
+      igrejasParaEscolher(),
       listarValores(),
       situacaoDe(pessoaId),
       minhasFaltas(),
@@ -477,7 +477,7 @@ function MinhaIgrejaEHistorico({
 }: {
   ficha: FichaAssociado
   trocas: PedidoTroca[]
-  igrejas: Igreja[]
+  igrejas: IgrejaParaEscolher[]
   concluir: Concluir
 }) {
   const atual = ficha.vinculos.find((v) => v.fim === null)
@@ -726,7 +726,7 @@ function MinhasCorrecoes({
   dados: MeusDadosCompletos
   ficha: FichaAssociado
   titulos: Titulo[]
-  igrejas: Igreja[]
+  igrejas: IgrejaParaEscolher[]
 }) {
   const [carga, recarregar] = useCarregar(() => listarPedidosCorrecao({ pessoaId }))
   const [retorno, setRetorno] = useState<Retorno>({})

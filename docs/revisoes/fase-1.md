@@ -341,7 +341,7 @@ Feita por um segundo agente, que leu todas as migrações e a camada de dados se
 | 8 | Baixo | O código de primeiro acesso ficava guardado no cadastro do login depois de usado | **Corrigido.** É apagado na hora |
 | 9 | Baixo | Alguém da secretaria podia decidir o próprio pedido; dava para marcar "aprovado" apontando para outro associado | **Corrigido.** Ninguém decide o próprio pedido; a aprovação tem que apontar para o associado da mesma pessoa |
 | 10 | Baixo | Duas retiradas simultâneas de "Presidência" podiam deixar o sistema sem presidência | **Corrigido** com trava de concorrência |
-| 11 | Baixo | Qualquer login lê os dados das igrejas (nome, telefone, endereço, CNPJ, pastor presidente) | **Aceito.** São dados institucionais das igrejas, necessários para o candidato escolher a sua |
+| 11 | Baixo | Qualquer login lê os dados das igrejas (nome, telefone, endereço, CNPJ, pastor presidente) | *Mudou em 07/12/2026 (S1-02, PROJETO.md 11.8): quem só tem login lê o nome, a sigla, o bairro e a denominação; a ficha inteira, só quem é da igreja, a secretaria e a presidência.* **Aceito.** São dados institucionais das igrejas, necessários para o candidato escolher a sua |
 | 12 | Informativo | A secretaria dá os perfis "ministro" e "presidente de igreja" pelo cadastro; o e-mail do login pode divergir do cadastro | **Aceito.** É o desenho previsto |
 
 Correções: migração `20261112140648_seguranca_revisao.sql`, aplicada **primeiro no teste**. Ganharam 14 testes novos do banco, um por correção, e 1 teste de ponta a ponta: "perfil da diretoria não vai para quem não é associado".

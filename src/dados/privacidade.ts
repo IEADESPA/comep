@@ -49,8 +49,9 @@ export async function aceitarTermo(dados: {
   termoId: string
   aparelho: string
   dadoSensivel: boolean
-  receberWhatsapp: boolean
-  aparecerAniversariantes: boolean
+  /** vazio (null): a pessoa não mexeu, e fica a escolha que ela já tinha (sem nenhuma, "não") */
+  receberWhatsapp: boolean | null
+  aparecerAniversariantes: boolean | null
 }): Promise<Resultado<null>> {
   const { error } = await cliente().rpc('aceitar_termo', {
     p_termo_id: dados.termoId,

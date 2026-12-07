@@ -386,6 +386,7 @@ export function FormDocumento({
   presidente,
   antecipado,
   textoBotao = 'Mandar o documento',
+  pelaSecretaria = false,
   aoConcluir,
   rodape,
 }: {
@@ -399,6 +400,8 @@ export function FormDocumento({
   /** o documento seguinte: as datas começam depois do atual */
   antecipado?: { de: string } | null
   textoBotao?: string
+  /** a secretaria ou a presidência lança pela ficha da igreja: o documento já entra conferido (decisão de 07/12/2026) */
+  pelaSecretaria?: boolean
   aoConcluir: Concluir
   rodape?: ReactNode
 }) {
@@ -441,6 +444,7 @@ export function FormDocumento({
         natureza: tipoAtual === 'cartao_cnpj' ? (natureza ?? undefined) : undefined,
         muda_natureza: tipoAtual === 'ata_diretoria' ? mudaNatureza : undefined,
         diretoria: tipoAtual === 'ata_diretoria' ? membrosDaDiretoria(diretoria) : undefined,
+        pela_secretaria: pelaSecretaria,
       },
       arquivos,
       (n) => setSubindo(n),
@@ -517,6 +521,11 @@ export function FormDocumento({
       )}
       <EscolherArquivos arquivos={arquivos} aoMudar={setArquivos} />
       {rodape}
+      {pelaSecretaria && (
+        <p className="detalhe">
+          Ao mandar por aqui, o documento já entra conferido: fica registrado que foi lançado pela secretaria ou pela presidência.
+        </p>
+      )}
       {falta && arquivos.length > 0 && <p className="detalhe">{falta}</p>}
       <div className="acoes">
         <button type="submit" className="botao" disabled={enviando || falta !== null}>
