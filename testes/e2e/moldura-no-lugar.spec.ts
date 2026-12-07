@@ -8,7 +8,7 @@
 // E o 2º pedido do presidente: uma exceção ao desenhar uma tela nunca mais deixa a página toda branca (limite de erro).
 // Nada aqui grava no banco: os formulários não são mandados.
 import { expect, test, type Page } from './base'
-import { arquivoDaSessao, cnpjAleatorio, DENOMINACAO_DE_TESTE, pdfFicticio } from './ajuda'
+import { arquivoDaSessao, cnpjAleatorio, DENOMINACAO_DE_TESTE, noCelular, pdfFicticio } from './ajuda'
 
 /** Onde a moldura está: a página não rola (nem tem para onde rolar) e a moldura cobre a janela, de cima a baixo. */
 async function moldura(page: Page) {
@@ -148,9 +148,12 @@ test.describe('quem preside a igreja, na Minha igreja', () => {
     // direto ao banco e o page.route o pega em todos os navegadores.
     test.use({ serviceWorkers: 'block' })
 
-    test('uma exceção ao desenhar a tela mostra o aviso, com o menu e o Recarregar, e não deixa a página branca', async ({ page }) => {
-      // a resposta do banco vem com um defeito (a situação da igreja sem a lista do que venceu): a tela não consegue se
-      // desenhar. Antes, o React tirava o app inteiro da página e ela ficava toda branca.
+    /**
+     * A resposta do banco vem com um defeito (a situação da igreja sem a lista do que venceu) e a tela não consegue se
+     * desenhar. Antes, o React tirava o app inteiro da página e ela ficava toda branca. (Se um dia a Minha igreja
+     * aceitar esse nulo, troque o defeito por outro que derrube a tela: o que se testa aqui é o limite de erro.)
+     */
+    async function derrubarAMinhaIgreja(page: Page) {
       await page.route('**/rest/v1/rpc/minha_igreja*', async (rota) => {
         const resposta = await rota.fetch()
         const dados = await resposta.json()
@@ -159,7 +162,14 @@ test.describe('quem preside a igreja, na Minha igreja', () => {
       await page.goto('minha-igreja/documentos')
       const aviso = page.getByRole('alert').filter({ hasText: 'Algo deu errado nesta tela' })
       await expect(aviso).toBeVisible()
+      return aviso
+    }
+
+    test('uma exceção ao desenhar a tela mostra o aviso, com o menu e o Recarregar, e não deixa a página branca', async ({ page }) => {
+      const aviso = await derrubarAMinhaIgreja(page)
       await expect(aviso.getByRole('button', { name: 'Recarregar a tela' })).toBeVisible()
+      // o título do aviso é o da tela (a que caiu levou o dela) e recebe o foco: o teclado e o leitor de tela começam dele
+      await expect(aviso.getByRole('heading', { name: 'Algo deu errado nesta tela', level: 1 })).toBeFocused()
       await foto(page, 'excecao-aviso-com-o-menu')
       // só a tela caiu: a moldura, com a navegação, continua
       await expect(page.locator('.estrutura')).toBeVisible()
@@ -171,5 +181,68 @@ test.describe('quem preside a igreja, na Minha igreja', () => {
       await expect(page).toHaveURL(/\/painel$/)
       await expect(aviso).toHaveCount(0)
     })
+
+    test('o aviso sai quando muda só a consulta do endereço (o filtro), e a tela tenta de novo', async ({ page }) => {
+      const aviso = await derrubarAMinhaIgreja(page)
+      await page.unrouteAll({ behavior: 'ignoreErrors' })
+      // a mesma tela com outra consulta (como um filtro "?mes=" do Financeiro), pela navegação do próprio app
+      await page.evaluate(() => {
+        window.history.pushState(null, '', `${window.location.pathname}?de-novo=1`)
+        window.dispatchEvent(new PopStateEvent('popstate'))
+      })
+      await expect(aviso).toHaveCount(0)
+      await expect(page.getByRole('heading', { name: 'Documentos da igreja', level: 3 })).toBeVisible()
+    })
+  })
+})
+
+test.describe('o editor do modelo da credencial, na tela inteira (fora da moldura)', () => {
+  // O editor está "Em breve" no lançamento (a rota mostra a página "Em breve"), então a prova monta o esqueleto dele
+  // com as classes de verdade (EditorModelo.tsx) sobre o CSS do app publicado: o painel de propriedades comprido, com
+  // os rótulos escondidos (".somente-leitor") dentro de rótulos que não se apoiam em nada. Antes, eles esticavam a
+  // página (1654 px no portão de 07/12/2026), e a roda do mouse ou a tecla End levavam o editor inteiro para fora da
+  // tela, como os defeitos 1 a 3 na moldura. É só de computador.
+  test('o editor não sai da tela: a página não rola, nem com a roda do mouse, nem com o End, nem com o foco no fim', async ({ page }) => {
+    test.skip(noCelular(page), 'o editor é feito no computador')
+    await page.goto('entrar')
+    await expect(page.getByRole('heading', { name: 'Entrar', level: 1 })).toBeVisible()
+    await page.evaluate(() => {
+      const cores = Array.from(
+        { length: 40 },
+        (_, i) =>
+          `<div class="campo-cor-com-amostras"><span class="rotulo-pequeno">Cor ${i + 1}</span><div class="amostras-linha"><label class="campo-cor"><span class="somente-leitor">Cor ${i + 1}</span><input type="color" value="#b91c1c" id="cor-${i + 1}"></label></div></div>`,
+      ).join('')
+      const editor = document.createElement('div')
+      editor.id = 'prova-editor'
+      editor.innerHTML = `<div class="editor-cheio-pagina"><div class="editor-cheio">
+        <header class="editor-cheio-topo"><span class="editor-cheio-nome"><h1>Modelo: fictício</h1></span><label class="editor-zoom"><span class="somente-leitor">Zoom</span><select><option>100%</option></select></label></header>
+        <div class="editor-cheio-corpo">
+          <nav class="editor-trilho" aria-label="Ferramentas do editor"><button type="button">Textos</button></nav>
+          <aside class="editor-gaveta"><label class="campo-busca-pequeno"><span class="somente-leitor">Buscar símbolo</span><input type="search"></label></aside>
+          <div class="editor-mesa"><div class="editor-area">a credencial</div></div>
+          <aside class="editor-propriedades">${cores}</aside>
+        </div></div></div>`
+      document.getElementById('root')!.style.display = 'none'
+      document.body.append(editor)
+    })
+    const posicao = () =>
+      page.evaluate(() => ({
+        paginaSobrando: Math.max(0, document.documentElement.scrollHeight - window.innerHeight),
+        paginaRolada: Math.round(window.scrollY),
+        topoDoEditor: Math.round(document.querySelector('.editor-cheio')!.getBoundingClientRect().top),
+      }))
+    const NO_LUGAR_EDITOR = { paginaSobrando: 0, paginaRolada: 0, topoDoEditor: 0 }
+    expect(await posicao(), 'o editor tem a altura da janela, e a página não tem para onde rolar').toEqual(NO_LUGAR_EDITOR)
+    // a roda do mouse sobre o painel de propriedades: rola o painel até o fim, e não a página
+    const painel = page.locator('.editor-propriedades')
+    const caixa = (await painel.boundingBox())!
+    await page.mouse.move(caixa.x + caixa.width / 2, caixa.y + caixa.height / 2)
+    for (let i = 0; i < 20; i++) await page.mouse.wheel(0, 600)
+    await expect.poll(() => painel.evaluate((p) => p.scrollTop > 0), { message: 'quem rola é o painel' }).toBe(true)
+    expect(await posicao(), 'com a roda do mouse').toEqual(NO_LUGAR_EDITOR)
+    await page.keyboard.press('End')
+    expect(await posicao(), 'com a tecla End').toEqual(NO_LUGAR_EDITOR)
+    await page.locator('#cor-40').focus()
+    expect(await posicao(), 'com o foco na última cor').toEqual(NO_LUGAR_EDITOR)
   })
 })

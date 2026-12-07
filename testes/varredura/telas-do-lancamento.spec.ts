@@ -5,6 +5,7 @@
 //   * a página não rola (quem rola é o conteúdo, dentro da moldura) e a moldura cobre a janela;
 //   * nada visível sai da tela pelos lados (o que está numa faixa que rola de lado, como as abas, não conta);
 //   * nenhum texto espremido a ponto de quebrar a palavra no meio;
+//   * na lista em linhas, o que desce para a linha de baixo (o valor, o selo) fica à direita;
 // e guarda duas fotos de cada tela: a janela (o que se vê ao abrir) e o conteúdo inteiro, para olhar uma a uma.
 // As fotos vão para a pasta de E2E_FOTOS (fora do repositório); sem ela, para test-results/varredura.
 import { mkdirSync } from 'node:fs'
@@ -24,6 +25,8 @@ type Achados = {
   foraDaTela: string[]
   /** o texto numa faixa tão estreita que a palavra quebra no meio */
   espremidos: string[]
+  /** na lista em linhas, o que desceu para a linha de baixo e não ficou à direita */
+  desalinhados: string[]
 }
 
 /** O que está errado na tela aberta (vazio: nada). */
@@ -78,6 +81,25 @@ async function medir(page: Page, excecoes: string[]): Promise<Achados> {
       const letra = parseFloat(estilo.fontSize) * 0.5
       if (caixa.width > 0 && caixa.width < palavra.length * letra) espremidos.push(descrever(el))
     }
+    // desalinhado: na linha da lista com o texto (.linha-corpo), o que desceu para a linha de baixo (o valor, o selo, a
+    // data) fica encostado à direita, como estava ao lado do texto (portão de 07/12/2026: os valores do Financeiro)
+    // (as linhas que já quebravam com desenho próprio, como as do Financeiro com o recuo à esquerda, ficam de fora)
+    const desalinhados: string[] = []
+    const DESENHO_PROPRIO = '.fin-linha-pessoa, .fin-informe, .fin-linha-extrato, .linha-modelo-exclusivo'
+    for (const li of Array.from(document.querySelectorAll('.lista-linhas > li')).filter((l) => !l.matches(DESENHO_PROPRIO))) {
+      const corpo = li.querySelector(':scope > .linha-corpo')
+      if (!corpo) continue
+      const rc = corpo.getBoundingClientRect()
+      if (rc.width === 0) continue
+      const embaixo = Array.from(li.children).filter((f) => {
+        const c = f.getBoundingClientRect()
+        return f !== corpo && c.width > 0 && c.top >= rc.bottom - 1 && getComputedStyle(f).position !== 'absolute'
+      })
+      if (embaixo.length === 0) continue
+      const fimDaLinha = li.getBoundingClientRect().right - parseFloat(getComputedStyle(li).paddingRight)
+      const direita = Math.max(...embaixo.map((f) => f.getBoundingClientRect().right))
+      if (fimDaLinha - direita > 2) desalinhados.push(descrever(li))
+    }
     return {
       paginaSobrando: naMoldura ? Math.max(0, document.documentElement.scrollHeight - window.innerHeight) : 0,
       paginaRolada: naMoldura ? Math.round(window.scrollY) : 0,
@@ -86,12 +108,13 @@ async function medir(page: Page, excecoes: string[]): Promise<Achados> {
       ladoConteudo: conteudo ? Math.max(0, conteudo.scrollWidth - conteudo.clientWidth) : 0,
       foraDaTela: fora.slice(0, 8),
       espremidos: espremidos.slice(0, 8),
+      desalinhados: desalinhados.slice(0, 8),
     }
   })
   return { excecoes: [...excecoes], ...r }
 }
 
-const NADA: Achados = { excecoes: [], paginaSobrando: 0, paginaRolada: 0, molduraFaltando: 0, ladoPagina: 0, ladoConteudo: 0, foraDaTela: [], espremidos: [] }
+const NADA: Achados = { excecoes: [], paginaSobrando: 0, paginaRolada: 0, molduraFaltando: 0, ladoPagina: 0, ladoConteudo: 0, foraDaTela: [], espremidos: [], desalinhados: [] }
 
 /** Abre a tela, espera carregar, mede e tira as duas fotos. */
 async function conferir(page: Page, nome: string, projeto: string, excecoes: string[]) {
@@ -146,12 +169,18 @@ const TELAS: Record<NomeUsuario | 'publico', Tela[]> = {
     { nome: 'igreja-ficha-documentos', abrir: primeiroDa('igrejas/lista', /^Igrejas$/, '/documentos') },
     { nome: 'igreja-ficha-diretoria', abrir: primeiroDa('igrejas/lista', /^Igrejas$/, '/diretoria') },
     { nome: 'igrejas-cadastrar', abrir: ir('igrejas/nova') },
+    { nome: 'igrejas-novas', abrir: ir('igrejas/conferir') },
+    { nome: 'igrejas-regularizacao', abrir: ir('igrejas/regularizacao') },
+    { nome: 'igrejas-denominacoes', abrir: ir('igrejas/denominacoes') },
     { nome: 'ministros-lista', abrir: ir('ministros') },
     { nome: 'ministro-ficha', abrir: primeiroDa('ministros', /^Ministros$/) },
     { nome: 'financeiro', abrir: ir('financeiro') },
     { nome: 'financeiro-contribuicoes', abrir: ir('financeiro/contribuicoes') },
     { nome: 'financeiro-caixa', abrir: ir('financeiro/caixa') },
     { nome: 'financeiro-comprovantes', abrir: ir('financeiro/comprovantes') },
+    { nome: 'financeiro-caixa-transferencias', abrir: ir('financeiro/caixa/transferencias') },
+    { nome: 'financeiro-despesas', abrir: ir('financeiro/despesas') },
+    { nome: 'financeiro-despesas-autorizadas', abrir: ir('financeiro/despesas/autorizadas') },
     { nome: 'financeiro-prestacao-mes-a-mes', abrir: ir('financeiro/prestacao/mes-a-mes') },
     { nome: 'configuracoes', abrir: ir('configuracoes') },
     { nome: 'configuracoes-dados', abrir: ir('configuracoes/dados') },
