@@ -304,7 +304,7 @@ export type SituacaoItemAnalise = 'analise' | 'aprovado' | 'recusado'
 export const NOME_DO_ITEM_ANALISE: Record<ItemAnalise, string> = {
   dados: 'Dados da igreja',
   endereco: 'Endereço e contato',
-  diretoria: 'Pastor e diretoria',
+  diretoria: 'Presidente e diretoria',
 }
 
 export type ConferenciaItem = { item: ItemAnalise; situacao: SituacaoItemAnalise; motivo: string | null; decidido_em: string | null }

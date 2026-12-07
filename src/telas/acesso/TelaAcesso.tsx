@@ -26,7 +26,7 @@ export function TelaAcesso({
         <div className="acesso-painel-centro">
           <Simbolo tamanho={120} />
           <p className="acesso-painel-titulo">{NOME_DO_CONSELHO}</p>
-          <p className="acesso-painel-frase">Comunhão entre os pastores e serviço à cidade.</p>
+          <p className="acesso-painel-frase">Comunhão entre os ministros e serviço à cidade.</p>
         </div>
         <Link to="/">← Voltar para o site</Link>
       </div>

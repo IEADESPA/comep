@@ -129,7 +129,7 @@ function ParteDoPatrimonio({ aba, perfis }: { aba: Aba; perfis: readonly Perfil[
       <CabecalhoFuncao
         modulo="Patrimônio"
         titulo={NOME_DA_ABA[aba]}
-        sub="Os bens do COMEP (som, palcos, cadeiras…) e o empréstimo às igrejas. O pastor presidente pede para a igreja e aceita o termo de compromisso; a secretaria ou a presidência aprova conferindo a agenda."
+        sub="Os bens do COMEP (som, palcos, cadeiras…) e o empréstimo às igrejas. O presidente da igreja pede em nome dela e aceita o termo de compromisso; a secretaria ou a presidência aprova conferindo a agenda."
       />
       <Mensagem sucesso={retorno.sucesso} erro={retorno.erro} />
       {aba === 'pedidos' && <Pedidos perfis={perfis} />}
@@ -220,7 +220,7 @@ function FormPedido({ perfis }: { perfis: readonly Perfil[] }) {
         d.igrejas.length === 0 && d.eventos.length === 0 ? (
           <Aviso titulo="Nenhuma igreja para o pedido">
             <p>
-              Quem pede é o pastor presidente da igreja. Se você preside uma igreja e ela não aparece, peça à secretaria para
+              Quem pede é o presidente da igreja. Se você preside uma igreja e ela não aparece, peça à secretaria para
               conferir o seu cadastro.
             </p>
           </Aviso>
@@ -854,7 +854,7 @@ function FormRegras({ config, aoSalvar }: { config: ConfigPatrimonio; aoSalvar: 
         </label>
         <label className="caixa-marcar largura-total">
           <input type="checkbox" checked={c.exige_em_dia} onChange={(e) => setC({ ...c, exige_em_dia: e.target.checked })} />
-          Para pedir, o pastor precisa estar em dia com a contribuição
+          Para pedir, o presidente da igreja precisa estar em dia com a contribuição
         </label>
         <label className="largura-total">
           Texto do termo de compromisso *
@@ -907,7 +907,7 @@ function ConteudoEmprestimo({ id }: { id: string }) {
           if (!e) {
             return (
               <Aviso titulo="Pedido não encontrado">
-                <p>Só veem o pedido quem pediu, o pastor presidente da igreja e a equipe do patrimônio.</p>
+                <p>Só veem o pedido quem pediu, o presidente da igreja e a equipe do patrimônio.</p>
               </Aviso>
             )
           }

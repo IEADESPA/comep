@@ -112,7 +112,7 @@ export function Limitacoes() {
   return (
     <ul className="lista-limites" aria-label="O que fica limitado">
       {linha(false, 'Não pede empréstimos do patrimônio', 'sem CNPJ, não há como fazer o contrato')}
-      {linha(false, 'Ninguém recebe o perfil de pastor presidente', 'sem ata, não há mandato que o justifique')}
+      {linha(false, 'Ninguém recebe o perfil de presidente da igreja', 'sem ata, não há mandato que o justifique')}
       {linha(true, 'Aparece na lista de igrejas, com nome, sigla e telefone', 'e os ministros dela podem ser associados')}
       {linha(true, `Tem ${regras.dias_readequacao} dias para se regularizar`, 'contados do cadastro, mandando o CNPJ, o estatuto e a ata')}
     </ul>
@@ -393,7 +393,7 @@ export function PassoAPassoIgreja({ quem, listas, eu }: { quem: 'secretaria' | '
                 <span>
                   A igreja tem {regras.dias_natureza} dias, contados da ativação, para mudar para organização religiosa e mandar o Cartão CNPJ
                   novo; depois, fica suspensa. Igreja é organização religiosa, não associação (Código Civil, art. 44, IV): essa diferença foi
-                  uma conquista dos pastores que vieram antes.
+                  uma conquista dos ministros que vieram antes.
                 </span>
               </div>
             )}
@@ -439,8 +439,8 @@ export function PassoAPassoIgreja({ quem, listas, eu }: { quem: 'secretaria' | '
 
         {passo === 2 && (
           <>
-            <section className="sub-bloco" aria-label="Pastor presidente">
-              <h3>Pastor presidente</h3>
+            <section className="sub-bloco" aria-label="Presidente da igreja">
+              <h3>Presidente da igreja</h3>
               {pastor && eu ? (
                 <p>
                   <strong>Você: {eu.nome}</strong>
@@ -462,11 +462,11 @@ export function PassoAPassoIgreja({ quem, listas, eu }: { quem: 'secretaria' | '
                   </label>
                   {presidente ? (
                     <p className="detalhe">
-                      Ele passa a ser ligado a esta igreja como pastor presidente (e recebe o perfil); a igreja anterior fica no histórico.
+                      Ele passa a ser ligado a esta igreja como o presidente dela (e recebe o perfil); a igreja anterior fica no histórico.
                     </p>
                   ) : (
                     <label>
-                      Nome completo do pastor presidente
+                      Nome completo do presidente da igreja
                       <input {...campo('presidente_nome')} />
                     </label>
                   )}
@@ -539,8 +539,8 @@ export function PassoAPassoIgreja({ quem, listas, eu }: { quem: 'secretaria' | '
             <Revisao titulo="Endereço e contato" aoEditar={() => irPara(1)}>
               {[dados.endereco, listas.bairros.find((b) => b.id === dados.bairro_id)?.nome, 'Parauapebas (PA)', dados.telefone, dados.email].filter(Boolean).join(' · ')}
             </Revisao>
-            <Revisao titulo="Pastor e diretoria" aoEditar={() => irPara(2)}>
-              {[ministroPresidente?.nome ?? (dados.presidente_nome || 'pastor presidente não informado'), diretoriaPronta ? `${membros.length} cargos · até ${formatarData(menorMandato(membros))}` : 'diretoria incompleta']
+            <Revisao titulo="Presidente e diretoria" aoEditar={() => irPara(2)}>
+              {[ministroPresidente?.nome ?? (dados.presidente_nome || 'presidente da igreja não informado'), diretoriaPronta ? `${membros.length} cargos · até ${formatarData(menorMandato(membros))}` : 'diretoria incompleta']
                 .filter(Boolean)
                 .join(' · ')}
             </Revisao>

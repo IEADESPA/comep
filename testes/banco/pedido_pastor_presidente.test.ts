@@ -11,7 +11,7 @@ import { before, describe, it } from 'node:test'
 import { como, criarBanco, criarUsuario, darPerfil, erroComCodigo } from './ambiente.ts'
 
 const BLOQUEADO_PELO_BANCO = 'P0001'
-const JA_TEM_PRESIDENTE = /já tem um pastor presidente/
+const JA_TEM_PRESIDENTE = /já tem um presidente no COMEP/
 const SEM_REGISTRO = /sem registro/
 
 describe('S6-03 — a marca de pastor presidente do pedido é conferida na hora', () => {

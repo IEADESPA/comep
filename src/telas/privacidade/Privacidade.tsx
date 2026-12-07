@@ -308,7 +308,7 @@ export function ComoFuncionaADigital() {
         <Link to="/meu-perfil/seguranca">← Meu perfil › Segurança</Link>
       </p>
       <h1>Como funciona a digital</h1>
-      <p className="sub-tela">Para quem tem perfil de acesso e para o pastor presidente</p>
+      <p className="sub-tela">Para quem tem perfil de acesso e para o presidente da igreja</p>
       <p className="detalhe">A chave de acesso ainda vai ser ligada no servidor do COMEP. Assim vai funcionar:</p>
       <div className="como-funciona-colunas">
         {coluna(
@@ -318,7 +318,7 @@ export function ComoFuncionaADigital() {
           [
             'Entre com o e-mail e a senha.',
             <>
-              Se você tem perfil de acesso ou é pastor presidente, o sistema pede para <strong>cadastrar a digital</strong> no seu celular. É
+              Se você tem perfil de acesso ou é presidente de igreja, o sistema pede para <strong>cadastrar a digital</strong> no seu celular. É
               uma vez só.
             </>,
             'Das próximas vezes, entre só com a digital.',
@@ -341,7 +341,7 @@ export function ComoFuncionaADigital() {
       </div>
       <p>
         <strong>O ministro comum</strong> continua entrando só com o e-mail e a senha. A digital é obrigatória apenas para quem tem perfil de
-        acesso e para o pastor presidente, porque ela também assina os documentos.
+        acesso e para o presidente da igreja, porque ela também assina os documentos.
       </p>
     </div>
   )

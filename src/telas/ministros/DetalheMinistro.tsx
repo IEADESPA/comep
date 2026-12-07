@@ -37,6 +37,7 @@ import { CredencialNaTela, SituacaoAgora } from '../credencial/Credenciais'
 import { formatarDesde } from '../../utilitarios/desdeDoTitulo'
 import { regularizacaoNaFicha } from '../../utilitarios/ministroEmRegularizacao'
 import { FalarPeloWhatsApp } from './FalarPeloWhatsApp'
+import { funcaoSemRepetir } from '../../utilitarios/funcaoNoVinculo'
 
 // Ministros e inscrições › a ficha do ministro (aprovada em 18/11/2026: a ficha em abas, no mesmo formato do Meu perfil).
 // Abas com endereço próprio: Dados (/ministros/:id), Igreja, Título, Contribuição, Credencial, Acesso e Situação.
@@ -199,7 +200,7 @@ function CabecalhoFicha({
           )}
           {associado.titulo && <Chip area="assembleias">{associado.titulo}</Chip>}
           <Chip area="pessoas">Nº {numeroDoRegistro(associado.numero_registro)}</Chip>
-          {associado.pastor_presidente && <Chip area="pessoas">Pastor presidente</Chip>}
+          {associado.pastor_presidente && <Chip area="pessoas">Presidente da igreja</Chip>}
           {!associado.tem_login && <Chip area="eventos">Sem login</Chip>}
           {aLigar && <Chip area="eventos">Em regularização</Chip>}
         </span>
@@ -339,7 +340,7 @@ function AbaAcesso({ ficha }: Pick<PropsConteudo, 'ficha'>) {
           {associado.pastor_presidente && (
             <>
               {' '}
-              e, como pastor presidente, o de <strong>Pastor presidente</strong>
+              e, como presidente da igreja, o de <strong>Presidente de igreja</strong>
             </>
           )}
           .
@@ -549,7 +550,7 @@ function Igrejas({ ficha, igrejas, concluir }: Pick<PropsConteudo, 'ficha' | 'ig
     setEnviando(true)
     const r = await definirPastorPresidente(atual.id, valor)
     setEnviando(false)
-    concluir(r, valor ? 'Marcado como pastor presidente desta igreja.' : 'Desmarcado como pastor presidente.')
+    concluir(r, valor ? 'Marcado como presidente desta igreja.' : 'Desmarcado como presidente da igreja.')
   }
 
   async function trocar() {
@@ -577,7 +578,7 @@ function Igrejas({ ficha, igrejas, concluir }: Pick<PropsConteudo, 'ficha' | 'ig
             <dd>{atual.funcao || 'Não informada'}</dd>
             <dt>Desde</dt>
             <dd>{atual.inicio ? formatarData(atual.inicio) : 'Não informado'}</dd>
-            <dt>Pastor presidente</dt>
+            <dt>Presidente da igreja</dt>
             <dd>{atual.pastor_presidente ? 'sim' : 'não'}</dd>
           </dl>
         ) : (
@@ -588,7 +589,7 @@ function Igrejas({ ficha, igrejas, concluir }: Pick<PropsConteudo, 'ficha' | 'ig
         {atual && (
           <p>
             <button type="button" className="botao botao-secundario" disabled={enviando} onClick={() => void marcarPresidente(!atual.pastor_presidente)}>
-              {atual.pastor_presidente ? 'Desmarcar pastor presidente' : 'Marcar como pastor presidente desta igreja'}
+              {atual.pastor_presidente ? 'Desmarcar presidente da igreja' : 'Marcar como presidente desta igreja'}
             </button>
           </p>
         )}
@@ -599,8 +600,8 @@ function Igrejas({ ficha, igrejas, concluir }: Pick<PropsConteudo, 'ficha' | 'ig
               {ficha.vinculos.map((v) => (
                 <li key={v.id}>
                   {v.igreja?.nome}
-                  {v.funcao && ` (${v.funcao})`}
-                  {v.pastor_presidente && ' · pastor presidente'}
+                  {funcaoSemRepetir(v.funcao, v.pastor_presidente) && ` (${funcaoSemRepetir(v.funcao, v.pastor_presidente)})`}
+                  {v.pastor_presidente && ' · presidente da igreja'}
                   <span className="detalhe">
                     {' '}
                     {v.inicio ? formatarData(v.inicio) : '?'} a {v.fim ? formatarData(v.fim) : 'hoje'}
@@ -649,7 +650,7 @@ function Igrejas({ ficha, igrejas, concluir }: Pick<PropsConteudo, 'ficha' | 'ig
           </label>
           <label className="caixa-marcar">
             <input type="checkbox" checked={presidente} onChange={(e) => setPresidente(e.target.checked)} />
-            Pastor presidente da nova igreja
+            Presidente da nova igreja
           </label>
           <div className="acoes">
             <button type="submit" className="botao" disabled={enviando}>
@@ -716,7 +717,7 @@ function Contribuicao({ ficha, valores, situacao }: Pick<PropsConteudo, 'ficha' 
           )}
         </p>
         <p className="detalhe">
-          A categoria é automática: jubilado é isento; quem está marcado como pastor presidente da igreja atual paga como presidente
+          A categoria é automática: jubilado é isento; quem está marcado como presidente da igreja atual paga como presidente
           de igreja; os demais, como não presidente. Os valores ficam em Configurações; os pagamentos, com a tesouraria (Financeiro).
         </p>
         <p className="detalhe">

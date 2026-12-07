@@ -154,7 +154,7 @@ export function pendenciaDaAtivacao(
  */
 export function notaDosPrazosDaIgreja(s: Pick<SituacaoIgreja, 'situacao' | 'pendencias' | 'pendencias_ate' | 'nunca_vieram'>): string {
   const avisos =
-    'Os avisos dos vencimentos chegam a você, pastor presidente, pelo sino: 60 e 30 dias antes. A responsabilidade é sua; a secretaria não acompanha os prazos.'
+    'Os avisos dos vencimentos chegam a você, presidente da igreja, pelo sino: 60 e 30 dias antes. A responsabilidade é sua; a secretaria não acompanha os prazos.'
   const emRegularizacao = pendenciaDaAtivacao(s)
   const agora = emRegularizacao
     ? ` A igreja está em regularização: mande ${listaCurta(emRegularizacao.itens)} até ${formatarData(emRegularizacao.ate)}; depois, ela fica suspensa.`

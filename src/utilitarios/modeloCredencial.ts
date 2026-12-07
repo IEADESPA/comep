@@ -256,7 +256,7 @@ export const DADOS_EXEMPLO: DadosCredencial = {
   numero_registro: 1234,
   admitido_em: '2021-06-01',
   titulo: 'Pastor(a)',
-  funcao: 'Pastor(a) presidente da congregação',
+  funcao: 'Presidente da igreja',
   igreja: 'Igreja Evangélica Assembleia de Deus Ministério de Exemplo em Parauapebas',
   igreja_sigla: 'IEADMEP',
   igreja_cnpj: 'ZZZZZZZZ000100',

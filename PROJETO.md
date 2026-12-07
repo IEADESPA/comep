@@ -851,6 +851,18 @@ Antes da Fase 5, uma entrega de ajustes (**4.5**) acerta as regras das fases 2 e
 6. **"Quem mexeu nos meus dados"** mostra também as mudanças feitas pelo próprio ministro.
 7. **A exceção ao "nada se apaga" (LGPD):** o documento pessoal anexado à correção é apagado 30 dias depois da resposta. Até a resposta, ele espera. A partir de `apagar_em`, a regra do armazenamento já não deixa ninguém abrir, mesmo que a rotina atrase; a função `apagar-anexos` roda uma vez por dia, apaga o arquivo e marca `apagado_em`. Fica o registro (o documento, quem conferiu e quando). O cartão CNPJ e a ata são documentos da igreja e não se apagam. O prazo será conferido pelo advogado antes da produção, como os outros.
 
+### 11.7 Decisões do presidente de 04/12/2026 e 07/12/2026 (a terminologia: um conselho de ministros)
+
+O COMEP é o Conselho de **Ministros** Evangélicos de Parauapebas, não um conselho de pastores.
+
+1. **"Presidente da igreja", não "pastor presidente"**, em todo texto que uma pessoa lê: telas, botões, etiquetas, mensagens de erro, avisos do sino e ajuda. O item da conferência é "Presidente e diretoria". O "pastor" que quer dizer qualquer associado passa a "o ministro".
+2. **O título ministerial "Pastor(a)" fica**, com Evangelista, Presbítero, Apóstolo e Bispo.
+3. **O site público** fala em "ministros", não em "pastores e líderes".
+4. **Os nomes internos ficam** (a coluna `pastor_presidente`, a função `tornar_pastor_presidente`, as variáveis).
+5. **A função gravada pelo sistema** nos vínculos ("Pastor presidente") passa a "Presidente da igreja". As funções escritas à mão não mudam.
+6. **As sugestões de função:** "Pastor de congregação" passa a "Dirigente congregacional"; "Pastor auxiliar" fica, porque em algumas igrejas é função eclesiástica.
+7. **O termo de uso de dados** não muda por programação: a versão 2, com o texto novo, o presidente publica pela tela Configurações › Termo de uso, e todos aceitam de novo.
+
 ## 12. Convenções de desenvolvimento
 
 - Idioma do código, das tabelas e da interface: **português**.

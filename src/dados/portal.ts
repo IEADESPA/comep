@@ -149,7 +149,7 @@ export async function aprovarTroca(id: string, igrejaId: string, data: string): 
     p_data: data || null,
   })
   if (error?.code === '23505') {
-    return { dados: null, erro: 'A igreja nova já tem um pastor presidente marcado. Desmarque o anterior primeiro.' }
+    return { dados: null, erro: 'A igreja nova já tem um presidente marcado. Desmarque o anterior primeiro.' }
   }
   if (error?.code === '23514') {
     return { dados: null, erro: 'A data da troca não pode ser anterior ao início na igreja atual.' }

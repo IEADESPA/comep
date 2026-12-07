@@ -114,7 +114,7 @@ test('a Q5: a igreja do pastor ativa só com o Cartão CNPJ; o estatuto, a ata e
     await expect(page.getByText('com os dados, o endereço e o Cartão CNPJ aprovados; o resto pode ir depois')).toBeVisible()
     await expect(item('Estatuto da igreja')).toContainText('Ainda não veio (pode ir depois)')
     await expect(item('Ata da diretoria')).toContainText('Ainda não veio (pode ir depois)')
-    await expect(item('Pastor e diretoria')).toContainText('a ata com a diretoria ainda não veio (pode ir depois da ativação)')
+    await expect(item('Presidente e diretoria')).toContainText('a ata com a diretoria ainda não veio (pode ir depois da ativação)')
     await expect(item('Cartão CNPJ')).toContainText('Em análise')
 
     // a presidência abre a conferência: o texto ao lado do botão e o que falta
@@ -128,7 +128,7 @@ test('a Q5: a igreja do pastor ativa só com o Cartão CNPJ; o estatuto, a ata e
     await expect(item('Estatuto da igreja')).toContainText(depois)
     await expect(item('Ata da diretoria')).toContainText(depois)
     await expect(item('Alvará de licenciamento')).toContainText(depois)
-    await expect(item('Pastor e diretoria')).toContainText('a ata com a diretoria ainda não veio: pode vir depois (30 dias, da ativação)')
+    await expect(item('Presidente e diretoria')).toContainText('a ata com a diretoria ainda não veio: pode vir depois (30 dias, da ativação)')
     const ativar = page.getByRole('button', { name: 'Ativar a igreja' })
     await expect(ativar).toBeDisabled()
     await expect(page.getByText('Faltam: os dados aprovados, o endereço aprovado e conferir o Cartão CNPJ que chegou.')).toBeVisible()

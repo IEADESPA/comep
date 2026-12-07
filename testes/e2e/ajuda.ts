@@ -361,7 +361,7 @@ export async function cadastrarMinistro(page: Page, dados: MinistroDeTeste): Pro
   await page.getByRole('button', { name: /^Continuar/ }).click()
   await page.getByLabel(/^Igreja \*/).selectOption({ label: dados.igreja })
   if (dados.funcao) await page.getByLabel(/^Função na igreja/).fill(dados.funcao)
-  if (dados.pastorPresidente) await page.getByLabel(/É o pastor presidente desta igreja/).check()
+  if (dados.pastorPresidente) await page.getByLabel(/É o presidente desta igreja/).check()
   await page.getByLabel(/^Título ministerial/).selectOption({ label: dados.titulo ?? 'Pastor(a)' })
   await page.getByRole('button', { name: /^Continuar/ }).click()
   await page.getByRole('button', { name: 'Cadastrar o ministro' }).click()
