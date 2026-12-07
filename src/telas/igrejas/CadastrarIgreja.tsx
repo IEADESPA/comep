@@ -307,7 +307,8 @@ export function PassoAPassoIgreja({ quem, listas, eu }: { quem: 'secretaria' | '
     const mandar = async (tipo: TipoDocumentoIgreja, arquivos: ArquivoEscolhido[], extra: Record<string, unknown>) => {
       if (arquivos.length === 0) return
       setEnviando(`Enviando: ${NOME_DO_DOCUMENTO[tipo]}…`)
-      const e = await enviarDocumentoIgreja(id, { tipo, ...extra }, arquivos)
+      // pela secretaria, os documentos já entram conferidos; pelo pastor (Cadastrar minha igreja), esperam a conferência
+      const e = await enviarDocumentoIgreja(id, { tipo, ...extra, pela_secretaria: !pastor }, arquivos)
       if (e.erro !== null) falhas.push(`${NOME_DO_DOCUMENTO[tipo]} (${e.erro})`)
     }
     await mandar('estatuto', docs.estatuto, {})

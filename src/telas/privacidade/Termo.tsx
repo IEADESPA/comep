@@ -2,11 +2,12 @@ import { useState, type ReactNode } from 'react'
 import { Link, Outlet, useLocation, useSearchParams } from 'react-router'
 import { Carregando, Mensagem, MostrarCarga } from '../../componentes/Basicos'
 import { Icone, Ladrilho, MarcaCaixa, type NomeIcone } from '../../componentes/Icone'
-import { aceitarTermo, adiarTermo, meuTermo, versoesDoTermo, type Termo } from '../../dados/privacidade'
+import { aceitarTermo, adiarTermo, meuTermo, minhaPrivacidade, versoesDoTermo, type Termo } from '../../dados/privacidade'
 import { useSessao } from '../../estado/contexto'
 import { nomeDoAparelho } from '../../estado/avisosNoAparelho'
 import { useCarregar } from '../../estado/useCarregar'
 import { formatarData } from '../../utilitarios/formatos'
+import { ligadoNoTermo, opcionalParaAceitar, type MudancaNoOpcional } from '../../utilitarios/opcionalDoTermo'
 
 // O termo de uso de dados (LGPD), com versão (rodadas 19 e 20, aprovadas em 19/11/2026; parte 13):
 //   * a TELA INTEIRA logo depois de entrar, para quem é do COMEP e ainda não aceitou a versão que vale (ou a próxima);
@@ -118,15 +119,20 @@ function TelaDoTermo({
 }) {
   const { sair } = useSessao()
   const [li, setLi] = useState(false)
-  const [whatsapp, setWhatsapp] = useState(true)
-  const [aniversario, setAniversario] = useState(false)
+  // o opcional (S4, 07/12/2026): nasce desligado; na versão nova, mostra o que a pessoa já tinha escolhido, e o aceite
+  // manda só o que ela mexeu (src/utilitarios/opcionalDoTermo.ts)
+  const [gravado] = useCarregar(minhaPrivacidade)
+  const [mudou, setMudou] = useState<MudancaNoOpcional>({})
+  const escolhas = gravado.situacao === 'ok' ? gravado.dados : null
+  const whatsapp = ligadoNoTermo('receber_whatsapp', mudou, escolhas)
+  const aniversario = ligadoNoTermo('aparecer_aniversariantes', mudou, escolhas)
   const [enviando, setEnviando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
 
   async function aceitar() {
     setEnviando(true)
     setErro(null)
-    const r = await aceitarTermo({ termoId: termo.id, aparelho: nomeDoAparelho(), dadoSensivel: li, receberWhatsapp: whatsapp, aparecerAniversariantes: aniversario })
+    const r = await aceitarTermo({ termoId: termo.id, aparelho: nomeDoAparelho(), dadoSensivel: li, ...opcionalParaAceitar(mudou) })
     setEnviando(false)
     if (r.erro !== null) setErro(r.erro)
     else aoAceitar()
@@ -201,8 +207,12 @@ function TelaDoTermo({
             )}
             <section className="termo-escolhe" aria-labelledby="titulo-escolhe">
               <h2 id="titulo-escolhe">Você escolhe (opcional)</h2>
-              <Interruptor rotulo="Receber avisos pelo WhatsApp" ligado={whatsapp} aoMudar={setWhatsapp} />
-              <Interruptor rotulo="Aparecer na lista de aniversariantes" ligado={aniversario} aoMudar={setAniversario} />
+              <Interruptor rotulo="Receber avisos pelo WhatsApp" ligado={whatsapp} aoMudar={(v) => setMudou((m) => ({ ...m, receber_whatsapp: v }))} />
+              <Interruptor
+                rotulo="Aparecer na lista de aniversariantes"
+                ligado={aniversario}
+                aoMudar={(v) => setMudou((m) => ({ ...m, aparecer_aniversariantes: v }))}
+              />
               <span className="detalhe">Muda quando quiser, em Meu perfil › Privacidade.</span>
             </section>
             <label className="termo-aceite">

@@ -367,6 +367,7 @@ function AbaDocumentos({
           naturezaDaIgreja={igreja.natureza_juridica}
           ministros={ministros.map((m) => ({ pessoa_id: m.pessoa_id, nome: m.nome }))}
           diretoriaAtual={diretoriaEmVigor(documentos, diretoria).membros}
+          pelaSecretaria
           aoConcluir={(r, s) => concluir(r, `${s} Mandado pela secretaria, já entra conferido.`)}
         />
       </details>
@@ -447,6 +448,7 @@ function AbaDiretoria({
             ministros={associados.dados}
             diretoriaAtual={membros}
             textoBotao="Registrar a ata"
+            pelaSecretaria
             aoConcluir={(r) => concluir(r, 'Ata registrada pela secretaria (já conferida).')}
           />
         )}

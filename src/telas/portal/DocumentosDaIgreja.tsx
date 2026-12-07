@@ -355,6 +355,7 @@ function AtualizarDocumento({
         natureza: tipo === 'cartao_cnpj' ? (natureza ?? undefined) : undefined,
         muda_natureza: tipo === 'ata_diretoria' ? mudaNatureza : undefined,
         diretoria: tipo === 'ata_diretoria' ? membros : undefined,
+        pela_secretaria: false,
       },
       arquivos,
     )

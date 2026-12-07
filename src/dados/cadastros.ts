@@ -94,10 +94,13 @@ export async function listarTitulos(): Promise<Resultado<Titulo[]>> {
 
 // ---------- Igrejas ----------
 
-/** As igrejas do COMEP (a igreja nova, ainda em análise pela secretaria, fica de fora). */
+/**
+ * As igrejas do COMEP com a ficha inteira (a igreja nova, ainda em análise pela secretaria, fica de fora). A ficha só
+ * sai pela função do banco (S1-02): a secretaria e a presidência recebem todas; as outras telas usam `igrejasParaEscolher`.
+ */
 export async function listarIgrejas(): Promise<Resultado<Igreja[]>> {
   const { data, error } = await cliente()
-    .from('igrejas')
+    .rpc('fichas_das_igrejas')
     .select(CAMPOS_IGREJA)
     .is('arquivado_em', null)
     .neq('cadastro', 'em_analise')
@@ -106,14 +109,23 @@ export async function listarIgrejas(): Promise<Resultado<Igreja[]>> {
   return error ? falha(error) : ok(data)
 }
 
+/** A ficha da igreja, para quem pode vê-la (a secretaria, a presidência, os ministros dela e quem a cadastrou em análise). */
 export async function buscarIgreja(id: string): Promise<Resultado<Igreja | null>> {
   const { data, error } = await cliente()
-    .from('igrejas')
+    .rpc('fichas_das_igrejas', { p_id: id })
     .select(CAMPOS_IGREJA)
-    .eq('id', id)
     .is('arquivado_em', null)
     .maybeSingle<Igreja>()
   return error ? falha(error) : ok(data)
+}
+
+/** Uma igreja na lista para escolher: só o que o site mostra (S1-02). */
+export type IgrejaParaEscolher = { id: string; nome: string; sigla: string | null; denominacao: string | null; bairro: string | null }
+
+/** A lista para escolher a igreja (o pedido de associação, a troca e a correção), para qualquer pessoa com login. */
+export async function igrejasParaEscolher(): Promise<Resultado<IgrejaParaEscolher[]>> {
+  const { data, error } = await cliente().rpc('igrejas_para_escolher')
+  return error ? falha(error) : ok((data ?? []) as IgrejaParaEscolher[])
 }
 
 /** Os dados que a secretaria (e a presidência) mudam na ficha da igreja (o cadastro novo é pela função cadastrar_igreja). */

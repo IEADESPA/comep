@@ -2,7 +2,7 @@ import { useId, useState, type ReactNode } from 'react'
 import { AnexoDoPedido } from '../../componentes/AnexoDoPedido'
 import { Mensagem } from '../../componentes/Basicos'
 import { Icone } from '../../componentes/Icone'
-import type { Igreja, Titulo } from '../../dados/cadastros'
+import type { IgrejaParaEscolher, Titulo } from '../../dados/cadastros'
 import { enviarArquivoDaProva, type ArquivoEnviado } from '../../dados/correcoes'
 import { NOME_DO_CAMPO, pedirCorrecaoDado, type CampoCorrecao } from '../../dados/igrejas'
 import { useUmaVez } from '../../estado/useUmaVez'
@@ -47,7 +47,7 @@ export function FormCorrecao({
   minhaPessoaId: string
   dados: readonly DadoCorrigivel[]
   titulos: readonly Titulo[]
-  igrejas: readonly Igreja[]
+  igrejas: readonly IgrejaParaEscolher[]
   /** o nome do formulário (ex.: "Pedir correção no cadastro de Fulano") */
   rotulo: string
   aoConcluir: (r: { erro: string | null }, sucesso: string) => void

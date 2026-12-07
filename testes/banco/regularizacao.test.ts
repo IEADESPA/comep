@@ -630,8 +630,8 @@ describe('Fase 5.5 — a regularização das igrejas', () => {
       await darPerfil(db, dupla, 'secretaria')
       const igreja = (await um<{ id: string }>("insert into public.igrejas (nome, denominacao_id) values ('Igreja da Secretária', $1) returning id", [denominacao])).id
       await associar(dupla, igreja, true)
-      // ela preside a igreja: o que manda não entra conferido
-      const id = await enviar(dupla, igreja, { tipo: 'estatuto', partes: [{ caminho: await arquivo(dupla, igreja) }] })
+      // ela preside a igreja: o que manda pela Minha igreja não entra conferido (pela ficha, sim: decisão de 07/12/2026)
+      const id = await enviar(dupla, igreja, { tipo: 'estatuto', pela_secretaria: false, partes: [{ caminho: await arquivo(dupla, igreja) }] })
       assert.equal((await um<{ s: string }>('select situacao::text as s from public.igreja_documentos where id = $1', [id])).s, 'pendente')
       await assert.rejects(conferir(dupla, id), erroComCodigo(SEM_PERMISSAO))
       await assert.rejects(conferir(pastorA, id), erroComCodigo(SEM_PERMISSAO))

@@ -41,7 +41,7 @@ const TITULO: Record<Pronta, string> = {
 export function FalarPeloWhatsApp({ ficha, situacao }: { ficha: FichaAssociado; situacao: SituacaoContribuicao | null }) {
   const { associado } = ficha
   const [encontros] = useCarregar(listarEncontros)
-  // parte 13: a pessoa pode ter escolhido não receber avisos pelo WhatsApp (Meu perfil › Privacidade)
+  // parte 13: só com os avisos pelo WhatsApp ligados (Meu perfil › Privacidade); sem escolha, vale "não" (S4, 07/12/2026)
   const [privacidade] = useCarregar(() => privacidadeDe(associado.pessoa_id))
   const semWhatsapp = privacidade.situacao === 'ok' && !privacidade.dados.receber_whatsapp
   const [agora] = useState(() => new Date().toISOString())
@@ -124,7 +124,7 @@ export function FalarPeloWhatsApp({ ficha, situacao }: { ficha: FichaAssociado; 
       </div>
       {semWhatsapp && (
         <p className="detalhe" role="note">
-          Esta pessoa escolheu não receber avisos pelo WhatsApp (Meu perfil › Privacidade). Mande pelo aplicativo.
+          Esta pessoa não ligou os avisos pelo WhatsApp (Meu perfil › Privacidade). Mande pelo aplicativo.
         </p>
       )}
       <div className="falar-whatsapp-acoes">

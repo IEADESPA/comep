@@ -531,7 +531,7 @@ describe('Regularização das igrejas — as regras de 26/11/2026', () => {
       const dupla = await ministro('dupla@regras.local', 'Secretária e Pastora Fictícia', igreja, true)
       await darPerfil(db, dupla, 'secretaria')
       assert.equal((await situacao(igreja)).perfil_bloqueado, true)
-      const id = await enviar(dupla, igreja, { tipo: 'alvara', valido_de: await hoje(-1), valido_ate: await hoje(300), partes: [{ caminho: await arquivo(dupla, igreja) }] })
+      const id = await enviar(dupla, igreja, { pela_secretaria: false, tipo: 'alvara', valido_de: await hoje(-1), valido_ate: await hoje(300), partes: [{ caminho: await arquivo(dupla, igreja) }] })
       assert.equal(await situacaoDoDocumento(id), 'pendente')
       assert.equal((await situacao(igreja)).situacao, 'suspensa')
       await assert.rejects(conferir(dupla, id), erroComCodigo(SEM_PERMISSAO))

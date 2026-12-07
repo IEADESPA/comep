@@ -53,7 +53,8 @@ test('primeiro acesso: o termo na tela inteira, "Agora não" por 7 dias, o aceit
     await expect(titulo).toBeVisible()
     await expect(page.getByRole('list', { name: 'O resumo do termo' }).getByRole('listitem')).toHaveCount(9)
     await expect(page.getByText('Um dado sensível: a sua fé')).toBeVisible()
-    await expect(page.getByRole('switch', { name: 'Receber avisos pelo WhatsApp' })).toBeVisible()
+    // o opcional nasce desmarcado (S4, 07/12/2026)
+    await expect(page.getByRole('switch', { name: 'Receber avisos pelo WhatsApp' })).toHaveAttribute('aria-checked', 'false')
     // sem marcar o aceite (com o dado sensível), não continua
     await expect(page.getByRole('button', { name: 'Aceitar e continuar' })).toBeDisabled()
 
@@ -86,10 +87,10 @@ test('primeiro acesso: o termo na tela inteira, "Agora não" por 7 dias, o aceit
     )
     await nova.unroute(meuTermo)
 
-    // no próximo acesso (dentro dos 7 dias), pergunta de novo; aceita, com o WhatsApp desligado
+    // no próximo acesso (dentro dos 7 dias), pergunta de novo; aceita sem mexer no WhatsApp, que fica desligado
     await nova.reload()
     await expect(nova.getByRole('button', { name: 'Agora não' })).toBeVisible()
-    await nova.getByRole('switch', { name: 'Receber avisos pelo WhatsApp' }).click()
+    await expect(nova.getByRole('switch', { name: 'Receber avisos pelo WhatsApp' })).toHaveAttribute('aria-checked', 'false')
     await nova.getByRole('checkbox', { name: /^Li e aceito o termo de uso de dados \(versão \d+\), inclusive o uso do dado sensível/ }).check()
     await nova.getByRole('button', { name: 'Aceitar e continuar' }).click()
     await expect(nova.locator('.estrutura')).toBeVisible()

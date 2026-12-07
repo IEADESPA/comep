@@ -302,6 +302,25 @@ describe('Antes da reunião (14/12/2026)', () => {
       await chamar(novo, 'select public.salvar_privacidade($1::jsonb)', [JSON.stringify({ receber_whatsapp: false })])
       assert.equal((await vistaPelaSecretaria(pessoa[novo])).receber_whatsapp, false)
     })
+
+    it('ao aceitar a versão nova sem mexer no opcional (a tela manda vazio), cada um fica com a escolha que tinha', async () => {
+      const ligou = await ministro('versao-nova-sim@reuniao.local', 'Ligou e Aceita a Nova Fictício', igrejaB)
+      const desligou = await ministro('versao-nova-nao@reuniao.local', 'Desligou e Aceita a Nova Fictício', igrejaB)
+      await chamar(ligou, 'select public.aceitar_termo($1, $2, true, true, true)', [termo, 'Celular · Chrome'])
+      await chamar(desligou, 'select public.aceitar_termo($1, $2, true, false, false)', [termo, 'Celular · Chrome'])
+      const nova = (
+        await linhas<{ id: string }>(
+          secretaria,
+          "select public.salvar_rascunho_termo(jsonb_build_object('vale_a_partir', current_date + 10, 'mudancas', jsonb_build_array('Uma mudança fictícia do termo.'))) as id",
+        )
+      )[0].id
+      await chamar(secretaria, 'select public.publicar_termo($1)', [nova])
+      await chamar(ligou, 'select public.aceitar_termo($1, $2, true, null, null)', [nova, 'Celular · Chrome'])
+      await chamar(desligou, 'select public.aceitar_termo($1, $2, true, null, null)', [nova, 'Celular · Chrome'])
+      const p = await linhas<{ p: { receber_whatsapp: boolean; aparecer_aniversariantes: boolean } }>(ligou, 'select public.minha_privacidade() as p')
+      assert.deepEqual([p[0].p.receber_whatsapp, p[0].p.aparecer_aniversariantes], [true, true])
+      assert.equal((await privacidade(desligou)).receber_whatsapp, false)
+    })
   })
 
   // -------------------------------------------------------------------
@@ -342,7 +361,12 @@ describe('Antes da reunião (14/12/2026)', () => {
     })
 
     it('pela Minha igreja (o portal), o mesmo documento espera a conferência de outra pessoa', async () => {
-      const id = await enviar(dupla, igrejaDupla, { tipo: 'cartao_cnpj', natureza: 'organizacao_religiosa', partes: [{ caminho: await arquivo(dupla, igrejaDupla) }] })
+      const id = await enviar(dupla, igrejaDupla, {
+        tipo: 'cartao_cnpj',
+        natureza: 'organizacao_religiosa',
+        pela_secretaria: false,
+        partes: [{ caminho: await arquivo(dupla, igrejaDupla) }],
+      })
       const d = await documento(id)
       assert.equal(d.situacao, 'pendente')
       assert.equal(d.canal, 'portal')
@@ -357,9 +381,36 @@ describe('Antes da reunião (14/12/2026)', () => {
         enviar(pastorA, igrejaA, { tipo: 'estatuto', pela_secretaria: true, partes: [{ caminho: await arquivo(pastorA, igrejaA) }] }),
         erroComCodigo(SEM_PERMISSAO),
       )
-      const id = await enviar(pastorA, igrejaA, { tipo: 'estatuto', partes: [{ caminho: await arquivo(pastorA, igrejaA) }] })
+      const id = await enviar(pastorA, igrejaA, { tipo: 'estatuto', pela_secretaria: false, partes: [{ caminho: await arquivo(pastorA, igrejaA) }] })
       assert.equal((await documento(id)).situacao, 'pendente')
       await assert.rejects(conferir(pastorA, id), erroComCodigo(SEM_PERMISSAO))
+    })
+
+    it('pela Minha igreja, nem quem é da secretaria lança já conferido', async () => {
+      const id = await enviar(secretaria, igrejaB, { tipo: 'estatuto', pela_secretaria: false, partes: [{ caminho: await arquivo(secretaria, igrejaB) }] })
+      const d = await documento(id)
+      assert.equal(d.situacao, 'pendente')
+      assert.equal(d.canal, 'portal')
+      await assert.rejects(conferir(secretaria, id), erroComCodigo(SEM_PERMISSAO))
+    })
+
+    it('sem dizer o caminho (a tela de antes de 07/12/2026, enquanto o site não troca), vale a regra de antes', async () => {
+      // a secretaria que não preside: já conferido, sem o caminho gravado
+      const daSecretaria = await enviar(secretaria, igrejaB, { tipo: 'estatuto', partes: [{ caminho: await arquivo(secretaria, igrejaB) }] })
+      const s = await documento(daSecretaria)
+      assert.equal(s.situacao, 'conferido')
+      assert.equal(s.canal, null)
+      // quem preside a igreja: espera, como antes; e, sem o caminho gravado, ela mesma pode resolver depois
+      const daDupla = await enviar(dupla, igrejaDupla, { tipo: 'estatuto', partes: [{ caminho: await arquivo(dupla, igrejaDupla) }] })
+      const d = await documento(daDupla)
+      assert.equal(d.situacao, 'pendente')
+      assert.equal(d.canal, null)
+      await conferir(dupla, daDupla)
+      assert.equal((await documento(daDupla)).conferido_por, pessoa[dupla])
+      // o presidente da igreja sem perfil: espera, como antes
+      const doPastor = await enviar(pastorA, igrejaA, { tipo: 'estatuto', partes: [{ caminho: await arquivo(pastorA, igrejaA) }] })
+      assert.equal((await documento(doPastor)).situacao, 'pendente')
+      await assert.rejects(conferir(pastorA, doPastor), erroComCodigo(SEM_PERMISSAO))
     })
 
     it('a secretaria que não preside a igreja: pela ficha, já conferido, com o motivo', async () => {
@@ -377,6 +428,12 @@ describe('Antes da reunião (14/12/2026)', () => {
       assert.equal(d.situacao, 'pendente')
       assert.equal(d.canal, 'igrejas')
       await assert.rejects(conferir(pastorNovo, id), erroComCodigo(SEM_PERMISSAO))
+      // sem dizer o caminho (a tela de antes): também espera, e o "sem canal gravado" não deixa ele conferir o próprio
+      const semCaminho = await enviar(pastorNovo, igrejaNova, { tipo: 'outro', descricao: 'Regimento interno', partes: [{ caminho: await arquivo(pastorNovo, igrejaNova) }] })
+      const s = await documento(semCaminho)
+      assert.equal(s.situacao, 'pendente')
+      assert.equal(s.canal, null)
+      await assert.rejects(conferir(pastorNovo, semCaminho), erroComCodigo(SEM_PERMISSAO))
     })
 
     it('o envio com o "pela ficha" num formato estranho é recusado', async () => {
@@ -384,6 +441,13 @@ describe('Antes da reunião (14/12/2026)', () => {
         enviar(secretaria, igrejaB, { tipo: 'estatuto', pela_secretaria: 'talvez', partes: [{ caminho: await arquivo(secretaria, igrejaB) }] }),
         erroComCodigo(BLOQUEADO_PELO_BANCO),
       )
+      // só sim ou não: o número e o texto "true" também não valem
+      for (const estranho of [1, 'true']) {
+        await assert.rejects(
+          enviar(secretaria, igrejaB, { tipo: 'estatuto', pela_secretaria: estranho, partes: [{ caminho: await arquivo(secretaria, igrejaB) }] }),
+          erroComCodigo(BLOQUEADO_PELO_BANCO),
+        )
+      }
     })
   })
 })

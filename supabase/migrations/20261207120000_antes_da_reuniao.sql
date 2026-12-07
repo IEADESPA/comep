@@ -22,9 +22,12 @@
 --    lança pela ficha da igreja (o módulo Igrejas: a ficha e o cadastro da igreja) entra já conferido, mesmo quando
 --    a pessoa preside aquela igreja; fica gravado por onde chegou (`canal`) e o motivo (`motivo_conferencia`), e por
 --    eles na auditoria. O que chega pela Minha igreja (o portal de quem preside) continua na fila da secretaria, e
---    ninguém confere o que ele mesmo mandou por lá. O documento mandado antes desta migração (sem o canal gravado) pode
---    ser conferido por quem o mandou, se ele for da secretaria ou da presidência: é o caso do presidente, que travou
---    ao lançar os documentos da própria igreja; ele não ganha poder novo, porque poderia lançar de novo pela ficha.
+--    ninguém confere o que ele mesmo mandou por lá. A tela diz o caminho (`pela_secretaria`, sim ou não); sem ele (a
+--    tela de antes, enquanto o site novo não é publicado), vale a regra de antes e o canal fica vazio, para a migração
+--    poder entrar antes do site sem mudar nada para quem usa. O documento sem o canal gravado (o de antes desta
+--    migração) pode ser conferido por quem o mandou, se ele for da secretaria ou da presidência: é o caso do
+--    presidente, que travou ao lançar os documentos da própria igreja; ele não ganha poder novo, porque poderia lançar
+--    de novo pela ficha.
 --    A igreja em análise que a própria pessoa cadastrou continua esperando outra pessoa (a análise não é de quem
 --    cadastrou). As outras travas de "ninguém faz o próprio" (pagamentos, despesas, perfis, o próprio pedido de
 --    associação, a correção do próprio cadastro, ativar a igreja que cadastrou) não mudam.
@@ -216,7 +219,7 @@ alter table public.igreja_documentos
   add column canal text check (canal is null or canal in ('igrejas', 'portal')),
   add column motivo_conferencia text check (motivo_conferencia is null or length(motivo_conferencia) between 3 and 300);
 comment on column public.igreja_documentos.canal is
-  'Por onde o documento chegou: "igrejas" (a ficha ou o cadastro da igreja, pela secretaria ou pela presidência) ou "portal" (a Minha igreja). Vazio: mandado antes de 07/12/2026, sem a tela gravada.';
+  'Por onde o documento chegou: "igrejas" (a ficha ou o cadastro da igreja, pela secretaria ou pela presidência) ou "portal" (a Minha igreja). Vazio: mandado pela tela de antes de 07/12/2026, que não dizia o caminho.';
 comment on column public.igreja_documentos.motivo_conferencia is
   'Por que o documento foi conferido por quem o mandou (sem uma segunda pessoa). Fica na auditoria.';
 
@@ -244,7 +247,8 @@ declare
   v_pessoa uuid;
   v_natureza text := nullif(p_dados ->> 'natureza', '');
   v_muda boolean;
-  v_pela_secretaria boolean;
+  v_pela_secretaria boolean := false;
+  v_canal text;
   v_confere boolean;
   v_id uuid;
 begin
@@ -255,19 +259,32 @@ begin
   if not found then
     raise exception 'Igreja não encontrada.' using errcode = 'P0001';
   end if;
-  begin
-    v_pela_secretaria := coalesce((p_dados ->> 'pela_secretaria')::boolean, false);
-  exception when others then
-    raise exception 'Diga se o documento é lançado pela ficha da igreja (sim ou não).' using errcode = 'P0001';
-  end;
+  -- O caminho: `pela_secretaria` sim (a ficha ou o cadastro da igreja, no módulo Igrejas) ou não (a Minha igreja).
+  -- Sem ele (a tela de antes de 07/12/2026, até o site novo ser publicado), vale a regra de antes, sem o canal gravado.
+  if coalesce(jsonb_typeof(p_dados -> 'pela_secretaria'), 'null') <> 'null' then
+    if jsonb_typeof(p_dados -> 'pela_secretaria') <> 'boolean' then
+      raise exception 'Diga se o documento é lançado pela ficha da igreja (sim ou não).' using errcode = 'P0001';
+    end if;
+    v_pela_secretaria := (p_dados -> 'pela_secretaria')::boolean;
+    v_canal := case when v_pela_secretaria then 'igrejas' else 'portal' end;
+  end if;
   if v_pela_secretaria and not (select interno.tenho_perfil('secretaria', 'presidencia')) then
     raise exception 'Só a secretaria ou a presidência lançam o documento pela ficha da igreja.' using errcode = '42501';
   end if;
   -- (07/12/2026) o que a secretaria ou a presidência lança pela ficha da igreja entra já conferido, mesmo quando ela
   -- preside aquela igreja; pela Minha igreja, espera a conferência. A igreja em análise que a própria pessoa
   -- cadastrou continua esperando outra pessoa: ninguém confere a análise da igreja que cadastrou.
-  v_confere := v_pela_secretaria
-               and not (v_igreja.cadastro = 'em_analise' and v_igreja.cadastrada_por is not distinct from v_eu);
+  if v_canal is null then
+    -- a regra de antes (20261204220000): a secretaria e a presidência que não presidem esta igreja mandam já conferido
+    v_confere := (select interno.tenho_perfil('secretaria', 'presidencia'))
+                 and not exists (select 1 from public.vinculos_igreja v
+                                 where v.pessoa_id = v_eu and v.igreja_id = p_igreja_id and v.pastor_presidente
+                                   and v.fim is null and v.arquivado_em is null)
+                 and not (v_igreja.cadastro = 'em_analise' and v_igreja.cadastrada_por is not distinct from v_eu);
+  else
+    v_confere := v_pela_secretaria
+                 and not (v_igreja.cadastro = 'em_analise' and v_igreja.cadastrada_por is not distinct from v_eu);
+  end if;
   begin
     v_tipo := nullif(p_dados ->> 'tipo', '')::public.tipo_documento_igreja;
     v_de := nullif(p_dados ->> 'valido_de', '')::date;
@@ -392,7 +409,7 @@ begin
           v_de, v_ate, v_natureza, v_muda,
           (case when v_confere then 'conferido' else 'pendente' end)::public.situacao_documento_igreja,
           case when v_confere then v_eu end, case when v_confere then now() end,
-          case when v_pela_secretaria then 'igrejas' else 'portal' end,
+          v_canal,
           case when v_confere then 'Lançado pela secretaria/presidência.' end)
   returning id into v_id;
 
@@ -427,8 +444,9 @@ begin
 end;
 $$;
 
--- Conferir (ou recusar com o motivo). Ninguém confere o que ele mesmo mandou pela Minha igreja; o documento de antes
--- de 07/12/2026 (sem o canal gravado), quem é da secretaria ou da presidência e o mandou pode resolver.
+-- Conferir (ou recusar com o motivo). Ninguém confere o que ele mesmo mandou pela Minha igreja; o documento mandado
+-- pela tela de antes de 07/12/2026 (sem o canal gravado), quem é da secretaria ou da presidência e o mandou pode
+-- resolver, menos o da igreja em análise que ele mesmo cadastrou (nem pela ficha ele entraria conferido).
 create or replace function interno.conferir_documento_igreja(p_id uuid, p_aceito boolean, p_motivo text)
 returns void
 language plpgsql
@@ -448,7 +466,9 @@ begin
     raise exception 'Documento não encontrado.' using errcode = 'P0001';
   end if;
   v_proprio := v_doc.enviado_por = v_eu;
-  if v_proprio and v_doc.canal is not null then
+  if v_proprio and (v_doc.canal is not null
+                    or exists (select 1 from public.igrejas g
+                               where g.id = v_doc.igreja_id and g.cadastro = 'em_analise' and g.cadastrada_por = v_eu)) then
     raise exception 'Ninguém confere o documento que ele mesmo mandou pela Minha igreja. Lançado pela ficha da igreja, no módulo Igrejas, ele já entra conferido.' using errcode = '42501';
   end if;
   if v_doc.situacao <> 'pendente' then
@@ -465,7 +485,7 @@ begin
       motivo_recusa = case when p_aceito then null else trim(p_motivo) end,
       conferido_por = v_eu, conferido_em = now(),
       motivo_conferencia = case when v_proprio
-                                then 'Lançado pela secretaria/presidência antes de 07/12/2026; conferido por quem lançou.' end
+                                then 'Lançado pela secretaria/presidência pela tela de antes de 07/12/2026; conferido por quem lançou.' end
   where id = p_id;
   if p_aceito then
     perform interno.efeitos_do_documento(p_id);
