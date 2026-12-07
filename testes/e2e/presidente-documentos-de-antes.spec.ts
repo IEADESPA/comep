@@ -123,6 +123,14 @@ test('o presidente confere sozinho os 4 documentos que lançou pela tela de ante
       })
       await page.unroute(ENVIAR_DOCUMENTO)
       await expect(page.getByRole('region', { name: 'A igreja', exact: true })).toContainText('4 itens para conferir')
+      // na fila de Igrejas › Para conferir › Documentos, cada documento vem com o nome da igreja dele, nunca o "Igreja"
+      // genérico (o comep-teste passa de 1000 igrejas, o limite de uma leitura: a fila lê só as fichas das igrejas dos
+      // documentos; e2e de 07/12/2026)
+      await page.goto('igrejas/conferir/documentos')
+      const fila = page.getByRole('list', { name: 'Documentos para conferir' })
+      await expect(fila.getByRole('link', { name: igreja, exact: true })).toHaveCount(4)
+      await expect(fila.getByRole('link', { name: 'Igreja', exact: true })).toHaveCount(0)
+      await page.goto(`${endereco}/documentos`)
 
       // 4. Ele mesmo confere: os 3 documentos na lista e a ata na Diretoria ("Conferir e aceitar")
       for (const documento of ['Estatuto da igreja', 'Cartão CNPJ', 'Alvará de licenciamento']) {

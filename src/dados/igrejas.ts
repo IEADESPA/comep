@@ -133,18 +133,20 @@ export type DocumentoParaConferir = DocumentoIgreja & { igreja: { nome: string; 
 
 /** Documentos esperando a conferência (secretaria e presidência). */
 export async function documentosParaConferir(): Promise<Resultado<DocumentoParaConferir[]>> {
-  // o nome da igreja vem junto; o cadastro (em análise ou não) só pela ficha, que a tabela não abre (S1-02)
-  const [docs, fichas] = await Promise.all([
-    cliente()
-      .from('igreja_documentos')
-      .select(`${CAMPOS_DOCUMENTO}, igreja:igrejas(nome)`)
-      .eq('situacao', 'pendente')
-      .is('arquivado_em', null)
-      .order('criado_em')
-      .returns<(DocumentoIgreja & { igreja: { nome: string } | null })[]>(),
-    cliente().rpc('fichas_das_igrejas').select(CAMPOS_CADASTRO).returns<{ id: string; cadastro: CadastroIgreja }[]>(),
-  ])
+  // o nome da igreja vem junto; o cadastro (em análise ou não) só pela ficha, que a tabela não abre (S1-02). Lê só as
+  // fichas das igrejas dos documentos: a leitura inteira para em 1000 linhas (o limite do PostgREST), e o banco de
+  // teste já passa disso (07/12/2026: 1727 igrejas, quase todas arquivadas pelos testes)
+  const docs = await cliente()
+    .from('igreja_documentos')
+    .select(`${CAMPOS_DOCUMENTO}, igreja:igrejas(nome)`)
+    .eq('situacao', 'pendente')
+    .is('arquivado_em', null)
+    .order('criado_em')
+    .returns<(DocumentoIgreja & { igreja: { nome: string } | null })[]>()
   if (docs.error) return falha(docs.error)
+  const ids = [...new Set(docs.data.map((d) => d.igreja_id))]
+  if (ids.length === 0) return ok([])
+  const fichas = await cliente().rpc('fichas_das_igrejas').select(CAMPOS_CADASTRO).in('id', ids).returns<{ id: string; cadastro: CadastroIgreja }[]>()
   if (fichas.error) return falha(fichas.error)
   const cadastro = new Map(fichas.data.map((f) => [f.id, f.cadastro]))
   return ok(
