@@ -438,7 +438,7 @@ describe('Regularização das igrejas — as regras de 26/11/2026', () => {
 
     it('o Cartão conferido como associação privada muda a igreja cadastrada como organização religiosa (S7-02 b)', async () => {
       const igreja = await igrejaComDocumentos('Igreja do Cartão Associação (fictícia)', await hoje(300))
-      const cartao = await enviar(secretaria, igreja, { tipo: 'cartao_cnpj', natureza: 'associacao_privada', partes: [{ caminho: await arquivo(secretaria, igreja) }] })
+      const cartao = await enviar(secretaria, igreja, { pela_secretaria: true, tipo: 'cartao_cnpj', natureza: 'associacao_privada', partes: [{ caminho: await arquivo(secretaria, igreja) }] })
       assert.equal(await situacaoDoDocumento(cartao), 'conferido')
       assert.equal(await natureza(igreja), 'associacao_privada')
       // os 120 dias contam da conferência do Cartão (a igreja foi ativada há 400 dias)
@@ -447,10 +447,10 @@ describe('Regularização das igrejas — as regras de 26/11/2026', () => {
       assert.equal(s.natureza_prazo, await hoje(120))
       // outro Cartão ainda como associação privada não reinicia a conta
       await db.query("update public.igrejas set natureza_desde = current_date - 50 where id = $1", [igreja])
-      await enviar(secretaria, igreja, { tipo: 'cartao_cnpj', natureza: 'associacao_privada', partes: [{ caminho: await arquivo(secretaria, igreja) }] })
+      await enviar(secretaria, igreja, { pela_secretaria: true, tipo: 'cartao_cnpj', natureza: 'associacao_privada', partes: [{ caminho: await arquivo(secretaria, igreja) }] })
       assert.equal((await situacao(igreja)).natureza_prazo, await hoje(70))
       // o Cartão como organização religiosa encerra o prazo
-      await enviar(secretaria, igreja, { tipo: 'cartao_cnpj', natureza: 'organizacao_religiosa', partes: [{ caminho: await arquivo(secretaria, igreja) }] })
+      await enviar(secretaria, igreja, { pela_secretaria: true, tipo: 'cartao_cnpj', natureza: 'organizacao_religiosa', partes: [{ caminho: await arquivo(secretaria, igreja) }] })
       assert.equal(await natureza(igreja), 'organizacao_religiosa')
       assert.equal((await situacao(igreja)).natureza_prazo, null)
     })
@@ -522,9 +522,11 @@ describe('Regularização das igrejas — as regras de 26/11/2026', () => {
     })
   })
 
+  // desde 07/12/2026 (decisão do presidente) vale o caminho: pela Minha igreja, espera a conferência de outra pessoa;
+  // pela ficha da igreja (o módulo Igrejas), entra já conferido, com o motivo (testes/banco/antes_da_reuniao.test.ts)
   describe('S7-01: quem é da secretaria e preside a igreja bloqueada', () => {
     semTolerancia()
-    it('o documento que ela manda espera a conferência de outra pessoa, mesmo com a igreja bloqueada', async () => {
+    it('o documento que ela manda pela Minha igreja espera a conferência de outra pessoa, mesmo com a igreja bloqueada', async () => {
       const igreja = await igrejaComDocumentos('Igreja da Secretária Bloqueada (fictícia)', await hoje(-60))
       const dupla = await ministro('dupla@regras.local', 'Secretária e Pastora Fictícia', igreja, true)
       await darPerfil(db, dupla, 'secretaria')
@@ -537,9 +539,25 @@ describe('Regularização das igrejas — as regras de 26/11/2026', () => {
       assert.equal((await situacao(igreja)).situacao, 'regular')
     })
 
-    it('quem é da secretaria e não preside a igreja continua mandando já conferido', async () => {
+    it('pela ficha da igreja, o documento dela entra já conferido, mesmo com a igreja bloqueada (decisão de 07/12/2026)', async () => {
+      const igreja = await igrejaComDocumentos('Igreja da Secretária pela Ficha (fictícia)', await hoje(-60))
+      const dupla = await ministro('dupla-ficha@regras.local', 'Secretária e Pastora pela Ficha Fictícia', igreja, true)
+      await darPerfil(db, dupla, 'secretaria')
+      assert.equal((await situacao(igreja)).perfil_bloqueado, true)
+      const id = await enviar(dupla, igreja, {
+        pela_secretaria: true,
+        tipo: 'alvara',
+        valido_de: await hoje(-1),
+        valido_ate: await hoje(300),
+        partes: [{ caminho: await arquivo(dupla, igreja) }],
+      })
+      assert.equal(await situacaoDoDocumento(id), 'conferido')
+      assert.equal((await situacao(igreja)).situacao, 'regular')
+    })
+
+    it('quem é da secretaria e não preside a igreja continua mandando já conferido pela ficha', async () => {
       const igreja = await igrejaComDocumentos('Igreja Comum da Secretaria (fictícia)', await hoje(-60))
-      const id = await enviar(secretaria, igreja, { tipo: 'alvara', valido_de: await hoje(-1), valido_ate: await hoje(300), partes: [{ caminho: await arquivo(secretaria, igreja) }] })
+      const id = await enviar(secretaria, igreja, { pela_secretaria: true, tipo: 'alvara', valido_de: await hoje(-1), valido_ate: await hoje(300), partes: [{ caminho: await arquivo(secretaria, igreja) }] })
       assert.equal(await situacaoDoDocumento(id), 'conferido')
     })
   })

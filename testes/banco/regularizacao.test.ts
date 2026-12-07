@@ -185,7 +185,7 @@ describe('Fase 5.5 — a regularização das igrejas', () => {
 
     it('a secretaria manda o alvará novo pela igreja: entra conferido, a igreja volta a ser regular e o perfil volta', async () => {
       const caminho = await arquivo(secretaria, igrejaB)
-      const id = await enviar(secretaria, igrejaB, { tipo: 'alvara', valido_de: await hoje(0), valido_ate: await hoje(200), partes: [{ caminho, nome: 'alvara.pdf', tamanho: 2000 }] })
+      const id = await enviar(secretaria, igrejaB, { pela_secretaria: true, tipo: 'alvara', valido_de: await hoje(0), valido_ate: await hoje(200), partes: [{ caminho, nome: 'alvara.pdf', tamanho: 2000 }] })
       const d = await um<{ situacao: string }>('select situacao::text from public.igreja_documentos where id = $1', [id])
       assert.equal(d.situacao, 'conferido')
       assert.equal((await situacao(igrejaB)).situacao, 'regular')
@@ -287,6 +287,7 @@ describe('Fase 5.5 — a regularização das igrejas', () => {
         erroComCodigo(BLOQUEADO_PELO_BANCO),
       )
       const id = await enviar(secretaria, igreja, {
+        pela_secretaria: true,
         tipo: 'alvara',
         valido_de: await hoje(-366),
         valido_ate: await hoje(-1),
@@ -298,6 +299,7 @@ describe('Fase 5.5 — a regularização das igrejas', () => {
       assert.equal(s.suspensa_desde, await hoje(0))
       // a ata da diretoria anterior também entra, para o histórico
       await enviar(secretaria, igreja, {
+        pela_secretaria: true,
         tipo: 'ata_diretoria',
         partes: [{ caminho: await arquivo(secretaria, igreja) }],
         diretoria: [{ cargo: 'Presidente', nome: 'Presidente Anterior Fictício', inicio: await hoje(-2000), fim: await hoje(-600) }],
@@ -372,7 +374,7 @@ describe('Fase 5.5 — a regularização das igrejas', () => {
       await conferido(igreja, 'alvara', -10, 300)
       await conferido(igreja, 'ata_diretoria', -100, 3000)
       // o Cartão CNPJ diz associação privada: a igreja passa a ser associação privada, com 120 dias desde a conferência
-      const cartao = await enviar(secretaria, igreja, { tipo: 'cartao_cnpj', natureza: 'associacao_privada', partes: [{ caminho: await arquivo(secretaria, igreja) }] })
+      const cartao = await enviar(secretaria, igreja, { pela_secretaria: true, tipo: 'cartao_cnpj', natureza: 'associacao_privada', partes: [{ caminho: await arquivo(secretaria, igreja) }] })
       assert.ok(cartao)
       assert.equal((await um<{ n: string }>('select natureza_juridica as n from public.igrejas where id = $1', [igreja])).n, 'associacao_privada')
       let s = await situacao(igreja)
@@ -380,6 +382,7 @@ describe('Fase 5.5 — a regularização das igrejas', () => {
       assert.equal(s.natureza_prazo, await hoje(120))
       // a ata que muda a natureza não muda mais o prazo
       await enviar(secretaria, igreja, {
+        pela_secretaria: true,
         tipo: 'ata_diretoria',
         muda_natureza: true,
         partes: [{ caminho: await arquivo(secretaria, igreja) }],
@@ -388,7 +391,7 @@ describe('Fase 5.5 — a regularização das igrejas', () => {
       s = await situacao(igreja)
       assert.equal(s.natureza_prazo, await hoje(120))
       // o cartão novo, como organização religiosa
-      await enviar(secretaria, igreja, { tipo: 'cartao_cnpj', natureza: 'organizacao_religiosa', partes: [{ caminho: await arquivo(secretaria, igreja) }] })
+      await enviar(secretaria, igreja, { pela_secretaria: true, tipo: 'cartao_cnpj', natureza: 'organizacao_religiosa', partes: [{ caminho: await arquivo(secretaria, igreja) }] })
       assert.equal((await um<{ n: string }>('select natureza_juridica as n from public.igrejas where id = $1', [igreja])).n, 'organizacao_religiosa')
       assert.equal((await situacao(igreja)).natureza_prazo, null)
     })
