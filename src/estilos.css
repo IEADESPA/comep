@@ -4933,6 +4933,18 @@ fieldset .caixa-marcar + .caixa-marcar {
   overflow-wrap: anywhere;
 }
 
+/* No celular estreito, o que vem ao lado do texto (o selo, a data) desce para a linha de baixo em vez de espremer o
+   texto: a "Diretoria em vigor" mostrava "Pres / iden / te" em 360 px (07/12/2026). No largo, tudo segue numa linha.
+   Com :where, o peso é o de uma classe só: as linhas que já têm a sua medida (o Financeiro, os modelos exclusivos)
+   continuam mandando. */
+:where(.lista-linhas > li):has(> .linha-corpo) {
+  flex-wrap: wrap;
+}
+
+:where(.lista-linhas > li) > .linha-corpo {
+  flex: 1 1 12rem;
+}
+
 .linha-corpo > strong {
   font-size: 14.5px;
   color: var(--cor-titulo);
@@ -5997,6 +6009,22 @@ fieldset .caixa-marcar + .caixa-marcar {
 
 .linha-ministro-seta {
   color: var(--cor-texto-suave);
+}
+
+/* No celular estreito, a situação (os selos) desce para a linha de baixo, à direita, em vez de espremer o nome
+   ("Davi Barbosa Carvalho" quebrava no meio da palavra em 360 px, 07/12/2026). No computador, a linha é a tabela. */
+@media (max-width: 899.98px) {
+  .linha-ministro {
+    flex-wrap: wrap;
+  }
+
+  .linha-ministro > .linha-ministro-nome {
+    flex: 1 1 8rem;
+  }
+
+  .linha-ministro > .linha-ministro-situacao {
+    margin-left: auto;
+  }
 }
 
 @media (min-width: 900px) {
