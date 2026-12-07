@@ -26,7 +26,7 @@ const MENSAGEM_PRESIDENTE_REPETIDO =
  * Sugestões para o campo "função na igreja" (texto livre).
  * "Pastor presidente" NÃO entra aqui: é a marcação própria (dá o perfil e a categoria de contribuição).
  */
-export const SUGESTOES_FUNCAO = ['Pastor auxiliar', 'Pastor de congregação', 'Evangelista dirigente', 'Missionário', 'Líder']
+export const SUGESTOES_FUNCAO = ['Pastor auxiliar', 'Dirigente congregacional', 'Evangelista dirigente', 'Missionário', 'Líder']
 
 export type Associado = {
   id: string
