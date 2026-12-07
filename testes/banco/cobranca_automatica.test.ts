@@ -271,6 +271,110 @@ describe('A cobrança automática — a rotina diária (Onda 1, entrega 1)', () 
     })
   })
 
+  // O portão de 07/12/2026 (M5): "nada antes de 01/04/2027" não pode depender só do dado. Um valor lançado com a data
+  // errada viraria cobrança vencida para todos às 3 h (e quem está em atraso não vota, Art. 11).
+  describe('a guarda do regime especial (o portão, M5)', () => {
+    const antesDeAbril = async (m: Awaited<ReturnType<typeof montar>>) =>
+      (await m.db.query<{ n: number }>("select count(*)::int as n from public.cobrancas where competencia < '2027-04-01'")).rows[0].n
+    const valorPorEngano = (m: Awaited<ReturnType<typeof montar>>) =>
+      m.db.exec(
+        "insert into public.valores_contribuicao (categoria, tipo, valor, vigente_desde) values ('nao_presidente', 'mensal', 20, '2027-01-01')",
+      )
+
+    it('a configuração das cobranças começa no início das mensalidades do regime especial: 01/04/2027', async () => {
+      const m = await montar()
+      const r = await m.db.query<{ d: string | null }>(
+        "select to_char(cobranca_automatica_desde, 'YYYY-MM-DD') as d from public.config_financeiro where id",
+      )
+      assert.equal(r.rows[0].d, '2027-04-01')
+    })
+
+    it('um valor lançado por engano valendo desde janeiro de 2027 não vira cobrança de janeiro a março pela rotina', async () => {
+      const m = await montar()
+      await valorPorEngano(m)
+      assert.equal(await m.rodar(madrugada('2027-01-05')), 4 * 12)
+      assert.equal(await antesDeAbril(m), 0)
+      assert.deepEqual((await m.cobrancas('antigo')).map((c) => c.competencia), MESES_2027)
+      // e nos dias seguintes também não
+      await m.rodar(madrugada('2027-02-10'))
+      await m.rodar(madrugada('2027-03-31'))
+      assert.equal(await antesDeAbril(m), 0)
+    })
+
+    it('a data vem da configuração, não do código: sem ela, a rotina segue só os valores', async () => {
+      const m = await montar()
+      await valorPorEngano(m)
+      await m.db.exec('update public.config_financeiro set cobranca_automatica_desde = null where id')
+      await m.rodar(madrugada('2027-01-05'))
+      assert.deepEqual(
+        (await m.cobrancas('antigo')).map((c) => c.competencia),
+        ['2027-01', '2027-02', '2027-03', ...MESES_2027],
+      )
+    })
+
+    it('a data é sempre um 1º de abril (o início de um exercício), e só o dono do banco a muda (a API, não)', async () => {
+      const m = await montar()
+      await assert.rejects(
+        m.db.exec("update public.config_financeiro set cobranca_automatica_desde = '2027-05-01' where id"),
+        erroComCodigo('23514'),
+      )
+      for (const quem of [m.tesouraria, m.presidencia]) {
+        await assert.rejects(
+          como(m.db, quem, () => m.db.query('update public.config_financeiro set cobranca_automatica_desde = null where id')),
+          erroComCodigo('42501'),
+        )
+      }
+    })
+
+    it('o botão "Gerar agora" continua como era: quem escolhe o exercício é a tesouraria', async () => {
+      const m = await montar()
+      const criadas = await como(m.db, m.tesouraria, async () => (await m.db.query<{ n: number }>('select public.gerar_cobrancas(2027) as n')).rows[0].n)
+      assert.equal(criadas, 4 * 12)
+    })
+  })
+
+  // O portão de 07/12/2026: a rotina pegava as travas por pessoa na ordem do número de registro, e o botão sem ordem.
+  // Os dois ao mesmo tempo podiam se travar em cruz (o banco derruba um e a rotina avisa uma falha falsa). Agora os dois
+  // pegam primeiro a mesma trava do banco e percorrem os associados na mesma ordem: um espera o outro terminar.
+  describe('a trava entre o botão e a rotina (o portão)', () => {
+    const TRAVA = "pg_advisory_xact_lock(hashtext('comep: gerar cobranças'))"
+
+    it('os dois pegam a mesma trava antes de percorrer os associados, e na mesma ordem', async () => {
+      const m = await montar()
+      for (const funcao of ['interno.gerar_cobrancas(integer)', 'interno.rodar_cobrancas(timestamp with time zone)']) {
+        const fonte = (await m.db.query<{ f: string }>(`select pg_get_functiondef('${funcao}'::regprocedure) as f`)).rows[0].f
+        const trava = fonte.indexOf(TRAVA)
+        const laco = fonte.indexOf('for v_pessoa in')
+        assert.ok(trava > 0 && laco > trava, `${funcao}: a trava antes do laço`)
+        assert.match(fonte, /order by a[.]numero_registro/, funcao)
+      }
+    })
+
+    it('a trava fica com a transação até o fim, no botão e na rotina', async () => {
+      const m = await montar()
+      const minhaTrava = async () =>
+        (
+          await m.db.query<{ n: number }>(
+            `select count(*)::int as n from pg_locks
+              where locktype = 'advisory' and pid = pg_backend_pid() and objsubid = 1
+                and objid::bigint = (hashtext('comep: gerar cobranças')::bigint & 4294967295)`,
+          )
+        ).rows[0].n
+      const naTransacao = async (acao: () => Promise<unknown>) => {
+        await m.db.exec('begin')
+        try {
+          await acao()
+          return await minhaTrava()
+        } finally {
+          await m.db.exec('commit')
+        }
+      }
+      assert.equal(await como(m.db, m.tesouraria, () => naTransacao(() => m.db.query('select public.gerar_cobrancas(2027)'))), 1)
+      assert.equal(await naTransacao(() => m.rodar(madrugada('2026-12-08'))), 1)
+      assert.equal(await minhaTrava(), 0)
+    })
+  })
+
   describe('o agendamento (pg_cron)', () => {
     async function comCronDeMentira(db: PGlite) {
       await db.exec(`

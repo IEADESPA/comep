@@ -11,7 +11,14 @@
 --   * a tesouraria recebe um aviso no sino SÓ quando a rodada cria cobrança nova (sem ninguém na tesouraria, a
 --     presidência). A falha de um associado não para a rodada: ela segue com os outros e avisa o administrador técnico
 --     e a tesouraria, só com o número;
---   * o botão "Gerar cobranças do exercício" continua, com o texto "Gerar agora" (a tela muda só o texto);
+--   * a guarda do regime especial (o portão de 07/12/2026, M5): "nada antes de 01/04/2027" não depende só do dado. A
+--     rotina não gera exercício que começa antes de `config_financeiro.cobranca_automatica_desde` (01/04/2027, o início
+--     das mensalidades do regime especial). A data é uma configuração, não fica no código: sempre um 1º de abril (o
+--     início de um exercício) e só o dono do banco a muda. Um valor lançado com a data errada não vira cobrança vencida
+--     às 3 h; o botão continua como era (quem escolhe o exercício é a tesouraria);
+--   * o botão "Gerar cobranças do exercício" continua, com o texto "Gerar agora" (a tela muda só o texto). O botão e a
+--     rotina pegam primeiro a mesma trava do banco ('comep: gerar cobranças') e percorrem os associados na mesma ordem
+--     (o número de registro): um espera o outro terminar, sem a trava em cruz (o portão de 07/12/2026);
 --   * o agendamento (pg_cron) entra aqui: é SQL puro, sem segredo. Ele só é feito no banco com o pg_cron e que não é o
 --     de teste (`interno.ambiente.de_teste`): no PGlite dos testes não há pg_cron, e no comep-teste as contas fixas do
 --     ponta a ponta ficariam em atraso. O pg_cron do Supabase conta em UTC: 06h00 UTC = 03h00 em Parauapebas.
@@ -88,7 +95,22 @@ $$;
 
 
 -- ---------------------------------------------------------------------
--- 4. A rotina
+-- 4. A guarda do regime especial: de quando a rotina gera (o portão de 07/12/2026, M5)
+-- ---------------------------------------------------------------------
+alter table public.config_financeiro
+  add column cobranca_automatica_desde date
+  constraint config_financeiro_cobranca_automatica_desde_abril
+  check (cobranca_automatica_desde is null
+         or (extract(month from cobranca_automatica_desde) = 4 and extract(day from cobranca_automatica_desde) = 1));
+comment on column public.config_financeiro.cobranca_automatica_desde is
+  'A rotina diária das cobranças não gera exercício que começa antes desta data (sempre um 1º de abril, o início de um '
+  'exercício). 01/04/2027: as mensalidades do regime especial (decisão do presidente de 07/12/2026). Nula: sem a guarda. '
+  'Só o dono do banco muda (sem grant de update para a API). O botão "Gerar agora" não tem a guarda.';
+update public.config_financeiro set cobranca_automatica_desde = '2027-04-01' where id;
+
+
+-- ---------------------------------------------------------------------
+-- 5. A rotina
 -- ---------------------------------------------------------------------
 create function interno.rodar_cobrancas(p_agora timestamptz default now())
 returns integer
@@ -105,8 +127,15 @@ declare
   v_total      integer := 0;
   v_onde       text[] := '{}';
   v_falharam   uuid[] := '{}';
+  v_desde      date;
 begin
+  -- a mesma trava do botão, antes das travas por pessoa: um espera o outro terminar (sem a trava em cruz)
+  perform pg_advisory_xact_lock(hashtext('comep: gerar cobranças'));
+  select c.cobranca_automatica_desde into v_desde from public.config_financeiro c where c.id;
+
   foreach v_exercicio in array v_exercicios loop
+    -- a guarda do regime especial: nada de exercício que começa antes da data configurada (o 1º de abril dele)
+    continue when v_desde is not null and make_date(v_exercicio, 4, 1) < v_desde;
     v_criadas := 0;
     for v_pessoa in
       select a.pessoa_id from public.associados a
@@ -153,12 +182,47 @@ end;
 $$;
 comment on function interno.rodar_cobrancas(timestamptz) is
   'A rotina diária das cobranças (Onda 1, 07/12/2026): gera o que faltar nos exercícios de hoje (interno.exercicios_a_gerar) '
-  'para cada associado ativo, pela interno.gerar_cobrancas_pessoa, e avisa a tesouraria só quando cria. Só o dono do banco '
+  'para cada associado ativo, pela interno.gerar_cobrancas_pessoa, e avisa a tesouraria só quando cria. Não gera exercício '
+  'que começa antes de config_financeiro.cobranca_automatica_desde. Pega a trava do botão antes de tudo. Só o dono do banco '
   'roda (o pg_cron, às 06h00 UTC). O p_agora existe para o teste.';
 
 
 -- ---------------------------------------------------------------------
--- 5. O agendamento: só com o pg_cron e fora do banco de teste
+-- 6. O botão ("Gerar agora"): a mesma trava e a mesma ordem da rotina (o portão de 07/12/2026)
+--    (o resto como na 20261112155108: só a tesouraria ou a presidência, o exercício escolhido, sem a guarda)
+-- ---------------------------------------------------------------------
+create or replace function interno.gerar_cobrancas(p_exercicio integer)
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_total integer := 0;
+  v_pessoa uuid;
+begin
+  if not (select interno.tenho_perfil('tesouraria', 'presidencia')) then
+    raise exception 'Só a tesouraria ou a presidência geram cobranças.' using errcode = '42501';
+  end if;
+  -- a mesma trava da rotina, antes das travas por pessoa, e a mesma ordem: sem a trava em cruz
+  perform pg_advisory_xact_lock(hashtext('comep: gerar cobranças'));
+  for v_pessoa in
+    select a.pessoa_id from public.associados a
+    where a.arquivado_em is null and a.situacao = 'ativo'
+    order by a.numero_registro
+  loop
+    v_total := v_total + interno.gerar_cobrancas_pessoa(v_pessoa, p_exercicio);
+  end loop;
+  return v_total;
+end;
+$$;
+comment on function interno.gerar_cobrancas(integer) is
+  'O botão "Gerar agora": gera as cobranças do exercício escolhido para cada associado ativo. Pega a mesma trava da rotina '
+  'diária e percorre os associados na mesma ordem (o portão de 07/12/2026). Só a tesouraria ou a presidência.';
+
+
+-- ---------------------------------------------------------------------
+-- 7. O agendamento: só com o pg_cron e fora do banco de teste
 -- ---------------------------------------------------------------------
 create function interno.agendar_rotina(p_nome text, p_agenda text, p_comando text)
 returns boolean
@@ -187,7 +251,7 @@ comment on function interno.agendar_rotina(text, text, text) is
 
 
 -- ---------------------------------------------------------------------
--- 6. Permissões: nada disso é da API
+-- 8. Permissões: nada disso é da API (o botão fica com as da 20261112155108)
 -- ---------------------------------------------------------------------
 revoke all on function interno.hoje_comep(timestamptz) from public;
 revoke all on function interno.exercicios_a_gerar(date) from public;
@@ -198,6 +262,6 @@ revoke all on function interno.agendar_rotina(text, text, text) from public;
 
 
 -- ---------------------------------------------------------------------
--- 7. Todo dia às 03h00 de Parauapebas (06h00 UTC)
+-- 9. Todo dia às 03h00 de Parauapebas (06h00 UTC)
 -- ---------------------------------------------------------------------
 select interno.agendar_rotina('gerar-cobrancas', '0 6 * * *', 'select interno.rodar_cobrancas()');
