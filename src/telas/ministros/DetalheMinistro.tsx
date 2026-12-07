@@ -37,6 +37,7 @@ import { CredencialNaTela, SituacaoAgora } from '../credencial/Credenciais'
 import { formatarDesde } from '../../utilitarios/desdeDoTitulo'
 import { regularizacaoNaFicha } from '../../utilitarios/ministroEmRegularizacao'
 import { FalarPeloWhatsApp } from './FalarPeloWhatsApp'
+import { funcaoSemRepetir } from '../../utilitarios/funcaoNoVinculo'
 
 // Ministros e inscrições › a ficha do ministro (aprovada em 18/11/2026: a ficha em abas, no mesmo formato do Meu perfil).
 // Abas com endereço próprio: Dados (/ministros/:id), Igreja, Título, Contribuição, Credencial, Acesso e Situação.
@@ -599,7 +600,7 @@ function Igrejas({ ficha, igrejas, concluir }: Pick<PropsConteudo, 'ficha' | 'ig
               {ficha.vinculos.map((v) => (
                 <li key={v.id}>
                   {v.igreja?.nome}
-                  {v.funcao && ` (${v.funcao})`}
+                  {funcaoSemRepetir(v.funcao, v.pastor_presidente) && ` (${funcaoSemRepetir(v.funcao, v.pastor_presidente)})`}
                   {v.pastor_presidente && ' · presidente da igreja'}
                   <span className="detalhe">
                     {' '}

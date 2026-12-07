@@ -28,6 +28,7 @@ import { Limitacoes } from './CadastrarIgreja'
 import { FormDocumento, LinhaDocumento, SeloNivel, type Concluir } from './componentes'
 import { descreverSituacao, diretoriaEmVigor, type OpcaoMinistro } from './regras'
 import { FiliaisDaIgreja } from './Filiais'
+import { funcaoSemRepetir } from '../../utilitarios/funcaoNoVinculo'
 
 // Igrejas › a igreja aberta pela secretaria (aprovada na rodada 8, "a igreja em abas"; a aba Situação na rodada 12):
 // Dados, Documentos (a secretaria confere e também manda pela igreja), Diretoria (a mudança para conferir, como
@@ -540,7 +541,7 @@ function AbaMinistros({ ministros }: { ministros: MinistroDaIgreja[] }) {
             <li key={m.pessoa_id}>
               <Link to={`/ministros/${m.pessoa_id}`} className="linha-corpo linha-link">
                 <strong>{m.nome}</strong>
-                <span>{[m.titulo, m.funcao, m.pastor_presidente && 'presidente da igreja'].filter(Boolean).join(' · ')}</span>
+                <span>{[m.titulo, funcaoSemRepetir(m.funcao, m.pastor_presidente), m.pastor_presidente && 'presidente da igreja'].filter(Boolean).join(' · ')}</span>
               </Link>
             </li>
           ))}

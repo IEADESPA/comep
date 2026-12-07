@@ -49,6 +49,7 @@ import { prepararFoto } from '../../utilitarios/imagens'
 import { formatarDesde } from '../../utilitarios/desdeDoTitulo'
 import { prazoDoSelo, regularizacaoNoPerfil } from '../../utilitarios/ministroEmRegularizacao'
 import { TAMANHO_DO_NOME, TAMANHO_DO_TELEFONE } from '../../utilitarios/textoLimpo'
+import { funcaoSemRepetir } from '../../utilitarios/funcaoNoVinculo'
 
 // /meu-perfil — telas novas (Fase 5.5): a ficha com abas (aprovada: "a ficha com todas as abas").
 // Cada aba tem endereço próprio: /meu-perfil (Meus dados), /meu-perfil/comep, /igreja, /senha, /avisos e /correcoes.
@@ -521,7 +522,7 @@ function MinhaIgrejaEHistorico({
                     {v === atual && v.pastor_presidente && ' · presidente da igreja'}
                   </strong>
                   <span>
-                    {[v.funcao, `${v.inicio ? formatarData(v.inicio) : '?'} ${v.fim ? `a ${formatarData(v.fim)}` : 'até hoje'}`]
+                    {[funcaoSemRepetir(v.funcao, v === atual && v.pastor_presidente), `${v.inicio ? formatarData(v.inicio) : '?'} ${v.fim ? `a ${formatarData(v.fim)}` : 'até hoje'}`]
                       .filter(Boolean)
                       .join(' · ')}
                   </span>
