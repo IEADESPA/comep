@@ -379,9 +379,16 @@ fieldset + fieldset {
   --area-fundo: var(--area-eventos-fundo);
 }
 
-/* A tela inteira tem a altura da janela: quem rola é o menu e o conteúdo, cada um por si */
+/* A tela inteira tem a altura da janela: quem rola é o menu e o conteúdo, cada um por si. A PÁGINA nunca rola
+   (defeitos do presidente na produção, 07/12/2026, no iPhone, no notebook com o Firefox e no Android): se ela pudesse
+   rolar, o navegador a rolaria para mostrar um campo (a janela de escolher o arquivo, o teclado do celular) e a moldura
+   subiria, deixando a tela cortada ou toda branca. Por isso o menu e o conteúdo são "position: relative" (o que é
+   absoluto lá dentro, como o campo escondido ".somente-leitor", fica dentro deles e rola junto) e o que ainda escapar
+   é cortado aqui, sem esticar a página (testes/e2e/moldura-no-lugar.spec.ts). */
 #root:has(> .estrutura) {
+  position: relative;
   height: 100dvh;
+  overflow: clip;
   display: flex;
   flex-direction: column;
 }
@@ -409,6 +416,8 @@ fieldset + fieldset {
 }
 
 .area-conteudo {
+  /* o que é absoluto dentro do conteúdo se apoia nele e rola com ele (ver #root:has(> .estrutura)) */
+  position: relative;
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
@@ -817,6 +826,8 @@ button.aviso-linha {
   }
 
   .lateral {
+    /* como o conteúdo: o que é absoluto no menu rola com ele (ver #root:has(> .estrutura)) */
+    position: relative;
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
@@ -2282,6 +2293,32 @@ h3 {
 
 .erro-carga p {
   margin: 0;
+}
+
+/* O limite de erro (07/12/2026): a tela que não conseguiu se desenhar mostra o aviso, nunca a página branca */
+.limite-de-erro {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: start;
+  max-width: 640px;
+  padding: 1.25rem;
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio);
+  background: var(--cor-superficie);
+}
+
+.limite-de-erro h2,
+.limite-de-erro p {
+  margin: 0;
+}
+
+/* fora da moldura (o que caiu foi a própria moldura, uma tela inteira ou o site): o aviso no meio da página */
+.limite-de-erro-pagina {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  box-sizing: border-box;
 }
 
 /* A recarga que falhou: o aviso fica em cima, e a tela continua com os dados de antes (R-1, 28/11/2026) */

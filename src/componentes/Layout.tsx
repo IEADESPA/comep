@@ -4,6 +4,7 @@ import { NOME_DO_PERFIL, type Perfil } from '../dados/perfis'
 import { useSessao } from '../estado/contexto'
 import { contemTexto } from '../utilitarios/formatos'
 import { Icone, Ladrilho, MarcaCaixa, type NomeIcone } from './Icone'
+import { LimiteDeErro } from './LimiteDeErro'
 import { ehDaDiretoria, emBreve, funcoesVisiveis, itensVisiveis, localizar, moduloAberto, podeVer, ITENS_MENU, type Localizacao } from './menu'
 import { MenuDoModulo, SeletorDeFuncao } from './MenuDoModulo'
 import { useMenuRecolhido } from './menuRecolhido'
@@ -331,7 +332,10 @@ export function Layout() {
           <div className="conteudo">
             {local && <SeletorDeFuncao key={pathname} local={local} funcoes={funcoes} pendencias={pendencias} />}
             <DefinirFimDaTrilha.Provider value={definirFimDaTrilha}>
-              <Outlet />
+              {/* o limite de erro de cada rota: se a tela cair, só ela sai (o menu fica); a próxima tela abre limpa */}
+              <LimiteDeErro chave={pathname}>
+                <Outlet />
+              </LimiteDeErro>
             </DefinirFimDaTrilha.Provider>
           </div>
         </main>
