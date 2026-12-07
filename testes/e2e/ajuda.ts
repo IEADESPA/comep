@@ -405,12 +405,37 @@ export async function abrirAbaDaIgreja(page: Page, aba: string): Promise<void> {
   await page.getByRole('navigation', { name: 'Partes da igreja' }).getByRole('link', { name: aba, exact: true }).click()
 }
 
-/** Limpeza da igreja aberta: aba Situação → Arquivar a igreja (nada se apaga; antes, os ministros saem dela). */
+/**
+ * Limpeza da igreja aberta: recusa o que ainda espera a conferência (aba Documentos) e arquiva a igreja (aba Situação;
+ * nada se apaga; antes, os ministros saem dela). Sem a recusa, o documento de teste ficava pendente para sempre: em
+ * 07/12/2026 o comep-teste tinha 41 deles, de rodadas que pararam no meio.
+ */
 export async function arquivarIgrejaAberta(page: Page): Promise<void> {
+  await recusarDocumentosEsperando(page)
   await abrirAbaDaIgreja(page, 'Situação')
   await page.getByText('Arquivar a igreja', { exact: true }).last().click()
   await page.getByRole('button', { name: 'Confirmar o arquivamento' }).click()
   await expect(page).toHaveURL(/\/igrejas\/lista$/)
+}
+
+/**
+ * Na igreja aberta (aba Documentos), a presidência recusa, um por um, os documentos que esperam a conferência, com o
+ * motivo da limpeza: é o único caminho das telas para tirar o documento da fila (nada se apaga; o histórico fica).
+ */
+export async function recusarDocumentosEsperando(page: Page): Promise<void> {
+  await abrirAbaDaIgreja(page, 'Documentos')
+  const lista = page.getByRole('list', { name: 'Documentos da igreja' })
+  await esperarNaTela(page, lista.or(page.getByText('Nenhum documento enviado.', { exact: true })), 'a aba Documentos da igreja')
+  const esperando = lista.getByRole('listitem').filter({ hasText: 'Esperando a conferência' })
+  for (let faltam = await esperando.count(); faltam > 0; faltam--) {
+    const documento = esperando.first()
+    const nome = (await documento.getAttribute('aria-label')) ?? ''
+    await documento.getByRole('button', { name: 'Recusar', exact: true }).click()
+    const recusa = documento.getByRole('form', { name: `Recusar: ${nome}` })
+    await recusa.getByLabel('Motivo *').fill('Fim do teste automático (limpeza)')
+    await recusa.getByRole('button', { name: 'Recusar o documento' }).click()
+    await expect(esperando).toHaveCount(faltam - 1)
+  }
 }
 
 /** Escolhe na lista a opção que tem o texto (o nome do ministro vem com o nº de registro). */
