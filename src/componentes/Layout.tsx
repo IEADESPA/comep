@@ -4,6 +4,7 @@ import { NOME_DO_PERFIL, type Perfil } from '../dados/perfis'
 import { useSessao } from '../estado/contexto'
 import { contemTexto } from '../utilitarios/formatos'
 import { Icone, Ladrilho, MarcaCaixa, type NomeIcone } from './Icone'
+import { LimiteDeErro } from './LimiteDeErro'
 import { ehDaDiretoria, emBreve, funcoesVisiveis, itensVisiveis, localizar, moduloAberto, podeVer, ITENS_MENU, type Localizacao } from './menu'
 import { MenuDoModulo, SeletorDeFuncao } from './MenuDoModulo'
 import { useMenuRecolhido } from './menuRecolhido'
@@ -74,7 +75,7 @@ function trilhaDe(caminho: string, local: Localizacao | null): string {
 
 export function Layout() {
   const { estado, sair } = useSessao()
-  const { pathname, key: chaveDaTela } = useLocation()
+  const { pathname, search, key: chaveDaTela } = useLocation()
   const areaConteudo = useRef<HTMLElement>(null)
   // o painel aberto (sino ou menu) vale só na tela em que foi aberto: trocou de tela, fecha
   const [abertoEm, setAbertoEm] = useState<{ qual: Aberto; tela: string }>({ qual: null, tela: '' })
@@ -331,7 +332,12 @@ export function Layout() {
           <div className="conteudo">
             {local && <SeletorDeFuncao key={pathname} local={local} funcoes={funcoes} pendencias={pendencias} />}
             <DefinirFimDaTrilha.Provider value={definirFimDaTrilha}>
-              <Outlet />
+              {/* o limite de erro de cada rota: se a tela cair, só ela sai (o menu fica); a próxima tela abre limpa.
+                  A chave é o endereço com a consulta (?mes=, ?aba=) e a navegação: trocar o filtro ou clicar de novo no
+                  item do menu também tira o aviso e tenta de novo (portão de 07/12/2026). */}
+              <LimiteDeErro chave={`${pathname}${search}#${chaveDaTela}`}>
+                <Outlet />
+              </LimiteDeErro>
             </DefinirFimDaTrilha.Provider>
           </div>
         </main>
