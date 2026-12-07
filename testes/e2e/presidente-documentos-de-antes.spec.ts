@@ -9,6 +9,7 @@
 // regularizacao.spec.ts). A mesma conta foi provada no banco (PGlite), depois da migração: cadastrada, "regular"; com o
 // alvará vencido, "suspensa"; depois dos 4 conferidos por ele, "regular", sem pendências nem vencidos.
 // A "tela de antes" é simulada aqui: a rota tira do pedido o `pela_secretaria`, como o site antigo mandava.
+// Com os 4 na fila, confere também que a igreja arquivada sai da fila e do número do menu (defeito de 07/12/2026).
 // Roda só depois que a migração 20261207120000_antes_da_reuniao estiver no comep-teste.
 // Dados FICTÍCIOS do banco de teste; o perfil dado aqui é tirado e o pastor e a igreja são arquivados no fim.
 import { expect, test, type Locator, type Page } from './base'
@@ -20,7 +21,9 @@ import {
   cadastrarIgreja,
   comLimpeza,
   criarAssociadoComLogin,
+  funcoesDoModulo,
   mensagemNaTela,
+  nomeDaFuncao,
   pdfFicticio,
   sufixoUnico,
   trocarPara,
@@ -29,6 +32,21 @@ import {
 test.use({ storageState: arquivoDaSessao('presidencia') })
 
 const ENVIAR_DOCUMENTO = '**/rest/v1/rpc/enviar_documento_igreja*'
+const FICHAS = '**/rest/v1/rpc/fichas_das_igrejas*'
+
+/** Igrejas › Para conferir › Documentos: o número do título ("Documentos das igrejas (N)"), depois de a lista carregar. */
+async function documentosNaFila(page: Page): Promise<number> {
+  const titulo = page.getByRole('heading', { name: /^Documentos das igrejas \(\d+\)$/ })
+  await expect(titulo).toBeVisible()
+  return Number(/\((\d+)\)/.exec((await titulo.textContent()) ?? '')?.[1])
+}
+
+/** O número ao lado da subfunção Documentos no menu do módulo (", N pendentes"; sem número, 0). */
+async function documentosNoMenu(page: Page): Promise<number> {
+  const link = (await funcoesDoModulo(page)).getByRole('link', { name: nomeDaFuncao('Documentos') })
+  await expect(link).toBeVisible()
+  return Number(/, (\d+) pendentes?/.exec((await link.textContent()) ?? '')?.[1] ?? 0)
+}
 
 /** A data de daqui a N dias (aaaa-mm-dd), no fuso de Parauapebas. */
 const dia = (dias: number) => new Date(Date.now() + dias * 86_400_000).toLocaleDateString('sv-SE', { timeZone: 'America/Belem' })
@@ -130,6 +148,25 @@ test('o presidente confere sozinho os 4 documentos que lançou pela tela de ante
       const fila = page.getByRole('list', { name: 'Documentos para conferir' })
       await expect(fila.getByRole('link', { name: igreja, exact: true })).toHaveCount(4)
       await expect(fila.getByRole('link', { name: 'Igreja', exact: true })).toHaveCount(0)
+      // a igreja arquivada sai da fila e do número do menu (defeito de 07/12/2026: o documento pendente da igreja
+      // arquivada ficava na fila). A ficha dela vem arquivada só na resposta: a de verdade fica aberta, para ele conferir
+      // os 4 e a limpeza arquivar a igreja no fim
+      await expect.poll(() => documentosNoMenu(page)).toBeGreaterThanOrEqual(4)
+      const naFila = await documentosNaFila(page)
+      const noMenu = await documentosNoMenu(page)
+      const idDaIgreja = /\/igrejas\/([0-9a-f-]{36})/.exec(endereco)?.[1] ?? ''
+      expect(idDaIgreja).not.toBe('')
+      await page.route(FICHAS, async (rota) => {
+        const resposta = await rota.fetch()
+        const fichas: unknown = await resposta.json()
+        const arquivada = (f: { id: string }) => (f.id === idDaIgreja ? { ...f, arquivado_em: new Date().toISOString() } : f)
+        await rota.fulfill({ response: resposta, json: Array.isArray(fichas) ? fichas.map(arquivada) : fichas })
+      })
+      await page.reload()
+      await expect.poll(() => documentosNaFila(page)).toBe(naFila - 4)
+      await expect(fila.getByRole('link', { name: igreja, exact: true })).toHaveCount(0)
+      await expect.poll(() => documentosNoMenu(page)).toBe(noMenu - 4)
+      await page.unroute(FICHAS)
       await page.goto(`${endereco}/documentos`)
 
       // 4. Ele mesmo confere: os 3 documentos na lista e a ata na Diretoria ("Conferir e aceitar")
@@ -153,8 +190,10 @@ test('o presidente confere sozinho os 4 documentos que lançou pela tela de ante
       await expect(page.getByRole('list', { name: 'Documentos da igreja' }).getByText('Esperando a conferência')).toHaveCount(0)
     },
     async () => {
-      // Limpeza: tira o perfil, arquiva o pastor e a igreja de teste (nada se apaga)
+      // Limpeza: tira o perfil, arquiva o pastor e a igreja de teste, com a recusa do que ainda esperar a conferência
+      // (nada se apaga)
       await page.unroute(ENVIAR_DOCUMENTO)
+      await page.unroute(FICHAS)
       await tirarPresidenciaSeTiver(page, pastor)
       await arquivarAssociadoSeAberto(page, pastor)
       if (endereco) await arquivarIgrejaDoPastorDeTeste(page, igreja, endereco)
