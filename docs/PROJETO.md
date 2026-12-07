@@ -92,9 +92,9 @@ a edita à mão.
 | Reunião do lançamento com os ministros | Os ministros se cadastram ao vivo; as correções das telas; a troca "presidente da igreja" | 14/12/2026 (era 03/12) | — | em andamento |
 | Diagnóstico de gestão aprovado | O `docs/DIAGNOSTICO.md`, o backlog no GitHub e os milestones | 18/12/2026 (proposta) | — | aguardando o presidente |
 | Base de gestão e segurança | O LICENSE, a versão marcada, a restauração da produção testada, a continuidade | 31/12/2026 (proposta) | — | planejado |
-| Onda 1 — Financeiro automático e prazos | A replanejar: as mensalidades só começam em abril de 2027 | 02/01/2027 | — | a replanejar |
+| Onda 1 — Financeiro automático e prazos | A cobrança gerada sozinha, a limpeza 30 dias depois da retirada atendida e o prazo do documento das igrejas (decisão de 07/12: pronta até 31/12) | 31/12/2026 | — | em andamento |
 | Estabilização e LGPD | A exclusão a pedido do titular, os direitos do titular, os documentos de LGPD, os custos e os indicadores | 31/01/2027 (proposta) | — | planejado |
-| Onda 2 — Diretoria, Mural, Painel e Credenciais | A homologação e a ida à produção | 28/02/2027 | — | planejado |
+| Onda 2 — Diretoria, Mural, Painel e Credenciais | A homologação e a ida à produção (começa em janeiro de 2027) | 28/02/2027 | — | planejado |
 | Onda 3 — Assembleias, votações e eleição | Pronta antes da convocação da AGO (30 dias antes: até 29/03/2027) | 29/03/2027 | — | planejado |
 | AGO de abril de 2027 | Fim do regime especial; a homologação da lista; o exercício e as mensalidades desde 01/04/2027 | 28/04/2027 | — | planejado |
 | Onda 4 — Eventos, Comissões, Patrimônio e a situação das igrejas | A homologação e a ida à produção | 31/05/2027 | — | planejado |
