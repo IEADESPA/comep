@@ -140,6 +140,22 @@ describe('A cobrança automática — a rotina diária (Onda 1, entrega 1)', () 
       assert.equal(await linha(deTeste), '2000-01-01')
     })
 
+    it('sem a linha do ambiente, a cobrança nasce sem a liberação (nula): na dúvida, o banco é tratado como a produção', async () => {
+      const semAmbiente = await criarBanco({ antesDe: '20261208090000' })
+      // A linha não se apaga pela regra (o gatilho que proíbe a exclusão): aqui o dono do banco tira os gatilhos da sessão
+      // só para simular o banco em que ela faltasse.
+      await semAmbiente.exec(`
+        set session_replication_role = replica;
+        delete from interno.ambiente;
+        set session_replication_role = origin;
+      `)
+      assert.equal((await semAmbiente.query<{ n: number }>('select count(*)::int as n from interno.ambiente')).rows[0].n, 0)
+      await aplicarMigracao(semAmbiente, '20261208090000')
+      const desde = await semAmbiente.query<{ d: string | null }>(
+        "select to_char(cobranca_automatica_desde, 'YYYY-MM-DD') as d from public.config_financeiro where id")
+      assert.equal(desde.rows[0].d, null)
+    })
+
     it('sem a liberação, a rotina não gera nada em dia nenhum: nem em 01/04/2027, nem no dia da AGO, nem depois', async () => {
       const m = await montar()
       for (const dia of ['2026-12-08', '2027-04-01', '2027-04-28', '2027-04-29', '2027-05-15', '2028-04-01']) {
