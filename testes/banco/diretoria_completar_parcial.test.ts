@@ -228,7 +228,7 @@ describe('A diretoria das igrejas: completar a ata, a eleição parcial e o limi
         [{ cargo: 'Vogal', nome: 'Pessoa Fictícia Vogal', inicio: somar(posseA, -1), fim: fimA }],
         [{ cargo: 'Vogal', nome: 'Pessoa Fictícia Vogal', inicio: posseA, fim: posseA }],
         [{ cargo: 'Vogal', nome: 'Pessoa Fictícia Vogal', inicio: posseA, fim: anos(posseA, 21) }],
-        [{ cargo: 'Vogal', nome: 'Curto', inicio: posseA, fim: fimA }],
+        [{ cargo: 'Vogal', nome: 'Ana', inicio: posseA, fim: fimA }],
         [{ cargo: 'V', nome: 'Pessoa Fictícia Vogal', inicio: posseA, fim: fimA }],
         [{ cargo: 'Vogal', pessoa_id: pessoa[secretaria], inicio: posseA, fim: fimA }],
         [],
@@ -252,6 +252,20 @@ describe('A diretoria das igrejas: completar a ata, a eleição parcial e o limi
       // o mesmo arquivo não vai duas vezes
       await assert.rejects(acrescentar(pastorA, ataA, [{ cargo: 'Vogal 2', nome: 'Pessoa Fictícia Vogal Dois', inicio: posseA, fim: fimA }], false, [parte]), erroComCodigo(BLOQUEADO_PELO_BANCO))
       await conferirAcrescentados(secretaria, ataA, false, 'Teste: o vogal não está na ata')
+      // recusado o cargo, a página que veio com ele sai da ata (guardada, arquivada); as da ata ficam
+      const depois = (await db.query<{ arquivo_caminho: string; arquivada: boolean }>('select arquivo_caminho, arquivado_em is not null as arquivada from public.igreja_documento_partes where documento_id = $1 order by ordem', [ataA])).rows
+      assert.deepEqual(depois.filter((p) => p.arquivada).map((p) => p.arquivo_caminho), [parte.caminho])
+      assert.equal(depois.filter((p) => !p.arquivada).length, antes)
+    })
+
+    it('a ordem passa de 30 com os recusados guardados (nada se apaga), mas a ata fica com no máximo 30 cargos ativos', async () => {
+      const restrito = await um<{ n: number }>("select count(*)::int as n from pg_constraint where conrelid = 'public.igreja_diretoria'::regclass and pg_get_constraintdef(oid) like '%30%'")
+      assert.equal(restrito.n, 0, 'o limite antigo de 30 na ordem saiu')
+      const ativos = (await linhasDaAta(ataA)).filter((l) => l.conferencia !== 'recusado').length
+      const demais = Array.from({ length: 31 - ativos }, (_, i) => ({ cargo: 'Vogal ' + (i + 1), nome: 'Pessoa Fictícia Vogal ' + (i + 1), inicio: posseA, fim: fimA }))
+      await assert.rejects(acrescentar(pastorA, ataA, demais), erroComCodigo(BLOQUEADO_PELO_BANCO))
+      assert.equal(await acrescentar(pastorA, ataA, demais.slice(1)), 30 - ativos)
+      await conferirAcrescentados(secretaria, ataA, false, 'Teste: os vogais não estão na ata')
     })
   })
 
@@ -374,7 +388,7 @@ describe('A diretoria das igrejas: completar a ata, a eleição parcial e o limi
 
     it('aceita, o eleito associado passa a presidir a igreja e quem saiu perde o acesso', async () => {
       const presidente = await linhaDoCargo(ataA, 'Presidente')
-      const p = await mandarAta(pastorA, igrejaA, [{ cargo: 'Presidente', pessoa_id: pessoa[ministroA], inicio: hoje, fim: (await validade(ataA)).valido_ate!, substitui_id: presidente.id }], false, {
+      const p = await mandarAta(pastorA, igrejaA, [{ cargo: 'Presidente', pessoa_id: pessoa[ministroA], inicio: somar(hoje, -1), fim: (await validade(ataA)).valido_ate!, substitui_id: presidente.id }], false, {
         recompoe_id: ataA,
       })
       await conferir(secretaria, p, true)
