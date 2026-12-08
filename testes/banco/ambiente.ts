@@ -126,6 +126,15 @@ export async function criarBanco(opcoes: { antesDe?: string } = {}): Promise<PGl
       update public.config_carga_inicial set termina_em = '2999-12-31';
     end if;
   end $$`)
+  // A cobrança espera a liberação depois da AGO de 28/04/2027 (decisão do presidente de 07/12/2026): na produção, sem
+  // ela, nada é gerado, nem pelo botão. Os testes antigos geram pelo botão: aqui ela vem liberada "desde sempre", como no
+  // comep-teste. O cobranca_automatica.test.ts volta à nula da produção ou põe o dia que precisa.
+  await db.exec(`do $$ begin
+    if exists (select 1 from information_schema.columns
+               where table_schema = 'public' and table_name = 'config_financeiro' and column_name = 'cobranca_automatica_desde') then
+      update public.config_financeiro set cobranca_automatica_desde = '2000-01-01' where id;
+    end if;
+  end $$`)
   return db
 }
 
