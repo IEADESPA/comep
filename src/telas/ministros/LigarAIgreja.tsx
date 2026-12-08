@@ -127,7 +127,7 @@ function Ligar({ ficha, aLigar }: { ficha: FichaAssociado; aLigar: MinistroALiga
           {aLigar.pastor_presidente && (
             <label className="caixa-marcar">
               <input type="checkbox" checked={presidente} onChange={(e) => setPresidente(e.target.checked)} />
-              Ligar como pastor presidente (ele marcou "Eu presido esta igreja" no pedido)
+              Ligar como presidente da igreja (ele marcou "Eu presido esta igreja" no pedido)
             </label>
           )}
         </section>
