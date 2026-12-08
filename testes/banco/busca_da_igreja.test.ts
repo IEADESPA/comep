@@ -197,8 +197,10 @@ describe('A busca da igreja (9.26)', () => {
     })
 
     // M1 do portão (08/12/2026): a secretaria abre o "Ligar à igreja" com o que o ministro escreveu no pedido, que
-    // traz o bairro ou o "AD". Com três palavras ou mais, basta que duas batam (a palavra de uma ou duas letras, só
-    // inteira), e as que mais batem vêm primeiro; com uma ou duas palavras, continuam todas.
+    // traz o bairro ou o "AD". Para a secretaria e a presidência (que ligam o ministro e veem o CNPJ e a situação para
+    // distinguir), com três palavras ou mais basta que duas batam (a palavra de uma ou duas letras, só inteira), e as
+    // que mais batem vêm primeiro; com uma ou duas palavras, continuam todas. A sigla inteira entre as palavras acha
+    // para qualquer login.
     it('o que o ministro escreveu no pedido ("AD Água Viva Cidade Nova") acha a igreja: basta parte das palavras', async () => {
       const adventista = await igreja('Igreja Adventista Nova Esperança Fictícia', null, null, null, 'sem_registro')
       const achadas = await buscar(secretaria, 'AD Água Viva Cidade Nova')
@@ -222,6 +224,17 @@ describe('A busca da igreja (9.26)', () => {
 
       // com duas palavras, as duas têm de bater (quem digita "água esp" não vê toda igreja com "água")
       assert.deepEqual(await buscar(secretaria, 'água esperança'), [])
+    })
+
+    it('o ministro (no pedido e na troca) continua com todas as palavras: o texto comprido não lhe mostra outras igrejas', async () => {
+      // senão quem tem a igreja fora do sistema veria as que só dividem duas palavras com a dele, e marcaria a errada
+      for (const quem of [comum, pastorA]) {
+        assert.deepEqual(await buscar(quem, 'AD Água Viva Cidade Nova'), [])
+        assert.deepEqual(await buscar(quem, 'Assembleia de Deus Agua Viva Cidade Nova'), [])
+      }
+      // a sigla inteira entre as palavras acha para qualquer login
+      const pelaSigla = await buscar(comum, 'ieadmav cidade nova')
+      assert.deepEqual(pelaSigla.map((a) => [a.id, a.achada_por]), [[igrejaA, 'sigla']])
     })
 
     it('a busca do texto curto, vazio ou só de sinais não devolve nada', async () => {

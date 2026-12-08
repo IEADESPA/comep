@@ -272,7 +272,9 @@ test('na reunião (carga inicial): o pedido em 3 passos, um item volta, ele foto
   const sufixo = sufixoUnico(info.project.name)
   const nome = `Candidato Carga E2E ${sufixo}`
   const email = `e2e.carga.${sufixo}@example.com`
-  const igrejaEscrita = `Igreja Escrita E2E ${sufixo}`
+  // sem o "E2E": para a secretaria, o texto de três palavras ou mais acha a igreja com duas delas (M1 do portão), e as
+  // igrejas de outros testes ("Igreja E2E <hora>-computador") dividiriam o "E2E" e o nome do projeto
+  const igrejaEscrita = `Igreja Escrita ${sufixo}`
   const motivo = 'A foto do documento ficou tremida.'
   const recado = 'Bem-vindo, irmão! Traga a credencial na próxima reunião (teste).'
   // Já cadastrado pela secretaria com o mesmo telefone do candidato: o aviso de repetido na aprovação (revisão do portão).

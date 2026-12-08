@@ -7,9 +7,12 @@
 --   * acha pelo CNPJ (só o inteiro, com ou sem pontos; aceita o CNPJ com letras), pela sigla, pelo nome (a razão
 --     social, como no Cartão CNPJ) e pelos nomes conhecidos, com ou sem acento, em maiúscula ou minúscula e por um
 --     pedaço; "parecido" quando as palavras batem pelo começo ("água viva" acha "Águas Vivas");
---   * o texto comprido (o que o ministro escreveu no pedido, com o bairro ou o "AD": "AD Água Viva Cidade Nova"; M1 do
---     portão de 08/12/2026): com três palavras ou mais, basta que duas batam (a de uma ou duas letras, só inteira), e
---     as que mais batem vêm primeiro; a sigla inteira entre as palavras também acha. Com uma ou duas, continuam todas;
+--   * o texto comprido (o que o ministro escreveu no pedido, com o bairro ou o "AD": "AD Água Viva Cidade Nova", que a
+--     secretaria vê já na busca do "Ligar à igreja"; M1 do portão de 08/12/2026): a sigla inteira entre as palavras
+--     acha, para qualquer login; e, para a secretaria e a presidência (que ligam o ministro e veem o CNPJ e a situação
+--     para distinguir), com três palavras ou mais basta que duas batam (a de uma ou duas letras, só inteira), e as que
+--     mais batem vêm primeiro. Com uma ou duas palavras, e para o ministro no pedido e na troca, continuam todas (senão
+--     quem tem a igreja fora do sistema veria as que só dividem duas palavras com a dele, e marcaria a errada);
 --   * devolve a qualquer login só o nome, a sigla, o bairro e por onde achou (S1-02; pergunta 2 da rodada: sem a
 --     denominação). O CNPJ e a situação, só à secretaria e à presidência. O CNPJ digitado nunca volta para quem digitou;
 --   * nunca a igreja arquivada nem a que está em análise; no máximo 20.
@@ -237,16 +240,17 @@ begin
     union all
     select c.igreja, 8, 0, 'sigla', false, null from candidatas c
     where cardinality(v_palavras) >= 2 and length(c.k_sigla) >= 3 and c.k_sigla = any (v_palavras)
-    -- e, com três palavras ou mais, duas que batem bastam; as que mais batem vêm primeiro
+    -- e, para a secretaria e a presidência, com três palavras ou mais duas que batem bastam; as que mais batem vêm
+    -- primeiro (o ministro, no pedido e na troca, continua com todas as palavras)
     union all
     select x.igreja, 9, x.pontos, 'nome', true, null
     from (select c.igreja, interno.palavras_que_batem(c.k_nome, v_palavras) as pontos
-          from candidatas c where cardinality(v_palavras) >= 3) x
+          from candidatas c where v_ve_tudo and cardinality(v_palavras) >= 3) x
     where x.pontos >= 2
     union all
     select x.igreja, 9, x.pontos, 'nome_conhecido', true, x.conhecido
     from (select k.igreja, k.conhecido, interno.palavras_que_batem(k.k_conhecido, v_palavras) as pontos
-          from conhecidos k where cardinality(v_palavras) >= 3) x
+          from conhecidos k where v_ve_tudo and cardinality(v_palavras) >= 3) x
     where x.pontos >= 2
   ),
   melhor as (
@@ -264,8 +268,8 @@ begin
 end;
 $$;
 comment on function interno.buscar_igrejas(text) is
-  'A busca da igreja (9.26): CNPJ inteiro, sigla, nome e nomes conhecidos; com três palavras ou mais, duas que batem '
-  'bastam (as que mais batem primeiro). A qualquer login, só nome, sigla, bairro e por onde achou; o CNPJ e a situação '
+  'A busca da igreja (9.26): CNPJ inteiro, sigla, nome e nomes conhecidos; para a secretaria e a presidência, com três '
+  'palavras ou mais, duas que batem bastam (as que mais batem primeiro). A qualquer login, só nome, sigla, bairro e por onde achou; o CNPJ e a situação '
   'só à secretaria e à presidência.';
 
 
