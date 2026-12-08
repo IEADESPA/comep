@@ -7,9 +7,12 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
   arquivoDoRecibo,
+  comoPagou,
+  comeco,
   confirmadoNoRecibo,
   dataDoRecibo,
   numeroDoRecibo,
+  oQuePagou,
   partesDaReferencia,
   referenciaDoRecibo,
   valorPorExtenso,
@@ -67,6 +70,29 @@ describe('o que foi pago', () => {
     assert.deepEqual(partesDaReferencia({ tipo: 'mensal', competencia: '2027-04-01', exercicio: 2027 }), ['mensalidade de ', 'abril de 2027', ' (exercício 2027/2028)'])
     assert.deepEqual(partesDaReferencia({ tipo: 'anual', competencia: '2027-04-01', exercicio: 2027 }), ['', 'anuidade do exercício 2027/2028', ' (abril de 2027 a março de 2028)'])
     assert.deepEqual(partesDaReferencia({ tipo: 'inscricao', competencia: '2027-05-01', exercicio: 2027 }), ['', 'taxa de inscrição no COMEP', ''])
+  })
+})
+
+describe('as frases curtas das listas e dos avisos', () => {
+  it('o que pagou, com a letra grande', () => {
+    assert.equal(oQuePagou({ tipo: 'mensal', competencia: '2027-05-01', exercicio: 2027 }), 'Maio de 2027')
+    assert.equal(oQuePagou({ tipo: 'anual', competencia: '2027-04-01', exercicio: 2027 }), 'Anuidade 2027/2028')
+    assert.equal(oQuePagou({ tipo: 'inscricao', competencia: '2027-04-01', exercicio: 2027 }), 'Taxa de inscrição')
+  })
+
+  it('o começo do nome, com o título ("Pr. Mateus vê o recibo…"; "Pr. Mateus Oliveira" no alto do celular)', () => {
+    assert.equal(comeco('Pr. Mateus Oliveira da Silva', 1), 'Pr. Mateus')
+    assert.equal(comeco('Pr. Mateus Oliveira da Silva', 2), 'Pr. Mateus Oliveira')
+    assert.equal(comeco('Mateus Oliveira da Silva', 1), 'Mateus')
+    assert.equal(comeco('Ev.  Samuel Araújo Pinto', 2), 'Ev. Samuel Araújo')
+  })
+
+  it('como pagou, no meio da frase', () => {
+    assert.equal(comoPagou('PIX'), 'pelo PIX')
+    assert.equal(comoPagou('Dinheiro'), 'em dinheiro')
+    assert.equal(comoPagou('Depósito'), 'por depósito')
+    assert.equal(comoPagou('Transferência'), 'por transferência')
+    assert.equal(comoPagou('Cheque'), 'por cheque')
   })
 })
 

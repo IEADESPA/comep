@@ -75,6 +75,8 @@ const CAMINHOS = {
   // os módulos que vêm depois do lançamento (em-breve-2): o capelo da Educação e a balança da Assessoria (rodadas 25 e 26)
   educacao: 'M3 9l9-5 9 5-9 5-9-5zM7 11.2V16c0 1.7 2.2 3 5 3s5-1.3 5-3v-4.8M21 9v6',
   assessoria: 'M12 3v18M6 21h12M5 7h14M5 7l-3 7a3 3 0 0 0 6 0zM19 7l-3 7a3 3 0 0 0 6 0z',
+  // o "Compartilhar" do recibo no celular (rodada 39, tela 10.11): a seta saindo da caixa
+  externo: 'M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5',
 } as const
 
 export type NomeIcone = keyof typeof CAMINHOS

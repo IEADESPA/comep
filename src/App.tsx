@@ -48,7 +48,11 @@ import { ConferirCorrecao } from './telas/correcoes/ConferirCorrecao'
 import { Entrar } from './telas/Entrar'
 import { DocumentosConselho, Esclarecimentos, MesDoConselhoPagina, PainelConselho, ParecerDoAno } from './telas/conselho/ConselhoFiscal'
 import { Financeiro } from './telas/financeiro/Financeiro'
+import { ConferirRecibo } from './telas/financeiro/ConferirRecibo'
 import { MinhasMensalidades } from './telas/financeiro/MinhasMensalidades'
+import { PagamentosDoMinistro } from './telas/financeiro/PagamentosDoMinistro'
+import { ReciboDoMinistro } from './telas/financeiro/ReciboDoMinistro'
+import { ReciboNaTesouraria } from './telas/financeiro/ReciboNaTesouraria'
 import { CadastrarIgreja } from './telas/igrejas/CadastrarIgreja'
 import { CentralRegularizacao } from './telas/igrejas/CentralRegularizacao'
 import { AnaliseIgreja, ParaConferir } from './telas/igrejas/Conferencia'
@@ -121,6 +125,9 @@ export default function App() {
           <Route path="nova-senha" element={<NovaSenha />} />
           {/* Validação pública da credencial (o QR Code abre aqui, sem login) */}
           <Route path="validar/:codigo" element={<ValidarCredencial />} />
+          {/* Conferir o recibo do pagamento (o QR do recibo abre aqui, sem login; rodada 39, tela 10.11) */}
+          <Route path="conferir-recibo" element={<ConferirRecibo />} />
+          <Route path="conferir-recibo/:codigo" element={<ConferirRecibo />} />
           {/* Convocações das assembleias (edital e pauta), para qualquer pessoa */}
           <Route path="convocacoes/:id" element={<ConvocacaoPublicaPagina />} />
           <Route path="agenda" element={<AgendaPagina />} />
@@ -156,11 +163,15 @@ export default function App() {
 
               <Route path="minhas-mensalidades" element={<Area caminho="/minhas-mensalidades" />}>
                 <Route index element={<MinhasMensalidades />} />
+                <Route path="recibos/:id" element={<ReciboDoMinistro />} />
               </Route>
 
               {/* Cada função do módulo tem endereço próprio (menu do módulo, src/componentes/menu.ts) */}
               <Route path="financeiro" element={<Area caminho="/financeiro" />}>
                 <Route index element={<Financeiro />} />
+                {/* O recibo do pagamento na tesouraria (rodada 39, tela 10.11): imprimir, o cancelado e os de cada ministro */}
+                <Route path="recibos/:id" element={<ReciboNaTesouraria />} />
+                <Route path="contribuicoes/ministros/:pessoaId" element={<PagamentosDoMinistro />} />
                 <Route path=":parte" element={<Financeiro />} />
                 <Route path=":parte/:sub" element={<Financeiro />} />
               </Route>

@@ -102,6 +102,20 @@ export function oQuePagou(r: Referencia): string {
   return texto.charAt(0).toUpperCase() + texto.slice(1)
 }
 
+/** O começo do nome, com o título abreviado na frente, se houver: comeco('Pr. Mateus Oliveira da Silva', 1) → 'Pr. Mateus'. */
+export function comeco(nome: string, palavras: number): string {
+  const partes = nome.trim().split(/\s+/)
+  const comTitulo = /^(pr|pra|ir|ev|pb|dc|miss|bp|rev)\.?$/i.test(partes[0] ?? '') ? 1 : 0
+  return partes.slice(0, comTitulo + palavras).join(' ')
+}
+
+/** A forma no meio da frase: "pelo PIX", "em dinheiro", "por depósito". */
+export function comoPagou(forma: string): string {
+  if (forma.toUpperCase() === 'PIX') return 'pelo PIX'
+  if (forma.toLowerCase() === 'dinheiro') return 'em dinheiro'
+  return `por ${forma.toLowerCase()}`
+}
+
 // ---------- As datas, no fuso de Parauapebas ----------
 
 /** "Parauapebas, 9 de abril de 2027.": o dia em que a tesouraria confirmou. */
