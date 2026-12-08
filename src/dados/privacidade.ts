@@ -1,6 +1,7 @@
 // A privacidade (telas novas, Fase 5.5, parte 13): o termo de uso de dados (LGPD), com versão e aceite;
 // Meu perfil › Privacidade (o termo aceito, os meus dados, retirar o consentimento e quem mexeu nos dados);
 // a secretaria (as versões, o rascunho, publicar, o lembrete e os pedidos).
+import { erroDoAceite, erroDoAdiamento } from '../utilitarios/aceiteDoTermo'
 import { cliente, falha, ok, type Resultado } from './cliente'
 
 export type PontoDoResumo = { icone: string; titulo: string; texto: string }
@@ -39,10 +40,13 @@ export async function meuTermo(): Promise<Resultado<MeuTermo>> {
   return error ? falha(error) : ok(data as MeuTermo)
 }
 
-/** "Agora não": guarda o primeiro adiamento da versão e devolve o último dia do prazo (7 dias). */
+/**
+ * "Agora não": guarda o primeiro adiamento da versão e devolve o último dia do prazo (7 dias). Sem resposta a tempo, a
+ * tela pede o toque de novo (src/utilitarios/aceiteDoTermo.ts).
+ */
 export async function adiarTermo(termoId: string): Promise<Resultado<string>> {
   const { data, error } = await cliente().rpc('adiar_termo', { p_termo_id: termoId })
-  return error ? falha(error) : ok(data as string)
+  return error ? { dados: null, erro: erroDoAdiamento(error) } : ok(data as string)
 }
 
 export async function aceitarTermo(dados: {
@@ -60,7 +64,11 @@ export async function aceitarTermo(dados: {
     p_whatsapp: dados.receberWhatsapp,
     p_aniversariantes: dados.aparecerAniversariantes,
   })
-  return error ? falha(error) : ok(null)
+  if (!error) return ok(null)
+  // o aceite que não respondeu a tempo pede o toque de novo; e o "já aceitou" desse toque é o aceite: a pessoa entra
+  // (src/utilitarios/aceiteDoTermo.ts)
+  const erro = erroDoAceite(error)
+  return erro === null ? ok(null) : { dados: null, erro }
 }
 
 export type TipoDoPedido = 'exclusao' | 'retirada'

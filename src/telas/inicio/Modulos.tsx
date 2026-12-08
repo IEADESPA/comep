@@ -1,7 +1,7 @@
 import { Link } from 'react-router'
 import { Ladrilho } from '../../componentes/Icone'
 import { modulosDoInicio, type ModuloNoInicio } from '../../componentes/menu'
-import { Carregando } from '../../componentes/Basicos'
+import { Carregando, ErroDaConta } from '../../componentes/Basicos'
 import type { Perfil } from '../../dados/perfis'
 import { useSessao } from '../../estado/contexto'
 
@@ -75,7 +75,11 @@ export function SecaoModulos({ perfis, todosNoCelular = false }: { perfis: reado
 
 /** /modulos — todos os módulos (no celular, é a aba "Módulos" da barra de cima). */
 export function Modulos() {
-  const { estado } = useSessao()
+  const { estado, recarregarConta } = useSessao()
+  // o cadastro que não chegou (sem internet, ou o servidor não respondeu a tempo): o erro com o "Tentar de novo"
+  if (estado.situacao === 'logado' && estado.conta?.tipo === 'erro') {
+    return <ErroDaConta mensagem={estado.conta.mensagem} tentarDeNovo={recarregarConta} />
+  }
   if (estado.situacao !== 'logado' || estado.conta?.tipo !== 'ok') return <Carregando />
   const { perfis } = estado.conta.conta
   return (

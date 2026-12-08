@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Aviso, BotaoConfirmar, Carregando, Mensagem, MostrarCarga } from '../../componentes/Basicos'
+import { Aviso, BotaoConfirmar, Carregando, ErroDaConta, Mensagem, MostrarCarga } from '../../componentes/Basicos'
 import { Icone } from '../../componentes/Icone'
 import { CabecalhoTela, Selo, type TipoSelo } from '../../componentes/Telas'
 import { igrejasParaEscolher, listarTitulos } from '../../dados/cadastros'
@@ -27,8 +27,10 @@ const ABERTOS: readonly Pedido['situacao'][] = ['enviado', 'pendencia', 'aguarda
 
 /** /meu-pedido */
 export function MeuPedido() {
-  const { estado } = useSessao()
+  const { estado, recarregarConta } = useSessao()
   if (estado.situacao !== 'logado' || estado.conta === null) return <Carregando />
+  // o cadastro que não chegou (sem internet, ou o servidor não respondeu a tempo): o erro com o "Tentar de novo"
+  if (estado.conta.tipo === 'erro') return <ErroDaConta mensagem={estado.conta.mensagem} tentarDeNovo={recarregarConta} />
   if (estado.conta.tipo !== 'ok') {
     return (
       <Aviso titulo="Cadastro não encontrado">
