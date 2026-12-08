@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router'
 import { FaixaAmbiente } from './componentes/Basicos'
 import { Layout } from './componentes/Layout'
+import { LimiteDeErro } from './componentes/LimiteDeErro'
 import { ITENS_MENU } from './componentes/menu'
 import { ExigeFuncao, ExigePerfil, RotaProtegida } from './componentes/Rotas'
 import { bancoConfigurado } from './dados/cliente'
@@ -101,6 +102,9 @@ export default function App() {
   if (!bancoConfigurado) return <ConfiguracaoAusente />
 
   return (
+    // o limite de erro da moldura: uma exceção ao desenhar nunca mais deixa a página toda branca (07/12/2026); cada rota
+    // da moldura tem o seu, no Layout
+    <LimiteDeErro telaInteira>
     <ProvedorSessao>
       <FaixaAmbiente />
       <BrowserRouter basename={basename}>
@@ -328,5 +332,6 @@ export default function App() {
         </Routes>
       </BrowserRouter>
     </ProvedorSessao>
+    </LimiteDeErro>
   )
 }

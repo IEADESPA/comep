@@ -12,7 +12,7 @@ import {
   SUGESTOES_FUNCAO,
   type FichaAssociado,
 } from '../../dados/associados'
-import { listarIgrejas, listarTitulos, type Igreja, type Titulo } from '../../dados/cadastros'
+import { igrejasParaEscolher, listarTitulos, type IgrejaParaEscolher, type Titulo } from '../../dados/cadastros'
 import { ok } from '../../dados/cliente'
 import { formatarReais, listarValores, NOME_DA_CATEGORIA, type ValorContribuicao } from '../../dados/configuracoes'
 import { buscarConfigCredencial } from '../../dados/credencial'
@@ -49,6 +49,7 @@ import { prepararFoto } from '../../utilitarios/imagens'
 import { formatarDesde } from '../../utilitarios/desdeDoTitulo'
 import { prazoDoSelo, regularizacaoNoPerfil } from '../../utilitarios/ministroEmRegularizacao'
 import { TAMANHO_DO_NOME, TAMANHO_DO_TELEFONE } from '../../utilitarios/textoLimpo'
+import { funcaoSemRepetir } from '../../utilitarios/funcaoNoVinculo'
 
 // /meu-perfil — telas novas (Fase 5.5): a ficha com abas (aprovada: "a ficha com todas as abas").
 // Cada aba tem endereço próprio: /meu-perfil (Meus dados), /meu-perfil/comep, /igreja, /senha, /avisos e /correcoes.
@@ -81,7 +82,7 @@ function Conteudo({ pessoaId, perfis, email, aba }: { pessoaId: string; perfis: 
       buscarMeusDados(pessoaId),
       buscarFicha(pessoaId),
       minhasTrocas(pessoaId),
-      listarIgrejas(),
+      igrejasParaEscolher(),
       listarValores(),
       situacaoDe(pessoaId),
       minhasFaltas(),
@@ -478,7 +479,7 @@ function MinhaIgrejaEHistorico({
 }: {
   ficha: FichaAssociado
   trocas: PedidoTroca[]
-  igrejas: Igreja[]
+  igrejas: IgrejaParaEscolher[]
   concluir: Concluir
 }) {
   const atual = ficha.vinculos.find((v) => v.fim === null)
@@ -520,10 +521,10 @@ function MinhaIgrejaEHistorico({
                 <span className="linha-corpo">
                   <strong>
                     {v.igreja?.nome}
-                    {v === atual && v.pastor_presidente && ' · pastor presidente'}
+                    {v === atual && v.pastor_presidente && ' · presidente da igreja'}
                   </strong>
                   <span>
-                    {[v.funcao, `${v.inicio ? formatarData(v.inicio) : '?'} ${v.fim ? `a ${formatarData(v.fim)}` : 'até hoje'}`]
+                    {[funcaoSemRepetir(v.funcao, v === atual && v.pastor_presidente), `${v.inicio ? formatarData(v.inicio) : '?'} ${v.fim ? `a ${formatarData(v.fim)}` : 'até hoje'}`]
                       .filter(Boolean)
                       .join(' · ')}
                   </span>
@@ -604,7 +605,7 @@ function MinhaIgrejaEHistorico({
                   checked={troca.pastorPresidente}
                   onChange={(e) => setTroca({ ...troca, pastorPresidente: e.target.checked })}
                 />
-                Serei o pastor presidente da igreja nova
+                Serei o presidente da igreja nova
               </label>
               <label>
                 Observação
@@ -727,7 +728,7 @@ function MinhasCorrecoes({
   dados: MeusDadosCompletos
   ficha: FichaAssociado
   titulos: Titulo[]
-  igrejas: Igreja[]
+  igrejas: IgrejaParaEscolher[]
 }) {
   const [carga, recarregar] = useCarregar(() => listarPedidosCorrecao({ pessoaId }))
   const [retorno, setRetorno] = useState<Retorno>({})

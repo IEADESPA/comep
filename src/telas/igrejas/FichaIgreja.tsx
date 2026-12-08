@@ -28,6 +28,7 @@ import { Limitacoes } from './CadastrarIgreja'
 import { FormDocumento, LinhaDocumento, SeloNivel, type Concluir } from './componentes'
 import { descreverSituacao, diretoriaEmVigor, type OpcaoMinistro } from './regras'
 import { FiliaisDaIgreja } from './Filiais'
+import { funcaoSemRepetir } from '../../utilitarios/funcaoNoVinculo'
 
 // Igrejas › a igreja aberta pela secretaria (aprovada na rodada 8, "a igreja em abas"; a aba Situação na rodada 12):
 // Dados, Documentos (a secretaria confere e também manda pela igreja), Diretoria (a mudança para conferir, como
@@ -111,7 +112,7 @@ function Ficha({ id, aba }: { id: string; aba: string }) {
             return (
               <Aviso titulo="Igreja em análise">
                 <p>
-                  O pastor cadastrou esta igreja e a secretaria ainda está conferindo. <Link to={`/igrejas/conferir/${igreja.id}`}>Abrir a análise</Link>
+                  Esta igreja foi cadastrada pelo presidente dela, e a secretaria ainda está conferindo. <Link to={`/igrejas/conferir/${igreja.id}`}>Abrir a análise</Link>
                 </p>
               </Aviso>
             )
@@ -314,11 +315,11 @@ function AbaDados({ igreja, denominacoes, bairros, concluir }: { igreja: Igreja;
           <input {...campo('convencao')} />
         </label>
         <label className="largura-total">
-          {registro ? 'Pastor presidente (nome)' : 'Pessoa de contato'}
+          {registro ? 'Presidente da igreja (nome)' : 'Pessoa de contato'}
           <input {...campo('presidente_nome')} />
         </label>
       </div>
-      {registro && <p className="detalhe">O pastor presidente que é ministro associado se marca na ficha dele (aba Igreja): é o que dá o perfil.</p>}
+      {registro && <p className="detalhe">O presidente da igreja que é ministro associado se marca na ficha dele (aba Igreja): é o que dá o perfil.</p>}
       <Mensagem erro={erro} />
       <div className="acoes">
         <button type="submit" className="botao" disabled={enviando}>
@@ -366,6 +367,7 @@ function AbaDocumentos({
           naturezaDaIgreja={igreja.natureza_juridica}
           ministros={ministros.map((m) => ({ pessoa_id: m.pessoa_id, nome: m.nome }))}
           diretoriaAtual={diretoriaEmVigor(documentos, diretoria).membros}
+          pelaSecretaria
           aoConcluir={(r, s) => concluir(r, `${s} Mandado pela secretaria, já entra conferido.`)}
         />
       </details>
@@ -446,6 +448,7 @@ function AbaDiretoria({
             ministros={associados.dados}
             diretoriaAtual={membros}
             textoBotao="Registrar a ata"
+            pelaSecretaria
             aoConcluir={(r) => concluir(r, 'Ata registrada pela secretaria (já conferida).')}
           />
         )}
@@ -540,7 +543,7 @@ function AbaMinistros({ ministros }: { ministros: MinistroDaIgreja[] }) {
             <li key={m.pessoa_id}>
               <Link to={`/ministros/${m.pessoa_id}`} className="linha-corpo linha-link">
                 <strong>{m.nome}</strong>
-                <span>{[m.titulo, m.funcao, m.pastor_presidente && 'pastor presidente'].filter(Boolean).join(' · ')}</span>
+                <span>{[m.titulo, funcaoSemRepetir(m.funcao, m.pastor_presidente), m.pastor_presidente && 'presidente da igreja'].filter(Boolean).join(' · ')}</span>
               </Link>
             </li>
           ))}
@@ -598,7 +601,7 @@ function AbaAgenda({ igreja, situacao }: { igreja: Igreja; situacao: SituacaoIgr
           )
         }}
       </MostrarCarga>
-      <p className="detalhe">A secretaria registra direto, já aprovado; o pastor presidente pede pela "Minha igreja".</p>
+      <p className="detalhe">A secretaria registra direto, já aprovado; o presidente da igreja pede pela "Minha igreja".</p>
     </section>
   )
 }
@@ -631,8 +634,8 @@ function AbaSituacao({ igreja, situacao, ministros, concluir }: { igreja: Igreja
                 <span>
                   {oQueSuspendeu(situacao).map((t) => `${t}. `).join('')}
                   {situacao.perfil_bloqueado
-                    ? 'Acabou o prazo para mandar: o perfil de pastor presidente foi bloqueado (ele continua ministro associado).'
-                    : `O pastor presidente tem até ${formatarData(situacao.prazo_ate)} para mandar ${situacao.vencidos.map((v) => MANDE_AQUI[v]).join(' e ')} (${textoDosDiasParaMandar(hoje, situacao.prazo_ate!)}).`}{' '}
+                    ? 'Acabou o prazo para mandar: o perfil de presidente da igreja foi bloqueado (ele continua ministro associado).'
+                    : `O presidente da igreja tem até ${formatarData(situacao.prazo_ate)} para mandar ${situacao.vencidos.map((v) => MANDE_AQUI[v]).join(' e ')} (${textoDosDiasParaMandar(hoje, situacao.prazo_ate!)}).`}{' '}
                   A secretaria também pode mandar pela igreja, na aba Documentos.
                 </span>
               </div>
@@ -642,7 +645,7 @@ function AbaSituacao({ igreja, situacao, ministros, concluir }: { igreja: Igreja
         <dl className="definicoes">
           <dt>Cadastrada em</dt>
           <dd>{formatarDataDeInstante(igreja.criado_em)}</dd>
-          <dt>Pastor presidente</dt>
+          <dt>Presidente da igreja</dt>
           <dd>{presidente?.nome ?? igreja.presidente_nome ?? '—'}</dd>
           <dt>Ministros</dt>
           <dd>{ministros.length === 1 ? '1 associado' : `${ministros.length} associados`}</dd>

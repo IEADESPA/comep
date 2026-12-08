@@ -361,7 +361,7 @@ export async function cadastrarMinistro(page: Page, dados: MinistroDeTeste): Pro
   await page.getByRole('button', { name: /^Continuar/ }).click()
   await page.getByLabel(/^Igreja \*/).selectOption({ label: dados.igreja })
   if (dados.funcao) await page.getByLabel(/^Função na igreja/).fill(dados.funcao)
-  if (dados.pastorPresidente) await page.getByLabel(/É o pastor presidente desta igreja/).check()
+  if (dados.pastorPresidente) await page.getByLabel(/É o presidente desta igreja/).check()
   await page.getByLabel(/^Título ministerial/).selectOption({ label: dados.titulo ?? 'Pastor(a)' })
   await page.getByRole('button', { name: /^Continuar/ }).click()
   await page.getByRole('button', { name: 'Cadastrar o ministro' }).click()
@@ -382,8 +382,8 @@ export const DENOMINACAO_DE_TESTE = 'Denominação Fictícia (teste) (DFT)'
 
 /**
  * Igrejas › Cadastrar igreja: o cadastro completo (com o CNPJ e a natureza), passando os 5 passos sem os documentos
- * (dá para mandar depois; até lá a igreja fica suspensa, com os dias para mandar). Termina na ficha e devolve
- * o endereço dela.
+ * (dá para mandar depois: a igreja fica regular, com a pendência e os 30 dias contados da ativação, e só depois é
+ * suspensa; regras de 26/11/2026, PROJETO.md 4.3). Termina na ficha e devolve o endereço dela.
  */
 export async function cadastrarIgreja(page: Page, dados: { nome: string; sigla?: string; cnpj?: string }): Promise<string> {
   await page.goto('igrejas/nova')

@@ -44,7 +44,7 @@ describe('as regras de 26/11/2026 nas frases', () => {
   it('a nota dos prazos na Minha igreja › Documentos: a data da regularização, como no Início, e a suspensão no dia seguinte', () => {
     const tres = ['estatuto', 'ata_diretoria', 'alvara'] as const
     const avisos =
-      'Os avisos dos vencimentos chegam a você, pastor presidente, pelo sino: 60 e 30 dias antes. A responsabilidade é sua; a secretaria não acompanha os prazos.'
+      'Os avisos dos vencimentos chegam a você, presidente da igreja, pelo sino: 60 e 30 dias antes. A responsabilidade é sua; a secretaria não acompanha os prazos.'
     const regra = 'Passou do prazo sem o documento, a igreja fica suspensa no dia seguinte.'
     // a igreja ativada sem 3 documentos (a Q5): a mesma frase e a mesma data do Início do pastor
     assert.equal(

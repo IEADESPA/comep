@@ -21,7 +21,7 @@ export function erroDaAprovacaoNaCarga(erro: { code?: string; message?: string }
   if (erro.code !== '23505') return null
   const mensagem = erro.message ?? ''
   if (mensagem.includes('presidente')) {
-    return 'A igreja já tem um pastor presidente no COMEP. Use "Tirar a marca de pastor presidente", no item "A igreja", e aprove de novo (se a presidência da igreja mudou, acerte na ficha do ministro depois).'
+    return 'A igreja já tem um presidente no COMEP. Use "Tirar a marca de presidente da igreja", no item "A igreja", e aprove de novo (se a presidência da igreja mudou, acerte na ficha do ministro depois).'
   }
   if (mensagem.includes('associados_pessoa_unico')) {
     return 'Esta pessoa já é associada do COMEP: não precisa aprovar de novo. Recuse este pedido, com o motivo "Já é associado".'

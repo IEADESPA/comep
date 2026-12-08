@@ -40,6 +40,7 @@ import { useCarregar } from '../../estado/useCarregar'
 import { useUmaVez } from '../../estado/useUmaVez'
 import { doCampoDataHora, paraCampoDataHora } from '../../utilitarios/encontros'
 import { formatarDataHora, hojeIso } from '../../utilitarios/formatos'
+import { podeLigarAoEvento } from '../../utilitarios/ligarAoEvento'
 import { DICA_VALOR, lerValor, PADRAO_VALOR, valorParaCampo } from '../../utilitarios/valores'
 
 type Retorno = { sucesso?: string; erro?: string }
@@ -935,7 +936,7 @@ function Financas({ e, podeLigar, aoConcluir }: { e: Evento; podeLigar: boolean;
       <MostrarCarga carga={carga} recarregar={recarregar}>
         {({ financas, lancamentos, contas, categorias }) => {
           const ligados = lancamentos.filter((l) => l.evento_id === e.id)
-          const livres = lancamentos.filter((l) => !l.evento_id)
+          const livres = lancamentos.filter(podeLigarAoEvento)
           return (
             <>
               <dl className="definicoes" aria-label="Finanças do evento">

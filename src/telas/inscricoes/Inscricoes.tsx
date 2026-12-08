@@ -837,7 +837,7 @@ function DetalheDoItem({ dados, item, escolha }: { dados: DadosDoPedido; item: I
     return <span>a credencial da denominação ou o certificado de consagração · toque para ampliar</span>
   }
   // a igreja
-  const presidente = pedido.pastor_presidente ? ' · diz que é o pastor presidente' : ''
+  const presidente = pedido.pastor_presidente ? ' · diz que é o presidente da igreja' : ''
   if (pedido.igreja_id) return <span>{`${pedido.igreja?.nome ?? 'Igreja'}${pedido.funcao ? ` · ${pedido.funcao}` : ''}${presidente}`}</span>
   if (escolha?.tipo === 'sistema') {
     return (
@@ -923,19 +923,19 @@ function TirarMarcaDePresidente({ pedido, concluir }: { pedido: Pedido; concluir
   if (!pedido.pastor_presidente) return null
   const tirar = () =>
     umaVez(async () => {
-      if (concluir(await tirarMarcaDePresidente(pedido.id), 'Marca de pastor presidente tirada do pedido.')) setConfirmando(false)
+      if (concluir(await tirarMarcaDePresidente(pedido.id), 'Marca de presidente da igreja tirada do pedido.')) setConfirmando(false)
     })
   if (!confirmando) {
     return (
       <span className="item-conferir-extra">
         <button type="button" className="botao-link" onClick={() => setConfirmando(true)}>
-          Tirar a marca de pastor presidente
+          Tirar a marca de presidente da igreja
         </button>
       </span>
     )
   }
   return (
-    <span className="item-conferir-extra form-linha form-compacto" role="group" aria-label="Tirar a marca de pastor presidente">
+    <span className="item-conferir-extra form-linha form-compacto" role="group" aria-label="Tirar a marca de presidente da igreja">
       <span className="detalhe">O pedido segue sem a marca. Se a presidência da igreja mudou, acerte na ficha do ministro depois da aprovação.</span>
       <button type="button" className="botao botao-secundario" disabled={enviando} onClick={() => void tirar()}>
         Tirar a marca

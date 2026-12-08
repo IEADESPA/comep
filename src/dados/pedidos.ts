@@ -327,7 +327,7 @@ export async function aprovarPedido(id: string, assembleiaData: string, ata: str
   if (error?.code === '23505' && error.message.includes('presidente')) {
     return {
       dados: null,
-      erro: 'A igreja já tem um pastor presidente no COMEP. Use "Tirar a marca de pastor presidente", no item "A igreja", e registre de novo (se a presidência da igreja mudou, acerte na ficha do ministro depois).',
+      erro: 'A igreja já tem um presidente no COMEP. Use "Tirar a marca de presidente da igreja", no item "A igreja", e registre de novo (se a presidência da igreja mudou, acerte na ficha do ministro depois).',
     }
   }
   return error ? falha(error) : ok(null)

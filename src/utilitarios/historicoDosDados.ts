@@ -61,6 +61,8 @@ const A_TABELA: Record<string, string> = {
   pedidos_correcao: 'um pedido de correção',
   pedidos_associacao: 'o seu pedido de associação',
   perfis_acesso: 'os seus acessos',
+  // a seção "Avisos e aparições (opcional)" de Meu perfil › Privacidade (desde 07/12/2026)
+  privacidade_escolhas: 'as suas escolhas de avisos e aparições',
 }
 
 const VERBO = { INSERT: 'registrou', UPDATE: 'mudou', DELETE: 'tirou' } as const

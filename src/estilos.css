@@ -379,9 +379,16 @@ fieldset + fieldset {
   --area-fundo: var(--area-eventos-fundo);
 }
 
-/* A tela inteira tem a altura da janela: quem rola é o menu e o conteúdo, cada um por si */
+/* A tela inteira tem a altura da janela: quem rola é o menu e o conteúdo, cada um por si. A PÁGINA nunca rola
+   (defeitos do presidente na produção, 07/12/2026, no iPhone, no notebook com o Firefox e no Android): se ela pudesse
+   rolar, o navegador a rolaria para mostrar um campo (a janela de escolher o arquivo, o teclado do celular) e a moldura
+   subiria, deixando a tela cortada ou toda branca. Por isso o menu e o conteúdo são "position: relative" (o que é
+   absoluto lá dentro, como o campo escondido ".somente-leitor", fica dentro deles e rola junto) e o que ainda escapar
+   é cortado aqui, sem esticar a página (testes/e2e/moldura-no-lugar.spec.ts). */
 #root:has(> .estrutura) {
+  position: relative;
   height: 100dvh;
+  overflow: clip;
   display: flex;
   flex-direction: column;
 }
@@ -409,6 +416,8 @@ fieldset + fieldset {
 }
 
 .area-conteudo {
+  /* o que é absoluto dentro do conteúdo se apoia nele e rola com ele (ver #root:has(> .estrutura)) */
+  position: relative;
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
@@ -817,6 +826,8 @@ button.aviso-linha {
   }
 
   .lateral {
+    /* como o conteúdo: o que é absoluto no menu rola com ele (ver #root:has(> .estrutura)) */
+    position: relative;
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
@@ -2282,6 +2293,38 @@ h3 {
 
 .erro-carga p {
   margin: 0;
+}
+
+/* O limite de erro (07/12/2026): a tela que não conseguiu se desenhar mostra o aviso, nunca a página branca */
+.limite-de-erro {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: start;
+  max-width: 640px;
+  padding: 1.25rem;
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio);
+  background: var(--cor-superficie);
+}
+
+/* o título é o h1 da tela (o de antes caiu com ela), no tamanho de um h2: é um aviso, não uma tela nova */
+.limite-de-erro h1 {
+  font-size: 1.15rem;
+  line-height: 1.3;
+}
+
+.limite-de-erro h1,
+.limite-de-erro p {
+  margin: 0;
+}
+
+/* fora da moldura (o que caiu foi a própria moldura, uma tela inteira ou o site): o aviso no meio da página */
+.limite-de-erro-pagina {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  box-sizing: border-box;
 }
 
 /* A recarga que falhou: o aviso fica em cima, e a tela continua com os dados de antes (R-1, 28/11/2026) */
@@ -4896,6 +4939,20 @@ fieldset .caixa-marcar + .caixa-marcar {
   overflow-wrap: anywhere;
 }
 
+/* No celular estreito, o que vem ao lado do texto (o selo, a data) desce para a linha de baixo em vez de espremer o
+   texto: a "Diretoria em vigor" mostrava "Pres / iden / te" em 360 px (07/12/2026). Só desce quando o texto ficaria
+   com menos de 8rem (o valor do Financeiro continua ao lado), e o que desce fica à direita, como estava. No largo,
+   tudo segue numa linha. Com :where, o peso é o de uma classe só: as linhas que já têm o seu desenho no celular (o
+   Financeiro, os modelos exclusivos) continuam mandando. */
+:where(.lista-linhas > li:not(.fin-linha-pessoa, .fin-informe, .fin-linha-extrato, .linha-modelo-exclusivo)):has(> .linha-corpo) {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+:where(.lista-linhas > li) > .linha-corpo {
+  flex: 1 1 8rem;
+}
+
 .linha-corpo > strong {
   font-size: 14.5px;
   color: var(--cor-titulo);
@@ -5960,6 +6017,22 @@ fieldset .caixa-marcar + .caixa-marcar {
 
 .linha-ministro-seta {
   color: var(--cor-texto-suave);
+}
+
+/* No celular estreito, a situação (os selos) desce para a linha de baixo, à direita, em vez de espremer o nome
+   ("Davi Barbosa Carvalho" quebrava no meio da palavra em 360 px, 07/12/2026). No computador, a linha é a tabela. */
+@media (max-width: 899.98px) {
+  .linha-ministro {
+    flex-wrap: wrap;
+  }
+
+  .linha-ministro > .linha-ministro-nome {
+    flex: 1 1 8rem;
+  }
+
+  .linha-ministro > .linha-ministro-situacao {
+    margin-left: auto;
+  }
 }
 
 @media (min-width: 900px) {
@@ -10290,8 +10363,14 @@ a.mudancas-numero-link {
   padding: 16px;
 }
 
+/* Como a moldura (#root:has(> .estrutura)): o editor tem a altura da janela e a PÁGINA nunca rola. Os painéis que
+   rolam são "position: relative" (o rótulo escondido, .somente-leitor, fica dentro deles e rola junto) e o que ainda
+   escapar é cortado aqui. Antes, os rótulos escondidos do painel de propriedades esticavam a página, e a roda do
+   mouse ou a tecla End levavam o editor inteiro para fora da tela (portão de 07/12/2026). */
 .editor-cheio {
+  position: relative;
   height: 100vh;
+  overflow: clip;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
 }
@@ -10418,6 +10497,8 @@ a.mudancas-numero-link {
 .editor-gaveta,
 .editor-mesa,
 .editor-propriedades {
+  /* o que é absoluto lá dentro se apoia no painel e rola com ele (ver .editor-cheio) */
+  position: relative;
   min-height: 0;
   overflow-y: auto;
 }

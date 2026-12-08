@@ -419,7 +419,7 @@ O lote das Igrejas e da regularização (rodadas 8 a 14, aprovadas em 18/11/2026
 - **A natureza jurídica vencida** funciona como o documento vencido: suspensa no mesmo dia, 30 dias para o Cartão CNPJ novo e, depois, o perfil bloqueado. Assim a igreja fica com as limitações da sem registro (sem empréstimo, e o perfil acaba), mas o pastor ainda manda o cartão pela própria aba.
 - **A transição**: o documento que nunca veio não suspende até 28/04/2027 (a igreja aparece regular, com "faltam … (até 28/04/2027)"). A igreja cadastrada depois disso, sem o documento, fica suspensa desde o cadastro, com os 30 dias. Nos testes do banco (`testes/banco/ambiente.ts`) a transição fica aberta, para os testes antigos (igrejas sem documentos) não quebrarem com a passagem do tempo.
 - **O alvará** entrou no cadastro como o 4º documento (o desenho da rodada 9 tinha três). Ele vale para ser regular, mas o cadastro termina sem ele (e sem os outros): a tela avisa e eles vão depois, na ficha.
-- **O documento mandado pela secretaria (ou pela presidência) já entra conferido**, menos quando ela preside aquela igreja. Ninguém confere o documento que mandou.
+- **O documento mandado pela secretaria (ou pela presidência) já entra conferido**, menos quando ela preside aquela igreja. Ninguém confere o documento que mandou. *Mudou em 07/12/2026 (PROJETO.md, 11.8):* lançado pela ficha da igreja (o módulo Igrejas), entra conferido mesmo quando ela preside a igreja, com o motivo na auditoria; pela Minha igreja, espera a conferência de outra pessoa.
 - **O pastor presidente escolhido no cadastro** (ministro associado) passa a ser ligado à igreja nova; o vínculo anterior termina hoje e fica no histórico. Se ele já é pastor presidente de outra igreja, o banco recusa.
 - **A diretoria informada antes desta parte** (sem ata) aparece como "informada antes" e não dá validade: é preciso registrar a ata.
 - **O fim do mandato** = a posse mais os anos, menos um dia (posse 01/01/2025, 4 anos: até 31/12/2028).
@@ -464,7 +464,7 @@ As telas do pastor presidente do lote das Igrejas e da regularização (rodadas 
 - **A aba Filiais** (opção 2: os cartões), com o filtro por tipo, "Nova filial", editar e arquivar; o responsável é escolhido entre os ministros da igreja; a localização sai do link do Google Maps colado.
 - **O cadastro da igreja pelo próprio pastor** (rodada 9): o **convite no Início** do ministro que ainda não preside uma igreja no COMEP; os mesmos 5 passos da secretaria (ele é o pastor presidente); e o **acompanhamento** (`/cadastrar-minha-igreja`) com o selo da secretaria em cada item, o motivo do que voltou e "Enviar de novo" só no que voltou. Ativada a igreja, ele vira o pastor presidente. A secretaria também pode **recusar o cadastro** (arquivar), na análise.
 - **Os avisos de 60 e 30 dias antes, no sino** (com o que já existe: a tabela de notificações ainda não existe): o documento que vence primeiro avisa aos 60 dias e de novo aos 30 (o aviso dos 30 é outro, então volta a aparecer como novo); a igreja suspensa e o item que voltou da análise também avisam. No Início, em "Para você", a suspensão (o primeiro item, em vermelho), o vencimento dos próximos 60 dias e a igreja em análise.
-- **O histórico** (migração): a secretaria (e a presidência) registram também o documento que já venceu — o alvará do ano passado, a ata da diretoria anterior —, que entra conferido e conta para a situação. O pastor continua mandando só o que vale agora ou o seguinte.
+- **O histórico** (migração): a secretaria (e a presidência) registram também o documento que já venceu — o alvará do ano passado, a ata da diretoria anterior —, que entra conferido e conta para a situação (desde 07/12/2026, quando lançado pela ficha da igreja: PROJETO.md, 11.8). O pastor continua mandando só o que vale agora ou o seguinte.
 
 **Decisões tomadas sem o desenho:**
 
@@ -764,7 +764,7 @@ As rodadas 19 (o termo e "meus dados"), 20 e 22 (a segurança). As regras estão
 - **Meu perfil › Privacidade** (a tela "meus-dados"): o termo aceito (versão, data, hora e aparelho), baixar os meus dados, pedir correção ou exclusão, quem mexeu nos dados e as escolhas.
 - **Meu perfil › Segurança** (rodadas 20 e 22): a chave de acesso ("Ainda não ligada"), este aparelho (os 30 dias, com a data), "Sair de todos os outros aparelhos", a senha e as regras; "Como funciona a digital" (no celular e no computador). O endereço antigo `/meu-perfil/senha` continua valendo.
 - **Administração › Termo de uso de dados:** as versões, quem aceitou a versão em foco, "Mandar lembrete aos N" (quem ainda não aceitou), "Escrever nova versão" (o rascunho e publicar) e os pedidos de exclusão.
-- **A ficha do ministro:** quem escolheu não receber avisos pelo WhatsApp não tem o botão "Abrir no WhatsApp" (só "Mandar pelo aplicativo").
+- **A ficha do ministro:** quem escolheu não receber avisos pelo WhatsApp não tem o botão "Abrir no WhatsApp" (só "Mandar pelo aplicativo"). *Desde 07/12/2026 (PROJETO.md, 11.8):* o botão só aparece para quem ligou os avisos; sem escolha, ou enquanto a escolha não chega, fica fechado.
 - **A sessão de 30 dias:** depois de 30 dias da entrada em cada aparelho, o sistema sai e a tela de entrar explica.
 
 **O que ficou de fora e por quê:**

@@ -199,7 +199,7 @@ test('o pastor cadastra a igreja dele: o convite, os 5 passos e o acompanhamento
       await item('Endereço e contato').getByLabel('Motivo *').fill('Falta o endereço (teste)')
       await item('Endereço e contato').getByRole('button', { name: 'Recusar o item' }).click()
       await expect(mensagemNaTela(page, 'Endereço e contato: recusado.')).toBeVisible()
-      for (const nome of ['Dados da igreja', 'Pastor e diretoria']) {
+      for (const nome of ['Dados da igreja', 'Presidente e diretoria']) {
         await item(nome).getByRole('button', { name: 'Aprovar' }).click()
         // no PR #65 (28/11/2026), no celular, o "Dados da igreja: aprovado." não veio em 15 s: o erro diz o que veio
         await esperarNaTela(page, mensagemNaTela(page, `${nome}: aprovado.`), `o "${nome}: aprovado."`)

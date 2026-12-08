@@ -111,7 +111,7 @@ describe('A carga inicial: as correções do portão (27/11/2026)', () => {
     for (let vez = 0; vez < 2; vez++)
       await assert.rejects(
         aprovarNaCarga(secretaria, b.pedido),
-        rejeitaCom(BLOQUEADO_PELO_BANCO, /já tem um pastor presidente.*Tirar a marca de pastor presidente/s),
+        rejeitaCom(BLOQUEADO_PELO_BANCO, /já tem um presidente no COMEP.*Tirar a marca de presidente da igreja/s),
       )
     const d = await pedidoEnviado('marca-d')
     assert.equal((await aprovarNaCarga(secretaria, d.pedido)).numero, nC + 1)

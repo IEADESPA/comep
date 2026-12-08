@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Aviso, BotaoConfirmar, Carregando, ErroDaConta, Mensagem, MostrarCarga } from '../../componentes/Basicos'
 import { Icone } from '../../componentes/Icone'
 import { CabecalhoTela, Selo, type TipoSelo } from '../../componentes/Telas'
-import { listarIgrejas, listarTitulos } from '../../dados/cadastros'
+import { igrejasParaEscolher, listarTitulos } from '../../dados/cadastros'
 import { ok } from '../../dados/cliente'
 import { convocacoesPublicas } from '../../dados/encontros'
 import { notaQueVale, notasDaPessoa, type NotaDaSecretaria } from '../../dados/notasDaSecretaria'
@@ -57,7 +57,7 @@ async function carregarMeuPedido(pessoaId: string) {
     meuPedido(pessoaId),
     meusDados(pessoaId),
     listarTitulos(),
-    listarIgrejas(),
+    igrejasParaEscolher(),
     notasDaPessoa(pessoaId),
     convocacoesPublicas(),
   ])

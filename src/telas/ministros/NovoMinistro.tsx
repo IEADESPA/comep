@@ -243,7 +243,7 @@ function PassoAPasso({ titulos, igrejas }: { titulos: Titulo[]; igrejas: Igreja[
                 checked={dados.pastorPresidente}
                 onChange={(e) => setDados((d) => ({ ...d, pastorPresidente: e.target.checked }))}
               />
-              É o pastor presidente desta igreja (perfil e contribuição de presidente de igreja)
+              É o presidente desta igreja (perfil e contribuição de presidente de igreja)
             </label>
             <label>
               Título ministerial *
@@ -285,7 +285,7 @@ function PassoAPasso({ titulos, igrejas }: { titulos: Titulo[]; igrejas: Igreja[
               <textarea rows={2} {...campo('observacoes')} />
             </label>
             <p className="detalhe largura-total">
-              O número de registro é gerado sozinho. A contribuição segue a categoria (pastor presidente, não presidente ou
+              O número de registro é gerado sozinho. A contribuição segue a categoria (presidente de igreja, não presidente ou
               jubilado), com os valores de Configurações.
             </p>
           </div>

@@ -39,7 +39,7 @@ describe('S7-06 (a) — o aviso no sino quando a igreja é ativada', () => {
         pessoa_id: pastor,
         tipo: 'documentos',
         titulo: 'A sua igreja foi ativada',
-        texto: 'Igreja Fictícia Nova Aliança: a secretaria do COMEP conferiu o cadastro, e a igreja está ativa. Você é o pastor presidente dela.',
+        texto: 'Igreja Fictícia Nova Aliança: a secretaria do COMEP conferiu o cadastro, e a igreja está ativa. Você é o presidente dela.',
         link: '/minha-igreja',
       },
     ])

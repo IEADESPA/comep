@@ -23,11 +23,11 @@ describe('a carga inicial na tela', () => {
 
   it('a aprovação que correu junto com outra (23505) vira a mensagem com a saída (revisão do delta, M-4)', () => {
     const presidente = erroDaAprovacaoNaCarga({ code: '23505', message: 'duplicate key value violates unique constraint "vinculos_igreja_presidente_unico"' })
-    assert.match(presidente ?? '', /já tem um pastor presidente.*Tirar a marca de pastor presidente/)
+    assert.match(presidente ?? '', /já tem um presidente no COMEP.*Tirar a marca de presidente da igreja/)
     const associado = erroDaAprovacaoNaCarga({ code: '23505', message: 'duplicate key value violates unique constraint "associados_pessoa_unico"' })
     assert.match(associado ?? '', /já é associada do COMEP.*Já é associado/)
     // os outros erros seguem a mensagem de sempre
     assert.equal(erroDaAprovacaoNaCarga({ code: '23505', message: 'duplicate key value violates unique constraint "outra_coisa"' }), null)
-    assert.equal(erroDaAprovacaoNaCarga({ code: 'P0001', message: 'A igreja já tem um pastor presidente no COMEP.' }), null)
+    assert.equal(erroDaAprovacaoNaCarga({ code: 'P0001', message: 'A igreja já tem um presidente no COMEP.' }), null)
   })
 })

@@ -180,15 +180,24 @@ export async function financasDoEvento(id: string): Promise<Resultado<FinancasEv
   return error ? falha(error) : ok(data as FinancasEvento)
 }
 
-export type LancamentoParaLigar = { id: string; tipo: 'entrada' | 'saida'; data: string; valor: number; descricao: string; evento_id: string | null }
+export type LancamentoParaLigar = {
+  id: string
+  tipo: 'entrada' | 'saida'
+  data: string
+  valor: number
+  descricao: string
+  evento_id: string | null
+  /** De onde veio o valor (vw_lancamentos): só o "avulso" (lançado no Caixa) pode ser ligado ao evento. */
+  origem: string
+  situacao: string
+}
 
-/** Lançamentos recentes do caixa (para a tesouraria ligar ao evento). */
+/** Lançamentos recentes do caixa, com a origem (para a tesouraria ligar ao evento; a vista já tira os arquivados). */
 export async function lancamentosRecentes(): Promise<Resultado<LancamentoParaLigar[]>> {
   const { data, error } = await cliente()
-    .from('lancamentos')
-    .select('id, tipo, data, valor, descricao, evento_id')
+    .from('vw_lancamentos')
+    .select('id, tipo, data, valor, descricao, evento_id, origem, situacao')
     .neq('situacao', 'cancelado')
-    .is('arquivado_em', null)
     .order('data', { ascending: false })
     .limit(200)
     .returns<LancamentoParaLigar[]>()

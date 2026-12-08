@@ -79,8 +79,8 @@ export function CentralRegularizacao() {
                       </span>
                       <span className={s.perfil_bloqueado ? 'texto-perigo' : 'texto-atencao'}>
                         {s.perfil_bloqueado
-                          ? 'Acabou o prazo para mandar: o perfil de pastor presidente está bloqueado. A secretaria pode mandar o documento pela igreja.'
-                          : `O pastor tem até ${formatarData(s.prazo_ate)} para mandar (${textoDosDiasParaMandar(hoje, s.prazo_ate!)}).`}
+                          ? 'Acabou o prazo para mandar: o perfil de presidente da igreja está bloqueado. A secretaria pode mandar o documento pela igreja.'
+                          : `O presidente da igreja tem até ${formatarData(s.prazo_ate)} para mandar (${textoDosDiasParaMandar(hoje, s.prazo_ate!)}).`}
                       </span>
                     </>
                   )
@@ -90,7 +90,7 @@ export function CentralRegularizacao() {
                 {(l) => (
                   <span>
                     {descreverSituacao(l.s!.situacao, hoje)} · {textoDoPrazo(hoje, l.s!.situacao.proximo_vencimento!)}. Os avisos de 60 e 30 dias vão ao
-                    pastor presidente.
+                    presidente da igreja.
                   </span>
                 )}
               </Secao>
@@ -182,7 +182,7 @@ const CAMPOS: { campo: keyof RegrasIgrejas; rotulo: string; curto: string; min: 
 const NOME_DO_ESTADO: Record<MudancaDeSituacao['antes'], string> = {
   regular: 'regular',
   suspensa: 'suspensa',
-  bloqueada: 'suspensa e com o perfil do pastor bloqueado',
+  bloqueada: 'suspensa e com o perfil do presidente da igreja bloqueado',
 }
 
 /** Quantas mudanças a confirmação lista (as outras ficam no "e mais"). */
@@ -200,12 +200,12 @@ function Regras({ regras, podeMudar, aoSalvar }: { regras: RegrasIgrejas; podeMu
       <p className="detalhe">
         O documento que ainda não veio tem {regras.dias_para_mandar} dias, contados da ativação, com a igreja regular; passado o prazo sem
         ele, a igreja fica suspensa. Venceu a ata ou o alvará, ela fica suspensa no dia seguinte (ou desde a ativação, se já tinha vencido).
-        Suspensa, o pastor presidente tem {regras.dias_para_mandar} dias só para mandar o documento; sem mandar, o perfil dele é bloqueado
+        Suspensa, o presidente da igreja tem {regras.dias_para_mandar} dias só para mandar o documento; sem mandar, o perfil dele é bloqueado
         (ele continua ministro associado).
       </p>
       {tolerancia && <p className="detalhe">O alvará que vence em 31/12 só suspende se o novo não chegar até {tolerancia}.</p>}
       <p className="detalhe">
-        Outra regra, a da recusa: o documento mandado dentro dos {regras.dias_para_mandar} dias do pastor e recusado pela secretaria depois
+        Outra regra, a da recusa: o documento mandado dentro dos {regras.dias_para_mandar} dias do presidente da igreja e recusado pela secretaria depois
         deles dá a ele mais {regras.dias_apos_recusa} dias, contados da recusa, para mandar de novo.
         {tolerancia ? ` Esses ${regras.dias_apos_recusa} dias não se somam ao ${tolerancia} do alvará.` : ''}
       </p>

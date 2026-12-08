@@ -89,7 +89,7 @@ function ConteudoDoCadastro() {
         {(d) => {
           if (d.tela === 'tem') {
             return (
-              <Aviso titulo="Você já é pastor presidente de uma igreja no COMEP">
+              <Aviso titulo="Você já é presidente de uma igreja no COMEP">
                 <p>
                   {d.nome}: <Link to="/minha-igreja">abrir a Minha igreja</Link>
                 </p>

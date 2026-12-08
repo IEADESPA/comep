@@ -15,7 +15,7 @@ const O_QUE_AVISA: readonly [string, string][] = [
   ['Aviso novo no mural', 'a quem é do COMEP, quando a secretaria publica'],
   ['Comprovante conferido', 'a quem pagou, quando a tesouraria confirma ou não'],
   ['Pendência no pedido de associação', 'a quem pediu'],
-  ['Documentos da igreja', 'ao pastor presidente, 60 e 30 dias antes de vencer, e se a igreja ficar suspensa'],
+  ['Documentos da igreja', 'ao presidente da igreja, 60 e 30 dias antes de vencer, e se a igreja ficar suspensa'],
   ['Item da igreja devolvido', 'a quem mandou, quando a secretaria devolve um documento ou um item da análise'],
   ['Lembrete da contribuição', 'quando a tesouraria aperta "Lembrar todos"'],
   ['Recado da secretaria', 'quando a secretaria usa "Mandar pelo aplicativo", na ficha do ministro'],

@@ -46,6 +46,13 @@ export type DocumentoIgreja = {
   partes: ParteDocumento[]
 }
 
+// As listas lidas pela ficha das igrejas (a função do banco fichas_das_igrejas; S1-02). Ficam como texto (string, não
+// o literal), porque o cliente não conhece o tipo da função: assim o `.returns` diz o formato da lista.
+const CAMPOS_CADASTRO: string = 'id, cadastro'
+const CAMPOS_EM_ANALISE: string =
+  'id, nome, presidente_nome, criado_em, itens:igreja_analise_itens(item, situacao, motivo, decidido_em), ' +
+  'documentos:igreja_documentos(tipo, situacao, arquivado_em, criado_em)'
+
 const CAMPOS_DOCUMENTO =
   'id, igreja_id, tipo, descricao, arquivo_caminho, situacao, motivo_recusa, criado_em, conferido_em, valido_de, valido_ate, natureza, ' +
   'muda_natureza, enviado_por, partes:igreja_documento_partes(id, ordem, arquivo_caminho, nome_arquivo, tamanho)'
@@ -74,6 +81,12 @@ export type NovoDocumento = {
   natureza?: NaturezaJuridica
   muda_natureza?: boolean
   diretoria?: MembroNovo[]
+  /**
+   * O caminho, sempre dito: sim, lançado pela ficha ou pelo cadastro da igreja, no módulo Igrejas (só a secretaria e a
+   * presidência), e entra já conferido, com o motivo na auditoria (decisão de 07/12/2026); não, pela Minha igreja, e
+   * espera a conferência. (Sem ele, o banco aplica a regra de antes, a da tela antiga.)
+   */
+  pela_secretaria: boolean
 }
 
 /** Um arquivo pronto para subir (a foto já reduzida no aparelho). */
@@ -120,14 +133,28 @@ export type DocumentoParaConferir = DocumentoIgreja & { igreja: { nome: string; 
 
 /** Documentos esperando a conferência (secretaria e presidência). */
 export async function documentosParaConferir(): Promise<Resultado<DocumentoParaConferir[]>> {
-  const { data, error } = await cliente()
+  // o nome da igreja vem junto; o cadastro (em análise ou não) só pela ficha, que a tabela não abre (S1-02). Lê só as
+  // fichas das igrejas dos documentos: a leitura inteira para em 1000 linhas (o limite do PostgREST), e o banco de
+  // teste já passa disso (07/12/2026: 1727 igrejas, quase todas arquivadas pelos testes)
+  const docs = await cliente()
     .from('igreja_documentos')
-    .select(`${CAMPOS_DOCUMENTO}, igreja:igrejas(nome, cadastro)`)
+    .select(`${CAMPOS_DOCUMENTO}, igreja:igrejas(nome)`)
     .eq('situacao', 'pendente')
     .is('arquivado_em', null)
     .order('criado_em')
-    .returns<DocumentoParaConferir[]>()
-  return error ? falha(error) : ok(data.map((d) => ({ ...emOrdem(d), igreja: d.igreja })))
+    .returns<(DocumentoIgreja & { igreja: { nome: string } | null })[]>()
+  if (docs.error) return falha(docs.error)
+  const ids = [...new Set(docs.data.map((d) => d.igreja_id))]
+  if (ids.length === 0) return ok([])
+  const fichas = await cliente().rpc('fichas_das_igrejas').select(CAMPOS_CADASTRO).in('id', ids).returns<{ id: string; cadastro: CadastroIgreja }[]>()
+  if (fichas.error) return falha(fichas.error)
+  const cadastro = new Map(fichas.data.map((f) => [f.id, f.cadastro]))
+  return ok(
+    docs.data.map((d) => {
+      const situacao = cadastro.get(d.igreja_id)
+      return { ...emOrdem(d), igreja: d.igreja && situacao ? { nome: d.igreja.nome, cadastro: situacao } : null }
+    }),
+  )
 }
 
 // ---------- Diretoria da igreja (vai com a ata) ----------
@@ -304,7 +331,7 @@ export type SituacaoItemAnalise = 'analise' | 'aprovado' | 'recusado'
 export const NOME_DO_ITEM_ANALISE: Record<ItemAnalise, string> = {
   dados: 'Dados da igreja',
   endereco: 'Endereço e contato',
-  diretoria: 'Pastor e diretoria',
+  diretoria: 'Presidente e diretoria',
 }
 
 export type ConferenciaItem = { item: ItemAnalise; situacao: SituacaoItemAnalise; motivo: string | null; decidido_em: string | null }
@@ -330,9 +357,10 @@ export type IgrejaEmAnalise = {
 
 /** As igrejas novas, cadastradas pelos pastores, esperando a conferência (secretaria e presidência). */
 export async function igrejasEmAnalise(): Promise<Resultado<IgrejaEmAnalise[]>> {
+  // a ficha só sai pela função do banco (S1-02); os itens e os documentos vêm juntos
   const { data, error } = await cliente()
-    .from('igrejas')
-    .select('id, nome, presidente_nome, criado_em, itens:igreja_analise_itens(item, situacao, motivo, decidido_em), documentos:igreja_documentos(tipo, situacao, arquivado_em, criado_em)')
+    .rpc('fichas_das_igrejas')
+    .select(CAMPOS_EM_ANALISE)
     .eq('cadastro', 'em_analise')
     .is('arquivado_em', null)
     .order('criado_em')

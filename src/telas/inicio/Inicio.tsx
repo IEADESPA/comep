@@ -151,7 +151,7 @@ function ConviteIgreja({ pessoaId }: { pessoaId: string }) {
           Cadastrar a minha igreja
         </Link>
         <button type="button" className="botao-texto" onClick={fechar}>
-          Não sou pastor presidente
+          Não sou presidente de igreja
         </button>
       </span>
     </section>

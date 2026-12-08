@@ -64,8 +64,8 @@ export function ParaConferir({ parte }: { parte: 'novas' | 'documentos' }) {
         titulo={parte === 'novas' ? 'Igrejas novas' : 'Documentos'}
         sub={
           parte === 'novas'
-            ? 'As igrejas cadastradas pelos próprios pastores. Confira item por item: conferida, a igreja entra no COMEP.'
-            : 'Os documentos que os pastores mandaram pela "Minha igreja". Conferido, entra; recusado, volta com o motivo.'
+            ? 'As igrejas cadastradas pelos próprios presidentes. Confira item por item: conferida, a igreja entra no COMEP.'
+            : 'Os documentos que os presidentes de igreja mandaram pela "Minha igreja". Conferido, entra; recusado, volta com o motivo.'
         }
       />
       <Mensagem sucesso={retorno.sucesso} erro={retorno.erro} />
@@ -86,7 +86,7 @@ export function ParaConferir({ parte }: { parte: 'novas' | 'documentos' }) {
                         <Link to={`/igrejas/conferir/${i.id}`} className="linha-corpo linha-link">
                           <strong>{i.nome}</strong>
                           <span>
-                            cadastrada por {i.presidente_nome ?? 'um pastor'} em {formatarDataDeInstante(i.criado_em)}
+                            cadastrada por {i.presidente_nome ?? 'um ministro'} em {formatarDataDeInstante(i.criado_em)}
                           </span>
                         </Link>
                         <ProgressoConferencia feitos={c.aprovados} total={c.total} />
@@ -219,7 +219,7 @@ function Analise({ id }: { id: string }) {
                   <span className="cabecalho-ficha-modulo">Igrejas › Para conferir</span>
                   <h1>{igreja.nome}</h1>
                   <span className="sub-tela">
-                    cadastro enviado por {igreja.presidente_nome ?? 'um pastor'} em {formatarDataDeInstante(igreja.criado_em)}
+                    cadastro enviado por {igreja.presidente_nome ?? 'um ministro'} em {formatarDataDeInstante(igreja.criado_em)}
                   </span>
                 </span>
                 <span className="cabecalho-analise-lado">
@@ -270,7 +270,7 @@ function Analise({ id }: { id: string }) {
                     <h2 id="titulo-entrar">Para a igreja entrar</h2>
                     <p className="detalhe">
                       Libera com os dados, o endereço, quem preside e o Cartão CNPJ conferidos. O que ainda faltar ganha prazo, contado do dia
-                      da ativação. Ativada, a igreja fica regular e o pastor que cadastrou vira o pastor presidente dela.
+                      da ativação. Ativada, a igreja fica regular e o ministro que cadastrou vira o presidente dela.
                     </p>
                     <button
                       type="button"
@@ -292,7 +292,7 @@ function Analise({ id }: { id: string }) {
                         {faltaParaAtivarEmTexto(falta)}
                       </p>
                     )}
-                    <p className="detalhe">Recusou um item? Ele volta para o pastor com o motivo, e só aquele item é enviado de novo.</p>
+                    <p className="detalhe">Recusou um item? Ele volta para quem cadastrou, com o motivo, e só aquele item é enviado de novo.</p>
                   </section>
                   {ata && (
                     <section className="bloco">
@@ -303,8 +303,8 @@ function Analise({ id }: { id: string }) {
                   <section className="bloco" aria-labelledby="titulo-recusar-cadastro">
                     <h2 id="titulo-recusar-cadastro">Recusar o cadastro</h2>
                     <p className="detalhe">
-                      Para quando a igreja não vai entrar (cadastro repetido, de outra cidade…). Nada se apaga: o cadastro é arquivado. Avise o
-                      pastor do motivo.
+                      Para quando a igreja não vai entrar (cadastro repetido, de outra cidade…). Nada se apaga: o cadastro é arquivado. Avise do
+                      motivo quem cadastrou.
                     </p>
                     <BotaoConfirmar
                       texto="Recusar o cadastro"
