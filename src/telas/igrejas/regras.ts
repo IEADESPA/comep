@@ -12,6 +12,7 @@ import { fraseParaMandar, listaCurta, porqueSuspensa } from '../../utilitarios/r
 export {
   ANOS,
   ATALHOS_DE_ANOS,
+  cargosDaAtaPrincipal,
   comoFicaAParcial,
   composicaoDaAta,
   contarAnos,

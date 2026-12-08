@@ -142,6 +142,10 @@ export function pesoDoCargo(cargo: string): number {
 }
 const pelaPosicao = (a: Membro, b: Membro) => pesoDoCargo(a.cargo) - pesoDoCargo(b.cargo)
 
+/** Os cargos da própria ata principal: os da eleição e os acrescentados já conferidos, mesmo os de quem já saiu. */
+export const cargosDaAtaPrincipal = <M extends Membro>(ata: Pick<DocumentoIgreja, 'id'>, diretoria: M[]): M[] =>
+  diretoria.filter((m) => m.documento_id === ata.id && (m.conferencia == null || m.conferencia === 'conferido'))
+
 /**
  * A diretoria da ata no dia: os cargos dela (os acrescentados só depois de conferidos) e, no lugar de quem saiu, o eleito
  * da eleição parcial conferida, a partir da posse dele (até a véspera, quem sai continua). Os cargos que não existiam

@@ -6,6 +6,7 @@ import { describe, it } from 'node:test'
 import type { DocumentoIgreja, MembroDiretoriaIgreja } from '../../src/dados/igrejas.ts'
 import {
   anosExatos,
+  cargosDaAtaPrincipal,
   comoFicaAParcial,
   contarAnos,
   datasDaLinha,
@@ -282,5 +283,22 @@ describe('acrescentar cargo à mesma ata (9.27)', () => {
     assert.equal(faixaDoAcrescimo(ata, [{ cargo: 'Vogal', inicio: '2026-01-10', fim: '2030-01-09' }])?.titulo, 'A diretoria continua valendo até 14/03/2029')
     assert.equal(faixaDoAcrescimo(ata, [{ cargo: 'Vogal', inicio: '2026-01-10', fim: '2030-01-09' }])?.texto, 'Nada de ata nova: a diretoria continua com o mandato da ata.')
     assert.equal(faixaDoAcrescimo(ata, []), null)
+  })
+})
+
+describe('os cargos da ata principal (a conta da validade na eleição parcial)', () => {
+  it('os da eleição e os acrescentados conferidos, mesmo de quem já saiu; não os pendentes, os recusados nem os de outra ata', () => {
+    const linhas = [
+      membro({ id: 'p', cargo: 'Presidente', nome: 'Elias Barbosa', documento_id: 'ata' }),
+      membro({ id: 't', cargo: 'Tesoureiro', nome: 'Jonas Batista Lima', documento_id: 'ata', encerrado_em: '2027-02-06' }),
+      membro({ id: 'v', cargo: '1º Vice-presidente', nome: 'Natan Ribeiro', documento_id: 'ata', acrescentado_em: '2026-12-08T12:00:00Z', conferencia: 'conferido' }),
+      membro({ id: 'x', cargo: '2º Vice-presidente', nome: 'Raquel Souza Pinto', documento_id: 'ata', acrescentado_em: '2026-12-08T12:00:00Z', conferencia: 'pendente' }),
+      membro({ id: 'r', cargo: 'Vogal', nome: 'Pessoa Recusada', documento_id: 'ata', acrescentado_em: '2026-12-08T12:00:00Z', conferencia: 'recusado' }),
+      membro({ id: 'e', cargo: 'Tesoureiro', nome: 'Marcos Vieira Lopes', documento_id: 'parcial' }),
+    ]
+    assert.deepEqual(
+      cargosDaAtaPrincipal(ata, linhas).map((m) => m.id),
+      ['p', 't', 'v'],
+    )
   })
 })
