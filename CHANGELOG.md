@@ -16,6 +16,11 @@ Em preparo para a reunião de 14/12/2026, cada um no seu ramo, com a revisão no
 - **As telas no celular:** a tela que fica cortada ao escolher o arquivo dos documentos da igreja, a tela branca ao acrescentar um documento depois dos cargos e o espaço em branco que fica quando o teclado do celular some.
 - **Financeiro, os detalhes do saldo inicial e do estorno** (PR #69, à espera da decisão sobre a verificação).
 
+Da Onda 1 (a produção até 23/12/2026, depois da reunião):
+
+- **As cobranças das mensalidades esperam a AGO de 28/04/2027:** até lá, nada é gerado, nem pelo botão "Gerar agora". Depois da AGO, com os valores aprovados lançados, a tesouraria ou a presidência liberam a cobrança, e o sistema passa a gerar sozinho, todo dia às 3 h, o que falta no exercício. A mensalidade de abril não nasce vencida: vence no dia 10 do mês seguinte ao da liberação.
+- **Os prazos da regularização das igrejas na virada do ano:** o documento mandado dentro do prazo e ainda na conferência não suspende a igreja, e a recusa dá 7 dias inteiros para mandar de novo.
+
 Mudanças feitas na configuração da produção, sem versão nova (decisões do presidente): a cobrança passou a começar em
 01/04/2027, e a carga inicial dos associados vai até a AGO de 28/04/2027 (07/12/2026).
 

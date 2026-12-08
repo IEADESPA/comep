@@ -51,8 +51,9 @@ test('a tesouraria gera as cobranças; o associado escolhe a anuidade e informa 
   await trocarPara(page, 'presidencia')
   await page.goto('financeiro')
   await abrirFuncao(page, 'Cobranças do ano', 'Contribuições')
-  // A tela diz a verdade: as cobranças esperam a liberação depois da AGO (decisão do presidente de 07/12/2026). No
-  // comep-teste a cobrança já vem liberada pela migração, e o "Gerar agora" gera.
+  // A tela diz a verdade: as cobranças esperam a liberação depois da AGO (decisão do presidente de 07/12/2026). No banco
+  // de teste (de_teste), a migração 20261208090000 já libera a cobrança, e o "Gerar agora" gera. A verificação do GitHub
+  // não aplica migração: ela tem de estar no comep-teste antes deste spec rodar.
   await expect(page.getByText(/As cobranças esperam a AGO de 28\/04\/2027, que pode mudar os valores/)).toBeVisible()
   await page.getByRole('button', { name: 'Gerar agora' }).click()
   await expect(mensagemNaTela(page, /cobrança\(s\) gerada\(s\)/)).toBeVisible()

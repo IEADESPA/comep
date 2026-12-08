@@ -102,6 +102,12 @@ Depois disso:
 - **De janeiro a março de 2027, só o plano mensal** (decisão de 27/11/2026): o sistema não aceita o anual enquanto o exercício não tiver valor anual em vigor. O anual começa no exercício de abril de 2027.
 - A confirmação no botão (quantas cobranças e desde que mês) vem com a tela `fin-lancamento` da rodada 38.
 
+> **Este passo ficou para trás (07/12 e 08/12/2026).** A cobrança passou a começar em 01/04/2027 (decisão do presidente
+> de 07/12/2026: os valores de 01/01/2027 foram arquivados e os mesmos valem desde 01/04/2027) e, com a Onda 1, **espera a
+> AGO de 28/04/2027**: nada é gerado até a tesouraria ou a presidência liberarem depois dela, nem pelo botão (hoje
+> "Gerar agora", em Contribuições › Cobranças do ano). A regra em vigor está no `PROJETO.md` (as cobranças se geram
+> sozinhas).
+
 #### Passo 3. Primeiro o acesso, depois o perfil
 
 O perfil só vai para quem já entra no sistema: a tela "Perfis de acesso" só acha os associados ativos que já têm login, e o banco recusa os outros (`dar_perfil`, desde a `20261127160000`; a gravação direta na tabela fechou na `20261128150000`). Para cada pessoa da diretoria e do Conselho Fiscal, nesta ordem:
