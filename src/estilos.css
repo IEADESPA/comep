@@ -17105,6 +17105,15 @@ button.config-item-nome:hover {
   color: var(--cor-marca-texto);
 }
 
+/* os botões de contorno do recibo são neutros, como no desenho (o texto na cor do texto, igual ao .botao-linha):
+   Ver, Imprimir, Baixar PDF e Compartilhar; o ícone do Imprimir das linhas continua vermelho (acima) */
+.recibo-acoes .botao-secundario,
+.recibo-acoes-celular-botoes .botao-secundario,
+.recibo-saiu-acoes .botao-secundario,
+.botao-secundario.recibo-botao-imprimir {
+  color: var(--cor-texto);
+}
+
 .recibo-chip-link {
   text-decoration: none;
 }
