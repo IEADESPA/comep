@@ -524,7 +524,10 @@ function TabelaPorIgreja({ exercicio, atual, aoEscolher }: { exercicio: number; 
   )
 }
 
-/** /financeiro/contribuicoes/cobrancas — o resumo do exercício; as cobranças se geram sozinhas (a rotina das 3 h) e o "Gerar agora". */
+/**
+ * /financeiro/contribuicoes/cobrancas — o resumo do exercício e o "Gerar agora". As cobranças esperam a liberação depois da
+ * AGO de 28/04/2027 (decisão do presidente de 07/12/2026); liberadas, a rotina das 3 h gera sozinha o que faltar.
+ */
 export function CobrancasDoAno({ concluir, somenteLeitura }: { concluir: Concluir; somenteLeitura: boolean }) {
   const hoje = hojeIso()
   const atual = exercicioDe(hoje)
@@ -561,9 +564,10 @@ export function CobrancasDoAno({ concluir, somenteLeitura }: { concluir: Conclui
         )}
       </div>
       <p className="detalhe">
-        O sistema gera sozinho, todo dia às 3 h, as cobranças que faltam para cada associado ativo: as mensalidades (ou a anuidade,
-        para quem escolheu) pelo valor da categoria. Jubilado não recebe cobrança. &quot;Gerar agora&quot; faz o mesmo na hora, para o
-        exercício escolhido: nada se repete.
+        As cobranças esperam a AGO de 28/04/2027, que pode mudar os valores: até serem liberadas depois dela, nada é gerado, nem
+        sozinho nem pelo &quot;Gerar agora&quot;. Depois da liberação, o sistema gera sozinho, todo dia às 3 h, as cobranças que faltam
+        para cada associado ativo: as mensalidades (ou a anuidade, para quem escolheu) pelo valor da categoria. Jubilado não recebe
+        cobrança. &quot;Gerar agora&quot; faz o mesmo na hora, para o exercício escolhido: nada se repete.
       </p>
       <ResumoCobrancas key={`${exercicio}-${versao}`} exercicio={exercicio} hoje={hoje} />
     </>
