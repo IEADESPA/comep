@@ -255,6 +255,39 @@ describe('a resposta vigiada', () => {
     assert.equal(await resposta.text(), '[1,2]')
   })
 
+  // O e2e do PR #134 (08/12/2026): toda gravação respondida com 204 (o `update` sem `select`, como o arquivar) caía em
+  // "Não foi possível concluir agora". O Chromium e o WebKit entregam o 204 com um corpo vazio, e não com o corpo nulo
+  // do Node; a Response nova com corpo e status 204 é recusada (TypeError). A resposta abaixo imita a do navegador.
+  function respostaSemCorpoDoNavegador(status: number): Response {
+    const resposta = new Response(null, { status, headers: { 'content-range': '*/*' } })
+    Object.defineProperty(resposta, 'body', { value: new ReadableStream<Uint8Array>({ start: (c) => c.close() }) })
+    return resposta
+  }
+
+  it('a resposta sem corpo (204, 205 e 304) passa como veio, mesmo com o corpo vazio que o navegador entrega, e larga o sinal de quem chama', async () => {
+    for (const status of [204, 205, 304]) {
+      const sinais: AbortSignal[] = []
+      const buscar = ((_e: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.signal) sinais.push(init.signal)
+        return Promise.resolve(respostaSemCorpoDoNavegador(status))
+      }) as typeof fetch
+      const meu = new AbortController()
+      const resposta = await comTempoLimite(buscar)(ENDERECO, { method: 'PATCH', signal: meu.signal })
+      assert.equal(resposta.status, status)
+      assert.equal(resposta.headers.get('content-range'), '*/*')
+      meu.abort(new DOMException('Tarde demais.', 'AbortError'))
+      assert.equal(sinais[0]?.aborted, false, `${status}: o sinal de quem chama foi largado`)
+    }
+  })
+
+  it('a gravação respondida com 204 pelo PostgREST (o arquivar: update sem select) chega sem erro', async () => {
+    const buscar = (() => Promise.resolve(respostaSemCorpoDoNavegador(204))) as typeof fetch
+    const banco = new PostgrestClient('https://exemplo.invalido/rest/v1', { fetch: comTempoLimite(buscar) })
+    const { error, status } = await banco.from('igrejas').update({ arquivado_em: '2026-12-08T12:00:00Z' }).eq('id', 'id-ficticio')
+    assert.equal(error, null)
+    assert.equal(status, 204)
+  })
+
   it('o corpo deixado de lado (cancel) cancela o corpo de verdade e larga o sinal de quem chama', async () => {
     let cancelado: unknown = 'não'
     const sinais: AbortSignal[] = []

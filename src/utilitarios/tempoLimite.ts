@@ -86,13 +86,21 @@ export function tempoEsgotadoEm(mensagem: string): TipoDoPedido | null {
 }
 
 /**
+ * Os status sem corpo (a especificação do Fetch). O Chromium e o WebKit entregam o 204 com um corpo vazio, e não com o
+ * corpo nulo do Node; e a Response nova com corpo e um desses status é recusada (TypeError). Sem passar direto, toda
+ * gravação respondida com 204 (o `update` sem `select`, como o arquivar) caía em "Não foi possível concluir agora"
+ * (o e2e do PR #134, 08/12/2026).
+ */
+const STATUS_SEM_CORPO: ReadonlySet<number> = new Set([101, 103, 204, 205, 304])
+
+/**
  * A mesma resposta, com o corpo vigiado: cada pedaço esperado tem até LIMITE_DO_SILENCIO para chegar. O relógio só
  * corre enquanto alguém espera o pedaço seguinte (o corpo que ninguém lê não desiste). `aoTerminar` desliga o sinal de
- * quem chama quando o corpo termina, falha ou é deixado de lado.
+ * quem chama quando o corpo termina, falha ou é deixado de lado. A resposta sem corpo passa como veio.
  */
 function vigiarCorpo(resposta: Response, desistir: (erro: DOMException) => void, tipo: TipoDoPedido, aoTerminar: () => void): Response {
   const original = resposta.body
-  if (!original) {
+  if (!original || STATUS_SEM_CORPO.has(resposta.status)) {
     aoTerminar()
     return resposta
   }
