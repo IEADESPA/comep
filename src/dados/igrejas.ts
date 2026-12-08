@@ -2,6 +2,7 @@
 // a diretoria por cargo com o mandato, a situação calculada (regular, suspensa, sem registro, em análise), o cadastro
 // pela secretaria e pelo próprio pastor, a conferência item por item, as filiais, os pedidos de correção e o resumo.
 import type { DocumentoDaProva } from '../utilitarios/correcao'
+import { filaDeDocumentos, type FichaNaFila } from '../utilitarios/filaDeDocumentos'
 import type { ItemRegularidade } from '../utilitarios/regularizacao'
 import { cliente, falha, ok, type Resultado } from './cliente'
 
@@ -48,7 +49,7 @@ export type DocumentoIgreja = {
 
 // As listas lidas pela ficha das igrejas (a função do banco fichas_das_igrejas; S1-02). Ficam como texto (string, não
 // o literal), porque o cliente não conhece o tipo da função: assim o `.returns` diz o formato da lista.
-const CAMPOS_CADASTRO: string = 'id, cadastro'
+const CAMPOS_DA_FILA: string = 'id, cadastro, arquivado_em'
 const CAMPOS_EM_ANALISE: string =
   'id, nome, presidente_nome, criado_em, itens:igreja_analise_itens(item, situacao, motivo, decidido_em), ' +
   'documentos:igreja_documentos(tipo, situacao, arquivado_em, criado_em)'
@@ -131,11 +132,11 @@ export async function linkDocumentoIgreja(caminho: string): Promise<string | nul
 
 export type DocumentoParaConferir = DocumentoIgreja & { igreja: { nome: string; cadastro: CadastroIgreja } | null }
 
-/** Documentos esperando a conferência (secretaria e presidência). */
+/** Documentos esperando a conferência (secretaria e presidência), menos os da igreja arquivada. */
 export async function documentosParaConferir(): Promise<Resultado<DocumentoParaConferir[]>> {
-  // o nome da igreja vem junto; o cadastro (em análise ou não) só pela ficha, que a tabela não abre (S1-02). Lê só as
-  // fichas das igrejas dos documentos: a leitura inteira para em 1000 linhas (o limite do PostgREST), e o banco de
-  // teste já passa disso (07/12/2026: 1727 igrejas, quase todas arquivadas pelos testes)
+  // o nome da igreja vem junto; o cadastro (em análise ou não) e o arquivamento só pela ficha, que a tabela não abre
+  // (S1-02). Lê só as fichas das igrejas dos documentos: a leitura inteira para em 1000 linhas (o limite do PostgREST),
+  // e o banco de teste já passa disso (07/12/2026: 1727 igrejas, quase todas arquivadas pelos testes)
   const docs = await cliente()
     .from('igreja_documentos')
     .select(`${CAMPOS_DOCUMENTO}, igreja:igrejas(nome)`)
@@ -146,15 +147,9 @@ export async function documentosParaConferir(): Promise<Resultado<DocumentoParaC
   if (docs.error) return falha(docs.error)
   const ids = [...new Set(docs.data.map((d) => d.igreja_id))]
   if (ids.length === 0) return ok([])
-  const fichas = await cliente().rpc('fichas_das_igrejas').select(CAMPOS_CADASTRO).in('id', ids).returns<{ id: string; cadastro: CadastroIgreja }[]>()
+  const fichas = await cliente().rpc('fichas_das_igrejas').select(CAMPOS_DA_FILA).in('id', ids).returns<FichaNaFila[]>()
   if (fichas.error) return falha(fichas.error)
-  const cadastro = new Map(fichas.data.map((f) => [f.id, f.cadastro]))
-  return ok(
-    docs.data.map((d) => {
-      const situacao = cadastro.get(d.igreja_id)
-      return { ...emOrdem(d), igreja: d.igreja && situacao ? { nome: d.igreja.nome, cadastro: situacao } : null }
-    }),
-  )
+  return ok(filaDeDocumentos(docs.data, fichas.data).map((d) => ({ ...emOrdem(d), igreja: d.igreja })))
 }
 
 // ---------- Diretoria da igreja (vai com a ata) ----------
