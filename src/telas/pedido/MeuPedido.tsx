@@ -9,6 +9,7 @@ import { notaQueVale, notasDaPessoa, type NotaDaSecretaria } from '../../dados/n
 import { desistirDoPedido, meuPedido, meusDados, type ItemPedido, type MeusDadosBasicos, type Pedido } from '../../dados/pedidos'
 import { useSessao } from '../../estado/contexto'
 import { useCargaInicial } from '../../estado/useCargaInicial'
+import { avisarQueMandou, useAreaCritica } from '../../estado/versaoNova'
 import { useCarregar } from '../../estado/useCarregar'
 import { aprovadoNaCargaInicial } from '../../utilitarios/cargaInicial'
 import { anoDoDesde } from '../../utilitarios/desdeDoTitulo'
@@ -81,6 +82,8 @@ function ConteudoMeuPedido({ pessoaId, jaEhMinistro }: { pessoaId: string; jaEhM
   const [acabouDeEnviar, setAcabouDeEnviar] = useState(false)
   const { aberta: cargaAberta, ate: fimDaCarga, carregando: carregandoCarga } = useCargaInicial()
   const [carga, recarregar] = useCarregar(() => carregarMeuPedido(pessoaId))
+  // o pedido de associação (e a correção dele) é um cadastro: a versão nova nunca recarrega sozinha no meio (13.12)
+  useAreaCritica('cadastro', 'o pedido')
 
   // aprovado: a conta ganha o perfil de ministro, e o sistema se abre (o menu completo)
   const situacao = carga.situacao === 'ok' ? carga.dados.pedido?.situacao : undefined
@@ -93,6 +96,7 @@ function ConteudoMeuPedido({ pessoaId, jaEhMinistro }: { pessoaId: string; jaEhM
   }, [situacao, jaEhMinistro, recarregarConta])
 
   function concluido(texto: string | null) {
+    avisarQueMandou()
     setMensagem(texto)
     setErro(null)
     setNovoPedido(false)

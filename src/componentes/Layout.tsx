@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
+import { AvisoVersaoNova } from './AvisoVersaoNova'
 import { NOME_DO_PERFIL, type Perfil } from '../dados/perfis'
 import { useSessao } from '../estado/contexto'
 import { contemTexto } from '../utilitarios/formatos'
@@ -330,6 +331,8 @@ export function Layout() {
         {/* A coluna da direita rola sozinha, sem levar o menu junto */}
         <main className="area-conteudo" ref={areaConteudo}>
           <div className="conteudo">
+            {/* a versão nova do sistema, no alto: empurra a tela, não cobre nada (rodada 40, 13.12) */}
+            <AvisoVersaoNova />
             {local && <SeletorDeFuncao key={pathname} local={local} funcoes={funcoes} pendencias={pendencias} />}
             <DefinirFimDaTrilha.Provider value={definirFimDaTrilha}>
               {/* o limite de erro de cada rota: se a tela cair, só ela sai (o menu fica); a próxima tela abre limpa.

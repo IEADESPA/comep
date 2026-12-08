@@ -10,6 +10,7 @@ import '@fontsource/inter/latin-800.css'
 import '@fontsource/plus-jakarta-sans/latin-700.css'
 import '@fontsource/plus-jakarta-sans/latin-800.css'
 import App from './App'
+import { ligarVersaoNova } from './estado/ligarVersaoNova'
 import './estilos.css'
 
 // Link direto do ambiente de teste (/comep/teste/...) no GitHub Pages: o 404.html do site oficial
@@ -18,6 +19,9 @@ const rota = new URLSearchParams(window.location.search).get('rota')
 if (rota !== null) {
   window.history.replaceState(null, '', import.meta.env.BASE_URL + rota.replace(/^\/+/, ''))
 }
+
+// O app guardado no aparelho e a versão nova (só no site publicado; no `npm run dev` não há service worker)
+if (import.meta.env.PROD) ligarVersaoNova()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

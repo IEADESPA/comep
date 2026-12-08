@@ -1,6 +1,8 @@
 import { useId, type InputHTMLAttributes, type ReactNode } from 'react'
 import { Link } from 'react-router'
+import { AvisoVersaoNova } from '../../componentes/AvisoVersaoNova'
 import { Simbolo } from '../../componentes/Icone'
+import { useAreaCritica } from '../../estado/versaoNova'
 
 // Moldura das telas de acesso (aprovada: Opção 3, "Vermelho forte" — docs/telas-novas.md).
 // Notebook: metade esquerda no vermelho do COMEP, com o símbolo grande; o formulário fica à direita.
@@ -19,6 +21,8 @@ export function TelaAcesso({
   rodapeCelular?: { para: string; texto: string }
   children: ReactNode
 }) {
+  // entrar, primeiro acesso e nova senha: com algo digitado, a versão nova nunca recarrega sozinha (rodada 40, 13.12)
+  useAreaCritica('tela', '')
   return (
     <main className={compacto ? 'acesso acesso-compacto' : 'acesso'}>
       <div className="acesso-painel">
@@ -40,6 +44,7 @@ export function TelaAcesso({
       </div>
 
       <div className="acesso-folha">
+        <AvisoVersaoNova />
         <div className="acesso-form">{children}</div>
         {rodapeCelular && (
           <p className="acesso-voltar so-celular">

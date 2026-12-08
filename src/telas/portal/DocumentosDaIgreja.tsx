@@ -16,6 +16,7 @@ import {
   type TipoDocumentoIgreja,
 } from '../../dados/igrejas'
 import { useUmaVez } from '../../estado/useUmaVez'
+import { avisarQueMandou, useAreaCritica } from '../../estado/versaoNova'
 import { formatarData, formatarDataDeInstante, hojeIso } from '../../utilitarios/formatos'
 import {
   diasEntre,
@@ -308,6 +309,8 @@ function AtualizarDocumento({
   concluir: Concluir
 }) {
   const navigate = useNavigate()
+  // o envio em passos guarda tudo só na tela: a versão nova nunca recarrega sozinha no meio dele (rodada 40, 13.12)
+  useAreaCritica('cadastro', 'o documento')
   const hoje = hojeIso()
   const comDatas = tipo === 'ata_diretoria' || tipo === 'alvara'
   const passos = comDatas ? ['O arquivo', 'As datas novas', 'Conferir e mandar'] : tipo === 'cartao_cnpj' ? ['O arquivo', 'A natureza', 'Conferir e mandar'] : ['O arquivo', 'Conferir e mandar']
@@ -363,6 +366,7 @@ function AtualizarDocumento({
       arquivos,
     )
     if (r.erro !== null) return setErro(r.erro)
+    avisarQueMandou()
     const mensagem = `${NOME_DO_DOCUMENTO[tipo]}: enviado. A secretaria vai conferir.`
     concluir(r, mensagem)
     navigate(`/minha-igreja/documentos/${tipo}`, { state: { mensagem } })

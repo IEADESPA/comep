@@ -9647,6 +9647,106 @@ a.mudancas-numero-link {
 }
 
 /* As filiais em cartões (opção 2 da rodada 12) */
+/* A versão nova do sistema (rodada 40, tela 13.12): a faixa no ALTO, logo abaixo do cabeçalho, que empurra a tela e não
+   cobre nada. Só aparece no meio de um cadastro ou com algo digitado; vazia, a região de aviso fica fora da página. */
+.aviso-versao-nova-vazio {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.aviso-versao-nova {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 12px 10px 14px;
+  margin-bottom: 16px;
+  border-radius: 14px;
+  background: var(--cor-marca-suave);
+  border: 1px solid var(--cor-marca);
+}
+.aviso-versao-nova-texto {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  color: var(--cor-marca-texto);
+}
+.aviso-versao-nova-texto > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.aviso-versao-nova-texto strong {
+  font-size: 15px;
+  line-height: 1.3;
+  color: var(--cor-titulo);
+}
+.aviso-versao-nova-texto strong + span {
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--cor-texto);
+}
+.aviso-versao-nova-botoes {
+  flex: none;
+  display: flex;
+  gap: 8px;
+}
+/* os dois botões com 44 px de altura: o alvo de toque (B5 do portão de 08/12) */
+.aviso-versao-nova-botoes .botao {
+  min-height: 44px;
+  min-width: 96px;
+  padding: 0 16px;
+  border-radius: 10px;
+  font-size: 14.5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+.aviso-versao-nova-botoes .botao-secundario {
+  background: var(--cor-superficie);
+  color: var(--cor-texto);
+  border: 1px solid var(--cor-campo-borda);
+}
+/* entrar, primeiro acesso e nova senha: no alto da folha branca; o formulário fica no meio do espaço que sobra */
+.acesso-folha > .aviso-versao-nova {
+  align-self: stretch;
+  margin-bottom: 0;
+}
+.pedido-acesso > .aviso-versao-nova {
+  grid-column: 1 / -1;
+  margin-bottom: 0;
+}
+@media (min-width: 900px) {
+  .acesso-folha > .aviso-versao-nova {
+    margin-bottom: auto;
+  }
+  .acesso-folha > .aviso-versao-nova + .acesso-form {
+    margin-bottom: auto;
+  }
+}
+@media (max-width: 899.98px) {
+  .aviso-versao-nova {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 12px;
+  }
+  .aviso-versao-nova-texto strong {
+    font-size: 14.5px;
+  }
+  .aviso-versao-nova-botoes .botao {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
 .cartoes-filiais {
   margin: 0;
   padding: 0;
