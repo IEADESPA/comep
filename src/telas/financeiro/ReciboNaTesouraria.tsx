@@ -99,8 +99,8 @@ function ImprimirORecibo({ recibo: r, comep }: { recibo: Recibo; comep: DadosCom
             </li>
           </CartaoDeLinhas>
           <div className="recibo-acoes recibo-acoes-lado-a-lado">
-            <button type="button" className="botao botao-com-icone" onClick={imprimir}>
-              <Icone nome="imprimir" tamanho={19} />
+            {/* como no desenho: o botão vermelho só com o nome; o Baixar PDF, com o ícone */}
+            <button type="button" className="botao" onClick={imprimir}>
               Imprimir
             </button>
             <button type="button" className="botao botao-secundario botao-com-icone" onClick={imprimir}>

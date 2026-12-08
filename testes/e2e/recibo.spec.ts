@@ -94,6 +94,15 @@ test('o pagamento em dinheiro dá o recibo; a tesouraria imprime, o ministro bai
       await vigiarImpressao(page)
       await page.getByRole('button', { name: 'Imprimir', exact: true }).click()
       await expect.poll(() => titulosImpressos(page)).toEqual([arquivo])
+      // no papel, só o recibo: a folha A4 pega o leiaute do celular, e o seletor de função não pode sair junto
+      await page.emulateMedia({ media: 'print' })
+      await expect(page.locator('.seletor-funcao')).toBeHidden()
+      await expect(page.getByRole('button', { name: 'Imprimir', exact: true })).toBeHidden()
+      await page.emulateMedia({ media: 'screen' })
+      if (!celular) {
+        // a tesouraria chegou pela página do ministro: Situação dos ministros fica acesa no menu
+        await expect(page.getByRole('link', { name: 'Situação dos ministros' })).toHaveAttribute('aria-current', 'page')
+      }
 
       // 5. O ministro vê o recibo em Minhas mensalidades e baixa o PDF
       await trocarPara(page, associado)

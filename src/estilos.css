@@ -3562,11 +3562,13 @@ fieldset .caixa-marcar + .caixa-marcar {
   display: none;
 }
 
-/* Impressão (e "Salvar como PDF"): só o relatório, sem menu, abas, botões e formulários */
+/* Impressão (e "Salvar como PDF"): só o relatório, sem menu, abas, botões e formulários. A folha A4 tem menos de
+   900 px: a página impressa pega o leiaute do celular, e o seletor de função também sai (rodada 39, o recibo) */
 @media print {
   .faixa-teste,
   .topo,
   .lateral,
+  .seletor-funcao,
   .nao-imprimir,
   .abas,
   form,
