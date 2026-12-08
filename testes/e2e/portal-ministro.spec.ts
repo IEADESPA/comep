@@ -11,6 +11,7 @@ import {
   criarAssociadoComLogin,
   guardarSessao,
   mensagemNaTela,
+  noCelular,
   pdfFicticio,
   preencherLogin,
   sufixoUnico,
@@ -282,7 +283,9 @@ test('o pastor presidente vê os ministros da igreja dele e atualiza o contato d
   await arquivarAssociadoDeTeste(page, presidente)
   await page.goto(enderecoIgreja)
   await expect(page.getByLabel('Telefone', { exact: true })).toHaveValue('(94) 93333-3333')
-  // o nome conhecido que quem preside acrescentou chega à ficha da secretaria
+  // o nome conhecido que quem preside acrescentou chega à ficha da secretaria; no computador, a prova de que ele acha a
+  // igreja na busca (a mesma do pedido e da troca)
   await expect(page.getByRole('list', { name: 'Os nomes pelos quais a igreja é conhecida' })).toContainText(conhecida)
+  if (!noCelular(page)) await expect(page.getByRole('region', { name: `Quem procurar "${conhecida}" acha` })).toContainText(igreja)
   await arquivarIgrejaAberta(page)
 })

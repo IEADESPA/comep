@@ -31,7 +31,7 @@ import { descreverSituacao, diretoriaEmVigor, type OpcaoMinistro } from './regra
 import { FiliaisDaIgreja } from './Filiais'
 import { funcaoSemRepetir } from '../../utilitarios/funcaoNoVinculo'
 import { nomesMudaram } from '../../utilitarios/nomesConhecidos'
-import { CampoNomesConhecidos, ParaQueServemOsNomes } from './NomesConhecidos'
+import { CampoNomesConhecidos, ParaQueServemOsNomes, QuemProcurarAcha } from './NomesConhecidos'
 
 // Igrejas › a igreja aberta pela secretaria (aprovada na rodada 8, "a igreja em abas"; a aba Situação na rodada 12):
 // Dados, Documentos (a secretaria confere e também manda pela igreja), Diretoria (a mudança para conferir, como
@@ -229,114 +229,124 @@ function AbaDados({ igreja, denominacoes, bairros, concluir }: { igreja: Igreja;
   }
 
   return (
-    <form
-      className="aba-conteudo"
-      aria-label="Dados da igreja"
-      onSubmit={(e) => {
-        e.preventDefault()
-        void umaVez(salvar)
-      }}
-    >
-      <div className="grade-form">
-        <label className="largura-total">
-          Nome da igreja *
-          <input required {...campo('nome')} />
-        </label>
-        <label>
-          Sigla (vai na credencial)
-          <input maxLength={20} autoCapitalize="characters" {...campo('sigla')} />
-        </label>
-        <label>
-          Denominação
-          <select {...campo('denominacao_id')}>
-            <option value="">— Não informada —</option>
-            {denominacoes.map((x) => (
-              <option key={x.id} value={x.id}>
-                {x.nome}
-              </option>
-            ))}
-            {igreja.denominacao_id && !denominacoes.some((x) => x.id === igreja.denominacao_id) && (
-              <option value={igreja.denominacao_id}>{igreja.denominacao?.nome} (arquivada)</option>
-            )}
-          </select>
-        </label>
-        {registro && (
-          <>
-            <label>
-              CNPJ
-              <input inputMode="text" autoCapitalize="characters" placeholder="00.000.000/0000-00" {...campo('cnpj')} />
-            </label>
-            <label>
-              Natureza jurídica
-              <select {...campo('natureza_juridica')}>
-                <option value="">— Não informada —</option>
-                {(Object.keys(NOME_DA_NATUREZA) as NaturezaJuridica[]).map((n) => (
-                  <option key={n} value={n}>
-                    {NOME_DA_NATUREZA[n]}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </>
+    <div className="aba-conteudo dados-igreja-colunas">
+      <form
+        className="aba-conteudo"
+        aria-label="Dados da igreja"
+        onSubmit={(e) => {
+          e.preventDefault()
+          void umaVez(salvar)
+        }}
+      >
+        <div className="grade-form">
+          <label className="largura-total">
+            Nome da igreja *
+            <input required {...campo('nome')} />
+          </label>
+          <label>
+            Sigla (vai na credencial)
+            <input maxLength={20} autoCapitalize="characters" {...campo('sigla')} />
+          </label>
+          <label>
+            Denominação
+            <select {...campo('denominacao_id')}>
+              <option value="">— Não informada —</option>
+              {denominacoes.map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.nome}
+                </option>
+              ))}
+              {igreja.denominacao_id && !denominacoes.some((x) => x.id === igreja.denominacao_id) && (
+                <option value={igreja.denominacao_id}>{igreja.denominacao?.nome} (arquivada)</option>
+              )}
+            </select>
+          </label>
+          {registro && (
+            <>
+              <label>
+                CNPJ
+                <input inputMode="text" autoCapitalize="characters" placeholder="00.000.000/0000-00" {...campo('cnpj')} />
+              </label>
+              <label>
+                Natureza jurídica
+                <select {...campo('natureza_juridica')}>
+                  <option value="">— Não informada —</option>
+                  {(Object.keys(NOME_DA_NATUREZA) as NaturezaJuridica[]).map((n) => (
+                    <option key={n} value={n}>
+                      {NOME_DA_NATUREZA[n]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </>
+          )}
+          <CampoNomesConhecidos nomes={nomes} aoMudar={setNomes} />
+          <label>
+            Fundada em (ano)
+            <input inputMode="numeric" maxLength={4} {...campo('fundada_em')} />
+          </label>
+          <label>
+            Membros (aproximado)
+            <input inputMode="numeric" maxLength={7} {...campo('membros')} />
+          </label>
+          <label className="largura-total">
+            Endereço
+            <input {...campo('endereco')} />
+          </label>
+          <label>
+            Bairro
+            <select {...campo('bairro_id')}>
+              <option value="">— Não informado —</option>
+              {bairros.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.nome}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            CEP
+            <input inputMode="numeric" {...campo('cep')} />
+          </label>
+          <label>
+            Telefone
+            <input type="tel" {...campo('telefone')} />
+          </label>
+          <label>
+            E-mail
+            <input type="email" {...campo('email')} />
+          </label>
+          <label>
+            Site
+            <input {...campo('site')} />
+          </label>
+          <label>
+            Convenção estadual ou nacional
+            <input {...campo('convencao')} />
+          </label>
+          <label className="largura-total">
+            {registro ? 'Presidente da igreja (nome)' : 'Pessoa de contato'}
+            <input {...campo('presidente_nome')} />
+          </label>
+        </div>
+        {registro && <p className="detalhe">O presidente da igreja que é ministro associado se marca na ficha dele (aba Igreja): é o que dá o perfil.</p>}
+        <Mensagem erro={erro} />
+        <div className="acoes">
+          <button type="submit" className="botao" disabled={enviando}>
+            Salvar
+          </button>
+        </div>
+      </form>
+      {/* ao lado, no computador (rodada 39, 9.26, parte 6): para que servem os nomes e a prova de que o primeiro acha a igreja */}
+      <div className="dados-igreja-lado">
+        <ParaQueServemOsNomes />
+        {igreja.nomes_conhecidos?.[0] && (
+          <div className="so-computador">
+            <QuemProcurarAcha key={igreja.nomes_conhecidos[0]} igrejaId={igreja.id} nome={igreja.nomes_conhecidos[0]} />
+          </div>
         )}
-        <CampoNomesConhecidos nomes={nomes} aoMudar={setNomes} />
-        <label>
-          Fundada em (ano)
-          <input inputMode="numeric" maxLength={4} {...campo('fundada_em')} />
-        </label>
-        <label>
-          Membros (aproximado)
-          <input inputMode="numeric" maxLength={7} {...campo('membros')} />
-        </label>
-        <label className="largura-total">
-          Endereço
-          <input {...campo('endereco')} />
-        </label>
-        <label>
-          Bairro
-          <select {...campo('bairro_id')}>
-            <option value="">— Não informado —</option>
-            {bairros.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.nome}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          CEP
-          <input inputMode="numeric" {...campo('cep')} />
-        </label>
-        <label>
-          Telefone
-          <input type="tel" {...campo('telefone')} />
-        </label>
-        <label>
-          E-mail
-          <input type="email" {...campo('email')} />
-        </label>
-        <label>
-          Site
-          <input {...campo('site')} />
-        </label>
-        <label>
-          Convenção estadual ou nacional
-          <input {...campo('convencao')} />
-        </label>
-        <label className="largura-total">
-          {registro ? 'Presidente da igreja (nome)' : 'Pessoa de contato'}
-          <input {...campo('presidente_nome')} />
-        </label>
       </div>
-      {registro && <p className="detalhe">O presidente da igreja que é ministro associado se marca na ficha dele (aba Igreja): é o que dá o perfil.</p>}
-      <Mensagem erro={erro} />
-      <div className="acoes">
-        <button type="submit" className="botao" disabled={enviando}>
-          Salvar
-        </button>
-      </div>
-      <ParaQueServemOsNomes />
-    </form>
+    </div>
   )
 }
 

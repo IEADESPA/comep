@@ -96,6 +96,17 @@ function LinhaDaIgreja({
   )
 }
 
+/** Uma igreja como o ministro a vê achada na busca, sem escolher (a prévia "Quem procurar … acha", na ficha). */
+export function IgrejaComoAchada({ igreja, busca }: { igreja: IgrejaAchada; busca: string }) {
+  return (
+    <div className="busca-igreja-lista">
+      <div className="busca-igreja-linha busca-igreja-previa">
+        <LinhaDaIgreja igreja={igreja} busca={busca} marcador="escolher" comSituacao={false} />
+      </div>
+    </div>
+  )
+}
+
 /** A busca sem uma igreja (a de hoje, na troca). */
 function semEla(estado: EstadoDaBusca, igrejaId: string): EstadoDaBusca {
   if (estado.tipo === 'pronto') return { ...estado, lista: estado.lista.filter((i) => i.id !== igrejaId) }

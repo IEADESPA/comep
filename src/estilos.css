@@ -14994,6 +14994,28 @@ button.busca-igreja-linha:hover {
   min-width: 0;
 }
 /* "Também conhecida como" (9.26, parte 6): as etiquetas com o × e o campo para acrescentar */
+/* A aba Dados da igreja (rodada 39, 9.26, parte 6): o formulário e, ao lado no computador, para que servem os nomes
+   conhecidos e a prova de que o primeiro acha a igreja ("Quem procurar … acha") */
+.dados-igreja-lado,
+.quem-procurar-acha {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.quem-procurar-acha {
+  gap: 8px;
+}
+
+@media (min-width: 900px) {
+  .dados-igreja-colunas {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    gap: 16px;
+    align-items: start;
+  }
+}
+
 .nomes-conhecidos {
   display: flex;
   flex-direction: column;

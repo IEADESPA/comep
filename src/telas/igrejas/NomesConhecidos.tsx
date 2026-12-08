@@ -3,7 +3,11 @@
 // a igreja (em Minha igreja › Dados), sem conferência, com a auditoria (salvar_nomes_conhecidos, no banco).
 import { useId, useState } from 'react'
 import { Icone } from '../../componentes/Icone'
+import { buscarIgrejas } from '../../dados/buscaDeIgreja'
+import { ok } from '../../dados/cliente'
+import { useCarregar } from '../../estado/useCarregar'
 import { problemaNoNome } from '../../utilitarios/nomesConhecidos'
+import { IgrejaComoAchada } from './BuscaDeIgreja'
 
 /** As etiquetas dos nomes, cada uma com o ×, e o campo "Acrescentar um nome…" (Enter acrescenta). */
 export function CampoNomesConhecidos({
@@ -76,6 +80,25 @@ export function CampoNomesConhecidos({
         </span>
       )}
     </div>
+  )
+}
+
+/**
+ * "Quem procurar "Ministério Água Viva" acha": a prova de que o primeiro nome guardado acha a igreja, como o ministro a
+ * vê na busca (a do servidor, a mesma do pedido e da troca). Some enquanto procura, se falhar ou se não achar (o nome
+ * ainda não salvo não está no servidor). Quem usa remonta pelo nome (key).
+ */
+export function QuemProcurarAcha({ igrejaId, nome }: { igrejaId: string; nome: string }) {
+  const [carga] = useCarregar(async () => {
+    const r = await buscarIgrejas(nome)
+    return r.erro !== null ? r : ok(r.dados.find((i) => i.id === igrejaId) ?? null)
+  })
+  if (carga.situacao !== 'ok' || !carga.dados) return null
+  return (
+    <section className="quem-procurar-acha" aria-label={`Quem procurar "${nome}" acha`}>
+      <span className="rotulo">Quem procurar "{nome}" acha</span>
+      <IgrejaComoAchada igreja={carga.dados} busca={nome} />
+    </section>
   )
 }
 
