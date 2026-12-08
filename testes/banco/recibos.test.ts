@@ -322,5 +322,22 @@ describe('O recibo do pagamento (10.11)', () => {
       assert.equal((await conferir(null, c))[0].situacao, 'cancelado')
       for (const lixo of ['', 'ZZZ-ZZZ', "x' or '1'='1", 'A'.repeat(500), '%', '___-___']) assert.deepEqual(await conferir(null, lixo), [], lixo)
     })
+
+    // B2 do portão (08/12/2026): a porta pública só acha pelo código inteiro, nunca pelo começo dele
+    it('o código errado que começa igual ao de verdade não acha nada (nem com os 3 primeiros, nem com 5 dos 6)', async () => {
+      const r = (await um<{ codigo: string }>("select codigo from public.recibos where situacao = 'valido' order by numero limit 1")).codigo
+      const outra = (c: string) => (c === '2' ? '3' : '2')
+      const errados = [
+        `${r.slice(0, 4)}${Array.from(r.slice(4), outra).join('')}`, // os 3 primeiros iguais
+        `${r.slice(0, 6)}${outra(r[6])}`, // só o último diferente
+        r.slice(0, 3), // só os 3 primeiros
+      ]
+      for (const errado of errados) {
+        const existe = await um<{ n: number }>('select count(*)::int as n from public.recibos where codigo = $1', [errado])
+        assert.equal(existe.n, 0, `o código ${errado} não pode existir de verdade`)
+        assert.deepEqual(await conferir(null, errado), [], errado)
+        assert.deepEqual(await conferir(null, errado.replace('-', '').toLowerCase()), [], errado)
+      }
+    })
   })
 })

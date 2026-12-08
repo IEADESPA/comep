@@ -161,6 +161,25 @@ describe('A busca da igreja (9.26)', () => {
       }
     })
 
+    // B2 do portão (08/12/2026): a lista de quem vê é fechada; a tesouraria, o Conselho Fiscal e quem preside (a
+    // própria igreja ou outra) não recebem o CNPJ nem a situação, nem buscando pelo CNPJ
+    it('a tesouraria, o Conselho Fiscal e quem preside igreja NÃO recebem o CNPJ nem a situação', async () => {
+      const tesouraria = await criarUsuario(db, 'tesouraria@busca.local', 'Tesouraria Fictícia da Busca')
+      await darPerfil(db, tesouraria, 'tesouraria')
+      const fiscal = await criarUsuario(db, 'fiscal@busca.local', 'Conselho Fiscal Fictício da Busca')
+      await darPerfil(db, fiscal, 'conselho_fiscal')
+      for (const [quem, rotulo] of [[tesouraria, 'tesouraria'], [fiscal, 'Conselho Fiscal'], [pastorA, 'quem preside a A'], [pastorB, 'quem preside a B']]) {
+        for (const texto of ['água viva', CNPJ_A]) {
+          const achadas = await buscar(quem, texto)
+          assert.ok(achadas.some((x) => x.id === igrejaA), `${rotulo} acha a igreja A por "${texto}"`)
+          for (const x of achadas) {
+            assert.equal(x.cnpj, null, `${rotulo}: o CNPJ de ${x.nome}`)
+            assert.equal(x.situacao, null, `${rotulo}: a situação de ${x.nome}`)
+          }
+        }
+      }
+    })
+
     it('com ou sem acento, em maiúscula ou minúscula', async () => {
       for (const texto of ['agua viva', 'ÁGUA VIVA', 'Agua Viva']) {
         const ids = (await buscar(comum, texto)).map((a) => a.id)
