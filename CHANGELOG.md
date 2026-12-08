@@ -16,6 +16,10 @@ Em preparo para a reunião de 14/12/2026, cada um no seu ramo, com a revisão no
 - **As telas no celular:** a tela que fica cortada ao escolher o arquivo dos documentos da igreja, a tela branca ao acrescentar um documento depois dos cargos e o espaço em branco que fica quando o teclado do celular some.
 - **Financeiro, os detalhes do saldo inicial e do estorno** (PR #69, à espera da decisão sobre a verificação).
 
+Da Onda 1, que não vai à produção na semana da reunião:
+
+- **A busca da igreja e o recibo do pagamento** (rodada 39): ao escolher a igreja (no pedido, na troca de igreja e quando a secretaria liga o ministro), uma busca só, pelo CNPJ, pela sigla, pelo nome ou por um nome pelo qual a igreja é conhecida, que acha também pelo que o ministro escreveu com o bairro. E todo pagamento confirmado pela tesouraria ganha um recibo com número (0001/2027), para imprimir, baixar em PDF e conferir pelo QR, sem o nome.
+
 Mudanças feitas na configuração da produção, sem versão nova (decisões do presidente): a cobrança passou a começar em
 01/04/2027, e a carga inicial dos associados vai até a AGO de 28/04/2027 (07/12/2026).
 
