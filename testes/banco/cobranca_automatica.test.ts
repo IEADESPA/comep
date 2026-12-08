@@ -281,6 +281,17 @@ describe('A cobrança automática — a rotina diária (Onda 1, entrega 1)', () 
       // a ata em branco não conta
       await informar('anual', '   ')
       await assert.rejects(m.liberarEm(m.tesouraria, '2027-04-26'), recusa)
+      // a ata sem a data da assembleia também não
+      await m.db.query(
+        `with velhos as (
+           update public.valores_contribuicao set arquivado_em = now()
+            where arquivado_em is null and tipo = 'anual' and vigente_desde = '2027-04-01' and categoria <> 'jubilado'
+           returning categoria, tipo, valor
+         )
+         insert into public.valores_contribuicao (categoria, tipo, valor, vigente_desde, ata)
+         select categoria, tipo, valor, '2027-04-01', 'Ata 02/2027' from velhos`,
+      )
+      await assert.rejects(m.liberarEm(m.tesouraria, '2027-04-26'), recusa)
       await informar('anual', 'Ata 02/2027')
       assert.equal(await m.liberarEm(m.tesouraria, '2027-04-26'), '2027-04-26')
       // a taxa de inscrição e o valor do jubilado (isento) não contam: ficaram sem a assembleia, e a liberação abriu
@@ -316,12 +327,18 @@ describe('A cobrança automática — a rotina diária (Onda 1, entrega 1)', () 
       await m.db.query(
         "insert into public.valores_contribuicao (categoria, tipo, valor, vigente_desde) values ('nao_presidente', 'mensal', 30, '2027-10-01')",
       )
+      // o do jubilado (isento) e a taxa de inscrição para depois, sem a assembleia, não seguram
+      await m.db.query(
+        `insert into public.valores_contribuicao (categoria, tipo, valor, vigente_desde)
+         values ('jubilado', 'mensal', 0, '2027-10-01'), ('nao_presidente', 'inscricao', 60, '2027-10-01')`,
+      )
       await assert.rejects(m.liberarEm(m.tesouraria, '2027-04-26'), erroComCodigo(RECUSADO))
       // a tesouraria informa a assembleia que o aprovou: abre
       await m.db.query(
         `with velho as (
            update public.valores_contribuicao set arquivado_em = now()
-            where arquivado_em is null and vigente_desde = '2027-10-01' returning categoria, tipo, valor
+            where arquivado_em is null and vigente_desde = '2027-10-01' and categoria = 'nao_presidente' and tipo = 'mensal'
+           returning categoria, tipo, valor
          )
          insert into public.valores_contribuicao (categoria, tipo, valor, vigente_desde, aprovado_em_assembleia, ata)
          select categoria, tipo, valor, '2027-10-01', '2027-04-24', 'Ata 02/2027 (de mentira)' from velho`,
@@ -331,7 +348,7 @@ describe('A cobrança automática — a rotina diária (Onda 1, entrega 1)', () 
 
     it('a trava: o anual vale pelo valor do início do exercício, então é esse que precisa da assembleia', async () => {
       const m = await montar()
-      // liberada em 29/04, o primeiro mês é maio; um anual novo desde 01/05 tem a assembleia, mas o anual do exercício
+      // liberada em 29/04, o primeiro mês é maio; um anual novo desde 15/04 tem a assembleia, mas o anual do exercício
       // é o que vale em 01/04 (interno.valor_vigente no início do exercício): sem a assembleia nele, não abre
       await m.db.query(
         `with velho as (
@@ -343,7 +360,7 @@ describe('A cobrança automática — a rotina diária (Onda 1, entrega 1)', () 
       )
       await m.db.query(
         `insert into public.valores_contribuicao (categoria, tipo, valor, vigente_desde, aprovado_em_assembleia, ata)
-         values ('nao_presidente', 'anual', 240, '2027-05-01', '2027-04-24', 'Ata 02/2027 (de mentira)')`,
+         values ('nao_presidente', 'anual', 240, '2027-04-15', '2027-04-10', 'Ata 02/2027 (de mentira)')`,
       )
       await assert.rejects(m.liberarEm(m.tesouraria, '2027-04-29'), erroComCodigo(RECUSADO))
     })
