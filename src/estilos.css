@@ -12667,6 +12667,9 @@ a.mudancas-numero-link {
 .cabecalho-ficha-acoes {
   margin-left: auto;
   align-self: flex-start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 /* Administração › Avisos e notificações */
@@ -14754,9 +14757,269 @@ button.busca-igreja-linha:hover {
   font-variant-numeric: tabular-nums;
   color: var(--cor-titulo);
 }
+/* A troca de igreja em Meu perfil › Minha igreja (9.26, parte 4): a igreja de hoje ao lado e a busca */
+.troca-de-igreja {
+  display: grid;
+  grid-template-columns: 320px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.troca-de-igreja-lado {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.igreja-de-hoje {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+}
+.igreja-de-hoje-texto {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 13px;
+  color: var(--cor-texto);
+}
+.igreja-de-hoje-texto > strong {
+  font-size: 15px;
+  line-height: 1.3;
+  color: var(--cor-titulo);
+}
+.igreja-de-hoje-texto strong {
+  color: var(--cor-titulo);
+}
+.igreja-de-hoje-rotulo {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--cor-texto-suave);
+}
+.troca-de-igreja-pedido {
+  gap: 10px;
+}
+.troca-de-igreja-pedido h2 {
+  font-size: 17px;
+}
+.troca-de-igreja-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.troca-de-igreja-campos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.troca-de-igreja-rodape {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12.5px;
+  color: var(--cor-texto-suave);
+}
+/* A secretaria liga o ministro "em regularização" a uma igreja (9.26, parte 5) */
+.ligar-a-igreja-cabecalho {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.ligar-a-igreja-avatar {
+  width: 46px;
+  height: 46px;
+  border-radius: 23px;
+  font-size: 16px;
+}
+.ligar-a-igreja-quem {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+  color: var(--cor-texto-suave);
+}
+.ligar-a-igreja-quem h1 {
+  margin: 0;
+  font-family: var(--letra-titulo);
+  font-size: 20px;
+  line-height: 1.2;
+  color: var(--cor-titulo);
+}
+.ligar-a-igreja-colunas {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.ligar-a-igreja-busca {
+  gap: 10px;
+}
+.ligar-a-igreja-busca h2 {
+  font-size: 17px;
+}
+.ligar-a-igreja-escreveu {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 13px;
+  border: 1px solid var(--area-eventos);
+  border-radius: 12px;
+  background: var(--area-eventos-fundo);
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--cor-texto);
+}
+.ligar-a-igreja-escreveu > svg {
+  flex: none;
+  color: var(--area-eventos);
+}
+.ligar-a-igreja-lado {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+/* "Também conhecida como" (9.26, parte 6): as etiquetas com o × e o campo para acrescentar */
+.nomes-conhecidos {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.nomes-conhecidos-rotulo {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--cor-titulo);
+}
+.nomes-conhecidos-campo {
+  min-height: 48px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px;
+  border: 1px solid var(--cor-campo-borda);
+  border-radius: 10px;
+  background: var(--cor-campo);
+}
+.nomes-conhecidos-campo:focus-within {
+  outline: 3px solid var(--cor-marca-texto);
+  outline-offset: 2px;
+}
+.nomes-conhecidos-lista {
+  display: contents;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nomes-conhecidos-etiqueta {
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px 0 12px;
+  border-radius: 999px;
+  background: var(--cor-marca-suave);
+  color: var(--cor-marca-texto);
+  font-size: 13.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.nomes-conhecidos-etiqueta button {
+  width: 26px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 13px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.nomes-conhecidos-campo input {
+  flex: 1 1 140px;
+  min-height: 32px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  font-size: 14px;
+}
+.nomes-conhecidos-campo input:focus-visible {
+  outline: none;
+}
+.nomes-conhecidos-dica,
+.nomes-conhecidos-erro {
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+.nomes-conhecidos-dica {
+  color: var(--cor-texto-suave);
+}
+.nomes-conhecidos-erro {
+  color: var(--cor-erro);
+}
 @media (max-width: 899.98px) {
   .busca-igreja-lista {
     padding: 6px;
+  }
+  .ligar-a-igreja-cabecalho {
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .ligar-a-igreja-quem {
+    flex-direction: row;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 6px;
+    font-size: 12.5px;
+  }
+  .ligar-a-igreja-quem h1 {
+    font-family: var(--letra);
+    font-size: 15px;
+  }
+  .ligar-a-igreja-colunas {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .ligar-a-igreja-busca {
+    padding: 12px;
+  }
+  .ligar-a-igreja-busca h2 {
+    font-size: 15.5px;
+  }
+  .ligar-a-igreja-escreveu {
+    padding: 9px 11px;
+  }
+  .troca-de-igreja {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .igreja-de-hoje {
+    padding: 10px 12px;
+  }
+  .igreja-de-hoje-texto > strong {
+    font-size: 14px;
+  }
+  .troca-de-igreja-pedido {
+    padding: 12px;
+  }
+  .troca-de-igreja-pedido h2 {
+    font-size: 15.5px;
+  }
+  .troca-de-igreja-campos {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
   }
   .cartao-igreja-pedido {
     gap: 8px;

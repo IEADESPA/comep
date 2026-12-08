@@ -60,6 +60,7 @@ import { Inicio } from './telas/inicio/Inicio'
 import { Modulos } from './telas/inicio/Modulos'
 import { DetalheInscricao, ListaInscricoes } from './telas/inscricoes/Inscricoes'
 import { DetalheMinistro } from './telas/ministros/DetalheMinistro'
+import { LigarAIgreja } from './telas/ministros/LigarAIgreja'
 import { ListaMinistros } from './telas/ministros/ListaMinistros'
 import { NovoMinistro } from './telas/ministros/NovoMinistro'
 import { CorrecoesPedidas } from './telas/ministros/CorrecoesPedidas'
@@ -279,6 +280,8 @@ export default function App() {
                 <Route path="correcoes/:id" element={<ConferirCorrecao daIgreja={false} />} />
                 <Route path="mudancas" element={<MudancasDasIgrejas />} />
                 <Route path=":pessoaId" element={<DetalheMinistro />} />
+                {/* a secretaria liga o ministro "em regularização" a uma igreja (9.26, parte 5) */}
+                <Route path=":pessoaId/ligar" element={<LigarAIgreja />} />
                 <Route path=":pessoaId/:aba" element={<DetalheMinistro />} />
               </Route>
 

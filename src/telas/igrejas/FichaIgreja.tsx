@@ -5,6 +5,7 @@ import { Ladrilho } from '../../componentes/Icone'
 import { AbasDaTela, Chip, Selo, type Aba } from '../../componentes/Telas'
 import { listarAssociados } from '../../dados/associados'
 import { arquivarIgreja, atualizarIgreja, buscarIgreja, listarDenominacoes, ministrosDaIgreja, type Denominacao, type Igreja, type MinistroDaIgreja } from '../../dados/cadastros'
+import { salvarNomesConhecidos } from '../../dados/buscaDeIgreja'
 import { ok } from '../../dados/cliente'
 import { listarItens, type ItemLista } from '../../dados/configuracoes'
 import {
@@ -29,6 +30,8 @@ import { FormDocumento, LinhaDocumento, SeloNivel, type Concluir } from './compo
 import { descreverSituacao, diretoriaEmVigor, type OpcaoMinistro } from './regras'
 import { FiliaisDaIgreja } from './Filiais'
 import { funcaoSemRepetir } from '../../utilitarios/funcaoNoVinculo'
+import { nomesMudaram } from '../../utilitarios/nomesConhecidos'
+import { CampoNomesConhecidos, ParaQueServemOsNomes } from './NomesConhecidos'
 
 // Igrejas › a igreja aberta pela secretaria (aprovada na rodada 8, "a igreja em abas"; a aba Situação na rodada 12):
 // Dados, Documentos (a secretaria confere e também manda pela igreja), Diretoria (a mudança para conferir, como
@@ -189,6 +192,7 @@ function AbaDados({ igreja, denominacoes, bairros, concluir }: { igreja: Igreja;
     convencao: igreja.convencao ?? '',
     presidente_nome: igreja.presidente_nome ?? '',
   })
+  const [nomes, setNomes] = useState<string[]>(igreja.nomes_conhecidos ?? [])
   const [erro, setErro] = useState<string | null>(null)
   const [enviando, umaVez] = useUmaVez()
   const registro = igreja.cadastro === 'completo'
@@ -217,6 +221,10 @@ function AbaDados({ igreja, denominacoes, bairros, concluir }: { igreja: Igreja;
       convencao: d.convencao,
       presidente_nome: d.presidente_nome,
     })
+    // os nomes conhecidos vão pela função própria (a coluna não se grava direto), depois do resto
+    if (r.erro === null && nomesMudaram(igreja.nomes_conhecidos ?? [], nomes)) {
+      return concluir(await salvarNomesConhecidos(igreja.id, nomes), 'Alterações salvas.')
+    }
     concluir(r, 'Alterações salvas.')
   }
 
@@ -271,6 +279,7 @@ function AbaDados({ igreja, denominacoes, bairros, concluir }: { igreja: Igreja;
             </label>
           </>
         )}
+        <CampoNomesConhecidos nomes={nomes} aoMudar={setNomes} />
         <label>
           Fundada em (ano)
           <input inputMode="numeric" maxLength={4} {...campo('fundada_em')} />
@@ -326,6 +335,7 @@ function AbaDados({ igreja, denominacoes, bairros, concluir }: { igreja: Igreja;
           Salvar
         </button>
       </div>
+      <ParaQueServemOsNomes />
     </form>
   )
 }

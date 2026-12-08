@@ -10,7 +10,7 @@ import type { IgrejaAchada } from '../../dados/buscaDeIgreja'
 import { comoFoiAchada, partesMarcadas } from '../../utilitarios/buscaDeIgreja'
 import { formatarCnpj } from '../../utilitarios/formatos'
 import { SeloNivel } from './componentes'
-import type { BuscaDeIgreja } from './useBuscaDeIgreja'
+import type { BuscaDeIgreja, EstadoDaBusca } from './useBuscaDeIgreja'
 
 /** O texto com o pedaço achado marcado. */
 function TextoMarcado({ texto, busca, comoForte }: { texto: string; busca: string; comoForte?: boolean }) {
@@ -96,6 +96,13 @@ function LinhaDaIgreja({
   )
 }
 
+/** A busca sem uma igreja (a de hoje, na troca). */
+function semEla(estado: EstadoDaBusca, igrejaId: string): EstadoDaBusca {
+  if (estado.tipo === 'pronto') return { ...estado, lista: estado.lista.filter((i) => i.id !== igrejaId) }
+  if (estado.tipo === 'procurando' && estado.anterior) return { ...estado, anterior: estado.anterior.filter((i) => i.id !== igrejaId) }
+  return estado
+}
+
 function quantasAchadas(n: number): string {
   return n === 1 ? '1 igreja achada' : `${n} igrejas achadas`
 }
@@ -138,17 +145,30 @@ type Props = {
   depoisDeNenhuma?: ReactNode
   /** o que vem embaixo da lista, enquanto nenhuma foi escolhida */
   embaixoDaLista?: ReactNode
+  /** a igreja que não entra na lista (a troca: a igreja de hoje) */
+  semAIgreja?: string | null
 }
 
 /**
  * O campo da busca e os resultados. O CNPJ inteiro que acha uma igreja só já a escolhe ("Escolhida. Para mudar, toque
  * no × do campo e procure de novo."). Escrever de novo desfaz a escolha.
  */
-export function CampoBuscaDeIgreja({ busca, rotulo, dica, escolhida, aoEscolher, modo = 'escolher', depoisDeNenhuma, embaixoDaLista }: Props) {
+export function CampoBuscaDeIgreja({
+  busca,
+  rotulo,
+  dica,
+  escolhida,
+  aoEscolher,
+  modo = 'escolher',
+  depoisDeNenhuma,
+  embaixoDaLista,
+  semAIgreja,
+}: Props) {
   const id = useId()
   const campo = useRef<HTMLInputElement>(null)
-  const { texto, setTexto, estado } = busca
+  const { texto, setTexto, estado: estadoDaBusca } = busca
   const [peloCnpj, setPeloCnpj] = useState(false)
+  const estado = semAIgreja ? semEla(estadoDaBusca, semAIgreja) : estadoDaBusca
 
   // o CNPJ inteiro achou uma igreja só: ela já vem escolhida
   const unica = estado.tipo === 'pronto' && estado.lista.length === 1 && estado.lista[0].achada_por === 'cnpj' ? estado.lista[0] : null
