@@ -19,6 +19,7 @@ import {
   type TipoDocumentoIgreja,
 } from '../../dados/igrejas'
 import { useUmaVez } from '../../estado/useUmaVez'
+import { avisarQueMandou, useAreaCritica } from '../../estado/versaoNova'
 import { formatarData, formatarDataDeInstante, hojeIso } from '../../utilitarios/formatos'
 import { prepararDocumento } from '../../utilitarios/imagens'
 import { fimDoMandato, menorMandato, naturezaInicial, problemaNaNatureza, somarDias, tamanhoDoArquivo } from '../../utilitarios/regularizacao'
@@ -555,6 +556,8 @@ export function FormDocumento({
   aoConcluir: Concluir
   rodape?: ReactNode
 }) {
+  // mandar um documento: a versão nova nunca recarrega sozinha no meio (rodada 40, 13.12)
+  useAreaCritica('cadastro', 'o documento')
   const hoje = hojeIso()
   const [tipo, setTipo] = useState<TipoDocumentoIgreja>(tipoFixo ?? tipos[0])
   const [descricao, setDescricao] = useState('')
@@ -600,6 +603,7 @@ export function FormDocumento({
       (n) => setSubindo(n),
     )
     setSubindo(null)
+    if (r.erro === null) avisarQueMandou()
     aoConcluir(r, `${NOME_DO_DOCUMENTO[tipoAtual]}: enviado.`)
     if (r.erro === null) setArquivos([])
   }

@@ -7,6 +7,7 @@ import { ExigeFuncao, ExigePerfil, RotaProtegida } from './componentes/Rotas'
 import { bancoConfigurado } from './dados/cliente'
 import { ProvedorSessao } from './estado/ProvedorSessao'
 import { VigiaDaTrocaDeTela } from './estado/versaoNova'
+import { ConferirDiretoria } from './telas/igrejas/ConferirDiretoria'
 import { Acessos } from './telas/administracao/Acessos'
 import { Auditoria } from './telas/administracao/Auditoria'
 import { ConfigDadosComep } from './telas/administracao/ConfigDadosComep'
@@ -267,6 +268,8 @@ export default function App() {
                 <Route path="conferir/documentos" element={<ParaConferir parte="documentos" />} />
                 <Route path="conferir/correcoes" element={<CorrecoesDaIgreja />} />
                 <Route path="conferir/correcoes/:id" element={<ConferirCorrecao daIgreja />} />
+                {/* os cargos acrescentados à ata e a eleição parcial (rodada 40, 9.30) */}
+                <Route path="conferir/diretoria/:id" element={<ConferirDiretoria />} />
                 <Route path="conferir/:id" element={<AnaliseIgreja />} />
                 <Route path="regularizacao" element={<CentralRegularizacao />} />
                 <Route path="nova" element={<CadastrarIgreja />} />

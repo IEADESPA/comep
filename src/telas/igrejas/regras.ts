@@ -13,6 +13,7 @@ export {
   ANOS,
   ATALHOS_DE_ANOS,
   cargosDaAtaPrincipal,
+  cargosEmTexto,
   comoFicaAParcial,
   composicaoDaAta,
   contarAnos,
@@ -24,6 +25,7 @@ export {
   faixaDoMandato,
   faltaNaDiretoria,
   historicoDaDiretoria,
+  linhaNaFila,
   membrosDaDiretoria,
   mudancasEsperando,
   mudarFim,
@@ -36,6 +38,7 @@ export {
   type Faixa,
   type LinhaComoFica,
   type LinhaDiretoria,
+  type LinhaNaFila,
   type OpcaoMinistro,
 } from '../../utilitarios/diretoria'
 

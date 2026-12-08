@@ -31,7 +31,7 @@ import { formatarCnpj, formatarData, formatarDataDeInstante } from '../../utilit
 import { faltaParaAtivarEmTexto, oQueFaltaParaAtivar } from '../../utilitarios/regularizacao'
 import { ProgressoConferencia } from '../inscricoes/Inscricoes'
 import { LinhaDocumento, type Concluir } from './componentes'
-import { resumoDoDocumento } from './regras'
+import { linhaNaFila, nomeDoDocumento, resumoDoDocumento, type LinhaNaFila } from './regras'
 
 // Igrejas › Para conferir (aprovado na rodada 8 e na rodada 9, 18/11/2026):
 //   * as igrejas novas, cadastradas pelos próprios pastores, que a secretaria confere item por item;
@@ -45,7 +45,8 @@ type Retorno = { sucesso?: string; erro?: string }
  */
 export function ParaConferir({ parte }: { parte: 'novas' | 'documentos' }) {
   const location = useLocation()
-  const [retorno, setRetorno] = useState<Retorno>({ sucesso: (location.state as { mensagem?: string } | null)?.mensagem })
+  // a mensagem de quem conferiu (a ficha ou a página da diretoria) e voltou para a fila
+  const retorno: Retorno = { sucesso: (location.state as { mensagem?: string } | null)?.mensagem }
   const [carga, recarregar] = useCarregar(async () => {
     const [novas, docs] = await Promise.all([parte === 'novas' ? igrejasEmAnalise() : ok([]), parte === 'documentos' ? documentosParaConferir() : ok([])])
     if (novas.erro !== null) return novas
@@ -53,10 +54,6 @@ export function ParaConferir({ parte }: { parte: 'novas' | 'documentos' }) {
     // os documentos da igreja nova se conferem na análise dela
     return ok({ novas: novas.dados, docs: docs.dados.filter((d) => d.igreja?.cadastro !== 'em_analise') })
   })
-  const concluir: Concluir = (r, sucesso) => {
-    setRetorno(r.erro !== null ? { erro: r.erro } : { sucesso })
-    if (r.erro === null) recarregar()
-  }
   return (
     <div className="tela-nova">
       <CabecalhoFuncao
@@ -102,10 +99,14 @@ export function ParaConferir({ parte }: { parte: 'novas' | 'documentos' }) {
               {docs.length === 0 ? (
                 <p className="vazio">Nenhum documento esperando a conferência.</p>
               ) : (
-                <ul className="lista-linhas" aria-label="Documentos para conferir">
-                  {docs.map((d) => (
-                    <LinhaComIgreja key={d.id} d={d} igreja={d.igreja?.nome ?? 'Igreja'} concluir={concluir} />
-                  ))}
+                <ul className="lista-linhas fila-conferir" aria-label="Documentos para conferir">
+                  {docs
+                    .map((d) => ({ d, l: linhaNaFila(d, nomeDoDocumento) }))
+                    // o mais novo primeiro (9.30)
+                    .sort((a, b) => b.l.enviadoEm.localeCompare(a.l.enviadoEm))
+                    .map(({ d, l }) => (
+                      <LinhaDaFila key={`${d.id}-${l.tipo}`} igrejaId={d.igreja_id} igreja={d.igreja?.nome ?? 'Igreja'} l={l} />
+                    ))}
                 </ul>
               )}
             </section>
@@ -116,14 +117,23 @@ export function ParaConferir({ parte }: { parte: 'novas' | 'documentos' }) {
   )
 }
 
-function LinhaComIgreja({ d, igreja, concluir }: { d: DocumentoIgreja; igreja: string; concluir: Concluir }) {
+/** A linha da fila (rodada 40, 9.30): a igreja, o que veio, o tipo, quando e o "Conferir". */
+function LinhaDaFila({ igrejaId, igreja, l }: { igrejaId: string; igreja: string; l: LinhaNaFila }) {
   return (
-    <>
-      <li className="linha-titulo-igreja">
-        <Link to={`/igrejas/${d.igreja_id}/documentos`}>{igreja}</Link>
-      </li>
-      <LinhaDocumento d={d} podeConferir aoConcluir={concluir} />
-    </>
+    <li aria-label={`${igreja}: ${l.tipo}`}>
+      <Ladrilho area="pessoas" icone="igreja" tamanho={36} />
+      <span className="linha-corpo">
+        <Link to={`/igrejas/${igrejaId}`} className="fila-igreja">
+          {igreja}
+        </Link>
+        <span>{l.texto}</span>
+      </span>
+      <span className={`chip ${l.tipo === 'Cargo acrescentado' ? 'area-financas' : l.tipo === 'Eleição parcial' ? 'area-eventos' : 'chip-neutro'}`}>{l.tipo}</span>
+      <span className="detalhe fila-quando">enviado em {formatarDataDeInstante(l.enviadoEm)}</span>
+      <Link to={l.conferir} className="link-forte" aria-label={`Conferir: ${igreja}, ${l.texto}`}>
+        Conferir
+      </Link>
+    </li>
   )
 }
 

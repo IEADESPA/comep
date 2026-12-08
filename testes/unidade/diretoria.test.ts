@@ -7,6 +7,8 @@ import type { DocumentoIgreja, MembroDiretoriaIgreja } from '../../src/dados/igr
 import {
   anosExatos,
   cargosDaAtaPrincipal,
+  cargosEmTexto,
+  linhaNaFila,
   comoFicaAParcial,
   contarAnos,
   datasDaLinha,
@@ -221,7 +223,7 @@ describe('a diretoria em vigor com os acrescentados e a eleição parcial', () =
   it('o histórico: a ata, os acrescentados e a eleição parcial, em ordem', () => {
     assert.deepEqual(historicoDaDiretoria(ata, [ata, parcial], diretoria), [
       { tipo: 'ata', titulo: 'Ata da eleição · a diretoria toda', detalhe: '15/03/2025 · 3 cargos · mandato até 14/03/2029' },
-      { tipo: 'acrescentados', titulo: 'Cargos acrescentados à mesma ata', detalhe: '08/12/2026 · 1º Vice-presidente e 2º Vice-presidente' },
+      { tipo: 'acrescentados', titulo: 'Cargos acrescentados à mesma ata', detalhe: '08/12/2026 · 1º e 2º Vice-presidente' },
       { tipo: 'parcial', titulo: 'Eleição parcial · Tesoureiro', detalhe: '07/02/2027 · Jonas Fictício Batista Lima saiu, Marcos Fictício Vieira Lopes entrou' },
     ])
   })
@@ -300,5 +302,53 @@ describe('os cargos da ata principal (a conta da validade na eleição parcial)'
       cargosDaAtaPrincipal(ata, linhas).map((m) => m.id),
       ['p', 't', 'v'],
     )
+  })
+})
+
+describe('a lista dos cargos em texto', () => {
+  it('junta os vices do mesmo cargo ("1º e 2º Vice-presidente") e põe o "e" no fim', () => {
+    assert.equal(cargosEmTexto(['Tesoureiro']), 'Tesoureiro')
+    assert.equal(cargosEmTexto(['1º Vice-presidente', '2º Vice-presidente']), '1º e 2º Vice-presidente')
+    assert.equal(cargosEmTexto(['1º Vice-presidente', '2º Vice-presidente', '3º Vice-presidente']), '1º, 2º e 3º Vice-presidente')
+    assert.equal(cargosEmTexto(['Presidente', 'Secretária', 'Tesoureiro']), 'Presidente, Secretária e Tesoureiro')
+    assert.equal(cargosEmTexto(['1º Vice-presidente', 'Tesoureiro']), '1º Vice-presidente e Tesoureiro')
+  })
+})
+
+describe('a linha da fila "Para conferir" (9.30)', () => {
+  const comum = { igreja: { nome: 'Igreja Missão Rio Verde', cadastro: 'completo' as const } }
+  it('os cargos acrescentados à ata: quantos, a ata, quais; conferem na página da diretoria', () => {
+    const l = linhaNaFila({
+      ...doc({ id: 'ata', valido_de: '2025-03-15', valido_ate: '2029-03-14' }),
+      ...comum,
+      acrescentados: [
+        { id: 'v1', documento_id: 'ata', ordem: 2, cargo: '1º Vice-presidente', nome: 'Natan Ribeiro', acrescentado_em: '2026-12-08T13:00:00Z' },
+        { id: 'v2', documento_id: 'ata', ordem: 3, cargo: '2º Vice-presidente', nome: 'Raquel Souza Pinto', acrescentado_em: '2026-12-08T13:00:00Z' },
+      ],
+    })
+    assert.deepEqual(l, {
+      tipo: 'Cargo acrescentado',
+      texto: '2 cargos na ata de 15/03/2025 (1º e 2º Vice-presidente)',
+      enviadoEm: '2026-12-08T13:00:00Z',
+      conferir: '/igrejas/conferir/diretoria/ata',
+    })
+  })
+  it('a eleição parcial, a ata nova e o documento', () => {
+    const parcial = linhaNaFila({
+      ...doc({ id: 'p', situacao: 'pendente', recompoe_id: 'ata', valido_de: '2026-12-05', criado_em: '2026-12-07T10:00:00Z' }),
+      ...comum,
+      cargos: [{ cargo: 'Tesoureiro', ordem: 1, arquivado_em: null }],
+    })
+    assert.deepEqual(parcial, { tipo: 'Eleição parcial', texto: 'Tesoureiro · ata de 05/12/2026', enviadoEm: '2026-12-07T10:00:00Z', conferir: '/igrejas/conferir/diretoria/p' })
+    const nova = linhaNaFila({
+      ...doc({ id: 'n', situacao: 'pendente', valido_de: '2027-01-01', valido_ate: '2030-12-31', criado_em: '2026-12-06T10:00:00Z' }),
+      ...comum,
+    })
+    assert.deepEqual(nova, { tipo: 'Ata nova', texto: 'a diretoria toda · mandato até 31/12/2030', enviadoEm: '2026-12-06T10:00:00Z', conferir: '/igrejas/igreja-1/diretoria' })
+    const alvara = linhaNaFila({
+      ...doc({ id: 'a', tipo: 'alvara', situacao: 'pendente', valido_de: '2027-01-01', valido_ate: '2027-12-31', criado_em: '2026-12-05T10:00:00Z' }),
+      ...comum,
+    })
+    assert.deepEqual(alvara, { tipo: 'Documento', texto: 'Alvará de 2027', enviadoEm: '2026-12-05T10:00:00Z', conferir: '/igrejas/igreja-1/documentos' })
   })
 })

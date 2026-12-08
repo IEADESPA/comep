@@ -219,6 +219,52 @@ export function mudancasEsperando<D extends Doc & Pick<DocumentoIgreja, 'motivo_
 
 const listaComE = (itens: string[]) => (itens.length <= 1 ? (itens[0] ?? '') : `${itens.slice(0, -1).join(', ')} e ${itens[itens.length - 1]}`)
 
+/** Os cargos em texto, com os do mesmo nome juntos: "1º e 2º Vice-presidente"; "Presidente, Secretária e Tesoureiro". */
+export function cargosEmTexto(cargos: string[]): string {
+  const ordinal = /^(\d+[ºª])\s+(.+)$/
+  const partes = cargos.map((c) => ordinal.exec(c.trim()))
+  const resto = partes[0]?.[2]
+  if (cargos.length > 1 && partes.every((p) => p !== null && p[2] === resto)) {
+    return `${listaComE(partes.map((p) => (p as RegExpExecArray)[1]))} ${resto}`
+  }
+  return listaComE(cargos)
+}
+
+/** O que a fila "Para conferir" mostra de cada item (9.30): o tipo, o texto, quando veio e onde se confere. */
+export type LinhaNaFila = { tipo: 'Cargo acrescentado' | 'Eleição parcial' | 'Ata nova' | 'Documento'; texto: string; enviadoEm: string; conferir: string }
+
+type ItemDaFila = Pick<DocumentoIgreja, 'id' | 'igreja_id' | 'tipo' | 'descricao' | 'recompoe_id' | 'valido_de' | 'valido_ate' | 'criado_em'> & {
+  acrescentados?: { cargo: string; acrescentado_em: string | null }[]
+  cargos?: { cargo: string; ordem: number | null }[]
+}
+
+export function linhaNaFila(d: ItemDaFila, nomeDoDocumento: (d: ItemDaFila) => string = () => 'Documento'): LinhaNaFila {
+  if (d.acrescentados && d.acrescentados.length > 0) {
+    const n = d.acrescentados.length
+    const quando = d.acrescentados.reduce((max, c) => ((c.acrescentado_em ?? '') > max ? (c.acrescentado_em ?? '') : max), '')
+    return {
+      tipo: 'Cargo acrescentado',
+      texto: `${n === 1 ? '1 cargo' : `${n} cargos`} na ata de ${formatarData(d.valido_de)} (${cargosEmTexto(d.acrescentados.map((c) => c.cargo))})`,
+      enviadoEm: quando || d.criado_em,
+      conferir: `/igrejas/conferir/diretoria/${d.id}`,
+    }
+  }
+  const cargos = [...(d.cargos ?? [])].sort((a, b) => (a.ordem ?? 0) - (b.ordem ?? 0)).map((c) => c.cargo)
+  if (ehParcial(d)) {
+    return {
+      tipo: 'Eleição parcial',
+      texto: `${cargos.length > 0 ? `${cargosEmTexto(cargos)} · ` : ''}ata de ${formatarData(d.valido_de)}`,
+      enviadoEm: d.criado_em,
+      conferir: `/igrejas/conferir/diretoria/${d.id}`,
+    }
+  }
+  if (d.tipo === 'ata_diretoria') {
+    return { tipo: 'Ata nova', texto: `a diretoria toda · mandato até ${formatarData(d.valido_ate)}`, enviadoEm: d.criado_em, conferir: `/igrejas/${d.igreja_id}/diretoria` }
+  }
+  const texto = d.tipo === 'alvara' && d.valido_de ? `Alvará de ${d.valido_de.slice(0, 4)}` : nomeDoDocumento(d)
+  return { tipo: 'Documento', texto, enviadoEm: d.criado_em, conferir: `/igrejas/${d.igreja_id}/documentos` }
+}
+
 export type EventoDaDiretoria = { tipo: 'ata' | 'acrescentados' | 'parcial'; titulo: string; detalhe: string }
 
 /** O histórico da diretoria da ata: a eleição, os cargos acrescentados (conferidos) e as eleições parciais (conferidas). */
@@ -243,7 +289,7 @@ export function historicoDaDiretoria<D extends Doc>(ata: D, documentos: D[], dir
       quando: dia,
       tipo: 'acrescentados',
       titulo: 'Cargos acrescentados à mesma ata',
-      detalhe: `${formatarDataDeInstante(cargos[0].acrescentado_em)} · ${listaComE(cargos.map((c) => c.cargo))}`,
+      detalhe: `${formatarDataDeInstante(cargos[0].acrescentado_em)} · ${cargosEmTexto(cargos.map((c) => c.cargo))}`,
     })
   }
   for (const p of documentos.filter((d) => d.recompoe_id === ata.id && d.situacao === 'conferido')) {
@@ -255,7 +301,7 @@ export function historicoDaDiretoria<D extends Doc>(ata: D, documentos: D[], dir
     eventos.push({
       quando: p.valido_de ?? '',
       tipo: 'parcial',
-      titulo: `Eleição parcial · ${listaComE(eleitos.map((e) => e.cargo))}`,
+      titulo: `Eleição parcial · ${cargosEmTexto(eleitos.map((e) => e.cargo))}`,
       detalhe: `${formatarData(p.valido_de)} · ${trocas.join('; ')}`,
     })
   }

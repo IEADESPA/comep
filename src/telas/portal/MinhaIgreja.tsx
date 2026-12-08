@@ -13,6 +13,7 @@ import {
   listarDiretoriaIgreja,
   listarDocumentosIgreja,
   listarPedidosCorrecao,
+  mandatoDoEstatuto,
   minhaIgreja,
   type CampoCorrecaoIgreja,
   type MinhaIgrejaResumo,
@@ -28,7 +29,8 @@ import { diaEMes, formatarCnpj, formatarData, formatarDataDeInstante, hojeIso, q
 import { SeloNivel, type Concluir } from '../igrejas/componentes'
 import { FiliaisDaIgreja } from '../igrejas/Filiais'
 import { PedidosDaIgreja, PedirCorrecaoDaIgreja } from './CorrecaoDaIgreja'
-import { CartoesDocumentos, DiretoriaDaMinhaIgreja, IgrejaSuspensa, PaginaDocumento, type DadosDaMinhaIgreja } from './DocumentosDaIgreja'
+import { DiretoriaDaMinhaIgreja } from './DiretoriaDaIgreja'
+import { CartoesDocumentos, IgrejaSuspensa, PaginaDocumento, type DadosDaMinhaIgreja } from './DocumentosDaIgreja'
 import { MinistrosEditaveis } from './MinistrosEditaveis'
 
 /**
@@ -61,6 +63,8 @@ type CargaMinhaIgreja = {
     anexos: AnexoDoPedido[]
     /** o "No sino" da aba Dados (rodada 33): os meus avisos das respostas às correções desta igreja */
     avisos: AvisoDaCorrecao[]
+    /** o mandato máximo da diretoria pelo estatuto da igreja (rodada 40; só avisa) */
+    maxAnos: number | null
   } | null
   /** a igreja em que eu tenho o acesso de secretário (sem presidir nenhuma) */
   secretario: IgrejaParaEditar | null
@@ -71,7 +75,7 @@ const opcoesDe = (ministros: MinistroDaMinhaIgreja[]) => ministros.map((m) => ({
 const CAMPOS_DA_IGREJA: Record<string, CampoCorrecaoIgreja> = { nome: 'igreja_nome', cnpj: 'igreja_cnpj' }
 
 export function MinhaIgreja() {
-  const { aba = 'dados', tipo, parte = 'atual', campo, pessoaId = '' } = useParams()
+  const { aba = 'dados', tipo, parte = 'atual', campo, pessoaId = '', passo } = useParams()
   const location = useLocation()
   const [retorno, setRetorno] = useState<{ sucesso?: string; erro?: string; caminho?: string }>({})
   const [carga, recarregar] = useCarregar(async () => {
@@ -89,11 +93,12 @@ export function MinhaIgreja() {
     const base = { igreja: igreja.dados, situacao: minha.dados.situacao, documentos: documentos.dados, diretoria: diretoria.dados }
     // suspensa, só o caminho de volta (o banco não abre o resto)
     if (minha.dados.situacao.situacao !== 'regular') return ok<CargaMinhaIgreja>({ minha: minha.dados, base, regular: null, secretario })
-    const [ministros, bairros, pedidos, avisos] = await Promise.all([
+    const [ministros, bairros, pedidos, avisos, estatuto] = await Promise.all([
       ministrosDaMinhaIgreja(),
       listarItens('bairros'),
       listarPedidosCorrecao(),
       avisosDasCorrecoesDaIgreja(id),
+      mandatoDoEstatuto(id),
     ])
     if (ministros.erro !== null) return ministros
     if (bairros.erro !== null) return bairros
@@ -110,6 +115,8 @@ export function MinhaIgreja() {
         anexos: anexos.erro === null ? anexos.dados : [],
         // sem os avisos, a aba Dados abre sem o painel (o sino do topo continua com eles)
         avisos: avisos.erro === null ? avisos.dados : [],
+        // sem o limite do estatuto, a ata vai sem o aviso (ele não barra)
+        maxAnos: estatuto.erro === null ? estatuto.dados : null,
       },
       secretario,
     })
@@ -171,6 +178,15 @@ export function MinhaIgreja() {
               </>
             )
           }
+          // mudar a diretoria (rodada 40): a página toma a tela, com a seta de voltar
+          if (passo) {
+            return (
+              <>
+                <Mensagem sucesso={mensagem.sucesso} erro={mensagem.erro} />
+                <DiretoriaDaMinhaIgreja dados={dados} passo={passo} maxAnos={regular.maxAnos} concluir={concluir} />
+              </>
+            )
+          }
           const { igreja } = base
           const campoDaIgreja = campo ? (CAMPOS_DA_IGREJA[campo] ?? null) : null
           const naCorrecao = location.pathname.startsWith('/minha-igreja/correcao/')
@@ -196,7 +212,7 @@ export function MinhaIgreja() {
               ) : aba === 'documentos' ? (
                 <CartoesDocumentos dados={dados} concluir={concluir} />
               ) : aba === 'diretoria' ? (
-                <DiretoriaDaMinhaIgreja dados={dados} concluir={concluir} />
+                <DiretoriaDaMinhaIgreja dados={dados} passo={undefined} maxAnos={regular.maxAnos} concluir={concluir} />
               ) : naLista ? (
                 <MinistrosEditaveis
                   igrejaId={igreja.id}
