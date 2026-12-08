@@ -1,6 +1,6 @@
 // Fase 1.3: portal do ministro (meu perfil, troca de igreja, senha) e painel do presidente de igreja.
 // Dados FICTÍCIOS do banco de teste; os associados e igrejas criados aqui são arquivados no fim.
-import { expect, test } from './base'
+import { expect, test, type Page } from './base'
 import {
   abrirFichaDoMinistro,
   arquivarAssociadoDeTeste,
@@ -24,6 +24,12 @@ const FOTO = {
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
     'base64',
   ),
+}
+
+/** A troca de igreja: procura a igreja nova pelo nome (tela 9.26) e a escolhe na lista. */
+async function escolherAIgrejaNova(page: Page, igreja: string): Promise<void> {
+  await page.getByLabel('Igreja nova', { exact: true }).fill(igreja.replace(/ \(teste\)$/, ''))
+  await page.getByRole('button', { name: `Escolher ${igreja}` }).click()
 }
 
 test.describe('ministro fictício (sessão guardada)', () => {
@@ -73,7 +79,7 @@ test('o ministro troca a foto e pede troca de igreja, a secretaria aprova; o min
   // O ministro pede a troca para a Igreja B (aba "Minha igreja" do perfil)
   await page.goto('meu-perfil/igreja')
   await expect(page.getByRole('heading', { name: 'Pedir troca de igreja' })).toBeVisible()
-  await page.getByLabel(/^Igreja nova/).selectOption({ label: 'Igreja Fictícia B (teste)' })
+  await escolherAIgrejaNova(page, 'Igreja Fictícia B (teste)')
   await page.getByLabel('Função na igreja nova').fill('Pastor auxiliar')
   // Troca marcada para daqui a 10 dias
   const daqui10Dias = new Date(Date.now() + 10 * 86_400_000).toISOString().slice(0, 10)
@@ -106,7 +112,7 @@ test('o ministro troca a foto e pede troca de igreja, a secretaria aprova; o min
   await page.locator('summary', { hasText: 'Cancelar o pedido de troca' }).click()
   await page.getByRole('button', { name: 'Confirmar cancelamento' }).click()
   await expect(mensagemNaTela(page, 'Pedido de troca cancelado.')).toBeVisible()
-  await page.getByLabel(/^Igreja nova/).selectOption({ label: 'Igreja Fictícia B (teste)' })
+  await escolherAIgrejaNova(page, 'Igreja Fictícia B (teste)')
   await page.getByLabel('Função na igreja nova').fill('Pastor auxiliar')
   await page.getByRole('button', { name: 'Enviar pedido de troca' }).click()
   await expect(mensagemNaTela(page, 'Pedido de troca de igreja enviado à secretaria.')).toBeVisible()
@@ -123,10 +129,11 @@ test('o ministro troca a foto e pede troca de igreja, a secretaria aprova; o min
   await preencherLogin(page, email, 'NovaSenha789')
   await expect(page).toHaveURL(/\/painel$/)
   await page.goto('meu-perfil/igreja')
+  // a igreja de hoje no alto; as anteriores, com as datas, embaixo (tela 9.26)
+  await expect(page.getByRole('region', { name: 'A igreja de hoje' })).toContainText('Igreja Fictícia B (teste)')
   const historico = page.getByRole('list', { name: 'Histórico de igrejas' })
-  await expect(historico.getByRole('listitem').first()).toContainText('Igreja Fictícia B (teste)')
-  await expect(historico.getByRole('listitem').first()).toContainText('até hoje')
   await expect(historico).toContainText('Igreja Fictícia A (teste)')
+  await expect(historico).not.toContainText('Igreja Fictícia B (teste)')
   void ministro
 
   await arquivarAssociadoDeTeste(page, nome)
@@ -138,6 +145,7 @@ test('o pastor presidente vê os ministros da igreja dele e atualiza o contato d
   const igreja = `Igreja E2E ${sufixo}`
   const auxiliar = `Auxiliar E2E ${sufixo}`
   const presidente = `Presidente E2E ${sufixo}`
+  const conhecida = `Conhecida E2E ${sufixo}`
 
   // A presidência cadastra a igreja e um ministro auxiliar dela
   await trocarPara(page, 'presidencia')
@@ -171,6 +179,10 @@ test('o pastor presidente vê os ministros da igreja dele e atualiza o contato d
   await page.getByRole('navigation', { name: 'Partes da minha igreja' }).getByRole('link', { name: 'Dados' }).click()
   await page.getByLabel('Endereço').fill('Rua Fictícia, 100')
   await page.getByLabel('Telefone da igreja').fill('(94) 93333-3333')
+  // "Também conhecida como" (tela 9.26): quem preside acrescenta o nome pelo qual o povo chama a igreja (Enter acrescenta)
+  await page.getByLabel('Também conhecida como').fill(conhecida)
+  await page.getByLabel('Também conhecida como').press('Enter')
+  await expect(page.getByRole('list', { name: 'Os nomes pelos quais a igreja é conhecida' })).toContainText(conhecida)
   await page.getByRole('button', { name: 'Salvar contato da igreja' }).click()
   await expect(mensagemNaTela(page, 'Contato da igreja atualizado.')).toBeVisible()
 
@@ -270,5 +282,7 @@ test('o pastor presidente vê os ministros da igreja dele e atualiza o contato d
   await arquivarAssociadoDeTeste(page, presidente)
   await page.goto(enderecoIgreja)
   await expect(page.getByLabel('Telefone', { exact: true })).toHaveValue('(94) 93333-3333')
+  // o nome conhecido que quem preside acrescentou chega à ficha da secretaria
+  await expect(page.getByRole('list', { name: 'Os nomes pelos quais a igreja é conhecida' })).toContainText(conhecida)
   await arquivarIgrejaAberta(page)
 })
