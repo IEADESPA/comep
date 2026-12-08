@@ -34,6 +34,7 @@ type Recibo = {
   forma: string
   pago_em: string
   recebido_por_nome: string
+  recebido_por_papel: string | null
   situacao: string
   motivo_cancelamento: string | null
 }
@@ -65,7 +66,7 @@ describe('O recibo do pagamento (10.11)', () => {
     um<Recibo>(
       `select id, ano, numero, codigo, cobranca_id, pessoa_id, nome, numero_registro, valor::text as valor, tipo,
               to_char(competencia, 'YYYY-MM-DD') as competencia, exercicio, forma, to_char(pago_em, 'YYYY-MM-DD') as pago_em,
-              recebido_por_nome, situacao, motivo_cancelamento
+              recebido_por_nome, recebido_por_papel, situacao, motivo_cancelamento
          from public.recibos where cobranca_id = $1 order by numero desc limit 1`,
       [cobrancaId],
     )
@@ -105,6 +106,8 @@ describe('O recibo do pagamento (10.11)', () => {
       assert.deepEqual([r.valor, r.tipo, r.competencia, r.exercicio, r.forma], ['20.00', 'mensal', '2025-05-01', 2025, 'Dinheiro'])
       assert.equal(r.pago_em, (await um<{ d: string }>('select current_date::text as d')).d)
       assert.equal(r.recebido_por_nome, 'Tesoureiro Fictício do Recibo')
+      // sem cargo no Conselho Diretor, o papel vem do perfil
+      assert.equal(r.recebido_por_papel, 'Tesouraria do COMEP')
       assert.equal(r.situacao, 'valido')
     })
 
@@ -118,6 +121,7 @@ describe('O recibo do pagamento (10.11)', () => {
       assert.equal(r.numero, 2)
       assert.equal(r.forma, 'PIX')
       assert.equal(r.recebido_por_nome, 'Presidência Fictícia do Recibo')
+      assert.equal(r.recebido_por_papel, 'Presidência do COMEP')
     })
 
     it('a anuidade e a taxa de inscrição também; o modelo exclusivo (pago pela igreja) e a entrada à mão no caixa, não', async () => {
@@ -143,6 +147,18 @@ describe('O recibo do pagamento (10.11)', () => {
       assert.equal(aviso.titulo, `Recibo nº ${String(r.numero).padStart(4, '0')}/${r.ano}`)
       assert.equal(aviso.link, `/minhas-mensalidades/recibos/${r.id}`)
     })
+
+    it('quem recebeu com o cargo do Conselho Diretor: o recibo diz o cargo ("Tesoureiro do COMEP")', async () => {
+      const pessoaTesoureiro = (await um<{ id: string }>('select id from public.pessoas where usuario_id = $1', [tesouraria])).id
+      await db.query("insert into public.associados (pessoa_id, forma_admissao, admitido_em) values ($1, 'cadastro_inicial', '2021-06-01')", [pessoaTesoureiro])
+      await db.query("insert into public.mandatos (pessoa_id, cargo, inicio, fim) values ($1, 'primeiro_tesoureiro', current_date - 30, current_date + 700)", [
+        pessoaTesoureiro,
+      ])
+      const setembro = await cobranca(pessoaOutro, '2025-09-01')
+      await pagarEmDinheiro(setembro)
+      const r = await reciboDa(setembro)
+      assert.equal(r.recebido_por_papel, 'Tesoureiro do COMEP')
+    })
   })
 
   describe('o número: na ordem do ano, sem buraco e sem repetir', () => {
@@ -166,6 +182,9 @@ describe('O recibo do pagamento (10.11)', () => {
         [ANO],
       )
       assert.equal(total, maior, 'de 1 até o último, sem buraco')
+      // o número sai do contador do ano (a linha travada faz a segunda confirmação esperar a primeira, em vez de falhar)
+      const contador = (await um<{ n: number }>('select ultimo as n from interno.numeracao_recibos where ano = $1', [ANO])).n
+      assert.equal(contador, maior)
     })
 
     it('o estorno cancela o recibo, com o motivo; pagar de novo dá o número seguinte (o cancelado não volta)', async () => {
