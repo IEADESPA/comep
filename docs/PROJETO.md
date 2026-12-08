@@ -86,20 +86,20 @@ a edita à mão.
 <!-- marcos:inicio -->
 | Marco | Entregas | Data prevista | Data real | Status |
 | --- | --- | --- | --- | --- |
-| Iniciação e planejamento | O documento-base, o estatuto resumido, as decisões da diretoria | 14/11/2026 | 14/11/2026 | concluído |
-| Fases 0 a 5 no ambiente de teste | As entregas 1 a 6 da EAP, com as travas 1 a 3 | 14/11/2026 | 14/11/2026 | concluído |
-| Produção no ar (Fase 5.5) | A entrega 7: as telas novas, o site vivo e a produção com dados reais | 02/12/2026 | 30/11/2026 | concluído |
-| Reunião do lançamento com os ministros | Os ministros se cadastram ao vivo; as correções das telas; a troca "presidente da igreja" | 14/12/2026 (era 03/12) | — | em andamento |
-| Diagnóstico de gestão aprovado | O `docs/DIAGNOSTICO.md`, o backlog no GitHub e os milestones | 18/12/2026 | 08/12/2026 | aprovado; o backlog e os milestones a seguir |
-| Base de gestão e segurança | O LICENSE, a versão marcada, a restauração da produção testada, a continuidade | 31/12/2026 (proposta) | — | planejado |
-| Onda 1 — Financeiro automático e prazos | A cobrança gerada sozinha, a limpeza 30 dias depois da retirada atendida e o prazo do documento das igrejas (decisão de 07/12: pronta até 31/12) | 31/12/2026 | — | em andamento |
-| Estabilização e LGPD | A exclusão a pedido do titular, os direitos do titular, os documentos de LGPD, os custos e os indicadores | 31/01/2027 (proposta) | — | planejado |
-| Onda 2 — Diretoria, Mural, Painel e Credenciais | A homologação e a ida à produção (começa em janeiro de 2027) | 28/02/2027 | — | planejado |
-| Onda 3 — Assembleias, votações e eleição | Pronta antes da convocação da AGO (30 dias antes: até 29/03/2027) | 29/03/2027 | — | planejado |
-| AGO de abril de 2027 | Fim do regime especial; a homologação da lista; o exercício e as mensalidades desde 01/04/2027 | 28/04/2027 | — | planejado |
-| Onda 4 — Eventos, Comissões, Patrimônio e a situação das igrejas | A homologação e a ida à produção | 31/05/2027 | — | planejado |
-| Onda 5 — Relatórios, Comunicação, Educação e Assessoria | Depende do escopo e da viabilidade aprovados pela diretoria | 30/06/2027 | — | planejado |
-| Encerramento | O manual, o treinamento, a entrega formal ao Conselho | 30/06/2027 | — | planejado |
+| Iniciação e planejamento | O documento-base, o estatuto resumido, as decisões da diretoria (concluído em 14/11/2026) | 14/11/2026 | 08/12/2026 | concluído |
+| Fases 0 a 5 no ambiente de teste | As entregas 1 a 6 da EAP, com as travas 1 a 3 (concluído em 14/11/2026) | 14/11/2026 | 08/12/2026 | concluído |
+| Produção no ar (Fase 5.5) | A entrega 7: as telas novas, o site vivo e a produção com dados reais (concluído em 30/11/2026) | 02/12/2026 | 08/12/2026 | concluído |
+| Reunião do lançamento com os ministros | Os ministros se cadastram ao vivo; as correções das telas; a troca "presidente da igreja" | 14/12/2026 | — | 2 de 15 tarefas feitas |
+| Diagnóstico de gestão aprovado | O docs/PROJETO.md e o docs/DIAGNOSTICO.md validados; o backlog no GitHub | 18/12/2026 | — | 0 de 3 tarefas feitas |
+| Base de gestão e segurança | LICENSE, versão, restauração testada, continuidade | 31/12/2026 | — | 0 de 7 tarefas feitas |
+| Onda 1 — Financeiro automático e prazos | Pronta até 31/12/2026 (decisão do presidente de 07/12/2026); a cobrança automática espera a AGO | 31/12/2026 | — | 0 de 5 tarefas feitas |
+| Estabilização e LGPD | O lote LGPD, os direitos do titular, os documentos de LGPD, os custos e os indicadores | 31/01/2027 | — | 0 de 10 tarefas feitas |
+| Onda 2 — Diretoria, Mural, Painel e Credenciais | A homologação e a ida à produção | 28/02/2027 | — | 0 de 3 tarefas feitas |
+| Onda 3 — Assembleias, votações e eleição | Pronta antes da convocação da AGO (30 dias antes) | 29/03/2027 | — | 0 de 1 tarefas feitas |
+| AGO de abril de 2027 | Fim do regime especial; a homologação da lista; as mensalidades desde 01/04/2027 | 28/04/2027 | — | 0 de 3 tarefas feitas |
+| Onda 4 — Eventos, Comissões, Patrimônio e a situação das igrejas | A homologação e a ida à produção | 31/05/2027 | — | 0 de 4 tarefas feitas |
+| Onda 5 — Relatórios, Comunicação, Educação e Assessoria | Depende do escopo e da viabilidade aprovados pela diretoria | 30/06/2027 | — | 0 de 1 tarefas feitas |
+| Encerramento | O manual, o treinamento, a entrega formal ao Conselho | 30/06/2027 | — | 0 de 5 tarefas feitas |
 <!-- marcos:fim -->
 
 ## Orçamento
