@@ -2,7 +2,7 @@
 // Cada função liga a um endereço que existe; o endereço aberto acende a função certa. Rodar: npm test
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { funcoesVisiveis, ITENS_MENU, localizar, MODULOS } from '../../src/componentes/menu.ts'
+import { funcoesVisiveis, ITENS_MENU, localizar, MODULOS, trilhaDe } from '../../src/componentes/menu.ts'
 import { iniciaisDe, numeroDoRegistro } from '../../src/utilitarios/formatos.ts'
 
 const onde = (caminho: string) => {
@@ -39,9 +39,23 @@ describe('o menu do módulo', () => {
     assert.deepEqual(onde('/financeiro/orcamento/plano'), ['financeiro', 'orcamento', 'Plano anual de trabalho'])
   })
 
-  it('o recibo (rodada 39): a página do ministro e o recibo na tesouraria ficam em Contribuições', () => {
+  it('o recibo (rodada 39): a página do ministro e o recibo na tesouraria acendem Situação dos ministros', () => {
     assert.deepEqual(onde('/financeiro/contribuicoes/ministros/abc'), ['financeiro', 'contribuicoes', 'Situação dos ministros'])
-    assert.deepEqual(onde('/financeiro/recibos/abc'), ['financeiro', 'contribuicoes', null])
+    assert.deepEqual(onde('/financeiro/recibos/abc'), ['financeiro', 'contribuicoes', 'Situação dos ministros'])
+  })
+
+  it('a trilha do alto: a subfunção, ou o fim que a tela põe no lugar dela (rodada 39)', () => {
+    const trilha = (caminho: string, fim: string | null = null) => trilhaDe(caminho, localizar(caminho), fim)
+    assert.equal(trilha('/financeiro/contribuicoes/ministros/abc'), 'Início › Financeiro › Contribuições › Situação dos ministros')
+    assert.equal(
+      trilha('/financeiro/recibos/abc', 'Ev. Samuel Araújo Pinto › Recibo'),
+      'Início › Financeiro › Contribuições › Ev. Samuel Araújo Pinto › Recibo',
+    )
+    assert.equal(trilha('/financeiro/recibos/abc'), 'Início › Financeiro › Contribuições › Situação dos ministros')
+    assert.equal(trilha('/configuracoes/dados', 'Dados do COMEP'), 'Início › Administração › Configurações › Dados do COMEP')
+    assert.equal(trilha('/configuracoes'), 'Início › Administração › Configurações')
+    assert.equal(trilhaDe('/minhas-mensalidades/recibos/abc', null, 'Recibo'), 'Minhas mensalidades › Recibo')
+    assert.equal(trilhaDe('/meu-perfil', null), 'Meu perfil')
   })
 
   it('o começo do módulo (que leva à primeira função) já é do módulo, sem função acesa', () => {
