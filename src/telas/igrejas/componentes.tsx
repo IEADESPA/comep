@@ -21,16 +21,22 @@ import {
 import { useUmaVez } from '../../estado/useUmaVez'
 import { formatarData, formatarDataDeInstante, hojeIso } from '../../utilitarios/formatos'
 import { prepararDocumento } from '../../utilitarios/imagens'
-import { fimDoMandato, menorMandato, naturezaInicial, problemaNaNatureza, tamanhoDoArquivo } from '../../utilitarios/regularizacao'
+import { fimDoMandato, menorMandato, naturezaInicial, problemaNaNatureza, somarDias, tamanhoDoArquivo } from '../../utilitarios/regularizacao'
 import {
   ANOS,
+  ATALHOS_DE_ANOS,
+  contarAnos,
   datasDaLinha,
   diretoriaInicial,
+  faixaDoMandato,
   faltaNaDiretoria,
   membrosDaDiretoria,
+  mudarFim,
+  mudarPosse,
   nomeDoDocumento,
   resumoDoDocumento,
   type EstadoDiretoria,
+  type Faixa,
   type LinhaDiretoria,
   type OpcaoMinistro,
 } from './regras'
@@ -226,67 +232,146 @@ export function EscolherArquivos({
 }
 
 // ---------------------------------------------------------------------
-// A diretoria e o mandato: "mesmo mandato para todos", com a exceção; vale o MENOR
+// A diretoria e o mandato (9.29, opção 2, rodada 40): a posse e o fim, sempre as duas datas, com os atalhos dos anos;
+// "mesmo mandato para todos", com a exceção (vale o MENOR); o aviso do estatuto da igreja, que não barra
 // ---------------------------------------------------------------------
+
+/** A faixa do resultado (a diretoria vale até…, passa do estatuto…). */
+export function FaixaDoResultado({ faixa }: { faixa: Faixa | null }) {
+  if (!faixa) return null
+  return (
+    <div className={faixa.tipo === 'ok' ? 'faixa-resultado faixa-ok faixa-borda' : 'faixa-resultado faixa-atencao faixa-borda'} role="status">
+      <strong>{faixa.titulo}</strong>
+      <span>{faixa.texto}</span>
+    </div>
+  )
+}
+
+/** "O estatuto desta igreja: mandato de até 4 anos (informado pela secretaria)." */
+export function LinhaDoEstatuto({ maxAnos, passou }: { maxAnos: number | null; passou: boolean }) {
+  if (!maxAnos) return null
+  return (
+    <p className={passou ? 'linha-estatuto passou so-computador' : 'linha-estatuto so-computador'}>
+      <Icone nome="documento" tamanho={14} />
+      <span>
+        O estatuto desta igreja: mandato de <strong>até {maxAnos === 1 ? '1 ano' : `${maxAnos} anos`}</strong> (informado pela secretaria).
+      </span>
+    </p>
+  )
+}
 
 export function FormDiretoria({
   estado,
   aoMudar,
   ministros,
   textoMinistro = 'Ministro associado',
+  maxAnos = null,
 }: {
   estado: EstadoDiretoria
   aoMudar: (e: EstadoDiretoria) => void
   ministros: OpcaoMinistro[]
   textoMinistro?: string
+  /** o mandato máximo pelo estatuto da igreja (rodada 40, pergunta 1): só avisa */
+  maxAnos?: number | null
 }) {
+  const [maisAnos, setMaisAnos] = useState(false)
+  const idTitulo = useId()
   const mudarLinha = (i: number, parte: Partial<LinhaDiretoria>) =>
     aoMudar({ ...estado, linhas: estado.linhas.map((l, j) => (j === i ? { ...l, ...parte } : l)) })
   const membros = membrosDaDiretoria(estado)
   const ate = menorMandato(membros)
-  const padraoFim = estado.posse ? fimDoMandato(estado.posse, estado.anos) : ''
-  const cargoMenor = ate ? membros.find((m) => m.fim === ate) : undefined
   const temExcecao = membros.some((m) => m.fim !== membros[0]?.fim)
+  const passou = !!maxAnos && membros.some((m) => m.inicio && m.fim && m.fim > fimDoMandato(m.inicio, maxAnos))
+  const foraDosAtalhos = estado.anos !== null && !(ATALHOS_DE_ANOS as readonly number[]).includes(estado.anos)
   return (
     <div className="form-diretoria">
-      <div className="mandato-padrao">
-        <label>
-          Posse (data da ata) *
-          <input type="date" value={estado.posse} onChange={(e) => aoMudar({ ...estado, posse: e.target.value })} />
-        </label>
-        <label>
-          Mandato
-          <select value={estado.anos} onChange={(e) => aoMudar({ ...estado, anos: Number(e.target.value) })}>
-            {ANOS.map((n) => (
-              <option key={n} value={n}>
-                {n === 1 ? '1 ano' : `${n} anos`}
-              </option>
-            ))}
-          </select>
-        </label>
+      <section className="cartao-mandato" aria-labelledby={idTitulo}>
+        <h3 id={idTitulo}>Mandato da diretoria</h3>
+        <div className="mandato-datas">
+          <label>
+            Posse (data da ata)
+            <input type="date" value={estado.posse} onChange={(e) => aoMudar(mudarPosse(estado, e.target.value))} />
+          </label>
+          <label>
+            Fim do mandato
+            <input
+              type="date"
+              min={estado.posse ? somarDias(estado.posse, 1) : undefined}
+              value={estado.fim}
+              onChange={(e) => aoMudar(mudarFim(estado, e.target.value))}
+            />
+          </label>
+          <div className="mandato-atalhos" role="group" aria-label="Ou conte os anos">
+            <span className="mandato-atalhos-rotulo" aria-hidden="true">
+              <span className="so-computador">Ou conte os anos</span>
+              <span className="so-celular">Contar:</span>
+            </span>
+            <span className="mandato-atalhos-botoes">
+              {ATALHOS_DE_ANOS.map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  className={estado.anos === n ? 'atalho-anos aceso' : 'atalho-anos'}
+                  aria-pressed={estado.anos === n}
+                  onClick={() => aoMudar(contarAnos(estado, n))}
+                >
+                  {n} anos
+                </button>
+              ))}
+              {maisAnos || foraDosAtalhos ? (
+                <select
+                  className="atalho-anos-lista"
+                  aria-label="Anos do mandato"
+                  value={estado.anos ?? ''}
+                  onChange={(e) => e.target.value && aoMudar(contarAnos(estado, Number(e.target.value)))}
+                >
+                  <option value="">anos</option>
+                  {ANOS.map((n) => (
+                    <option key={n} value={n}>
+                      {n === 1 ? '1 ano' : `${n} anos`}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <button type="button" className="atalho-anos so-computador" onClick={() => setMaisAnos(true)}>
+                  mais
+                </button>
+              )}
+            </span>
+          </div>
+        </div>
         <label className="caixa-marcar">
-          <input type="checkbox" checked={estado.mesmo} onChange={(e) => aoMudar({ ...estado, mesmo: e.target.checked })} />
+          <input
+            type="checkbox"
+            checked={estado.mesmo}
+            onChange={(e) =>
+              aoMudar({
+                ...estado,
+                mesmo: e.target.checked,
+                // sem o mesmo mandato, cada cargo começa nas datas da ata
+                linhas: e.target.checked ? estado.linhas : estado.linhas.map((l) => ({ ...l, posse: l.posse || estado.posse, fim: l.fim || estado.fim })),
+              })
+            }
+          />
           Mesmo mandato para todos os cargos
         </label>
-      </div>
-      <ul className="lista-linhas bloco linhas-diretoria" aria-label="Cargos da diretoria">
+        <LinhaDoEstatuto maxAnos={maxAnos} passou={passou} />
+      </section>
+      <ul className="linhas-diretoria" aria-label="Cargos da diretoria">
         {estado.linhas.map((l, i) => {
           const proprio = !estado.mesmo || l.personalizado
           const datas = datasDaLinha(estado, l)
+          const menor = !!datas.fim && datas.fim === ate && temExcecao
           return (
-            <li key={i} aria-label={`Cargo ${i + 1}`}>
+            <li key={i} aria-label={`Cargo ${i + 1}`} className={proprio && estado.mesmo ? 'linha-cargo-propria' : undefined}>
               <span className="linha-cargo">
                 <label>
-                  Cargo
-                  <input aria-label={`Cargo ${i + 1}`} maxLength={80} value={l.cargo} onChange={(e) => mudarLinha(i, { cargo: e.target.value })} />
+                  <span className="somente-leitor">Cargo</span>
+                  <input aria-label={`Cargo ${i + 1}`} maxLength={80} value={l.cargo} placeholder="Cargo" onChange={(e) => mudarLinha(i, { cargo: e.target.value })} />
                 </label>
                 <label>
-                  Quem ocupa
-                  <select
-                    aria-label={`Quem ocupa o cargo ${i + 1}`}
-                    value={l.pessoa_id}
-                    onChange={(e) => mudarLinha(i, { pessoa_id: e.target.value })}
-                  >
+                  <span className="somente-leitor">Quem ocupa</span>
+                  <select aria-label={`Quem ocupa o cargo ${i + 1}`} value={l.pessoa_id} onChange={(e) => mudarLinha(i, { pessoa_id: e.target.value })}>
                     <option value="">Escrever o nome completo</option>
                     {ministros.map((m) => (
                       <option key={m.pessoa_id} value={m.pessoa_id}>
@@ -298,36 +383,55 @@ export function FormDiretoria({
                 </label>
                 {!l.pessoa_id && (
                   <label>
-                    Nome completo
-                    <input aria-label={`Nome completo ${i + 1}`} maxLength={200} value={l.nome} onChange={(e) => mudarLinha(i, { nome: e.target.value })} />
+                    <span className="somente-leitor">Nome completo</span>
+                    <input
+                      aria-label={`Nome completo ${i + 1}`}
+                      maxLength={200}
+                      value={l.nome}
+                      placeholder="Nome completo"
+                      onChange={(e) => mudarLinha(i, { nome: e.target.value })}
+                    />
                   </label>
                 )}
-                {proprio && (
-                  <>
-                    <label>
-                      Posse
-                      <input type="date" aria-label={`Posse do cargo ${i + 1}`} value={l.posse || estado.posse} onChange={(e) => mudarLinha(i, { posse: e.target.value })} />
-                    </label>
-                    <label>
-                      Mandato
-                      <select aria-label={`Mandato do cargo ${i + 1}`} value={l.anos} onChange={(e) => mudarLinha(i, { anos: Number(e.target.value) })}>
-                        {ANOS.map((n) => (
-                          <option key={n} value={n}>
-                            {n === 1 ? '1 ano' : `${n} anos`}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  </>
-                )}
               </span>
+              {proprio && (
+                <span className="linha-cargo-datas">
+                  <input
+                    type="date"
+                    aria-label={`Posse do cargo ${i + 1}`}
+                    value={l.posse || estado.posse}
+                    onChange={(e) => mudarLinha(i, { posse: e.target.value })}
+                  />
+                  <input type="date" aria-label={`Fim do mandato do cargo ${i + 1}`} value={l.fim || estado.fim} onChange={(e) => mudarLinha(i, { fim: e.target.value })} />
+                </span>
+              )}
               <span className="linha-cargo-lado">
-                <span className={datas.fim && datas.fim === ate && temExcecao ? 'texto-atencao' : 'detalhe'}>
-                  {datas.fim ? `até ${formatarData(datas.fim)}` : 'sem a posse'}
+                <span className={menor ? 'linha-cargo-ate texto-atencao' : 'linha-cargo-ate'}>
+                  {!datas.fim ? 'sem o fim' : proprio ? (
+                    <>
+                      <span className="so-computador">até {formatarData(datas.fim)}</span>
+                      <span className="so-celular">
+                        de {formatarData(datas.inicio)} a {formatarData(datas.fim)}
+                      </span>
+                    </>
+                  ) : (
+                    `até ${formatarData(datas.fim)}`
+                  )}
                 </span>
                 {estado.mesmo && (
-                  <button type="button" className="botao-link" onClick={() => mudarLinha(i, { personalizado: !l.personalizado, posse: l.posse || estado.posse, anos: l.anos })}>
-                    {l.personalizado ? 'Voltar ao padrão' : 'Personalizar'}
+                  <button
+                    type="button"
+                    className="botao-link"
+                    onClick={() => mudarLinha(i, { personalizado: !l.personalizado, posse: l.posse || estado.posse, fim: l.fim || estado.fim })}
+                  >
+                    {l.personalizado ? (
+                      <>
+                        <span className="so-computador">Voltar ao padrão</span>
+                        <span className="so-celular">Padrão</span>
+                      </>
+                    ) : (
+                      'Personalizar'
+                    )}
                   </button>
                 )}
                 <button
@@ -345,28 +449,71 @@ export function FormDiretoria({
       </ul>
       <button
         type="button"
-        className="botao-link"
+        className="botao-link mais-um-cargo"
         disabled={estado.linhas.length >= 30}
-        onClick={() => aoMudar({ ...estado, linhas: [...estado.linhas, { cargo: '', pessoa_id: '', nome: '', personalizado: false, posse: '', anos: estado.anos }] })}
+        onClick={() => aoMudar({ ...estado, linhas: [...estado.linhas, { cargo: '', pessoa_id: '', nome: '', personalizado: false, posse: '', fim: '' }] })}
       >
         + Adicionar cargo
       </button>
-      {ate && (
-        <div className={temExcecao ? 'faixa-resultado faixa-atencao' : 'faixa-resultado faixa-ok'} role="status">
-          <strong>A diretoria vale até {formatarData(ate)}</strong>
-          <span>
-            {temExcecao && cargoMenor
-              ? `Vale o menor mandato: o do cargo "${cargoMenor.cargo}". Depois dele o cargo fica vago e a ata deixa de valer.`
-              : `Todos os cargos com ${estado.anos === 1 ? '1 ano' : `${estado.anos} anos`}${padraoFim ? `, a partir de ${formatarData(estado.posse)}` : ''}.`}
-          </span>
-        </div>
-      )}
+      <FaixaDoResultado faixa={faixaDoMandato(membros, maxAnos)} />
       <p className="detalhe">
         Não existe mandato sem prazo nem vitalício: confira no estatuto e na ata o tempo de cada cargo. O presidente segue a mesma
         regra. {textoMinistro === 'Ministro associado' ? 'Quem não é ministro associado entra pelo nome completo.' : textoMinistro}
       </p>
     </div>
   )
+}
+
+/**
+ * A ata no alto (9.27 a 9.29): o ícone, o nome, o que ela é e a ação ("Abrir" a que já está lá; "Trocar" a escolhida).
+ */
+export function CaixaDaAta({ titulo, sub, acao }: { titulo: string; sub: string; acao?: ReactNode }) {
+  return (
+    <div className="caixa-ata">
+      <span className="caixa-ata-icone" aria-hidden="true">
+        <Icone nome="documento" tamanho={18} />
+      </span>
+      <span className="caixa-ata-texto">
+        <strong>{titulo}</strong>
+        <span>{sub}</span>
+      </span>
+      {acao && <span className="caixa-ata-acao">{acao}</span>}
+    </div>
+  )
+}
+
+const textoDePartes = (n: number) => (n === 1 ? '1 parte' : `${n} partes`)
+
+/** A ata escolhida para mandar: sem arquivo, o "Escolher"; com ele, a caixa com o "Trocar" (9.29). */
+export function AtaEscolhida({
+  arquivos,
+  aoMudar,
+  titulo,
+  rotulo = 'os arquivos do documento',
+}: {
+  arquivos: ArquivoEscolhido[]
+  aoMudar: (a: ArquivoEscolhido[]) => void
+  titulo: string
+  rotulo?: string
+}) {
+  if (arquivos.length === 0) return <EscolherArquivos arquivos={arquivos} aoMudar={aoMudar} rotulo={rotulo} />
+  return (
+    <CaixaDaAta
+      titulo={titulo}
+      sub={`${textoDePartes(arquivos.length)} · escolhida`}
+      acao={
+        <button type="button" className="botao-link" onClick={() => aoMudar([])}>
+          Trocar
+        </button>
+      }
+    />
+  )
+}
+
+/** A ata que já está no sistema, com o link para abrir. */
+export function AtaDoSistema({ ata, titulo, sub }: { ata: DocumentoIgreja; titulo: string; sub: string }) {
+  const partes = ata.partes.length > 0 ? ata.partes : [{ arquivo_caminho: ata.arquivo_caminho }]
+  return <CaixaDaAta titulo={titulo} sub={`${sub} · ${textoDePartes(partes.length)}`} acao={<LinkDocumento caminho={partes[0].arquivo_caminho} />} />
 }
 
 // ---------------------------------------------------------------------
@@ -387,6 +534,7 @@ export function FormDocumento({
   antecipado,
   textoBotao = 'Mandar o documento',
   pelaSecretaria = false,
+  maxAnos = null,
   aoConcluir,
   rodape,
 }: {
@@ -402,6 +550,8 @@ export function FormDocumento({
   textoBotao?: string
   /** a secretaria ou a presidência lança pela ficha da igreja: o documento já entra conferido (decisão de 07/12/2026) */
   pelaSecretaria?: boolean
+  /** a ata: o mandato máximo pelo estatuto da igreja (só avisa; rodada 40) */
+  maxAnos?: number | null
   aoConcluir: Concluir
   rodape?: ReactNode
 }) {
@@ -416,7 +566,7 @@ export function FormDocumento({
   const [validoAte, setValidoAte] = useState(fimDoAno(inicioAlvara))
   const [diretoria, setDiretoria] = useState<EstadoDiretoria>(() => {
     const e = diretoriaInicial(diretoriaAtual, presidente)
-    return antecipado ? { ...e, posse: antecipado.de } : e
+    return antecipado ? mudarPosse(e, antecipado.de) : e
   })
   const [arquivos, setArquivos] = useState<ArquivoEscolhido[]>([])
   const [subindo, setSubindo] = useState<number | null>(null)
@@ -510,7 +660,13 @@ export function FormDocumento({
       )}
       {tipoAtual === 'ata_diretoria' && (
         <>
-          <FormDiretoria estado={diretoria} aoMudar={setDiretoria} ministros={ministros} />
+          {/* a ata no alto, com o Trocar (9.29, rodada 40) */}
+          <AtaEscolhida
+            arquivos={arquivos}
+            aoMudar={setArquivos}
+            titulo={diretoria.posse ? `Ata da eleição de ${formatarData(diretoria.posse)}` : 'A ata da eleição'}
+          />
+          <FormDiretoria estado={diretoria} aoMudar={setDiretoria} ministros={ministros} maxAnos={maxAnos} />
           {naturezaDaIgreja === 'associacao_privada' && (
             <label className="caixa-marcar">
               <input type="checkbox" checked={mudaNatureza} onChange={(e) => setMudaNatureza(e.target.checked)} />
@@ -519,7 +675,7 @@ export function FormDocumento({
           )}
         </>
       )}
-      <EscolherArquivos arquivos={arquivos} aoMudar={setArquivos} />
+      {tipoAtual !== 'ata_diretoria' && <EscolherArquivos arquivos={arquivos} aoMudar={setArquivos} />}
       {rodape}
       {pelaSecretaria && (
         <p className="detalhe">

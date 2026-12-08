@@ -39,6 +39,7 @@ import {
   faltaNaDiretoria,
   fraseDaSuspensao,
   membrosDaDiretoria,
+  mudarPosse,
   resumoDoDocumento,
   type EstadoDiretoria,
   type OpcaoMinistro,
@@ -319,7 +320,9 @@ function AtualizarDocumento({
   // S7-02 (a): começa na natureza da igreja; sem ela, nada marcado (o Cartão CNPJ só sai com a escolha)
   const [natureza, setNatureza] = useState<NaturezaJuridica | null>(() => naturezaInicial(dados.igreja.natureza_juridica))
   const [mudaNatureza, setMudaNatureza] = useState(false)
-  const [diretoria, setDiretoria] = useState<EstadoDiretoria>(() => ({ ...diretoriaInicial(diretoriaEmVigor(dados.documentos, dados.diretoria).membros), posse: inicio }))
+  const [diretoria, setDiretoria] = useState<EstadoDiretoria>(() =>
+    mudarPosse(diretoriaInicial(diretoriaEmVigor(dados.documentos, dados.diretoria).membros), inicio),
+  )
   const [erro, setErro] = useState<string | null>(null)
   const [enviando, umaVez] = useUmaVez()
   const titulo = useRef<HTMLHeadingElement>(null)

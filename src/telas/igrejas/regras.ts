@@ -1,82 +1,56 @@
 // As contas e os textos das telas da igreja (Fase 5.5, partes 5 e 6), fora dos componentes: a situação em uma frase,
-// o resumo de cada documento, a diretoria em vigor (pela ata que vale hoje), a diretoria do formulário ("mesmo
-// mandato para todos", com a exceção) e as igrejas com a situação.
+// o resumo de cada documento e as igrejas com a situação. A diretoria (o mandato com as duas datas, a diretoria em
+// vigor com os cargos acrescentados e as eleições parciais, rodada 40) está em utilitarios/diretoria.ts, sem o banco,
+// para os testes de unidade; daqui ela segue exportada para as telas.
 import { listarIgrejas, type Igreja } from '../../dados/cadastros'
 import { ok } from '../../dados/cliente'
-import {
-  NOME_DA_NATUREZA,
-  NOME_DO_DOCUMENTO,
-  situacaoDasIgrejas,
-  type DocumentoIgreja,
-  type MembroDiretoriaIgreja,
-  type MembroNovo,
-  type SituacaoIgreja,
-  type SituacaoNaLista,
-} from '../../dados/igrejas'
-import { formatarData, hojeIso } from '../../utilitarios/formatos'
-import { fimDoMandato, fraseParaMandar, listaCurta, porqueSuspensa } from '../../utilitarios/regularizacao'
+import { NOME_DA_NATUREZA, NOME_DO_DOCUMENTO, situacaoDasIgrejas, type DocumentoIgreja, type SituacaoIgreja, type SituacaoNaLista } from '../../dados/igrejas'
+import { ehParcial } from '../../utilitarios/diretoria'
+import { formatarData } from '../../utilitarios/formatos'
+import { fraseParaMandar, listaCurta, porqueSuspensa } from '../../utilitarios/regularizacao'
 
-export const nomeDoDocumento = (d: Pick<DocumentoIgreja, 'tipo' | 'descricao'>) =>
-  d.tipo === 'outro' ? (d.descricao ?? NOME_DO_DOCUMENTO.outro) : NOME_DO_DOCUMENTO[d.tipo]
+export {
+  ANOS,
+  ATALHOS_DE_ANOS,
+  comoFicaAParcial,
+  composicaoDaAta,
+  contarAnos,
+  datasDaLinha,
+  diretoriaEmVigor,
+  diretoriaInicial,
+  documentosDoTipo,
+  ehParcial,
+  faixaDoMandato,
+  faltaNaDiretoria,
+  historicoDaDiretoria,
+  membrosDaDiretoria,
+  mudancasEsperando,
+  mudarFim,
+  mudarPosse,
+  pesoDoCargo,
+  faixaDoAcrescimo,
+  type Eleito,
+  type EstadoDiretoria,
+  type EventoDaDiretoria,
+  type Faixa,
+  type LinhaComoFica,
+  type LinhaDiretoria,
+  type OpcaoMinistro,
+} from '../../utilitarios/diretoria'
+
+export const nomeDoDocumento = (d: Pick<DocumentoIgreja, 'tipo' | 'descricao' | 'recompoe_id'>) =>
+  ehParcial(d) ? 'Ata da eleição parcial' : d.tipo === 'outro' ? (d.descricao ?? NOME_DO_DOCUMENTO.outro) : NOME_DO_DOCUMENTO[d.tipo]
 
 /** O que o documento diz: a natureza do Cartão CNPJ, o período do alvará, o mandato da ata. */
 export function resumoDoDocumento(d: DocumentoIgreja): string {
   if (d.tipo === 'cartao_cnpj') return d.natureza ? NOME_DA_NATUREZA[d.natureza] : 'natureza não informada'
   if (d.tipo === 'alvara' && d.valido_ate) return `vale de ${formatarData(d.valido_de)} a ${formatarData(d.valido_ate)}`
+  if (ehParcial(d)) return `eleição parcial · posse em ${formatarData(d.valido_de)}`
   if (d.tipo === 'ata_diretoria' && d.valido_ate) {
     return `mandato de ${formatarData(d.valido_de)} a ${formatarData(d.valido_ate)}${d.muda_natureza ? ' · muda a natureza' : ''}`
   }
   if (d.tipo === 'estatuto') return 'não vence'
   return d.descricao ?? ''
-}
-
-export type OpcaoMinistro = { pessoa_id: string; nome: string; numero?: number | null }
-
-export type LinhaDiretoria = { cargo: string; pessoa_id: string; nome: string; personalizado: boolean; posse: string; anos: number }
-export type EstadoDiretoria = { posse: string; anos: number; mesmo: boolean; linhas: LinhaDiretoria[] }
-
-const CARGOS_SUGERIDOS = ['Presidente', 'Vice-presidente', 'Secretário(a)', 'Tesoureiro(a)']
-export const ANOS = Array.from({ length: 15 }, (_, i) => i + 1)
-
-/** A diretoria para começar: a que está valendo (com os nomes) ou os cargos de sempre. */
-export function diretoriaInicial(atual: MembroDiretoriaIgreja[], presidente?: OpcaoMinistro | null): EstadoDiretoria {
-  const linhas: LinhaDiretoria[] =
-    atual.length > 0
-      ? atual.map((m) => ({ cargo: m.cargo, pessoa_id: m.pessoa_id ?? '', nome: m.pessoa_id ? '' : m.nome, personalizado: false, posse: '', anos: 4 }))
-      : CARGOS_SUGERIDOS.map((cargo, i) => ({
-          cargo,
-          pessoa_id: i === 0 && presidente ? presidente.pessoa_id : '',
-          nome: '',
-          personalizado: false,
-          posse: '',
-          anos: 4,
-        }))
-  return { posse: '', anos: 4, mesmo: true, linhas }
-}
-
-export function datasDaLinha(e: EstadoDiretoria, l: LinhaDiretoria): { inicio: string; fim: string } {
-  const proprio = !e.mesmo || l.personalizado
-  const posse = proprio ? l.posse || e.posse : e.posse
-  const anos = proprio ? l.anos : e.anos
-  return { inicio: posse, fim: posse ? fimDoMandato(posse, anos) : '' }
-}
-
-/** Os cargos prontos para o banco (só os preenchidos). */
-export function membrosDaDiretoria(e: EstadoDiretoria): MembroNovo[] {
-  return e.linhas
-    .filter((l) => l.cargo.trim() && (l.pessoa_id || l.nome.trim()))
-    .map((l) => ({ cargo: l.cargo.trim(), pessoa_id: l.pessoa_id || null, nome: l.pessoa_id ? undefined : l.nome.trim(), ...datasDaLinha(e, l) }))
-}
-
-/** O que falta para a diretoria poder ir (null: pode ir). */
-export function faltaNaDiretoria(e: EstadoDiretoria): string | null {
-  const membros = membrosDaDiretoria(e)
-  if (membros.length === 0) return 'Informe pelo menos um cargo, com quem o ocupa.'
-  if (membros.some((m) => !m.inicio)) return 'Informe a data da posse (a data da ata).'
-  if (e.linhas.some((l) => l.cargo.trim() && !l.pessoa_id && l.nome.trim() && l.nome.trim().length < 5)) {
-    return 'Escreva o nome completo de quem ocupa cada cargo.'
-  }
-  return null
 }
 
 /**
@@ -111,19 +85,6 @@ export function descreverSituacao(s: SituacaoIgreja, hoje: string): string {
   return 'documentos em dia'
 }
 
-/** A ata que vale hoje (conferida, com o período em curso) e a diretoria dela. */
-export function diretoriaEmVigor(documentos: DocumentoIgreja[], diretoria: MembroDiretoriaIgreja[], hoje = hojeIso()) {
-  const atas = documentos.filter((d) => d.tipo === 'ata_diretoria' && d.situacao === 'conferido' && d.valido_ate)
-  const vigente = atas
-    .filter((d) => (d.valido_de ?? '') <= hoje && (d.valido_ate ?? '') >= hoje)
-    .sort((a, b) => (b.valido_de ?? '').localeCompare(a.valido_de ?? '') || (b.conferido_em ?? '').localeCompare(a.conferido_em ?? ''))[0]
-  const proxima = atas.filter((d) => (d.valido_de ?? '') > hoje).sort((a, b) => (a.valido_de ?? '').localeCompare(b.valido_de ?? ''))[0]
-  const daAta = (ata?: DocumentoIgreja) => (ata ? diretoria.filter((m) => m.documento_id === ata.id) : [])
-  // sem ata com diretoria: a informada antes da Fase 5.5 (sem o mandato por cargo)
-  const antiga = diretoria.filter((m) => m.documento_id === null)
-  return { vigente, proxima, membros: vigente ? daAta(vigente) : antiga, daAta, antiga: !vigente && antiga.length > 0 }
-}
-
 export type LinhaIgreja = Igreja & { s: SituacaoNaLista | null }
 
 /** As igrejas com a situação de cada uma (a situação vem do banco, calculada pela data). */
@@ -136,18 +97,3 @@ export async function carregarIgrejasComSituacao() {
 }
 
 export const PASSOS_IGREJA = ['Dados da igreja', 'Endereço e contato', 'Presidente e diretoria', 'Documentos', 'Revisar'] as const
-
-/** O documento de cada tipo: o que vale hoje, o seguinte já conferido (o antecipado), o que espera a conferência e o recusado. */
-export function documentosDoTipo(documentos: DocumentoIgreja[], tipo: DocumentoIgreja['tipo'], hoje = hojeIso()) {
-  const doTipo = documentos.filter((d) => d.tipo === tipo).sort((a, b) => b.criado_em.localeCompare(a.criado_em))
-  const esperando = doTipo.find((d) => d.situacao === 'pendente')
-  const recusado = doTipo[0]?.situacao === 'recusado' ? doTipo[0] : undefined
-  const conferidos = doTipo.filter((d) => d.situacao === 'conferido')
-  if (tipo !== 'ata_diretoria' && tipo !== 'alvara') return { atual: conferidos[0], proximo: undefined, esperando, recusado, todos: doTipo }
-  const comValidade = conferidos.filter((d) => d.valido_ate)
-  const atual = comValidade
-    .filter((d) => (d.valido_de ?? '') <= hoje && (d.valido_ate ?? '') >= hoje)
-    .sort((a, b) => (b.valido_de ?? '').localeCompare(a.valido_de ?? ''))[0]
-  const proximo = comValidade.filter((d) => (d.valido_de ?? '') > hoje).sort((a, b) => (a.valido_de ?? '').localeCompare(b.valido_de ?? ''))[0]
-  return { atual, proximo, esperando, recusado, todos: doTipo }
-}
