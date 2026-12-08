@@ -101,6 +101,14 @@ type Dados = {
   cliente: () => ClienteDoAplicativo
   criarLogin: (email: string, senha: string, extras: { nome?: string; codigoAcesso?: string }) => Promise<{ dados: null; erro: string | null }>
   redefinirSenha: (email: string, codigo: string, senha: string) => Promise<{ dados: null; erro: string | null }>
+  aceitarTermo: (dados: {
+    termoId: string
+    aparelho: string
+    dadoSensivel: boolean
+    receberWhatsapp: boolean | null
+    aparecerAniversariantes: boolean | null
+  }) => Promise<{ dados: null; erro: string | null }>
+  adiarTermo: (termoId: string) => Promise<{ dados: string | null; erro: string | null }>
 }
 
 /** O que o servidor de mentira faz com cada pedido: responde (status e corpo), falha (sem internet) ou fica sem resposta. */
@@ -118,7 +126,8 @@ describe('com o cliente do aplicativo e um servidor de mentira: a conta de quem 
       'dados-conta',
       `export { buscarMinhaConta } from './src/dados/perfis'
        export { cliente } from './src/dados/cliente'
-       export { criarLogin, redefinirSenha } from './src/dados/codigos'`,
+       export { criarLogin, redefinirSenha } from './src/dados/codigos'
+       export { aceitarTermo, adiarTermo } from './src/dados/privacidade'`,
       { VITE_SUPABASE_URL: 'https://exemplo.invalido', VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_ficticia' },
     )
     // o servidor de mentira: o cliente do aplicativo chama o fetch global a cada pedido
@@ -265,6 +274,56 @@ describe('com o cliente do aplicativo e um servidor de mentira: a conta de quem 
     assert.equal(await trocar(), 'Código inválido, vencido ou já usado.')
     respostas['/rest/v1/rpc/redefinir_senha_com_codigo'] = { falha: new TypeError('Failed to fetch') }
     assert.doesNotMatch((await trocar()) ?? '', /pode ter sido trocada/)
+  })
+
+  // O Termo na reunião de 14/12 (reconferência do tempo limite, M-1, 08/12/2026): o aceite que não respondeu a tempo
+  // pode ter sido gravado. A tela do Termo não tem lista para conferir; o segundo toque, com o aceite já gravado, ouve
+  // do banco "Você já aceitou esta versão do termo." (20261121120000_termo_privacidade.sql), e isso é o aceite.
+  const ACEITE = { termoId: 't-ficticio', aparelho: 'Celular · Chrome', dadoSensivel: true, receberWhatsapp: null, aparecerAniversariantes: null }
+  const ACEITE_SEM_RESPOSTA = 'Não tivemos resposta a tempo. Toque em "Aceitar e continuar" de novo: se o aceite já tiver sido gravado, você entra.'
+
+  it('o aceite do Termo que não respondeu a tempo pede o toque de novo, e não o "confira na lista" (na tela do Termo não há lista)', async () => {
+    respostas['/rest/v1/rpc/aceitar_termo'] = 'sem resposta'
+    let erro: string | null | undefined
+    void dados.aceitarTermo(ACEITE).then((r) => (erro = r.erro))
+    await chegou('/rest/v1/rpc/aceitar_termo')
+    await passar(29_999)
+    assert.equal(erro, undefined)
+    await passar(1)
+    assert.equal(erro, ACEITE_SEM_RESPOSTA)
+    // o Safari antigo (o cancelado sem a marca): o mesmo aviso
+    respostas['/rest/v1/rpc/aceitar_termo'] = { falha: new DOMException('The operation was aborted.', 'AbortError') }
+    assert.equal((await dados.aceitarTermo(ACEITE)).erro, ACEITE_SEM_RESPOSTA)
+  })
+
+  it('o segundo toque com o aceite já gravado ("Você já aceitou esta versão do termo.") é o aceite: a pessoa entra', async () => {
+    respostas['/rest/v1/rpc/aceitar_termo'] = { status: 400, corpo: { code: 'P0001', message: 'Você já aceitou esta versão do termo.' } }
+    assert.deepEqual(await dados.aceitarTermo(ACEITE), { dados: null, erro: null })
+    // as outras recusas do banco e o sem internet continuam como antes
+    const recusa = 'Para aceitar, marque também o uso do dado sensível sobre a sua fé (LGPD, art. 11, I).'
+    respostas['/rest/v1/rpc/aceitar_termo'] = { status: 400, corpo: { code: 'P0001', message: recusa } }
+    assert.equal((await dados.aceitarTermo({ ...ACEITE, dadoSensivel: false })).erro, recusa)
+    respostas['/rest/v1/rpc/aceitar_termo'] = { status: 400, corpo: { code: 'P0001', message: 'Versão do termo não encontrada.' } }
+    assert.equal((await dados.aceitarTermo(ACEITE)).erro, 'Versão do termo não encontrada.')
+    respostas['/rest/v1/rpc/aceitar_termo'] = { falha: new TypeError('Failed to fetch') }
+    const semInternet = (await dados.aceitarTermo(ACEITE)).erro
+    assert.ok(semInternet)
+    assert.notEqual(semInternet, ACEITE_SEM_RESPOSTA)
+  })
+
+  it('o "Agora não" do Termo que não respondeu a tempo pede o toque de novo (o adiamento não se repete no banco)', async () => {
+    const ADIAMENTO_SEM_RESPOSTA = 'Não tivemos resposta a tempo. Toque em "Agora não" de novo.'
+    respostas['/rest/v1/rpc/adiar_termo'] = 'sem resposta'
+    let erro: string | null | undefined
+    void dados.adiarTermo('t-ficticio').then((r) => (erro = r.erro))
+    await chegou('/rest/v1/rpc/adiar_termo')
+    await passar(29_999)
+    assert.equal(erro, undefined)
+    await passar(1)
+    assert.equal(erro, ADIAMENTO_SEM_RESPOSTA)
+    // a recusa do banco continua como antes
+    respostas['/rest/v1/rpc/adiar_termo'] = { status: 400, corpo: { code: 'P0001', message: 'Não há termo a adiar.' } }
+    assert.equal((await dados.adiarTermo('t-ficticio')).erro, 'Não há termo a adiar.')
   })
 
   it('o cliente do aplicativo tem o tempo limite: a lista que não responde desiste em 20 s', async () => {
