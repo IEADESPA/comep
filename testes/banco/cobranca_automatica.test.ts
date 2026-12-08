@@ -163,6 +163,15 @@ describe('A cobrança automática — a rotina diária (Onda 1, entrega 1)', () 
       assert.equal(await m.total(), 0)
     })
 
+    it('liberada só a partir de amanhã, o "Gerar agora" ainda não gera hoje: ele compara o dia de hoje', async () => {
+      const m = await montar()
+      await m.db.exec('update public.config_financeiro set cobranca_automatica_desde = interno.hoje_comep() + 1 where id')
+      await assert.rejects(gerarAgora(m, m.tesouraria, 2027), erroComCodigo(RECUSADO))
+      assert.equal(await m.total(), 0)
+      await m.db.exec('update public.config_financeiro set cobranca_automatica_desde = interno.hoje_comep() where id')
+      assert.equal(await gerarAgora(m, m.tesouraria, 2027), 4 * 12)
+    })
+
     it('um valor lançado por engano valendo desde janeiro de 2027 não vira cobrança, e liberada, só do exercício de hoje', async () => {
       const m = await montar()
       await m.db.exec(
@@ -246,6 +255,26 @@ describe('A cobrança automática — a rotina diária (Onda 1, entrega 1)', () 
         )
       }
       assert.equal(await m.liberadaDesde(), null)
+    })
+
+    it('as permissões: só quem tem login chama a liberação da API; a função interna e a regra não são da API', async () => {
+      const m = await montar()
+      const pode = async (papel: string, funcao: string) =>
+        (await m.db.query<{ p: boolean }>("select has_function_privilege($1, $2, 'execute') as p", [papel, funcao])).rows[0].p
+      assert.equal(await pode('authenticated', 'public.liberar_cobranca_automatica()'), true)
+      for (const papel of ['anon', 'public']) {
+        assert.equal(await pode(papel, 'public.liberar_cobranca_automatica()'), false, papel)
+      }
+      for (const papel of ['anon', 'authenticated', 'public']) {
+        for (const funcao of [
+          'interno.liberar_cobranca_automatica(date)',
+          'interno.cobranca_liberada(date)',
+          'interno.vencimento_depois_da_liberacao(date)',
+          'interno.rodar_cobrancas(timestamptz)',
+        ]) {
+          assert.equal(await pode(papel, funcao), false, `${papel} ${funcao}`)
+        }
+      }
     })
   })
 
