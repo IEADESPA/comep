@@ -1,0 +1,78 @@
+# Histórico de versões — COMEP
+
+O que mudou no sistema, em linguagem de quem usa, por entrega. A versão mais nova fica em cima. As datas são as da
+entrada na `main` (que publica o site). O detalhe técnico de cada entrega está em `docs/revisoes/`.
+
+A partir da produção, o sistema adota o versionamento semântico (por exemplo, 1.2.0): o primeiro número muda com uma
+mudança grande, o segundo com função nova e o terceiro com correção. A versão **1.0.0** é a da produção de
+30/11/2026; a marca dela no GitHub ainda vai ser feita (diagnóstico de 07/12/2026). As versões de antes eram só de
+teste (`N.0-teste.M`), com dados fictícios.
+
+## [Ainda não lançado]
+
+Em preparo para a reunião de 14/12/2026, cada um no seu ramo, com a revisão no portão:
+
+- **"Presidente da igreja" no lugar de "pastor presidente"** em todas as telas, mensagens e avisos; no site, "ministros" no lugar de "pastores e líderes"; a função "Pastor de congregação" vira "Dirigente congregacional".
+- **As telas no celular:** a tela que fica cortada ao escolher o arquivo dos documentos da igreja, a tela branca ao acrescentar um documento depois dos cargos e o espaço em branco que fica quando o teclado do celular some.
+- **Financeiro, os detalhes do saldo inicial e do estorno** (PR #69, à espera da decisão sobre a verificação).
+
+Mudanças feitas na configuração da produção, sem versão nova (decisões do presidente): a cobrança passou a começar em
+01/04/2027, e a carga inicial dos associados vai até a AGO de 28/04/2027 (07/12/2026).
+
+## 1.0.0 — 30/11/2026 — a produção
+
+O site oficial (`ieadespa.github.io/comep/`) passou a usar o banco de produção, com dados reais. O ambiente de teste
+continua em `/comep/teste/`, com a faixa amarela.
+
+**O que está aberto na produção:** Início, Meu pedido, Meu perfil, Minhas mensalidades, Minha igreja, Cadastrar a
+minha igreja, Inscrições, Ministros, Igrejas, Financeiro, Conselho Fiscal, Configurações, Perfis de acesso e Auditoria.
+Os outros módulos aparecem no menu como "Em breve" e entram depois de homologados.
+
+O que entrou entre 25/11 e 30/11/2026, para o lançamento:
+
+- **A carga inicial:** o ministro que já era do COMEP faz o pedido pelo "Quero me associar", e a secretaria aprova num passo só, como "associado anterior ao sistema", com a fila ao vivo e o número de registro sem buraco. O ministro cuja igreja ainda não está no sistema é aprovado "em regularização".
+- **A igreja muda direto os dados dos ministros dela** (o título, a consagração, a função, o ponto e o "saiu da igreja"), e a secretaria do COMEP vê e desfaz. O título suspenso pela igreja não some por outro caminho.
+- **A correção com o documento:** o dado que exige prova (o nome, o CPF, a filiação, o título) só muda com o documento anexo, que a secretaria confere item por item; o documento é apagado 30 dias depois da resposta. A igreja pede a correção do nome e do CNPJ com o Cartão CNPJ.
+- **As regras novas da regularização das igrejas:** 30 dias depois da ativação para o documento que falta, o alvará do ano com tolerância até 31/01, a natureza jurídica pelo Cartão CNPJ conferido; para ativar bastam os dados, o endereço, quem preside e o Cartão CNPJ.
+- **Os perfis de acesso numa tela nova**, com o motivo de cada perfil dado; o código de acesso antigo deixa de valer quando a pessoa ganha um perfil da diretoria.
+- **As Configurações em cartões**, e o termo de uso de dados com o "Agora não" por 7 dias e a retirada do consentimento.
+- **Segurança e privacidade:** os avisos no celular com limites, a tesouraria vê só os comprovantes de pagamento, os textos com tamanho máximo, o limite de tentativas do CPF, o CPF e a filiação mascarados na auditoria.
+- **Financeiro:** o saldo inicial não muda depois do primeiro lançamento nem num mês aprovado pelo Conselho Fiscal; o evento não se liga a lançamento de outra origem; o aviso do estorno.
+- **Desempenho e estabilidade** das telas para muita gente ao mesmo tempo; as correções da homologação (D-05 a D-16).
+
+## Versões de teste (dados fictícios)
+
+### 5.5.0-teste — 17/11 a 24/11/2026 — Fase 5.5: patrimônio, assembleia on-line, telas novas e site vivo
+
+- **Patrimônio e empréstimo às igrejas:** os bens, a agenda, o pedido com o termo de compromisso, a retirada, a devolução e a baixa.
+- **Votações e enquetes on-line**, com o voto secreto ou aberto e o item da pauta votado pelo celular dos presentes.
+- **Pedido de Assembleia Extraordinária on-line**, com as assinaturas dos associados.
+- **O site vivo:** a diretoria e as igrejas do COMEP no site, e os números na página inicial.
+- **As telas novas**, em 14 partes: a moldura, o sino e o Início; o módulo Ministros e inscrições; a análise do pedido item por item; a regularização das igrejas (secretaria e pastor); os modelos da credencial e a impressão nova; o Financeiro em 6 funções; o Conselho Fiscal mês a mês; as notificações no celular; a blindagem do Financeiro (toda entrada e saída chega ao caixa com a origem); a segurança e a privacidade (o termo de uso de dados); as assembleias ao vivo (a portaria com o código, o roteiro, o telão e as resoluções).
+
+### 5.0-teste — 14/11/2026 — Fase 5: igrejas, comissões, eventos e comunicação
+
+- A igreja como instituição (o estatuto, o Cartão CNPJ, a diretoria) e o presidente de igreja.
+- As comissões; os eventos e projetos com a inscrição pelo site e a Agenda; o mural de avisos e o painel da presidência.
+- A revisão geral da Fase 5.
+
+### 4.0-teste — 13/11 e 14/11/2026 — Fase 4: assembleias, reuniões e diretoria
+
+- A convocação com 30 dias, a pauta e o edital no site; a presença pelo QR Code e as justificativas de falta; o quórum, as votações, os desligamentos e a ata assinada; a diretoria e o Conselho Fiscal com os mandatos e os perfis pelo cargo.
+- A entrega 4.5: as regras das respostas da diretoria de 14/11/2026. A revisão geral da Fase 4.
+
+### 3.0-teste — 13/11/2026 — Fase 3: credencial do associado
+
+- Os dados da credencial; a credencial digital, a validação pública pelo QR Code e a impressão para dobrar e plastificar; o editor do modelo. A revisão geral da Fase 3.
+
+### 2.0-teste — 12/11 e 13/11/2026 — Fase 2: financeiro
+
+- As contribuições (mensal ou anual, em dia ou em atraso, o pagamento informado com comprovante); o caixa com as despesas autorizadas pelo presidente; a taxa de inscrição isenta e configurável; a prestação de contas com o balanço, o parecer do Conselho Fiscal, o orçamento e os relatórios. A revisão geral da Fase 2.
+
+### 1.0-teste — 11/11 e 12/11/2026 — Fase 1: associação, ministros e igrejas
+
+- Os cadastros de igrejas, ministros, perfis de acesso e auditoria; as Configurações; o pedido de associação e os códigos de acesso sem e-mail; o portal do ministro (Meu perfil, troca de igreja, Minha igreja). A revisão geral, a produção preparada sem dados e o teste com dados fictícios.
+
+### 0.1 — 11/11/2026 — Fase 0: a fundação
+
+- O aplicativo instalável, o login, o menu por perfil, o banco com as regras de acesso e a auditoria, o site institucional com as cores do COMEP, o backup semanal criptografado e o aviso anti-pausa.
