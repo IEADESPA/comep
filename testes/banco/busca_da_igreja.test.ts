@@ -393,5 +393,33 @@ describe('A busca da igreja (9.26)', () => {
       await assert.rejects(salvar(pastorA, igrejaArquivada, ['X Fictício']), erroComCodigo(SEM_PERMISSAO))
       await assert.rejects(salvar(secretaria, igrejaArquivada, ['X Fictício']), erroComCodigo(BLOQUEADO_PELO_BANCO))
     })
+
+    // A resposta do presidente às perguntas do PR #140 (08/12/2026): o nome conhecido igual à SIGLA de outra igreja é
+    // proibido (a mensagem não diz qual igreja); igual ao NOME de outra, pode (há três "Ministério do Céu" na cidade)
+    it('barra o nome conhecido igual à sigla de outra igreja (com ou sem pontos, espaço ou maiúscula), sem dizer qual', async () => {
+      const antes = await nomesDe(igrejaA)
+      // a B (IBFAV) e a C (CCAV) estão na busca; a que está em análise (IAVA) já tem a sigla guardada (o índice único)
+      for (const nome of ['IBFAV', 'ibfav', 'I.B.F.A.V.', 'IBF AV', 'CCAV', 'iava']) {
+        for (const quem of [secretaria, presidencia, pastorA]) {
+          await assert.rejects(
+            salvar(quem, igrejaA, [...antes, nome]),
+            (erro: { code?: string; message?: string }) =>
+              erro.code === BLOQUEADO_PELO_BANCO &&
+              erro.message === `"${nome}" é a sigla de outra igreja e não pode ficar em "Também conhecida como".`,
+            `${nome} (${quem === pastorA ? 'quem preside' : 'secretaria ou presidência'})`,
+          )
+        }
+      }
+      assert.deepEqual(await nomesDe(igrejaA), antes, 'nada foi gravado')
+    })
+
+    it('pode a própria sigla, a sigla da igreja arquivada e o NOME de outra igreja (há três "Ministério do Céu")', async () => {
+      const ceuA = await igreja('Ministério do Céu', 'MCEUF', null, null, 'sem_registro')
+      const ceuB = await igreja('Ministério do Céu', 'MDCF', null, null, 'sem_registro')
+      await salvar(pastorB, igrejaB, ['Ministério do Céu', 'IBFAV', 'IAAV'])
+      assert.deepEqual(await nomesDe(igrejaB), ['Ministério do Céu', 'IBFAV', 'IAAV'])
+      const ids = (await buscar(comum, 'ministério do céu')).map((a) => a.id)
+      for (const id of [ceuA, ceuB, igrejaB]) assert.ok(ids.includes(id), JSON.stringify(ids))
+    })
   })
 })

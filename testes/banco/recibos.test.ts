@@ -340,4 +340,93 @@ describe('O recibo do pagamento (10.11)', () => {
       }
     })
   })
+
+  // A resposta do presidente às perguntas do PR #140 (08/12/2026): pelo PIX confirmado, um aviso só, o do recibo. O
+  // "Comprovante conferido" sai só quando a confirmação não dá recibo; nenhum outro aviso some.
+  describe('um aviso só por pagamento confirmado (decisão do presidente, 08/12/2026)', () => {
+    /** Os títulos dos avisos que a ação mandou à pessoa (os que não existiam antes), em ordem alfabética. */
+    const avisosNovos = async (pessoa: string, acao: () => Promise<unknown>) => {
+      const antes = (await db.query<{ id: string }>('select id from public.notificacoes where pessoa_id = $1', [pessoa])).rows.map((l) => l.id)
+      await acao()
+      return (
+        await db.query<{ titulo: string }>('select titulo from public.notificacoes where pessoa_id = $1 and not (id = any ($2::uuid[])) order by titulo', [
+          pessoa,
+          antes,
+        ])
+      ).rows.map((l) => l.titulo)
+    }
+    const informar = async (cobrancas: string[]) => {
+      await chamar(outroMinistro, "select public.informar_pagamento($1::uuid[], current_date, 'PIX', null, null)", [cobrancas])
+      return (
+        await db.query<{ id: string }>(
+          "select id from public.informes_pagamento where cobranca_id = any ($1::uuid[]) and situacao = 'pendente' order by array_position($1::uuid[], cobranca_id)",
+          [cobrancas],
+        )
+      ).rows.map((l) => l.id)
+    }
+    const confirmar = (informe: string) => chamar(presidencia, 'select public.analisar_informe($1, true, null)', [informe])
+    const tituloDoRecibo = (r: Recibo) => `Recibo nº ${String(r.numero).padStart(4, '0')}/${r.ano}`
+
+    it('pelo PIX: o ministro recebe só o "Recibo nº …"; o "Comprovante conferido" não vai junto', async () => {
+      const novembro = await cobranca(pessoaOutro, '2025-11-01')
+      const [informe] = await informar([novembro])
+      const avisos = await avisosNovos(pessoaOutro, () => confirmar(informe))
+      assert.deepEqual(avisos, [tituloDoRecibo(await reciboDa(novembro))])
+    })
+
+    it('um PIX de três meses: três recibos e três avisos, um de cada; nenhum "Comprovante conferido"', async () => {
+      const meses = [await cobranca(pessoaOutro, '2025-12-01'), await cobranca(pessoaOutro, '2026-01-01'), await cobranca(pessoaOutro, '2026-02-01')]
+      const informes = await informar(meses)
+      assert.equal(informes.length, 3)
+      const avisos = await avisosNovos(pessoaOutro, async () => {
+        for (const informe of informes) await confirmar(informe)
+      })
+      const recibos = await Promise.all(meses.map((m) => reciboDa(m)))
+      assert.deepEqual(avisos, recibos.map(tituloDoRecibo).sort())
+    })
+
+    it('o comprovante recusado continua avisando ("Comprovante não confirmado"), sem recibo', async () => {
+      const marco = await cobranca(pessoaOutro, '2026-03-01')
+      const [informe] = await informar([marco])
+      const avisos = await avisosNovos(pessoaOutro, () =>
+        chamar(presidencia, "select public.analisar_informe($1, false, 'O comprovante está ilegível')", [informe]),
+      )
+      assert.deepEqual(avisos, ['Comprovante não confirmado'])
+      assert.equal(await reciboDa(marco), undefined)
+    })
+
+    it('a confirmação que não dá recibo (a contribuição de R$ 0,00) continua avisando "Comprovante conferido"', async () => {
+      const abril = await cobranca(pessoaOutro, '2026-04-01', 'mensal', 0)
+      const [informe] = await informar([abril])
+      const avisos = await avisosNovos(pessoaOutro, () => confirmar(informe))
+      assert.equal(await reciboDa(abril), undefined, 'sem valor, não entra no caixa nem dá recibo')
+      assert.deepEqual(avisos, ['Comprovante conferido'])
+    })
+
+    it('o recibo cancelado pelo estorno não cala o aviso da confirmação seguinte que não dá recibo', async () => {
+      const junho = await cobranca(pessoaOutro, '2026-06-01', 'mensal', 0)
+      await chamar(tesouraria, "select public.registrar_pagamento($1, current_date, 5, 'Dinheiro', 'Pagou sem dever (teste)')", [junho])
+      const cancelado = await reciboDa(junho)
+      await chamar(tesouraria, "select public.cancelar_lancamento($1, 'Não devia nada')", [await lancamentoDa(junho)])
+      const [informe] = await informar([junho])
+      const avisos = await avisosNovos(pessoaOutro, () => confirmar(informe))
+      assert.equal((await reciboDa(junho)).id, cancelado.id, 'nenhum recibo novo')
+      assert.deepEqual(avisos, ['Comprovante conferido'])
+    })
+
+    it('em dinheiro, só o recibo; o estorno avisa "Pagamento estornado"; pago de novo pelo PIX, só o recibo novo', async () => {
+      const maio = await cobranca(pessoaOutro, '2026-05-01')
+      assert.deepEqual(await avisosNovos(pessoaOutro, () => pagarEmDinheiro(maio)), [tituloDoRecibo(await reciboDa(maio))])
+      const lancamento = await lancamentoDa(maio)
+      assert.deepEqual(
+        await avisosNovos(pessoaOutro, () => chamar(tesouraria, "select public.cancelar_lancamento($1, 'Registrado na pessoa errada')", [lancamento])),
+        ['Pagamento estornado'],
+      )
+      const [informe] = await informar([maio])
+      const avisos = await avisosNovos(pessoaOutro, () => confirmar(informe))
+      const novo = await reciboDa(maio)
+      assert.equal(novo.situacao, 'valido')
+      assert.deepEqual(avisos, [tituloDoRecibo(novo)])
+    })
+  })
 })
