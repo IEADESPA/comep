@@ -166,7 +166,11 @@ test('o presidente confere sozinho os 4 documentos que lançou pela tela de ante
       await expect.poll(() => documentosNaFila(page)).toBe(naFila - 4)
       await expect(fila.getByRole('link', { name: igreja, exact: true })).toHaveCount(0)
       await expect.poll(() => documentosNoMenu(page)).toBe(noMenu - 4)
-      await page.unroute(FICHAS)
+      // Tira a rota só depois de entregar o que ela ainda segura: o menu do módulo também lê as fichas (a situação das
+      // igrejas) e, com o banco lento, esse pedido ainda está no handler. O page.unroute faria o Playwright continuar
+      // sozinho o pedido em andamento, e o fulfill que chega depois falharia com "Route is already handled!"
+      // (verificação do GitHub de 08/12/2026). Neste ponto, é a única rota da página.
+      await page.unrouteAll({ behavior: 'wait' })
       await page.goto(`${endereco}/documentos`)
 
       // 4. Ele mesmo confere: os 3 documentos na lista e a ata na Diretoria ("Conferir e aceitar")
@@ -192,8 +196,8 @@ test('o presidente confere sozinho os 4 documentos que lançou pela tela de ante
     async () => {
       // Limpeza: tira o perfil, arquiva o pastor e a igreja de teste, com a recusa do que ainda esperar a conferência
       // (nada se apaga)
-      await page.unroute(ENVIAR_DOCUMENTO)
-      await page.unroute(FICHAS)
+      // as rotas que ficaram, se o passo parou no meio: sem o erro do pedido que ainda estiver num handler
+      await page.unrouteAll({ behavior: 'ignoreErrors' })
       await tirarPresidenciaSeTiver(page, pastor)
       await arquivarAssociadoSeAberto(page, pastor)
       if (endereco) await arquivarIgrejaDoPastorDeTeste(page, igreja, endereco)
