@@ -566,7 +566,7 @@ export function CobrancasDoAno({ concluir, somenteLeitura }: { concluir: Conclui
       </div>
       <p className="detalhe">
         As cobranças esperam a liberação depois da AGO, que pode mudar os valores: até lá, nada é gerado, nem sozinho nem pelo
-        &quot;Gerar agora&quot;. Na liberação, nenhuma mensalidade nasce vencida: a que vence até o dia dela não é gerada. Depois, o
+        &quot;Gerar agora&quot;. Na liberação, nenhuma mensalidade nasce vencida: a que já venceu não é gerada. Depois, o
         sistema gera sozinho, todo dia às 3 h, as cobranças que faltam para cada associado ativo: as mensalidades (ou a anuidade,
         para quem escolheu) pelo valor da categoria. Jubilado não recebe cobrança. &quot;Gerar agora&quot; faz o mesmo na hora, para o
         exercício escolhido: nada se repete.

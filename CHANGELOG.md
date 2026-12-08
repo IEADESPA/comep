@@ -18,7 +18,7 @@ Em preparo para a reunião de 14/12/2026, cada um no seu ramo, com a revisão no
 
 Da Onda 1 (a produção até 23/12/2026, depois da reunião):
 
-- **As cobranças das mensalidades esperam a AGO:** até lá, nada é gerado, nem pelo botão "Gerar agora". Depois da AGO, com os valores aprovados lançados, a tesouraria ou a presidência liberam a cobrança (uma vez só), e o sistema passa a gerar sozinho, todo dia às 3 h, o que falta no exercício. Nenhuma mensalidade nasce vencida: a que vence até o dia da liberação não é gerada, e o anual de quem escolheu cobre os mesmos meses.
+- **As cobranças das mensalidades esperam a AGO:** até lá, nada é gerado, nem pelo botão "Gerar agora". Depois da AGO, com os valores aprovados lançados, a tesouraria ou a presidência liberam a cobrança (uma vez só), e o sistema passa a gerar sozinho, todo dia às 3 h, o que falta no exercício. A liberação só abre com os valores aprovados pela assembleia (a data e a ata). Nenhuma mensalidade nasce vencida: a que já venceu no dia da liberação não é gerada, e o anual de quem escolheu cobre os mesmos meses.
 - **Os prazos da regularização das igrejas na virada do ano:** o documento mandado dentro do prazo e ainda na conferência não suspende a igreja, e a recusa dá 7 dias inteiros para mandar de novo.
 
 Mudanças feitas na configuração da produção, sem versão nova (decisões do presidente): a cobrança passou a começar em
