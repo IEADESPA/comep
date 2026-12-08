@@ -95,11 +95,11 @@ export function DiretoriaDaMinhaIgreja({
           vigor={membros}
           ministros={ministros}
           cargoMarcado={busca.get('cargo')}
-          cabecalho={(p) =>
+          cabecalho={(p, voltarAosCargos) =>
             p === 'cargos' ? (
               <TituloDaMudanca titulo="Eleição parcial · só os cargos eleitos" curto="Eleição parcial" voltar={DIRETORIA} />
             ) : (
-              <TituloDaMudanca titulo="Eleição parcial · confira e mande" curto="Confira e mande" voltar={DIRETORIA} />
+              <TituloDaMudanca titulo="Eleição parcial · confira e mande" curto="Confira e mande" voltar={DIRETORIA} aoVoltar={voltarAosCargos} />
             )
           }
           aoConcluir={depoisDeMandar}

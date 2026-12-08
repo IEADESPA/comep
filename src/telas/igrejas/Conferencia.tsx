@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { Aviso, BotaoConfirmar, Mensagem, MostrarCarga } from '../../componentes/Basicos'
-import { Ladrilho } from '../../componentes/Icone'
+import { Icone, Ladrilho } from '../../componentes/Icone'
 import { CabecalhoFuncao } from '../../componentes/MenuDoModulo'
 import { Selo } from '../../componentes/Telas'
 import { arquivarIgreja, buscarIgreja, type Igreja } from '../../dados/cadastros'
@@ -94,6 +94,7 @@ export function ParaConferir({ parte }: { parte: 'novas' | 'documentos' }) {
               )}
             </section>
           ) : (
+            <>
             <section className="bloco" aria-labelledby="titulo-docs">
               <h2 id="titulo-docs">Documentos das igrejas ({docs.length})</h2>
               {docs.length === 0 ? (
@@ -110,6 +111,8 @@ export function ParaConferir({ parte }: { parte: 'novas' | 'documentos' }) {
                 </ul>
               )}
             </section>
+            <TresJeitos />
+            </>
           )
         }
       </MostrarCarga>
@@ -126,14 +129,46 @@ function LinhaDaFila({ igrejaId, igreja, l }: { igrejaId: string; igreja: string
         <Link to={`/igrejas/${igrejaId}`} className="fila-igreja">
           {igreja}
         </Link>
-        <span>{l.texto}</span>
+        <span>
+          {l.texto}
+          <span className="so-celular"> · {formatarDataDeInstante(l.enviadoEm)}</span>
+        </span>
       </span>
       <span className={`chip ${l.tipo === 'Cargo acrescentado' ? 'area-financas' : l.tipo === 'Eleição parcial' ? 'area-eventos' : 'chip-neutro'}`}>{l.tipo}</span>
       <span className="detalhe fila-quando">enviado em {formatarDataDeInstante(l.enviadoEm)}</span>
-      <Link to={l.conferir} className="link-forte" aria-label={`Conferir: ${igreja}, ${l.texto}`}>
+      <Link to={l.conferir} className="link-forte fila-conferir-link" aria-label={`Conferir: ${igreja}, ${l.texto}`}>
         Conferir
       </Link>
     </li>
+  )
+}
+
+/** A legenda dos três jeitos de mudar a diretoria (9.30): no computador, em três colunas; no celular, uma nota. */
+function TresJeitos() {
+  return (
+    <>
+      <section className="bloco tres-jeitos so-computador" aria-labelledby="titulo-tres-jeitos">
+        <h2 id="titulo-tres-jeitos">Os três jeitos de mudar a diretoria</h2>
+        <ul>
+          <li>
+            <span className="chip area-financas">Cargo acrescentado</span>
+            <span>O cargo que faltou, na mesma ata. Sem arquivo novo: confira pela ata que já está aqui.</span>
+          </li>
+          <li>
+            <span className="chip area-eventos">Eleição parcial</span>
+            <span>Uma ata nova só com os cargos eleitos. Os outros continuam; quem sai deixa o cargo na véspera da posse.</span>
+          </li>
+          <li>
+            <span className="chip chip-neutro">Ata nova</span>
+            <span>A diretoria toda, como hoje: como estava e como fica.</span>
+          </li>
+        </ul>
+      </section>
+      <p className="nota-com-icone so-celular">
+        <Icone nome="check" tamanho={16} />
+        <span>Cada mudança da diretoria vem com o tipo: cargo acrescentado, eleição parcial ou ata nova.</span>
+      </p>
+    </>
   )
 }
 

@@ -358,7 +358,7 @@ export function FormDiretoria({
         </label>
         <LinhaDoEstatuto maxAnos={maxAnos} passou={passou} />
       </section>
-      <ul className="linhas-diretoria" aria-label="Cargos da diretoria">
+      <ul className="lista-linhas bloco linhas-diretoria" aria-label="Cargos da diretoria">
         {estado.linhas.map((l, i) => {
           const proprio = !estado.mesmo || l.personalizado
           const datas = datasDaLinha(estado, l)

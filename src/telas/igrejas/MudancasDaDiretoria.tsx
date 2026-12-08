@@ -18,12 +18,18 @@ import { comoFicaAParcial, faixaDoAcrescimo, pesoDoCargo, type Eleito, type Opca
 const numero = (n: number) => String(n).padStart(4, '0')
 
 /** O título da página, com a seta de voltar (no celular, o título curto). */
-export function TituloDaMudanca({ titulo, curto, voltar }: { titulo: string; curto: string; voltar: string }) {
+export function TituloDaMudanca({ titulo, curto, voltar, aoVoltar }: { titulo: string; curto: string; voltar: string; aoVoltar?: () => void }) {
   return (
     <div className="titulo-com-voltar titulo-da-mudanca">
-      <Link to={voltar} className="voltar-celular" aria-label="Voltar à diretoria">
-        <Icone nome="voltar" tamanho={24} traco={2.4} />
-      </Link>
+      {aoVoltar ? (
+        <button type="button" className="voltar-celular voltar-botao" aria-label="Voltar aos cargos" onClick={aoVoltar}>
+          <Icone nome="voltar" tamanho={24} traco={2.4} />
+        </button>
+      ) : (
+        <Link to={voltar} className="voltar-celular" aria-label="Voltar à diretoria">
+          <Icone nome="voltar" tamanho={24} traco={2.4} />
+        </Link>
+      )}
       <h1 id="titulo-mudanca">
         <span className="so-computador">{titulo}</span>
         <span className="so-celular">{curto}</span>
@@ -278,7 +284,7 @@ export function FormEleicaoParcial({
   cargoMarcado?: string | null
   pelaSecretaria?: boolean
   /** o título da página em cada passo (na ficha, nenhum) */
-  cabecalho?: (passo: 'cargos' | 'confira') => ReactNode
+  cabecalho?: (passo: 'cargos' | 'confira', voltarAosCargos: () => void) => ReactNode
   aoConcluir: Concluir
   aoCancelar: () => void
 }) {
@@ -360,7 +366,7 @@ export function FormEleicaoParcial({
     const primeiro = comoFica.linhas.find((l) => l.sai)
     return (
       <>
-      {cabecalho?.('confira')}
+      {cabecalho?.('confira', () => setPasso('cargos'))}
       <div className="pagina-duas-colunas" aria-label="Eleição parcial: confira e mande" role="form">
         <div className="coluna-principal">
           <section className="bloco" aria-label="Como a diretoria vai ficar">
@@ -389,7 +395,7 @@ export function FormEleicaoParcial({
           </section>
         </div>
         <aside className="coluna-lado">
-          <section className="bloco" aria-label="A ata">
+          <section className="bloco so-computador" aria-label="A ata">
             <h2>A ata</h2>
             <CaixaDaAta
               titulo={tituloDaAta}
@@ -405,7 +411,7 @@ export function FormEleicaoParcial({
           </section>
           <FaixaDoResultado faixa={comoFica.faixa} />
           {!pelaSecretaria && primeiro && (
-            <p className="nota-com-icone">
+            <p className="nota-com-icone so-computador">
               <Icone nome="relogio" tamanho={16} />
               <span>
                 Até a secretaria conferir, a diretoria em vigor fica como está: {primeiro.sai} continua no sistema como {primeiro.cargo.toLowerCase()}.
@@ -428,7 +434,7 @@ export function FormEleicaoParcial({
 
   return (
     <>
-    {cabecalho?.('cargos')}
+    {cabecalho?.('cargos', () => setPasso('cargos'))}
     <form
       className="pagina-duas-colunas"
       aria-label="Eleição parcial: os cargos eleitos"
@@ -467,7 +473,9 @@ export function FormEleicaoParcial({
                       />
                       <CargoENome cargo={m.cargo} nome={m.nome} />
                     </label>
-                    <span className="detalhe">continua · até {formatarData(fimDaDiretoria)}</span>
+                    <span className="detalhe">
+                      continua<span className="so-computador"> · até {formatarData(fimDaDiretoria)}</span>
+                    </span>
                   </li>
                 )
               }
@@ -566,15 +574,18 @@ export function FormEleicaoParcial({
         {mudouOFim ? (
           <>
             <FaixaDoResultado faixa={comoFica.faixa} />
-            <section className="bloco" aria-label="Depois do fim da diretoria">
+            <section className="bloco so-computador" aria-label="Depois do fim da diretoria">
               <h2>E se for depois de {formatarData(fimDaDiretoria)}?</h2>
               <p className="detalhe">
                 Também pode. O cargo segue até a data da ata; mas, quando a diretoria toda for eleita de novo, vale a ata nova.
               </p>
             </section>
+            <p className="detalhe so-celular">
+              Pode ser qualquer dia, antes ou depois de {formatarData(fimDaDiretoria)}. Depois do fim da diretoria, vale a ata nova da diretoria toda.
+            </p>
           </>
         ) : (
-          <section className="bloco" aria-label="Como funciona">
+          <section className="bloco so-computador" aria-label="Como funciona">
             <h2>Como funciona</h2>
             <ul className="lista-com-icones">
               <li>
