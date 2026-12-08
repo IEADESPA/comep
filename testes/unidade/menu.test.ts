@@ -39,6 +39,11 @@ describe('o menu do módulo', () => {
     assert.deepEqual(onde('/financeiro/orcamento/plano'), ['financeiro', 'orcamento', 'Plano anual de trabalho'])
   })
 
+  it('o recibo (rodada 39): a página do ministro e o recibo na tesouraria ficam em Contribuições', () => {
+    assert.deepEqual(onde('/financeiro/contribuicoes/ministros/abc'), ['financeiro', 'contribuicoes', 'Situação dos ministros'])
+    assert.deepEqual(onde('/financeiro/recibos/abc'), ['financeiro', 'contribuicoes', null])
+  })
+
   it('o começo do módulo (que leva à primeira função) já é do módulo, sem função acesa', () => {
     assert.deepEqual(onde('/financeiro'), ['financeiro', null, null])
     assert.deepEqual(onde('/patrimonio'), ['patrimonio', null, null])

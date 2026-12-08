@@ -9,6 +9,7 @@ import { ok } from '../../dados/cliente'
 import { formatarReais } from '../../dados/configuracoes'
 import { buscarRecibo, urlConferirRecibo, type Recibo } from '../../dados/recibos'
 import { buscarDadosComep, type DadosComep } from '../../dados/site'
+import { useNaTrilha } from '../../estado/trilha'
 import { useCarregar } from '../../estado/useCarregar'
 import { diaMes, formatarDiaEHora } from '../../utilitarios/formatos'
 import { arquivoDoRecibo, comoPagou, numeroDoRecibo, oQuePagou } from '../../utilitarios/recibo'
@@ -27,6 +28,8 @@ function Conteudo({ id }: { id: string }) {
     if (recibo.erro !== null) return recibo
     return ok({ recibo: recibo.dados, comep: comep.erro === null ? comep.dados : null })
   })
+  // a trilha do alto: "Minhas mensalidades › Recibo"
+  useNaTrilha('Recibo')
   return (
     <div className="tela-nova recibo-tela">
       <MostrarCarga carga={carga} recarregar={recarregar}>

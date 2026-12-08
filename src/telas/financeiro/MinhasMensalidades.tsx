@@ -21,6 +21,7 @@ import {
 import { recibosDe, type Recibo } from '../../dados/recibos'
 import { useSessao } from '../../estado/contexto'
 import { useCarregar } from '../../estado/useCarregar'
+import { useTelaLarga } from '../../estado/useTelaLarga'
 import { useUmaVez } from '../../estado/useUmaVez'
 import { avisosDaMensalidade } from '../../utilitarios/avisosDaMensalidade'
 import { diaMes, formatarData, hojeIso } from '../../utilitarios/formatos'
@@ -64,6 +65,7 @@ export function MinhasMensalidades() {
 function Conteudo({ pessoaId }: { pessoaId: string }) {
   const hoje = hojeIso()
   const exercicio = exercicioDe(hoje)
+  const larga = useTelaLarga()
   const [retorno, setRetorno] = useState<{ sucesso?: string; erro?: string }>({})
   // as contribuições marcadas no "Informar pagamento" (o botão "Enviar comprovante" de cada mês já marca)
   const [marcadas, setMarcadas] = useState<string[]>([])
@@ -101,7 +103,8 @@ function Conteudo({ pessoaId }: { pessoaId: string }) {
 
   return (
     <div className="tela-nova">
-      <CabecalhoTela titulo="Minhas mensalidades" sub={`Exercício ${nomeDoExercicio(exercicio)} (de abril a março)`} />
+      {/* no celular, só o título (como no desenho aprovado) */}
+      <CabecalhoTela titulo="Minhas mensalidades" sub={larga ? `Exercício de ${nomeDoExercicio(exercicio)} · hoje, ${formatarData(hoje)}` : undefined} />
       <Mensagem sucesso={retorno.sucesso} erro={retorno.erro} />
       <MostrarCarga carga={carga} recarregar={recarregar}>
         {({ cobrancas, situacao, plano, valores, recibos }) => {

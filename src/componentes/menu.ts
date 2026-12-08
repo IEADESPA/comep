@@ -525,6 +525,8 @@ export const MODULOS: readonly Modulo[] = [
         titulo: 'Contribuições',
         icone: 'mensalidade',
         caminho: '/financeiro/contribuicoes',
+        // o recibo na tesouraria (rodada 39, 10.11) fica dentro de Contribuições
+        tambem: ['/financeiro/recibos'],
         subfuncoes: [
           { titulo: 'Situação dos ministros', caminho: '/financeiro/contribuicoes' },
           { titulo: 'Por igreja', caminho: '/financeiro/contribuicoes/igrejas' },

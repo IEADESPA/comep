@@ -185,7 +185,7 @@ export function Layout() {
           <div className="topo-computador">
             <span className="topo-trilha">
               {trilhaDe(pathname, local)}
-              {local && fimDaTrilha && ` › ${fimDaTrilha}`}
+              {fimDaTrilha && ` › ${fimDaTrilha}`}
             </span>
             {conta && ehDaDiretoria(conta.perfis) && <BuscaTopo perfis={conta.perfis} />}
             <button type="button" className="botao-quadrado" aria-label={temaTexto} title={temaTexto} onClick={alternarTema}>

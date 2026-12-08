@@ -11,6 +11,7 @@ import { ok } from '../../dados/cliente'
 import { nomeDoExercicio } from '../../dados/financeiro'
 import { buscarRecibo, reciboDaCobranca, type Recibo } from '../../dados/recibos'
 import { buscarDadosComep, type DadosComep } from '../../dados/site'
+import { useNaTrilha } from '../../estado/trilha'
 import { useCarregar } from '../../estado/useCarregar'
 import { formatarDataDeInstante, horaCurta } from '../../utilitarios/formatos'
 import { arquivoDoRecibo, comeco, numeroDoRecibo } from '../../utilitarios/recibo'
@@ -31,6 +32,8 @@ function Conteudo({ id }: { id: string }) {
     const certo = recibo.dados?.situacao === 'cancelado' ? await reciboDaCobranca(recibo.dados.cobranca_id) : ok(null)
     return ok({ recibo: recibo.dados, comep: comep.erro === null ? comep.dados : null, certo: certo.erro === null ? certo.dados : null })
   })
+  // a trilha do alto: "Início › Financeiro › Contribuições › Ev. Samuel Araújo Pinto › Recibo"
+  useNaTrilha(carga.situacao === 'ok' && carga.dados.recibo ? `${carga.dados.recibo.nome} › Recibo` : 'Recibo')
   return (
     <div className="tela-nova recibo-tela">
       <MostrarCarga carga={carga} recarregar={recarregar}>

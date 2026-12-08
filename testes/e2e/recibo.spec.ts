@@ -81,6 +81,8 @@ test('o pagamento em dinheiro dá o recibo; a tesouraria imprime, o ministro bai
       await page.getByRole('link', { name: 'Imprimir o recibo', exact: true }).click()
       await expect(page).toHaveURL(/\/financeiro\/recibos\/[0-9a-f-]{36}$/)
       await expect(page.getByRole('heading', { name: celular ? `Recibo nº ${numero}` : `Imprimir o recibo nº ${numero}`, level: 1 })).toBeVisible()
+      // no computador, a trilha do alto e o menu ficam em Contribuições
+      if (!celular) await expect(page.locator('.topo-trilha')).toHaveText(`Início › Financeiro › Contribuições › ${nome} › Recibo`)
       const previa = page.getByRole('img', { name: `Prévia da folha A4 do recibo nº ${numero}` })
       await expect(previa).toContainText(`Recebemos de ${nome}`)
       await expect(previa).toContainText(oQue.toLowerCase().startsWith('anuidade') ? 'anuidade do exercício' : 'mensalidade de')

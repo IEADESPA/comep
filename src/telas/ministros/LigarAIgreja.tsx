@@ -11,6 +11,7 @@ import { buscarFicha, type FichaAssociado } from '../../dados/associados'
 import type { IgrejaAchada } from '../../dados/buscaDeIgreja'
 import { ok } from '../../dados/cliente'
 import { igrejaALigarDe, ligarMinistroAIgreja, type MinistroALigar } from '../../dados/ministrosALigar'
+import { useNaTrilha } from '../../estado/trilha'
 import { useCarregar } from '../../estado/useCarregar'
 import { formatarData, iniciaisDe, numeroDoRegistro } from '../../utilitarios/formatos'
 import { CampoBuscaDeIgreja } from '../igrejas/BuscaDeIgreja'
@@ -53,6 +54,8 @@ export function LigarAIgreja() {
 function Ligar({ ficha, aLigar }: { ficha: FichaAssociado; aLigar: MinistroALigar }) {
   const navegar = useNavigate()
   const { associado } = ficha
+  // a trilha do alto: "Início › Ministros › Lucas Prado Neves › Ligar a uma igreja"
+  useNaTrilha(`${associado.nome} › Ligar a uma igreja`)
   const busca = useBuscaDeIgreja(aLigar.igreja_informada)
   const [escolhida, setEscolhida] = useState<IgrejaAchada | null>(null)
   // a marca "Eu presido esta igreja" do pedido: a secretaria confirma (o banco confere as regras de hoje)
