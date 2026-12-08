@@ -198,6 +198,12 @@ describe('A busca da igreja (9.26)', () => {
       }
     })
 
+    it('o CNPJ inteiro acha só a igreja dele, não a outra da mesma raiz (a filial)', async () => {
+      const filial = await igreja('Congregação Fictícia da Mesma Raiz', 'CFMR', null, cnpjFicticio('123456780002'))
+      assert.deepEqual((await buscar(comum, CNPJ_A)).map((a) => a.id), [igrejaA])
+      assert.deepEqual((await buscar(comum, cnpjFicticio('123456780002'))).map((a) => a.id), [filial])
+    })
+
     it('não acha por um pedaço do CNPJ (8 dígitos, 13 dígitos)', async () => {
       assert.deepEqual(await buscar(comum, CNPJ_A.slice(0, 8)), [])
       assert.deepEqual(await buscar(comum, comPontos(CNPJ_A).slice(0, 10)), [])
