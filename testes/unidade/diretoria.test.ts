@@ -24,6 +24,7 @@ import {
   mudancasEsperando,
   mudarFim,
   mudarPosse,
+  naOrdemDosCargos,
   pesoDoCargo,
 } from '../../src/utilitarios/diretoria.ts'
 
@@ -183,6 +184,24 @@ describe('a diretoria em vigor com os acrescentados e a eleição parcial', () =
     assert.deepEqual([...nomes].sort((a, b) => pesoDoCargo(a) - pesoDoCargo(b)), ['Presidente', '2º Vice-presidente', '1º Vice-presidente', 'Secretário', 'Tesoureira', 'Conselheiro', 'Vogal'])
   })
 
+  it('a lista da diretoria (9.27): o acrescentado fica no lugar do cargo dele, não no fim; os outros, na ordem da ata', () => {
+    const linhas = [
+      { cargo: 'Presidente', ordem: 1 },
+      { cargo: 'Secretária', ordem: 2 },
+      { cargo: 'Tesoureiro', ordem: 3 },
+      { cargo: 'Conselheiro', ordem: 4 },
+      { cargo: '1º Vice-presidente', ordem: 5 },
+      { cargo: '2º Vice-presidente', ordem: 6 },
+      { cargo: 'Vogal', ordem: null },
+    ]
+    assert.deepEqual(
+      naOrdemDosCargos(linhas).map((l) => l.cargo),
+      ['Presidente', '1º Vice-presidente', '2º Vice-presidente', 'Secretária', 'Tesoureiro', 'Conselheiro', 'Vogal'],
+    )
+    // não muda a lista recebida
+    assert.equal(linhas[1].cargo, 'Secretária')
+  })
+
   it('o eleito entra no lugar de quem saiu; os acrescentados conferidos entram; o recusado e o que espera, não', () => {
     const { vigente, membros } = diretoriaEmVigor([ata, parcial], diretoria, HOJE)
     assert.equal(vigente?.id, 'ata')
@@ -330,7 +349,7 @@ describe('a linha da fila "Para conferir" (9.30)', () => {
       tipo: 'Cargo acrescentado',
       texto: '2 cargos na ata de 15/03/2025 (1º e 2º Vice-presidente)',
       enviadoEm: '2026-12-08T13:00:00Z',
-      conferir: '/igrejas/conferir/diretoria/ata',
+      conferir: '/igrejas/conferir/documentos/diretoria/ata',
     })
   })
   it('a eleição parcial, a ata nova e o documento', () => {
@@ -339,7 +358,7 @@ describe('a linha da fila "Para conferir" (9.30)', () => {
       ...comum,
       cargos: [{ cargo: 'Tesoureiro', ordem: 1, arquivado_em: null }],
     })
-    assert.deepEqual(parcial, { tipo: 'Eleição parcial', texto: 'Tesoureiro · ata de 05/12/2026', enviadoEm: '2026-12-07T10:00:00Z', conferir: '/igrejas/conferir/diretoria/p' })
+    assert.deepEqual(parcial, { tipo: 'Eleição parcial', texto: 'Tesoureiro · ata de 05/12/2026', enviadoEm: '2026-12-07T10:00:00Z', conferir: '/igrejas/conferir/documentos/diretoria/p' })
     const nova = linhaNaFila({
       ...doc({ id: 'n', situacao: 'pendente', valido_de: '2027-01-01', valido_ate: '2030-12-31', criado_em: '2026-12-06T10:00:00Z' }),
       ...comum,

@@ -30,6 +30,7 @@ export {
   mudancasEsperando,
   mudarFim,
   mudarPosse,
+  naOrdemDosCargos,
   pesoDoCargo,
   faixaDoAcrescimo,
   type Eleito,

@@ -269,7 +269,7 @@ export default function App() {
                 <Route path="conferir/correcoes" element={<CorrecoesDaIgreja />} />
                 <Route path="conferir/correcoes/:id" element={<ConferirCorrecao daIgreja />} />
                 {/* os cargos acrescentados à ata e a eleição parcial (rodada 40, 9.30) */}
-                <Route path="conferir/diretoria/:id" element={<ConferirDiretoria />} />
+                <Route path="conferir/documentos/diretoria/:id" element={<ConferirDiretoria />} />
                 <Route path="conferir/:id" element={<AnaliseIgreja />} />
                 <Route path="regularizacao" element={<CentralRegularizacao />} />
                 <Route path="nova" element={<CadastrarIgreja />} />

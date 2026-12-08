@@ -113,8 +113,8 @@ test.describe('quem preside a igreja, na Minha igreja', () => {
 
   test('defeitos 1 e 2: a diretoria com os cargos novos e, depois, a ata: a tela continua no lugar', async ({ page }) => {
     const excecoes = anotarExcecoes(page)
-    await page.goto('minha-igreja/diretoria')
-    await page.getByText(/^(Mandar a ata nova, com a diretoria|Informar a diretoria \(com a ata\))$/).click()
+    // a ata nova tem página própria (rodada 40, 9.29)
+    await page.goto('minha-igreja/diretoria/ata-nova')
     const cargos = page.getByRole('list', { name: 'Cargos da diretoria' })
     await expect(cargos).toBeVisible()
     const antes = await cargos.getByRole('listitem').count()

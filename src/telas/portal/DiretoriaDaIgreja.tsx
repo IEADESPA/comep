@@ -13,7 +13,7 @@ import { formatarData, formatarDataDeInstante, hojeIso } from '../../utilitarios
 import { AtaDoSistema, FormDocumento, type Concluir } from '../igrejas/componentes'
 import { CargoENome, EtiquetaDeQuem, FormAcrescentarCargo, FormEleicaoParcial, TituloDaMudanca } from '../igrejas/MudancasDaDiretoria'
 import { PassosEmTrilho } from '../pedido/PassosDoPedido'
-import { cargosDaAtaPrincipal, diretoriaEmVigor, ehParcial, historicoDaDiretoria, mudancasEsperando, type OpcaoMinistro } from '../igrejas/regras'
+import { cargosDaAtaPrincipal, diretoriaEmVigor, ehParcial, historicoDaDiretoria, mudancasEsperando, naOrdemDosCargos, type OpcaoMinistro } from '../igrejas/regras'
 import type { DadosDaMinhaIgreja } from './DocumentosDaIgreja'
 
 const DIRETORIA = '/minha-igreja/diretoria'
@@ -162,19 +162,17 @@ function VisaoDaDiretoria({ dados }: { dados: DadosDaMinhaIgreja }) {
             <p className="vazio">A diretoria da igreja ainda não foi informada com a ata.</p>
           ) : (
             <ul className="lista-diretoria" aria-label="Diretoria da igreja">
-              {[...membros.map((m) => ({ m, novo: false })), ...acrescentados.map((m) => ({ m, novo: true }))]
-                .sort((a, b) => ordem(a.m, membros, acrescentados) - ordem(b.m, membros, acrescentados))
-                .map(({ m, novo }) => (
-                  <LinhaDaDiretoria
-                    key={m.id}
-                    m={m}
-                    ministros={ministros}
-                    ata={vigente}
-                    novo={novo}
-                    eleitoEm={ehDeParcial(m, documentos) ? dataDaParcial(m, documentos) : null}
-                    atualizar={!temMudanca && !ataNovaEsperando && vigente ? `${DIRETORIA}/eleicao-parcial?cargo=${m.id}` : null}
-                  />
-                ))}
+              {naOrdemDosCargos([...membros, ...acrescentados]).map((m) => (
+                <LinhaDaDiretoria
+                  key={m.id}
+                  m={m}
+                  ministros={ministros}
+                  ata={vigente}
+                  novo={acrescentados.includes(m)}
+                  eleitoEm={ehDeParcial(m, documentos) ? dataDaParcial(m, documentos) : null}
+                  atualizar={!temMudanca && !ataNovaEsperando && vigente ? `${DIRETORIA}/eleicao-parcial?cargo=${m.id}` : null}
+                />
+              ))}
             </ul>
           )}
           {vigente && !temMudanca && (
@@ -283,12 +281,6 @@ function VisaoDaDiretoria({ dados }: { dados: DadosDaMinhaIgreja }) {
 }
 
 /** A ordem na lista: a dos cargos da ata (o acrescentado entra na posição dele). */
-function ordem(m: MembroDiretoriaIgreja, membros: MembroDiretoriaIgreja[], acrescentados: MembroDiretoriaIgreja[]) {
-  const i = membros.indexOf(m)
-  if (i >= 0) return (m.ordem ?? i + 1) * 2
-  return (m.ordem ?? membros.length + acrescentados.indexOf(m) + 1) * 2 + 1
-}
-
 const ehDeParcial = (m: MembroDiretoriaIgreja, documentos: DocumentoIgreja[]) =>
   documentos.some((d) => d.id === m.documento_id && ehParcial(d))
 const dataDaParcial = (m: MembroDiretoriaIgreja, documentos: DocumentoIgreja[]) =>

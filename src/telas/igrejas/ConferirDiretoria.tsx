@@ -1,7 +1,7 @@
 // Igrejas › Para conferir › Conferir a diretoria (rodada 40, tela 9.30, aprovada em 08/12/2026; issues #125 e #126):
-//   * os cargos acrescentados à MESMA ata (/igrejas/conferir/diretoria/<a ata>): a secretaria confere pela ata que já
+//   * os cargos acrescentados à MESMA ata (/igrejas/conferir/documentos/diretoria/<a ata>): a secretaria confere pela ata que já
 //     está no sistema; aceitos, entram na diretoria em vigor com o mandato da ata;
-//   * a eleição parcial (/igrejas/conferir/diretoria/<a ata da eleição parcial>): quem sai, quem entra e até quando;
+//   * a eleição parcial (/igrejas/conferir/documentos/diretoria/<a ata da eleição parcial>): quem sai, quem entra e até quando;
 //     aceita, quem sai deixa o cargo na véspera da posse.
 // Recusou? O motivo vai no sino para quem preside, que corrige ali mesmo.
 import { useState, type ReactNode } from 'react'
@@ -34,7 +34,7 @@ const FILA = '/igrejas/conferir/documentos'
 const numero = (n: number) => String(n).padStart(4, '0')
 const NUMERAIS = ['', 'o nome', 'os dois nomes', 'os três nomes', 'os quatro nomes', 'os cinco nomes']
 
-/** /igrejas/conferir/diretoria/:id */
+/** /igrejas/conferir/documentos/diretoria/:id */
 export function ConferirDiretoria() {
   const { id = '' } = useParams()
   const [carga, recarregar] = useCarregar(async () => {

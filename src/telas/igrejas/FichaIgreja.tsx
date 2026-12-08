@@ -422,7 +422,7 @@ function AbaDiretoria({
               {esperando.acrescentados.map((m) => m.cargo).join(', ')} · na ata de {formatarData(vigente.valido_de)}
             </span>
           </span>
-          <Link to={`/igrejas/conferir/diretoria/${vigente.id}`} className="botao">
+          <Link to={`/igrejas/conferir/documentos/diretoria/${vigente.id}`} className="botao">
             Conferir
           </Link>
         </section>
@@ -439,7 +439,7 @@ function AbaDiretoria({
               · posse em {formatarData(p.valido_de)}
             </span>
           </span>
-          <Link to={`/igrejas/conferir/diretoria/${p.id}`} className="botao">
+          <Link to={`/igrejas/conferir/documentos/diretoria/${p.id}`} className="botao">
             Conferir
           </Link>
         </section>

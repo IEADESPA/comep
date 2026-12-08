@@ -9801,7 +9801,7 @@ a.mudancas-numero-link {
 
 @media (min-width: 900px) {
   .pagina-duas-colunas {
-    grid-template-columns: minmax(0, 1fr) 340px;
+    grid-template-columns: minmax(0, 1fr) minmax(340px, 0.68fr);
   }
 
   .diretoria-colunas {
@@ -9911,6 +9911,28 @@ a.mudancas-numero-link {
 
 .linha-esperando .cargo-e-nome > strong {
   color: var(--cor-texto-suave);
+}
+
+/* As notas pequenas com o ícone (o sino, o relógio), fora de um bloco; dentro dele, no corpo do texto */
+p.nota-com-icone:not(.bloco) {
+  display: flex;
+  align-items: flex-start;
+  font-size: 13px;
+  color: var(--cor-texto-suave);
+}
+
+p.nota-com-icone:not(.bloco) > svg {
+  margin-top: 1px;
+  color: var(--cor-texto-suave);
+}
+
+.bloco p.nota-com-icone {
+  font-size: 14px;
+  color: var(--cor-texto);
+}
+
+.bloco p.nota-com-icone > svg {
+  color: var(--cor-marca-texto);
 }
 
 /* Os três jeitos de mudar (o primeiro em destaque) */
@@ -10056,8 +10078,18 @@ a.mudancas-numero-link {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 10px;
-  align-items: end;
+  align-items: start;
   padding: 10px 0;
+}
+
+/* quem ocupa: "ministro nº 0034" ou "nome completo" embaixo do campo, como no desenho */
+.linhas-acrescentar .quem-ocupa .rotulo-com-dica {
+  display: contents;
+}
+
+.linhas-acrescentar .quem-ocupa .dica {
+  order: 3;
+  margin-top: -2px;
 }
 
 .linhas-acrescentar > li + li {
@@ -10070,7 +10102,7 @@ a.mudancas-numero-link {
 
 @media (min-width: 900px) {
   .linhas-acrescentar > li {
-    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr);
   }
 }
 
@@ -10221,7 +10253,17 @@ a.mudancas-numero-link {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 12px;
-  align-items: end;
+  align-items: start;
+}
+
+.cartao-mandato > .caixa-marcar input,
+.cargo-marcar > input {
+  accent-color: var(--cor-marca);
+}
+
+.cartao-mandato > .caixa-marcar input {
+  width: 22px;
+  height: 22px;
 }
 
 .mandato-atalhos {
@@ -10279,6 +10321,11 @@ a.mudancas-numero-link {
     grid-column: auto;
     display: grid;
     gap: 0.3rem;
+  }
+
+  .mandato-atalhos-botoes {
+    min-height: 46px;
+    align-items: center;
   }
 
   .mandato-atalhos-rotulo {
@@ -10454,13 +10501,27 @@ a.mudancas-numero-link {
     font-size: 16px;
   }
 
-  .lista-diretoria > li {
-    align-items: flex-start;
+  /* a diretoria em vigor no celular: o cargo e o nome, embaixo quem é e até quando; à direita, o "Atualizar" ou o selo */
+  .diretoria-da-igreja .lista-diretoria > li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 12px;
   }
 
-  .lista-diretoria .linha-diretoria-lado {
-    flex-direction: column;
-    align-items: flex-end;
+  .diretoria-da-igreja .linha-diretoria-lado {
+    display: contents;
+  }
+
+  .diretoria-da-igreja .linha-diretoria-lado > .detalhe {
+    grid-column: 1;
+    font-size: 13px;
+    text-align: left;
+  }
+
+  .diretoria-da-igreja .linha-diretoria-lado > :not(.detalhe) {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: center;
   }
 
   .pagina-duas-colunas .lista-diretoria > li {
@@ -10472,10 +10533,6 @@ a.mudancas-numero-link {
   .pagina-duas-colunas .lista-diretoria > li > .detalhe,
   .pagina-duas-colunas .lista-diretoria > li > .marca-eleito {
     text-align: left;
-  }
-
-  .diretoria-da-igreja .lista-diretoria > li {
-    flex-direction: row;
   }
 
   .caminho-diretoria {

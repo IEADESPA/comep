@@ -142,6 +142,14 @@ export function pesoDoCargo(cargo: string): number {
 }
 const pelaPosicao = (a: Membro, b: Membro) => pesoDoCargo(a.cargo) - pesoDoCargo(b.cargo)
 
+/**
+ * A lista da diretoria na ordem dos cargos (9.27): presidente, vices, secretário, tesoureiro e os outros na ordem da ata.
+ * O cargo acrescentado depois fica no lugar dele (o 1º vice logo depois do presidente), não no fim. Devolve outra lista.
+ */
+export function naOrdemDosCargos<T extends { cargo: string; ordem: number | null }>(linhas: T[]): T[] {
+  return [...linhas].sort((a, b) => pesoDoCargo(a.cargo) - pesoDoCargo(b.cargo) || (a.ordem ?? Infinity) - (b.ordem ?? Infinity))
+}
+
 /** Os cargos da própria ata principal: os da eleição e os acrescentados já conferidos, mesmo os de quem já saiu. */
 export const cargosDaAtaPrincipal = <M extends Membro>(ata: Pick<DocumentoIgreja, 'id'>, diretoria: M[]): M[] =>
   diretoria.filter((m) => m.documento_id === ata.id && (m.conferencia == null || m.conferencia === 'conferido'))
@@ -246,7 +254,7 @@ export function linhaNaFila(d: ItemDaFila, nomeDoDocumento: (d: ItemDaFila) => s
       tipo: 'Cargo acrescentado',
       texto: `${n === 1 ? '1 cargo' : `${n} cargos`} na ata de ${formatarData(d.valido_de)} (${cargosEmTexto(d.acrescentados.map((c) => c.cargo))})`,
       enviadoEm: quando || d.criado_em,
-      conferir: `/igrejas/conferir/diretoria/${d.id}`,
+      conferir: `/igrejas/conferir/documentos/diretoria/${d.id}`,
     }
   }
   const cargos = [...(d.cargos ?? [])].sort((a, b) => (a.ordem ?? 0) - (b.ordem ?? 0)).map((c) => c.cargo)
@@ -255,7 +263,7 @@ export function linhaNaFila(d: ItemDaFila, nomeDoDocumento: (d: ItemDaFila) => s
       tipo: 'Eleição parcial',
       texto: `${cargos.length > 0 ? `${cargosEmTexto(cargos)} · ` : ''}ata de ${formatarData(d.valido_de)}`,
       enviadoEm: d.criado_em,
-      conferir: `/igrejas/conferir/diretoria/${d.id}`,
+      conferir: `/igrejas/conferir/documentos/diretoria/${d.id}`,
     }
   }
   if (d.tipo === 'ata_diretoria') {
