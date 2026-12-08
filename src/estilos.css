@@ -10107,7 +10107,15 @@ p.nota-com-icone:not(.bloco) > svg {
 
 @media (min-width: 900px) {
   .linhas-acrescentar > li {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) 140px 140px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) 132px 132px;
+    gap: 8px;
+  }
+
+  /* quatro campos numa linha: a letra um pouco menor, para o cargo e o nome caberem inteiros */
+  .linhas-acrescentar input,
+  .linhas-acrescentar select {
+    font-size: 15px;
+    padding-inline: 10px;
   }
 }
 
