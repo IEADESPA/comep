@@ -207,6 +207,14 @@ describe('O recibo do pagamento (10.11)', () => {
       assert.equal(segundo.situacao, 'valido')
     })
 
+    it('pago em dezembro e confirmado em janeiro: o recibo é do ano da confirmação, não do pagamento', async () => {
+      const outubro = await cobranca(pessoaMinistro, '2025-10-01')
+      await chamar(tesouraria, "select public.registrar_pagamento($1, make_date($2::int - 1, 12, 30), 20, 'Dinheiro', null)", [outubro, ANO])
+      const r = await reciboDa(outubro)
+      assert.equal(r.pago_em, `${ANO - 1}-12-30`)
+      assert.equal(r.ano, ANO)
+    })
+
     it('cada ano tem a sua contagem: janeiro recomeça em 1', async () => {
       const proximo = (ano: number) => um<{ n: number }>('select interno.proximo_numero_recibo($1) as n', [ano])
       assert.equal((await proximo(ANO + 1)).n, 1)
@@ -254,6 +262,21 @@ describe('O recibo do pagamento (10.11)', () => {
       await assert.rejects(db.query('delete from public.recibos where id = $1', [r]), erroComCodigo(BLOQUEADO_PELO_BANCO))
       const cancelado = (await um<{ id: string }>("select id from public.recibos where situacao = 'cancelado' limit 1")).id
       await assert.rejects(db.query("update public.recibos set situacao = 'valido' where id = $1", [cancelado]), erroComCodigo(BLOQUEADO_PELO_BANCO))
+      // só o estorno no Caixa cancela: nem o dono do banco cancela direto
+      await assert.rejects(
+        db.query(
+          `update public.recibos set situacao = 'cancelado', cancelado_em = now(), motivo_cancelamento = 'à mão'
+            where id = (select id from public.recibos where situacao = 'valido' limit 1)`,
+        ),
+        erroComCodigo(BLOQUEADO_PELO_BANCO),
+      )
+      // e nem pela porta do sistema o cancelado volta a valer (a porta aberta à mão, só aqui no teste)
+      await assert.rejects(
+        db.exec(`begin; select set_config('comep.recibo_pelo_sistema', 'sim', true);
+          update public.recibos set situacao = 'valido', cancelado_em = null where id = '${cancelado}'; commit;`),
+        erroComCodigo(BLOQUEADO_PELO_BANCO),
+      )
+      await db.exec('rollback').catch(() => undefined)
       // nem o dono do banco cria recibo fora do pagamento confirmado
       await assert.rejects(
         db.query(
@@ -271,6 +294,11 @@ describe('O recibo do pagamento (10.11)', () => {
     it('o contador fica fora da API', async () => {
       await assert.rejects(chamar(tesouraria, 'select * from interno.numeracao_recibos'), erroComCodigo(SEM_PERMISSAO))
       await assert.rejects(chamar(tesouraria, 'select interno.proximo_numero_recibo(2030)'), erroComCodigo(SEM_PERMISSAO))
+      const executa = await um<{ logado: boolean; visitante: boolean }>(
+        `select has_function_privilege('authenticated', 'interno.proximo_numero_recibo(integer)', 'execute') as logado,
+                has_function_privilege('anon', 'interno.proximo_numero_recibo(integer)', 'execute') as visitante`,
+      )
+      assert.deepEqual(executa, { logado: false, visitante: false })
     })
   })
 
