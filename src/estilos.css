@@ -38,6 +38,7 @@
   --area-eventos: #b45309;
   --area-eventos-fundo: #fef0dc;
   --sombra-flutuante: 0 20px 50px rgb(9 9 11 / 0.28);
+  --sombra-lista: 0 6px 18px rgb(0 0 0 / 0.08);
   --letra: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --letra-titulo: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
   --raio: 10px;
@@ -80,6 +81,7 @@
     --area-eventos: #fbbf24;
     --area-eventos-fundo: #3a2a0c;
     --sombra-flutuante: 0 20px 50px rgb(0 0 0 / 0.55);
+    --sombra-lista: 0 6px 18px rgb(0 0 0 / 0.35);
     color-scheme: dark;
   }
 }
@@ -117,6 +119,7 @@
   --area-eventos: #fbbf24;
   --area-eventos-fundo: #3a2a0c;
   --sombra-flutuante: 0 20px 50px rgb(0 0 0 / 0.55);
+  --sombra-lista: 0 6px 18px rgb(0 0 0 / 0.35);
   color-scheme: dark;
 }
 
@@ -14430,18 +14433,10 @@ label.botao:has(+ input:focus-visible) {
   pointer-events: none;
 }
 
-/* A sua igreja: procure ou escreva, o bairro e "Eu presido esta igreja" */
+/* A sua igreja: a busca (9.26), o nome escrito quando não acha e "Eu presido esta igreja" */
 .cartao-igreja-pedido {
-  gap: 8px;
-}
-.igreja-pedido-campos {
-  display: grid;
-  gap: 8px;
-}
-.cartao-igreja-pedido > .detalhe {
-  margin: 0;
-  font-size: 12.5px;
-  line-height: 1.4;
+  gap: 10px;
+  padding: 14px 16px;
 }
 .opcao-pedido {
   display: flex;
@@ -14469,6 +14464,330 @@ label.botao:has(+ input:focus-visible) {
   border: 2px solid var(--cor-marca);
   padding: 8px 11px;
   background: var(--cor-marca-suave);
+}
+
+/* A busca da igreja (9.26, rodada 39): uma busca só no pedido, na troca de igreja e na secretaria. O campo com a borda
+   vermelha, a lista com o pedaço achado marcado e o porquê de cada igreja, e "Nenhuma igreja encontrada" */
+.busca-igreja {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.busca-igreja-campo-e-rotulo {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+.busca-igreja-rotulo {
+  font-size: 13.5px;
+  color: var(--cor-titulo);
+}
+.busca-igreja-campo {
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 6px 0 12px;
+  border: 2px solid var(--cor-marca);
+  border-radius: 12px;
+  background: var(--cor-campo);
+  color: var(--cor-texto-suave);
+}
+.busca-igreja-campo:focus-within {
+  outline: 3px solid var(--cor-marca-texto);
+  outline-offset: 2px;
+}
+.busca-igreja-campo > svg {
+  flex: none;
+}
+.busca-igreja-campo input {
+  flex: 1;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font-size: 16px;
+}
+.busca-igreja-campo input:focus-visible {
+  outline: none;
+}
+.busca-igreja-limpar {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--cor-texto-suave);
+  cursor: pointer;
+}
+.busca-igreja-dica,
+.busca-igreja-pronta,
+.busca-igreja-procurando {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--cor-texto-suave);
+}
+.busca-igreja-lista {
+  display: flex;
+  flex-direction: column;
+  padding: 6px 8px;
+  border: 1px solid var(--cor-borda);
+  border-radius: 14px;
+  background: var(--cor-superficie);
+  box-shadow: var(--sombra-lista);
+}
+.busca-igreja-lista[aria-busy='true'] {
+  opacity: 0.6;
+}
+.busca-igreja-quantas {
+  padding: 4px 6px 6px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--cor-texto-suave);
+}
+.busca-igreja-linha {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 0;
+  border-top: 1px solid var(--cor-borda);
+  border-radius: 0;
+  background: transparent;
+  color: var(--cor-texto);
+  font: inherit;
+  text-align: left;
+}
+button.busca-igreja-linha {
+  cursor: pointer;
+}
+.busca-igreja-quantas + .busca-igreja-linha,
+.busca-igreja-linha:first-child,
+.busca-igreja-escolhida + .busca-igreja-linha {
+  border-top: 0;
+}
+button.busca-igreja-linha:hover {
+  background: var(--cor-marca-suave);
+}
+.busca-igreja-linha.busca-igreja-escolhida {
+  border: 1px solid var(--cor-marca);
+  border-radius: 12px;
+  background: var(--cor-marca-suave);
+}
+.busca-igreja-ladrilho {
+  flex: none;
+  display: inline-flex;
+}
+.busca-igreja-texto {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.busca-igreja-nome {
+  font-size: 14.5px;
+  line-height: 1.3;
+  color: var(--cor-titulo);
+}
+.busca-igreja-nome mark {
+  padding: 0 2px;
+  border-radius: 4px;
+  background: var(--cor-marca-suave);
+  color: var(--cor-marca-texto);
+}
+.busca-igreja-sigla {
+  font-size: 13px;
+  color: var(--cor-texto);
+}
+.busca-igreja-sigla strong {
+  color: var(--cor-titulo);
+}
+.busca-igreja-situacao {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 3px;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--cor-texto-suave);
+}
+.busca-igreja-porque {
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--cor-texto-suave);
+}
+.busca-igreja-escolher {
+  flex: none;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--cor-marca-texto);
+}
+.busca-igreja-check {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  background: var(--cor-marca);
+  color: #ffffff;
+}
+.busca-igreja-radio {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--cor-campo-borda);
+  border-radius: 11px;
+}
+.busca-igreja-nenhuma {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  border: 1px dashed var(--cor-campo-borda);
+  border-radius: 14px;
+}
+.busca-igreja-nenhuma-titulo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.busca-igreja-nenhuma-titulo strong {
+  flex: 1;
+  font-size: 15.5px;
+  line-height: 1.3;
+  color: var(--cor-titulo);
+}
+.seguir-com-o-nome {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 2px solid var(--cor-marca);
+  border-radius: 12px;
+  background: var(--cor-marca-suave);
+}
+.seguir-com-o-nome > strong {
+  font-size: 14.5px;
+  color: var(--cor-titulo);
+}
+.seguir-com-o-nome-campos {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 8px;
+}
+.seguir-com-o-nome > p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--cor-texto);
+}
+.voce-preside {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 14px;
+  border: 1px solid var(--cor-campo-borda);
+  border-radius: 12px;
+  font-weight: 400;
+  color: var(--cor-texto-suave);
+  cursor: pointer;
+}
+.voce-preside > svg:first-child {
+  flex: none;
+  color: var(--cor-marca-texto);
+}
+.voce-preside > svg:last-child {
+  flex: none;
+}
+.voce-preside > span {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+.voce-preside strong {
+  font-size: 14px;
+  color: var(--cor-titulo);
+}
+.ajuda-da-busca {
+  gap: 9px;
+}
+.ajuda-da-busca h2 {
+  font-size: 15px;
+}
+.jeito-de-achar {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 0;
+  border-top: 1px solid var(--cor-borda);
+}
+.jeito-de-achar > span:first-child {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--cor-texto-suave);
+}
+.jeito-de-achar > span:last-child {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  color: var(--cor-titulo);
+}
+@media (max-width: 899.98px) {
+  .busca-igreja-lista {
+    padding: 6px;
+  }
+  .cartao-igreja-pedido {
+    gap: 8px;
+    padding: 12px;
+  }
+  .seguir-com-o-nome {
+    padding: 10px 11px;
+  }
+  .seguir-com-o-nome-campos {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .voce-preside {
+    padding: 10px 11px;
+  }
+  .busca-igreja-linha {
+    gap: 10px;
+    padding: 9px 10px;
+  }
+  .busca-igreja-nome {
+    font-size: 14px;
+  }
+  .busca-igreja-lista-rola {
+    max-height: 290px;
+    overflow-y: auto;
+  }
+  .busca-igreja-nenhuma {
+    padding: 12px;
+  }
+  .busca-igreja-nenhuma-titulo strong {
+    font-size: 14.5px;
+  }
 }
 
 /* A foto do rosto e o documento do título: o cartão inteiro abre a câmera */
@@ -14837,19 +15156,12 @@ label.botao:has(+ input:focus-visible) {
   }
   .pedido-passo-2 {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
     gap: 22px;
     align-items: start;
   }
   .pedido-passo-2 .pedido-passo-lado {
     padding-top: 62px;
-  }
-  .igreja-pedido-campos {
-    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
-    gap: 10px;
-  }
-  .igreja-pedido-campos:has(> :only-child) {
-    grid-template-columns: minmax(0, 1fr);
   }
   .cartao-arquivo {
     padding: 12px 14px;

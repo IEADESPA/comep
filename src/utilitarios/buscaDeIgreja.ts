@@ -73,3 +73,8 @@ export function comoFoiAchada(a: { achada_por: JeitoDeAchar; parecido: boolean; 
 export function pareceCnpj(texto: string): boolean {
   return /^[0-9A-Z]{12}[0-9]{2}$/.test(texto.replace(/[\s./-]/g, '').toUpperCase())
 }
+
+/** A tela só procura com 2 letras ou números (sem contar o espaço e o sinal), como o servidor. */
+export function vaiProcurar(texto: string): boolean {
+  return Array.from(texto, letraSimples).filter(ehLetraOuNumero).length >= 2
+}

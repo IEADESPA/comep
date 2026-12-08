@@ -117,6 +117,14 @@ describe('A busca da igreja (9.26)', () => {
       await assert.rejects(buscar(null, 'água viva'), erroComCodigo(SEM_PERMISSAO))
     })
 
+    it('o prazo para ligar a igreja: qualquer login lê só a data (o "Seguir com o nome que escrevi"); o visitante não', async () => {
+      const [{ prazo }] = await linhas<{ prazo: string }>(comum, 'select public.prazo_ligar_igreja()::text as prazo')
+      assert.equal(prazo, '2027-04-28')
+      await assert.rejects(chamar(null, 'select public.prazo_ligar_igreja()'), erroComCodigo(SEM_PERMISSAO))
+      // a configuração continua fechada para quem não é do COMEP
+      assert.deepEqual(await linhas(comum, 'select prazo_ligar_igreja from public.config_carga_inicial'), [])
+    })
+
     it('qualquer login acha pelo pedaço do nome: só o nome, a sigla, o bairro e por onde achou', async () => {
       const achadas = await buscar(comum, 'água viva')
       const ids = achadas.map((a) => a.id)

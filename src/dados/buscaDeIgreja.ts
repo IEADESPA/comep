@@ -32,3 +32,9 @@ export async function salvarNomesConhecidos(igrejaId: string, nomes: readonly st
   const { data, error } = await cliente().rpc('salvar_nomes_conhecidos', { p_igreja_id: igrejaId, p_nomes: [...nomes] })
   return error ? falha(error) : ok((data ?? []) as string[])
 }
+
+/** O prazo para ligar a igreja escrita no pedido (aaaa-mm-dd): o "Seguir com o nome que escrevi" mostra a data. */
+export async function prazoLigarIgreja(): Promise<Resultado<string | null>> {
+  const { data, error } = await cliente().rpc('prazo_ligar_igreja')
+  return error ? falha(error) : ok((data as string | null) ?? null)
+}

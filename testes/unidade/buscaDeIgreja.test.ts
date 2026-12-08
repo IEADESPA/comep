@@ -2,7 +2,7 @@
 // resultado diz por onde foi achado. Rodar: npm test
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { comoFoiAchada, partesMarcadas, pareceCnpj } from '../../src/utilitarios/buscaDeIgreja.ts'
+import { comoFoiAchada, partesMarcadas, pareceCnpj, vaiProcurar } from '../../src/utilitarios/buscaDeIgreja.ts'
 
 const marcado = (texto: string, busca: string) =>
   partesMarcadas(texto, busca)
@@ -56,5 +56,18 @@ describe('o texto parece um CNPJ inteiro', () => {
   it('o pedaço e o nome não', () => {
     assert.equal(pareceCnpj('12.345.678'), false)
     assert.equal(pareceCnpj('água viva'), false)
+  })
+})
+
+describe('quando a tela procura (o servidor confere de novo)', () => {
+  it('a partir de 2 letras ou números, sem contar o espaço e o sinal', () => {
+    assert.equal(vaiProcurar('ág'), true)
+    assert.equal(vaiProcurar('  a-d  '), true)
+    assert.equal(vaiProcurar('12'), true)
+  })
+  it('vazio, 1 letra ou só sinais: não procura', () => {
+    assert.equal(vaiProcurar(''), false)
+    assert.equal(vaiProcurar(' á '), false)
+    assert.equal(vaiProcurar('--- ./ '), false)
   })
 })

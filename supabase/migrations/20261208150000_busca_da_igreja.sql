@@ -247,6 +247,15 @@ returns text[]
 language sql volatile security invoker set search_path = '' as $$
   select interno.salvar_nomes_conhecidos(p_igreja_id, p_nomes);
 $$;
+-- o prazo para ligar a igreja escrita (a regra de 27/11/2026), só a data: o candidato lê no "Seguir com o nome que
+-- escrevi" ("em regularização, com prazo até a próxima assembleia"); a configuração continua fechada
+create function public.prazo_ligar_igreja()
+returns date
+language sql stable security invoker set search_path = '' as $$
+  select interno.prazo_ligar_igreja();
+$$;
+comment on function public.prazo_ligar_igreja() is
+  'O prazo para ligar a igreja escrita no pedido (só a data), para qualquer login: o "Seguir com o nome que escrevi" (9.26).';
 
 revoke all on function interno.chave_de_busca(text) from public;
 revoke all on function interno.palavras_da_busca(text) from public;
@@ -265,3 +274,5 @@ revoke all on function public.buscar_igrejas(text) from public, anon;
 grant execute on function public.buscar_igrejas(text) to authenticated;
 revoke all on function public.salvar_nomes_conhecidos(uuid, text[]) from public, anon;
 grant execute on function public.salvar_nomes_conhecidos(uuid, text[]) to authenticated;
+revoke all on function public.prazo_ligar_igreja() from public, anon;
+grant execute on function public.prazo_ligar_igreja() to authenticated;

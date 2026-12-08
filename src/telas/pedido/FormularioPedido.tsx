@@ -2,6 +2,7 @@ import { useEffect, useId, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Mensagem } from '../../componentes/Basicos'
 import { Icone } from '../../componentes/Icone'
+import { prazoLigarIgreja, type IgrejaAchada } from '../../dados/buscaDeIgreja'
 import type { IgrejaParaEscolher, Titulo } from '../../dados/cadastros'
 import {
   atualizarMeusDados,
@@ -13,12 +14,15 @@ import {
   type MeusDadosBasicos,
   type Pedido,
 } from '../../dados/pedidos'
+import { useCarregar } from '../../estado/useCarregar'
+import { pareceCnpj } from '../../utilitarios/buscaDeIgreja'
 import { anoDoDesde, desdeDoAno, erroDoAno } from '../../utilitarios/desdeDoTitulo'
-import { cpfValido, formatarCpf, hojeIso } from '../../utilitarios/formatos'
+import { cpfValido, formatarCpf, formatarData, hojeIso } from '../../utilitarios/formatos'
 import { identidadeParaGravar } from '../../utilitarios/identidade'
 import { prepararComprovante, prepararFoto, type ArquivoPronto } from '../../utilitarios/imagens'
-import { igrejaPeloNome } from '../../utilitarios/nomeDeIgreja'
 import { TAMANHO_DO_NOME, TAMANHO_DO_TELEFONE } from '../../utilitarios/textoLimpo'
+import { CampoBuscaDeIgreja } from '../igrejas/BuscaDeIgreja'
+import { useBuscaDeIgreja, type BuscaDeIgreja } from '../igrejas/useBuscaDeIgreja'
 import { EtapaDoPedido, FaixaDeAviso, NotaComIcone } from './PecasDoPedido'
 
 // O pedido em 3 passos (rodada 38, 13.9, "associar-ao-vivo", aprovada em 27/11/2026). O passo 1 (criar o acesso) fica
@@ -27,10 +31,21 @@ import { EtapaDoPedido, FaixaDeAviso, NotaComIcone } from './PecasDoPedido'
 // A foto e o documento do título podem vir depois (27/11/2026): sem o documento, o pedido vai "com pendência" e a
 // aprovação espera. As respostas do coordenador de 28/11/2026: sem a data de nascimento (LGPD), o bairro da igreja
 // escrita, o "Desde" como ano (gravado como 01/01) e sem o nome da mãe (vai no perfil, quando a credencial vier).
+// A sua igreja (rodada 39, tela 9.26, aprovada em 08/12/2026): a busca no servidor (o CNPJ, a sigla, o nome ou o nome
+// pelo qual ela é conhecida); não achou, o pedido segue com o nome escrito ("Nunca trava").
 
 /** O que o candidato preenche no passo 2. */
 type Voce = { nome: string; cpf: string; celular: string; tituloId: string; desdeAno: string }
-type IgrejaDoPedido = { texto: string; bairro: string; presido: boolean }
+type IgrejaDoPedido = {
+  /** a igreja escolhida na busca */
+  escolhida: IgrejaAchada | null
+  /** o nome do "Seguir com o nome que escrevi" (null: o texto da busca, até a pessoa mudar) */
+  nomeEscrito: string | null
+  bairro: string
+  presido: boolean
+  /** "A minha igreja não está na lista": segue com o nome escrito mesmo com igrejas achadas */
+  foraDaLista: boolean
+}
 
 function voceInicial(pessoa: MeusDadosBasicos, pedido?: Pedido): Voce {
   return {
@@ -42,17 +57,48 @@ function voceInicial(pessoa: MeusDadosBasicos, pedido?: Pedido): Voce {
   }
 }
 
-function igrejaInicial(igrejas: readonly IgrejaParaEscolher[], pedido?: Pedido): IgrejaDoPedido {
-  const daLista = pedido?.igreja_id ? igrejas.find((i) => i.id === pedido.igreja_id)?.nome : undefined
+/** A igreja que o pedido já tinha (o pedido que volta para corrigir), no formato da busca. */
+function daListaParaABusca(i: IgrejaParaEscolher): IgrejaAchada {
+  return { id: i.id, nome: i.nome, sigla: i.sigla, bairro: i.bairro, achada_por: 'nome', parecido: false, nome_conhecido: null, cnpj: null, situacao: null }
+}
+
+function igrejaInicial(igrejas: readonly IgrejaParaEscolher[], pedido?: Pedido): { igreja: IgrejaDoPedido; texto: string } {
+  const daLista = pedido?.igreja_id ? igrejas.find((i) => i.id === pedido.igreja_id) : undefined
+  const escrita = daLista ? '' : (pedido?.igreja_informada ?? '')
   return {
-    texto: daLista ?? pedido?.igreja_informada ?? '',
-    bairro: pedido?.igreja_bairro ?? '',
-    presido: pedido?.pastor_presidente ?? false,
+    igreja: {
+      escolhida: daLista ? daListaParaABusca(daLista) : null,
+      nomeEscrito: escrita || null,
+      bairro: pedido?.igreja_bairro ?? '',
+      presido: pedido?.pastor_presidente ?? false,
+      foraDaLista: escrita !== '',
+    },
+    texto: daLista?.nome ?? escrita,
   }
 }
 
+/** Sem igreja escolhida, o pedido segue com o nome escrito: a busca não achou nenhuma, ou a dela não está na lista. */
+function segueComONome(igreja: IgrejaDoPedido, busca: BuscaDeIgreja): boolean {
+  if (igreja.escolhida) return false
+  return igreja.foraDaLista || (busca.estado.tipo === 'pronto' && busca.estado.lista.length === 0)
+}
+
+function nomeQueVai(igreja: IgrejaDoPedido, busca: BuscaDeIgreja): string {
+  return (igreja.nomeEscrito ?? busca.texto).trim()
+}
+
+/** A igreja escolhida, ou o nome escrito; senão, o que falta. */
+function erroDaIgreja(igreja: IgrejaDoPedido, busca: BuscaDeIgreja): string | null {
+  if (igreja.escolhida) return null
+  if (segueComONome(igreja, busca)) return nomeQueVai(igreja, busca) ? null : 'Escreva o nome da sua igreja.'
+  if (busca.estado.tipo === 'pronto' && busca.estado.lista.length > 0) {
+    return 'Escolha a sua igreja na lista. Se ela não estiver, toque em "A minha igreja não está na lista".'
+  }
+  return 'Procure a sua igreja: o nome, a sigla ou o CNPJ.'
+}
+
 /** Confere o passo 2 antes de seguir. Devolve a mensagem, ou null. */
-function erroDoPasso2(voce: Voce, igreja: IgrejaDoPedido, cpfTravado: boolean, comNome: boolean): string | null {
+function erroDoPasso2(voce: Voce, igreja: IgrejaDoPedido, busca: BuscaDeIgreja, cpfTravado: boolean, comNome: boolean): string | null {
   if (comNome && !voce.nome.trim()) return 'Escreva o seu nome completo.'
   if (!cpfTravado) {
     if (!voce.cpf.trim()) return 'Informe o seu CPF.'
@@ -62,25 +108,24 @@ function erroDoPasso2(voce: Voce, igreja: IgrejaDoPedido, cpfTravado: boolean, c
   if (!voce.tituloId) return 'Escolha o seu título ministerial.'
   const ano = erroDoAno(voce.desdeAno, hojeIso())
   if (ano) return ano
-  if (!igreja.texto.trim()) return 'Procure ou escreva o nome da sua igreja.'
-  return null
+  return erroDaIgreja(igreja, busca)
 }
 
 /** O pedido inteiro, pronto para o banco (a igreja da lista, ou a escrita com o bairro). */
 function dadosDoPedido(
   voce: Voce,
   igreja: IgrejaDoPedido,
-  igrejas: readonly IgrejaParaEscolher[],
+  busca: BuscaDeIgreja,
   arquivos: { foto: string | null; comprovante: string | null },
   declarou: boolean,
 ): DadosPedido {
-  const achada = igrejaPeloNome(igreja.texto, igrejas)
+  const escolhida = igreja.escolhida
   return {
     titulo_id: voce.tituloId,
     titulo_desde: desdeDoAno(voce.desdeAno),
-    igreja_id: achada?.id ?? '',
-    igreja_informada: achada ? '' : igreja.texto,
-    igreja_bairro: achada ? '' : igreja.bairro,
+    igreja_id: escolhida?.id ?? '',
+    igreja_informada: escolhida ? '' : nomeQueVai(igreja, busca),
+    igreja_bairro: escolhida ? '' : igreja.bairro.trim(),
     denominacao_informada: '',
     funcao: '',
     pastor_presidente: igreja.presido,
@@ -183,68 +228,181 @@ function CamposVoce({
   )
 }
 
-function CartaoDaIgreja({
+/** "Seguir com o nome que escrevi": a igreja que não está no sistema vai como foi escrita, com o bairro. */
+function SeguirComONome({
   igreja,
   aoMudar,
-  igrejas,
-  cargaAberta,
+  busca,
+  prazo,
 }: {
   igreja: IgrejaDoPedido
   aoMudar: (i: IgrejaDoPedido) => void
-  igrejas: readonly IgrejaParaEscolher[]
-  cargaAberta: boolean
+  busca: BuscaDeIgreja
+  prazo: string | null
 }) {
-  const idLista = useId()
-  const achada = igrejaPeloNome(igreja.texto, igrejas)
-  const explica = !igreja.texto.trim()
-    ? 'Comece a escrever: se ela já estiver no sistema, aparece na lista.'
-    : achada
-      ? `Achamos no sistema: ${achada.nome}.`
-      : cargaAberta
-        ? 'Nenhuma igreja com esse nome no sistema: ela vai como você escreveu. Na reunião, as igrejas ainda estão entrando.'
-        : 'Nenhuma igreja com esse nome no sistema: ela vai como você escreveu, e a secretaria confere.'
+  return (
+    <div className="seguir-com-o-nome">
+      <strong>Seguir com o nome que escrevi</strong>
+      <div className="seguir-com-o-nome-campos">
+        <Campo rotulo="Nome da igreja">
+          {(id) => (
+            <input
+              id={id}
+              maxLength={200}
+              autoComplete="off"
+              value={igreja.nomeEscrito ?? busca.texto}
+              onChange={(e) => aoMudar({ ...igreja, nomeEscrito: e.target.value })}
+            />
+          )}
+        </Campo>
+        <div className="so-computador">
+          <Campo rotulo="Bairro">
+            {(id) => <input id={id} maxLength={80} value={igreja.bairro} onChange={(e) => aoMudar({ ...igreja, bairro: e.target.value })} />}
+          </Campo>
+        </div>
+      </div>
+      <p>
+        A secretaria confere. Enquanto a igreja não estiver no sistema, você fica <strong>em regularização</strong>, com
+        prazo até a próxima assembleia{prazo && <> (<strong>{formatarData(prazo)}</strong>)</>}, e a secretaria liga você
+        a ela quando ela entrar.
+      </p>
+    </div>
+  )
+}
+
+/** "Você preside esta igreja?": marca o "Eu presido esta igreja" (a igreja que não está no sistema). */
+function VocePreside({ idDoPresido }: { idDoPresido: string }) {
+  return (
+    <label htmlFor={idDoPresido} className="voce-preside">
+      <Icone nome="igreja" tamanho={20} />
+      <span>
+        <strong>Você preside esta igreja?</strong>
+        <span>Marque "Eu presido esta igreja" e, depois de enviar o pedido, cadastre-a em Minha igreja.</span>
+      </span>
+      <Icone nome="seta" tamanho={18} />
+    </label>
+  )
+}
+
+/** A sua igreja: a busca; a escolhida, ou o nome escrito; e "Eu presido esta igreja". */
+function CartaoDaIgreja({
+  igreja,
+  aoMudar,
+  busca,
+  idDoPresido,
+}: {
+  igreja: IgrejaDoPedido
+  aoMudar: (i: IgrejaDoPedido) => void
+  busca: BuscaDeIgreja
+  idDoPresido: string
+}) {
+  const [prazo] = useCarregar(prazoLigarIgreja)
+  const dataDoPrazo = prazo.situacao === 'ok' ? prazo.dados : null
+  const nenhuma = busca.estado.tipo === 'pronto' && busca.estado.lista.length === 0
+  const seguir = <SeguirComONome igreja={igreja} aoMudar={aoMudar} busca={busca} prazo={dataDoPrazo} />
   return (
     <section className="bloco cartao-igreja-pedido" aria-labelledby="titulo-sua-igreja">
       <span className="rotulo-area" id="titulo-sua-igreja">
         A sua igreja
       </span>
-      <div className="igreja-pedido-campos">
-        <Campo rotulo="Procure ou escreva o nome">
-          {(id) => (
-            <span className="campo-com-icone">
-              <input
-                id={id}
-                required
-                list={idLista}
-                maxLength={200}
-                autoComplete="off"
-                value={igreja.texto}
-                onChange={(e) => aoMudar({ ...igreja, texto: e.target.value })}
-              />
-              <Icone nome="busca" tamanho={17} />
-              <datalist id={idLista}>
-                {igrejas.map((i) => (
-                  <option key={i.id} value={i.nome} />
-                ))}
-              </datalist>
-            </span>
-          )}
-        </Campo>
-        {!achada && (
-          <div className="so-computador">
-            <Campo rotulo="Bairro">
-              {(id) => <input id={id} maxLength={80} value={igreja.bairro} onChange={(e) => aoMudar({ ...igreja, bairro: e.target.value })} />}
-            </Campo>
-          </div>
-        )}
-      </div>
-      <p className="detalhe" aria-live="polite">
-        {explica}
-      </p>
+      <CampoBuscaDeIgreja
+        busca={busca}
+        rotulo="Procure a sua igreja"
+        dica={
+          igreja.escolhida || nenhuma
+            ? undefined
+            : 'Pode ser um pedaço: o nome, a sigla, o nome pelo qual ela é conhecida ou o CNPJ.'
+        }
+        escolhida={igreja.escolhida}
+        aoEscolher={(escolhida) => aoMudar({ ...igreja, escolhida, foraDaLista: false })}
+        depoisDeNenhuma={
+          <>
+            <span className="rotulo-area">O que fazer</span>
+            {seguir}
+            <div className="so-celular">
+              <VocePreside idDoPresido={idDoPresido} />
+            </div>
+          </>
+        }
+        embaixoDaLista={
+          igreja.foraDaLista ? (
+            seguir
+          ) : (
+            <button type="button" className="botao-texto alinhar-esquerda" onClick={() => aoMudar({ ...igreja, foraDaLista: true })}>
+              A minha igreja não está na lista
+            </button>
+          )
+        }
+      />
       <label className={`opcao-pedido${igreja.presido ? ' opcao-marcada' : ''}`}>
-        <input type="checkbox" checked={igreja.presido} onChange={(e) => aoMudar({ ...igreja, presido: e.target.checked })} />
+        <input
+          id={idDoPresido}
+          type="checkbox"
+          checked={igreja.presido}
+          onChange={(e) => aoMudar({ ...igreja, presido: e.target.checked })}
+        />
         <strong>Eu presido esta igreja</strong>
       </label>
+    </section>
+  )
+}
+
+/** Ao lado, no computador: como a busca funciona, os quatro jeitos de achar (o CNPJ) ou "Nunca trava" (nenhuma). */
+function AjudaDaBusca({ busca, idDoPresido }: { busca: BuscaDeIgreja; idDoPresido: string }) {
+  if (busca.estado.tipo === 'pronto' && busca.estado.lista.length === 0) {
+    return (
+      <>
+        <section className="bloco ajuda-da-busca" aria-labelledby="titulo-nunca-trava">
+          <h2 id="titulo-nunca-trava">Nunca trava</h2>
+          <ul className="linhas-com-icone">
+            <li>
+              <Icone nome="check" tamanho={18} />
+              <span>Não achou a igreja? O pedido segue do mesmo jeito, com o nome escrito.</span>
+            </li>
+            <li>
+              <Icone nome="ministros" tamanho={18} />
+              <span>A secretaria liga você à igreja certa depois, e você recebe o aviso no sino.</span>
+            </li>
+          </ul>
+        </section>
+        <VocePreside idDoPresido={idDoPresido} />
+      </>
+    )
+  }
+  if (pareceCnpj(busca.texto)) {
+    const jeito = (titulo: string, exemplo: string) => (
+      <div className="jeito-de-achar">
+        <span>{titulo}</span>
+        <span>{exemplo}</span>
+      </div>
+    )
+    return (
+      <section className="bloco ajuda-da-busca" aria-labelledby="titulo-quatro-jeitos">
+        <h2 id="titulo-quatro-jeitos">Quatro jeitos de achar a mesma igreja</h2>
+        <div>
+          {jeito('O CNPJ (completo, com ou sem pontos)', '12.345.678/0001-90 ou 12345678000190')}
+          {jeito('A sigla', 'IEADMAV')}
+          {jeito('O nome (a razão social), ou um pedaço', 'missão água viva')}
+          {jeito('O nome pelo qual é conhecida', 'Ministério Água Viva · AD Água Viva')}
+        </div>
+      </section>
+    )
+  }
+  return (
+    <section className="bloco ajuda-da-busca" aria-labelledby="titulo-como-a-busca">
+      <h2 id="titulo-como-a-busca">Como a busca funciona</h2>
+      <ul className="linhas-com-icone">
+        <li>
+          <Icone nome="busca" tamanho={18} />
+          <span>Acha com ou sem acento, em maiúscula ou minúscula, e por um pedaço do nome.</span>
+        </li>
+        <li>
+          <Icone nome="olho" tamanho={18} />
+          <span>
+            Mostra só o <strong>nome, a sigla e o bairro</strong> de cada igreja. O CNPJ e os outros dados não aparecem.
+          </span>
+        </li>
+      </ul>
     </section>
   )
 }
@@ -378,14 +536,16 @@ type Props = {
   titulos: readonly Titulo[]
   igrejas: readonly IgrejaParaEscolher[]
   dadosPessoa: MeusDadosBasicos
-  cargaAberta: boolean
   aoEnviar: () => void
 }
 
-export function FormularioPedido({ pessoaId, titulos, igrejas, dadosPessoa, cargaAberta, aoEnviar }: Props) {
+export function FormularioPedido({ pessoaId, titulos, igrejas, dadosPessoa, aoEnviar }: Props) {
   const [passo, setPasso] = useState<2 | 3>(2)
   const [voce, setVoce] = useState(() => voceInicial(dadosPessoa))
-  const [igreja, setIgreja] = useState(() => igrejaInicial(igrejas))
+  const [inicial] = useState(() => igrejaInicial(igrejas))
+  const [igreja, setIgreja] = useState(inicial.igreja)
+  const busca = useBuscaDeIgreja(inicial.texto)
+  const idDoPresido = useId()
   const [foto, escolherFoto] = useArquivo('foto')
   const [comprovante, escolherComprovante] = useArquivo('comprovante')
   const [marcadas, setMarcadas] = useState<ReadonlySet<string>>(new Set())
@@ -426,7 +586,7 @@ export function FormularioPedido({ pessoaId, titulos, igrejas, dadosPessoa, carg
     }
 
     setEnviando('Enviando o pedido…')
-    const r = await enviarPedido(pessoaId, dadosDoPedido(voce, igreja, igrejas, { foto: fotoCaminho, comprovante: comprovanteCaminho }, true))
+    const r = await enviarPedido(pessoaId, dadosDoPedido(voce, igreja, busca, { foto: fotoCaminho, comprovante: comprovanteCaminho }, true))
     if (r.erro !== null) return falhou(r.erro)
     setEnviando(null)
     aoEnviar()
@@ -444,7 +604,7 @@ export function FormularioPedido({ pessoaId, titulos, igrejas, dadosPessoa, carg
         aria-label="Passo 2 de 3: você e a sua igreja"
         onSubmit={(e) => {
           e.preventDefault()
-          const problema = erroDoPasso2(voce, igreja, cpfTravado, false)
+          const problema = erroDoPasso2(voce, igreja, busca, cpfTravado, false)
           if (problema) setErro(problema)
           else irPara(3)
         }}
@@ -452,9 +612,20 @@ export function FormularioPedido({ pessoaId, titulos, igrejas, dadosPessoa, carg
         <div className="pedido-passo-coluna">
           <EtapaDoPedido numero={2} titulo="Você e a sua igreja" />
           <CamposVoce voce={voce} aoMudar={setVoce} titulos={titulos} cpfTravado={cpfTravado} comNome={false} />
+          <div className="so-computador pedido-passo-coluna">
+            <AjudaDaBusca busca={busca} idDoPresido={idDoPresido} />
+          </div>
         </div>
         <div className="pedido-passo-coluna pedido-passo-lado">
-          <CartaoDaIgreja igreja={igreja} aoMudar={setIgreja} igrejas={igrejas} cargaAberta={cargaAberta} />
+          <CartaoDaIgreja igreja={igreja} aoMudar={setIgreja} busca={busca} idDoPresido={idDoPresido} />
+          {pareceCnpj(busca.texto) && (
+            <NotaComIcone icone="cadeado">
+              <span className="so-computador">
+                O CNPJ só serve para achar: a lista não mostra o CNPJ de nenhuma igreja, nem para quem o digitou.
+              </span>
+              <span className="so-celular">O CNPJ só serve para achar: ele não aparece na lista para ninguém.</span>
+            </NotaComIcone>
+          )}
           <Mensagem erro={erro} />
           <div className="acoes acoes-direita">
             <Link to="/painel" className="botao botao-secundario so-computador">
@@ -529,14 +700,16 @@ type PropsCorrigir = {
   dadosPessoa: MeusDadosBasicos
   /** os itens que a secretaria recusou, e o documento que ainda não veio */
   aCorrigir: readonly ItemPedido[]
-  cargaAberta: boolean
   aoEnviar: (mensagem: string) => void
 }
 
 /** "Fotografar de novo" (o documento ou a foto) ou os campos do item que voltou, e o reenvio de uma vez. */
-export function CorrigirOPedido({ pessoaId, pedido, titulos, igrejas, dadosPessoa, aCorrigir, cargaAberta, aoEnviar }: PropsCorrigir) {
+export function CorrigirOPedido({ pessoaId, pedido, titulos, igrejas, dadosPessoa, aCorrigir, aoEnviar }: PropsCorrigir) {
   const [voce, setVoce] = useState(() => voceInicial(dadosPessoa, pedido))
-  const [igreja, setIgreja] = useState(() => igrejaInicial(igrejas, pedido))
+  const [inicial] = useState(() => igrejaInicial(igrejas, pedido))
+  const [igreja, setIgreja] = useState(inicial.igreja)
+  const busca = useBuscaDeIgreja(inicial.texto)
+  const idDoPresido = useId()
   const [enviando, setEnviando] = useState<string | null>(null)
   const [erro, setErro] = useState<string | null>(null)
   const idFoto = useId()
@@ -554,7 +727,7 @@ export function CorrigirOPedido({ pessoaId, pedido, titulos, igrejas, dadosPesso
   async function reenviar(arquivos: { foto?: string; comprovante?: string }) {
     setErro(null)
     if (dados || igrejaTitulo) {
-      const problema = erroDoPasso2(voce, igreja, cpfTravado, dados)
+      const problema = erroDoPasso2(voce, igreja, busca, cpfTravado, dados)
       if (problema) return setErro(problema)
     }
     if (dados) {
@@ -564,7 +737,7 @@ export function CorrigirOPedido({ pessoaId, pedido, titulos, igrejas, dadosPesso
       if (r.erro !== null) return falhou(r.erro)
     }
     const base: DadosPedido = igrejaTitulo
-      ? dadosDoPedido(voce, igreja, igrejas, { foto: pedido.foto_caminho, comprovante: pedido.comprovante_caminho }, true)
+      ? dadosDoPedido(voce, igreja, busca, { foto: pedido.foto_caminho, comprovante: pedido.comprovante_caminho }, true)
       : {
           titulo_id: pedido.titulo_id,
           titulo_desde: pedido.titulo_desde ?? '',
@@ -618,7 +791,7 @@ export function CorrigirOPedido({ pessoaId, pedido, titulos, igrejas, dadosPesso
           {(dados || igrejaTitulo) && (
             <CamposVoce voce={voce} aoMudar={setVoce} titulos={titulos} cpfTravado={cpfTravado} comNome={dados} />
           )}
-          {igrejaTitulo && <CartaoDaIgreja igreja={igreja} aoMudar={setIgreja} igrejas={igrejas} cargaAberta={cargaAberta} />}
+          {igrejaTitulo && <CartaoDaIgreja igreja={igreja} aoMudar={setIgreja} busca={busca} idDoPresido={idDoPresido} />}
           {arquivoQueVolta === null && (
             <button type="submit" className="botao botao-largo-celular" disabled={enviando !== null}>
               {enviando ?? 'Enviar de novo'}
