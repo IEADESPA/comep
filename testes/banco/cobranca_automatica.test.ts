@@ -2,11 +2,13 @@
 // às 3 h de Parauapebas, gera sozinha o que faltar no exercício (sem duplicar) e avisa a tesouraria só quando cria
 // cobrança nova. O botão continua, como "Gerar agora".
 //
-// A espera da AGO (decisão do presidente de 07/12/2026, ~17h40): a cobrança automática ESPERA a AGO de 28/04/2027,
-// porque a Assembleia pode mudar o valor das mensalidades. Nada é gerado antes da liberação, nem pela rotina nem pelo
-// "Gerar agora" (falha fechada: sem a liberação, nada). A liberação é um ato da tesouraria ou da presidência, só depois
-// da AGO, e vale do dia dela em diante (a rotina compara o dia). A mensalidade de abril não nasce vencida: o que venceria
-// antes do dia de vencimento do mês seguinte ao da liberação vence nele (liberada em 29/04/2027, abril vence em 10/05).
+// A espera da AGO (decisão do presidente de 07/12/2026, ~17h40): a cobrança automática ESPERA a AGO, porque a
+// Assembleia pode mudar o valor das mensalidades. Nada é gerado antes da liberação, nem pela rotina nem pelo "Gerar
+// agora" (falha fechada: sem a liberação, nada). A liberação é um ato da tesouraria ou da presidência, uma vez só, e vale
+// do dia dela em diante (a rotina compara o dia). As respostas do presidente (rodada 41, 08/12/2026): a AGO não tem data
+// fixa (pode ser no começo de abril, ou uma AGE em março), então a liberação não tem piso de data; e NENHUMA mensalidade
+// nasce vencida: na liberação, a que vence até o dia dela não é gerada (liberada em 29/04/2027, abril, que venceu em
+// 10/04, não nasce: 11 mensalidades). O anual cobre os mesmos meses (proporcional, como o de quem entra no meio).
 //
 // O regime especial (decisão do presidente de 07/12/2026): as mensalidades só valem desde 01/04/2027. Os testes montam
 // os 9 valores como na produção (valendo desde 01/04/2027). Nada antecipado (o B5 do portão): a rotina só gera o
@@ -171,7 +173,8 @@ describe('A cobrança automática — a rotina diária (Onda 1, entrega 1)', () 
         for (const exercicio of [2026, 2027, 2028]) {
           await assert.rejects(gerarAgora(m, quem, exercicio), (erro: unknown) => {
             assert.equal((erro as { code?: string }).code, RECUSADO)
-            assert.match((erro as Error).message, /AGO de 28\/04\/2027/)
+            assert.match((erro as Error).message, /esperam a liberação depois da AGO/)
+            assert.doesNotMatch((erro as Error).message, /\d{2}\/\d{2}\/\d{4}/, 'sem data fixa da AGO')
             return true
           })
         }
@@ -182,10 +185,11 @@ describe('A cobrança automática — a rotina diária (Onda 1, entrega 1)', () 
     it('liberada só a partir de amanhã, o "Gerar agora" ainda não gera hoje: ele compara o dia de hoje', async () => {
       const m = await montar()
       await m.db.exec('update public.config_financeiro set cobranca_automatica_desde = interno.hoje_comep() + 1 where id')
-      await assert.rejects(gerarAgora(m, m.tesouraria, 2027), erroComCodigo(RECUSADO))
+      await assert.rejects(gerarAgora(m, m.tesouraria, 2028), erroComCodigo(RECUSADO))
       assert.equal(await m.total(), 0)
       await m.db.exec('update public.config_financeiro set cobranca_automatica_desde = interno.hoje_comep() where id')
-      assert.equal(await gerarAgora(m, m.tesouraria, 2027), 4 * 12)
+      // o exercício 2028/2029: todos os vencimentos depois de hoje (o botão usa o dia de verdade)
+      assert.equal(await gerarAgora(m, m.tesouraria, 2028), 4 * 12)
     })
 
     it('um valor lançado por engano valendo desde janeiro de 2027 não vira cobrança, e liberada, só do exercício de hoje', async () => {
@@ -199,40 +203,43 @@ describe('A cobrança automática — a rotina diária (Onda 1, entrega 1)', () 
       await m.rodar(madrugada('2027-04-30'))
       const antesDeAbril = await m.db.query<{ n: number }>("select count(*)::int as n from public.cobrancas where competencia < '2027-04-01'")
       assert.equal(antesDeAbril.rows[0].n, 0)
-      assert.deepEqual((await m.cobrancas('antigo')).map((c) => c.competencia), MESES_2027)
+      assert.deepEqual((await m.cobrancas('antigo')).map((c) => c.competencia), MESES_2027.slice(1))
     })
   })
 
-  describe('a liberação, depois da AGO de 28/04/2027', () => {
-    it('a tesouraria ou a presidência liberam, só depois do dia da AGO; a primeira liberação vale, e fica na auditoria', async () => {
+  describe('a liberação (uma vez só; a AGO não tem data fixa)', () => {
+    it('a tesouraria ou a presidência liberam em qualquer dia; a primeira liberação vale, e fica na auditoria', async () => {
       const m = await montar()
-      // hoje (antes da AGO), pela API: a recusa diz por quê
-      for (const quem of [m.tesouraria, m.presidencia]) {
-        await assert.rejects(
-          como(m.db, quem, () => m.db.query('select public.liberar_cobranca_automatica()')),
-          (erro: unknown) => {
-            assert.equal((erro as { code?: string }).code, RECUSADO)
-            assert.match((erro as Error).message, /depois da AGO de 28\/04\/2027/)
-            return true
-          },
-        )
-      }
-      // no dia da AGO, ainda não
-      await assert.rejects(m.liberarEm(m.tesouraria, '2027-04-28'), erroComCodigo(RECUSADO))
-      assert.equal(await m.liberadaDesde(), null)
-      // no dia seguinte, sim: vale do dia da liberação em diante
-      assert.equal(await m.liberarEm(m.tesouraria, '2027-04-29'), '2027-04-29')
-      assert.equal(await m.liberadaDesde(), '2027-04-29')
-      // liberar de novo não muda a data (o vencimento de abril não anda)
-      assert.equal(await m.liberarEm(m.presidencia, '2027-05-03'), '2027-04-29')
-      assert.equal(await m.liberadaDesde(), '2027-04-29')
+      // hoje, pela API: libera com o dia de hoje em Parauapebas (não há piso de data: a AGO pode ser em qualquer dia)
+      const hoje = (await m.db.query<{ d: string }>("select to_char(interno.hoje_comep(), 'YYYY-MM-DD') as d")).rows[0].d
+      const liberou = await como(m.db, m.tesouraria, async () =>
+        (await m.db.query<{ d: string }>("select to_char(public.liberar_cobranca_automatica(), 'YYYY-MM-DD') as d")).rows[0].d)
+      assert.equal(liberou, hoje)
+      assert.equal(await m.liberadaDesde(), hoje)
+      // liberar de novo, pela presidência ou pela tesouraria, em outro dia, não muda a data: a primeira vale
+      assert.equal(await m.liberarEm(m.presidencia, '2027-04-29'), hoje)
+      assert.equal(
+        await como(m.db, m.presidencia, async () =>
+          (await m.db.query<{ d: string }>("select to_char(public.liberar_cobranca_automatica(), 'YYYY-MM-DD') as d")).rows[0].d),
+        hoje,
+      )
+      assert.equal(await m.liberadaDesde(), hoje)
       const auditoria = await m.db.query<{ usuario_id: string }>(
         `select usuario_id from public.auditoria
           where tabela = 'config_financeiro' and operacao = 'UPDATE'
             and dados_depois ->> 'cobranca_automatica_desde' is distinct from dados_antes ->> 'cobranca_automatica_desde'
-            and dados_depois ->> 'cobranca_automatica_desde' = '2027-04-29'`,
+            and dados_depois ->> 'cobranca_automatica_desde' = $1`,
+        [hoje],
       )
       assert.deepEqual(auditoria.rows, [{ usuario_id: m.tesouraria }])
+    })
+
+    it('a AGO pode ser no começo de abril, ou uma AGE em março: a liberação aceita o dia que for', async () => {
+      for (const dia of ['2027-03-20', '2027-04-05', '2027-04-28']) {
+        const m = await montar()
+        assert.equal(await m.liberarEm(m.presidencia, dia), dia)
+        assert.equal(await m.liberadaDesde(), dia)
+      }
     })
 
     it('quem não tem o papel recebe a recusa de permissão, e a API não muda a data direto', async () => {
@@ -285,16 +292,21 @@ describe('A cobrança automática — a rotina diária (Onda 1, entrega 1)', () 
         for (const funcao of [
           'interno.liberar_cobranca_automatica(date)',
           'interno.cobranca_liberada(date)',
-          'interno.vencimento_depois_da_liberacao(date)',
+          'interno.primeiro_mes_da_cobranca()',
           'interno.rodar_cobrancas(timestamptz)',
         ]) {
           assert.equal(await pode(papel, funcao), false, `${papel} ${funcao}`)
         }
       }
+      // a regra antiga do vencimento (abril vencendo em maio) saiu: nada mais a usa
+      assert.equal(
+        (await m.db.query<{ r: string | null }>("select to_regprocedure('interno.vencimento_depois_da_liberacao(date)')::text as r")).rows[0].r,
+        null,
+      )
     })
   })
 
-  describe('liberada em 29/04/2027 (o dia seguinte à AGO)', () => {
+  describe('liberada em 29/04/2027 (no dia seguinte a uma AGO em 28/04)', () => {
     let m: Montado
     let criadasNaPrimeira: number
 
@@ -305,28 +317,31 @@ describe('A cobrança automática — a rotina diária (Onda 1, entrega 1)', () 
       criadasNaPrimeira = await m.rodar(madrugada('2027-04-30'))
     })
 
-    it('gera abril/2027 a março/2028 de cada associado ativo, pelo valor da categoria', async () => {
+    it('gera maio/2027 a março/2028 de cada associado ativo (11), pelo valor da categoria', async () => {
       for (const nome of ['reuniao', 'antigo', 'semData', 'presidente']) {
         const lista = await m.cobrancas(nome)
         assert.deepEqual(
           lista.map((c) => c.competencia),
-          MESES_2027,
+          MESES_2027.slice(1),
           `${nome}: ${JSON.stringify(lista)}`,
         )
         assert.ok(lista.every((c) => c.tipo === 'mensal' && c.exercicio === 2027))
         assert.ok(lista.every((c) => c.valor === (nome === 'presidente' ? '40.00' : '20.00')), `${nome}: ${JSON.stringify(lista)}`)
       }
-      assert.equal(criadasNaPrimeira, 4 * 12)
+      assert.equal(criadasNaPrimeira, 4 * 11)
     })
 
-    it('a mensalidade de abril não nasce vencida: vence em 10/05/2027, junto com a de maio; as outras no dia 10 de cada mês', async () => {
+    it('nenhuma mensalidade nasce vencida: abril, que venceu em 10/04, não é gerada; as outras vencem no dia 10 de cada mês', async () => {
       const lista = await m.cobrancas('antigo')
       assert.deepEqual(
         lista.map((c) => c.vencimento),
-        ['2027-05-10', '2027-05-10', '2027-06-10', '2027-07-10', '2027-08-10', '2027-09-10', '2027-10-10', '2027-11-10', '2027-12-10', '2028-01-10', '2028-02-10', '2028-03-10'],
+        ['2027-05-10', '2027-06-10', '2027-07-10', '2027-08-10', '2027-09-10', '2027-10-10', '2027-11-10', '2027-12-10', '2028-01-10', '2028-02-10', '2028-03-10'],
       )
       const vencidas = await m.db.query<{ n: number }>("select count(*)::int as n from public.cobrancas where vencimento < '2027-04-30'")
       assert.equal(vencidas.rows[0].n, 0)
+      // abril não volta nas rodadas seguintes (não é "o que falta": venceu antes da liberação)
+      assert.equal(await m.rodar(madrugada('2027-05-02')), 0)
+      assert.ok(!(await m.cobrancas('antigo')).some((c) => c.competencia === '2027-04'))
     })
 
     it('o jubilado (isento) e o desligado não recebem cobrança', async () => {
@@ -339,7 +354,7 @@ describe('A cobrança automática — a rotina diária (Onda 1, entrega 1)', () 
       assert.equal(lista.length, 1, JSON.stringify(lista))
       assert.equal(lista[0].tipo, 'mensalidade')
       assert.equal(lista[0].link, '/financeiro/contribuicoes/cobrancas')
-      assert.match(lista[0].texto, /48 cobranças novas/)
+      assert.match(lista[0].texto, /44 cobranças novas/)
       assert.match(lista[0].texto, /2027\/2028/)
       // o aviso é só da tesouraria: a presidência não recebe quando há tesouraria
       assert.deepEqual(await m.avisos(m.presidencia), [])
@@ -385,11 +400,28 @@ describe('A cobrança automática — a rotina diária (Onda 1, entrega 1)', () 
       await m.db.exec("set timezone to 'UTC'")
       assert.equal(await m.rodar('2027-04-29 02:59:59+00'), 0)
       assert.equal(await m.total(), 0)
-      assert.equal(await m.rodar('2027-04-29 03:00:00+00'), 4 * 12)
-      assert.deepEqual((await m.cobrancas('antigo')).map((c) => c.competencia), MESES_2027)
+      assert.equal(await m.rodar('2027-04-29 03:00:00+00'), 4 * 11)
+      assert.deepEqual((await m.cobrancas('antigo')).map((c) => c.competencia), MESES_2027.slice(1))
     })
 
-    it('o anual também não nasce vencido, e mexer na AGO depois não o faz vencer para trás', async () => {
+    it('liberada no próprio dia do vencimento (10/05), a de maio também não nasce: a rotina da manhã seguinte a faria vencida', async () => {
+      const m = await montar()
+      await m.liberarEm(m.tesouraria, '2027-05-10')
+      assert.equal(await m.rodar(madrugada('2027-05-11')), 4 * 10)
+      assert.deepEqual((await m.cobrancas('antigo')).map((c) => c.competencia), MESES_2027.slice(2))
+      assert.equal((await m.cobrancas('antigo'))[0].vencimento, '2027-06-10')
+    })
+
+    it('liberada antes do dia 10 (uma AGO no começo de abril), abril nasce, com o vencimento de sempre', async () => {
+      const m = await montar()
+      await m.liberarEm(m.tesouraria, '2027-04-05')
+      assert.equal(await m.rodar(madrugada('2027-04-06')), 4 * 12)
+      const lista = await m.cobrancas('antigo')
+      assert.deepEqual(lista.map((c) => c.competencia), MESES_2027)
+      assert.equal(lista[0].vencimento, '2027-04-10')
+    })
+
+    it('o anual cobre os mesmos meses: liberada em 29/04, o anual é proporcional de maio a março (11 meses) e vence em 10/05', async () => {
       const m = await montar()
       const ago = (
         await m.db.query<{ id: string }>(
@@ -400,31 +432,58 @@ describe('A cobrança automática — a rotina diária (Onda 1, entrega 1)', () 
       await como(m.db, m.tesouraria, () => m.db.query("select public.escolher_plano($1, 2027, 'anual')", [m.pessoa.antigo]))
       await m.liberarEm(m.tesouraria, '2027-04-29')
       await m.rodar(madrugada('2027-04-30'))
-      const anual = async () => (await m.cobrancas('antigo')).map((c) => ({ tipo: c.tipo, vencimento: c.vencimento }))
-      // a AGO é em 28/04: sem a regra, o anual nasceria vencido
-      assert.deepEqual(await anual(), [{ tipo: 'anual', vencimento: '2027-05-10' }])
+      const anual = async () =>
+        (await m.cobrancas('antigo')).map((c) => ({ tipo: c.tipo, competencia: c.competencia, vencimento: c.vencimento, valor: c.valor }))
+      // abril venceu antes da liberação: o anual não o cobra (11/12 de R$ 200,00) e vence com a primeira mensalidade
+      const esperado = [{ tipo: 'anual', competencia: '2027-05', vencimento: '2027-05-10', valor: '183.33' }]
+      assert.deepEqual(await anual(), esperado)
+      // mexer na AGO depois não o puxa para trás
       await m.db.query("update public.encontros set inicio = '2027-04-28 20:00:00-03' where id = $1", [ago])
-      assert.deepEqual(await anual(), [{ tipo: 'anual', vencimento: '2027-05-10' }])
+      assert.deepEqual(await anual(), esperado)
     })
 
-    it('liberada mais tarde (15/05/2027): abril e maio vencem em 10/06/2027, e o anual proporcional de quem entrou em maio também', async () => {
+    it('o anual inteiro com uma AGO no começo de abril (03/04) e a liberação em 05/04: vence em 10/04, não no dia da AGO', async () => {
+      const m = await montar()
+      const ago = (
+        await m.db.query<{ id: string }>(
+          "insert into public.encontros (tipo, titulo, inicio, local) values ('ago', 'AGO de teste', '2027-04-03 19:00:00-03', 'Sede') returning id",
+        )
+      ).rows[0].id
+      await m.db.query("update public.encontros set situacao = 'convocado', convocado_em = now() where id = $1", [ago])
+      await como(m.db, m.tesouraria, () => m.db.query("select public.escolher_plano($1, 2027, 'anual')", [m.pessoa.antigo]))
+      await m.liberarEm(m.tesouraria, '2027-04-05')
+      await m.rodar(madrugada('2027-04-06'))
+      const anual = async () =>
+        (await m.cobrancas('antigo')).map((c) => ({ tipo: c.tipo, competencia: c.competencia, vencimento: c.vencimento, valor: c.valor }))
+      const esperado = [{ tipo: 'anual', competencia: '2027-04', vencimento: '2027-04-10', valor: '200.00' }]
+      assert.deepEqual(await anual(), esperado)
+      // a AGO puxada um dia para trás não o faz vencer antes da liberação
+      await m.db.query("update public.encontros set inicio = '2027-04-02 19:00:00-03' where id = $1", [ago])
+      assert.deepEqual(await anual(), esperado)
+      // o anual de um exercício que já passou não muda por causa da liberação (o vencimento de sempre)
+      assert.equal(
+        (await m.db.query<{ d: string }>("select to_char(interno.vencimento_anual(2026), 'YYYY-MM-DD') as d")).rows[0].d,
+        '2026-04-30',
+      )
+    })
+
+    it('liberada mais tarde (15/05/2027): abril e maio não nascem; o anual proporcional de quem entrou em maio começa em junho', async () => {
       const m = await montar()
       await m.associar('maio', { admitido: '2027-05-03' })
       await como(m.db, m.tesouraria, () => m.db.query("select public.escolher_plano($1, 2027, 'anual')", [m.pessoa.maio]))
       await m.liberarEm(m.presidencia, '2027-05-15')
       await m.rodar(madrugada('2027-05-16'))
       assert.deepEqual(
-        (await m.cobrancas('antigo')).slice(0, 4).map((c) => [c.competencia, c.vencimento]),
+        (await m.cobrancas('antigo')).slice(0, 2).map((c) => [c.competencia, c.vencimento]),
         [
-          ['2027-04', '2027-06-10'],
-          ['2027-05', '2027-06-10'],
           ['2027-06', '2027-06-10'],
           ['2027-07', '2027-07-10'],
         ],
       )
+      assert.equal((await m.cobrancas('antigo')).length, 10)
       assert.deepEqual(
         (await m.cobrancas('maio')).map((c) => ({ tipo: c.tipo, competencia: c.competencia, vencimento: c.vencimento, valor: c.valor })),
-        [{ tipo: 'anual', competencia: '2027-05', vencimento: '2027-06-10', valor: '183.33' }],
+        [{ tipo: 'anual', competencia: '2027-06', vencimento: '2027-06-10', valor: '166.67' }],
       )
     })
 
@@ -444,19 +503,23 @@ describe('A cobrança automática — a rotina diária (Onda 1, entrega 1)', () 
       assert.ok((await m.cobrancas('presidente')).every((c) => c.valor === '40.00'))
     })
 
-    it('liberada, o "Gerar agora" gera o exercício escolhido com a mesma regra do vencimento', async () => {
+    it('liberada, o "Gerar agora" gera o exercício escolhido com a mesma regra: o que venceu até a liberação não nasce', async () => {
       // liberada em 20/11/2026 (o dia de hoje do botão já passou dela), com valores desde 01/04/2026 só neste teste
       const m = await montar({ liberadaDesde: '2026-11-20' })
       await m.db.exec(
         "insert into public.valores_contribuicao (categoria, tipo, valor, vigente_desde) values ('nao_presidente', 'mensal', 20, '2026-04-01'), ('presidente_igreja', 'mensal', 40, '2026-04-01')",
       )
-      // o "reuniao" entrou em 03/12/2026: só de dezembro a março
-      assert.equal(await gerarAgora(m, m.tesouraria, 2026), 3 * 12 + 4)
+      // de abril a novembro de 2026 venceram até 20/11/2026: só de dezembro a março, para os 4 (o "reuniao" entrou em 03/12)
+      assert.equal(await gerarAgora(m, m.tesouraria, 2026), 4 * 4)
       const lista = await m.cobrancas('antigo')
-      // de abril a dezembro de 2026, nada vence antes de 10/12/2026 (o dia de vencimento do mês seguinte ao da liberação)
       assert.deepEqual(
-        lista.map((c) => c.vencimento),
-        ['2026-12-10', '2026-12-10', '2026-12-10', '2026-12-10', '2026-12-10', '2026-12-10', '2026-12-10', '2026-12-10', '2026-12-10', '2027-01-10', '2027-02-10', '2027-03-10'],
+        lista.map((c) => [c.competencia, c.vencimento]),
+        [
+          ['2026-12', '2026-12-10'],
+          ['2027-01', '2027-01-10'],
+          ['2027-02', '2027-02-10'],
+          ['2027-03', '2027-03-10'],
+        ],
       )
     })
   })
@@ -477,9 +540,10 @@ describe('A cobrança automática — a rotina diária (Onda 1, entrega 1)', () 
           [eu],
         )
       ).rows
+      // liberada em 29/04: o anual cobre de maio a março (abril venceu antes da liberação)
       assert.deepEqual(
         lista.map((c) => ({ tipo: c.tipo, exercicio: c.exercicio, competencia: c.competencia })),
-        [{ tipo: 'anual', exercicio: 2027, competencia: '2027-04' }],
+        [{ tipo: 'anual', exercicio: 2027, competencia: '2027-05' }],
       )
     })
 
@@ -495,9 +559,9 @@ describe('A cobrança automática — a rotina diária (Onda 1, entrega 1)', () 
         create trigger falha_de_teste before insert on public.cobrancas for each row execute function public.falha_de_teste();
       `)
       await m.liberarEm(m.tesouraria, '2027-04-29')
-      assert.equal(await m.rodar(madrugada('2027-04-30')), 3 * 12)
+      assert.equal(await m.rodar(madrugada('2027-04-30')), 3 * 11)
       assert.deepEqual(await m.cobrancas('antigo'), [])
-      assert.equal((await m.cobrancas('reuniao')).length, 12)
+      assert.equal((await m.cobrancas('reuniao')).length, 11)
       for (const quem of [m.admin, m.tesouraria]) {
         const falhou = (await m.avisos(quem)).filter((a) => a.chave.startsWith('cobrancas-falhou:'))
         assert.equal(falhou.length, 1, JSON.stringify(falhou))
@@ -513,7 +577,7 @@ describe('A cobrança automática — a rotina diária (Onda 1, entrega 1)', () 
       const m = await montar()
       await m.liberarEm(m.tesouraria, '2027-04-29')
       for (const dia of ['2027-05-15', '2027-12-01', '2028-03-31']) await m.rodar(madrugada(dia))
-      assert.deepEqual((await m.cobrancas('antigo')).map((c) => c.competencia), MESES_2027)
+      assert.deepEqual((await m.cobrancas('antigo')).map((c) => c.competencia), MESES_2027.slice(1))
     })
 
     it('o valor que começa no exercício seguinte não antecipa nada: o 2028/2029 nasce em 01/04/2028, com o valor novo', async () => {
@@ -524,10 +588,11 @@ describe('A cobrança automática — a rotina diária (Onda 1, entrega 1)', () 
       await m.liberarEm(m.tesouraria, '2027-04-29')
       await m.rodar(madrugada('2027-10-20'))
       await m.rodar(madrugada('2028-03-31'))
-      assert.deepEqual((await m.cobrancas('antigo')).map((c) => c.competencia), MESES_2027)
+      assert.deepEqual((await m.cobrancas('antigo')).map((c) => c.competencia), MESES_2027.slice(1))
       await m.rodar(madrugada('2028-04-01'))
       const lista = await m.cobrancas('antigo')
-      assert.equal(lista.length, 24)
+      // 11 do 2027/2028 (abril venceu antes da liberação) e as 12 do 2028/2029: nos anos seguintes, abril nasce
+      assert.equal(lista.length, 23)
       assert.ok(lista.filter((c) => c.exercicio === 2028).every((c) => c.valor === '25.00'))
       assert.ok(lista.filter((c) => c.exercicio === 2027).every((c) => c.valor === '20.00'))
       // nos anos seguintes, o vencimento é o de sempre (o dia 10 do próprio mês)
