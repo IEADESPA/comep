@@ -185,6 +185,22 @@ describe('A sigla da igreja: única pela regra da busca, e ela ganha do nome con
       assert.deepEqual(await nomesDe(igrejaArquivada), ['NOVASIG'])
     })
 
+    it('a igreja arquivada: a sigla dela é livre e não tira nome; ao voltar do arquivo, a sigla dela ganha e ela perde o nome que for sigla de outra', async () => {
+      // (a secretaria arquiva e desarquiva pela ficha; aqui, o dono do banco)
+      const mudar = (sql: string) => db.query(`update public.igrejas set ${sql} where id = $1`, [igrejaArquivada])
+      await mudar("sigla = 'I.F.ALFA'")
+      await assert.rejects(mudar('arquivado_em = null'), mesmaSigla, 'volta com a sigla de outra: não')
+      await mudar("sigla = 'ARQV'")
+      await salvarNomes(igrejaA, ['Ministério Fictício Zeta', 'ARQV'])
+      await mudar("sigla = 'A.R.Q.V'")
+      assert.deepEqual(await nomesDe(igrejaA), ['Ministério Fictício Zeta', 'ARQV'], 'a arquivada não tira nome')
+      assert.deepEqual(await nomesDe(igrejaArquivada), ['NOVASIG'])
+      await mudar('arquivado_em = null')
+      assert.deepEqual(await nomesDe(igrejaA), ['Ministério Fictício Zeta'], 'de volta, a sigla dela ganha')
+      assert.deepEqual(await nomesDe(igrejaArquivada), [], 'e ela perde o nome que é a sigla da igreja que chegou')
+      await mudar('arquivado_em = now()')
+    })
+
     it('o nome que só contém a sigla fica (o nome de outra igreja pode)', async () => {
       await salvarNomes(igrejaA, ['Ministério Fictício Zeta', 'Comunidade HJKL Parauapebas'])
       await mudarSigla(secretaria, igrejaB, 'HJKL')

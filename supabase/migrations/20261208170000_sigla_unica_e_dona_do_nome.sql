@@ -154,15 +154,29 @@ language plpgsql
 security definer
 set search_path = ''
 as $$
+declare
+  v_outra record;
 begin
-  if new.arquivado_em is null then
-    perform interno.tirar_sigla_dos_nomes_conhecidos(new.id, interno.chave_da_sigla(new.sigla));
+  if new.arquivado_em is not null then
+    return null;
+  end if;
+  perform interno.tirar_sigla_dos_nomes_conhecidos(new.id, interno.chave_da_sigla(new.sigla));
+  -- a igreja que volta do arquivo traz os nomes conhecidos de antes: o que for a sigla de outra sai dela
+  if tg_op = 'UPDATE' and old.arquivado_em is not null then
+    for v_outra in
+      select g.id, g.sigla from public.igrejas g
+       where g.id <> new.id and g.sigla is not null and g.arquivado_em is null
+         and interno.chave_da_sigla(g.sigla) in (select interno.chave_da_sigla(n) from unnest(new.nomes_conhecidos) n)
+    loop
+      perform interno.tirar_sigla_dos_nomes_conhecidos(v_outra.id, interno.chave_da_sigla(v_outra.sigla));
+    end loop;
   end if;
   return null;
 end;
 $$;
 comment on function interno.sigla_ganha_do_nome_conhecido() is
-  'A igreja que recebe ou muda a sigla (ou volta do arquivo) tira esse nome do "Também conhecida como" das outras.';
+  'A igreja que recebe ou muda a sigla (ou volta do arquivo) tira esse nome do "Também conhecida como" das outras; a que '
+  'volta do arquivo perde o nome conhecido que for a sigla de outra.';
 
 create trigger sigla_ganha_do_nome_conhecido
   after insert or update of sigla, arquivado_em on public.igrejas
