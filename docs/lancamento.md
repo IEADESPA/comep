@@ -104,7 +104,7 @@ Depois disso:
 
 > **Este passo ficou para trás (07/12 e 08/12/2026).** A cobrança passou a começar em 01/04/2027 (decisão do presidente
 > de 07/12/2026: os valores de 01/01/2027 foram arquivados e os mesmos valem desde 01/04/2027) e, com a Onda 1, **espera a
-> AGO de 28/04/2027**: nada é gerado até a tesouraria ou a presidência liberarem depois dela, nem pelo botão (hoje
+> AGO**: nada é gerado até a tesouraria ou a presidência liberarem depois dela, nem pelo botão (hoje
 > "Gerar agora", em Contribuições › Cobranças do ano). A regra em vigor está no `PROJETO.md` (as cobranças se geram
 > sozinhas).
 
