@@ -23,10 +23,8 @@
 Esta página não repete as regras: aponta para as seções da raiz. Se as duas discordarem sobre uma regra do sistema, vale
 a raiz; sobre prazo, marco ou risco, vale esta.
 
-**Pendência para o presidente decidir (P-01):** a raiz continua como está (as duas páginas convivem, cada uma com o
-seu papel), ou o conteúdo da raiz passa para `docs/` e a raiz vira só um apontador de poucas linhas. A segunda deixa a
-raiz do repositório mais limpa, mas muda o endereço que os documentos, a memória e os agentes citam há um mês. Até a
-decisão, nada se move.
+**Decidido pelo presidente em 08/12/2026 (P-01):** a raiz continua como está. As duas páginas convivem: a raiz guarda
+as regras e as decisões, e esta página é o resumo da gestão, que aponta para ela.
 
 ## Termo de abertura
 
@@ -34,10 +32,11 @@ decisão, nada se move.
 - **Objetivo:** organizar a gestão do Conselho num único sistema gratuito, instalável no celular e no notebook: o site, o pedido de associação, os ministros e as igrejas, as contribuições e o caixa, a credencial, as assembleias, a diretoria e o Conselho Fiscal, o patrimônio e os projetos ([`PROJETO.md`, seção 1](../PROJETO.md#1-objetivo)).
 - **Justificativa:** o COMEP recomeça do zero, sem lista antiga de associados, e quer representar e apoiar as igrejas da cidade, não só os ministros. Precisa saber quem é associado, quem está em dia (só quem está em dia vota, Art. 11) e quais igrejas são regulares, com as regras do estatuto aplicadas pelo próprio sistema e sem custo de servidor.
 - **Responsável pela entidade:** o presidente do COMEP (Art. 12, §2º), que aprova o escopo, as telas e as idas à produção.
-- **Responsável técnico:** a equipe da IEADESPA, associação mantenedora que hospeda o sistema provisoriamente ([`PROJETO.md`, seção 8](../PROJETO.md#8-hospedagem-provisória-e-transferência-ao-conselho)), com o Claude Code como construtor e revisor. O nome do responsável técnico fica a confirmar pelo presidente (P-02).
+- **Responsável técnico e pela manutenção:** a IEADESPA, associação mantenedora que hospeda e mantém o sistema provisoriamente ([`PROJETO.md`, seção 8](../PROJETO.md#8-hospedagem-provisória-e-transferência-ao-conselho)), com o Claude Code como construtor e revisor. Quem responde por ela, também perante terceiros, é o presidente da IEADESPA (decisão de 08/12/2026, P-02).
+- **Coordenador do projeto:** Mateus Henrique de Oliveira Moreira, da equipe da IEADESPA, que coordena o trabalho, testa o sistema e reúne os retornos dos usuários.
 - **Data de início:** 11/11/2026 (o documento-base e a Fase 0).
 - **Data prevista de término:** 30/06/2027 (tudo no ar, o manual, o treinamento e a entrega formal ao Conselho); depois, a manutenção a partir de 01/07/2027 (o cronograma aprovado pelo presidente em 28/11/2026).
-- **Indicadores de sucesso:** ainda não definidos (lacuna; proposta no diagnóstico). A linha de base é zero: o sistema recomeça sem lista antiga.
+- **Indicadores de sucesso** (decididos em 08/12/2026, P-06): os associados aprovados; as igrejas ativas e regulares; o tempo para aprovar um pedido de associação; a adimplência (quem está em dia), a partir de abril de 2027; e as pessoas que usam o sistema no mês. A linha de base é zero: o sistema recomeça sem lista antiga.
 
 ## Escopo
 
@@ -145,7 +144,7 @@ O princípio é o **custo zero** nesta fase ([`PROJETO.md`, seção 2](../PROJET
 
 ## Plano de manutenção
 
-- **Responsável:** a equipe técnica da IEADESPA, até a transferência ao Conselho ([`PROJETO.md`, seção 8](../PROJETO.md#8-hospedagem-provisória-e-transferência-ao-conselho)). Nome a confirmar (P-02).
+- **Responsável:** a IEADESPA, até a transferência ao Conselho ([`PROJETO.md`, seção 8](../PROJETO.md#8-hospedagem-provisória-e-transferência-ao-conselho)); a coordenação é do coordenador do projeto (acima).
 - **Rotina de backup:** semanal, todo domingo às 3h, criptografada, no repositório privado `comep-backups` (banco e arquivos dos dois ambientes). Falta: conferir o resultado de cada domingo, definir o RPO e o RTO, e testar a restauração da produção (lacunas do diagnóstico).
 - **Rotina de atualização de dependências:** não definida (lacuna). Proposta: uma vez por mês, num ramo próprio, com a verificação completa do PR.
 - **Revisão periódica:** proposta: mensal até a AGO de abril de 2027 (o uso do plano gratuito, o backup, os acessos e os riscos) e trimestral depois; o teste de restauração a cada 3 meses (seção 7 da raiz).
