@@ -1,0 +1,84 @@
+// O recibo do pagamento (rodada 39, tela 10.11): o que a folha escreve. Rodar: npm test
+//   * o número antes do ano (o ajuste do presidente em 08/12/2026): 0012/2027;
+//   * o valor por extenso ("vinte reais", "duzentos e vinte reais", "vinte reais e cinquenta centavos");
+//   * o que foi pago ("mensalidade de abril de 2027 (exercício 2027/2028)", a anuidade com os meses, a taxa de inscrição);
+//   * as datas no fuso de Parauapebas ("Parauapebas, 9 de abril de 2027." e "09/04/2027 às 19h42").
+import assert from 'node:assert/strict'
+import { describe, it } from 'node:test'
+import {
+  arquivoDoRecibo,
+  confirmadoNoRecibo,
+  dataDoRecibo,
+  numeroDoRecibo,
+  partesDaReferencia,
+  referenciaDoRecibo,
+  valorPorExtenso,
+} from '../../src/utilitarios/recibo.ts'
+
+describe('o número do recibo', () => {
+  it('o número com quatro algarismos, antes do ano', () => {
+    assert.equal(numeroDoRecibo({ numero: 12, ano: 2027 }), '0012/2027')
+    assert.equal(numeroDoRecibo({ numero: 1, ano: 2028 }), '0001/2028')
+    assert.equal(numeroDoRecibo({ numero: 12345, ano: 2027 }), '12345/2027')
+  })
+
+  it('o nome do arquivo do PDF segue a mesma ordem', () => {
+    assert.equal(arquivoDoRecibo({ numero: 61, ano: 2027 }), 'recibo-0061-2027')
+  })
+})
+
+describe('o valor por extenso', () => {
+  it('os reais', () => {
+    assert.equal(valorPorExtenso(1), 'um real')
+    assert.equal(valorPorExtenso(20), 'vinte reais')
+    assert.equal(valorPorExtenso(21), 'vinte e um reais')
+    assert.equal(valorPorExtenso(100), 'cem reais')
+    assert.equal(valorPorExtenso(101), 'cento e um reais')
+    assert.equal(valorPorExtenso(220), 'duzentos e vinte reais')
+    assert.equal(valorPorExtenso(1000), 'mil reais')
+    assert.equal(valorPorExtenso(1220), 'mil duzentos e vinte reais')
+    assert.equal(valorPorExtenso(2500), 'dois mil e quinhentos reais')
+    assert.equal(valorPorExtenso(15), 'quinze reais')
+  })
+
+  it('os centavos', () => {
+    assert.equal(valorPorExtenso(20.5), 'vinte reais e cinquenta centavos')
+    assert.equal(valorPorExtenso(0.01), 'um centavo')
+    assert.equal(valorPorExtenso(1.99), 'um real e noventa e nove centavos')
+    assert.equal(valorPorExtenso('220.00'), 'duzentos e vinte reais')
+  })
+})
+
+describe('o que foi pago', () => {
+  it('a mensalidade, com o mês e o exercício', () => {
+    assert.equal(referenciaDoRecibo({ tipo: 'mensal', competencia: '2027-04-01', exercicio: 2027 }), 'mensalidade de abril de 2027 (exercício 2027/2028)')
+    assert.equal(referenciaDoRecibo({ tipo: 'mensal', competencia: '2028-01-01', exercicio: 2027 }), 'mensalidade de janeiro de 2028 (exercício 2027/2028)')
+  })
+
+  it('a anuidade, com os meses do exercício; a taxa de inscrição', () => {
+    assert.equal(
+      referenciaDoRecibo({ tipo: 'anual', competencia: '2027-04-01', exercicio: 2027 }),
+      'anuidade do exercício 2027/2028 (abril de 2027 a março de 2028)',
+    )
+    assert.equal(referenciaDoRecibo({ tipo: 'inscricao', competencia: '2027-05-01', exercicio: 2027 }), 'taxa de inscrição no COMEP')
+  })
+
+  it('a parte em negrito na folha: o mês, a anuidade ou a taxa', () => {
+    assert.deepEqual(partesDaReferencia({ tipo: 'mensal', competencia: '2027-04-01', exercicio: 2027 }), ['mensalidade de ', 'abril de 2027', ' (exercício 2027/2028)'])
+    assert.deepEqual(partesDaReferencia({ tipo: 'anual', competencia: '2027-04-01', exercicio: 2027 }), ['', 'anuidade do exercício 2027/2028', ' (abril de 2027 a março de 2028)'])
+    assert.deepEqual(partesDaReferencia({ tipo: 'inscricao', competencia: '2027-05-01', exercicio: 2027 }), ['', 'taxa de inscrição no COMEP', ''])
+  })
+})
+
+describe('as datas, no fuso de Parauapebas', () => {
+  it('a linha da cidade e do dia, pela confirmação', () => {
+    assert.equal(dataDoRecibo('2027-04-09T22:42:00Z'), 'Parauapebas, 9 de abril de 2027.')
+    // 01h30 do dia 10 no horário universal ainda é 22h30 do dia 9 em Parauapebas
+    assert.equal(dataDoRecibo('2027-04-10T01:30:00Z'), 'Parauapebas, 9 de abril de 2027.')
+  })
+
+  it('a confirmação com a hora', () => {
+    assert.equal(confirmadoNoRecibo('2027-04-09T22:42:00Z'), '09/04/2027 às 19h42')
+    assert.equal(confirmadoNoRecibo('2027-05-10T23:05:00Z'), '10/05/2027 às 20h05')
+  })
+})
