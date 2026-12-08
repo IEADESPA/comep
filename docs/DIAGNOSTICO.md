@@ -5,8 +5,7 @@
 > só lendo o código, os documentos, o histórico do Git e o estado do GitHub. Nada foi rodado no banco de teste nem na
 > produção.
 >
-> **Este é um rascunho para a validação do presidente do COMEP.** Até o sim dele: as correções de defeitos já achados
-> continuam; função nova espera (decisão de 01/12/2026, que vale de padrão para todos os repositórios).
+> **Validado pelo presidente do COMEP em 08/12/2026**, com o plano de correção, as tabelas e os prazos.
 
 ## Resumo
 

@@ -1,8 +1,8 @@
 # COMEP — Sistema de Gestão do Conselho de Ministros Evangélicos de Parauapebas
 
 > Página de gestão do projeto, no modelo da Seção 9.1 das Regras de Gestão de Projetos da IEADESPA (01/12/2026).
-> Escrita em 07/12/2026, com o diagnóstico ([`docs/DIAGNOSTICO.md`](DIAGNOSTICO.md)). **Rascunho para a validação do
-> presidente do COMEP:** até o sim dele, as correções de defeitos já achados continuam, e função nova espera.
+> Escrita em 07/12/2026, com o diagnóstico ([`docs/DIAGNOSTICO.md`](DIAGNOSTICO.md)). **Validada pelo presidente do COMEP em
+> 08/12/2026**, com o diagnóstico, as tabelas e os prazos.
 
 ## Status atual
 
@@ -90,7 +90,7 @@ a edita à mão.
 | Fases 0 a 5 no ambiente de teste | As entregas 1 a 6 da EAP, com as travas 1 a 3 | 14/11/2026 | 14/11/2026 | concluído |
 | Produção no ar (Fase 5.5) | A entrega 7: as telas novas, o site vivo e a produção com dados reais | 02/12/2026 | 30/11/2026 | concluído |
 | Reunião do lançamento com os ministros | Os ministros se cadastram ao vivo; as correções das telas; a troca "presidente da igreja" | 14/12/2026 (era 03/12) | — | em andamento |
-| Diagnóstico de gestão aprovado | O `docs/DIAGNOSTICO.md`, o backlog no GitHub e os milestones | 18/12/2026 (proposta) | — | aguardando o presidente |
+| Diagnóstico de gestão aprovado | O `docs/DIAGNOSTICO.md`, o backlog no GitHub e os milestones | 18/12/2026 | 08/12/2026 | aprovado; o backlog e os milestones a seguir |
 | Base de gestão e segurança | O LICENSE, a versão marcada, a restauração da produção testada, a continuidade | 31/12/2026 (proposta) | — | planejado |
 | Onda 1 — Financeiro automático e prazos | A cobrança gerada sozinha, a limpeza 30 dias depois da retirada atendida e o prazo do documento das igrejas (decisão de 07/12: pronta até 31/12) | 31/12/2026 | — | em andamento |
 | Estabilização e LGPD | A exclusão a pedido do titular, os direitos do titular, os documentos de LGPD, os custos e os indicadores | 31/01/2027 (proposta) | — | planejado |
