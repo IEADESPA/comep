@@ -6,9 +6,11 @@
 --
 --   * a AGO NÃO tem data fixa (pode ser no começo de abril, ou uma AGE em março com efeito em abril): a liberação perde
 --     o piso de 29/04/2027. Continua um ato da tesouraria ou da presidência, uma vez só (a primeira data vale), com a
---     auditoria. No lugar do piso, a trava (R2): ela só abre quando cada valor de mensalidade e de anuidade em vigor no
---     primeiro mês que nasce (das categorias que pagam) tem a data da assembleia que o aprovou e a ata; sem nenhum
---     valor em vigor nesse mês, também não. Os textos deixam de citar a data da AGO;
+--     auditoria. No lugar do piso, a trava (R2): ela só abre quando cada valor de mensalidade e de anuidade que a
+--     cobrança vai usar (das categorias que pagam: o que vale no início do exercício do primeiro mês que nasce, pelo
+--     qual o anual é cobrado, e os que entram em vigor depois) tem a data da assembleia que o aprovou e a ata; sem
+--     nenhum, também não. Uma AGE em 01/03 com os valores desde 01/04 libera já em março. Os textos deixam de citar a
+--     data da AGO;
 --   * NENHUMA mensalidade nasce vencida: na liberação, a que já venceu não é gerada (liberada até 10/04, as 12;
 --     liberada em 29/04/2027, abril, que venceu em 10/04, não nasce: 11, a primeira vencendo em 10/05). A que vence no
 --     próprio dia da liberação ainda não venceu: nasce. Isso substitui a regra da 20261208090000, em que abril nascia
@@ -55,7 +57,7 @@ set search_path = ''
 as $$
 declare
   v_desde          date;
-  v_mes            date;
+  v_desde_valor    date;
   v_em_vigor       integer;
   v_sem_assembleia integer;
 begin
@@ -66,20 +68,27 @@ begin
   if v_desde is not null then
     return v_desde; -- a primeira liberação vale
   end if;
-  -- a trava (R2 da rodada 42): os valores do primeiro mês que nasce, aprovados pela assembleia (a data e a ata)
-  v_mes := interno.primeiro_mes_que_nasce(p_hoje);
+  -- a trava (R2 da rodada 42): os valores que a cobrança vai usar, aprovados pela assembleia (a data e a ata). São os
+  -- de mensalidade e de anuidade das categorias que pagam: o que vale no início do exercício do primeiro mês que nasce
+  -- (o anual é cobrado pelo valor desse dia, interno.valor_vigente) e os que entram em vigor depois dele
+  v_desde_valor := make_date(interno.exercicio_de(interno.primeiro_mes_que_nasce(p_hoje)), 4, 1);
   select count(*)::integer,
          count(*) filter (where v.aprovado_em_assembleia is null or nullif(trim(v.ata), '') is null)::integer
   into v_em_vigor, v_sem_assembleia
   from (
-    select distinct on (vc.categoria, vc.tipo) vc.aprovado_em_assembleia, vc.ata
+    (select distinct on (vc.categoria, vc.tipo) vc.aprovado_em_assembleia, vc.ata
+     from public.valores_contribuicao vc
+     where vc.arquivado_em is null and vc.vigente_desde <= v_desde_valor
+       and vc.tipo in ('mensal', 'anual') and vc.categoria <> 'jubilado'
+     order by vc.categoria, vc.tipo, vc.vigente_desde desc, vc.criado_em desc)
+    union all
+    select vc.aprovado_em_assembleia, vc.ata
     from public.valores_contribuicao vc
-    where vc.arquivado_em is null and vc.vigente_desde <= v_mes
+    where vc.arquivado_em is null and vc.vigente_desde > v_desde_valor
       and vc.tipo in ('mensal', 'anual') and vc.categoria <> 'jubilado'
-    order by vc.categoria, vc.tipo, vc.vigente_desde desc, vc.criado_em desc
   ) v;
   if v_em_vigor = 0 or v_sem_assembleia > 0 then
-    raise exception 'A cobrança só é liberada com os valores aprovados pela assembleia: cada valor em vigor precisa da data da assembleia e da ata (Financeiro › Contribuições › Valores e planos).'
+    raise exception 'A cobrança só é liberada com os valores aprovados pela assembleia: cada valor de mensalidade e de anuidade, o de agora e os de depois, precisa da data da assembleia e da ata (Financeiro › Contribuições › Valores e planos).'
       using errcode = 'P0001';
   end if;
   update public.config_financeiro set cobranca_automatica_desde = p_hoje where id;
@@ -88,9 +97,10 @@ end;
 $$;
 comment on function interno.liberar_cobranca_automatica(date) is
   'A liberação da cobrança, depois da AGO (decisão do presidente de 07/12/2026; a AGO não tem data fixa, rodada 41): só '
-  'a tesouraria ou a presidência, uma vez só, e só com os valores em vigor no primeiro mês que nasce aprovados pela '
-  'assembleia (a data e a ata; R2 da rodada 42); grava o dia e devolve a data que vale (a primeira). Fica na auditoria. '
-  'O p_hoje existe para o teste: a API chama public.liberar_cobranca_automatica(), com o dia de hoje.';
+  'a tesouraria ou a presidência, uma vez só, e só com os valores que a cobrança vai usar (o que vale no início do '
+  'exercício do primeiro mês que nasce e os de depois) aprovados pela assembleia (a data e a ata; R2 da rodada 42); '
+  'grava o dia e devolve a data que vale (a primeira). Fica na auditoria. O p_hoje existe para o teste: a API chama '
+  'public.liberar_cobranca_automatica(), com o dia de hoje.';
 
 comment on function public.liberar_cobranca_automatica() is
   'Libera a cobrança depois da AGO (só a tesouraria ou a presidência, uma vez só), com o dia de hoje em Parauapebas.';

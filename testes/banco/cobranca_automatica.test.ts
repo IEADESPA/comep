@@ -9,7 +9,7 @@
 // fixa (pode ser no começo de abril, ou uma AGE em março), então a liberação não tem piso de data; e NENHUMA mensalidade
 // nasce vencida: na liberação, a que já venceu não é gerada (liberada até 10/04, 12; liberada em 29/04/2027, abril, que
 // venceu em 10/04, não nasce: 11). O anual cobre os mesmos meses (proporcional, como o de quem entra no meio; a R1 da
-// rodada 42). A liberação só abre com a data da assembleia e a ata em cada valor em vigor (a R2 da rodada 42).
+// rodada 42). A liberação só abre com a data da assembleia e a ata em cada valor que a cobrança vai usar (a R2 da rodada 42).
 //
 // O regime especial (decisão do presidente de 07/12/2026): as mensalidades só valem desde 01/04/2027. Os testes montam
 // os 9 valores como na produção (valendo desde 01/04/2027). Nada antecipado (o B5 do portão): a rotina só gera o
@@ -131,7 +131,7 @@ const gerarAgora = (m: Montado, usuario: string, exercicio: number) =>
   como(m.db, usuario, async () => (await m.db.query<{ n: number }>('select public.gerar_cobrancas($1) as n', [exercicio])).rows[0].n)
 
 describe('A cobrança automática — a rotina diária (Onda 1, entrega 1)', () => {
-  // A decisão do presidente de 07/12/2026: a cobrança espera a AGO de 28/04/2027. Falha fechada (o B1 da reconferência).
+  // A decisão do presidente de 07/12/2026: a cobrança espera a AGO (sem data fixa; rodada 41). Falha fechada (o B1 da reconferência).
   describe('a espera da AGO: sem a liberação, nada é gerado', () => {
     it('na produção, a cobrança nasce sem a liberação (nula); no banco de teste, já liberada para o ponta a ponta', async () => {
       const producao = await criarBanco({ antesDe: '20261208090000' })
@@ -214,7 +214,7 @@ describe('A cobrança automática — a rotina diária (Onda 1, entrega 1)', () 
   describe('a liberação (uma vez só; a AGO não tem data fixa)', () => {
     it('a tesouraria ou a presidência liberam em qualquer dia; a primeira liberação vale, e fica na auditoria', async () => {
       const m = await montar()
-      // valores aprovados em assembleia que já valem hoje (o dia de verdade do teste), para a liberação de hoje abrir
+      // valores aprovados em assembleia que já valem hoje (o dia de verdade do teste), com a data e a ata
       await m.db.exec(`
         insert into public.valores_contribuicao (categoria, tipo, valor, vigente_desde, aprovado_em_assembleia, ata)
         select c, t, 10, '2020-04-01', '2020-03-20', 'Ata de mentira de 2020'
@@ -253,7 +253,7 @@ describe('A cobrança automática — a rotina diária (Onda 1, entrega 1)', () 
       }
     })
 
-    it('a trava (R2 da rodada 42): só abre quando cada valor em vigor no primeiro mês que nasce tem a data da assembleia e a ata', async () => {
+    it('a trava (R2 da rodada 42): só abre quando cada valor que a cobrança vai usar tem a data da assembleia e a ata', async () => {
       const m = await montar({ valoresSemAssembleia: true })
       const recusa = (erro: unknown) => {
         assert.equal((erro as { code?: string }).code, RECUSADO)
@@ -291,12 +291,61 @@ describe('A cobrança automática — a rotina diária (Onda 1, entrega 1)', () 
       assert.ok(semAssembleia.rows.every((r) => r.tipo === 'inscricao' || r.categoria === 'jubilado'), JSON.stringify(semAssembleia.rows))
     })
 
-    it('a trava olha o valor do primeiro mês que nasce: sem valor nenhum em vigor nele, não abre', async () => {
+    it('a trava olha os valores que a cobrança vai usar: uma AGE no começo de março abre, mesmo sem valor em março', async () => {
+      // uma AGE em 01/03/2027 aprovou os valores que valem desde 01/04/2027, e a tesouraria libera em 05/03: o vencimento
+      // de março (10/03) ainda não passou, mas março não tem valor (o regime especial começa em abril); os que a cobrança
+      // vai usar, os de abril, têm a assembleia: abre
+      for (const dia of ['2027-03-05', '2027-03-20']) {
+        const m = await montar()
+        assert.equal(await m.liberarEm(m.tesouraria, dia), dia)
+      }
+    })
+
+    it('a trava: sem nenhum valor que a cobrança vá usar, não abre', async () => {
       const m = await montar()
-      // em dezembro de 2026 não há valor em vigor (o regime especial começa em 01/04/2027): liberar hoje não abre
-      await assert.rejects(m.liberarEm(m.tesouraria, '2026-12-08'), erroComCodigo(RECUSADO))
-      // uma AGE em 20/03/2027: o primeiro mês que nasce é abril, e os valores de abril têm a assembleia
-      assert.equal(await m.liberarEm(m.tesouraria, '2027-03-20'), '2027-03-20')
+      await m.db.query("update public.valores_contribuicao set arquivado_em = now() where arquivado_em is null and tipo in ('mensal', 'anual')")
+      for (const dia of ['2026-12-08', '2027-03-05', '2027-04-26']) {
+        await assert.rejects(m.liberarEm(m.tesouraria, dia), erroComCodigo(RECUSADO), dia)
+      }
+      assert.equal(await m.liberadaDesde(), null)
+    })
+
+    it('a trava: um valor que entra em vigor depois do primeiro mês, sem a assembleia, também segura', async () => {
+      const m = await montar()
+      // um reajuste lançado para outubro de 2027 sem a data e a ata: a cobrança vai usá-lo, então não abre
+      await m.db.query(
+        "insert into public.valores_contribuicao (categoria, tipo, valor, vigente_desde) values ('nao_presidente', 'mensal', 30, '2027-10-01')",
+      )
+      await assert.rejects(m.liberarEm(m.tesouraria, '2027-04-26'), erroComCodigo(RECUSADO))
+      // a tesouraria informa a assembleia que o aprovou: abre
+      await m.db.query(
+        `with velho as (
+           update public.valores_contribuicao set arquivado_em = now()
+            where arquivado_em is null and vigente_desde = '2027-10-01' returning categoria, tipo, valor
+         )
+         insert into public.valores_contribuicao (categoria, tipo, valor, vigente_desde, aprovado_em_assembleia, ata)
+         select categoria, tipo, valor, '2027-10-01', '2027-04-24', 'Ata 02/2027 (de mentira)' from velho`,
+      )
+      assert.equal(await m.liberarEm(m.tesouraria, '2027-04-26'), '2027-04-26')
+    })
+
+    it('a trava: o anual vale pelo valor do início do exercício, então é esse que precisa da assembleia', async () => {
+      const m = await montar()
+      // liberada em 29/04, o primeiro mês é maio; um anual novo desde 01/05 tem a assembleia, mas o anual do exercício
+      // é o que vale em 01/04 (interno.valor_vigente no início do exercício): sem a assembleia nele, não abre
+      await m.db.query(
+        `with velho as (
+           update public.valores_contribuicao set arquivado_em = now()
+            where arquivado_em is null and categoria = 'nao_presidente' and tipo = 'anual' returning categoria, tipo, valor
+         )
+         insert into public.valores_contribuicao (categoria, tipo, valor, vigente_desde)
+         select categoria, tipo, valor, '2027-04-01' from velho`,
+      )
+      await m.db.query(
+        `insert into public.valores_contribuicao (categoria, tipo, valor, vigente_desde, aprovado_em_assembleia, ata)
+         values ('nao_presidente', 'anual', 240, '2027-05-01', '2027-04-24', 'Ata 02/2027 (de mentira)')`,
+      )
+      await assert.rejects(m.liberarEm(m.tesouraria, '2027-04-29'), erroComCodigo(RECUSADO))
     })
 
     it('quem não tem o papel recebe a recusa de permissão, e a API não muda a data direto', async () => {
@@ -550,6 +599,18 @@ describe('A cobrança automática — a rotina diária (Onda 1, entrega 1)', () 
       )
     })
 
+    it('liberada cedo (05/04), quem entra em julho com o anual paga 9/12, vencendo em 10/07, não na AGO (a pergunta 18)', async () => {
+      const m = await montar()
+      await m.liberarEm(m.tesouraria, '2027-04-05')
+      await m.associar('julho', { admitido: '2027-07-05' })
+      await como(m.db, m.tesouraria, () => m.db.query("select public.escolher_plano($1, 2027, 'anual')", [m.pessoa.julho]))
+      await m.rodar(madrugada('2027-07-06'))
+      assert.deepEqual(
+        (await m.cobrancas('julho')).map((c) => ({ tipo: c.tipo, competencia: c.competencia, vencimento: c.vencimento, valor: c.valor })),
+        [{ tipo: 'anual', competencia: '2027-07', vencimento: '2027-07-10', valor: '150.00' }],
+      )
+    })
+
     it('o valor que a AGO aprovar, gravado depois dela valendo desde 01/04/2027, é o que a rotina usa', async () => {
       const m = await montar()
       // uma AGO (de mentira, em 28/04/2027) aprova R$ 25,00 para quem não preside, desde abril; depois dela, a tesouraria
@@ -646,8 +707,10 @@ describe('A cobrança automática — a rotina diária (Onda 1, entrega 1)', () 
 
     it('o valor que começa no exercício seguinte não antecipa nada: o 2028/2029 nasce em 01/04/2028, com o valor novo', async () => {
       const m = await montar()
+      // um reajuste para 2028/2029 já aprovado pela assembleia (a trava olha também os valores de depois)
       await m.db.exec(
-        "insert into public.valores_contribuicao (categoria, tipo, valor, vigente_desde) values ('nao_presidente', 'mensal', 25, '2028-04-01')",
+        `insert into public.valores_contribuicao (categoria, tipo, valor, vigente_desde, aprovado_em_assembleia, ata)
+         values ('nao_presidente', 'mensal', 25, '2028-04-01', '2027-04-24', 'Ata 02/2027 (de mentira)')`,
       )
       await m.liberarEm(m.tesouraria, '2027-04-29')
       await m.rodar(madrugada('2027-10-20'))
