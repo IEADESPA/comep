@@ -1,7 +1,8 @@
 // A busca da igreja (rodada 39, tela 9.26, aprovada pelo presidente em 08/12/2026). Rodar: npm test
 //   * Uma busca só, no servidor, para qualquer login: pelo CNPJ (só inteiro, com ou sem pontos), pela sigla, pelo nome
 //     (a razão social) e pelos nomes conhecidos ("Também conhecida como"), com ou sem acento, por um pedaço; "parecido"
-//     quando as palavras batem pelo começo ("água viva" acha "Águas Vivas").
+//     quando as palavras batem pelo começo ("água viva" acha "Águas Vivas"). O texto comprido do pedido ("AD Água Viva
+//     Cidade Nova") acha com parte das palavras (M1 do portão de 08/12/2026).
 //   * Devolve só o nome, a sigla, o bairro e por onde achou (S1-02 e a pergunta 2 da rodada: sem a denominação). O CNPJ
 //     e a situação, só para a secretaria e a presidência. O CNPJ que alguém digita nunca volta para ele.
 //   * Os nomes conhecidos (pergunta 1): quem muda é a secretaria, a presidência e quem preside a igreja, sem
@@ -174,6 +175,34 @@ describe('A busca da igreja (9.26)', () => {
       // as palavras que não distinguem ("igreja", "de") não atrapalham
       const ids = (await buscar(comum, 'igreja de aguas vivas')).map((a) => a.id)
       assert.ok(ids.includes(igrejaC))
+    })
+
+    // M1 do portão (08/12/2026): a secretaria abre o "Ligar à igreja" com o que o ministro escreveu no pedido, que
+    // traz o bairro ou o "AD". Com três palavras ou mais, basta que duas batam (a palavra de uma ou duas letras, só
+    // inteira), e as que mais batem vêm primeiro; com uma ou duas palavras, continuam todas.
+    it('o que o ministro escreveu no pedido ("AD Água Viva Cidade Nova") acha a igreja: basta parte das palavras', async () => {
+      const adventista = await igreja('Igreja Adventista Nova Esperança Fictícia', null, null, null, 'sem_registro')
+      const achadas = await buscar(secretaria, 'AD Água Viva Cidade Nova')
+      const ids = achadas.map((a) => a.id)
+      assert.ok(ids.includes(igrejaA) && ids.includes(igrejaB) && ids.includes(igrejaC), JSON.stringify(achadas))
+      // a que mais bate vem primeiro: o nome conhecido "AD Água Viva" tem três das palavras
+      assert.equal(achadas[0].id, igrejaA)
+      assert.equal(achadas[0].achada_por, 'nome_conhecido')
+      assert.equal(achadas[0].nome_conhecido, 'AD Água Viva')
+      for (const a of achadas) assert.equal(a.parecido, true, a.nome)
+      // "ad" não vale como começo de "Adventista", e só "Nova" não basta
+      assert.ok(!ids.includes(adventista), 'uma palavra só não basta')
+
+      const porExtenso = await buscar(secretaria, 'Assembleia de Deus Agua Viva Cidade Nova')
+      assert.equal(porExtenso[0].id, igrejaA, JSON.stringify(porExtenso))
+      assert.equal(porExtenso[0].achada_por, 'nome')
+
+      const pelaSigla = await buscar(secretaria, 'ieadmav cidade nova')
+      assert.equal(pelaSigla[0]?.id, igrejaA, JSON.stringify(pelaSigla))
+      assert.equal(pelaSigla[0].achada_por, 'sigla')
+
+      // com duas palavras, as duas têm de bater (quem digita "água esp" não vê toda igreja com "água")
+      assert.deepEqual(await buscar(secretaria, 'água esperança'), [])
     })
 
     it('a busca do texto curto, vazio ou só de sinais não devolve nada', async () => {

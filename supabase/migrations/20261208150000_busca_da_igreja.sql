@@ -7,6 +7,9 @@
 --   * acha pelo CNPJ (só o inteiro, com ou sem pontos; aceita o CNPJ com letras), pela sigla, pelo nome (a razão
 --     social, como no Cartão CNPJ) e pelos nomes conhecidos, com ou sem acento, em maiúscula ou minúscula e por um
 --     pedaço; "parecido" quando as palavras batem pelo começo ("água viva" acha "Águas Vivas");
+--   * o texto comprido (o que o ministro escreveu no pedido, com o bairro ou o "AD": "AD Água Viva Cidade Nova"; M1 do
+--     portão de 08/12/2026): com três palavras ou mais, basta que duas batam (a de uma ou duas letras, só inteira), e
+--     as que mais batem vêm primeiro; a sigla inteira entre as palavras também acha. Com uma ou duas, continuam todas;
 --   * devolve a qualquer login só o nome, a sigla, o bairro e por onde achou (S1-02; pergunta 2 da rodada: sem a
 --     denominação). O CNPJ e a situação, só à secretaria e à presidência. O CNPJ digitado nunca volta para quem digitou;
 --   * nunca a igreja arquivada nem a que está em análise; no máximo 20.
@@ -59,6 +62,21 @@ as $$
   select cardinality(p_palavras) > 0 and not exists (
     select 1 from unnest(p_palavras) w
     where not exists (select 1 from unnest(string_to_array(coalesce(p_alvo, ''), ' ')) a where starts_with(a, w))
+  );
+$$;
+
+-- Quantas palavras da busca batem: o começo de alguma palavra do nome; a de uma ou duas letras ("AD"), só a palavra
+-- inteira (senão o "ad" de "AD Água Viva" bateria com "Adventista")
+create function interno.palavras_que_batem(p_alvo text, p_palavras text[])
+returns integer
+language sql
+immutable
+set search_path = ''
+as $$
+  select count(*)::int from unnest(p_palavras) w
+  where exists (
+    select 1 from unnest(string_to_array(coalesce(p_alvo, ''), ' ')) a
+    where case when length(w) <= 2 then a = w else starts_with(a, w) end
   );
 $$;
 
@@ -200,38 +218,55 @@ begin
     from candidatas c, unnest(c.g_conhecidos) n
   ),
   achados as (
-    select c.igreja, 1 as ordem, 'cnpj' as por, false as par, null::text as qual
+    select c.igreja, 1 as ordem, 0 as pontos, 'cnpj' as por, false as par, null::text as qual
     from candidatas c where v_cnpj is not null and c.g_cnpj = v_cnpj
     union all
-    select c.igreja, 2, 'sigla', false, null from candidatas c where v_junto <> '' and c.k_sigla = v_junto
+    select c.igreja, 2, 0, 'sigla', false, null from candidatas c where v_junto <> '' and c.k_sigla = v_junto
     union all
-    select c.igreja, 3, 'nome', false, null from candidatas c where v_q <> '' and position(v_q in c.k_nome) > 0
+    select c.igreja, 3, 0, 'nome', false, null from candidatas c where v_q <> '' and position(v_q in c.k_nome) > 0
     union all
-    select k.igreja, 4, 'nome_conhecido', false, k.conhecido from conhecidos k where v_q <> '' and position(v_q in k.k_conhecido) > 0
+    select k.igreja, 4, 0, 'nome_conhecido', false, k.conhecido from conhecidos k where v_q <> '' and position(v_q in k.k_conhecido) > 0
     union all
-    select c.igreja, 5, 'sigla', false, null from candidatas c where length(v_junto) >= 2 and position(v_junto in c.k_sigla) > 0
+    select c.igreja, 5, 0, 'sigla', false, null from candidatas c where length(v_junto) >= 2 and position(v_junto in c.k_sigla) > 0
     union all
-    select c.igreja, 6, 'nome', true, null from candidatas c where interno.palavras_batem(c.k_nome, v_palavras)
+    select c.igreja, 6, 0, 'nome', true, null from candidatas c where interno.palavras_batem(c.k_nome, v_palavras)
     union all
-    select k.igreja, 7, 'nome_conhecido', true, k.conhecido from conhecidos k where interno.palavras_batem(k.k_conhecido, v_palavras)
+    select k.igreja, 7, 0, 'nome_conhecido', true, k.conhecido from conhecidos k where interno.palavras_batem(k.k_conhecido, v_palavras)
+    -- o texto comprido (M1 do portão): a sigla inteira entre as palavras ("ieadmav cidade nova"); a de uma ou duas
+    -- letras não, para o "AD" do texto não achar a igreja de sigla "AD"
+    union all
+    select c.igreja, 8, 0, 'sigla', false, null from candidatas c
+    where cardinality(v_palavras) >= 2 and length(c.k_sigla) >= 3 and c.k_sigla = any (v_palavras)
+    -- e, com três palavras ou mais, duas que batem bastam; as que mais batem vêm primeiro
+    union all
+    select x.igreja, 9, x.pontos, 'nome', true, null
+    from (select c.igreja, interno.palavras_que_batem(c.k_nome, v_palavras) as pontos
+          from candidatas c where cardinality(v_palavras) >= 3) x
+    where x.pontos >= 2
+    union all
+    select x.igreja, 9, x.pontos, 'nome_conhecido', true, x.conhecido
+    from (select k.igreja, k.conhecido, interno.palavras_que_batem(k.k_conhecido, v_palavras) as pontos
+          from conhecidos k where cardinality(v_palavras) >= 3) x
+    where x.pontos >= 2
   ),
   melhor as (
-    select distinct on (a.igreja) a.igreja, a.ordem, a.por, a.par, a.qual
+    select distinct on (a.igreja) a.igreja, a.ordem, a.pontos, a.por, a.par, a.qual
     from achados a
-    order by a.igreja, a.ordem
+    order by a.igreja, a.ordem, a.pontos desc
   )
   select c.igreja, c.g_nome, c.g_sigla, c.g_bairro, m.por, m.par, m.qual,
          case when v_ve_tudo then c.g_cnpj end,
          case when v_ve_tudo then interno.situacao_igreja(c.igreja) ->> 'situacao' end
   from melhor m
   join candidatas c on c.igreja = m.igreja
-  order by m.ordem, c.g_nome
+  order by m.ordem, m.pontos desc, c.g_nome
   limit 20;
 end;
 $$;
 comment on function interno.buscar_igrejas(text) is
-  'A busca da igreja (9.26): CNPJ inteiro, sigla, nome e nomes conhecidos. A qualquer login, só nome, sigla, bairro e por '
-  'onde achou; o CNPJ e a situação só à secretaria e à presidência.';
+  'A busca da igreja (9.26): CNPJ inteiro, sigla, nome e nomes conhecidos; com três palavras ou mais, duas que batem '
+  'bastam (as que mais batem primeiro). A qualquer login, só nome, sigla, bairro e por onde achou; o CNPJ e a situação '
+  'só à secretaria e à presidência.';
 
 
 -- ---------------------------------------------------------------------
@@ -260,10 +295,12 @@ comment on function public.prazo_ligar_igreja() is
 revoke all on function interno.chave_de_busca(text) from public;
 revoke all on function interno.palavras_da_busca(text) from public;
 revoke all on function interno.palavras_batem(text, text[]) from public;
+revoke all on function interno.palavras_que_batem(text, text[]) from public;
 revoke all on function interno.nomes_conhecidos_validos(text[]) from public;
 grant execute on function interno.chave_de_busca(text) to authenticated;
 grant execute on function interno.palavras_da_busca(text) to authenticated;
 grant execute on function interno.palavras_batem(text, text[]) to authenticated;
+grant execute on function interno.palavras_que_batem(text, text[]) to authenticated;
 -- a restrição da coluna roda com quem muda a igreja (qualquer update na linha): o service_role também
 grant execute on function interno.nomes_conhecidos_validos(text[]) to authenticated, service_role;
 revoke all on function interno.buscar_igrejas(text) from public;
