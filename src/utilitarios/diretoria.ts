@@ -150,6 +150,16 @@ export function naOrdemDosCargos<T extends { cargo: string; ordem: number | null
   return [...linhas].sort((a, b) => pesoDoCargo(a.cargo) - pesoDoCargo(b.cargo) || (a.ordem ?? Infinity) - (b.ordem ?? Infinity))
 }
 
+/**
+ * A eleição parcial no celular (9.28): os 2 primeiros cargos que continuam ficam à vista, e os outros que continuam se
+ * recolhem num "+ N cargos que continuam"; o cargo marcado como eleito fica sempre à vista. Sobrando só 1, não recolhe
+ * (o botão não pouparia nada). Recebe, na ordem da lista, se cada cargo continua; devolve os índices recolhidos.
+ */
+export function recolhidosNoCelular(continua: boolean[], mostrar = 2): number[] {
+  const resto = continua.flatMap((c, i) => (c ? [i] : [])).slice(mostrar)
+  return resto.length >= 2 ? resto : []
+}
+
 /** Os cargos da própria ata principal: os da eleição e os acrescentados já conferidos, mesmo os de quem já saiu. */
 export const cargosDaAtaPrincipal = <M extends Membro>(ata: Pick<DocumentoIgreja, 'id'>, diretoria: M[]): M[] =>
   diretoria.filter((m) => m.documento_id === ata.id && (m.conferencia == null || m.conferencia === 'conferido'))

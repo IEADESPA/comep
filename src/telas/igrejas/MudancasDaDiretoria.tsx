@@ -3,7 +3,7 @@
 //   * 9.27 — acrescentar o cargo que faltou à MESMA ata (a posse e o fim vêm da ata);
 //   * 9.28 — a eleição parcial: a ata nova só com os cargos eleitos; quem sai deixa o cargo na véspera da posse do
 //     eleito, e o eleito fica, por padrão, até o fim da diretoria em vigor (a data muda, se a ata disser outra).
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { Fragment, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Icone } from '../../componentes/Icone'
 import { Chip } from '../../componentes/Telas'
@@ -13,7 +13,7 @@ import { useUmaVez } from '../../estado/useUmaVez'
 import { formatarData } from '../../utilitarios/formatos'
 import { somarDias } from '../../utilitarios/regularizacao'
 import { AtaDoSistema, AtaEscolhida, CaixaDaAta, EscolherArquivos, FaixaDoResultado, type ArquivoEscolhido, type Concluir } from './componentes'
-import { comoFicaAParcial, faixaDoAcrescimo, pesoDoCargo, type Eleito, type OpcaoMinistro } from './regras'
+import { comoFicaAParcial, faixaDoAcrescimo, pesoDoCargo, recolhidosNoCelular, type Eleito, type OpcaoMinistro } from './regras'
 
 const numero = (n: number) => String(n).padStart(4, '0')
 
@@ -297,6 +297,7 @@ export function FormEleicaoParcial({
     cargoMarcado && vigor.some((m) => m.id === cargoMarcado) ? { [cargoMarcado]: { pessoa_id: '', nome: '', fim: fimDaDiretoria } } : {},
   )
   const [novos, setNovos] = useState<CargoQueNaoExistia[]>([])
+  const [verTodos, setVerTodos] = useState(false)
   const [subindo, setSubindo] = useState<number | null>(null)
   const [enviando, umaVez] = useUmaVez()
 
@@ -331,6 +332,8 @@ export function FormEleicaoParcial({
   const comoFica = comoFicaAParcial(ata, principal, vigor, eleitos.map((e) => ({ ...e, inicio: posse || (ata.valido_de ?? '') })))
   const mudouOFim = eleitos.some((e) => e.fim && e.fim !== fimDaDiretoria)
   const tituloDaAta = posse ? `Ata da eleição de ${formatarData(posse)}` : 'A ata da eleição'
+  // no celular, só os 2 primeiros que continuam ficam à vista; os outros, em "+ N cargos que continuam" (9.28)
+  const recolhidos = verTodos ? [] : recolhidosNoCelular(vigor.map((m) => !marcados[m.id]))
 
   // "Abrir" a ata escolhida, antes de mandar (o arquivo ainda está só no aparelho)
   const link = useMemo(() => (arquivos[0] ? URL.createObjectURL(arquivos[0].blob) : null), [arquivos])
@@ -460,11 +463,20 @@ export function FormEleicaoParcial({
         <section className="bloco" aria-labelledby="titulo-cargos-parcial">
           <h2 id="titulo-cargos-parcial">2. Quais cargos foram eleitos?</h2>
           <ul className="cargos-eleitos" aria-label="Cargos da diretoria em vigor">
-            {vigor.map((m) => {
+            {vigor.map((m, i) => {
               const e = marcados[m.id]
               if (!e) {
+                const recolhido = recolhidos.includes(i)
                 return (
-                  <li key={m.id}>
+                  <Fragment key={m.id}>
+                    {recolhido && i === recolhidos[0] && (
+                      <li className="so-celular mais-cargos">
+                        <button type="button" className="botao-texto" onClick={() => setVerTodos(true)}>
+                          + {recolhidos.length} cargos que continuam
+                        </button>
+                      </li>
+                    )}
+                  <li className={recolhido ? 'recolhido-no-celular' : undefined}>
                     <label className="cargo-marcar">
                       <input
                         type="checkbox"
@@ -477,6 +489,7 @@ export function FormEleicaoParcial({
                       continua<span className="so-computador"> · até {formatarData(fimDaDiretoria)}</span>
                     </span>
                   </li>
+                  </Fragment>
                 )
               }
               const vespera = posse ? formatarData(somarDias(posse, -1)) : 'a véspera'

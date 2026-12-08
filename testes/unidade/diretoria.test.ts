@@ -9,6 +9,7 @@ import {
   cargosDaAtaPrincipal,
   cargosEmTexto,
   linhaNaFila,
+  recolhidosNoCelular,
   comoFicaAParcial,
   contarAnos,
   datasDaLinha,
@@ -369,5 +370,22 @@ describe('a linha da fila "Para conferir" (9.30)', () => {
       ...comum,
     })
     assert.deepEqual(alvara, { tipo: 'Documento', texto: 'Alvará de 2027', enviadoEm: '2026-12-05T10:00:00Z', conferir: '/igrejas/igreja-1/documentos' })
+  })
+})
+
+describe('a eleição parcial no celular: "+ N cargos que continuam" (9.28)', () => {
+  it('mostra os 2 primeiros que continuam e recolhe os outros; o eleito fica sempre à vista', () => {
+    // presidente, 1º vice, 2º vice e secretária continuam; o tesoureiro (o 5º) foi eleito
+    assert.deepEqual(recolhidosNoCelular([true, true, true, true, false]), [2, 3])
+    // antes de marcar, os 3 de depois dos 2 primeiros ficam recolhidos (o tesoureiro também)
+    assert.deepEqual(recolhidosNoCelular([true, true, true, true, true]), [2, 3, 4])
+    // o eleito no meio: os que continuam depois dele são os recolhidos
+    assert.deepEqual(recolhidosNoCelular([true, true, false, true, true]), [3, 4])
+  })
+  it('sobrando só 1, não recolhe (o botão não pouparia nada); com 2 ou menos, também não', () => {
+    assert.deepEqual(recolhidosNoCelular([true, true, true]), [])
+    assert.deepEqual(recolhidosNoCelular([true, false, true, true]), [])
+    assert.deepEqual(recolhidosNoCelular([true, true]), [])
+    assert.deepEqual(recolhidosNoCelular([]), [])
   })
 })

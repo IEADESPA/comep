@@ -10225,6 +10225,30 @@ p.nota-com-icone:not(.bloco) > svg {
   justify-self: start;
 }
 
+/* no celular, "+ N cargos que continuam" recolhe os cargos que não mudam (9.28) */
+.cargos-eleitos > li.mais-cargos {
+  padding: 6px 0;
+}
+
+.cargos-eleitos > li.mais-cargos .botao-texto {
+  min-height: 44px;
+  color: var(--cor-texto-suave);
+  font-weight: 400;
+  font-size: 14px;
+  text-decoration: none;
+}
+
+@media (max-width: 899.98px) {
+  .cargos-eleitos > li.recolhido-no-celular {
+    display: none;
+  }
+
+  /* quem entra (a lista e o nome) na largura toda; o "até" embaixo */
+  .cargo-eleito-campos {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .lista-com-icones {
   display: flex;
   flex-direction: column;

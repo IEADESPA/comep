@@ -32,6 +32,7 @@ export {
   mudarPosse,
   naOrdemDosCargos,
   pesoDoCargo,
+  recolhidosNoCelular,
   faixaDoAcrescimo,
   type Eleito,
   type EstadoDiretoria,
