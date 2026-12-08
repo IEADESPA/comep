@@ -69,14 +69,15 @@ as $$
 $$;
 
 -- Quantas palavras da busca batem: o começo de alguma palavra do nome; a de uma ou duas letras ("AD"), só a palavra
--- inteira (senão o "ad" de "AD Água Viva" bateria com "Adventista")
+-- inteira (senão o "ad" de "AD Água Viva" bateria com "Adventista"). A palavra repetida conta uma vez ("nova nova
+-- batista" não acha a igreja em que só "nova" bate; R2 da reconferência)
 create function interno.palavras_que_batem(p_alvo text, p_palavras text[])
 returns integer
 language sql
 immutable
 set search_path = ''
 as $$
-  select count(*)::int from unnest(p_palavras) w
+  select count(distinct w)::int from unnest(p_palavras) w
   where exists (
     select 1 from unnest(string_to_array(coalesce(p_alvo, ''), ' ')) a
     where case when length(w) <= 2 then a = w else starts_with(a, w) end

@@ -237,6 +237,38 @@ describe('A busca da igreja (9.26)', () => {
       assert.deepEqual(pelaSigla.map((a) => [a.id, a.achada_por]), [[igrejaA, 'sigla']])
     })
 
+    // R2 da reconferência (08/12/2026): a palavra repetida conta uma vez só
+    it('a palavra repetida conta uma vez: "nova nova batista" não acha a igreja em que só "nova" bate', async () => {
+      const novaAlianca = await igreja('Comunidade Fictícia Nova Aliança', null, null, null, 'sem_registro')
+      const deusProvera = await igreja('Comunidade Fictícia Deus Proverá', null, null, null, 'sem_registro')
+      const ids = async (texto: string) => (await buscar(secretaria, texto)).map((a) => a.id)
+      assert.ok(!(await ids('nova nova batista')).includes(novaAlianca), 'só "nova" bate')
+      assert.ok(!(await ids('Igreja de Deus Deus é Amor')).includes(deusProvera), 'só "deus" bate')
+      // e com duas palavras diferentes batendo, acha (o teste não passa à toa)
+      assert.ok((await ids('nova nova aliança batista')).includes(novaAlianca))
+    })
+
+    // R3 da reconferência (08/12/2026): as duas guardas que nenhum teste segurava
+    it('o nome conhecido com uma palavra só batendo não traz a igreja; com duas, traz', async () => {
+      const rocha = await igreja('Igreja Fictícia da Pedra Eterna', null, null, null, 'sem_registro')
+      await salvar(secretaria, rocha, ['Rocha Firme'])
+      const ids = async (texto: string) => (await buscar(secretaria, texto)).map((a) => a.id)
+      assert.ok(!(await ids('rocha viva cidade')).includes(rocha), 'só "rocha" bate no nome conhecido')
+      const achadas = await buscar(secretaria, 'rocha firme cidade')
+      const r = achadas.find((a) => a.id === rocha)
+      assert.equal(r?.achada_por, 'nome_conhecido', JSON.stringify(achadas))
+      assert.equal(r?.nome_conhecido, 'Rocha Firme')
+    })
+
+    it('a sigla de uma ou duas letras no meio do texto não acha a igreja (o "AD" de "AD Parauapebas Centro")', async () => {
+      const siglaCurta = await igreja('Congregação Fictícia de Sigla Curta', 'AD', null, null, 'sem_registro')
+      for (const quem of [secretaria, comum]) {
+        assert.ok(!(await buscar(quem, 'AD Parauapebas Centro')).some((a) => a.id === siglaCurta))
+      }
+      // sozinha, a sigla curta acha (a busca pela sigla de sempre)
+      assert.ok((await buscar(comum, 'AD')).some((a) => a.id === siglaCurta && a.achada_por === 'sigla'))
+    })
+
     it('a busca do texto curto, vazio ou só de sinais não devolve nada', async () => {
       assert.deepEqual(await buscar(comum, ''), [])
       assert.deepEqual(await buscar(comum, 'a'), [])
