@@ -20,7 +20,7 @@ Em preparo para a reunião de 14/12/2026, cada um no seu ramo, com a revisão no
 
 Da Onda 1, que não vai à produção na semana da reunião:
 
-- **A busca da igreja e o recibo do pagamento** (rodada 39): ao escolher a igreja (no pedido, na troca de igreja e quando a secretaria liga o ministro), uma busca só, pelo CNPJ, pela sigla, pelo nome ou por um nome pelo qual a igreja é conhecida; a secretaria, ao ligar o ministro, acha a igreja também pelo que ele escreveu no pedido, com o bairro. E todo pagamento confirmado pela tesouraria ganha um recibo com número (0001/2027), para imprimir, baixar em PDF e conferir pelo QR, sem o nome.
+- **A busca da igreja e o recibo do pagamento** (rodada 39): ao escolher a igreja (no pedido, na troca de igreja e quando a secretaria liga o ministro), uma busca só, pelo CNPJ, pela sigla, pelo nome ou por um nome pelo qual a igreja é conhecida (que não pode ser a sigla de outra igreja); a secretaria, ao ligar o ministro, acha a igreja também pelo que ele escreveu no pedido, com o bairro. E todo pagamento confirmado pela tesouraria ganha um recibo com número (0001/2027), com um aviso só no sino, para imprimir, baixar em PDF e conferir pelo QR, sem o nome.
 
 Mudanças feitas na configuração da produção, sem versão nova (decisões do presidente): a cobrança passou a começar em
 01/04/2027, e a carga inicial dos associados vai até a AGO de 28/04/2027 (07/12/2026).
