@@ -9801,7 +9801,12 @@ a.mudancas-numero-link {
 
 @media (min-width: 900px) {
   .pagina-duas-colunas {
-    grid-template-columns: minmax(0, 1fr) minmax(340px, 0.68fr);
+    grid-template-columns: minmax(0, 1fr) 340px;
+  }
+
+  /* a eleição parcial e a conferência: o lado leva a ata e a diretoria como fica, mais largo */
+  .pagina-duas-colunas.lado-largo {
+    grid-template-columns: minmax(0, 1fr) 385px;
   }
 
   .diretoria-colunas {
@@ -10102,7 +10107,7 @@ p.nota-com-icone:not(.bloco) > svg {
 
 @media (min-width: 900px) {
   .linhas-acrescentar > li {
-    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) 140px 140px;
   }
 }
 
@@ -10505,7 +10510,7 @@ p.nota-com-icone:not(.bloco) > svg {
   .diretoria-da-igreja .lista-diretoria > li {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
-    column-gap: 12px;
+    gap: 0 12px;
   }
 
   .diretoria-da-igreja .linha-diretoria-lado {

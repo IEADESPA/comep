@@ -367,7 +367,7 @@ export function FormEleicaoParcial({
     return (
       <>
       {cabecalho?.('confira', () => setPasso('cargos'))}
-      <div className="pagina-duas-colunas" aria-label="Eleição parcial: confira e mande" role="form">
+      <div className="pagina-duas-colunas lado-largo" aria-label="Eleição parcial: confira e mande" role="form">
         <div className="coluna-principal">
           <section className="bloco" aria-label="Como a diretoria vai ficar">
             <h2>Como a diretoria vai ficar</h2>
@@ -436,7 +436,7 @@ export function FormEleicaoParcial({
     <>
     {cabecalho?.('cargos', () => setPasso('cargos'))}
     <form
-      className="pagina-duas-colunas"
+      className="pagina-duas-colunas lado-largo"
       aria-label="Eleição parcial: os cargos eleitos"
       onSubmit={(e) => {
         e.preventDefault()

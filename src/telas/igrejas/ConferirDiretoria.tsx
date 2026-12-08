@@ -211,7 +211,7 @@ function ConferirAcrescentados({
   const menor = novos.reduce((min, m) => ((m.fim ?? '') < min ? (m.fim ?? '') : min), ata.valido_ate ?? '')
   const encurta = menor !== '' && menor < (ata.valido_ate ?? '')
   return (
-    <div className="pagina-duas-colunas">
+    <div className="pagina-duas-colunas lado-largo">
       <div className="coluna-principal">
         <section className="bloco" aria-label="Os cargos acrescentados">
           <span className="linha-selo">
@@ -322,7 +322,7 @@ function ConferirParcial({
   const continuam = vigor.filter((m) => !substituidos.has(m.id))
   const saem = eleitos.map((e) => ({ e, saiu: vigor.find((m) => m.id === e.substitui_id) ?? diretoria.find((m) => m.id === e.substitui_id) }))
   return (
-    <div className="pagina-duas-colunas">
+    <div className="pagina-duas-colunas lado-largo">
       <div className="coluna-principal">
         <section className="bloco" aria-label="A eleição parcial">
           <span className="linha-selo">
