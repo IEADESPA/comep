@@ -13,6 +13,7 @@ import { ok } from '../../dados/cliente'
 import { igrejaALigarDe, ligarMinistroAIgreja, type MinistroALigar } from '../../dados/ministrosALigar'
 import { useNaTrilha } from '../../estado/trilha'
 import { useCarregar } from '../../estado/useCarregar'
+import { useTelaLarga } from '../../estado/useTelaLarga'
 import { formatarData, iniciaisDe, numeroDoRegistro } from '../../utilitarios/formatos'
 import { CampoBuscaDeIgreja } from '../igrejas/BuscaDeIgreja'
 import { useBuscaDeIgreja } from '../igrejas/useBuscaDeIgreja'
@@ -53,6 +54,7 @@ export function LigarAIgreja() {
 
 function Ligar({ ficha, aLigar }: { ficha: FichaAssociado; aLigar: MinistroALigar }) {
   const navegar = useNavigate()
+  const larga = useTelaLarga()
   const { associado } = ficha
   // a trilha do alto: "Início › Ministros › Lucas Prado Neves › Ligar a uma igreja"
   useNaTrilha(`${associado.nome} › Ligar a uma igreja`)
@@ -83,16 +85,23 @@ function Ligar({ ficha, aLigar }: { ficha: FichaAssociado; aLigar: MinistroALiga
 
   return (
     <>
-      <p className="trilha">
-        <Link to={fichaDele}>← {associado.nome}</Link>
-      </p>
+      {/* no computador, a volta é a trilha do alto e o título é o ministro; no celular (o desenho), "‹ Ligar à igreja"
+          e, embaixo, o ministro numa linha só */}
+      {!larga && (
+        <div className="titulo-com-voltar ligar-a-igreja-voltar">
+          <Link to={fichaDele} className="voltar-celular" aria-label={`Voltar para a ficha de ${associado.nome}`}>
+            <Icone nome="voltar" tamanho={24} traco={2.4} />
+          </Link>
+          <h1>Ligar à igreja</h1>
+        </div>
+      )}
       <section className="ligar-a-igreja-cabecalho" aria-label="O ministro">
         <span className="avatar-ministro ligar-a-igreja-avatar so-computador" aria-hidden="true">
           {iniciaisDe(associado.nome)}
         </span>
         <span className="ligar-a-igreja-quem">
-          <h1>{associado.nome}</h1>
-          <span>{[`nº ${numeroDoRegistro(associado.numero_registro)}`, associado.titulo].filter(Boolean).join(' · ')}</span>
+          {larga ? <h1>{associado.nome}</h1> : <strong className="ligar-a-igreja-nome">{associado.nome}</strong>}
+          <span>{[`nº ${numeroDoRegistro(associado.numero_registro)}`, larga && associado.titulo].filter(Boolean).join(' · ')}</span>
         </span>
         <Chip area="eventos">Em regularização</Chip>
       </section>

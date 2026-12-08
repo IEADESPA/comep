@@ -4,8 +4,8 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { comoFoiAchada, partesMarcadas, pareceCnpj, vaiProcurar } from '../../src/utilitarios/buscaDeIgreja.ts'
 
-const marcado = (texto: string, busca: string) =>
-  partesMarcadas(texto, busca)
+const marcado = (texto: string, busca: string, palavraInteira = false) =>
+  partesMarcadas(texto, busca, { palavraInteira })
     .map((p) => (p.marcado ? `[${p.texto}]` : p.texto))
     .join('')
 
@@ -15,8 +15,15 @@ describe('o pedaço achado, marcado no nome', () => {
     assert.equal(marcado('Igreja Batista Fonte de Água Viva', 'AGUA VIVA'), 'Igreja Batista Fonte de [Água Viva]')
   })
 
-  it('o parecido: marca o começo de cada palavra que bateu', () => {
+  it('o pedaço: marca o começo de cada palavra que bateu', () => {
     assert.equal(marcado('Comunidade Cristã Águas Vivas', 'água viva'), 'Comunidade Cristã [Água]s [Viva]s')
+  })
+
+  it('o parecido (achada pelo nome, parecido): marca as palavras inteiras, como no desenho', () => {
+    assert.equal(marcado('Comunidade Cristã Águas Vivas', 'água viva', true), 'Comunidade Cristã [Águas Vivas]')
+    assert.equal(marcado('Igreja Batista Fonte de Água Viva', 'água viva', true), 'Igreja Batista Fonte de [Água Viva]')
+    // no meio de uma palavra (sem começo que bata), só o pedaço
+    assert.equal(marcado('IBFAV', 'fav', true), 'IB[FAV]')
   })
 
   it('as palavras que não distinguem ("igreja", "de") não se marcam sozinhas', () => {
@@ -26,6 +33,14 @@ describe('o pedaço achado, marcado no nome', () => {
   it('a sigla e o pedaço dela', () => {
     assert.equal(marcado('IEADMAV', 'ieadmav'), '[IEADMAV]')
     assert.equal(marcado('IBFAV', 'ibfa'), '[IBFA]V')
+  })
+
+  it('com várias palavras, só o começo das palavras (o "ad" de "AD Água Viva" não marca "Comunid[ad]e")', () => {
+    // a secretaria abre a ligação com o que o ministro escreveu: "AD Água Viva Cidade Nova"
+    const escrito = 'AD Água Viva Cidade Nova'
+    assert.equal(marcado('Comunidade Cristã Águas Vivas', escrito, true), 'Comunidade Cristã [Águas Vivas]')
+    assert.equal(marcado('IEADMAV', escrito), 'IEADMAV')
+    assert.equal(marcado('Igreja Batista Fonte de Água Viva', escrito), 'Igreja Batista Fonte de [Água Viva]')
   })
 
   it('nada a marcar: o texto inteiro, sem marca', () => {

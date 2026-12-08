@@ -41,6 +41,7 @@ import {
 } from '../../dados/portal'
 import { useSessao } from '../../estado/contexto'
 import { useCarregar } from '../../estado/useCarregar'
+import { useNaTrilha } from '../../estado/trilha'
 import type { IgrejaAchada } from '../../dados/buscaDeIgreja'
 import { CampoBuscaDeIgreja } from '../igrejas/BuscaDeIgreja'
 import { useBuscaDeIgreja } from '../igrejas/useBuscaDeIgreja'
@@ -488,6 +489,8 @@ function MinhaIgrejaEHistorico({
   const daLista = atual ? igrejas.find((i) => i.id === atual.igreja_id) : undefined
   const pendente = trocas.find((t) => t.situacao === 'pendente')
   const ultimaDecidida = trocas.find((t) => t.situacao !== 'pendente')
+  // a trilha do alto: "Meu perfil › Minha igreja" (o desenho da rodada 39)
+  useNaTrilha('Minha igreja')
   const busca = useBuscaDeIgreja()
   const [escolhida, setEscolhida] = useState<IgrejaAchada | null>(null)
   const [foraDaLista, setForaDaLista] = useState(false)

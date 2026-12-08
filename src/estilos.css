@@ -14714,7 +14714,8 @@ button.busca-igreja-linha:hover {
   line-height: 1.3;
   color: var(--cor-titulo);
 }
-.busca-igreja-nome mark {
+.busca-igreja-nome mark,
+.busca-igreja-sigla mark {
   padding: 0 2px;
   border-radius: 4px;
   background: var(--cor-marca-suave);
@@ -14960,6 +14961,14 @@ button.busca-igreja-linha:hover {
   font-size: 20px;
   line-height: 1.2;
   color: var(--cor-titulo);
+}
+/* no celular, o ministro numa linha só, abaixo de "‹ Ligar à igreja" */
+.ligar-a-igreja-nome {
+  font-size: 15px;
+  color: var(--cor-titulo);
+}
+.ligar-a-igreja-voltar {
+  margin-bottom: 8px;
 }
 .ligar-a-igreja-colunas {
   display: grid;

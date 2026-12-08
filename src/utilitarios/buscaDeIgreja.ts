@@ -16,10 +16,11 @@ export type Parte = { texto: string; marcado: boolean }
 
 /**
  * O texto em partes, com o pedaço achado pela busca marcado: cada palavra da busca no começo de uma palavra do texto
- * (ou, se não houver, em qualquer lugar), com ou sem acento; as marcas vizinhas, separadas só por espaço ou sinal,
- * viram uma só ("Água Viva").
+ * (ou, se não houver e a busca for uma palavra só, em qualquer lugar), com ou sem acento; as marcas vizinhas, separadas só por espaço ou sinal,
+ * viram uma só ("Água Viva"). `palavraInteira` (a igreja achada por um nome parecido): a palavra que começa com a da
+ * busca fica marcada inteira ("Águas Vivas", como no desenho).
  */
-export function partesMarcadas(texto: string, busca: string): Parte[] {
+export function partesMarcadas(texto: string, busca: string, { palavraInteira = false } = {}): Parte[] {
   const simples = Array.from(texto, letraSimples).join('')
   const todas = Array.from(busca, letraSimples)
     .join('')
@@ -34,7 +35,14 @@ export function partesMarcadas(texto: string, busca: string): Parte[] {
     const lugares: number[] = []
     for (let i = simples.indexOf(p); i >= 0; i = simples.indexOf(p, i + 1)) lugares.push(i)
     const noComeco = lugares.filter((i) => i === 0 || !ehLetraOuNumero(simples[i - 1]))
-    for (const i of noComeco.length > 0 ? noComeco : lugares.slice(0, 1)) marca.fill(true, i, i + p.length)
+    // no meio de uma palavra, só quando a busca é uma palavra só (o pedaço da sigla: "fav" em IBFAV); com várias, o
+    // "ad" de "AD Água Viva" marcaria "Comunid[ad]e"
+    const noMeio = palavras.length === 1 ? lugares.slice(0, 1) : []
+    for (const i of noComeco.length > 0 ? noComeco : noMeio) {
+      let fim = i + p.length
+      if (palavraInteira && noComeco.length > 0) while (fim < texto.length && ehLetraOuNumero(simples[fim])) fim++
+      marca.fill(true, i, fim)
+    }
   }
   // junta as marcas separadas só por espaço ou sinal
   for (let i = 0; i < texto.length; i++) {

@@ -80,6 +80,8 @@ test('o ministro troca a foto e pede troca de igreja, a secretaria aprova; o min
   // O ministro pede a troca para a Igreja B (aba "Minha igreja" do perfil)
   await page.goto('meu-perfil/igreja')
   await expect(page.getByRole('heading', { name: 'Pedir troca de igreja' })).toBeVisible()
+  // no computador, a trilha do alto diz a aba (rodada 39)
+  if (!noCelular(page)) await expect(page.locator('.topo-trilha')).toHaveText('Meu perfil › Minha igreja')
   await escolherAIgrejaNova(page, 'Igreja Fictícia B (teste)')
   await page.getByLabel('Função na igreja nova').fill('Pastor auxiliar')
   // Troca marcada para daqui a 10 dias

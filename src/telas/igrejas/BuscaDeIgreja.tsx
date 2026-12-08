@@ -12,11 +12,21 @@ import { formatarCnpj } from '../../utilitarios/formatos'
 import { SeloNivel } from './componentes'
 import type { BuscaDeIgreja, EstadoDaBusca } from './useBuscaDeIgreja'
 
-/** O texto com o pedaço achado marcado. */
-function TextoMarcado({ texto, busca, comoForte }: { texto: string; busca: string; comoForte?: boolean }) {
+/** O texto com o pedaço achado marcado (no parecido, as palavras inteiras: "Águas Vivas"). */
+function TextoMarcado({
+  texto,
+  busca,
+  comoForte,
+  palavraInteira,
+}: {
+  texto: string
+  busca: string
+  comoForte?: boolean
+  palavraInteira?: boolean
+}) {
   return (
     <>
-      {partesMarcadas(texto, busca).map((p, i) =>
+      {partesMarcadas(texto, busca, { palavraInteira }).map((p, i) =>
         !p.marcado ? (
           <span key={i}>{p.texto}</span>
         ) : comoForte ? (
@@ -64,11 +74,16 @@ function LinhaDaIgreja({
       </span>
       <span className="busca-igreja-texto">
         <strong className="busca-igreja-nome">
-          <TextoMarcado texto={igreja.nome} busca={busca} />
+          <TextoMarcado texto={igreja.nome} busca={busca} palavraInteira={igreja.parecido} />
         </strong>
         {siglaEBairro.length > 0 && (
           <span className="busca-igreja-sigla">
-            {igreja.sigla && <strong>{igreja.sigla}</strong>}
+            {/* a sigla também com o pedaço achado marcado (achada pela sigla: "IEADMAV", como no desenho) */}
+            {igreja.sigla && (
+              <strong>
+                <TextoMarcado texto={igreja.sigla} busca={busca} />
+              </strong>
+            )}
             {siglaEBairro.length === 2 && ' · '}
             {igreja.bairro}
           </span>

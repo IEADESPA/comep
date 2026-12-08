@@ -56,6 +56,7 @@ describe('o menu do módulo', () => {
     assert.equal(trilha('/configuracoes'), 'Início › Administração › Configurações')
     assert.equal(trilhaDe('/minhas-mensalidades/recibos/abc', null, 'Recibo'), 'Minhas mensalidades › Recibo')
     assert.equal(trilhaDe('/meu-perfil', null), 'Meu perfil')
+    assert.equal(trilhaDe('/meu-perfil/igreja', null, 'Minha igreja'), 'Meu perfil › Minha igreja')
   })
 
   it('o começo do módulo (que leva à primeira função) já é do módulo, sem função acesa', () => {
