@@ -2,7 +2,8 @@
 // registra o pagamento em dinheiro e cai nos pagamentos do ministro com a faixa "saiu o recibo nº …"; imprime (a folha
 // A4, o arquivo com o número); o ministro vê o recibo em Minhas mensalidades; a página pública confere pelo código, sem
 // o nome; o estorno no Caixa cancela o recibo (a página pública diz "cancelado").
-// Associado FICTÍCIO criado pelo próprio teste e arquivado no fim, mesmo se um passo falhar (comLimpeza).
+// Associado FICTÍCIO criado pelo próprio teste e arquivado no fim, mesmo se um passo falhar (comLimpeza). Vale em qualquer
+// dia do ano, menos de 10 a 31 de março (aí o recém-cadastrado não tem mensalidade a pagar: a pergunta 4, em exercicio.ts).
 import { expect, test, type Page } from './base'
 import {
   abrirFuncao,
@@ -14,6 +15,7 @@ import {
   sufixoUnico,
   trocarPara,
 } from './ajuda'
+import { mensalidadesDeQuemEntraHoje, SEM_MENSALIDADE_NO_FIM_DE_MARCO } from './exercicio'
 
 /** Troca o window.print por um que só anota o título da página (o nome do arquivo do PDF) na hora de imprimir. */
 async function vigiarImpressao(page: Page): Promise<void> {
@@ -31,6 +33,7 @@ const titulosImpressos = (page: Page) => page.evaluate(() => (window as unknown 
 test('o pagamento em dinheiro dá o recibo; a tesouraria imprime, o ministro baixa, a página pública confere e o estorno cancela', async ({
   page,
 }, info) => {
+  test.skip(mensalidadesDeQuemEntraHoje() === 0, SEM_MENSALIDADE_NO_FIM_DE_MARCO)
   test.setTimeout(240_000)
   const sufixo = sufixoUnico(info.project.name)
   const nome = `Recibo E2E ${sufixo}`
