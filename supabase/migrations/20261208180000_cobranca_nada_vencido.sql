@@ -1,6 +1,6 @@
 -- =====================================================================
--- Onda 1, entrega 1: as respostas do presidente às perguntas do PR da cobrança automática (rodada 41, 08/12/2026) e as
--- recomendações da tela da liberação revista (10.12, rodada 42, R1 e R2, à espera da resposta dele)
+-- Onda 1, entrega 1: as respostas do presidente às perguntas do PR da cobrança automática (rodada 41, 08/12/2026), a
+-- tela da liberação revista (10.12, rodada 42, R1 e R2, aprovadas em 09/12/2026) e as perguntas 3 e 4 (09/12/2026)
 --
 -- A 20261208090000 e a 20261208090100 já estão no comep-teste e não mudam no lugar: as mudanças vêm aqui.
 --
@@ -21,7 +21,15 @@
 --     (a liberação até o vencimento de abril) vence na AGO, como sempre, mas nunca antes do dia da liberação: com a AGO
 --     em 03/04 e a liberação em 05/04, vence em 10/04. Só o exercício da liberação; os outros, o vencimento de sempre;
 --   * o "Gerar agora" continua esperando a liberação (resposta 1), uma pessoa basta (resposta 3) e a liberação é uma
---     vez só, com a rotina seguindo sozinha nos anos seguintes (resposta 4). O reajuste no meio do ano é a issue #136.
+--     vez só, com a rotina seguindo sozinha nos anos seguintes (resposta 4). O reajuste no meio do ano é a issue #136;
+--   * a liberação GERA NA HORA as cobranças do exercício do dia (a pergunta 3 de 09/12/2026): liberada no dia do
+--     vencimento, o mês nasce vencendo nesse dia, sem esperar a rotina da madrugada (que o faria nascer vencido). É um
+--     ato só: grava o dia e gera na mesma transação; se a geração falhar, nada é liberado. Pega antes a trava da rotina e
+--     do botão e percorre os associados na mesma ordem;
+--   * o associado cadastrado DEPOIS da liberação, mesmo com a admissão antiga, é cobrado só a partir do cadastro, sem
+--     nenhuma mensalidade vencida (a pergunta 4 de 09/12/2026): a primeira mensalidade é a que vence depois do dia do
+--     cadastro (associados.criado_em, em Parauapebas; a rotina só gera na madrugada seguinte). O anual cobre os mesmos
+--     meses.
 -- =====================================================================
 
 
@@ -47,7 +55,8 @@ comment on function interno.primeiro_mes_que_nasce(date) is
 
 
 -- ---------------------------------------------------------------------
--- 2. A liberação: sem o piso de data (a AGO não tem data fixa); uma vez só, só a tesouraria ou a presidência
+-- 2. A liberação: sem o piso de data (a AGO não tem data fixa); uma vez só, só a tesouraria ou a presidência; gera na
+--    hora o exercício do dia (a pergunta 3)
 -- ---------------------------------------------------------------------
 create or replace function interno.liberar_cobranca_automatica(p_hoje date)
 returns date
@@ -60,10 +69,14 @@ declare
   v_desde_valor    date;
   v_em_vigor       integer;
   v_sem_assembleia integer;
+  v_pessoa         uuid;
 begin
   if not (select interno.tenho_perfil('tesouraria', 'presidencia')) then
     raise exception 'Só a tesouraria ou a presidência liberam a cobrança.' using errcode = '42501';
   end if;
+  -- a mesma trava da rotina e do botão, antes de tudo (antes da linha da configuração e das travas por pessoa): a
+  -- liberação gera, e um espera o outro terminar
+  perform pg_advisory_xact_lock(hashtext('comep: gerar cobranças'));
   select c.cobranca_automatica_desde into v_desde from public.config_financeiro c where c.id for update;
   if v_desde is not null then
     return v_desde; -- a primeira liberação vale
@@ -92,6 +105,16 @@ begin
       using errcode = 'P0001';
   end if;
   update public.config_financeiro set cobranca_automatica_desde = p_hoje where id;
+  -- na hora (a pergunta 3, 09/12/2026): o exercício do dia, pela mesma geração da rotina e do botão e na mesma ordem.
+  -- Liberada no dia do vencimento, o mês nasce vencendo nesse dia, sem esperar a madrugada. Na mesma transação: se a
+  -- geração falhar para alguém, nada é liberado (como o "Gerar agora")
+  for v_pessoa in
+    select a.pessoa_id from public.associados a
+    where a.arquivado_em is null and a.situacao = 'ativo'
+    order by a.numero_registro
+  loop
+    perform interno.gerar_cobrancas_pessoa(v_pessoa, interno.exercicio_de(p_hoje));
+  end loop;
   return p_hoje;
 end;
 $$;
@@ -99,17 +122,21 @@ comment on function interno.liberar_cobranca_automatica(date) is
   'A liberação da cobrança, depois da AGO (decisão do presidente de 07/12/2026; a AGO não tem data fixa, rodada 41): só '
   'a tesouraria ou a presidência, uma vez só, e só com os valores que a cobrança vai usar (o que vale no início do '
   'exercício do primeiro mês que nasce e os de depois) aprovados pela assembleia (a data e a ata; R2 da rodada 42); '
-  'grava o dia e devolve a data que vale (a primeira). Fica na auditoria. O p_hoje existe para o teste: a API chama '
+  'grava o dia, gera na hora as cobranças do exercício do dia (a pergunta 3 de 09/12/2026; um ato só: se a geração '
+  'falhar, nada é liberado) e devolve a data que vale (a primeira; liberar de novo não gera). Pega a trava da rotina e '
+  'do botão antes de tudo. Fica na auditoria. O p_hoje existe para o teste: a API chama '
   'public.liberar_cobranca_automatica(), com o dia de hoje.';
 
 comment on function public.liberar_cobranca_automatica() is
-  'Libera a cobrança depois da AGO (só a tesouraria ou a presidência, uma vez só), com o dia de hoje em Parauapebas.';
+  'Libera a cobrança depois da AGO (só a tesouraria ou a presidência, uma vez só), com o dia de hoje em Parauapebas, e '
+  'gera na hora as cobranças do exercício.';
 
 comment on column public.config_financeiro.cobranca_automatica_desde is
   'O dia em que a cobrança foi liberada. Ela espera a AGO, que pode mudar os valores (decisão do presidente de '
   '07/12/2026). Nula: nada é gerado, nem pela rotina diária nem pelo botão "Gerar agora" (falha fechada). A tesouraria '
-  'ou a presidência liberam depois da AGO, uma vez só, por public.liberar_cobranca_automatica(); a API não muda a coluna '
-  'direto. Na liberação, a mensalidade que já venceu não nasce (interno.primeiro_mes_que_nasce).';
+  'ou a presidência liberam depois da AGO, uma vez só, por public.liberar_cobranca_automatica(), que gera na hora; a '
+  'API não muda a coluna direto. Na liberação, a mensalidade que já venceu não nasce (interno.primeiro_mes_que_nasce); '
+  'quem é cadastrado depois dela paga só a partir do cadastro (interno.gerar_cobrancas_pessoa).';
 
 
 -- ---------------------------------------------------------------------
@@ -150,7 +177,8 @@ comment on function interno.vencimento_anual(integer) is
 
 -- ---------------------------------------------------------------------
 -- 4. A geração de uma pessoa (o resto igual à 20261127170000): começa no primeiro mês que nasce; o vencimento é o de
---    sempre (o que já venceu na liberação não é gerado, então nada nasce vencido)
+--    sempre (o que já venceu na liberação não é gerado, então nada nasce vencido). Quem é cadastrado depois da
+--    liberação começa no primeiro mês que vence depois do dia do cadastro (a pergunta 4)
 -- ---------------------------------------------------------------------
 create or replace function interno.gerar_cobrancas_pessoa(p_pessoa_id uuid, p_exercicio integer)
 returns integer
@@ -171,7 +199,8 @@ declare
 begin
   -- a mesma trava da troca de plano: gerar e trocar ao mesmo tempo não duplicam cobranças
   perform pg_advisory_xact_lock(hashtext('comep: plano ' || p_pessoa_id::text));
-  select a.pessoa_id, a.admitido_em, a.jubilado, v.categoria_contribuicao
+  select a.pessoa_id, a.admitido_em, a.jubilado, v.categoria_contribuicao,
+         (a.criado_em at time zone 'America/Belem')::date as cadastrado_em
   into v_assoc
   from public.associados a
   join public.vw_associados v on v.id = a.id
@@ -183,19 +212,26 @@ begin
   select * into v_config from public.config_financeiro where id;
   select tipo into v_plano from public.planos_contribuicao
   where pessoa_id = p_pessoa_id and exercicio = p_exercicio and arquivado_em is null;
-  -- o primeiro mês: o do exercício, o da admissão e, na liberação, o primeiro que vence depois dela
+  -- o primeiro mês: o do exercício, o da admissão e, na liberação, o primeiro que ainda não venceu nela. Quem é
+  -- cadastrado depois da liberação (mesmo com a admissão antiga) paga só a partir do cadastro, sem nada vencido (a
+  -- pergunta 4, 09/12/2026): o primeiro mês que vence DEPOIS do dia do cadastro, porque a rotina só gera na madrugada
+  -- seguinte. Para quem foi cadastrado antes, esse piso nunca passa o da liberação. Sem a liberação, ele não vale (o
+  -- greatest ignora o nulo)
   v_primeiro := greatest(v_inicio,
                          date_trunc('month', coalesce(v_assoc.admitido_em, v_inicio))::date,
-                         coalesce(interno.primeiro_mes_que_nasce(v_config.cobranca_automatica_desde), v_inicio));
+                         coalesce(interno.primeiro_mes_que_nasce(v_config.cobranca_automatica_desde), v_inicio),
+                         case when v_config.cobranca_automatica_desde is not null
+                              then interno.primeiro_mes_que_nasce(v_assoc.cadastrado_em + 1) end);
   if v_primeiro > make_date(p_exercicio + 1, 3, 1) then
-    return 0; -- admitido depois do fim do exercício, ou o exercício inteiro venceu antes da liberação
+    return 0; -- admitido ou cadastrado depois do fim do exercício, ou o exercício inteiro venceu antes da liberação
   end if;
 
   -- o anual só com valor anual em vigor no exercício; sem ele (de janeiro a março de 2027), o anual escolhido antes
   -- é cobrado como mensal (I-2 do portão do bloco 14)
   v_valor := interno.valor_vigente(v_assoc.categoria_contribuicao, 'anual', v_inicio);
   if coalesce(v_plano, 'mensal') = 'anual' and v_valor is not null then
-    -- o anual cobre do primeiro mês até março; admitido no meio (ou a liberação no meio) paga só os meses que faltam
+    -- o anual cobre do primeiro mês até março; admitido no meio (ou a liberação no meio, ou o cadastro depois dela) paga
+    -- só os meses que faltam
     v_meses := 12 - ((extract(year from v_primeiro)::integer - p_exercicio) * 12 + extract(month from v_primeiro)::integer - 4);
     if not exists (
       select 1 from public.cobrancas c
@@ -284,8 +320,9 @@ $$;
 comment on function interno.rodar_cobrancas(timestamptz) is
   'A rotina diária das cobranças (Onda 1, 07/12/2026): gera o que faltar no exercício de hoje, a partir do 1º dia dele '
   '(nunca o seguinte antecipado) para cada associado ativo, pela interno.gerar_cobrancas_pessoa, e avisa a tesouraria só '
-  'quando cria. Sem a liberação depois da AGO (interno.cobranca_liberada), não gera nada. Pega a trava do botão antes '
-  'de tudo. Só o dono do banco roda (o pg_cron, às 06h00 UTC). O p_agora existe para o teste.';
+  'quando cria. Sem a liberação depois da AGO (interno.cobranca_liberada), não gera nada; a liberação já gera o exercício '
+  'na hora. Pega a trava do botão e da liberação antes de tudo. Só o dono do banco roda (o pg_cron, às 06h00 UTC). O '
+  'p_agora existe para o teste.';
 
 
 -- ---------------------------------------------------------------------

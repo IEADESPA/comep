@@ -10,6 +10,9 @@
 // nasce vencida: na liberação, a que já venceu não é gerada (liberada até 10/04, 12; liberada em 29/04/2027, abril, que
 // venceu em 10/04, não nasce: 11). O anual cobre os mesmos meses (proporcional, como o de quem entra no meio; a R1 da
 // rodada 42). A liberação só abre com a data da assembleia e a ata em cada valor que a cobrança vai usar (a R2 da rodada 42).
+// As perguntas 3 e 4 (respostas do presidente de 09/12/2026): o botão Liberar gera as cobranças NA HORA (o mês que vence
+// no dia da liberação não espera a rotina da madrugada e não nasce vencido); e o associado cadastrado DEPOIS da
+// liberação, mesmo com a admissão antiga, é cobrado só a partir do cadastro, sem nenhuma mensalidade vencida.
 //
 // O regime especial (decisão do presidente de 07/12/2026): as mensalidades só valem desde 01/04/2027. Os testes montam
 // os 9 valores como na produção (valendo desde 01/04/2027). Nada antecipado (o B5 do portão): a rotina só gera o
@@ -55,14 +58,20 @@ async function montar(opcoes: { liberadaDesde?: string; valoresSemAssembleia?: b
   )
   const igreja = (await db.query<{ id: string }>("insert into public.igrejas (nome) values ('Igreja Fictícia da Rotina') returning id")).rows[0].id
   const pessoa: Record<string, string> = {}
+  /**
+   * Um associado de mentira. `cadastrado` é o instante em que ele entrou no sistema (`associados.criado_em`, que a API não
+   * grava): por padrão, na carga inicial de 01/11/2026, antes de qualquer liberação dos testes (e fixo, para o teste não
+   * mudar com a passagem do tempo).
+   */
   const associar = async (
     nome: string,
-    o: { admitido?: string | null; preside?: boolean; jubilado?: boolean; situacao?: string } = {},
+    o: { admitido?: string | null; preside?: boolean; jubilado?: boolean; situacao?: string; cadastrado?: string } = {},
   ) => {
     pessoa[nome] = (await db.query<{ id: string }>('insert into public.pessoas (nome) values ($1) returning id', [`Ministro ${nome} de Teste`])).rows[0].id
     await db.query(
-      "insert into public.associados (pessoa_id, forma_admissao, admitido_em, jubilado, situacao) values ($1, 'cadastro_inicial', $2::date, $3, $4::public.situacao_associado)",
-      [pessoa[nome], o.admitido ?? null, o.jubilado ?? false, o.situacao ?? 'ativo'],
+      `insert into public.associados (pessoa_id, forma_admissao, admitido_em, jubilado, situacao, criado_em)
+       values ($1, 'cadastro_inicial', $2::date, $3, $4::public.situacao_associado, $5::timestamptz)`,
+      [pessoa[nome], o.admitido ?? null, o.jubilado ?? false, o.situacao ?? 'ativo', o.cadastrado ?? '2026-11-01 10:00:00-03'],
     )
     await db.query('insert into public.vinculos_igreja (pessoa_id, igreja_id, funcao, pastor_presidente) values ($1, $2, $3, $4)', [
       pessoa[nome],
@@ -260,9 +269,10 @@ describe('A cobrança automática — a rotina diária (Onda 1, entrega 1)', () 
         assert.match((erro as Error).message, /aprovados pela assembleia/)
         return true
       }
-      // os valores do regime especial, sem a assembleia (como na produção): não abre
+      // os valores do regime especial, sem a assembleia (como na produção): não abre, e nada é gerado
       await assert.rejects(m.liberarEm(m.tesouraria, '2027-04-26'), recusa)
       assert.equal(await m.liberadaDesde(), null)
+      assert.equal(await m.total(), 0)
       // a tesouraria informa a assembleia (24/04/2027, ata 02/2027) só das mensalidades: ainda não (falta o anual)
       const informar = (tipo: string, ata: string) =>
         m.db.query(
@@ -292,6 +302,7 @@ describe('A cobrança automática — a rotina diária (Onda 1, entrega 1)', () 
          select categoria, tipo, valor, '2027-04-01', 'Ata 02/2027' from velhos`,
       )
       await assert.rejects(m.liberarEm(m.tesouraria, '2027-04-26'), recusa)
+      assert.equal(await m.total(), 0)
       await informar('anual', 'Ata 02/2027')
       assert.equal(await m.liberarEm(m.tesouraria, '2027-04-26'), '2027-04-26')
       // a taxa de inscrição e o valor do jubilado (isento) não contam: ficaram sem a assembleia, e a liberação abriu
@@ -431,16 +442,16 @@ describe('A cobrança automática — a rotina diária (Onda 1, entrega 1)', () 
 
   describe('liberada em 29/04/2027 (no dia seguinte a uma AGO em 28/04)', () => {
     let m: Montado
-    let criadasNaPrimeira: number
+    let criadasNaLiberacao: number
 
     before(async () => {
       m = await montar()
+      // a liberação gera na hora (a pergunta 3, 09/12/2026): ninguém espera a rotina da madrugada
       await m.liberarEm(m.tesouraria, '2027-04-29')
-      // a primeira rodada das 3 h depois da liberação
-      criadasNaPrimeira = await m.rodar(madrugada('2027-04-30'))
+      criadasNaLiberacao = await m.total()
     })
 
-    it('gera maio/2027 a março/2028 de cada associado ativo (11), pelo valor da categoria', async () => {
+    it('gera na hora maio/2027 a março/2028 de cada associado ativo (11), pelo valor da categoria', async () => {
       for (const nome of ['reuniao', 'antigo', 'semData', 'presidente']) {
         const lista = await m.cobrancas(nome)
         assert.deepEqual(
@@ -451,7 +462,7 @@ describe('A cobrança automática — a rotina diária (Onda 1, entrega 1)', () 
         assert.ok(lista.every((c) => c.tipo === 'mensal' && c.exercicio === 2027))
         assert.ok(lista.every((c) => c.valor === (nome === 'presidente' ? '40.00' : '20.00')), `${nome}: ${JSON.stringify(lista)}`)
       }
-      assert.equal(criadasNaPrimeira, 4 * 11)
+      assert.equal(criadasNaLiberacao, 4 * 11)
     })
 
     it('nenhuma mensalidade nasce vencida: abril, que venceu em 10/04, não é gerada; as outras vencem no dia 10 de cada mês', async () => {
@@ -460,9 +471,11 @@ describe('A cobrança automática — a rotina diária (Onda 1, entrega 1)', () 
         lista.map((c) => c.vencimento),
         ['2027-05-10', '2027-06-10', '2027-07-10', '2027-08-10', '2027-09-10', '2027-10-10', '2027-11-10', '2027-12-10', '2028-01-10', '2028-02-10', '2028-03-10'],
       )
-      const vencidas = await m.db.query<{ n: number }>("select count(*)::int as n from public.cobrancas where vencimento < '2027-04-30'")
+      const vencidas = await m.db.query<{ n: number }>("select count(*)::int as n from public.cobrancas where vencimento < '2027-04-29'")
       assert.equal(vencidas.rows[0].n, 0)
-      // abril não volta nas rodadas seguintes (não é "o que falta": venceu antes da liberação)
+      // a rotina da madrugada seguinte não tem o que criar, e abril não volta nas rodadas seguintes (não é "o que
+      // falta": venceu antes da liberação)
+      assert.equal(await m.rodar(madrugada('2027-04-30')), 0)
       assert.equal(await m.rodar(madrugada('2027-05-02')), 0)
       assert.ok(!(await m.cobrancas('antigo')).some((c) => c.competencia === '2027-04'))
     })
@@ -472,34 +485,33 @@ describe('A cobrança automática — a rotina diária (Onda 1, entrega 1)', () 
       assert.deepEqual(await m.cobrancas('desligado'), [])
     })
 
-    it('a tesouraria recebe um aviso no sino, com o número de cobranças criadas e o link das Cobranças do ano', async () => {
-      const lista = await m.avisos(m.tesouraria)
-      assert.equal(lista.length, 1, JSON.stringify(lista))
-      assert.equal(lista[0].tipo, 'mensalidade')
-      assert.equal(lista[0].link, '/financeiro/contribuicoes/cobrancas')
-      assert.match(lista[0].texto, /44 cobranças novas/)
-      assert.match(lista[0].texto, /2027\/2028/)
-      // o aviso é só da tesouraria: a presidência não recebe quando há tesouraria
+    it('a liberação não manda o aviso da rotina ("o sistema gerou sozinho"): quem liberou vê na hora', async () => {
+      assert.deepEqual(await m.avisos(m.tesouraria), [])
       assert.deepEqual(await m.avisos(m.presidencia), [])
     })
 
-    it('rodar de novo no mesmo dia e no dia seguinte não cria nada nem avisa de novo', async () => {
+    it('rodar de novo no mesmo dia e no dia seguinte não cria nada nem avisa', async () => {
       assert.equal(await m.rodar(madrugada('2027-04-30')), 0)
       assert.equal(await m.rodar(madrugada('2027-05-01')), 0)
-      assert.equal((await m.avisos(m.tesouraria)).length, 1)
+      assert.deepEqual(await m.avisos(m.tesouraria), [])
     })
 
-    it('o associado aprovado depois entra na rodada seguinte, e o aviso do dia conta só as dele', async () => {
-      await m.associar('novo', { admitido: '2027-05-03' })
+    it('o associado aprovado depois entra na rodada seguinte, e a tesouraria recebe o aviso no sino com o número e o link', async () => {
+      await m.associar('novo', { admitido: '2027-05-03', cadastrado: '2027-05-03 15:00:00-03' })
       assert.equal(await m.rodar(madrugada('2027-05-04')), 11)
       assert.deepEqual(
         (await m.cobrancas('novo')).map((c) => c.competencia),
         MESES_2027.slice(1),
       )
       const lista = await m.avisos(m.tesouraria)
-      assert.equal(lista.length, 2)
-      assert.match(lista[1].texto, /11 cobranças novas/)
-      assert.equal(lista[1].chave, 'cobrancas-geradas:2027-05-04')
+      assert.equal(lista.length, 1, JSON.stringify(lista))
+      assert.equal(lista[0].tipo, 'mensalidade')
+      assert.equal(lista[0].link, '/financeiro/contribuicoes/cobrancas')
+      assert.match(lista[0].texto, /11 cobranças novas/)
+      assert.match(lista[0].texto, /2027\/2028/)
+      assert.equal(lista[0].chave, 'cobrancas-geradas:2027-05-04')
+      // o aviso é só da tesouraria: a presidência não recebe quando há tesouraria
+      assert.deepEqual(await m.avisos(m.presidencia), [])
     })
 
     it('a cobrança cancelada à mão pela tesouraria não volta pela rotina', async () => {
@@ -517,8 +529,8 @@ describe('A cobrança automática — a rotina diária (Onda 1, entrega 1)', () 
 
   describe('o dia da liberação, o vencimento e os valores da AGO', () => {
     it('a rotina compara o dia: às 23h59 de 28/04 em Parauapebas nada; às 00h00 de 29/04 (o dia da liberação), o exercício', async () => {
-      const m = await montar()
-      await m.liberarEm(m.tesouraria, '2027-04-29')
+      // o dia gravado direto (como o dono do banco gravaria), sem a geração na hora da liberação: aqui quem gera é a rotina
+      const m = await montar({ liberadaDesde: '2027-04-29' })
       // a sessão do agendamento pode estar em UTC: a rodada não pode depender do fuso da sessão
       await m.db.exec("set timezone to 'UTC'")
       assert.equal(await m.rodar('2027-04-29 02:59:59+00'), 0)
@@ -527,24 +539,54 @@ describe('A cobrança automática — a rotina diária (Onda 1, entrega 1)', () 
       assert.deepEqual((await m.cobrancas('antigo')).map((c) => c.competencia), MESES_2027.slice(1))
     })
 
-    it('liberada no próprio dia do vencimento (10/05): maio nasce, vencendo nesse dia (ainda não passou); abril, não', async () => {
+    it('liberada no próprio dia do vencimento (10/05): maio nasce NA HORA, vencendo nesse dia (ainda não passou); abril, não', async () => {
       const m = await montar()
       await m.liberarEm(m.tesouraria, '2027-05-10')
-      assert.equal(await m.rodar(madrugada('2027-05-10')), 4 * 11)
+      // a pergunta 3 (09/12/2026): a liberação gera na hora; esperar a rotina da madrugada de 11/05 faria maio nascer vencido
+      assert.equal(await m.total(), 4 * 11)
       assert.deepEqual((await m.cobrancas('antigo')).map((c) => c.competencia), MESES_2027.slice(1))
       assert.equal((await m.cobrancas('antigo'))[0].vencimento, '2027-05-10')
+      assert.equal(await m.rodar(madrugada('2027-05-11')), 0)
     })
 
-    it('liberada até 10/04 (uma AGO no começo de abril), as 12 nascem, abril com o vencimento de sempre; em 11/04, 11', async () => {
+    it('liberada até 10/04 (uma AGO no começo de abril), as 12 nascem na hora, abril com o vencimento de sempre; em 11/04, 11', async () => {
       const m = await montar()
       await m.liberarEm(m.tesouraria, '2027-04-10')
-      assert.equal(await m.rodar(madrugada('2027-04-10')), 4 * 12)
+      assert.equal(await m.total(), 4 * 12)
       const lista = await m.cobrancas('antigo')
       assert.deepEqual(lista.map((c) => c.competencia), MESES_2027)
       assert.equal(lista[0].vencimento, '2027-04-10')
+      // nenhuma nasce vencida no dia da liberação
+      const vencidas = await m.db.query<{ n: number }>("select count(*)::int as n from public.cobrancas where vencimento < '2027-04-10'")
+      assert.equal(vencidas.rows[0].n, 0)
       const depois = await montar()
       await depois.liberarEm(depois.tesouraria, '2027-04-11')
-      assert.equal(await depois.rodar(madrugada('2027-04-12')), 4 * 11)
+      assert.equal(await depois.total(), 4 * 11)
+    })
+
+    it('liberar de novo não gera nada nem muda a data: quem chega depois espera a rotina', async () => {
+      const m = await montar()
+      await m.liberarEm(m.tesouraria, '2027-04-29')
+      await m.associar('depois', { admitido: '2027-05-03', cadastrado: '2027-05-03 15:00:00-03' })
+      assert.equal(await m.liberarEm(m.presidencia, '2027-05-04'), '2027-04-29')
+      assert.deepEqual(await m.cobrancas('depois'), [])
+      assert.equal(await m.total(), 4 * 11)
+    })
+
+    it('a liberação é um ato só: se a geração falhar para alguém, nada é liberado nem gerado', async () => {
+      const m = await montar()
+      // um defeito de mentira só para o "antigo"
+      await m.db.exec(`
+        create function public.falha_de_teste() returns trigger language plpgsql as $$
+        begin
+          if new.pessoa_id = '${m.pessoa.antigo}' then raise exception 'falha de teste'; end if;
+          return new;
+        end $$;
+        create trigger falha_de_teste before insert on public.cobrancas for each row execute function public.falha_de_teste();
+      `)
+      await assert.rejects(m.liberarEm(m.tesouraria, '2027-04-29'), /falha de teste/)
+      assert.equal(await m.liberadaDesde(), null)
+      assert.equal(await m.total(), 0)
     })
 
     it('o anual cobre os mesmos meses: liberada em 29/04, o anual é proporcional de maio a março (11 meses) e vence em 10/05', async () => {
@@ -556,8 +598,8 @@ describe('A cobrança automática — a rotina diária (Onda 1, entrega 1)', () 
       ).rows[0].id
       await m.db.query("update public.encontros set situacao = 'convocado', convocado_em = now() where id = $1", [ago])
       await como(m.db, m.tesouraria, () => m.db.query("select public.escolher_plano($1, 2027, 'anual')", [m.pessoa.antigo]))
+      // na hora da liberação, sem esperar a rotina (a pergunta 3)
       await m.liberarEm(m.tesouraria, '2027-04-29')
-      await m.rodar(madrugada('2027-04-30'))
       const anual = async () =>
         (await m.cobrancas('antigo')).map((c) => ({ tipo: c.tipo, competencia: c.competencia, vencimento: c.vencimento, valor: c.valor }))
       // abril venceu antes da liberação: o anual não o cobra (11/12 de R$ 200,00) e vence com a primeira mensalidade
@@ -578,7 +620,6 @@ describe('A cobrança automática — a rotina diária (Onda 1, entrega 1)', () 
       await m.db.query("update public.encontros set situacao = 'convocado', convocado_em = now() where id = $1", [ago])
       await como(m.db, m.tesouraria, () => m.db.query("select public.escolher_plano($1, 2027, 'anual')", [m.pessoa.antigo]))
       await m.liberarEm(m.tesouraria, '2027-04-05')
-      await m.rodar(madrugada('2027-04-06'))
       const anual = async () =>
         (await m.cobrancas('antigo')).map((c) => ({ tipo: c.tipo, competencia: c.competencia, vencimento: c.vencimento, valor: c.valor }))
       const esperado = [{ tipo: 'anual', competencia: '2027-04', vencimento: '2027-04-10', valor: '200.00' }]
@@ -598,10 +639,9 @@ describe('A cobrança automática — a rotina diária (Onda 1, entrega 1)', () 
 
     it('liberada mais tarde (15/05/2027): abril e maio não nascem; o anual proporcional de quem entrou em maio começa em junho', async () => {
       const m = await montar()
-      await m.associar('maio', { admitido: '2027-05-03' })
+      await m.associar('maio', { admitido: '2027-05-03', cadastrado: '2027-05-03 10:00:00-03' })
       await como(m.db, m.tesouraria, () => m.db.query("select public.escolher_plano($1, 2027, 'anual')", [m.pessoa.maio]))
       await m.liberarEm(m.presidencia, '2027-05-15')
-      await m.rodar(madrugada('2027-05-16'))
       assert.deepEqual(
         (await m.cobrancas('antigo')).slice(0, 2).map((c) => [c.competencia, c.vencimento]),
         [
@@ -619,7 +659,7 @@ describe('A cobrança automática — a rotina diária (Onda 1, entrega 1)', () 
     it('liberada cedo (05/04), quem entra em julho com o anual paga 9/12, vencendo em 10/07, não na AGO (a pergunta 18)', async () => {
       const m = await montar()
       await m.liberarEm(m.tesouraria, '2027-04-05')
-      await m.associar('julho', { admitido: '2027-07-05' })
+      await m.associar('julho', { admitido: '2027-07-05', cadastrado: '2027-07-05 10:00:00-03' })
       await como(m.db, m.tesouraria, () => m.db.query("select public.escolher_plano($1, 2027, 'anual')", [m.pessoa.julho]))
       await m.rodar(madrugada('2027-07-06'))
       assert.deepEqual(
@@ -640,7 +680,6 @@ describe('A cobrança automática — a rotina diária (Onda 1, entrega 1)', () 
         values ('nao_presidente', 'mensal', 25, '2027-04-01', '2027-04-28', 'Ata 02/2027 (de mentira)', 'Aprovado na AGO.');
       `)
       await m.liberarEm(m.tesouraria, '2027-04-29')
-      await m.rodar(madrugada('2027-04-30'))
       assert.ok((await m.cobrancas('antigo')).every((c) => c.valor === '25.00'))
       assert.ok((await m.cobrancas('presidente')).every((c) => c.valor === '40.00'))
     })
@@ -663,6 +702,82 @@ describe('A cobrança automática — a rotina diária (Onda 1, entrega 1)', () 
           ['2027-03', '2027-03-10'],
         ],
       )
+    })
+  })
+
+  // A pergunta 4 (resposta do presidente de 09/12/2026): o associado cadastrado DEPOIS da liberação, mesmo com a admissão
+  // antiga (a carga dos ministros de antes, por exemplo), é cobrado só a partir do cadastro, sem nenhuma mensalidade
+  // vencida. O cadastro é o dia em que ele entrou no sistema (associados.criado_em, que a API não grava), em Parauapebas.
+  // A rotina só gera na madrugada seguinte: o mês cujo vencimento cai no próprio dia do cadastro nasceria vencido, então
+  // a primeira mensalidade é a que vence DEPOIS do dia do cadastro.
+  describe('quem é cadastrado depois da liberação (a pergunta 4)', () => {
+    it('com a admissão antiga, paga só a partir do cadastro: nenhuma mensalidade nasce vencida', async () => {
+      const m = await montar()
+      await m.liberarEm(m.tesouraria, '2027-04-29')
+      await m.associar('tardio', { admitido: '2015-03-10', cadastrado: '2027-08-20 15:00:00-03' })
+      assert.equal(await m.rodar(madrugada('2027-08-21')), 7)
+      const lista = await m.cobrancas('tardio')
+      // de setembro/2027 a março/2028: maio a agosto venceram antes do cadastro e não nascem
+      assert.deepEqual(lista.map((c) => c.competencia), MESES_2027.slice(5))
+      assert.equal(lista[0].vencimento, '2027-09-10')
+      assert.ok(lista.every((c) => c.vencimento >= '2027-08-21'), JSON.stringify(lista))
+      // e não voltam nas rodadas seguintes
+      assert.equal(await m.rodar(madrugada('2027-08-22')), 0)
+      // quem foi cadastrado antes da liberação continua com as 11, desde maio
+      assert.deepEqual((await m.cobrancas('antigo')).map((c) => c.competencia), MESES_2027.slice(1))
+    })
+
+    it('cadastrado no dia do vencimento (10/08), agosto não nasce (a rotina o faria vencido); na véspera, nasce', async () => {
+      const m = await montar()
+      await m.liberarEm(m.tesouraria, '2027-04-29')
+      // a sessão do agendamento pode estar em UTC: às 22h30 de 09/08 em Parauapebas, o UTC já é 10/08
+      await m.db.exec("set timezone to 'UTC'")
+      await m.associar('vespera', { admitido: '2015-03-10', cadastrado: '2027-08-09 22:30:00-03' })
+      await m.rodar(madrugada('2027-08-10'))
+      assert.deepEqual((await m.cobrancas('vespera'))[0], {
+        competencia: '2027-08', vencimento: '2027-08-10', tipo: 'mensal', valor: '20.00', exercicio: 2027,
+      })
+      await m.associar('noDia', { admitido: '2015-03-10', cadastrado: '2027-08-10 09:00:00-03' })
+      await m.rodar(madrugada('2027-08-11'))
+      const noDia = await m.cobrancas('noDia')
+      assert.deepEqual(noDia.map((c) => c.competencia), MESES_2027.slice(5))
+      assert.equal(noDia[0].vencimento, '2027-09-10')
+    })
+
+    it('o anual de quem é cadastrado depois cobre os mesmos meses (7/12), vencendo com a primeira mensalidade', async () => {
+      const m = await montar()
+      await m.liberarEm(m.tesouraria, '2027-04-29')
+      await m.associar('tardioAnual', { admitido: '2015-03-10', cadastrado: '2027-08-20 15:00:00-03' })
+      await como(m.db, m.tesouraria, () => m.db.query("select public.escolher_plano($1, 2027, 'anual')", [m.pessoa.tardioAnual]))
+      await m.rodar(madrugada('2027-08-21'))
+      assert.deepEqual(
+        (await m.cobrancas('tardioAnual')).map((c) => ({ tipo: c.tipo, competencia: c.competencia, vencimento: c.vencimento, valor: c.valor })),
+        [{ tipo: 'anual', competencia: '2027-09', vencimento: '2027-09-10', valor: '116.67' }],
+      )
+    })
+
+    it('o "Gerar agora" segue a mesma regra (ela olha o cadastro, não o dia em que se gera)', async () => {
+      // liberada em 20/11/2026, com valores desde 01/04/2026 só neste teste
+      const m = await montar({ liberadaDesde: '2026-11-20' })
+      await m.db.exec(
+        "insert into public.valores_contribuicao (categoria, tipo, valor, vigente_desde) values ('nao_presidente', 'mensal', 20, '2026-04-01'), ('presidente_igreja', 'mensal', 40, '2026-04-01')",
+      )
+      await m.associar('dezembro', { admitido: '2010-01-01', cadastrado: '2026-12-15 09:00:00-03' })
+      await gerarAgora(m, m.tesouraria, 2026)
+      // dezembro venceu em 10/12, antes do cadastro: de janeiro a março de 2027
+      assert.deepEqual((await m.cobrancas('dezembro')).map((c) => c.competencia), ['2027-01', '2027-02', '2027-03'])
+      // os de antes, de dezembro a março (o corte da liberação)
+      assert.deepEqual((await m.cobrancas('antigo')).map((c) => c.competencia), ['2026-12', '2027-01', '2027-02', '2027-03'])
+    })
+
+    it('cadastrado depois do fim do exercício que se gera, não recebe nada dele', async () => {
+      const m = await montar({ liberadaDesde: '2026-11-20' })
+      await m.db.exec(
+        "insert into public.valores_contribuicao (categoria, tipo, valor, vigente_desde) values ('nao_presidente', 'mensal', 20, '2026-04-01')",
+      )
+      await m.associar('abril', { admitido: '2010-01-01', cadastrado: '2027-04-02 09:00:00-03' })
+      await gerarAgora(m, m.tesouraria, 2026)
+      assert.deepEqual(await m.cobrancas('abril'), [])
     })
   })
 
@@ -700,7 +815,8 @@ describe('A cobrança automática — a rotina diária (Onda 1, entrega 1)', () 
         end $$;
         create trigger falha_de_teste before insert on public.cobrancas for each row execute function public.falha_de_teste();
       `)
-      await m.liberarEm(m.tesouraria, '2027-04-29')
+      // o dia gravado direto: aqui quem gera é a rotina (a liberação é um ato só e falharia inteira)
+      await m.db.exec("update public.config_financeiro set cobranca_automatica_desde = '2027-04-29' where id")
       assert.equal(await m.rodar(madrugada('2027-04-30')), 3 * 11)
       assert.deepEqual(await m.cobrancas('antigo'), [])
       assert.equal((await m.cobrancas('reuniao')).length, 11)
@@ -755,8 +871,8 @@ describe('A cobrança automática — a rotina diária (Onda 1, entrega 1)', () 
 
   describe('quem recebe o aviso e quem pode rodar', () => {
     it('sem ninguém na tesouraria, o aviso vai para a presidência', async () => {
-      const m = await montar()
-      await m.liberarEm(m.tesouraria, '2027-04-29')
+      // o dia gravado direto: aqui quem gera (e avisa) é a rotina
+      const m = await montar({ liberadaDesde: '2027-04-29' })
       await m.db.query("update public.perfis_acesso set arquivado_em = now() where perfil = 'tesouraria'")
       await m.rodar(madrugada('2027-04-30'))
       assert.equal((await m.avisos(m.presidencia)).length, 1)
@@ -779,22 +895,32 @@ describe('A cobrança automática — a rotina diária (Onda 1, entrega 1)', () 
 
   // O portão de 07/12/2026: a rotina pegava as travas por pessoa na ordem do número de registro, e o botão sem ordem.
   // Os dois ao mesmo tempo podiam se travar em cruz (o banco derruba um e a rotina avisa uma falha falsa). Agora os dois
-  // pegam primeiro a mesma trava do banco e percorrem os associados na mesma ordem: um espera o outro terminar.
-  describe('a trava entre o botão e a rotina (o portão)', () => {
+  // pegam primeiro a mesma trava do banco e percorrem os associados na mesma ordem: um espera o outro terminar. A
+  // liberação, que gera na hora (a pergunta 3, 09/12/2026), também: a trava vem antes até da linha da configuração.
+  describe('a trava entre o botão, a rotina e a liberação (o portão)', () => {
     const TRAVA = "pg_advisory_xact_lock(hashtext('comep: gerar cobranças'))"
 
-    it('os dois pegam a mesma trava antes de percorrer os associados, e na mesma ordem', async () => {
+    it('os três pegam a mesma trava antes de percorrer os associados, e na mesma ordem', async () => {
       const m = await montar()
-      for (const funcao of ['interno.gerar_cobrancas(integer)', 'interno.rodar_cobrancas(timestamp with time zone)']) {
+      for (const funcao of [
+        'interno.gerar_cobrancas(integer)',
+        'interno.rodar_cobrancas(timestamp with time zone)',
+        'interno.liberar_cobranca_automatica(date)',
+      ]) {
         const fonte = (await m.db.query<{ f: string }>(`select pg_get_functiondef('${funcao}'::regprocedure) as f`)).rows[0].f
         const trava = fonte.indexOf(TRAVA)
         const laco = fonte.indexOf('for v_pessoa in')
         assert.ok(trava > 0 && laco > trava, `${funcao}: a trava antes do laço`)
         assert.match(fonte, /order by a[.]numero_registro/, funcao)
       }
+      // na liberação, a trava das cobranças vem antes da linha da configuração (a mesma ordem da rotina, que lê a linha
+      // depois da trava)
+      const liberacao = (await m.db.query<{ f: string }>(
+        "select pg_get_functiondef('interno.liberar_cobranca_automatica(date)'::regprocedure) as f")).rows[0].f
+      assert.ok(liberacao.indexOf(TRAVA) < liberacao.indexOf('for update'), 'a trava antes do for update')
     })
 
-    it('a trava fica com a transação até o fim, no botão e na rotina', async () => {
+    it('a trava fica com a transação até o fim, no botão, na rotina e na liberação', async () => {
       const m = await montar({ liberadaDesde: '2000-01-01' })
       const minhaTrava = async () =>
         (
@@ -815,6 +941,10 @@ describe('A cobrança automática — a rotina diária (Onda 1, entrega 1)', () 
       }
       assert.equal(await como(m.db, m.tesouraria, () => naTransacao(() => m.db.query('select public.gerar_cobrancas(2027)'))), 1)
       assert.equal(await naTransacao(() => m.rodar(madrugada('2027-04-01'))), 1)
+      assert.equal(await minhaTrava(), 0)
+      await m.db.exec('update public.config_financeiro set cobranca_automatica_desde = null where id')
+      assert.equal(await naTransacao(() => m.liberarEm(m.tesouraria, '2027-04-29')), 1)
+      assert.equal(await m.liberadaDesde(), '2027-04-29')
       assert.equal(await minhaTrava(), 0)
     })
   })
