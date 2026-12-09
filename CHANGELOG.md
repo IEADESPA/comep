@@ -17,6 +17,8 @@ Em preparo para a reunião de 14/12/2026, cada um no seu ramo, com a revisão no
 - **Financeiro, os detalhes do saldo inicial e do estorno** (PR #69, à espera da decisão sobre a verificação).
 - **A diretoria das igrejas** (rodada 40, issues #125 e #126): o presidente da igreja acrescenta à mesma ata o cargo que faltou (como os vices), e a secretaria confere pela ata que já está lá; na eleição parcial (renúncia, assembleia extraordinária), só os cargos eleitos mudam, e quem entra fica até o fim da diretoria ou até a data da ata; a secretaria informa o mandato máximo do estatuto de cada igreja, e o sistema avisa, a quem manda e a quem confere, quando a ata passa dele (o aviso não barra).
 - **A versão nova do aplicativo** (issue #132) entra sozinha quando você muda de tela. No meio de um cadastro, ela espera, com um aviso no alto, e nada do que foi digitado se perde; fora dos cadastros, não aparece aviso nenhum.
+- **A licença do código** (arquivo `LICENSE.md`): todos os direitos reservados, com a autorização gratuita para entidades religiosas e sem fins lucrativos, como no repositório da IEADESPA.
+- **Quando o banco de dados demora, a tela não fica mais parada no "Carregando…"** (issue #84): ela avisa e mostra o botão "Tentar de novo". Numa gravação, avisa que pode ter sido gravado, para a pessoa conferir antes de mandar de novo; no Termo de privacidade, pede para tocar de novo, e quem já tinha aceitado entra.
 
 Mudanças feitas na configuração da produção, sem versão nova (decisões do presidente): a cobrança passou a começar em
 01/04/2027, e a carga inicial dos associados vai até a AGO de 28/04/2027 (07/12/2026).

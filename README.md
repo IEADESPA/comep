@@ -70,3 +70,8 @@ Os perfis são concedidos pela presidência dentro do sistema, mas o primeiro pr
 insert into public.perfis_acesso (pessoa_id, perfil)
 select id, 'presidencia' from public.pessoas where email = 'email-da-pessoa@exemplo.com';
 ```
+
+## Licença
+
+Todos os direitos reservados: o código está à vista só para transparência e consulta. Entidades religiosas e sem
+fins lucrativos podem pedir autorização gratuita de uso (ver o [`LICENSE.md`](LICENSE.md)).

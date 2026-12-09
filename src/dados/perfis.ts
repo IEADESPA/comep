@@ -46,6 +46,13 @@ type LinhaPessoa = {
   perfis_acesso: { perfil: Perfil }[]
 }
 
+const CADASTRO_NAO_CHEGOU = 'Não foi possível carregar o seu cadastro. Tente de novo em instantes.'
+
+/** O banco antigo, ainda sem a função (PGRST202, no PostgREST; 42883, no Postgres). */
+function ehFuncaoQueFalta(codigo: string | undefined): boolean {
+  return codigo === 'PGRST202' || codigo === '42883'
+}
+
 /** Busca o cadastro e os perfis de quem está logado. O banco (RLS) só devolve o que a pessoa pode ver. */
 export async function buscarMinhaConta(usuarioId: string): Promise<ResultadoConta> {
   const { data, error } = await cliente()
@@ -58,13 +65,16 @@ export async function buscarMinhaConta(usuarioId: string): Promise<ResultadoCont
 
   if (error) {
     if (ehBancoNaoPreparado(error.code)) return { tipo: 'banco_nao_preparado' }
-    return { tipo: 'erro', mensagem: 'Não foi possível carregar o seu cadastro. Tente de novo em instantes.' }
+    return { tipo: 'erro', mensagem: CADASTRO_NAO_CHEGOU }
   }
   if (!data) return { tipo: 'sem_cadastro' }
 
   // Os perfis do cargo (mandato em vigor) entram também; se o banco ainda não tiver a função, ficam os dados à mão.
   // O secretário da igreja com o acesso de quem preside (rodada 36) ganha o perfil calculado `secretario_igreja`.
   const [doMandato, editar] = await Promise.all([cliente().rpc('meus_perfis'), cliente().rpc('minhas_igrejas_para_editar')])
+  // Outro erro (sem internet, ou o servidor não respondeu a tempo): a conta fica em erro, com o "Tentar de novo". Com os
+  // perfis a menos, o menu encolheria e o módulo aberto mostraria "Sem acesso" de engano (portão do tempo limite, I-2).
+  if ([doMandato.error, editar.error].some((e) => e && !ehFuncaoQueFalta(e.code))) return { tipo: 'erro', mensagem: CADASTRO_NAO_CHEGOU }
   const perfis = new Set<Perfil>(data.perfis_acesso.map((p) => p.perfil))
   if (!doMandato.error) for (const p of (doMandato.data as string[] | null) ?? []) if ((PERFIS as readonly string[]).includes(p)) perfis.add(p as Perfil)
   if (!editar.error && ((editar.data as { papel: string }[] | null) ?? []).some((i) => i.papel === 'secretario')) perfis.add('secretario_igreja')

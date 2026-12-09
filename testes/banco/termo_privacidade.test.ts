@@ -6,6 +6,7 @@
 import type { PGlite } from '@electric-sql/pglite'
 import assert from 'node:assert/strict'
 import { before, describe, it } from 'node:test'
+import { JA_ACEITOU_O_TERMO } from '../../src/utilitarios/aceiteDoTermo.ts'
 import { como, criarBanco, criarUsuario, darPerfil, erroComCodigo } from './ambiente.ts'
 
 const SEM_PERMISSAO = '42501'
@@ -57,7 +58,12 @@ describe('Fase 5.5, parte 13 — o termo de uso de dados e a privacidade', () =>
     const t = await meuTermo(ministro)
     assert.equal(t.pedir, null)
     assert.equal(t.atual?.aceite?.aparelho, 'Celular · Chrome')
-    await assert.rejects(aceitar(ministro, id), erroComCodigo(BLOQUEADO_PELO_BANCO))
+    // o segundo aceite: a recusa traz a frase que o aplicativo trata como o aceite (o toque de novo depois do tempo
+    // esgotado, src/utilitarios/aceiteDoTermo.ts; reconferência do tempo limite, M-1, 08/12/2026)
+    await assert.rejects(
+      aceitar(ministro, id),
+      (e: unknown) => erroComCodigo(BLOQUEADO_PELO_BANCO)(e) && (e as { message?: string }).message === JA_ACEITOU_O_TERMO,
+    )
     await assert.rejects(db.query("update public.termo_aceites set aparelho = 'Outro'"), erroComCodigo(BLOQUEADO_PELO_BANCO))
     await assert.rejects(db.query('delete from public.termo_aceites'), erroComCodigo(BLOQUEADO_PELO_BANCO))
     // as escolhas opcionais (separadas)
