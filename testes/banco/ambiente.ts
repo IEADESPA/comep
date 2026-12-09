@@ -79,6 +79,15 @@ export function hojeEmBelem(): string {
   return new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Belem' })
 }
 
+/**
+ * Um cadastro de muito tempo atrás (`associados.criado_em`), para os testes que geram cobranças. Aqui a cobrança vem
+ * liberada "desde sempre" (em `criarBanco`), e quem é cadastrado depois da liberação paga só a partir do cadastro (a
+ * pergunta 4, decisão do presidente de 09/12/2026): o associado criado "agora" perderia as mensalidades de antes de
+ * hoje, e o teste dependeria do dia em que roda. Não use em quem entra na conta das faltas às assembleias, que também
+ * começa no cadastro (`interno.faltas_seguidas`).
+ */
+export const CADASTRADO_HA_TEMPO = '2000-01-01 10:00:00-03'
+
 async function aplicar(db: PGlite, arquivo: string): Promise<void> {
   try {
     await db.exec(readFileSync(join(PASTA_MIGRACOES, arquivo), 'utf8'))

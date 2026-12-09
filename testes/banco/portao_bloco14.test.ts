@@ -11,7 +11,7 @@
 import type { PGlite } from '@electric-sql/pglite'
 import assert from 'node:assert/strict'
 import { before, describe, it } from 'node:test'
-import { como, criarBanco, criarUsuario, darPerfil, erroComCodigo } from './ambiente.ts'
+import { CADASTRADO_HA_TEMPO, como, criarBanco, criarUsuario, darPerfil, erroComCodigo } from './ambiente.ts'
 import { blocoDoRoteiro } from './roteiro_lancamento.ts'
 
 const BLOQUEADO_PELO_BANCO = 'P0001'
@@ -23,7 +23,10 @@ async function montarBanco() {
   const igreja = (await um<{ id: string }>("insert into public.igrejas (nome) values ('Igreja Fictícia do Portão') returning id")).id
   const titulo = (await um<{ id: string }>("select id from public.titulos_ministeriais where nome = 'Pastor(a)'")).id
   const associar = async (pessoaId: string) => {
-    await db.query("insert into public.associados (pessoa_id, forma_admissao, admitido_em) values ($1, 'cadastro_inicial', '2021-06-01')", [pessoaId])
+    await db.query(
+      "insert into public.associados (pessoa_id, forma_admissao, admitido_em, criado_em) values ($1, 'cadastro_inicial', '2021-06-01', $2)",
+      [pessoaId, CADASTRADO_HA_TEMPO],
+    )
     await db.query('insert into public.titulos_pessoa (pessoa_id, titulo_id) values ($1, $2)', [pessoaId, titulo])
     await db.query("insert into public.vinculos_igreja (pessoa_id, igreja_id, funcao) values ($1, $2, 'Pastor auxiliar')", [pessoaId, igreja])
   }
