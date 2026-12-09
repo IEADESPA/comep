@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { Navigate, useParams } from 'react-router'
+import { Navigate, useParams, useSearchParams } from 'react-router'
 import { Carregando, Mensagem } from '../../componentes/Basicos'
 import { Chip } from '../../componentes/Telas'
 import { ok, type Resultado } from '../../dados/cliente'
@@ -7,11 +7,14 @@ import { mesesDoConselho, NOME_DA_SITUACAO_MES } from '../../dados/conselhoFisca
 import type { Perfil } from '../../dados/perfis'
 import { AREA_DA_SITUACAO } from '../conselho/regras'
 import { useSessao } from '../../estado/contexto'
+import { useTelaLarga } from '../../estado/useTelaLarga'
 import { ContasESaldos, ExtratoCaixa, Transferencias } from './Caixa'
 import { CabecalhoFinanceiro } from './comum'
-import { type Concluir } from './util'
+import { nomeDoExercicio } from '../../dados/financeiro'
+import { useExercicio, type Concluir } from './util'
 import { ComprovantesConferidos, ComprovantesParaConferir } from './Comprovantes'
-import { CobrancasDoAno, ContribuicoesPorIgreja, PainelContribuicoes, ValoresEPlanos } from './Contribuicoes'
+import { CobrancasDoAno } from './CobrancasDoAno'
+import { ContribuicoesPorIgreja, PainelContribuicoes, ValoresEPlanos } from './Contribuicoes'
 import { DespesasDecididas, DespesasEsperando } from './Despesas'
 import { ModelosExclusivosNoCaixa } from './ModelosExclusivos'
 import { OrcamentoPorCategoria, PlanoAnual } from './Orcamento'
@@ -41,7 +44,20 @@ const COLUNA_DO_CONSELHO = {
 
 type Contexto = { pessoaId: string; perfis: Perfil[]; opera: boolean; concluir: Concluir }
 
-type Tela = { funcao: string; titulo: string; sub?: string; conteudo: (c: Contexto) => ReactNode; soQuemOpera?: boolean }
+type Tela = {
+  funcao: string
+  titulo: string
+  sub?: string
+  conteudo: (c: Contexto) => ReactNode
+  soQuemOpera?: boolean
+  /**
+   * O alto como no desenho da rodada 42 (Cobranças do ano): o exercício escolhido junto da função, sem os três números
+   * do Financeiro e sem o aviso do Conselho Fiscal (a tela diz "Você só vê esta tela").
+   */
+  altoDoExercicio?: boolean
+  /** No celular, com este parâmetro no endereço, o conteúdo toma a tela (sem o alto): a confirmação vira uma tela própria. */
+  cheiaNoCelular?: string
+}
 
 const TELAS: Record<string, Tela> = {
   contribuicoes: {
@@ -53,7 +69,9 @@ const TELAS: Record<string, Tela> = {
   'contribuicoes/cobrancas': {
     funcao: 'Contribuições',
     titulo: 'Cobranças do ano',
-    conteudo: (c) => <CobrancasDoAno concluir={c.concluir} somenteLeitura={!c.opera} />,
+    altoDoExercicio: true,
+    cheiaNoCelular: 'liberar',
+    conteudo: (c) => <CobrancasDoAno concluir={c.concluir} perfis={c.perfis} somenteLeitura={!c.opera} />,
   },
   'contribuicoes/valores': {
     funcao: 'Contribuições',
@@ -138,27 +156,31 @@ export function Financeiro() {
 function TelaDoFinanceiro({ tela, pessoaId, perfis, opera }: { tela: Tela; pessoaId: string; perfis: Perfil[]; opera: boolean }) {
   const [retorno, setRetorno] = useState<{ sucesso?: string; erro?: string }>({})
   const [versao, setVersao] = useState(0)
+  const [exercicio] = useExercicio()
+  const [parametros] = useSearchParams()
+  const larga = useTelaLarga()
   const concluir: Concluir = (r, sucesso) => {
     setRetorno(r.erro !== null ? { erro: r.erro } : { sucesso })
     if (r.erro === null) setVersao((v) => v + 1)
     return r.erro === null
   }
+  const conteudo = tela.conteudo({ pessoaId, perfis, opera, concluir })
+  if (!larga && tela.cheiaNoCelular && parametros.has(tela.cheiaNoCelular)) return <div className="tela-nova fin-tela">{conteudo}</div>
+  const avisoDoConselho =
+    !opera && !tela.altoDoExercicio && `Você vê o financeiro como Conselho Fiscal: só leitura${tela.funcao === 'Prestação de contas' ? ', e o parecer sobre o balanço anual' : ''}.`
   return (
-    <div className="tela-nova fin-tela">
+    <div className={tela.altoDoExercicio ? 'tela-nova fin-tela fin-tela-exercicio' : 'tela-nova fin-tela'}>
       <div className="nao-imprimir">
         <CabecalhoFinanceiro
-          funcao={tela.funcao}
+          funcao={tela.altoDoExercicio ? `${tela.funcao} · exercício ${nomeDoExercicio(exercicio)}` : tela.funcao}
           titulo={tela.titulo}
           versao={versao}
-          sub={
-            [tela.sub, !opera && `Você vê o financeiro como Conselho Fiscal: só leitura${tela.funcao === 'Prestação de contas' ? ', e o parecer sobre o balanço anual' : ''}.`]
-              .filter(Boolean)
-              .join(' ') || undefined
-          }
+          semNumeros={tela.altoDoExercicio}
+          sub={[tela.sub, avisoDoConselho].filter(Boolean).join(' ') || undefined}
         />
       </div>
       <Mensagem sucesso={retorno.sucesso} erro={retorno.erro} />
-      {tela.conteudo({ pessoaId, perfis, opera, concluir })}
+      {conteudo}
     </div>
   )
 }

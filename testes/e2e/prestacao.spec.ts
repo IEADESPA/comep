@@ -215,7 +215,11 @@ test('o Conselho Fiscal só vê: sem pagamentos a conferir e sem botões de lan�
 
   await abrirFuncao(page, 'Cobranças do ano', 'Contribuições')
   await expect(page.getByRole('heading', { name: 'Cobranças do ano', level: 1 })).toBeVisible()
+  // o Conselho Fiscal vê a liberação (quando e por quem), sem nenhum botão (a 10.12 revista, rodada 42)
+  await expect(page.getByRole('region', { name: 'Cobrança automática liberada' })).toBeVisible()
+  await expect(page.getByText('Você só vê esta tela.')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Gerar agora' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Liberar a cobrança' })).toHaveCount(0)
 
   await abrirFuncao(page, 'Situação dos ministros', 'Contribuições')
   await expect(page.getByRole('list', { name: 'Situação dos ministros' })).toBeVisible()

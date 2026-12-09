@@ -50,12 +50,13 @@ test('a tesouraria gera as cobranças; o associado escolhe a anuidade e informa 
   await trocarPara(page, 'presidencia')
   await page.goto('financeiro')
   await abrirFuncao(page, 'Cobranças do ano', 'Contribuições')
-  // A tela diz a verdade: as cobranças esperam a liberação depois da AGO (decisão do presidente de 07/12/2026; sem data
-  // fixa e sem nascer vencida, rodada 41). No banco de teste (de_teste), a migração 20261208090000 já libera a cobrança,
-  // e o "Gerar agora" gera. A verificação do GitHub não aplica migração: as do ramo têm de estar no comep-teste antes.
-  await expect(page.getByText(/As cobranças esperam a liberação depois da AGO, que pode mudar os valores/)).toBeVisible()
-  await expect(page.getByText(/nenhuma mensalidade nasce vencida/)).toBeVisible()
-  await expect(page.getByText(/quem é cadastrado depois paga a partir do cadastro/)).toBeVisible()
+  // A tela da liberação (a 10.12 revista, rodada 42): no banco de teste (de_teste), a migração 20261208090000 já libera
+  // a cobrança (sem quem liberou), então ela mostra a liberada, o que nasceu desde então e o "Gerar agora", que gera. A
+  // verificação do GitHub não aplica migração: as do ramo têm de estar no comep-teste antes.
+  await expect(page.getByRole('region', { name: 'Cobrança automática liberada' })).toContainText(/em \d{2}\/\d{2}\/\d{4}.* · na auditoria/)
+  await expect(page.getByText(/^Liberada em \d{2}\/\d{2}\/\d{4}$/)).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Desde a liberação' })).toContainText('Todo dia, às 3 h')
+  await expect(page.getByRole('button', { name: 'Liberar a cobrança' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Gerar agora' }).click()
   await expect(mensagemNaTela(page, /cobrança\(s\) gerada\(s\)/)).toBeVisible()
 
