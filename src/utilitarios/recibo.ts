@@ -109,11 +109,41 @@ export function comeco(nome: string, palavras: number): string {
   return partes.slice(0, comTitulo + palavras).join(' ')
 }
 
-/** A forma no meio da frase: "pelo PIX", "em dinheiro", "por depósito". */
+/** A forma no meio da frase: "pelo PIX", "em dinheiro", "por depósito", "por depósito ou PIX". */
 export function comoPagou(forma: string): string {
   if (forma.toUpperCase() === 'PIX') return 'pelo PIX'
   if (forma.toLowerCase() === 'dinheiro') return 'em dinheiro'
-  return `por ${forma.toLowerCase()}`
+  return `por ${forma.toLowerCase().replace(/\bpix\b/g, 'PIX')}`
+}
+
+// ---------- O recibo da igreja (rodada 43, tela 10.14) ----------
+
+const semAcento = (texto: string) => texto.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+
+/** Os começos de nome de igreja que pedem "da" ou "do" ("da Igreja …", "do Ministério …"); o resto leva "de". */
+const FEMININOS = new Set(['igreja', 'primeira', 'segunda', 'terceira', 'assembleia', 'comunidade', 'congregacao', 'missao', 'catedral', 'casa', 'obra', 'convencao', 'associacao', 'sociedade', 'uniao', 'alianca', 'familia', 'nova', 'santa'])
+const MASCULINOS = new Set(['ministerio', 'templo', 'tabernaculo', 'centro', 'santuario', 'movimento', 'instituto', 'conselho', 'evangelho', 'reino', 'avivamento'])
+
+/** "Recebemos da Igreja …", "do Ministério …" ou "de IBFAV": pela primeira palavra do nome da igreja. */
+export function daIgreja(nome: string): 'da' | 'do' | 'de' {
+  const primeira = semAcento(nome.trim().split(/\s+/)[0] ?? '')
+  if (FEMININOS.has(primeira)) return 'da'
+  if (MASCULINOS.has(primeira)) return 'do'
+  return 'de'
+}
+
+type OQueFoiPago = { origem: 'modelo_exclusivo' } | ({ origem: 'contribuicao' } & Referencia)
+
+/** A frase depois de "referente", em três pedaços (o do meio em negrito): "ao modelo exclusivo…" ou "à mensalidade…". */
+export function referenteNoRecibo(r: OQueFoiPago): [string, string, string] {
+  if (r.origem === 'modelo_exclusivo') return ['ao ', 'modelo exclusivo da credencial', ' dos ministros da igreja']
+  const [antes, destaque, depois] = partesDaReferencia(r)
+  return [`à ${antes}`, destaque, depois]
+}
+
+/** O que a igreja pagou, para as listas: "Modelo exclusivo da credencial". */
+export function oQueAIgrejaPagou(_r: { origem: 'modelo_exclusivo' }): string {
+  return 'Modelo exclusivo da credencial'
 }
 
 // ---------- As datas, no fuso de Parauapebas ----------
