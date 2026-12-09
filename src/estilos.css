@@ -10527,6 +10527,21 @@ p.nota-com-icone:not(.bloco) > svg {
     font-size: 20px;
   }
 
+  /* Conferir a diretoria no celular (9.30): a lupa do "Procure na ata" fica, e os dois botões numa linha */
+  .bloco p.nota-procure > svg {
+    display: block;
+  }
+
+  .pagina-duas-colunas .conferir-diretoria-acoes > .botao {
+    flex: 1 1 0;
+    min-height: 48px;
+    font-size: 15px;
+  }
+
+  .pagina-duas-colunas .conferir-diretoria-acoes > .botao-secundario {
+    flex: 0 0 38%;
+  }
+
   /* no celular, a seta do título volta (o "Cancelar" e o "Voltar" saem) e o botão principal ocupa a largura */
   .pagina-mudanca .pagina-duas-colunas .acoes > .botao-secundario {
     display: none;

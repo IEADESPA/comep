@@ -22,6 +22,10 @@ export const ANOS = Array.from({ length: 15 }, (_, i) => i + 1)
 const ANOS_PADRAO = 4
 
 const textoDeAnos = (n: number) => (n === 1 ? '1 ano' : `${n} anos`)
+/** "1 parte", "3 partes": os arquivos de uma ata. */
+export const textoDePartes = (n: number) => (n === 1 ? '1 parte' : `${n} partes`)
+const semAcento = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+const maiuscula = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
 /** A diretoria para começar: a que está valendo (com os nomes) ou os cargos de sempre. */
 export function diretoriaInicial(
@@ -94,19 +98,26 @@ export function duracaoEmTexto(inicio: string, fim: string): string {
 export type Faixa = { tipo: 'ok' | 'atencao'; titulo: string; texto: string }
 type CargoComDatas = { cargo: string; inicio: string; fim: string }
 
+/** O primeiro cargo (com as duas datas) que passa do mandato máximo do estatuto da igreja, se houver o limite. */
+function passaDoEstatuto(membros: CargoComDatas[], maxAnos: number | null): CargoComDatas | undefined {
+  if (!maxAnos) return undefined
+  return membros.find((m) => m.inicio && m.fim && m.fim > fimDoMandato(m.inicio, maxAnos))
+}
+const tituloDoEstatuto = (maxAnos: number) => `Passa ${maxAnos === 1 ? 'de 1 ano' : `dos ${maxAnos} anos`} do estatuto`
+
 /**
  * A faixa embaixo da diretoria: até quando ela vale (o MENOR mandato) ou, se algum cargo passa do mandato do estatuto da
- * igreja, o aviso (que não barra: a secretaria vê o mesmo aviso ao conferir).
+ * igreja, o aviso (que não barra: a secretaria vê o aviso ao conferir, avisoDoEstatutoAoConferir).
  */
 export function faixaDoMandato(membros: CargoComDatas[], maxAnos: number | null): Faixa | null {
   if (membros.length === 0 || membros.some((m) => !m.inicio || !m.fim)) return null
   const ate = membros.reduce((menor, m) => (m.fim < menor ? m.fim : menor), membros[0].fim)
   const de = membros.reduce((menor, m) => (m.inicio < menor ? m.inicio : menor), membros[0].inicio)
-  const passa = maxAnos ? membros.find((m) => m.fim > fimDoMandato(m.inicio, maxAnos)) : undefined
+  const passa = passaDoEstatuto(membros, maxAnos)
   if (passa && maxAnos) {
     return {
       tipo: 'atencao',
-      titulo: `Passa ${maxAnos === 1 ? 'de 1 ano' : `dos ${maxAnos} anos`} do estatuto`,
+      titulo: tituloDoEstatuto(maxAnos),
       texto: `De ${formatarData(passa.inicio)} a ${formatarData(passa.fim)} são ${duracaoEmTexto(passa.inicio, passa.fim)}. Confira a ata: se estiver certo, mande assim; a secretaria vê este aviso ao conferir.`,
     }
   }
@@ -117,6 +128,22 @@ export function faixaDoMandato(membros: CargoComDatas[], maxAnos: number | null)
   const menor = membros.find((m) => m.fim === ate) as CargoComDatas
   const como = menor.inicio > de ? 'entrou depois, até' : 'vai só até'
   return { tipo: 'atencao', titulo, texto: `${menor.cargo} ${como} ${formatarData(ate)}. É o menor mandato, então é ele que vale.` }
+}
+
+/**
+ * O mesmo aviso do estatuto para a secretaria, ao conferir (a ata nova, o cargo acrescentado, a eleição parcial e a
+ * igreja em análise; resposta 1 da rodada 40 e B1 do portão de 09/12/2026). Não barra: se a ata diz isso, ela aceita.
+ */
+export function avisoDoEstatutoAoConferir(membros: CargoComDatas[], maxAnos: number | null): Faixa | null {
+  const passa = passaDoEstatuto(membros, maxAnos)
+  if (!passa || !maxAnos) return null
+  const iguais = membros.filter((m) => m.inicio && m.fim).every((m) => m.inicio === passa.inicio && m.fim === passa.fim)
+  const periodo = `de ${formatarData(passa.inicio)} a ${formatarData(passa.fim)} são ${duracaoEmTexto(passa.inicio, passa.fim)}`
+  return {
+    tipo: 'atencao',
+    titulo: tituloDoEstatuto(maxAnos),
+    texto: `${iguais ? maiuscula(periodo) : `${passa.cargo}: ${periodo}`}, e o estatuto desta igreja diz até ${textoDeAnos(maxAnos)}. Confira na ata: se ela diz isso mesmo, pode aceitar (o aviso não barra).`,
+  }
 }
 
 // ---------------------------------------------------------------------
@@ -131,11 +158,22 @@ export const ehParcial = (d: Pick<DocumentoIgreja, 'tipo' | 'recompoe_id'>) => d
 const conferido = (m: Membro) => (m.conferencia ?? 'conferido') === 'conferido'
 const pelaOrdem = (a: Membro, b: Membro) => (a.ordem ?? 0) - (b.ordem ?? 0)
 
+/**
+ * O cargo de presidente da igreja, como a ata escreve: "Presidente", "Presidente da igreja", "Pastor presidente",
+ * "Pr. presidente", "Presidente da diretoria", "Presidente geral" (com ou sem acento e maiúsculas). Não é o vice, o
+ * do conselho fiscal nem o ex-presidente. A mesma regra do banco (interno.cargo_de_presidente, que passa o acesso na
+ * eleição parcial): a ordem da tela e o acesso combinam (M7 do portão de 09/12/2026).
+ */
+const CARGO_DE_PRESIDENTE = /^((pastora?|pra?\.?) )?presidente( (da|de|desta) (igreja|diretoria|associacao|instituicao)( .*)?| geral)?$/
+export function ehCargoDePresidente(cargo: string): boolean {
+  return CARGO_DE_PRESIDENTE.test(semAcento(cargo).toLowerCase().replace(/\s+/g, ' ').trim())
+}
+
 /** A posição do cargo na diretoria (como no desenho): presidente, vices, secretário, tesoureiro e os outros. */
 export function pesoDoCargo(cargo: string): number {
-  const c = cargo.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  const c = semAcento(cargo).toLowerCase()
   if (c.includes('vice')) return 1
-  if (c.includes('presidente')) return 0
+  if (ehCargoDePresidente(cargo)) return 0
   if (c.includes('secretari')) return 2
   if (c.includes('tesoureir')) return 3
   return 4
@@ -246,6 +284,12 @@ export function cargosEmTexto(cargos: string[]): string {
     return `${listaComE(partes.map((p) => (p as RegExpExecArray)[1]))} ${resto}`
   }
   return listaComE(cargos)
+}
+
+/** Onde a secretaria procura na ata os cargos acrescentados (9.30): "nos cargos de vice", como no desenho, ou os cargos. */
+export function ondeProcurarNaAta(cargos: string[]): string {
+  if (cargos.length > 0 && cargos.every((c) => semAcento(c).toLowerCase().includes('vice'))) return 'nos cargos de vice'
+  return `nos cargos de ${cargosEmTexto(cargos).toLowerCase()}`
 }
 
 /** O que a fila "Para conferir" mostra de cada item (9.30): o tipo, o texto, quando veio e onde se confere. */
@@ -392,6 +436,25 @@ export function comoFicaAParcial(
     validade,
     faixa: { tipo: 'ok', titulo: `A diretoria continua valendo até ${formatarData(fimDaDiretoria)}`, texto: 'A eleição parcial não muda a validade da diretoria.' },
   }
+}
+
+export type MudancaAoAceitar = { tipo: 'sai'; nome: string; ate: string } | { tipo: 'entra'; nome: string; posse: string | null }
+
+/**
+ * "Ao aceitar" a eleição parcial (9.30): quem sai deixa o cargo na véspera da posse do eleito DELE (cada eleito tem a
+ * sua; sem ela, a da ata), como o banco grava; quem entra, entra já (posse até hoje) ou na posse (`posse`, a data
+ * futura). m1 e m2 do portão de 09/12/2026.
+ */
+export function aoAceitarAParcial(
+  eleitos: { nome: string; inicio: string | null; saiu?: string }[],
+  posseDaAta: string,
+  hoje = hojeIso(),
+): MudancaAoAceitar[] {
+  const posse = (e: { inicio: string | null }) => e.inicio || posseDaAta
+  return [
+    ...eleitos.flatMap((e) => (e.saiu ? [{ tipo: 'sai' as const, nome: e.saiu, ate: somarDias(posse(e), -1) }] : [])),
+    ...eleitos.map((e) => ({ tipo: 'entra' as const, nome: e.nome, posse: posse(e) > hoje ? posse(e) : null })),
+  ]
 }
 
 /**

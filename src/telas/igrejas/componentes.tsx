@@ -36,6 +36,7 @@ import {
   mudarPosse,
   nomeDoDocumento,
   resumoDoDocumento,
+  textoDePartes,
   type EstadoDiretoria,
   type Faixa,
   type LinhaDiretoria,
@@ -468,7 +469,7 @@ export function FormDiretoria({
 /**
  * A ata no alto (9.27 a 9.29): o ícone, o nome, o que ela é e a ação ("Abrir" a que já está lá; "Trocar" a escolhida).
  */
-export function CaixaDaAta({ titulo, sub, acao }: { titulo: string; sub: string; acao?: ReactNode }) {
+export function CaixaDaAta({ titulo, sub, acao }: { titulo: string; sub: ReactNode; acao?: ReactNode }) {
   return (
     <div className="caixa-ata">
       <span className="caixa-ata-icone" aria-hidden="true">
@@ -483,7 +484,6 @@ export function CaixaDaAta({ titulo, sub, acao }: { titulo: string; sub: string;
   )
 }
 
-const textoDePartes = (n: number) => (n === 1 ? '1 parte' : `${n} partes`)
 
 /** A ata escolhida para mandar: sem arquivo, o "Escolher"; com ele, a caixa com o "Trocar" (9.29). */
 export function AtaEscolhida({
@@ -512,9 +512,26 @@ export function AtaEscolhida({
 }
 
 /** A ata que já está no sistema, com o link para abrir. */
-export function AtaDoSistema({ ata, titulo, sub }: { ata: DocumentoIgreja; titulo: string; sub: string }) {
+/** A ata que já está no sistema, com o "Abrir". `subCelular`: o texto curto do celular (como no desenho da 9.30). */
+export function AtaDoSistema({ ata, titulo, sub, subCelular }: { ata: DocumentoIgreja; titulo: string; sub: string; subCelular?: string }) {
   const partes = ata.partes.length > 0 ? ata.partes : [{ arquivo_caminho: ata.arquivo_caminho }]
-  return <CaixaDaAta titulo={titulo} sub={`${sub} · ${textoDePartes(partes.length)}`} acao={<LinkDocumento caminho={partes[0].arquivo_caminho} />} />
+  const texto = `${sub} · ${textoDePartes(partes.length)}`
+  return (
+    <CaixaDaAta
+      titulo={titulo}
+      sub={
+        subCelular === undefined ? (
+          texto
+        ) : (
+          <>
+            <span className="so-computador">{texto}</span>
+            <span className="so-celular">{subCelular}</span>
+          </>
+        )
+      }
+      acao={<LinkDocumento caminho={partes[0].arquivo_caminho} />}
+    />
+  )
 }
 
 // ---------------------------------------------------------------------

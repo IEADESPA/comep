@@ -3,7 +3,9 @@
 //     está no sistema; aceitos, entram na diretoria em vigor com o mandato da ata;
 //   * a eleição parcial (/igrejas/conferir/documentos/diretoria/<a ata da eleição parcial>): quem sai, quem entra e até quando;
 //     aceita, quem sai deixa o cargo na véspera da posse.
-// Recusou? O motivo vai no sino para quem preside, que corrige ali mesmo.
+// Passou do mandato máximo do estatuto da igreja? A secretaria vê o aviso aqui (só avisa; resposta 1 da rodada 40).
+// Recusou? O motivo vai no sino para quem preside, que corrige ali mesmo. No celular, como no desenho: a seta de voltar
+// à fila no alto, sem o "Ao aceitar" do lado, e os dois botões numa linha.
 import { useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { Aviso, Mensagem, MostrarCarga } from '../../componentes/Basicos'
@@ -18,6 +20,7 @@ import {
   documentoIgreja,
   listarDiretoriaIgreja,
   listarDocumentosIgreja,
+  mandatoDoEstatuto,
   nomesDasPessoas,
   numerosDosMinistros,
   type DocumentoIgreja,
@@ -26,13 +29,27 @@ import {
 import { useCarregar } from '../../estado/useCarregar'
 import { useUmaVez } from '../../estado/useUmaVez'
 import { formatarData, formatarDataDeInstante } from '../../utilitarios/formatos'
-import { somarDias } from '../../utilitarios/regularizacao'
-import { AtaDoSistema } from './componentes'
-import { cargosDaAtaPrincipal, cargosEmTexto, comoFicaAParcial, composicaoDaAta, diretoriaEmVigor, ehParcial, mudancasEsperando } from './regras'
+import { AtaDoSistema, FaixaDoResultado } from './componentes'
+import {
+  aoAceitarAParcial,
+  avisoDoEstatutoAoConferir,
+  cargosDaAtaPrincipal,
+  cargosEmTexto,
+  comoFicaAParcial,
+  composicaoDaAta,
+  diretoriaEmVigor,
+  ehParcial,
+  mudancasEsperando,
+  ondeProcurarNaAta,
+  textoDePartes,
+} from './regras'
 
 const FILA = '/igrejas/conferir/documentos'
 const numero = (n: number) => String(n).padStart(4, '0')
 const NUMERAIS = ['', 'o nome', 'os dois nomes', 'os três nomes', 'os quatro nomes', 'os cinco nomes']
+/** As datas do cargo para o aviso do estatuto (sem a data, ele não entra na conta). */
+const comDatas = (m: { cargo: string; inicio: string | null; fim: string | null }) => ({ cargo: m.cargo, inicio: m.inicio ?? '', fim: m.fim ?? '' })
+const primeiroNome = (nome: string) => nome.trim().split(/\s+/)[0]
 
 /** /igrejas/conferir/documentos/diretoria/:id */
 export function ConferirDiretoria() {
@@ -48,7 +65,8 @@ export function ConferirDiretoria() {
     if (diretoria.erro !== null) return diretoria
     const pessoas = diretoria.dados.map((m) => m.pessoa_id).filter((p): p is string => p !== null)
     const quem = [doc.dados.enviado_por, ...diretoria.dados.map((m) => m.acrescentado_por)].filter((p): p is string => p !== null)
-    const [numeros, nomes] = await Promise.all([numerosDosMinistros(pessoas), nomesDasPessoas(quem)])
+    const [numeros, nomes, estatuto] = await Promise.all([numerosDosMinistros(pessoas), nomesDasPessoas(quem), mandatoDoEstatuto(igrejaId)])
+    if (estatuto.erro !== null) return estatuto
     return ok({
       doc: doc.dados,
       igreja: igreja.dados,
@@ -57,11 +75,20 @@ export function ConferirDiretoria() {
       // sem os números ou os nomes, a página abre assim mesmo (só sem o "nº" e o "por")
       numeros: numeros.erro === null ? numeros.dados : new Map<string, number>(),
       nomes: nomes.erro === null ? nomes.dados : new Map<string, string>(),
+      maxAnos: estatuto.dados,
     })
   })
   return (
     <div className="tela-nova">
-      <CabecalhoFuncao modulo="Igrejas › Para conferir" titulo="Conferir a diretoria" />
+      <div className="so-computador">
+        <CabecalhoFuncao modulo="Igrejas › Para conferir" titulo="Conferir a diretoria" />
+      </div>
+      <div className="titulo-com-voltar so-celular">
+        <Link to={FILA} className="voltar-celular" aria-label="Voltar à fila">
+          <Icone nome="voltar" tamanho={24} traco={2.4} />
+        </Link>
+        <h1>Conferir a diretoria</h1>
+      </div>
       <MostrarCarga carga={carga} recarregar={recarregar}>
         {(d) => {
           if (!d || !d.igreja) {
@@ -73,13 +100,17 @@ export function ConferirDiretoria() {
               </Aviso>
             )
           }
-          const { doc, igreja, documentos, diretoria, numeros, nomes } = d
-          const cabecalho = (
+          const { doc, igreja, documentos, diretoria, numeros, nomes, maxAnos } = d
+          /** A igreja no alto; no celular, embaixo do nome, o que veio (como no desenho). */
+          const cabecalho = (oQueVeio: string) => (
             <section className="conferir-diretoria-igreja" aria-label="A igreja">
               <Ladrilho area="pessoas" icone="igreja" tamanho={44} />
               <span>
                 <strong>{igreja.nome}</strong>
-                <Link to={`/igrejas/${igreja.id}/diretoria`}>Ficha da igreja › Diretoria</Link>
+                <Link to={`/igrejas/${igreja.id}/diretoria`} className="so-computador">
+                  Ficha da igreja › Diretoria
+                </Link>
+                <span className="detalhe so-celular">{oQueVeio}</span>
               </span>
             </section>
           )
@@ -87,20 +118,37 @@ export function ConferirDiretoria() {
             m.pessoa_id ? (numeros.get(m.pessoa_id) ? `ministro nº ${numero(numeros.get(m.pessoa_id) as number)}` : 'ministro') : 'nome completo'
           if (ehParcial(doc)) {
             const principal = documentos.find((x) => x.id === doc.recompoe_id)
-            if (doc.situacao !== 'pendente' || !principal) return <JaConferido cabecalho={cabecalho} />
+            if (doc.situacao !== 'pendente' || !principal) return <JaConferido cabecalho={cabecalho('eleição parcial')} />
+            const cargos = diretoria.filter((m) => m.documento_id === doc.id).map((m) => m.cargo)
             return (
               <>
-                {cabecalho}
-                <ConferirParcial parcial={doc} principal={principal} documentos={documentos} diretoria={diretoria} quem={quem} por={nomes.get(doc.enviado_por ?? '')} />
+                {cabecalho(cargos.length > 0 ? `eleição parcial · ${cargosEmTexto(cargos)}` : 'eleição parcial')}
+                <ConferirParcial
+                  parcial={doc}
+                  principal={principal}
+                  documentos={documentos}
+                  diretoria={diretoria}
+                  quem={quem}
+                  por={nomes.get(doc.enviado_por ?? '')}
+                  maxAnos={maxAnos}
+                />
               </>
             )
           }
           const novos = mudancasEsperando(doc, documentos, diretoria).acrescentados
-          if (novos.length === 0) return <JaConferido cabecalho={cabecalho} />
+          if (novos.length === 0) return <JaConferido cabecalho={cabecalho('cargo acrescentado à ata')} />
           return (
             <>
-              {cabecalho}
-              <ConferirAcrescentados ata={doc} novos={novos} documentos={documentos} diretoria={diretoria} quem={quem} por={nomes.get(novos[0].acrescentado_por ?? '')} />
+              {cabecalho('cargo acrescentado à ata')}
+              <ConferirAcrescentados
+                ata={doc}
+                novos={novos}
+                documentos={documentos}
+                diretoria={diretoria}
+                quem={quem}
+                por={nomes.get(novos[0].acrescentado_por ?? '')}
+                maxAnos={maxAnos}
+              />
             </>
           )
         }}
@@ -197,6 +245,7 @@ function ConferirAcrescentados({
   diretoria,
   quem,
   por,
+  maxAnos,
 }: {
   ata: DocumentoIgreja
   novos: MembroDiretoriaIgreja[]
@@ -204,6 +253,7 @@ function ConferirAcrescentados({
   diretoria: MembroDiretoriaIgreja[]
   quem: (m: { pessoa_id: string | null }) => string
   por: string | undefined
+  maxAnos: number | null
 }) {
   const n = novos.length
   // os cargos que a ata já tem (com os eleitos das eleições parciais), sem os que esperam
@@ -221,8 +271,13 @@ function ConferirAcrescentados({
               {formatarDataDeInstante(novos[0].acrescentado_em)}
             </span>
           </span>
-          <AtaDoSistema ata={ata} titulo={`Ata da eleição de ${formatarData(ata.valido_de)}`} sub={`a mesma, conferida em ${formatarDataDeInstante(ata.conferido_em)}`} />
-          <p className="nota-com-icone">
+          <AtaDoSistema
+            ata={ata}
+            titulo={`Ata da eleição de ${formatarData(ata.valido_de)}`}
+            sub={`a mesma, conferida em ${formatarDataDeInstante(ata.conferido_em)}`}
+            subCelular="a mesma, já conferida"
+          />
+          <p className="nota-com-icone nota-procure">
             <Icone nome="busca" tamanho={16} />
             <span>
               {n === 1 ? (
@@ -231,7 +286,7 @@ function ConferirAcrescentados({
                 </>
               ) : (
                 <>
-                  Procure na ata <strong>{NUMERAIS[n] ?? `os ${n} nomes`}</strong>, nos cargos novos.
+                  Procure na ata <strong>{NUMERAIS[n] ?? `os ${n} nomes`}</strong>, {ondeProcurarNaAta(novos.map((m) => m.cargo))}.
                 </>
               )}
             </span>
@@ -259,6 +314,7 @@ function ConferirAcrescentados({
               </li>
             )}
           </ul>
+          <FaixaDoResultado faixa={avisoDoEstatutoAoConferir(novos.map(comDatas), maxAnos)} />
         </section>
         {/* só os cargos desta página: o que chegar depois de ela abrir continua esperando (M1 do portão) */}
         <Decisao
@@ -266,7 +322,7 @@ function ConferirAcrescentados({
           aoDecidir={(aceito, motivo) => conferirCargosAcrescentados(ata.id, novos.map((m) => m.id), aceito, motivo)}
         />
       </div>
-      <aside className="coluna-lado">
+      <aside className="coluna-lado so-computador">
         <section className="bloco" aria-label="Ao aceitar">
           <h2>Ao aceitar</h2>
           <ul className="lista-com-icones">
@@ -304,6 +360,7 @@ function ConferirParcial({
   diretoria,
   quem,
   por,
+  maxAnos,
 }: {
   parcial: DocumentoIgreja
   principal: DocumentoIgreja
@@ -311,6 +368,7 @@ function ConferirParcial({
   diretoria: MembroDiretoriaIgreja[]
   quem: (m: { pessoa_id: string | null }) => string
   por: string | undefined
+  maxAnos: number | null
 }) {
   const posse = parcial.valido_de ?? ''
   const vigor = diretoriaEmVigor(documentos, diretoria).membros
@@ -325,6 +383,15 @@ function ConferirParcial({
   const substituidos = new Set(eleitos.map((e) => e.substitui_id).filter(Boolean))
   const continuam = vigor.filter((m) => !substituidos.has(m.id))
   const saem = eleitos.map((e) => ({ e, saiu: vigor.find((m) => m.id === e.substitui_id) ?? diretoria.find((m) => m.id === e.substitui_id) }))
+  // cada eleito com a posse dele: quem sai, na véspera dela; quem toma posse depois de hoje, entra na posse (m1, m2)
+  const mudancas = aoAceitarAParcial(
+    saem.map(({ e, saiu }) => ({ nome: e.nome, inicio: e.inicio, saiu: saiu?.nome })),
+    posse,
+  )
+  const validade =
+    comoFica.validade < fimDaDiretoria
+      ? `A diretoria passa a valer só até ${formatarData(comoFica.validade)}: é o menor mandato.`
+      : `A diretoria continua até ${formatarData(fimDaDiretoria)}.`
   return (
     <div className="pagina-duas-colunas lado-largo">
       <div className="coluna-principal">
@@ -336,7 +403,12 @@ function ConferirParcial({
               {formatarDataDeInstante(parcial.criado_em)}
             </span>
           </span>
-          <AtaDoSistema ata={parcial} titulo={`Ata da eleição parcial de ${formatarData(posse)}`} sub={`nova · posse em ${formatarData(posse)}`} />
+          <AtaDoSistema
+            ata={parcial}
+            titulo={`Ata da eleição parcial de ${formatarData(posse)}`}
+            sub={`nova · posse em ${formatarData(posse)}`}
+            subCelular={`nova · ${textoDePartes(parcial.partes.length || 1)}`}
+          />
           <ul className="lista-conferir" aria-label="Cargos para conferir">
             {saem.map(({ e, saiu }) => {
               const padrao = e.fim === fimDaDiretoria
@@ -369,10 +441,28 @@ function ConferirParcial({
               </li>
             )}
           </ul>
+          <FaixaDoResultado faixa={avisoDoEstatutoAoConferir(eleitos.map(comDatas), maxAnos)} />
         </section>
+        {/* no celular, sem o "Ao aceitar" do lado: a nota de quem sai e da validade (como no desenho) */}
+        <p className="nota-com-icone so-celular">
+          <Icone nome="relogio" tamanho={16} />
+          <span>
+            {mudancas
+              .map((x) =>
+                x.tipo === 'sai'
+                  ? `${primeiroNome(x.nome)} sai em ${formatarData(x.ate)}, a véspera da posse.`
+                  : x.posse
+                    ? `${primeiroNome(x.nome)} entra em ${formatarData(x.posse)}, na posse.`
+                    : '',
+              )
+              .filter(Boolean)
+              .join(' ')}{' '}
+            {validade}
+          </span>
+        </p>
         <Decisao rotulo="Eleição parcial" aoDecidir={(aceito, motivo) => conferirDocumentoIgreja(parcial.id, aceito, motivo)} />
       </div>
-      <aside className="coluna-lado">
+      <aside className="coluna-lado so-computador">
         <section className="bloco" aria-label="Confira na ata">
           <h2>Confira na ata</h2>
           <ul className="lista-com-icones">
@@ -390,18 +480,23 @@ function ConferirParcial({
         <section className="bloco" aria-label="Ao aceitar">
           <h2>Ao aceitar</h2>
           <ul className="lista-com-icones">
-            {saem
-              .filter((x) => x.saiu)
-              .map(({ e, saiu }) => (
-                <ItemComIcone key={`sai-${e.id}`} icone="ministros">
-                  {saiu?.nome} deixa o cargo em <strong>{formatarData(somarDias(posse, -1))}</strong>, a véspera da posse.
+            {mudancas.map((x, i) =>
+              x.tipo === 'sai' ? (
+                <ItemComIcone key={`sai-${i}`} icone="ministros">
+                  {x.nome} deixa o cargo em <strong>{formatarData(x.ate)}</strong>, a véspera da posse.
                 </ItemComIcone>
-              ))}
-            {eleitos.map((e) => (
-              <ItemComIcone key={`entra-${e.id}`} icone="check">
-                {e.nome} entra na diretoria em vigor.
-              </ItemComIcone>
-            ))}
+              ) : (
+                <ItemComIcone key={`entra-${i}`} icone="check">
+                  {x.posse ? (
+                    <>
+                      {x.nome} entra na diretoria em <strong>{formatarData(x.posse)}</strong>, na posse.
+                    </>
+                  ) : (
+                    <>{x.nome} entra na diretoria em vigor.</>
+                  )}
+                </ItemComIcone>
+              ),
+            )}
             <ItemComIcone icone="relogio">
               {comoFica.validade < fimDaDiretoria ? (
                 <>

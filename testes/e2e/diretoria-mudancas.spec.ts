@@ -13,6 +13,7 @@ import {
   cadastrarIgreja,
   comLimpeza,
   mensagemNaTela,
+  noCelular,
   pdfFicticio,
   sufixoUnico,
   trocarPara,
@@ -101,6 +102,21 @@ async function recusarNaPagina(page: Page, motivo: string) {
   await expect(mensagemNaTela(page, 'Cargo acrescentado: recusado. Quem preside recebe o motivo no sino.')).toBeVisible()
 }
 
+/** O mandato máximo do estatuto na ficha da igreja: muda e devolve o de antes ('' = não informado). */
+async function mudarEstatuto(page: Page, igrejaId: string, anos: string): Promise<string> {
+  await page.goto(`igrejas/${igrejaId}/diretoria`)
+  const form = page.getByRole('form', { name: 'Mandato máximo pelo estatuto' })
+  await expect(form).toBeVisible()
+  const campo = form.getByLabel('Mandato máximo pelo estatuto')
+  const antes = await campo.inputValue()
+  if (antes !== anos) {
+    await campo.selectOption(anos)
+    await form.getByRole('button', { name: 'Salvar' }).click()
+    await expect(mensagemNaTela(page, 'Mandato do estatuto salvo.')).toBeVisible()
+  }
+  return antes
+}
+
 async function abrirAFila(page: Page) {
   await page.goto('igrejas/conferir/documentos')
   await expect(page.getByRole('heading', { name: /^Documentos das igrejas/ })).toBeVisible()
@@ -139,13 +155,35 @@ test('quem preside acrescenta o cargo à mesma ata; a secretaria abre pela fila,
   await abrirAFila(page)
   await expect(esperandoNaFila(page)).toHaveCount(1)
   await esperandoNaFila(page).getByRole('link', { name: /^Conferir:/ }).click()
-  await expect(page).toHaveURL(/\/igrejas\/conferir\/diretoria\//)
+  await expect(page).toHaveURL(/\/igrejas\/conferir\/documentos\/diretoria\//)
+  const paginaDeConferir = page.url()
   await expect(page.getByRole('heading', { name: 'Conferir a diretoria', level: 1 })).toBeVisible()
   await expect(page.getByText(IGREJA_FIXA, { exact: true })).toBeVisible()
   await expect(page.getByRole('list', { name: 'Cargos para conferir' })).toContainText(`Vogal · cargo novo`)
   await expect(page.getByRole('list', { name: 'Cargos para conferir' })).toContainText(vogal)
-  await expect(page.getByRole('region', { name: 'Ao aceitar' })).toContainText('a validade da diretoria')
-  await recusarNaPagina(page, motivo)
+  // no celular, como no desenho, sem o "Ao aceitar" do lado
+  if (!noCelular(page)) await expect(page.getByRole('region', { name: 'Ao aceitar' })).toContainText('a validade da diretoria')
+  await expect(page.getByRole('status').filter({ hasText: 'do estatuto' })).toHaveCount(0)
+
+  // o mandato máximo do estatuto menor que o da ata: a secretaria vê o aviso ao conferir (resposta 1 da rodada 40, B1
+  // do portão de 09/12/2026); depois, o limite volta a ser o de antes
+  const ficha = await page.locator('.conferir-diretoria-igreja a').getAttribute('href')
+  const igrejaId = /igrejas\/([0-9a-f-]{36})\/diretoria/.exec(ficha ?? '')?.[1]
+  expect(igrejaId).toBeTruthy()
+  let antes: string | null = null
+  await comLimpeza(
+    page,
+    async () => {
+      antes = await mudarEstatuto(page, igrejaId as string, '1')
+      await page.goto(paginaDeConferir)
+      await expect(page.getByRole('status').filter({ hasText: 'Passa de 1 ano do estatuto' })).toContainText('o estatuto desta igreja diz até 1 ano')
+      await recusarNaPagina(page, motivo)
+    },
+    async () => {
+      if (antes !== null && antes !== '1') await mudarEstatuto(page, igrejaId as string, antes)
+    },
+  )
+  await abrirAFila(page)
   await expect(esperandoNaFila(page)).toHaveCount(0)
 
   // quem preside vê a recusa com o motivo, e a diretoria em vigor não mudou

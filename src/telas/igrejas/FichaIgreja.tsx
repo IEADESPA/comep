@@ -24,12 +24,12 @@ import {
 import { listarEmprestimos, type SituacaoEmprestimo } from '../../dados/patrimonio'
 import { useCarregar } from '../../estado/useCarregar'
 import { useUmaVez } from '../../estado/useUmaVez'
-import { cargosDaAtaPrincipal, ehParcial, mudancasEsperando } from '../../utilitarios/diretoria'
+import { avisoDoEstatutoAoConferir, cargosDaAtaPrincipal, ehParcial, mudancasEsperando } from '../../utilitarios/diretoria'
 import { FormAcrescentarCargo, FormEleicaoParcial } from './MudancasDaDiretoria'
 import { cnpjValido, formatarCnpj, formatarData, formatarDataDeInstante, hojeIso } from '../../utilitarios/formatos'
 import { MANDE_AQUI, NOME_DO_ITEM, oQueSuspendeu, textoDosDiasParaMandar } from '../../utilitarios/regularizacao'
 import { Limitacoes } from './CadastrarIgreja'
-import { FormDocumento, LinhaDocumento, SeloNivel, type Concluir } from './componentes'
+import { FaixaDoResultado, FormDocumento, LinhaDocumento, SeloNivel, type Concluir } from './componentes'
 import { descreverSituacao, diretoriaEmVigor, type OpcaoMinistro } from './regras'
 import { FiliaisDaIgreja } from './Filiais'
 import { funcaoSemRepetir } from '../../utilitarios/funcaoNoVinculo'
@@ -412,7 +412,15 @@ function AbaDiretoria({
   return (
     <div className="aba-conteudo">
       {pendentes.map((ata) => (
-        <MudancaParaConferir key={ata.id} ata={ata} nova={daAta(ata)} atual={membros} concluir={concluir} />
+        <MudancaParaConferir
+          key={ata.id}
+          ata={ata}
+          nova={daAta(ata)}
+          atual={membros}
+          maxAnos={maxAnos}
+          estatutoPronto={estatuto.situacao !== 'carregando'}
+          concluir={concluir}
+        />
       ))}
       {vigente && esperando && esperando.acrescentados.length > 0 && (
         <section className="bloco linha-para-conferir" aria-label="Cargos acrescentados para conferir">
@@ -583,8 +591,26 @@ function MandatoDoEstatuto({ igrejaId, maxAnos, aoSalvar }: { igrejaId: string; 
   )
 }
 
-/** A mudança da diretoria mandada pelo pastor: como estava e como fica, com Recusar e "Conferir e aceitar". */
-function MudancaParaConferir({ ata, nova, atual, concluir }: { ata: DocumentoIgreja; nova: MembroDiretoriaIgreja[]; atual: MembroDiretoriaIgreja[]; concluir: Concluir }) {
+/**
+ * A mudança da diretoria mandada pelo pastor: como estava e como fica, com Recusar e "Conferir e aceitar". Passou do
+ * mandato máximo do estatuto? O aviso fica aqui (só avisa; B1 do portão de 09/12/2026), e o "Conferir e aceitar" espera
+ * o limite carregar.
+ */
+function MudancaParaConferir({
+  ata,
+  nova,
+  atual,
+  maxAnos,
+  estatutoPronto,
+  concluir,
+}: {
+  ata: DocumentoIgreja
+  nova: MembroDiretoriaIgreja[]
+  atual: MembroDiretoriaIgreja[]
+  maxAnos: number | null
+  estatutoPronto: boolean
+  concluir: Concluir
+}) {
   const [recusando, setRecusando] = useState(false)
   const [motivo, setMotivo] = useState('')
   const [enviando, umaVez] = useUmaVez()
@@ -620,12 +646,13 @@ function MudancaParaConferir({ ata, nova, atual, concluir }: { ata: DocumentoIgr
           )
         })}
       </ul>
+      <FaixaDoResultado faixa={avisoDoEstatutoAoConferir(nova.map((m) => ({ cargo: m.cargo, inicio: m.inicio ?? '', fim: m.fim ?? '' })), maxAnos)} />
       {!recusando ? (
         <span className="acoes-item">
           <button type="button" className="botao botao-secundario" disabled={enviando} onClick={() => setRecusando(true)}>
             Recusar
           </button>
-          <button type="button" className="botao" disabled={enviando} onClick={() => void decidir(true)}>
+          <button type="button" className="botao" disabled={enviando || !estatutoPronto} onClick={() => void decidir(true)}>
             Conferir e aceitar
           </button>
         </span>

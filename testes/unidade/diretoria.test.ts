@@ -6,6 +6,9 @@ import { describe, it } from 'node:test'
 import type { DocumentoIgreja, MembroDiretoriaIgreja } from '../../src/dados/igrejas.ts'
 import {
   anosExatos,
+  aoAceitarAParcial,
+  avisoDoEstatutoAoConferir,
+  ehCargoDePresidente,
   cargosDaAtaPrincipal,
   cargosEmTexto,
   linhaNaFila,
@@ -26,6 +29,7 @@ import {
   mudarFim,
   mudarPosse,
   naOrdemDosCargos,
+  ondeProcurarNaAta,
   pesoDoCargo,
 } from '../../src/utilitarios/diretoria.ts'
 
@@ -159,6 +163,26 @@ describe('a faixa do mandato e o aviso do estatuto (pergunta 1: avisa e não bar
     // sem o limite informado, nada a avisar
     assert.equal(faixaDoMandato(longo, null)?.tipo, 'ok')
   })
+  it('a secretaria vê o aviso ao conferir (B1 do portão de 09/12/2026): o mesmo limite, com o texto de quem confere', () => {
+    const longo = todos.map((m) => ({ ...m, fim: '2030-12-31' }))
+    assert.deepEqual(avisoDoEstatutoAoConferir(longo, 4), {
+      tipo: 'atencao',
+      titulo: 'Passa dos 4 anos do estatuto',
+      texto: 'De 15/03/2025 a 31/12/2030 são 5 anos e 9 meses, e o estatuto desta igreja diz até 4 anos. Confira na ata: se ela diz isso mesmo, pode aceitar (o aviso não barra).',
+    })
+    // os cargos com datas diferentes: diz qual passa
+    const um = [todos[0], { cargo: 'Tesoureiro', inicio: '2026-03-01', fim: '2028-12-31' }]
+    assert.deepEqual(avisoDoEstatutoAoConferir(um, 1), {
+      tipo: 'atencao',
+      titulo: 'Passa de 1 ano do estatuto',
+      texto: 'Presidente: de 15/03/2025 a 31/12/2028 são 3 anos e 9 meses, e o estatuto desta igreja diz até 1 ano. Confira na ata: se ela diz isso mesmo, pode aceitar (o aviso não barra).',
+    })
+    // dentro do limite, sem o limite informado ou sem as datas: nada a avisar
+    assert.equal(avisoDoEstatutoAoConferir(todos, 4), null)
+    assert.equal(avisoDoEstatutoAoConferir(longo, null), null)
+    assert.equal(avisoDoEstatutoAoConferir([{ cargo: 'Vogal', inicio: '', fim: '' }], 4), null)
+    assert.equal(avisoDoEstatutoAoConferir([], 4), null)
+  })
   it('o tempo por extenso', () => {
     assert.equal(duracaoEmTexto('2025-03-15', '2029-03-14'), '4 anos')
     assert.equal(duracaoEmTexto('2025-03-15', '2030-12-31'), '5 anos e 9 meses')
@@ -183,6 +207,17 @@ describe('a diretoria em vigor com os acrescentados e a eleição parcial', () =
   it('a ordem dos cargos: presidente, vices, secretário, tesoureiro e os outros (na ordem da ata)', () => {
     const nomes = ['Conselheiro', 'Tesoureira', '2º Vice-presidente', 'Secretário', 'Presidente', '1º Vice-presidente', 'Vogal']
     assert.deepEqual([...nomes].sort((a, b) => pesoDoCargo(a) - pesoDoCargo(b)), ['Presidente', '2º Vice-presidente', '1º Vice-presidente', 'Secretário', 'Tesoureira', 'Conselheiro', 'Vogal'])
+  })
+
+  it('o cargo de presidente da igreja: a mesma regra do banco (M7 do portão); o do conselho fiscal vai com os outros', () => {
+    for (const c of ['Presidente', 'presidente da igreja', 'Pastor Presidente', 'Pastora presidente', 'Pr. Presidente', 'PRESIDENTE GERAL', 'Presidente da Diretoria', ' Presidente  da  igreja ']) {
+      assert.equal(ehCargoDePresidente(c), true, c)
+    }
+    for (const c of ['Vice-presidente', '1º Vice-presidente', 'Presidente do conselho fiscal', 'Ex-presidente', 'Tesoureiro']) {
+      assert.equal(ehCargoDePresidente(c), false, c)
+    }
+    assert.equal(pesoDoCargo('Pastor presidente'), 0)
+    assert.equal(pesoDoCargo('Presidente do conselho fiscal'), 4)
   })
 
   it('a lista da diretoria (9.27): o acrescentado fica no lugar do cargo dele, não no fim; os outros, na ordem da ata', () => {
@@ -286,6 +321,33 @@ describe('como a diretoria vai ficar com a eleição parcial (9.28)', () => {
   })
 })
 
+describe('"Ao aceitar" a eleição parcial (9.30): cada eleito com a posse dele (m1 e m2 do portão)', () => {
+  it('quem sai deixa o cargo na véspera da posse do SEU eleito; quem toma posse depois de hoje entra na posse', () => {
+    const r = aoAceitarAParcial(
+      [
+        { nome: 'Marcos Fictício Vieira Lopes', inicio: '2027-02-07', saiu: 'Jonas Fictício Batista Lima' },
+        { nome: 'Rute Fictícia Prado', inicio: '2027-03-10', saiu: 'Ana Clara Fictícia Moreira' },
+        { nome: 'Conselheiro Fictício Novo', inicio: '2027-02-07' },
+      ],
+      '2027-02-07',
+      HOJE,
+    )
+    assert.deepEqual(r, [
+      { tipo: 'sai', nome: 'Jonas Fictício Batista Lima', ate: '2027-02-06' },
+      { tipo: 'sai', nome: 'Ana Clara Fictícia Moreira', ate: '2027-03-09' },
+      { tipo: 'entra', nome: 'Marcos Fictício Vieira Lopes', posse: null },
+      { tipo: 'entra', nome: 'Rute Fictícia Prado', posse: '2027-03-10' },
+      { tipo: 'entra', nome: 'Conselheiro Fictício Novo', posse: null },
+    ])
+  })
+  it('sem a posse do eleito, vale a da ata', () => {
+    assert.deepEqual(aoAceitarAParcial([{ nome: 'Eleito Fictício', inicio: null, saiu: 'Quem Sai Fictício' }], '2027-04-01', HOJE), [
+      { tipo: 'sai', nome: 'Quem Sai Fictício', ate: '2027-03-31' },
+      { tipo: 'entra', nome: 'Eleito Fictício', posse: '2027-04-01' },
+    ])
+  })
+})
+
 describe('acrescentar cargo à mesma ata (9.27)', () => {
   it('com o mandato da ata: a diretoria continua valendo até o fim dela', () => {
     assert.deepEqual(faixaDoAcrescimo(ata, [{ cargo: '1º Vice-presidente', inicio: '2025-03-15', fim: '2029-03-14' }]), {
@@ -332,6 +394,13 @@ describe('a lista dos cargos em texto', () => {
     assert.equal(cargosEmTexto(['1º Vice-presidente', '2º Vice-presidente', '3º Vice-presidente']), '1º, 2º e 3º Vice-presidente')
     assert.equal(cargosEmTexto(['Presidente', 'Secretária', 'Tesoureiro']), 'Presidente, Secretária e Tesoureiro')
     assert.equal(cargosEmTexto(['1º Vice-presidente', 'Tesoureiro']), '1º Vice-presidente e Tesoureiro')
+  })
+})
+
+describe('onde procurar na ata os cargos acrescentados (9.30, m5 do portão)', () => {
+  it('os vices, como no desenho; os outros cargos pelo nome', () => {
+    assert.equal(ondeProcurarNaAta(['1º Vice-presidente', '2º Vice-presidente']), 'nos cargos de vice')
+    assert.equal(ondeProcurarNaAta(['Vogal', 'Conselheiro']), 'nos cargos de vogal e conselheiro')
   })
 })
 

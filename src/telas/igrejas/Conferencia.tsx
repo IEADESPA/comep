@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { Aviso, BotaoConfirmar, Mensagem, MostrarCarga } from '../../componentes/Basicos'
 import { Icone, Ladrilho } from '../../componentes/Icone'
@@ -14,6 +14,7 @@ import {
   igrejasEmAnalise,
   itensDaAnalise,
   listarDiretoriaIgreja,
+  mandatoDoEstatuto,
   listarDocumentosIgreja,
   NOME_DA_NATUREZA,
   NOME_DO_DOCUMENTO,
@@ -30,8 +31,8 @@ import { useUmaVez } from '../../estado/useUmaVez'
 import { formatarCnpj, formatarData, formatarDataDeInstante } from '../../utilitarios/formatos'
 import { faltaParaAtivarEmTexto, oQueFaltaParaAtivar } from '../../utilitarios/regularizacao'
 import { ProgressoConferencia } from '../inscricoes/Inscricoes'
-import { LinhaDocumento, type Concluir } from './componentes'
-import { linhaNaFila, nomeDoDocumento, resumoDoDocumento, type LinhaNaFila } from './regras'
+import { FaixaDoResultado, LinhaDocumento, type Concluir } from './componentes'
+import { avisoDoEstatutoAoConferir, linhaNaFila, nomeDoDocumento, resumoDoDocumento, type LinhaNaFila } from './regras'
 
 // Igrejas › Para conferir (aprovado na rodada 8 e na rodada 9, 18/11/2026):
 //   * as igrejas novas, cadastradas pelos próprios pastores, que a secretaria confere item por item;
@@ -182,18 +183,32 @@ export function AnaliseIgreja() {
   return <Analise key={id} id={id} />
 }
 
-type DadosAnalise = { igreja: Igreja | null; itens: ConferenciaItem[]; documentos: DocumentoIgreja[]; diretoria: MembroDiretoriaIgreja[] }
+type DadosAnalise = {
+  igreja: Igreja | null
+  itens: ConferenciaItem[]
+  documentos: DocumentoIgreja[]
+  diretoria: MembroDiretoriaIgreja[]
+  /** o mandato máximo pelo estatuto da igreja (só avisa: a secretaria vê o aviso ao conferir a diretoria) */
+  maxAnos: number | null
+}
 
 function Analise({ id }: { id: string }) {
   const navigate = useNavigate()
   const [retorno, setRetorno] = useState<Retorno>({})
   const [carga, recarregar] = useCarregar(async () => {
-    const [igreja, itens, documentos, diretoria] = await Promise.all([buscarIgreja(id), itensDaAnalise(id), listarDocumentosIgreja(id), listarDiretoriaIgreja(id)])
+    const [igreja, itens, documentos, diretoria, estatuto] = await Promise.all([
+      buscarIgreja(id),
+      itensDaAnalise(id),
+      listarDocumentosIgreja(id),
+      listarDiretoriaIgreja(id),
+      mandatoDoEstatuto(id),
+    ])
     if (igreja.erro !== null) return igreja
     if (itens.erro !== null) return itens
     if (documentos.erro !== null) return documentos
     if (diretoria.erro !== null) return diretoria
-    return ok<DadosAnalise>({ igreja: igreja.dados, itens: itens.dados, documentos: documentos.dados, diretoria: diretoria.dados })
+    if (estatuto.erro !== null) return estatuto
+    return ok<DadosAnalise>({ igreja: igreja.dados, itens: itens.dados, documentos: documentos.dados, diretoria: diretoria.dados, maxAnos: estatuto.dados })
   })
   const concluir: Concluir = (r, sucesso) => {
     setRetorno(r.erro !== null ? { erro: r.erro } : { sucesso })
@@ -208,7 +223,7 @@ function Analise({ id }: { id: string }) {
         <Link to="/igrejas/conferir">← Para conferir</Link>
       </p>
       <MostrarCarga carga={carga} recarregar={recarregar}>
-        {({ igreja, itens, documentos, diretoria }) => {
+        {({ igreja, itens, documentos, diretoria, maxAnos }) => {
           if (!igreja) {
             return (
               <Aviso titulo="Igreja não encontrada">
@@ -285,6 +300,16 @@ function Analise({ id }: { id: string }) {
                         item={item}
                         conferido={itens.find((i) => i.item === item)}
                         detalhe={detalhe[item]}
+                        aviso={
+                          item === 'diretoria' ? (
+                            <FaixaDoResultado
+                              faixa={avisoDoEstatutoAoConferir(
+                                daAta.map((m) => ({ cargo: m.cargo, inicio: m.inicio ?? '', fim: m.fim ?? '' })),
+                                maxAnos,
+                              )}
+                            />
+                          ) : undefined
+                        }
                         concluir={concluir}
                       />
                     ))}
@@ -380,12 +405,15 @@ function ItemDaIgreja({
   item,
   conferido,
   detalhe,
+  aviso,
   concluir,
 }: {
   igrejaId: string
   item: ItemAnalise
   conferido: ConferenciaItem | undefined
   detalhe: string
+  /** o aviso embaixo do item (a diretoria que passa do mandato do estatuto) */
+  aviso?: ReactNode
   concluir: Concluir
 }) {
   const nome = NOME_DO_ITEM_ANALISE[item]
@@ -410,6 +438,7 @@ function ItemDaIgreja({
       <span className="linha-corpo">
         <strong>{nome}</strong>
         <span>{detalhe}</span>
+        {aviso}
         {!decidindo && (
           <span className="linha-selo">
             <Selo tipo={situacao === 'aprovado' ? 'aprovado' : 'recusado'}>
