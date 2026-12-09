@@ -3,6 +3,9 @@
 
 const FUSO = 'America/Belem'
 
+/** O dia de hoje em Parauapebas (aaaa-mm-dd). */
+const hojeEmBelem = () => new Date().toLocaleDateString('sv-SE', { timeZone: FUSO })
+
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
 
 type Numerado = { numero: number; ano: number }
@@ -144,6 +147,27 @@ export function referenteNoRecibo(r: OQueFoiPago): [string, string, string] {
 /** O que a igreja pagou, para as listas: "Modelo exclusivo da credencial". */
 export function oQueAIgrejaPagou(_r: { origem: 'modelo_exclusivo' }): string {
   return 'Modelo exclusivo da credencial'
+}
+
+/** Os anos do "Ano" da lista dos recibos da igreja: os que têm recibo, do mais novo; sem nenhum, o ano de hoje. */
+export function anosParaEscolher(recibos: { ano: number }[], anoDeHoje: number = Number(hojeEmBelem().slice(0, 4))): number[] {
+  const anos = [...new Set(recibos.map((r) => r.ano))].sort((a, b) => b - a)
+  return anos.length > 0 ? anos : [anoDeHoje]
+}
+
+const ddmmaaaa = (iso: string) => iso.split('-').reverse().join('/')
+
+/**
+ * "Até quando" vai o acesso aos recibos da igreja (rodada 43, R1): o fim do mandato (o padrão, e o máximo) e o fim de
+ * cada ano antes dele, a partir de hoje. As datas em aaaa-mm-dd.
+ */
+export function opcoesDoAte(fimDoMandato: string, hoje: string = hojeEmBelem()): { data: string; texto: string }[] {
+  const opcoes = [{ data: fimDoMandato, texto: `${ddmmaaaa(fimDoMandato)} (o fim do mandato)` }]
+  for (let ano = Number(fimDoMandato.slice(0, 4)); ano >= Number(hoje.slice(0, 4)); ano--) {
+    const fimDoAno = `${ano}-12-31`
+    if (fimDoAno < fimDoMandato && fimDoAno >= hoje) opcoes.push({ data: fimDoAno, texto: ddmmaaaa(fimDoAno) })
+  }
+  return opcoes
 }
 
 // ---------- As datas, no fuso de Parauapebas ----------

@@ -1,6 +1,8 @@
 // /conferir-recibo e /conferir-recibo/:codigo — a página pública que o QR do recibo abre (sem login; rodada 39, tela
 // 10.11, pergunta 6). Mostra só o número, a data, o valor e se o recibo vale ou foi cancelado: nunca o nome de quem
 // pagou, o nº do associado nem o que foi pago (LGPD). Quem tem o papel na mão também digita o código ("confira: 7K3-9QX").
+// O recibo da igreja (rodada 43, R4) mostra também "Em nome de", com o nome da igreja (nunca o CNPJ): a igreja não é
+// pessoa, e quem recebe o papel vê que o recibo é mesmo daquela igreja.
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { MostrarCarga } from '../../componentes/Basicos'
@@ -65,10 +67,20 @@ function Achado({ recibo: r }: { recibo: ReciboConferido | null }) {
           <dd>{formatarReais(r.valor)}</dd>
         </div>
       </dl>
+      {r.em_nome_de && (
+        <dl className="conferir-recibo-dados conferir-recibo-em-nome">
+          <div>
+            <dt>Em nome de</dt>
+            <dd>{r.em_nome_de}</dd>
+          </div>
+        </dl>
+      )}
       <p className="detalhe">
-        {vale
-          ? 'Emitido pelo sistema do COMEP. Para proteger quem pagou, esta página não mostra o nome.'
-          : 'A tesouraria do COMEP cancelou este recibo: ele não vale mais.'}
+        {!vale
+          ? 'A tesouraria do COMEP cancelou este recibo: ele não vale mais.'
+          : r.em_nome_de
+            ? 'Emitido pelo sistema do COMEP. É um recibo de igreja: aparece o nome dela, nunca o CNPJ. No recibo de ministro, o nome não aparece.'
+            : 'Emitido pelo sistema do COMEP. Para proteger quem pagou, esta página não mostra o nome.'}
       </p>
     </section>
   )

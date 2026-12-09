@@ -174,9 +174,10 @@ as $$
   ) x;
 $$;
 
--- As minhas igrejas dos recibos, para o menu e a tela: "preside" ou "recibos" (com a data e quem deu)
+-- As minhas igrejas dos recibos, para o menu e a tela: "preside" ou "recibos" (com a data e quem deu), com a
+-- denominação e a situação da igreja (o alto da tela da tesouraria da igreja)
 create function interno.minhas_igrejas_dos_recibos()
-returns table (igreja_id uuid, nome text, cnpj text, bairro text, papel text, ate date, dado_por_nome text)
+returns table (igreja_id uuid, nome text, cnpj text, bairro text, denominacao text, situacao text, papel text, ate date, dado_por_nome text)
 language sql
 stable
 security definer
@@ -196,6 +197,8 @@ as $$
     order by e.igreja_id, e.ate desc
   )
   select g.id, g.nome, g.cnpj, coalesce((select b.nome from public.bairros b where b.id = g.bairro_id), g.bairro),
+         (select d.nome from public.denominacoes d where d.id = g.denominacao_id),
+         interno.situacao_igreja(g.id)->>'situacao',
          x.papel, x.ate, (select p.nome from public.pessoas p where p.id = x.dado_por)
   from (
     select p.igreja_id, 'preside'::text as papel, null::date as ate, null::uuid as dado_por from presido p
@@ -407,8 +410,7 @@ begin
   perform interno.notificar(
     interno.quem_recebe_os_avisos_dos_recibos(v_igreja.id), 'mensalidade',
     'Recibo nº ' || v_num || ' da igreja',
-    'Saiu o recibo nº ' || v_num || ' da igreja: modelo exclusivo da credencial, ' || interno.em_reais(v_lancamento.valor)
-      || '. Está em Minha igreja › Recibos.',
+    'Saiu o recibo nº ' || v_num || ' da igreja: modelo exclusivo da credencial, ' || interno.em_reais(v_lancamento.valor) || '.',
     '/minha-igreja/recibos/' || v_id, 'recibo:' || v_id, false, v_agora);
   return v_id;
 end;
@@ -552,7 +554,7 @@ begin
     perform interno.notificar(
       interno.quem_recebe_os_avisos_dos_recibos(v_recibo.igreja_id), 'mensalidade',
       'Recibo nº ' || v_num || ' cancelado',
-      'O recibo nº ' || v_num || ' da igreja foi cancelado pela tesouraria do COMEP: '
+      'O recibo nº ' || v_num || ' foi cancelado pela tesouraria do COMEP: '
         || rtrim(v_recibo.motivo_cancelamento, '.') || '.',
       '/minha-igreja/recibos/' || v_recibo.id, 'recibo-cancelado:' || v_recibo.id, false, now());
   end if;
@@ -629,7 +631,7 @@ returns uuid language sql security invoker set search_path = '' as $$ select int
 create function public.retirar_acesso_recibos(p_id uuid)
 returns void language sql security invoker set search_path = '' as $$ select interno.retirar_acesso_recibos(p_id); $$;
 create function public.minhas_igrejas_dos_recibos()
-returns table (igreja_id uuid, nome text, cnpj text, bairro text, papel text, ate date, dado_por_nome text)
+returns table (igreja_id uuid, nome text, cnpj text, bairro text, denominacao text, situacao text, papel text, ate date, dado_por_nome text)
 language sql stable security invoker set search_path = '' as $$ select * from interno.minhas_igrejas_dos_recibos(); $$;
 
 

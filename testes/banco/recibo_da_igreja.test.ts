@@ -271,6 +271,14 @@ describe('O recibo para a igreja (#141, rodada 43)', () => {
       assert.deepEqual(await minhas(marcos), [], 'o acesso tirado')
       assert.deepEqual(await minhas(secretarioA), [], 'o secretário da igreja não vê os recibos')
       assert.deepEqual(await minhas(tesouraria), [])
+      // o alto da tela da tesouraria da igreja: a denominação e a situação da igreja (o selo "Regular")
+      const alto = await linhas<{ denominacao: string | null; situacao: string; certa: string }>(
+        lucia,
+        "select denominacao, situacao, interno.situacao_igreja(igreja_id)->>'situacao' as certa from public.minhas_igrejas_dos_recibos()",
+      )
+      assert.equal(alto.length, 1)
+      assert.equal(alto[0].denominacao, null, 'a igreja do teste não tem denominação')
+      assert.equal(alto[0].situacao, alto[0].certa)
     })
 
     it('a tabela do acesso não abre para a API; as funções, só para quem está logado', async () => {
@@ -324,7 +332,7 @@ describe('O recibo para a igreja (#141, rodada 43)', () => {
       const esperado = [
         {
           titulo: `Recibo nº 0002/${ANO} da igreja`,
-          texto: `Saiu o recibo nº 0002/${ANO} da igreja: modelo exclusivo da credencial, R$ 300,00. Está em Minha igreja › Recibos.`,
+          texto: `Saiu o recibo nº 0002/${ANO} da igreja: modelo exclusivo da credencial, R$ 300,00.`,
           link: `/minha-igreja/recibos/${r.id}`,
         },
       ]
@@ -370,7 +378,7 @@ describe('O recibo para a igreja (#141, rodada 43)', () => {
       const esperado = [
         {
           titulo: `Recibo nº 0002/${ANO} cancelado`,
-          texto: `O recibo nº 0002/${ANO} da igreja foi cancelado pela tesouraria do COMEP: Registrado como dinheiro por engano.`,
+          texto: `O recibo nº 0002/${ANO} foi cancelado pela tesouraria do COMEP: Registrado como dinheiro por engano.`,
           link: `/minha-igreja/recibos/${primeiro.id}`,
         },
       ]

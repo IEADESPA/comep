@@ -6,6 +6,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
+  anosParaEscolher,
   arquivoDoRecibo,
   comoPagou,
   comeco,
@@ -14,6 +15,7 @@ import {
   dataDoRecibo,
   numeroDoRecibo,
   oQueAIgrejaPagou,
+  opcoesDoAte,
   oQuePagou,
   partesDaReferencia,
   referenciaDoRecibo,
@@ -136,6 +138,26 @@ describe('o recibo da igreja', () => {
       'taxa de inscrição no COMEP',
       '',
     ])
+  })
+
+  it('o ano da lista: os anos que têm recibo, do mais novo; sem recibo, o ano de hoje', () => {
+    assert.deepEqual(anosParaEscolher([{ ano: 2027 }, { ano: 2027 }, { ano: 2026 }], 2028), [2027, 2026])
+    assert.deepEqual(anosParaEscolher([{ ano: 2026 }, { ano: 2028 }], 2028), [2028, 2026])
+    assert.deepEqual(anosParaEscolher([], 2027), [2027])
+  })
+
+  it('"Até quando" o acesso aos recibos: o fim do mandato primeiro, e o fim de cada ano antes dele, a partir de hoje', () => {
+    assert.deepEqual(opcoesDoAte('2028-12-31', '2026-12-09'), [
+      { data: '2028-12-31', texto: '31/12/2028 (o fim do mandato)' },
+      { data: '2027-12-31', texto: '31/12/2027' },
+      { data: '2026-12-31', texto: '31/12/2026' },
+    ])
+    assert.deepEqual(opcoesDoAte('2027-03-15', '2026-12-09'), [
+      { data: '2027-03-15', texto: '15/03/2027 (o fim do mandato)' },
+      { data: '2026-12-31', texto: '31/12/2026' },
+    ])
+    // o mandato que acaba hoje: só ele
+    assert.deepEqual(opcoesDoAte('2026-12-31', '2026-12-31'), [{ data: '2026-12-31', texto: '31/12/2026 (o fim do mandato)' }])
   })
 })
 
