@@ -66,6 +66,7 @@ export const FUNCOES_DE_LEITURA: ReadonlySet<string> = new Set([
   'privacidade_de',
   'proximo_numero_registro',
   'quem_edita_a_igreja',
+  'quem_ve_os_recibos',
   'resultado_votacao',
   'resumo_das_igrejas',
   'resumo_exercicio',
