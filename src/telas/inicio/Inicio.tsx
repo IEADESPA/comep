@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { Aviso, Carregando } from '../../componentes/Basicos'
+import { Aviso, Carregando, ErroDaConta } from '../../componentes/Basicos'
 import { Icone, Ladrilho } from '../../componentes/Icone'
 import { ehDaDiretoria, perfisEfetivos } from '../../componentes/menu'
 import { ok } from '../../dados/cliente'
@@ -53,14 +53,7 @@ export function Inicio() {
         </Aviso>
       )
     case 'erro':
-      return (
-        <Aviso titulo="Algo deu errado">
-          <p>{resultado.mensagem}</p>
-          <button type="button" className="botao" onClick={recarregarConta}>
-            Tentar de novo
-          </button>
-        </Aviso>
-      )
+      return <ErroDaConta mensagem={resultado.mensagem} tentarDeNovo={recarregarConta} />
     case 'ok':
       // a chave leva os perfis: quando o pedido é aprovado, o Início do ministro começa de novo (com as boas-vindas)
       return <InicioDaConta key={`${resultado.conta.pessoaId}:${resultado.conta.perfis.join(',')}`} conta={resultado.conta} />

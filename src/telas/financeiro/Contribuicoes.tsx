@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { MostrarCarga } from '../../componentes/Basicos'
 import { Chip } from '../../componentes/Telas'
 import { ok } from '../../dados/cliente'
@@ -26,6 +26,7 @@ import { useCarregar } from '../../estado/useCarregar'
 import { useUmaVez } from '../../estado/useUmaVez'
 import { contemTexto, hojeIso, iniciaisDe } from '../../utilitarios/formatos'
 import { TaxaInscricao, Valores, Vencimentos } from './ConfigFinanceiro'
+import { abrirOReciboQueSaiu } from './depoisDoPagamento'
 import { Medidor } from './comum'
 import { contarPlanos } from './planos'
 import { plural, porcento, useExercicio, type Concluir } from './util'
@@ -222,7 +223,7 @@ function LinhaPessoa({ p, opera, minha, concluir }: { p: Pessoa; opera: boolean;
         {iniciaisDe(p.nome)}
       </span>
       <span className="linha-corpo">
-        <strong>{p.nome}</strong>
+        <strong>{opera ? <Link to={`/financeiro/contribuicoes/ministros/${p.pessoa_id}`}>{p.nome}</Link> : p.nome}</strong>
         <span>
           nº {p.numero_registro} · {p.igreja ?? SEM_IGREJA}
         </span>
@@ -349,6 +350,7 @@ function RegistrarPagamento({ pessoaId, nome, concluir }: { pessoaId: string; no
   const [observacao, setObservacao] = useState('')
   const [motivo, setMotivo] = useState('')
   const [enviando, umaVez] = useUmaVez()
+  const navegar = useNavigate()
 
   return (
     <MostrarCarga carga={carga} recarregar={recarregar}>
@@ -364,12 +366,11 @@ function RegistrarPagamento({ pessoaId, nome, concluir }: { pessoaId: string; no
                 e.preventDefault()
                 const c = cobrancas.find((x) => x.id === cobrancaId)
                 if (!c) return
-                await umaVez(async () =>
-                  concluir(
-                    await registrarPagamento(c.id, data, Number(c.valor), forma, observacao),
-                    `Pagamento de ${nome} registrado (${nomeDaCobranca(c)}).`,
-                  ),
-                )
+                await umaVez(async () => {
+                  const r = await registrarPagamento(c.id, data, Number(c.valor), forma, observacao)
+                  // saiu o recibo: a tesouraria vai para os pagamentos e recibos do ministro (rodada 39, tela 10.11)
+                  if (concluir(r, `Pagamento de ${nome} registrado (${nomeDaCobranca(c)}).`)) await abrirOReciboQueSaiu(navegar, pessoaId, c.id)
+                })
               }}
             >
               <label>

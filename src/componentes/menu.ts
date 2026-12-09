@@ -393,6 +393,8 @@ export type Subfuncao = {
   perfis?: readonly Perfil[]
   /** a contagem ao lado do nome, entre parênteses ("Documentos (3)") */
   pendencia?: ChavePendencia
+  /** outros começos de endereço que também acendem a subfunção (a tela fica abaixo dela, sem estar no menu) */
+  tambem?: readonly string[]
 }
 
 export type Funcao = {
@@ -526,7 +528,8 @@ export const MODULOS: readonly Modulo[] = [
         icone: 'mensalidade',
         caminho: '/financeiro/contribuicoes',
         subfuncoes: [
-          { titulo: 'Situação dos ministros', caminho: '/financeiro/contribuicoes' },
+          // o recibo na tesouraria (rodada 39, 10.11) é do ministro: acende Situação dos ministros
+          { titulo: 'Situação dos ministros', caminho: '/financeiro/contribuicoes', tambem: ['/financeiro/recibos'] },
           { titulo: 'Por igreja', caminho: '/financeiro/contribuicoes/igrejas' },
           { titulo: 'Cobranças do ano', caminho: '/financeiro/contribuicoes/cobrancas' },
           { titulo: 'Valores e planos', caminho: '/financeiro/contribuicoes/valores' },
@@ -769,7 +772,8 @@ function alcance(caminho: string, bases: readonly string[]): number {
   return bases.reduce((maior, base) => (comecaCom(caminho, base) && base.length > maior ? base.length : maior), -1)
 }
 
-const basesDaFuncao = (f: Funcao) => [f.caminho, ...(f.tambem ?? []), ...(f.subfuncoes ?? []).map((s) => s.caminho)]
+const basesDaSubfuncao = (s: Subfuncao) => [s.caminho, ...(s.tambem ?? [])]
+const basesDaFuncao = (f: Funcao) => [f.caminho, ...(f.tambem ?? []), ...(f.subfuncoes ?? []).flatMap(basesDaSubfuncao)]
 
 export function funcaoVisivel(f: Funcao, modulo: Modulo, perfis: readonly Perfil[]): boolean {
   const item = ITENS_MENU.find((i) => i.caminho === (f.item ?? modulo.item))
@@ -793,6 +797,26 @@ export function funcoesVisiveis(modulo: Modulo, perfis: readonly Perfil[]): Func
 
 export type Localizacao = { modulo: Modulo; funcao: Funcao | null; subfuncao: Subfuncao | null }
 
+/**
+ * A trilha do alto (computador): "Início › o módulo › a função › a subfunção". A tela que fica abaixo de uma função,
+ * sem estar no menu, põe o seu fim (`fim`, de useNaTrilha), que toma o lugar da subfunção: o recibo na tesouraria é
+ * "Início › Financeiro › Contribuições › o ministro › Recibo" (rodada 39), com Situação dos ministros acesa no menu.
+ */
+export function trilhaDe(caminho: string, local: Localizacao | null, fim: string | null = null): string {
+  const comFim = (base: string) => (fim ? `${base} › ${fim}` : base)
+  if (caminho === '/meu-perfil' || caminho.startsWith('/meu-perfil/')) return comFim('Meu perfil')
+  if (caminho === '/modulos') return comFim('Módulos')
+  if (local) {
+    const partes = [local.modulo.titulo, local.funcao?.titulo, fim ? null : local.subfuncao?.titulo]
+    // sem repetir (ex.: "Mural de avisos › Mural de avisos")
+    return comFim(['Início', ...partes.filter((p, i): p is string => Boolean(p) && p !== partes[i - 1])].join(' › '))
+  }
+  const aberto = moduloAberto(caminho)
+  // o módulo que ainda não entrou (a página "Em breve", em-breve-2): Início › o módulo
+  if (aberto && emBreve(caminho)) return comFim(`Início › ${aberto.titulo}`)
+  return comFim(aberto?.titulo ?? 'Início')
+}
+
 /** Em que módulo, função e subfunção está o endereço (null: fora dos módulos, ex.: Início e Meu perfil). */
 export function localizar(caminho: string): Localizacao | null {
   let achado: Localizacao | null = null
@@ -809,7 +833,8 @@ export function localizar(caminho: string): Localizacao | null {
         melhor = n
         const subs = funcao.subfuncoes ?? []
         const sub = subs.reduce<Subfuncao | null>(
-          (atual, s) => (alcance(caminho, [s.caminho]) > (atual ? alcance(caminho, [atual.caminho]) : -1) ? s : atual),
+          (atual, s) =>
+            alcance(caminho, basesDaSubfuncao(s)) > (atual ? alcance(caminho, basesDaSubfuncao(atual)) : -1) ? s : atual,
           null,
         )
         achado = { modulo, funcao, subfuncao: sub }

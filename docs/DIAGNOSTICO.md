@@ -126,13 +126,13 @@ são em horas de trabalho (agente ou pessoa), sem contar a revisão no portão n
 | G-26 | O planejamento estratégico, o portfólio e a governança do próprio COMEP no sistema | Won't (até a AGO) | — | Rever depois da AGO |
 | G-27 | Segurança e LGPD: os itens S12 e S15 da bancada privada (o S12 entra no portão de cada onda) | Must antes de cada onda / Could | ver a bancada | Ver a bancada |
 
-## Decisões que o presidente precisa tomar para validar
+## Decisões do presidente (respondidas em 08/12/2026)
 
-- **P-01** — O `PROJETO.md` da raiz continua como está ou vira só um apontador para `docs/` (ver `docs/PROJETO.md`).
-- **P-02** — Quem é o responsável técnico e o responsável pela manutenção, com nome.
-- **P-03** — As cinco ondas e as datas do cronograma (eram uma proposta para a diretoria); em especial, a Onda 3 até 29/03/2027 e o que fazer com a Onda 1.
-- **P-04** — A licença do código e o titular (o COMEP, pelo termo de cessão, ou a IEADESPA até a transferência).
-- **P-05** — O plano pago do Supabase, agora ou quando o mapa de custos mostrar a folga.
-- **P-06** — Os indicadores de sucesso.
-- **P-07** — As prioridades MoSCoW deste plano, em especial o que entra antes de 14/12.
-- **P-08** — As decisões de segurança e LGPD listadas na bancada privada.
+- **P-01** — O `PROJETO.md` da raiz continua como está (as regras e as decisões); o `docs/PROJETO.md` é o resumo da gestão e aponta para ele.
+- **P-02** — A IEADESPA, mantenedora, é a responsável técnica e pela manutenção até a transferência, e quem responde por ela é o seu presidente; a coordenação do projeto é da equipe da IEADESPA (o coordenador está no `docs/PROJETO.md`).
+- **P-03** — As cinco ondas e as datas, aprovadas com a validação deste diagnóstico (08/12/2026).
+- **P-04** — O titular é o COMEP, pelo termo de cessão; enquanto o repositório estiver sob a guarda da IEADESPA, ela participa da titularidade e garante o suporte ao Conselho; depois da transferência da conta, o COMEP fica com tudo. A licença é a mesma do repositório da IEADESPA: todos os direitos reservados, com a autorização gratuita para entidades religiosas e sem fins lucrativos, pedida à IEADESPA enquanto o código estiver com ela; com a autorização, a entidade copia o repositório para a sua conta e cuida dele, sem suporte do COMEP nem da IEADESPA (o arquivo `LICENSE.md`).
+- **P-05** — Nenhum plano pago do Supabase. O caminho é migrar, no futuro, para o Azure, com os créditos da Microsoft para entidades sem fins lucrativos, quando o COMEP estiver regularizado; pagar um plano só se a diretoria do Conselho decidir.
+- **P-06** — Os cinco indicadores do `docs/PROJETO.md` (termo de abertura).
+- **P-07** — As prioridades MoSCoW, aprovadas com a validação deste diagnóstico (08/12/2026).
+- **P-08** — As decisões de segurança e LGPD foram tomadas; os detalhes ficam na bancada privada. Entre elas: a senha basta para entrar (sem código de confirmação a mais), e depois virá a entrada pela digital ou pela chave de acesso do aparelho confiável.

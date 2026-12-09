@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { Aviso, BotaoConfirmar, Carregando, Mensagem, MostrarCarga } from '../../componentes/Basicos'
+import { Aviso, BotaoConfirmar, Carregando, ErroDaConta, Mensagem, MostrarCarga } from '../../componentes/Basicos'
 import { CamposIdentidade } from '../../componentes/CamposIdentidade'
 import { Icone, Ladrilho } from '../../componentes/Icone'
 import { PendenciasCredencial } from '../../componentes/PendenciasCredencial'
@@ -37,11 +37,14 @@ import {
   trocarMinhaFoto,
   trocarMinhaSenha,
   type MeusDadosCompletos,
-  type NovaTroca,
   type PedidoTroca,
 } from '../../dados/portal'
 import { useSessao } from '../../estado/contexto'
 import { useCarregar } from '../../estado/useCarregar'
+import { useNaTrilha } from '../../estado/trilha'
+import type { IgrejaAchada } from '../../dados/buscaDeIgreja'
+import { CampoBuscaDeIgreja } from '../igrejas/BuscaDeIgreja'
+import { useBuscaDeIgreja } from '../igrejas/useBuscaDeIgreja'
 import { formatarData, formatarDataDeInstante, hojeIso } from '../../utilitarios/formatos'
 import { O_DADO } from '../../utilitarios/correcao'
 import { erroDaIdentidade, identidadeInicial, identidadeParaGravar } from '../../utilitarios/identidade'
@@ -58,9 +61,11 @@ type Retorno = { sucesso?: string; erro?: string }
 type Concluir = (r: { erro: string | null }, sucesso: string) => boolean
 
 export function MeuPerfil() {
-  const { estado } = useSessao()
+  const { estado, recarregarConta } = useSessao()
   const { aba = 'dados' } = useParams()
   if (estado.situacao !== 'logado' || estado.conta === null) return <Carregando />
+  // o cadastro que não chegou (sem internet, ou o servidor não respondeu a tempo): o erro com o "Tentar de novo"
+  if (estado.conta.tipo === 'erro') return <ErroDaConta mensagem={estado.conta.mensagem} tentarDeNovo={recarregarConta} />
   if (estado.conta.tipo !== 'ok') {
     return (
       <Aviso titulo="Cadastro não encontrado">
@@ -467,8 +472,10 @@ function NoComep({
 // Aba "Minha igreja": as igrejas (histórico) e o pedido de troca
 // ---------------------------------------------------------------------
 
-const OUTRA_IGREJA = '__outra__'
-
+/**
+ * A aba "Minha igreja": a igreja de hoje e a troca (rodada 39, tela 9.26, parte 4, aprovada em 08/12/2026). Sai a lista
+ * comprida para rolar: entra a mesma busca do "Quero me associar"; não achou, segue com o nome escrito.
+ */
 function MinhaIgrejaEHistorico({
   ficha,
   trocas,
@@ -481,59 +488,111 @@ function MinhaIgrejaEHistorico({
   concluir: Concluir
 }) {
   const atual = ficha.vinculos.find((v) => v.fim === null)
+  const daLista = atual ? igrejas.find((i) => i.id === atual.igreja_id) : undefined
   const pendente = trocas.find((t) => t.situacao === 'pendente')
   const ultimaDecidida = trocas.find((t) => t.situacao !== 'pendente')
-  const [escolha, setEscolha] = useState('')
-  const [troca, setTroca] = useState<NovaTroca>({
-    igrejaId: '',
-    igrejaInformada: '',
-    funcao: '',
-    pastorPresidente: false,
-    aPartirDe: hojeIso(),
-    observacao: '',
-  })
+  // a trilha do alto: "Meu perfil › Minha igreja" (o desenho da rodada 39)
+  useNaTrilha('Minha igreja')
+  const busca = useBuscaDeIgreja()
+  const [escolhida, setEscolhida] = useState<IgrejaAchada | null>(null)
+  const [foraDaLista, setForaDaLista] = useState(false)
+  const [nomeEscrito, setNomeEscrito] = useState<string | null>(null)
+  const [troca, setTroca] = useState({ funcao: '', pastorPresidente: false, aPartirDe: hojeIso() })
+  const [erro, setErro] = useState<string | null>(null)
   const [enviando, setEnviando] = useState(false)
-  const vinculos = [...ficha.vinculos].sort((a, b) => (b.inicio ?? '').localeCompare(a.inicio ?? ''))
+  const anteriores = [...ficha.vinculos].filter((v) => v !== atual).sort((a, b) => (b.inicio ?? '').localeCompare(a.inicio ?? ''))
+  const nenhuma = busca.estado.tipo === 'pronto' && busca.estado.lista.every((i) => i.id === atual?.igreja_id)
+  const segueComONome = !escolhida && (foraDaLista || nenhuma)
+  const nome = (nomeEscrito ?? busca.texto).trim()
 
   async function pedir() {
+    setErro(null)
+    if (!escolhida && !segueComONome) {
+      return setErro(
+        busca.estado.tipo === 'pronto'
+          ? 'Escolha a igreja nova na lista. Se ela não estiver, toque em "A igreja não está na lista".'
+          : 'Procure a igreja nova: o nome, a sigla ou o CNPJ.',
+      )
+    }
+    if (segueComONome && !nome) return setErro('Escreva o nome da igreja nova.')
     setEnviando(true)
     const r = await pedirTrocaDeIgreja(ficha.associado.pessoa_id, {
       ...troca,
-      igrejaId: escolha === OUTRA_IGREJA ? '' : escolha,
+      igrejaId: escolhida?.id ?? '',
+      igrejaInformada: escolhida ? '' : nome,
+      observacao: '',
     })
     setEnviando(false)
-    if (concluir(r, 'Pedido de troca de igreja enviado à secretaria.')) setEscolha('')
+    if (concluir(r, 'Pedido de troca de igreja enviado à secretaria.')) {
+      busca.setTexto('')
+      setEscolhida(null)
+      setForaDaLista(false)
+      setNomeEscrito(null)
+    }
   }
 
-  return (
-    <div className="duas-colunas duas-iguais">
-      <section className="bloco" aria-labelledby="titulo-minhas-igrejas">
-        <h2 id="titulo-minhas-igrejas">Minhas igrejas</h2>
-        {vinculos.length === 0 ? (
-          <p className="vazio">Nenhuma igreja no cadastro.</p>
-        ) : (
-          <ul className="lista-linhas" aria-label="Histórico de igrejas">
-            {vinculos.map((v) => (
-              <li key={v.id}>
-                <Ladrilho area="pessoas" icone="igreja" tamanho={36} />
-                <span className="linha-corpo">
-                  <strong>
-                    {v.igreja?.nome}
-                    {v === atual && v.pastor_presidente && ' · presidente da igreja'}
-                  </strong>
-                  <span>
-                    {[funcaoSemRepetir(v.funcao, v === atual && v.pastor_presidente), `${v.inicio ? formatarData(v.inicio) : '?'} ${v.fim ? `a ${formatarData(v.fim)}` : 'até hoje'}`]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+  const seguir = (
+    <div className="seguir-com-o-nome">
+      <strong>Seguir com o nome que escrevi</strong>
+      <label className="campo-pedido">
+        <span className="campo-pedido-rotulo">Nome da igreja nova</span>
+        <input maxLength={200} autoComplete="off" value={nomeEscrito ?? busca.texto} onChange={(e) => setNomeEscrito(e.target.value)} />
+      </label>
+    </div>
+  )
 
-      <section className="bloco" aria-labelledby="titulo-pedir-troca">
+  return (
+    <div className="troca-de-igreja">
+      <div className="troca-de-igreja-lado">
+        <section className="bloco igreja-de-hoje" aria-label="A igreja de hoje">
+          <Ladrilho area="pessoas" icone="igreja" tamanho={40} />
+          {atual ? (
+            <span className="igreja-de-hoje-texto">
+              <span className="igreja-de-hoje-rotulo">Hoje</span>
+              <strong>{atual.igreja?.nome}</strong>
+              <span>
+                {[daLista?.sigla, daLista?.bairro, atual.inicio ? `desde ${atual.inicio.slice(0, 4)}` : null]
+                  .filter(Boolean)
+                  .map((parte, i) => (
+                    <span key={i}>
+                      {i > 0 && ' · '}
+                      {i === 0 && daLista?.sigla ? <strong>{parte}</strong> : parte}
+                    </span>
+                  ))}
+              </span>
+            </span>
+          ) : (
+            <span className="igreja-de-hoje-texto">
+              <span className="igreja-de-hoje-rotulo">Hoje</span>
+              <strong>Nenhuma igreja no cadastro.</strong>
+            </span>
+          )}
+        </section>
+        {anteriores.length > 0 && (
+          <section className="bloco" aria-labelledby="titulo-igrejas-anteriores">
+            <h2 id="titulo-igrejas-anteriores" className="titulo-bloco-menor">
+              Igrejas anteriores
+            </h2>
+            <ul className="lista-linhas" aria-label="Histórico de igrejas">
+              {anteriores.map((v) => (
+                <li key={v.id}>
+                  <Ladrilho area="pessoas" icone="igreja" tamanho={36} />
+                  <span className="linha-corpo">
+                    <strong>{v.igreja?.nome}</strong>
+                    <span>
+                      {[funcaoSemRepetir(v.funcao, false), `${v.inicio ? formatarData(v.inicio) : '?'} a ${v.fim ? formatarData(v.fim) : '?'}`]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </div>
+
+      <section className="bloco troca-de-igreja-pedido" aria-labelledby="titulo-pedir-troca">
         <h2 id="titulo-pedir-troca">Pedir troca de igreja</h2>
         {pendente ? (
           <div className="aviso-campo">
@@ -557,34 +616,35 @@ function MinhaIgrejaEHistorico({
               </p>
             )}
             <form
+              className="troca-de-igreja-form"
               onSubmit={(e) => {
                 e.preventDefault()
                 void pedir()
               }}
             >
-              <label>
-                Igreja nova *
-                <select required value={escolha} onChange={(e) => setEscolha(e.target.value)}>
-                  <option value="">— Escolha a igreja —</option>
-                  {igrejas
-                    .filter((i) => i.id !== atual?.igreja_id)
-                    .map((i) => (
-                      <option key={i.id} value={i.id}>
-                        {i.nome}
-                      </option>
-                    ))}
-                  <option value={OUTRA_IGREJA}>A igreja não está na lista</option>
-                </select>
-              </label>
-              {escolha === OUTRA_IGREJA && (
-                <label>
-                  Nome da igreja nova *
-                  <input required maxLength={200} value={troca.igrejaInformada} onChange={(e) => setTroca({ ...troca, igrejaInformada: e.target.value })} />
-                </label>
-              )}
-              <div className="grade-form">
-                <label>
-                  Função na igreja nova
+              <CampoBuscaDeIgreja
+                busca={busca}
+                rotulo="Igreja nova"
+                escolhida={escolhida}
+                aoEscolher={(i) => {
+                  setEscolhida(i)
+                  setForaDaLista(false)
+                }}
+                semAIgreja={atual?.igreja_id ?? null}
+                depoisDeNenhuma={seguir}
+                embaixoDaLista={
+                  foraDaLista ? (
+                    seguir
+                  ) : (
+                    <button type="button" className="botao-texto alinhar-esquerda" onClick={() => setForaDaLista(true)}>
+                      A igreja não está na lista
+                    </button>
+                  )
+                }
+              />
+              <div className="troca-de-igreja-campos">
+                <label className="campo-pedido">
+                  <span className="campo-pedido-rotulo">Função na igreja nova</span>
                   <input list="sugestoes-funcao-perfil" maxLength={120} value={troca.funcao} onChange={(e) => setTroca({ ...troca, funcao: e.target.value })} />
                   <datalist id="sugestoes-funcao-perfil">
                     {SUGESTOES_FUNCAO.map((s) => (
@@ -592,8 +652,8 @@ function MinhaIgrejaEHistorico({
                     ))}
                   </datalist>
                 </label>
-                <label>
-                  A partir de
+                <label className="campo-pedido">
+                  <span className="campo-pedido-rotulo">A partir de</span>
                   <input type="date" value={troca.aPartirDe} onChange={(e) => setTroca({ ...troca, aPartirDe: e.target.value })} />
                 </label>
               </div>
@@ -605,16 +665,13 @@ function MinhaIgrejaEHistorico({
                 />
                 Serei o presidente da igreja nova
               </label>
-              <label>
-                Observação
-                <input maxLength={1000} value={troca.observacao} onChange={(e) => setTroca({ ...troca, observacao: e.target.value })} />
-              </label>
-              <div className="acoes">
-                <button type="submit" className="botao" disabled={enviando}>
+              <Mensagem erro={erro} />
+              <div className="troca-de-igreja-rodape">
+                <span className="so-computador">A secretaria aprova a troca.</span>
+                <button type="submit" className="botao botao-largo-celular" disabled={enviando}>
                   Enviar pedido de troca
                 </button>
               </div>
-              <p className="detalhe">A secretaria aprova a troca.</p>
             </form>
           </>
         )}

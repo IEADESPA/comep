@@ -1,9 +1,10 @@
 // Fase 2.1: contribuições — a tesouraria gera, o associado escolhe o plano e informa o pagamento, a tesouraria confirma.
-// Associado FICTÍCIO criado pelo próprio teste (e arquivado no fim). Vale em qualquer dia do ano, menos de 11 a 31 de março
-// (aí o recém-cadastrado não tem mensalidade nenhuma no exercício: a pergunta 4, abaixo).
+// Associado FICTÍCIO criado pelo próprio teste (e arquivado no fim). Vale em qualquer dia do ano, menos de 10 a 31 de março
+// (aí o recém-cadastrado não tem mensalidade nenhuma no exercício: a pergunta 4, em exercicio.ts).
 // D-16: os planos em "Valores e planos" contam só quem paga hoje.
 import { expect, test, type Page } from './base'
 import { abrirFuncao, arquivarAssociadoDeTeste, criarAssociadoComLogin, mensagemNaTela, sufixoUnico, trocarPara } from './ajuda'
+import { anuidadeDeQuemEntraHoje, exercicioAtual, mensalidadesDeQuemEntraHoje, SEM_MENSALIDADE_NO_FIM_DE_MARCO } from './exercicio'
 
 const COMPROVANTE = {
   name: 'pix.pdf',
@@ -27,51 +28,10 @@ async function arquivarSobrasDeRodadasAnteriores(page: Page) {
   for (const sobra of sobras) await arquivarAssociadoDeTeste(page, sobra)
 }
 
-/** Hoje em Parauapebas: [ano, mês, dia]. */
-function hojeEmBelem(): [number, number, number] {
-  const [ano, mes, dia] = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Belem' }).split('-').map(Number)
-  return [ano, mes, dia]
-}
-
-/** O ano em que começa o exercício de hoje (de abril a março). */
-function anoDoExercicio(): number {
-  const [ano, mes] = hojeEmBelem()
-  return mes >= 4 ? ano : ano - 1
-}
-
-function exercicioAtual(): string {
-  const ano = anoDoExercicio()
-  return `${ano}/${ano + 1}`
-}
-
-/**
- * Quantas mensalidades do exercício de hoje nascem para quem é cadastrado hoje. A pergunta 4 do presidente
- * (09/12/2026): quem é cadastrado depois da liberação (no comep-teste, ela vem desde 2000) paga só a partir do cadastro,
- * sem nada vencido. A primeira é a que vence DEPOIS do dia do cadastro (o vencimento é o dia 10, como no comep-teste),
- * porque a rotina só gera na madrugada seguinte. De 11 a 31 de março, nenhuma.
- */
-function mensalidadesDeQuemEntraHoje(): number {
-  const [ano, mes, dia] = hojeEmBelem()
-  const amanha = new Date(Date.UTC(ano, mes - 1, dia + 1))
-  // os meses contados desde o ano zero (janeiro = 0): o primeiro que vence a partir de amanhã, e o março que fecha o exercício
-  const primeiro = amanha.getUTCFullYear() * 12 + amanha.getUTCMonth() + (amanha.getUTCDate() <= 10 ? 0 : 1)
-  const marco = (anoDoExercicio() + 1) * 12 + 2
-  return Math.max(0, marco - primeiro + 1)
-}
-
-/** O anual de quem escolhe com essas mensalidades: proporcional aos meses (R$ 200,00 no ano, o valor do comep-teste). */
-function anuidadeDeQuemEntraHoje(): string {
-  const valor = Math.round((200 * mensalidadesDeQuemEntraHoje() * 100) / 12) / 100
-  return valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
-}
-
 test('a tesouraria gera as cobranças; o associado escolhe a anuidade e informa o pagamento; a tesouraria confirma', async ({
   page,
 }, info) => {
-  test.skip(
-    mensalidadesDeQuemEntraHoje() === 0,
-    'De 11 a 31 de março, quem é cadastrado hoje não tem mensalidade no exercício (a pergunta 4): nada a escolher nem a pagar.',
-  )
+  test.skip(mensalidadesDeQuemEntraHoje() === 0, SEM_MENSALIDADE_NO_FIM_DE_MARCO)
   test.setTimeout(240_000)
   await arquivarSobrasDeRodadasAnteriores(page)
   const sufixo = sufixoUnico(info.project.name)

@@ -3,6 +3,8 @@
 // elas usam as funções desta pasta. Numa migração de servidor, só src/dados/ muda.
 
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import { mensagemDeErro, type ErroDoBanco } from '../utilitarios/mensagemDeErro'
+import { comTempoLimite } from '../utilitarios/tempoLimite'
 
 const url = import.meta.env.VITE_SUPABASE_URL
 const chavePublica = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
@@ -18,6 +20,9 @@ const supabase: SupabaseClient | null =
           autoRefreshToken: true,
           detectSessionInUrl: true,
         },
+        // Todo pedido tem tempo limite (a leitura 20 s, a gravação 30 s, o arquivo conforme o tamanho): quando o banco
+        // trava, a tela sai do "Carregando…" com o erro e o "Tentar de novo" (src/utilitarios/tempoLimite.ts)
+        global: { fetch: comTempoLimite((endereco, init) => fetch(endereco, init)) },
       })
     : null
 
@@ -36,24 +41,9 @@ export function ehBancoNaoPreparado(codigo: string | undefined): boolean {
 /** Resultado das operações de src/dados: ou os dados, ou uma mensagem pronta para a tela. */
 export type Resultado<T> = { dados: T; erro: null } | { dados: null; erro: string }
 
-type ErroDoBanco = { code?: string; message?: string } | null
-
-/**
- * Traduz o erro do banco para uma mensagem em português.
- * As regras do próprio banco (código P0001) já trazem a mensagem escrita para o usuário.
- */
-export function mensagemDeErro(erro: ErroDoBanco, duplicado = 'Já existe um cadastro com esses dados.'): string {
-  const codigo = erro?.code ?? ''
-  const texto = erro?.message ?? ''
-  if (codigo === 'P0001' && texto) return texto
-  if (codigo === '23505') return duplicado
-  if (codigo === '23514') return 'Algum dado está fora do formato esperado. Confira e tente de novo.'
-  // As funções do banco explicam a recusa em português; a recusa genérica do Postgres, não
-  if (codigo === '42501') return texto && !/permission denied/i.test(texto) ? texto : 'Você não tem permissão para fazer isso.'
-  if (codigo === '22007' || codigo === '22008') return 'Data inválida.'
-  if (/fetch|network/i.test(texto)) return 'Sem conexão com o servidor. Verifique a internet e tente de novo.'
-  return 'Não foi possível concluir agora. Tente de novo em instantes.'
-}
+// A tradução do erro do banco para a tela (com a gravação que estourou o tempo limite) mora num módulo sem o Supabase,
+// para ser testada: src/utilitarios/mensagemDeErro.ts
+export { mensagemDeErro }
 
 export function ok<T>(dados: T): Resultado<T> {
   return { dados, erro: null }

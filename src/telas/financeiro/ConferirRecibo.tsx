@@ -1,0 +1,107 @@
+// /conferir-recibo e /conferir-recibo/:codigo — a página pública que o QR do recibo abre (sem login; rodada 39, tela
+// 10.11, pergunta 6). Mostra só o número, a data, o valor e se o recibo vale ou foi cancelado: nunca o nome de quem
+// pagou, o nº do associado nem o que foi pago (LGPD). Quem tem o papel na mão também digita o código ("confira: 7K3-9QX").
+import { useState } from 'react'
+import { useNavigate, useParams } from 'react-router'
+import { MostrarCarga } from '../../componentes/Basicos'
+import { Simbolo } from '../../componentes/Icone'
+import { Chip } from '../../componentes/Telas'
+import { formatarReais } from '../../dados/configuracoes'
+import { conferirRecibo, type ReciboConferido } from '../../dados/recibos'
+import { useCarregar } from '../../estado/useCarregar'
+import { formatarData } from '../../utilitarios/formatos'
+import { numeroDoRecibo } from '../../utilitarios/recibo'
+
+export function ConferirRecibo() {
+  const { codigo = '' } = useParams()
+  return (
+    <div className="validacao-nova">
+      <header className="topo-publico">
+        <Simbolo tamanho={30} />
+        <span className="nome-comep">COMEP</span>
+        <span className="topo-publico-titulo">Conferir recibo</span>
+      </header>
+      <main className="validacao-corpo conferir-recibo">
+        <h1>Conferir recibo</h1>
+        {codigo && <Resultado key={codigo} codigo={codigo} />}
+        <DigitarOCodigo key={`campo-${codigo}`} inicial={codigo} />
+      </main>
+    </div>
+  )
+}
+
+function Resultado({ codigo }: { codigo: string }) {
+  const [carga, recarregar] = useCarregar(() => conferirRecibo(codigo))
+  return <MostrarCarga carga={carga} recarregar={recarregar}>{(r) => <Achado recibo={r} />}</MostrarCarga>
+}
+
+function Achado({ recibo: r }: { recibo: ReciboConferido | null }) {
+  if (!r) {
+    return (
+      <section className="bloco conferir-recibo-resultado" aria-labelledby="titulo-conferido">
+        <h2 id="titulo-conferido">Recibo não encontrado</h2>
+        <p>Nenhum recibo do COMEP tem este código. Confira se o QR foi lido inteiro ou se o código foi digitado certo.</p>
+      </section>
+    )
+  }
+  const vale = r.situacao === 'valido'
+  return (
+    <section className={`bloco conferir-recibo-resultado area-${vale ? 'financas' : 'pessoas'}`} aria-labelledby="titulo-conferido">
+      <div className="conferir-recibo-titulo">
+        <h2 id="titulo-conferido">{vale ? 'Recibo verdadeiro' : 'Recibo cancelado'}</h2>
+        <Chip area={vale ? 'financas' : 'pessoas'}>{vale ? 'Vale' : 'Cancelado'}</Chip>
+      </div>
+      <dl className="conferir-recibo-dados">
+        <div>
+          <dt>Recibo</dt>
+          <dd>nº {numeroDoRecibo(r)}</dd>
+        </div>
+        <div>
+          <dt>Data</dt>
+          <dd>{formatarData(r.data)}</dd>
+        </div>
+        <div>
+          <dt>Valor</dt>
+          <dd>{formatarReais(r.valor)}</dd>
+        </div>
+      </dl>
+      <p className="detalhe">
+        {vale
+          ? 'Emitido pelo sistema do COMEP. Para proteger quem pagou, esta página não mostra o nome.'
+          : 'A tesouraria do COMEP cancelou este recibo: ele não vale mais.'}
+      </p>
+    </section>
+  )
+}
+
+function DigitarOCodigo({ inicial }: { inicial: string }) {
+  const navegar = useNavigate()
+  const [texto, setTexto] = useState(inicial)
+  return (
+    <form
+      className="bloco conferir-recibo-form"
+      onSubmit={(e) => {
+        e.preventDefault()
+        const limpo = texto.trim()
+        if (limpo) navegar(`/conferir-recibo/${encodeURIComponent(limpo)}`)
+      }}
+    >
+      <label>
+        {inicial ? 'Conferir outro código' : 'O código do recibo'}
+        <input
+          value={texto}
+          onChange={(e) => setTexto(e.target.value)}
+          placeholder="Ex.: 7K3-9QX"
+          maxLength={12}
+          autoCapitalize="characters"
+          autoComplete="off"
+          spellCheck={false}
+        />
+      </label>
+      <button type="submit" className="botao">
+        Conferir
+      </button>
+      <p className="detalhe">O código fica embaixo do QR, no recibo: "confira: 7K3-9QX".</p>
+    </form>
+  )
+}

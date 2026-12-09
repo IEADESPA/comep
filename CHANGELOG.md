@@ -15,6 +15,12 @@ Em preparo para a reunião de 14/12/2026, cada um no seu ramo, com a revisão no
 - **"Presidente da igreja" no lugar de "pastor presidente"** em todas as telas, mensagens e avisos; no site, "ministros" no lugar de "pastores e líderes"; a função "Pastor de congregação" vira "Dirigente congregacional".
 - **As telas no celular:** a tela que fica cortada ao escolher o arquivo dos documentos da igreja, a tela branca ao acrescentar um documento depois dos cargos e o espaço em branco que fica quando o teclado do celular some.
 - **Financeiro, os detalhes do saldo inicial e do estorno** (PR #69, à espera da decisão sobre a verificação).
+- **A licença do código** (arquivo `LICENSE.md`): todos os direitos reservados, com a autorização gratuita para entidades religiosas e sem fins lucrativos, como no repositório da IEADESPA.
+- **Quando o banco de dados demora, a tela não fica mais parada no "Carregando…"** (issue #84): ela avisa e mostra o botão "Tentar de novo". Numa gravação, avisa que pode ter sido gravado, para a pessoa conferir antes de mandar de novo; no Termo de privacidade, pede para tocar de novo, e quem já tinha aceitado entra.
+
+Da Onda 1, que não vai à produção na semana da reunião:
+
+- **A busca da igreja e o recibo do pagamento** (rodada 39): ao escolher a igreja (no pedido, na troca de igreja e quando a secretaria liga o ministro), uma busca só, pelo CNPJ, pela sigla, pelo nome ou por um nome pelo qual a igreja é conhecida (que não pode ser a sigla de outra igreja: a sigla oficial ganha, e o presidente da igreja que tinha o nome recebe um aviso no sino). A sigla não se repete nem escrita de outro jeito (IBFAV, I.B.F.A.V. e IBF AV são a mesma); a secretaria, ao ligar o ministro, acha a igreja também pelo que ele escreveu no pedido, com o bairro. E todo pagamento confirmado pela tesouraria ganha um recibo com número (0001/2027), com um aviso só no sino, para imprimir, baixar em PDF e conferir pelo QR, sem o nome.
 
 Da Onda 1 (a produção até 23/12/2026, depois da reunião):
 
