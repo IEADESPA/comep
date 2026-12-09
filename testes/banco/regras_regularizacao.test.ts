@@ -368,10 +368,11 @@ describe('Regularização das igrejas — as regras de 26/11/2026', () => {
       const s = await situacao(igreja)
       assert.equal(s.situacao, 'suspensa')
       assert.equal(s.perfil_bloqueado, false)
-      assert.equal(s.prazo_ate, await hoje(6))
+      // recusa + 7: o último dia para mandar de novo (a tela aprovada minha-igreja-prazos; era recusa + 6 até a Onda 1)
+      assert.equal(s.prazo_ate, await hoje(7))
       assert.equal(await tenhoPerfil(pastor, 'presidente_igreja'), true)
-      assert.equal((await situacao(igreja, await hoje(6))).perfil_bloqueado, false)
-      assert.equal((await situacao(igreja, await hoje(7))).perfil_bloqueado, true)
+      assert.equal((await situacao(igreja, await hoje(7))).perfil_bloqueado, false)
+      assert.equal((await situacao(igreja, await hoje(8))).perfil_bloqueado, true)
       // ele manda de novo
       const id = await enviar(pastor, igreja, { tipo: 'alvara', valido_de: await hoje(-1), valido_ate: await hoje(300), partes: [{ caminho: await arquivo(pastor, igreja) }] })
       assert.equal(await situacaoDoDocumento(id), 'pendente')
@@ -397,7 +398,7 @@ describe('Regularização das igrejas — as regras de 26/11/2026', () => {
       await conferir(secretaria, doc, false, 'Ilegível')
       await chamar(presidencia, 'update public.config_igrejas set dias_apos_recusa = 10')
       try {
-        assert.equal((await situacao(igreja)).prazo_ate, await hoje(9))
+        assert.equal((await situacao(igreja)).prazo_ate, await hoje(10))
       } finally {
         await chamar(presidencia, 'update public.config_igrejas set dias_apos_recusa = 7')
       }
