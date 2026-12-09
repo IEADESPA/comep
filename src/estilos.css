@@ -10527,19 +10527,9 @@ p.nota-com-icone:not(.bloco) > svg {
     font-size: 20px;
   }
 
-  /* Conferir a diretoria no celular (9.30): a lupa do "Procure na ata" fica, e os dois botões numa linha */
+  /* Conferir a diretoria no celular (9.30): a lupa do "Procure na ata" fica */
   .bloco p.nota-procure > svg {
     display: block;
-  }
-
-  .pagina-duas-colunas .conferir-diretoria-acoes > .botao {
-    flex: 1 1 0;
-    min-height: 48px;
-    font-size: 15px;
-  }
-
-  .pagina-duas-colunas .conferir-diretoria-acoes > .botao-secundario {
-    flex: 0 0 38%;
   }
 
   /* no celular, a seta do título volta (o "Cancelar" e o "Voltar" saem) e o botão principal ocupa a largura */
@@ -10551,6 +10541,21 @@ p.nota-com-icone:not(.bloco) > svg {
     flex: 1 1 100%;
     min-height: 52px;
     font-size: 16px;
+  }
+
+  /* ...menos no Conferir a diretoria (9.30): "Recusar" e "Conferir e aceitar" lado a lado, como no desenho */
+  .pagina-duas-colunas .acoes.conferir-diretoria-acoes {
+    flex-wrap: nowrap;
+  }
+
+  .pagina-duas-colunas .acoes.conferir-diretoria-acoes > .botao {
+    flex: 1 1 0;
+    min-height: 48px;
+    font-size: 15px;
+  }
+
+  .pagina-duas-colunas .acoes.conferir-diretoria-acoes > .botao-secundario {
+    flex: 0 0 38%;
   }
 
   /* a diretoria em vigor no celular: o cargo e o nome, embaixo quem é e até quando; à direita, o "Atualizar" ou o selo */
