@@ -1,33 +1,29 @@
 // As notificações de mentira (no lugar de src/dados/notificacoes.ts, para o teste do sino): cada pedido ao banco fica
 // parado na fila até o teste responder, como um celular lento. O teste escolhe o que o banco dizia quando atendeu a
-// leitura (antes ou depois do toque) e em que ordem as respostas chegam.
+// leitura (antes ou depois do toque), em que ordem as respostas chegam e se o toque dá erro (a promessa rejeitada).
+// Os tipos e as assinaturas vêm do arquivo de verdade: se ele mudar, o `tsc -b` (tsconfig.testes.json) avisa aqui.
 
-type Resultado<T> = { dados: T; erro: null } | { dados: null; erro: string }
+import type { Resultado } from '../../../src/dados/cliente.ts'
+import type * as DeVerdade from '../../../src/dados/notificacoes.ts'
+import type { MinhasNotificacoes, Notificacao } from '../../../src/dados/notificacoes.ts'
 
-export type Notificacao = {
-  id: string
-  tipo: 'assembleias' | 'votacoes' | 'mural' | 'mensalidade' | 'documentos' | 'pedido' | 'recado'
-  titulo: string
-  texto: string
-  link: string | null
-  urgente: boolean
-  quando: string
-  lida_em: string | null
-  enviada_por: string | null
-}
-
-export type MinhasNotificacoes = { itens: Notificacao[]; nao_lidas: number }
+export type { MinhasNotificacoes, Notificacao }
 
 export type Leitura = { limite: number; responder: (resposta: Resultado<MinhasNotificacoes>) => void }
-export type Toque = { ids: string[] | null; responder: (resposta: Resultado<number>) => void }
+export type Toque = {
+  ids: string[] | null
+  responder: (resposta: Resultado<number>) => void
+  /** o pedido que fica sem resposta do banco (a promessa rejeitada) */
+  falhar: (erro: Error) => void
+}
 
-/** Os pedidos que chegaram ao banco, na ordem (o teste tira da fila ao responder). */
-export const fila: { leituras: Leitura[]; toques: Toque[] } = { leituras: [], toques: [] }
+/** Os pedidos que chegaram ao banco, na ordem (o teste tira da fila ao responder), e quantas leituras o sino pediu. */
+export const fila: { leituras: Leitura[]; toques: Toque[]; leiturasPedidas: number } = { leituras: [], toques: [], leiturasPedidas: 0 }
 
-export function minhasNotificacoes(limite = 30): Promise<Resultado<MinhasNotificacoes>> {
+export const minhasNotificacoes: typeof DeVerdade.minhasNotificacoes = (limite = 30) => {
+  fila.leiturasPedidas += 1
   return new Promise((responder) => fila.leituras.push({ limite, responder }))
 }
 
-export function marcarNotificacoesLidas(ids: string[] | null): Promise<Resultado<number>> {
-  return new Promise((responder) => fila.toques.push({ ids, responder }))
-}
+export const marcarNotificacoesLidas: typeof DeVerdade.marcarNotificacoesLidas = (ids) =>
+  new Promise((responder, falhar) => fila.toques.push({ ids, responder, falhar }))
