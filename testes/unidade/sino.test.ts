@@ -10,17 +10,15 @@
 
 import assert from 'node:assert/strict'
 import { after, afterEach, before, beforeEach, describe, it } from 'node:test'
-import type { Sino } from '../../src/componentes/useSino.ts'
+import type { Sino, useSino } from '../../src/componentes/useSino.ts'
 import type { MinhaConta } from '../../src/dados/perfis.ts'
-import type { Leitura, Notificacao, Toque } from './apoio/notificacoesDeMentira.ts'
+import type { fila, Leitura, Notificacao, Toque } from './apoio/notificacoesDeMentira.ts'
 import { montar } from './apoio/montar.ts'
+import type { montarGancho } from './apoio/reactDeMentira.ts'
 
 type Gancho = { readonly atual: Sino; desmontar: () => void }
-type Modulo = {
-  useSino: (conta: MinhaConta | null) => Sino
-  montarGancho: (gancho: (conta: MinhaConta | null) => Sino, conta: MinhaConta | null) => Gancho
-  fila: { leituras: Leitura[]; toques: Toque[]; leiturasPedidas: number }
-}
+/** O módulo montado: os tipos vêm dos arquivos (o `tsc -b` confere, pelo tsconfig.testes.json). */
+type Modulo = { useSino: typeof useSino; montarGancho: typeof montarGancho; fila: typeof fila }
 
 const CONTA: MinhaConta = { pessoaId: 'p-ficticia', nome: 'Pb. Fictício', perfis: ['ministro'] }
 const QUANDO = '2026-12-09T13:00:00Z'
