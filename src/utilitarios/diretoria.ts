@@ -163,14 +163,23 @@ const conferido = (m: Membro) => (m.conferencia ?? 'conferido') === 'conferido'
 const pelaOrdem = (a: Membro, b: Membro) => (a.ordem ?? 0) - (b.ordem ?? 0)
 
 /**
- * O cargo de presidente da igreja, como a ata escreve: "Presidente", "Presidente da igreja", "Pastor presidente",
- * "Pr. presidente", "Presidente da diretoria", "Presidente geral" (com ou sem acento e maiúsculas). Não é o vice, o
- * do conselho fiscal nem o ex-presidente. A mesma regra do banco (interno.cargo_de_presidente, que passa o acesso na
- * eleição parcial): a ordem da tela e o acesso combinam (M7 do portão de 09/12/2026).
+ * O cargo de presidente da igreja, como a ata escreve: "Presidente", "Presidente da igreja" (e o nome da igreja
+ * depois), "Pastor presidente", "Pr. presidente", "Pastor-presidente", "Diretor Presidente", "Presidente da diretoria",
+ * "Presidente geral" (com ou sem acento e maiúsculas; o hífen conta como espaço). Não é o vice, o do conselho fiscal, o
+ * ex-presidente nem o presidente de um grupo da igreja ("Presidente da associação de jovens"). A mesma regra do banco
+ * (interno.cargo_de_presidente, que passa o acesso na eleição parcial): a ordem da tela e o acesso combinam (M7 do
+ * portão e N1 a N3 da reconferência de 09/12/2026).
  */
-const CARGO_DE_PRESIDENTE = /^((pastora?|pra?\.?) )?presidente( (da|de|desta) (igreja|diretoria|associacao|instituicao)( .*)?| geral)?$/
+const CARGO_DE_PRESIDENTE =
+  /^((pastora?|pra?\.?|diretora?) )?presidente( geral| (da|de|desta) igreja( .+)?| da diretoria( executiva)?| da (associacao|instituicao))?$/
 export function ehCargoDePresidente(cargo: string): boolean {
-  return CARGO_DE_PRESIDENTE.test(semAcento(cargo).toLowerCase().replace(/\s+/g, ' ').trim())
+  return CARGO_DE_PRESIDENTE.test(
+    semAcento(cargo)
+      .toLowerCase()
+      .replace(/[-‐-―]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim(),
+  )
 }
 
 /** A posição do cargo na diretoria (como no desenho): presidente, vices, secretário, tesoureiro e os outros. */

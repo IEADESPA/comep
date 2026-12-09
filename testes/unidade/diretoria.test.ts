@@ -218,6 +218,15 @@ describe('a diretoria em vigor com os acrescentados e a eleição parcial', () =
     for (const c of ['Vice-presidente', '1º Vice-presidente', 'Presidente do conselho fiscal', 'Ex-presidente', 'Tesoureiro']) {
       assert.equal(ehCargoDePresidente(c), false, c)
     }
+    // N3 da reconferência de 09/12/2026: o hífen e o "Diretor Presidente"
+    for (const c of ['Pastor-presidente', 'Diretor Presidente', 'Diretor-presidente', 'Presidente da Igreja Missão Fictícia']) {
+      assert.equal(ehCargoDePresidente(c), true, c)
+    }
+    // N1: o presidente de um grupo da igreja não é o da igreja
+    for (const c of ['Presidente da associação de jovens', 'Presidente da diretoria do círculo de oração', 'Presidente da mocidade']) {
+      assert.equal(ehCargoDePresidente(c), false, c)
+    }
+    assert.equal(pesoDoCargo('Presidente da associação de jovens'), 4)
     assert.equal(pesoDoCargo('Pastor presidente'), 0)
     assert.equal(pesoDoCargo('Presidente do conselho fiscal'), 4)
   })
