@@ -14,8 +14,8 @@ import {
   igrejasEmAnalise,
   itensDaAnalise,
   listarDiretoriaIgreja,
-  mandatoDoEstatuto,
   listarDocumentosIgreja,
+  mandatoDoEstatuto,
   NOME_DA_NATUREZA,
   NOME_DO_DOCUMENTO,
   NOME_DO_ITEM_ANALISE,
@@ -302,12 +302,7 @@ function Analise({ id }: { id: string }) {
                         detalhe={detalhe[item]}
                         aviso={
                           item === 'diretoria' ? (
-                            <FaixaDoResultado
-                              faixa={avisoDoEstatutoAoConferir(
-                                daAta.map((m) => ({ cargo: m.cargo, inicio: m.inicio ?? '', fim: m.fim ?? '' })),
-                                maxAnos,
-                              )}
-                            />
+                            <FaixaDoResultado faixa={avisoDoEstatutoAoConferir(daAta, maxAnos)} />
                           ) : undefined
                         }
                         concluir={concluir}

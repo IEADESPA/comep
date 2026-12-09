@@ -646,7 +646,7 @@ function MudancaParaConferir({
           )
         })}
       </ul>
-      <FaixaDoResultado faixa={avisoDoEstatutoAoConferir(nova.map((m) => ({ cargo: m.cargo, inicio: m.inicio ?? '', fim: m.fim ?? '' })), maxAnos)} />
+      <FaixaDoResultado faixa={avisoDoEstatutoAoConferir(nova, maxAnos)} />
       {!recusando ? (
         <span className="acoes-item">
           <button type="button" className="botao botao-secundario" disabled={enviando} onClick={() => setRecusando(true)}>

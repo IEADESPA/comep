@@ -182,6 +182,8 @@ describe('a faixa do mandato e o aviso do estatuto (pergunta 1: avisa e não bar
     assert.equal(avisoDoEstatutoAoConferir(longo, null), null)
     assert.equal(avisoDoEstatutoAoConferir([{ cargo: 'Vogal', inicio: '', fim: '' }], 4), null)
     assert.equal(avisoDoEstatutoAoConferir([], 4), null)
+    // o cargo sem as datas (como vem do banco) fica fora da conta, e o texto segue o dos que têm as datas
+    assert.equal(avisoDoEstatutoAoConferir([...longo, { cargo: 'Vogal', inicio: null, fim: null }], 4)?.texto, avisoDoEstatutoAoConferir(longo, 4)?.texto)
   })
   it('o tempo por extenso', () => {
     assert.equal(duracaoEmTexto('2025-03-15', '2029-03-14'), '4 anos')

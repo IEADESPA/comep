@@ -134,10 +134,14 @@ export function faixaDoMandato(membros: CargoComDatas[], maxAnos: number | null)
  * O mesmo aviso do estatuto para a secretaria, ao conferir (a ata nova, o cargo acrescentado, a eleição parcial e a
  * igreja em análise; resposta 1 da rodada 40 e B1 do portão de 09/12/2026). Não barra: se a ata diz isso, ela aceita.
  */
-export function avisoDoEstatutoAoConferir(membros: CargoComDatas[], maxAnos: number | null): Faixa | null {
+export function avisoDoEstatutoAoConferir(
+  cargos: { cargo: string; inicio: string | null; fim: string | null }[],
+  maxAnos: number | null,
+): Faixa | null {
+  const membros = cargos.filter((m): m is CargoComDatas => !!m.inicio && !!m.fim)
   const passa = passaDoEstatuto(membros, maxAnos)
   if (!passa || !maxAnos) return null
-  const iguais = membros.filter((m) => m.inicio && m.fim).every((m) => m.inicio === passa.inicio && m.fim === passa.fim)
+  const iguais = membros.every((m) => m.inicio === passa.inicio && m.fim === passa.fim)
   const periodo = `de ${formatarData(passa.inicio)} a ${formatarData(passa.fim)} são ${duracaoEmTexto(passa.inicio, passa.fim)}`
   return {
     tipo: 'atencao',

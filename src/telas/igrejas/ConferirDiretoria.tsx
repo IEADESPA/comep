@@ -47,8 +47,6 @@ import {
 const FILA = '/igrejas/conferir/documentos'
 const numero = (n: number) => String(n).padStart(4, '0')
 const NUMERAIS = ['', 'o nome', 'os dois nomes', 'os três nomes', 'os quatro nomes', 'os cinco nomes']
-/** As datas do cargo para o aviso do estatuto (sem a data, ele não entra na conta). */
-const comDatas = (m: { cargo: string; inicio: string | null; fim: string | null }) => ({ cargo: m.cargo, inicio: m.inicio ?? '', fim: m.fim ?? '' })
 const primeiroNome = (nome: string) => nome.trim().split(/\s+/)[0]
 
 /** /igrejas/conferir/documentos/diretoria/:id */
@@ -314,7 +312,7 @@ function ConferirAcrescentados({
               </li>
             )}
           </ul>
-          <FaixaDoResultado faixa={avisoDoEstatutoAoConferir(novos.map(comDatas), maxAnos)} />
+          <FaixaDoResultado faixa={avisoDoEstatutoAoConferir(novos, maxAnos)} />
         </section>
         {/* só os cargos desta página: o que chegar depois de ela abrir continua esperando (M1 do portão) */}
         <Decisao
@@ -441,7 +439,7 @@ function ConferirParcial({
               </li>
             )}
           </ul>
-          <FaixaDoResultado faixa={avisoDoEstatutoAoConferir(eleitos.map(comDatas), maxAnos)} />
+          <FaixaDoResultado faixa={avisoDoEstatutoAoConferir(eleitos, maxAnos)} />
         </section>
         {/* no celular, sem o "Ao aceitar" do lado: a nota de quem sai e da validade (como no desenho) */}
         <p className="nota-com-icone so-celular">
