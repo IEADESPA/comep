@@ -24,6 +24,9 @@ import { atualizarContatoIgreja, ministrosDaMinhaIgreja, type MinistroDaMinhaIgr
 import { useSessao } from '../../estado/contexto'
 import { agendaProxima } from '../../estado/resumos'
 import { useCarregar } from '../../estado/useCarregar'
+import { salvarNomesConhecidos } from '../../dados/buscaDeIgreja'
+import { nomesMudaram } from '../../utilitarios/nomesConhecidos'
+import { CampoNomesConhecidos, ParaQueServemOsNomes } from '../igrejas/NomesConhecidos'
 import { diaEMes, formatarCnpj, formatarData, formatarDataDeInstante, hojeIso, quandoNoSino } from '../../utilitarios/formatos'
 import { SeloNivel, type Concluir } from '../igrejas/componentes'
 import { FiliaisDaIgreja } from '../igrejas/Filiais'
@@ -317,6 +320,7 @@ function DadosDaIgreja({
   const [bairroId, setBairroId] = useState(igreja.bairro_id ?? '')
   const [telefone, setTelefone] = useState(igreja.telefone ?? '')
   const [sigla, setSigla] = useState(igreja.sigla ?? '')
+  const [nomes, setNomes] = useState<string[]>(igreja.nomes_conhecidos ?? [])
   const [extra, setExtra] = useState({
     cep: igreja.cep ?? '',
     email: igreja.email ?? '',
@@ -363,6 +367,7 @@ function DadosDaIgreja({
           esperando={esperando('igreja_cnpj')}
           corrigidoEm={corrigidoEm('igreja_cnpj')}
         />
+        <CampoNomesConhecidos nomes={nomes} aoMudar={setNomes} form={FORM_CONTATO} />
         <label className="largura-total">
           Endereço
           <input form={FORM_CONTATO} value={endereco} onChange={(e) => setEndereco(e.target.value)} />
@@ -411,7 +416,10 @@ function DadosDaIgreja({
         onSubmit={async (e) => {
           e.preventDefault()
           setEnviando(true)
-          concluir(await atualizarContatoIgreja(igreja.id, { endereco, bairro_id: bairroId, telefone, sigla, ...extra }), 'Contato da igreja atualizado.')
+          const r = await atualizarContatoIgreja(igreja.id, { endereco, bairro_id: bairroId, telefone, sigla, ...extra })
+          // os nomes conhecidos vão pela função própria (quem preside muda sem a secretaria conferir; fica na auditoria)
+          const nomesSalvos = r.erro === null && nomesMudaram(igreja.nomes_conhecidos ?? [], nomes) ? await salvarNomesConhecidos(igreja.id, nomes) : r
+          concluir(nomesSalvos, 'Contato da igreja atualizado.')
           setEnviando(false)
         }}
       >
@@ -426,6 +434,7 @@ function DadosDaIgreja({
           </button>
         </div>
       </form>
+      <ParaQueServemOsNomes />
     </section>
   )
 }

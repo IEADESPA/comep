@@ -106,7 +106,10 @@ describe('Desempenho — o sino não pega a trava dos avisos do dia quando o dia
     // a geração sem forçar: com a trava, ela confere o dia de novo (se outro gerou entre a primeira conferência e a
     // trava, não gera em dobro)
     assert.match(sinoFonte, /perform interno\.gerar_avisos_do_dia\(\);/)
-    assert.match(await fonte('interno.gerar_avisos_do_dia(boolean)'), /[^_]pg_advisory_xact_lock\(hashtext\('comep: avisos do dia'\)\)/)
+    // desde a Onda 1 (07/12/2026), a geração do dia chama a que recebe o dia (para o teste simular a virada do ano), e
+    // a trava que espera mora nela
+    assert.match(await fonte('interno.gerar_avisos_do_dia(boolean)'), /select interno\.gerar_avisos_do_dia_em\(current_date, p_forcar\);/)
+    assert.match(await fonte('interno.gerar_avisos_do_dia_em(date,boolean)'), /[^_]pg_advisory_xact_lock\(hashtext\('comep: avisos do dia'\)\)/)
   })
 })
 

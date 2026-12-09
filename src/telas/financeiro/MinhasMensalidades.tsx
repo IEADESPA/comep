@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { Aviso, Carregando, Mensagem, MostrarCarga } from '../../componentes/Basicos'
 import { Icone, type Area } from '../../componentes/Icone'
 import { CabecalhoTela, Chip } from '../../componentes/Telas'
@@ -17,11 +18,14 @@ import {
   situacaoDe,
   type Cobranca,
 } from '../../dados/financeiro'
+import { recibosDe, type Recibo } from '../../dados/recibos'
 import { useSessao } from '../../estado/contexto'
 import { useCarregar } from '../../estado/useCarregar'
+import { useTelaLarga } from '../../estado/useTelaLarga'
 import { useUmaVez } from '../../estado/useUmaVez'
 import { avisosDaMensalidade } from '../../utilitarios/avisosDaMensalidade'
-import { formatarData, hojeIso } from '../../utilitarios/formatos'
+import { diaMes, formatarData, hojeIso } from '../../utilitarios/formatos'
+import { numeroDoRecibo } from '../../utilitarios/recibo'
 import { prepararComprovante } from '../../utilitarios/imagens'
 
 const ROTULO_ESTADO = {
@@ -40,8 +44,9 @@ const AREA_ESTADO: Record<keyof typeof ROTULO_ESTADO, Area> = {
   cancelada: 'assembleias',
 }
 
-// Telas novas (Fase 5.5, aprovada): no notebook, o resumo (situação, a próxima e o plano) e a lista dos meses;
-// no celular, a próxima mensalidade em destaque, com "Já paguei: enviar o comprovante".
+// Telas novas (Fase 5.5, aprovada) e o recibo (rodada 39, tela 10.11, parte 1, aprovada em 08/12/2026): o resumo
+// (a situação, a próxima e os recibos do exercício) e a lista dos meses, cada mês pago com o botão Recibo; o que ainda
+// espera a tesouraria diz que o recibo sai quando ela confirmar. Ao lado, "Os seus recibos" e o plano (mensal ou anual).
 
 /** /minhas-mensalidades — o associado vê as contribuições do exercício e informa pagamentos. */
 export function MinhasMensalidades() {
@@ -60,6 +65,7 @@ export function MinhasMensalidades() {
 function Conteudo({ pessoaId }: { pessoaId: string }) {
   const hoje = hojeIso()
   const exercicio = exercicioDe(hoje)
+  const larga = useTelaLarga()
   const [retorno, setRetorno] = useState<{ sucesso?: string; erro?: string }>({})
   // as contribuições marcadas no "Informar pagamento" (o botão "Enviar comprovante" de cada mês já marca)
   const [marcadas, setMarcadas] = useState<string[]>([])
@@ -68,17 +74,25 @@ function Conteudo({ pessoaId }: { pessoaId: string }) {
     document.getElementById('informar')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
   const [carga, recarregar] = useCarregar(async () => {
-    const [cobrancas, situacao, plano, valores] = await Promise.all([
+    const [cobrancas, situacao, plano, valores, recibos] = await Promise.all([
       minhasCobrancas(pessoaId, exercicio),
       situacaoDe(pessoaId),
       planoDe(pessoaId, exercicio),
       listarValores(),
+      recibosDe(pessoaId),
     ])
     if (cobrancas.erro !== null) return cobrancas
     if (situacao.erro !== null) return situacao
     if (plano.erro !== null) return plano
     if (valores.erro !== null) return valores
-    return ok({ cobrancas: cobrancas.dados, situacao: situacao.dados, plano: plano.dados, valores: valores.dados.vigentes })
+    if (recibos.erro !== null) return recibos
+    return ok({
+      cobrancas: cobrancas.dados,
+      situacao: situacao.dados,
+      plano: plano.dados,
+      valores: valores.dados.vigentes,
+      recibos: recibos.dados,
+    })
   })
 
   function concluir(r: { erro: string | null }, sucesso: string) {
@@ -89,10 +103,11 @@ function Conteudo({ pessoaId }: { pessoaId: string }) {
 
   return (
     <div className="tela-nova">
-      <CabecalhoTela titulo="Minhas mensalidades" sub={`Exercício ${nomeDoExercicio(exercicio)} (de abril a março)`} />
+      {/* no celular, só o título (como no desenho aprovado) */}
+      <CabecalhoTela titulo="Minhas mensalidades" sub={larga ? `Exercício de ${nomeDoExercicio(exercicio)} · hoje, ${formatarData(hoje)}` : undefined} />
       <Mensagem sucesso={retorno.sucesso} erro={retorno.erro} />
       <MostrarCarga carga={carga} recarregar={recarregar}>
-        {({ cobrancas, situacao, plano, valores }) => {
+        {({ cobrancas, situacao, plano, valores, recibos }) => {
           if (!situacao) {
             return (
               <Aviso titulo="Você ainda não é associado">
@@ -129,6 +144,39 @@ function Conteudo({ pessoaId }: { pessoaId: string }) {
           const proxima = abertas[0]
           const proximaVencida = proxima !== undefined && estadoDaCobranca(proxima, hoje) === 'vencida'
 
+          // o recibo que vale de cada contribuição paga, e quantos saíram neste exercício
+          const reciboDa = new Map(recibos.filter((r) => r.situacao === 'valido').map((r) => [r.cobranca_id, r]))
+          const recibosDoExercicio = recibos.filter((r) => r.situacao === 'valido' && r.exercicio === exercicio).length
+          const esperando = visiveis.filter((c) => estadoDaCobranca(c, hoje) === 'conferencia')
+
+          const cartaoDoPlano = (
+            <section className="bloco mensalidades-plano" aria-labelledby="titulo-plano">
+              <h2 id="titulo-plano" className="rotulo">
+                Plano
+              </h2>
+              <Plano
+                plano={plano}
+                podeTrocar={podeTrocar}
+                proporcional={algumaPaga}
+                aoTrocar={async (tipo) =>
+                  concluir(
+                    await escolherPlano(pessoaId, exercicio, tipo),
+                    tipo === 'anual'
+                      ? algumaPaga
+                        ? 'Plano anual escolhido: as mensalidades deste mês até março viraram uma anuidade proporcional.'
+                        : 'Plano anual escolhido: uma anuidade, que vence na data da AGO de abril.'
+                      : 'Plano mensal escolhido.',
+                  )
+                }
+              />
+              <p className="detalhe">
+                Categoria: {NOME_DA_CATEGORIA[situacao.categoria_contribuicao]}
+                {valor('mensal') && valor('anual') &&
+                  ` — ${formatarReais(valor('mensal')!.valor)} por mês ou ${formatarReais(valor('anual')!.valor)} por ano`}
+              </p>
+            </section>
+          )
+
           return (
             <>
               <div className="resumo-mensalidades">
@@ -137,86 +185,94 @@ function Conteudo({ pessoaId }: { pessoaId: string }) {
                     Situação
                   </h2>
                   {situacao.em_dia ? (
-                    <Chip area="financas">
-                      <Icone nome="check" tamanho={16} traco={2.6} />
-                      <span>Em dia</span>
-                    </Chip>
+                    <Chip area="financas">Em dia</Chip>
                   ) : (
-                    <Chip area="pessoas">
-                      <Icone nome="alerta" tamanho={16} traco={2.4} />
-                      <span>Em atraso</span>
-                    </Chip>
+                    <>
+                      <Chip area="pessoas">Em atraso</Chip>
+                      <p className="detalhe">
+                        {situacao.cobrancas_vencidas} contribuição(ões) vencida(s), {formatarReais(situacao.valor_vencido)}. Quem está em
+                        atraso não vota nem é votado (Art. 11).
+                      </p>
+                    </>
                   )}
-                  <p className="detalhe">
-                    {situacao.em_dia
-                      ? 'Você pode votar e ser votado (Art. 11).'
-                      : `${situacao.cobrancas_vencidas} contribuição(ões) vencida(s), ${formatarReais(situacao.valor_vencido)}. Quem está em atraso não vota nem é votado (Art. 11).`}
-                  </p>
                 </section>
 
-                <section className="bloco bloco-proxima" aria-labelledby="titulo-proxima">
+                <section className="bloco" aria-labelledby="titulo-proxima">
                   <h2 id="titulo-proxima" className="rotulo">
                     {proximaVencida ? 'Vencida' : 'Próxima'}
                   </h2>
                   {proxima ? (
                     <>
-                      <strong className="numero-grande">
-                        <span className="so-celular">{nomeDaCobranca(proxima)} · </span>
-                        {formatarReais(proxima.valor)}
-                      </strong>
+                      <strong className="numero-grande">{formatarReais(proxima.valor)}</strong>
                       <span className="detalhe">
-                        <span className="so-computador">{nomeDaCobranca(proxima)} · </span>
-                        {proximaVencida ? 'venceu' : 'vence'} em {formatarData(proxima.vencimento)}
+                        {proximaVencida ? 'venceu' : 'vence'} em {diaMes(`${proxima.vencimento}T12:00:00Z`)}
                       </span>
-                      <button type="button" className="botao botao-com-icone so-celular" onClick={() => marcarParaPagar(proxima.id)}>
-                        <Icone nome="enviar" tamanho={20} />
-                        Já paguei: enviar o comprovante
-                      </button>
                     </>
                   ) : (
                     <span className="detalhe">Nada em aberto agora.</span>
                   )}
                 </section>
 
-                <section className="bloco" aria-labelledby="titulo-plano">
-                  <h2 id="titulo-plano" className="rotulo">
-                    Plano
+                <section className="bloco" aria-labelledby="titulo-recibos">
+                  <h2 id="titulo-recibos" className="rotulo">
+                    Recibos
                   </h2>
-                  <Plano
-                    plano={plano}
-                    podeTrocar={podeTrocar}
-                    proporcional={algumaPaga}
-                    aoTrocar={async (tipo) =>
-                      concluir(
-                        await escolherPlano(pessoaId, exercicio, tipo),
-                        tipo === 'anual'
-                          ? algumaPaga
-                            ? 'Plano anual escolhido: as mensalidades deste mês até março viraram uma anuidade proporcional.'
-                            : 'Plano anual escolhido: uma anuidade, que vence na data da AGO de abril.'
-                          : 'Plano mensal escolhido.',
-                      )
-                    }
-                  />
-                  <p className="detalhe">
-                    Categoria: {NOME_DA_CATEGORIA[situacao.categoria_contribuicao]}
-                    {valor('mensal') && valor('anual') &&
-                      ` — ${formatarReais(valor('mensal')!.valor)} por mês ou ${formatarReais(valor('anual')!.valor)} por ano`}
-                  </p>
+                  <strong className="numero-grande">{recibosDoExercicio}</strong>
+                  <span className="detalhe">neste exercício</span>
                 </section>
               </div>
 
-              <section className="bloco" aria-labelledby="titulo-contribuicoes">
-                <h2 id="titulo-contribuicoes">Contribuições do exercício</h2>
-                {visiveis.length === 0 ? (
-                  <p className="vazio">As cobranças deste exercício ainda não foram geradas pela tesouraria.</p>
-                ) : (
-                  <ul className="lista-meses" aria-label="Contribuições do exercício">
-                    {visiveis.map((c) => (
-                      <LinhaCobranca key={c.id} cobranca={c} hoje={hoje} aoPagar={() => marcarParaPagar(c.id)} />
-                    ))}
-                  </ul>
-                )}
-              </section>
+              <div className="mensalidades-colunas">
+                <section className="bloco mensalidades-lista" aria-labelledby="titulo-contribuicoes">
+                  <h2 id="titulo-contribuicoes">Contribuições do exercício</h2>
+                  {visiveis.length === 0 ? (
+                    <p className="vazio">As cobranças deste exercício ainda não foram geradas pela tesouraria.</p>
+                  ) : (
+                    <ul className="lista-meses" aria-label="Contribuições do exercício">
+                      {visiveis.map((c) => (
+                        <LinhaCobranca
+                          key={c.id}
+                          cobranca={c}
+                          recibo={reciboDa.get(c.id) ?? null}
+                          hoje={hoje}
+                          pagar={estadoDaCobranca(c, hoje) === 'vencida' || c.id === proxima?.id}
+                          aoPagar={() => marcarParaPagar(c.id)}
+                        />
+                      ))}
+                    </ul>
+                  )}
+                </section>
+
+                <div className="mensalidades-lado">
+                  <section className="bloco so-computador recibo-cartao-lado" aria-labelledby="titulo-os-seus-recibos">
+                    <h2 id="titulo-os-seus-recibos">Os seus recibos</h2>
+                    <ul className="linhas-com-icone">
+                      <li>
+                        <Icone nome="check" tamanho={18} />
+                        <span>
+                          Todo pagamento que a tesouraria <strong>confirma</strong> ganha um recibo, com número: em dinheiro, na
+                          hora; pelo PIX, quando ela confere o comprovante.
+                        </span>
+                      </li>
+                      <li>
+                        <Icone nome="baixar" tamanho={18} />
+                        <span>Abra, baixe em PDF ou imprima quando quiser. Eles ficam guardados aqui.</span>
+                      </li>
+                      <li>
+                        <Icone nome="sino" tamanho={18} />
+                        <span>Saiu um recibo novo? O aviso chega no sino.</span>
+                      </li>
+                    </ul>
+                  </section>
+                  {esperando.length > 0 && (
+                    <p className="pedido-nota-com-icone so-computador">
+                      <Icone nome="relogio" tamanho={16} />
+                      <span>{notaDoQueEspera(esperando)}</span>
+                    </p>
+                  )}
+                  {cartaoDoPlano}
+                </div>
+              </div>
 
               <InformarPagamento
                 pessoaId={pessoaId}
@@ -233,7 +289,51 @@ function Conteudo({ pessoaId }: { pessoaId: string }) {
   )
 }
 
-function LinhaCobranca({ cobranca: c, hoje, aoPagar }: { cobranca: Cobranca; hoje: string; aoPagar: () => void }) {
+/** "Junho ainda não tem recibo: o PIX foi informado e espera a tesouraria conferir." */
+function notaDoQueEspera(esperando: Cobranca[]): string {
+  const nomes = esperando.map((c) => nomeDaCobranca(c))
+  const quais = nomes.length === 1 ? nomes[0] : `${nomes.slice(0, -1).join(', ')} e ${nomes[nomes.length - 1]}`
+  const informe = esperando[0].informes.find((i) => i.situacao === 'pendente')
+  const oQue = informe?.forma === 'PIX' ? 'o PIX foi informado' : 'o pagamento foi informado'
+  return `${quais} ainda não ${nomes.length === 1 ? 'tem' : 'têm'} recibo: ${oQue} e espera a tesouraria conferir.`
+}
+
+/** A forma e o dia, no detalhe da linha: "PIX em 08/04", "em dinheiro em 10/05". */
+const formaEDia = (forma: string | null, dia: string) => `${forma?.toLowerCase() === 'dinheiro' ? 'em dinheiro' : (forma ?? 'pago')} em ${dia}`
+
+function detalheDaLinha(c: Cobranca, estado: ReturnType<typeof estadoDaCobranca>, recibo: Recibo | null): string {
+  if (estado === 'paga') {
+    const pago = formaEDia(c.forma_pagamento, diaMes(`${c.pago_em}T12:00:00Z`))
+    return recibo ? `${pago} · recibo nº ${numeroDoRecibo(recibo)}` : pago
+  }
+  if (estado === 'conferencia') {
+    const informe = c.informes.find((i) => i.situacao === 'pendente')
+    const informado = informe ? `${informe.forma} informado em ${diaMes(informe.criado_em)}` : 'Pagamento informado'
+    return `${informado} · o recibo sai quando a tesouraria confirmar`
+  }
+  if (estado === 'cancelada') return 'cancelada pela tesouraria'
+  return `${estado === 'vencida' ? 'venceu' : 'vence'} em ${formatarData(c.vencimento)}`
+}
+
+/**
+ * Um mês da lista. No computador: o nome e o detalhe, o valor, a situação e a ação (Recibo ou Pagar). No celular: o nome
+ * e a situação, o valor com o detalhe e, embaixo, "Ver o recibo nº …" ou "Pagar". O nome e o valor vêm primeiro no
+ * texto da linha ("Abril de 2027 — R$ 20,00"), para o leitor de tela.
+ */
+function LinhaCobranca({
+  cobranca: c,
+  recibo,
+  hoje,
+  pagar,
+  aoPagar,
+}: {
+  cobranca: Cobranca
+  recibo: Recibo | null
+  hoje: string
+  /** a vencida ou a próxima a vencer: "Pagar" leva ao "Informar pagamento" */
+  pagar: boolean
+  aoPagar: () => void
+}) {
   const estado = estadoDaCobranca(c, hoje)
   const aberta = estado === 'vencida' || estado === 'a_vencer'
   const avisos = aberta ? avisosDaMensalidade(c) : []
@@ -241,18 +341,35 @@ function LinhaCobranca({ cobranca: c, hoje, aoPagar }: { cobranca: Cobranca; hoj
     <li className="linha-mes" aria-label={nomeDaCobranca(c)}>
       <strong className="linha-mes-nome">{nomeDaCobranca(c)}</strong>
       <span className="somente-leitor"> — </span>
-      <span className="linha-mes-valor">{formatarReais(c.valor)}</span>
+      <span className="linha-mes-valor so-computador">{formatarReais(c.valor)}</span>
       <span className="linha-mes-situacao">
         <Chip area={AREA_ESTADO[estado]}>{ROTULO_ESTADO[estado]}</Chip>
-        <span className="detalhe">
-          {estado === 'paga' ? `em ${formatarData(c.pago_em)} (${c.forma_pagamento})` : `vence em ${formatarData(c.vencimento)}`}
-        </span>
       </span>
-      {aberta && (
-        <button type="button" className="botao-link" onClick={aoPagar}>
-          Enviar comprovante
-        </button>
-      )}
+      <span className="linha-mes-detalhe">
+        <span className="so-celular">{formatarReais(c.valor)} · </span>
+        {detalheDaLinha(c, estado, recibo)}
+      </span>
+      <span className="linha-mes-acao">
+        {recibo ? (
+          <Link
+            to={`/minhas-mensalidades/recibos/${recibo.id}`}
+            className="linha-mes-recibo"
+            aria-label={`Ver o recibo nº ${numeroDoRecibo(recibo)}`}
+          >
+            <Icone nome="documento" tamanho={17} />
+            <span className="so-computador">Recibo</span>
+            <span className="so-celular">Ver o recibo nº {numeroDoRecibo(recibo)}</span>
+            <Icone nome="seta" tamanho={15} />
+          </Link>
+        ) : (
+          aberta &&
+          pagar && (
+            <button type="button" className="botao-link" onClick={aoPagar}>
+              Pagar
+            </button>
+          )
+        )}
+      </span>
       {avisos.map((aviso) => (
         <span key={aviso} className="linha-mes-aviso">
           {aviso}

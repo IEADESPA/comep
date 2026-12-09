@@ -5,7 +5,7 @@ import { useSessao } from '../estado/contexto'
 import { contemTexto } from '../utilitarios/formatos'
 import { Icone, Ladrilho, MarcaCaixa, type NomeIcone } from './Icone'
 import { LimiteDeErro } from './LimiteDeErro'
-import { ehDaDiretoria, emBreve, funcoesVisiveis, itensVisiveis, localizar, moduloAberto, podeVer, ITENS_MENU, type Localizacao } from './menu'
+import { ehDaDiretoria, emBreve, funcoesVisiveis, itensVisiveis, localizar, moduloAberto, podeVer, trilhaDe, ITENS_MENU } from './menu'
 import { MenuDoModulo, SeletorDeFuncao } from './MenuDoModulo'
 import { useMenuRecolhido } from './menuRecolhido'
 import { usePendencias } from '../estado/pendencias'
@@ -57,20 +57,6 @@ function itensCurtos(caminho: string, semPerfil: boolean): ItemCurto[] {
   else if (aberto && aberto.caminho !== '/meu-pedido') itens.push({ para: aberto.caminho, titulo: aberto.titulo, icone: aberto.icone })
   itens.push({ para: '/meu-perfil', titulo: 'Meu perfil', icone: 'perfil' })
   return itens
-}
-
-function trilhaDe(caminho: string, local: Localizacao | null): string {
-  if (caminho === '/meu-perfil' || caminho.startsWith('/meu-perfil/')) return 'Meu perfil'
-  if (caminho === '/modulos') return 'Módulos'
-  if (local) {
-    const partes = [local.modulo.titulo, local.funcao?.titulo, local.subfuncao?.titulo]
-    // sem repetir (ex.: "Mural de avisos › Mural de avisos")
-    return ['Início', ...partes.filter((p, i): p is string => Boolean(p) && p !== partes[i - 1])].join(' › ')
-  }
-  const aberto = moduloAberto(caminho)
-  // o módulo que ainda não entrou (a página "Em breve", em-breve-2): Início › o módulo
-  if (aberto && emBreve(caminho)) return `Início › ${aberto.titulo}`
-  return aberto?.titulo ?? 'Início'
 }
 
 export function Layout() {
@@ -184,8 +170,7 @@ export function Layout() {
           {/* Notebook: a barra branca */}
           <div className="topo-computador">
             <span className="topo-trilha">
-              {trilhaDe(pathname, local)}
-              {local && fimDaTrilha && ` › ${fimDaTrilha}`}
+              {trilhaDe(pathname, local, fimDaTrilha)}
             </span>
             {conta && ehDaDiretoria(conta.perfis) && <BuscaTopo perfis={conta.perfis} />}
             <button type="button" className="botao-quadrado" aria-label={temaTexto} title={temaTexto} onClick={alternarTema}>
