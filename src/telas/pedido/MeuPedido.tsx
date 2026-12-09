@@ -119,7 +119,6 @@ function ConteudoMeuPedido({ pessoaId, jaEhMinistro }: { pessoaId: string; jaEhM
                 titulos={titulos}
                 igrejas={igrejas}
                 dadosPessoa={pessoa}
-                cargaAberta={cargaAberta}
                 aoEnviar={() => {
                   setAcabouDeEnviar(true)
                   concluido(null)
@@ -211,7 +210,6 @@ function ConteudoMeuPedido({ pessoaId, jaEhMinistro }: { pessoaId: string; jaEhM
                       igrejas={igrejas}
                       dadosPessoa={pessoa}
                       aCorrigir={aCorrigir}
-                      cargaAberta={cargaAberta}
                       aoEnviar={concluido}
                     />
                     <NotaComIcone icone="sino" className="so-computador">

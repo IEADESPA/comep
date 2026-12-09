@@ -38,6 +38,8 @@
   --area-eventos: #b45309;
   --area-eventos-fundo: #fef0dc;
   --sombra-flutuante: 0 20px 50px rgb(9 9 11 / 0.28);
+  --sombra-lista: 0 6px 18px rgb(0 0 0 / 0.08);
+  --fundo-previa: #d4d4d8;
   --letra: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --letra-titulo: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
   --raio: 10px;
@@ -80,6 +82,8 @@
     --area-eventos: #fbbf24;
     --area-eventos-fundo: #3a2a0c;
     --sombra-flutuante: 0 20px 50px rgb(0 0 0 / 0.55);
+    --sombra-lista: 0 6px 18px rgb(0 0 0 / 0.35);
+    --fundo-previa: #2a2a30;
     color-scheme: dark;
   }
 }
@@ -117,6 +121,8 @@
   --area-eventos: #fbbf24;
   --area-eventos-fundo: #3a2a0c;
   --sombra-flutuante: 0 20px 50px rgb(0 0 0 / 0.55);
+  --sombra-lista: 0 6px 18px rgb(0 0 0 / 0.35);
+  --fundo-previa: #2a2a30;
   color-scheme: dark;
 }
 
@@ -3556,11 +3562,13 @@ fieldset .caixa-marcar + .caixa-marcar {
   display: none;
 }
 
-/* Impressão (e "Salvar como PDF"): só o relatório, sem menu, abas, botões e formulários */
+/* Impressão (e "Salvar como PDF"): só o relatório, sem menu, abas, botões e formulários. A folha A4 tem menos de
+   900 px: a página impressa pega o leiaute do celular, e o seletor de função também sai (rodada 39, o recibo) */
 @media print {
   .faixa-teste,
   .topo,
   .lateral,
+  .seletor-funcao,
   .nao-imprimir,
   .abas,
   form,
@@ -5101,14 +5109,16 @@ fieldset .caixa-marcar + .caixa-marcar {
   height: auto;
 }
 
-/* Minhas mensalidades */
+/* Minhas mensalidades (com o recibo: rodada 39, tela 10.11, parte 1) */
 .resumo-mensalidades {
   display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 14px;
 }
 
 .resumo-mensalidades .bloco {
-  gap: 10px;
+  gap: 6px;
+  padding: 14px 18px;
 }
 
 .resumo-mensalidades .chip {
@@ -5120,7 +5130,7 @@ fieldset .caixa-marcar + .caixa-marcar {
 
 .numero-grande {
   font-family: var(--letra-titulo);
-  font-size: 24px;
+  font-size: 22px;
   color: var(--cor-titulo);
 }
 
@@ -5129,27 +5139,53 @@ fieldset .caixa-marcar + .caixa-marcar {
   color: var(--cor-titulo);
 }
 
-@media (min-width: 900px) {
-  .resumo-mensalidades {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
+/* a lista dos meses à esquerda; "Os seus recibos", a nota e o plano à direita */
+.mensalidades-colunas {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 270px;
+  gap: 14px;
+  align-items: start;
+}
+
+.mensalidades-lado {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.mensalidades-lista {
+  gap: 4px;
+  padding: 14px 18px 10px;
+}
+
+.mensalidades-lista h2 {
+  font-size: 17px;
 }
 
 @media (max-width: 899.98px) {
-  /* celular: a próxima mensalidade em destaque, logo no alto */
-  .bloco-proxima {
-    order: -1;
-    padding: 18px;
-    border-radius: 18px;
+  .resumo-mensalidades {
+    gap: 8px;
   }
 
-  .bloco-proxima .numero-grande {
-    font-size: 24px;
+  .resumo-mensalidades .bloco {
+    padding: 11px 13px;
+    border-radius: 14px;
   }
 
-  .bloco-proxima .botao {
-    height: 50px;
-    width: 100%;
+  .resumo-mensalidades .numero-grande {
+    font-size: 17px;
+  }
+
+  .mensalidades-colunas {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mensalidades-lista {
+    padding: 12px 14px 8px;
+  }
+
+  .mensalidades-lista h2 {
+    font-size: 15.5px;
   }
 }
 
@@ -5159,13 +5195,17 @@ fieldset .caixa-marcar + .caixa-marcar {
   list-style: none;
 }
 
+/* No computador: o nome e o detalhe | o valor | a situação | a ação */
 .linha-mes {
-  min-height: 50px;
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 64px 182px 84px;
+  grid-template-areas:
+    'nome valor situacao acao'
+    'detalhe valor situacao acao';
   align-items: center;
-  gap: 6px 12px;
-  padding: 8px 0;
+  column-gap: 14px;
+  row-gap: 1px;
+  padding: 9px 0;
 }
 
 .linha-mes + .linha-mes {
@@ -5173,33 +5213,104 @@ fieldset .caixa-marcar + .caixa-marcar {
 }
 
 .linha-mes-nome {
-  flex: 1 1 140px;
-  font-size: 15px;
+  grid-area: nome;
+  font-size: 14.5px;
   color: var(--cor-titulo);
 }
 
 .linha-mes-valor {
-  width: 90px;
-  font-size: 14.5px;
+  grid-area: valor;
+  font-size: 14px;
   font-variant-numeric: tabular-nums;
 }
 
 .linha-mes-situacao {
-  flex: 1 1 220px;
+  grid-area: situacao;
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 10px;
+  white-space: nowrap;
 }
 
-.linha-mes-situacao .detalhe {
-  font-size: 13px;
+.linha-mes-detalhe {
+  grid-area: detalhe;
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: var(--cor-texto-suave);
+}
+
+.linha-mes-acao {
+  grid-area: acao;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.linha-mes-acao .botao-link {
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+/* "Recibo": um botão de contorno no computador; "Ver o recibo nº …  ›" no celular */
+.linha-mes-recibo {
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--cor-campo-borda);
+  background: var(--cor-superficie);
+  color: var(--cor-texto);
+  font-size: 13.5px;
+  font-weight: 700;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+
+.linha-mes-recibo > svg {
+  color: var(--cor-marca-texto);
+}
+
+.linha-mes-recibo > svg:last-child {
+  display: none;
 }
 
 .linha-mes-aviso {
-  flex-basis: 100%;
+  grid-column: 1 / -1;
   font-size: 13px;
   color: var(--cor-erro);
+}
+
+@media (max-width: 899.98px) {
+  /* No celular: o nome e a situação | o valor com o detalhe | a ação */
+  .linha-mes {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'nome situacao'
+      'detalhe detalhe'
+      'acao acao';
+    column-gap: 8px;
+    row-gap: 3px;
+  }
+
+  .linha-mes-acao {
+    justify-content: flex-start;
+  }
+
+  .linha-mes-acao:empty {
+    display: none;
+  }
+
+  .linha-mes-recibo {
+    height: auto;
+    padding: 2px 0 0;
+    border: 0;
+    background: none;
+    color: var(--cor-marca-texto);
+    gap: 6px;
+  }
+
+  .linha-mes-recibo > svg:last-child {
+    display: inline;
+  }
 }
 
 /* Minha igreja: o alto */
@@ -13652,6 +13763,9 @@ p.nota-com-icone:not(.bloco) > svg {
 .cabecalho-ficha-acoes {
   margin-left: auto;
   align-self: flex-start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 /* Administração › Avisos e notificações */
@@ -15418,18 +15532,10 @@ label.botao:has(+ input:focus-visible) {
   pointer-events: none;
 }
 
-/* A sua igreja: procure ou escreva, o bairro e "Eu presido esta igreja" */
+/* A sua igreja: a busca (9.26), o nome escrito quando não acha e "Eu presido esta igreja" */
 .cartao-igreja-pedido {
-  gap: 8px;
-}
-.igreja-pedido-campos {
-  display: grid;
-  gap: 8px;
-}
-.cartao-igreja-pedido > .detalhe {
-  margin: 0;
-  font-size: 12.5px;
-  line-height: 1.4;
+  gap: 10px;
+  padding: 14px 16px;
 }
 .opcao-pedido {
   display: flex;
@@ -15457,6 +15563,621 @@ label.botao:has(+ input:focus-visible) {
   border: 2px solid var(--cor-marca);
   padding: 8px 11px;
   background: var(--cor-marca-suave);
+}
+
+/* A busca da igreja (9.26, rodada 39): uma busca só no pedido, na troca de igreja e na secretaria. O campo com a borda
+   vermelha, a lista com o pedaço achado marcado e o porquê de cada igreja, e "Nenhuma igreja encontrada" */
+.busca-igreja {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.busca-igreja-campo-e-rotulo {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+.busca-igreja-rotulo {
+  font-size: 13.5px;
+  color: var(--cor-titulo);
+}
+.busca-igreja-campo {
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 6px 0 12px;
+  border: 2px solid var(--cor-marca);
+  border-radius: 12px;
+  background: var(--cor-campo);
+  color: var(--cor-texto-suave);
+}
+.busca-igreja-campo:focus-within {
+  outline: 3px solid var(--cor-marca-texto);
+  outline-offset: 2px;
+}
+.busca-igreja-campo > svg {
+  flex: none;
+}
+.busca-igreja-campo input {
+  flex: 1;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font-size: 16px;
+}
+.busca-igreja-campo input:focus-visible {
+  outline: none;
+}
+.busca-igreja-limpar {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--cor-texto-suave);
+  cursor: pointer;
+}
+.busca-igreja-dica,
+.busca-igreja-pronta,
+.busca-igreja-procurando {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--cor-texto-suave);
+}
+.busca-igreja-lista {
+  display: flex;
+  flex-direction: column;
+  padding: 6px 8px;
+  border: 1px solid var(--cor-borda);
+  border-radius: 14px;
+  background: var(--cor-superficie);
+  box-shadow: var(--sombra-lista);
+}
+.busca-igreja-lista[aria-busy='true'] {
+  opacity: 0.6;
+}
+.busca-igreja-quantas {
+  padding: 4px 6px 6px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--cor-texto-suave);
+}
+.busca-igreja-linha {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 0;
+  border-top: 1px solid var(--cor-borda);
+  border-radius: 0;
+  background: transparent;
+  color: var(--cor-texto);
+  font: inherit;
+  text-align: left;
+}
+button.busca-igreja-linha {
+  cursor: pointer;
+}
+.busca-igreja-quantas + .busca-igreja-linha,
+.busca-igreja-linha:first-child,
+.busca-igreja-escolhida + .busca-igreja-linha {
+  border-top: 0;
+}
+button.busca-igreja-linha:hover {
+  background: var(--cor-marca-suave);
+}
+.busca-igreja-linha.busca-igreja-escolhida {
+  border: 1px solid var(--cor-marca);
+  border-radius: 12px;
+  background: var(--cor-marca-suave);
+}
+.busca-igreja-ladrilho {
+  flex: none;
+  display: inline-flex;
+}
+.busca-igreja-texto {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.busca-igreja-nome {
+  font-size: 14.5px;
+  line-height: 1.3;
+  color: var(--cor-titulo);
+}
+.busca-igreja-nome mark,
+.busca-igreja-sigla mark {
+  padding: 0 2px;
+  border-radius: 4px;
+  background: var(--cor-marca-suave);
+  color: var(--cor-marca-texto);
+}
+.busca-igreja-sigla {
+  font-size: 13px;
+  color: var(--cor-texto);
+}
+.busca-igreja-sigla strong {
+  color: var(--cor-titulo);
+}
+.busca-igreja-situacao {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 3px;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--cor-texto-suave);
+}
+.busca-igreja-porque {
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--cor-texto-suave);
+}
+.busca-igreja-escolher {
+  flex: none;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--cor-marca-texto);
+}
+.busca-igreja-check {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  background: var(--cor-marca);
+  color: #ffffff;
+}
+.busca-igreja-radio {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--cor-campo-borda);
+  border-radius: 11px;
+}
+.busca-igreja-nenhuma {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  border: 1px dashed var(--cor-campo-borda);
+  border-radius: 14px;
+}
+.busca-igreja-nenhuma-titulo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.busca-igreja-nenhuma-titulo strong {
+  flex: 1;
+  font-size: 15.5px;
+  line-height: 1.3;
+  color: var(--cor-titulo);
+}
+.seguir-com-o-nome {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 2px solid var(--cor-marca);
+  border-radius: 12px;
+  background: var(--cor-marca-suave);
+}
+.seguir-com-o-nome > strong {
+  font-size: 14.5px;
+  color: var(--cor-titulo);
+}
+.seguir-com-o-nome-campos {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 8px;
+}
+.seguir-com-o-nome > p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--cor-texto);
+}
+.voce-preside {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 14px;
+  border: 1px solid var(--cor-campo-borda);
+  border-radius: 12px;
+  font-weight: 400;
+  color: var(--cor-texto-suave);
+  cursor: pointer;
+}
+.voce-preside > svg:first-child {
+  flex: none;
+  color: var(--cor-marca-texto);
+}
+.voce-preside > svg:last-child {
+  flex: none;
+}
+.voce-preside > span {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+.voce-preside strong {
+  font-size: 14px;
+  color: var(--cor-titulo);
+}
+.ajuda-da-busca {
+  gap: 9px;
+}
+.ajuda-da-busca h2 {
+  font-size: 15px;
+}
+.jeito-de-achar {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 0;
+  border-top: 1px solid var(--cor-borda);
+}
+.jeito-de-achar > span:first-child {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--cor-texto-suave);
+}
+.jeito-de-achar > span:last-child {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  color: var(--cor-titulo);
+}
+/* A troca de igreja em Meu perfil › Minha igreja (9.26, parte 4): a igreja de hoje ao lado e a busca */
+.troca-de-igreja {
+  display: grid;
+  grid-template-columns: 320px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.troca-de-igreja-lado {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.igreja-de-hoje {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+}
+.igreja-de-hoje-texto {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 13px;
+  color: var(--cor-texto);
+}
+.igreja-de-hoje-texto > strong {
+  font-size: 15px;
+  line-height: 1.3;
+  color: var(--cor-titulo);
+}
+.igreja-de-hoje-texto strong {
+  color: var(--cor-titulo);
+}
+.igreja-de-hoje-rotulo {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--cor-texto-suave);
+}
+.troca-de-igreja-pedido {
+  gap: 10px;
+}
+.troca-de-igreja-pedido h2 {
+  font-size: 17px;
+}
+.troca-de-igreja-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.troca-de-igreja-campos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.troca-de-igreja-rodape {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12.5px;
+  color: var(--cor-texto-suave);
+}
+/* A secretaria liga o ministro "em regularização" a uma igreja (9.26, parte 5) */
+.ligar-a-igreja-cabecalho {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.ligar-a-igreja-avatar {
+  width: 46px;
+  height: 46px;
+  border-radius: 23px;
+  font-size: 16px;
+}
+.ligar-a-igreja-quem {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+  color: var(--cor-texto-suave);
+}
+.ligar-a-igreja-quem h1 {
+  margin: 0;
+  font-family: var(--letra-titulo);
+  font-size: 20px;
+  line-height: 1.2;
+  color: var(--cor-titulo);
+}
+/* no celular, o ministro numa linha só, abaixo de "‹ Ligar à igreja" */
+.ligar-a-igreja-nome {
+  font-size: 15px;
+  color: var(--cor-titulo);
+}
+.ligar-a-igreja-voltar {
+  margin-bottom: 8px;
+}
+.ligar-a-igreja-colunas {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.ligar-a-igreja-busca {
+  gap: 10px;
+}
+.ligar-a-igreja-busca h2 {
+  font-size: 17px;
+}
+.ligar-a-igreja-escreveu {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 13px;
+  border: 1px solid var(--area-eventos);
+  border-radius: 12px;
+  background: var(--area-eventos-fundo);
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--cor-texto);
+}
+.ligar-a-igreja-escreveu > svg {
+  flex: none;
+  color: var(--area-eventos);
+}
+.ligar-a-igreja-lado {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+/* "Também conhecida como" (9.26, parte 6): as etiquetas com o × e o campo para acrescentar */
+/* A aba Dados da igreja (rodada 39, 9.26, parte 6): o formulário e, ao lado no computador, para que servem os nomes
+   conhecidos e a prova de que o primeiro acha a igreja ("Quem procurar … acha") */
+.dados-igreja-lado,
+.quem-procurar-acha {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.quem-procurar-acha {
+  gap: 8px;
+}
+
+@media (min-width: 900px) {
+  .dados-igreja-colunas {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    gap: 16px;
+    align-items: start;
+  }
+}
+
+.nomes-conhecidos {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.nomes-conhecidos-rotulo {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--cor-titulo);
+}
+.nomes-conhecidos-campo {
+  min-height: 48px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px;
+  border: 1px solid var(--cor-campo-borda);
+  border-radius: 10px;
+  background: var(--cor-campo);
+}
+.nomes-conhecidos-campo:focus-within {
+  outline: 3px solid var(--cor-marca-texto);
+  outline-offset: 2px;
+}
+.nomes-conhecidos-lista {
+  display: contents;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nomes-conhecidos-etiqueta {
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px 0 12px;
+  border-radius: 999px;
+  background: var(--cor-marca-suave);
+  color: var(--cor-marca-texto);
+  font-size: 13.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.nomes-conhecidos-etiqueta button {
+  width: 26px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 13px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.nomes-conhecidos-campo input {
+  flex: 1 1 140px;
+  min-height: 32px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  font-size: 14px;
+}
+.nomes-conhecidos-campo input:focus-visible {
+  outline: none;
+}
+.nomes-conhecidos-dica,
+.nomes-conhecidos-erro {
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+.nomes-conhecidos-dica {
+  color: var(--cor-texto-suave);
+}
+.nomes-conhecidos-erro {
+  color: var(--cor-erro);
+}
+@media (max-width: 899.98px) {
+  .busca-igreja-lista {
+    padding: 6px;
+  }
+  .ligar-a-igreja-cabecalho {
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .ligar-a-igreja-quem {
+    flex-direction: row;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 6px;
+    font-size: 12.5px;
+  }
+  .ligar-a-igreja-quem h1 {
+    font-family: var(--letra);
+    font-size: 15px;
+  }
+  .ligar-a-igreja-colunas {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .ligar-a-igreja-busca {
+    padding: 12px;
+  }
+  .ligar-a-igreja-busca h2 {
+    font-size: 15.5px;
+  }
+  .ligar-a-igreja-escreveu {
+    padding: 9px 11px;
+  }
+  .troca-de-igreja {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .igreja-de-hoje {
+    padding: 10px 12px;
+  }
+  .igreja-de-hoje-texto > strong {
+    font-size: 14px;
+  }
+  .troca-de-igreja-pedido {
+    padding: 12px;
+  }
+  .troca-de-igreja-pedido h2 {
+    font-size: 15.5px;
+  }
+  .troca-de-igreja-campos {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .cartao-igreja-pedido {
+    gap: 8px;
+    padding: 12px;
+  }
+  .seguir-com-o-nome {
+    padding: 10px 11px;
+  }
+  .seguir-com-o-nome-campos {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .voce-preside {
+    padding: 10px 11px;
+  }
+  .busca-igreja-linha {
+    gap: 10px;
+    padding: 9px 10px;
+  }
+  .busca-igreja-nome {
+    font-size: 14px;
+  }
+  .busca-igreja-lista-rola {
+    max-height: 290px;
+    overflow-y: auto;
+  }
+  .busca-igreja-nenhuma {
+    padding: 12px;
+  }
+  .busca-igreja-nenhuma-titulo strong {
+    font-size: 14.5px;
+  }
 }
 
 /* A foto do rosto e o documento do título: o cartão inteiro abre a câmera */
@@ -15825,19 +16546,12 @@ label.botao:has(+ input:focus-visible) {
   }
   .pedido-passo-2 {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
     gap: 22px;
     align-items: start;
   }
   .pedido-passo-2 .pedido-passo-lado {
     padding-top: 62px;
-  }
-  .igreja-pedido-campos {
-    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
-    gap: 10px;
-  }
-  .igreja-pedido-campos:has(> :only-child) {
-    grid-template-columns: minmax(0, 1fr);
   }
   .cartao-arquivo {
     padding: 12px 14px;
@@ -16844,5 +17558,753 @@ button.config-item-nome:hover {
 @media (max-width: 899.98px) {
   .config-lista-escondida {
     display: none;
+  }
+}
+
+/* ---------- O recibo do pagamento (rodada 39, tela 10.11, aprovada em 08/12/2026) ---------- */
+
+/* A folha: sempre branca (é um documento), no claro e no escuro. --k é o tamanho da letra (1 no computador). */
+.folha-recibo {
+  --k: 1;
+  --folha-cinza: #52525b;
+  --folha-linha: #e4e4e7;
+  --folha-marca: #b91c1c;
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  background: #ffffff;
+  color: #18181b;
+  border: 1px solid #d4d4d8;
+  border-radius: calc(14px * var(--k));
+  padding: calc(26px * var(--k)) calc(30px * var(--k));
+  display: flex;
+  flex-direction: column;
+  gap: calc(14px * var(--k));
+  overflow: hidden;
+}
+
+.folha-recibo strong {
+  color: #18181b;
+}
+
+/* a de imprimir (e do PDF): preto no branco, sem a borda */
+.folha-recibo-papel {
+  --folha-marca: #18181b;
+  border: 0;
+  border-radius: 0;
+}
+
+.folha-recibo-topo {
+  display: flex;
+  align-items: flex-start;
+  gap: calc(12px * var(--k));
+  padding-bottom: calc(14px * var(--k));
+  border-bottom: 1px solid var(--folha-linha);
+}
+
+.folha-recibo-marca {
+  flex: none;
+  width: calc(42px * var(--k));
+  height: calc(42px * var(--k));
+  border-radius: calc(12px * var(--k));
+  background: var(--folha-marca);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.folha-recibo-marca svg {
+  width: calc(26px * var(--k));
+  height: calc(26px * var(--k));
+}
+
+.folha-recibo-comep {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: calc(1px * var(--k));
+}
+
+.folha-recibo-comep strong {
+  font-size: calc(16px * var(--k));
+}
+
+.folha-recibo-comep span {
+  font-size: calc(11.5px * var(--k));
+  line-height: 1.3;
+  color: var(--folha-cinza);
+}
+
+.folha-recibo-comep .folha-recibo-sede {
+  font-size: calc(10.5px * var(--k));
+}
+
+.folha-recibo-numero {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.folha-recibo-numero strong {
+  font-family: var(--letra-titulo);
+  font-size: calc(24px * var(--k));
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 1.15;
+}
+
+.folha-recibo-numero span {
+  font-size: calc(14px * var(--k));
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.folha-recibo-valor {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(12px * var(--k));
+}
+
+.folha-recibo-rotulo {
+  font-size: calc(11px * var(--k));
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--folha-cinza);
+}
+
+.folha-recibo-valor strong {
+  font-size: calc(22px * var(--k));
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  border: max(1px, calc(2px * var(--k))) solid #18181b;
+  border-radius: calc(8px * var(--k));
+  padding: calc(4px * var(--k)) calc(14px * var(--k));
+}
+
+.folha-recibo-texto {
+  margin: 0;
+  font-size: calc(15px * var(--k));
+  line-height: 1.6;
+}
+
+.folha-recibo-dados {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: calc(10px * var(--k));
+  padding: calc(10px * var(--k)) calc(12px * var(--k));
+  border-radius: calc(8px * var(--k));
+  background: #f4f4f5;
+}
+
+.folha-recibo-dados div {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: calc(2px * var(--k));
+}
+
+.folha-recibo-dados dt {
+  font-size: calc(10.5px * var(--k));
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--folha-cinza);
+}
+
+.folha-recibo-dados dd {
+  margin: 0;
+  font-size: calc(13.5px * var(--k));
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.folha-recibo-cidade {
+  margin: 0;
+  font-size: calc(14px * var(--k));
+}
+
+.folha-recibo-pe {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: calc(14px * var(--k));
+}
+
+.folha-recibo-quem {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: calc(2px * var(--k));
+}
+
+.folha-recibo-quem .folha-recibo-rotulo {
+  font-size: calc(10.5px * var(--k));
+  letter-spacing: 0.05em;
+}
+
+.folha-recibo-quem strong {
+  font-size: calc(14.5px * var(--k));
+}
+
+.folha-recibo-quem > span:last-child {
+  font-size: calc(12px * var(--k));
+  color: var(--folha-cinza);
+}
+
+.folha-recibo-qr {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(3px * var(--k));
+}
+
+.folha-recibo-qr svg {
+  display: block;
+  width: calc(72px * var(--k));
+  height: calc(72px * var(--k));
+}
+
+.folha-recibo-qr span {
+  font-size: calc(10.5px * var(--k));
+  color: var(--folha-cinza);
+  white-space: nowrap;
+}
+
+.folha-recibo-rodape {
+  margin: 0;
+  padding-top: calc(8px * var(--k));
+  border-top: 1px solid var(--folha-linha);
+  font-size: calc(10.5px * var(--k));
+  line-height: 1.4;
+  color: var(--folha-cinza);
+}
+
+.folha-recibo-carimbo {
+  position: absolute;
+  left: 50%;
+  top: 44%;
+  transform: translate(-50%, -50%) rotate(-14deg);
+  border: calc(4px * var(--k)) solid #b91c1c;
+  border-radius: calc(10px * var(--k));
+  padding: calc(6px * var(--k)) calc(18px * var(--k));
+  font-family: var(--letra-titulo);
+  font-size: calc(38px * var(--k));
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  color: #b91c1c;
+  background: rgb(255 255 255 / 0.82);
+  pointer-events: none;
+}
+
+/* A folha A4 em pé: o recibo na metade de cima e a linha para cortar */
+.pagina-recibo {
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+}
+
+.pagina-recibo-corte {
+  position: relative;
+  margin: 2px 16px 0;
+  border-top: 1px dashed #a1a1aa;
+}
+
+.pagina-recibo-corte span {
+  position: absolute;
+  right: 0;
+  top: -9px;
+  padding-left: 6px;
+  background: #ffffff;
+  font-size: 9.5px;
+  color: #71717a;
+}
+
+/* A prévia na tela da tesouraria: a folha A4 pequena, sobre o cinza */
+.recibo-previa {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  padding: 8px 22px;
+  border-radius: 14px;
+  background: var(--fundo-previa);
+}
+
+.recibo-previa .pagina-recibo {
+  width: 400px;
+  height: 566px;
+  overflow: hidden;
+  box-shadow: 0 3px 14px rgb(0 0 0 / 0.35);
+}
+
+.recibo-previa .folha-recibo {
+  --k: 0.59;
+  padding: 24px 26px 14px;
+}
+
+/* As telas do recibo */
+.cabecalho-recibo-computador {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cabecalho-recibo-computador h1 {
+  margin: 0;
+  font-size: 26px;
+}
+
+.cabecalho-recibo-voltar {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--cor-marca-texto);
+  text-decoration: none;
+}
+
+.recibo-colunas {
+  display: grid;
+  grid-template-columns: 600px minmax(0, 1fr);
+  gap: 22px;
+  align-items: start;
+}
+
+.recibo-colunas-cancelado {
+  grid-template-columns: 560px minmax(0, 1fr);
+  gap: 20px;
+}
+
+.recibo-colunas-cancelado .folha-recibo {
+  --k: 0.93;
+}
+
+.recibo-colunas-previa {
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 20px;
+}
+
+.recibo-colunas-ministro {
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 14px;
+}
+
+.recibo-lado {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.recibo-acoes {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.recibo-acoes .botao {
+  height: 48px;
+  justify-content: center;
+  font-size: 15px;
+}
+
+.recibo-acoes-lado-a-lado {
+  flex-direction: row;
+}
+
+.recibo-acoes-lado-a-lado .botao {
+  flex: 1;
+}
+
+.recibo-cartao-lado {
+  gap: 9px;
+}
+
+.recibo-cartao-lado h2 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.recibo-cartao-titulo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.linhas-com-icone .recibo-linha-cancelada > svg {
+  color: var(--area-pessoas);
+}
+
+/* A faixa verde: "Pagamento registrado: saiu o recibo nº …" */
+.recibo-saiu {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--area-financas);
+  background: var(--area-financas-fundo);
+}
+
+.recibo-saiu-bola {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--area-financas);
+}
+
+.recibo-saiu-texto {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--cor-texto);
+}
+
+.recibo-saiu-texto strong {
+  font-size: 15.5px;
+  color: var(--cor-titulo);
+}
+
+.recibo-saiu-acoes {
+  flex: none;
+  display: flex;
+  gap: 8px;
+}
+
+/* Os pagamentos e os recibos de um ministro */
+.recibo-pagamentos {
+  gap: 8px;
+  padding: 14px 18px 8px;
+}
+
+.recibo-pagamentos h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.recibo-quem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.recibo-quem .avatar-ministro {
+  width: 40px;
+  height: 40px;
+}
+
+.recibo-quem-texto {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  font-size: 12.5px;
+  color: var(--cor-texto-suave);
+}
+
+.recibo-quem-texto strong {
+  font-size: 16px;
+  color: var(--cor-titulo);
+}
+
+.recibo-tabela {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+  color: var(--cor-texto);
+}
+
+.recibo-tabela th {
+  padding: 2px 12px 6px 0;
+  border-bottom: 1px solid var(--cor-borda);
+  text-align: left;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--cor-texto-suave);
+}
+
+.recibo-tabela td {
+  padding: 9px 12px 9px 0;
+  vertical-align: middle;
+}
+
+.recibo-tabela tr + tr td {
+  border-top: 1px solid var(--cor-borda);
+}
+
+.recibo-tabela th:last-child,
+.recibo-tabela td:last-child {
+  padding-right: 0;
+  text-align: right;
+}
+
+.recibo-celula-data,
+.recibo-celula-valor {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.recibo-celula-oque strong {
+  font-size: 14px;
+  color: var(--cor-titulo);
+}
+
+.recibo-celula-detalhe {
+  display: block;
+  font-size: 12.5px;
+  color: var(--cor-texto-suave);
+}
+
+.recibo-numero {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-decoration: none;
+  color: var(--cor-titulo);
+}
+
+.recibo-numero-cancelado {
+  font-size: 13px;
+  text-decoration: line-through;
+  color: var(--area-pessoas);
+}
+
+.recibo-botao-imprimir {
+  height: 38px;
+  padding: 0 12px;
+  font-size: 13.5px;
+}
+
+.recibo-botao-imprimir > svg {
+  color: var(--cor-marca-texto);
+}
+
+/* os botões de contorno do recibo são neutros, como no desenho (o texto na cor do texto, igual ao .botao-linha):
+   Ver, Imprimir, Baixar PDF e Compartilhar; o ícone do Imprimir das linhas continua vermelho (acima) */
+.recibo-acoes .botao-secundario,
+.recibo-acoes-celular-botoes .botao-secundario,
+.recibo-saiu-acoes .botao-secundario,
+.botao-secundario.recibo-botao-imprimir {
+  color: var(--cor-texto);
+}
+
+.recibo-chip-link {
+  text-decoration: none;
+}
+
+/* A página pública "Conferir recibo" */
+.conferir-recibo {
+  max-width: 560px;
+}
+
+.conferir-recibo h1 {
+  margin: 0;
+  font-size: 24px;
+}
+
+.conferir-recibo-titulo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.conferir-recibo-titulo h2 {
+  margin: 0;
+}
+
+.conferir-recibo-dados {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.conferir-recibo-dados dt {
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--cor-texto-suave);
+}
+
+.conferir-recibo-dados dd {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--cor-titulo);
+}
+
+.conferir-recibo-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-weight: 600;
+}
+
+@media (max-width: 899.98px) {
+  .recibo-colunas,
+  .recibo-colunas-cancelado,
+  .recibo-colunas-previa,
+  .recibo-colunas-ministro {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .recibo-colunas .folha-recibo {
+    --k: 0.86;
+    padding: 16px 15px;
+  }
+
+  .recibo-colunas-cancelado .folha-recibo {
+    --k: 0.7;
+    padding: 14px;
+  }
+
+  .recibo-previa {
+    padding: 14px 0;
+  }
+
+  .recibo-previa .pagina-recibo {
+    width: 340px;
+    height: 481px;
+  }
+
+  .recibo-previa .folha-recibo {
+    --k: 0.5;
+    padding: 20px 22px 14px;
+  }
+
+  .recibo-acoes-celular-botoes {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .recibo-acoes-celular-botoes .botao {
+    height: 50px;
+    justify-content: center;
+    font-size: 16px;
+  }
+
+  .recibo-saiu {
+    padding: 11px 12px;
+  }
+
+  .recibo-saiu-bola {
+    width: 32px;
+    height: 32px;
+  }
+
+  .recibo-saiu-texto strong {
+    font-size: 14.5px;
+  }
+
+  .recibo-pagamentos {
+    padding: 12px 14px 6px;
+  }
+
+  .recibo-pagamentos h2 {
+    font-size: 15px;
+  }
+
+  .recibo-quem .avatar-ministro {
+    width: 36px;
+    height: 36px;
+  }
+
+  .recibo-quem-texto strong {
+    font-size: 15px;
+  }
+
+  .recibo-tabela,
+  .recibo-tabela tbody {
+    display: block;
+  }
+
+  .recibo-tabela tr {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 0;
+  }
+
+  .recibo-tabela tr + tr {
+    border-top: 1px solid var(--cor-borda);
+  }
+
+  .recibo-tabela tr + tr td {
+    border-top: 0;
+  }
+
+  .recibo-tabela td {
+    padding: 0;
+  }
+
+  .recibo-tabela .recibo-celula-data {
+    display: none;
+  }
+
+  .recibo-celula-oque {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .conferir-recibo-dados {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* No papel (e no PDF): só a folha A4, o recibo na metade de cima */
+@page recibo {
+  size: A4 portrait;
+  margin: 12mm 14mm;
+}
+
+@media print {
+  .recibo-tela .nao-imprimir {
+    display: none !important;
+  }
+
+  .recibo-impressao {
+    display: block !important;
+    page: recibo;
+  }
+
+  .recibo-impressao .pagina-recibo {
+    width: 100%;
+  }
+
+  .recibo-impressao .folha-recibo {
+    --k: 0.95;
+    padding: 0 0 5mm;
+  }
+
+  .recibo-impressao .pagina-recibo-corte {
+    margin: 0;
   }
 }

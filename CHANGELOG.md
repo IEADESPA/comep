@@ -20,6 +20,15 @@ Em preparo para a reunião de 14/12/2026, cada um no seu ramo, com a revisão no
 - **A licença do código** (arquivo `LICENSE.md`): todos os direitos reservados, com a autorização gratuita para entidades religiosas e sem fins lucrativos, como no repositório da IEADESPA.
 - **Quando o banco de dados demora, a tela não fica mais parada no "Carregando…"** (issue #84): ela avisa e mostra o botão "Tentar de novo". Numa gravação, avisa que pode ter sido gravado, para a pessoa conferir antes de mandar de novo; no Termo de privacidade, pede para tocar de novo, e quem já tinha aceitado entra.
 
+Da Onda 1, que não vai à produção na semana da reunião:
+
+- **A busca da igreja e o recibo do pagamento** (rodada 39): ao escolher a igreja (no pedido, na troca de igreja e quando a secretaria liga o ministro), uma busca só, pelo CNPJ, pela sigla, pelo nome ou por um nome pelo qual a igreja é conhecida (que não pode ser a sigla de outra igreja: a sigla oficial ganha, e o presidente da igreja que tinha o nome recebe um aviso no sino). A sigla não se repete nem escrita de outro jeito (IBFAV, I.B.F.A.V. e IBF AV são a mesma); a secretaria, ao ligar o ministro, acha a igreja também pelo que ele escreveu no pedido, com o bairro. E todo pagamento confirmado pela tesouraria ganha um recibo com número (0001/2027), com um aviso só no sino, para imprimir, baixar em PDF e conferir pelo QR, sem o nome.
+
+Da Onda 1 (a produção até 23/12/2026, depois da reunião):
+
+- **As cobranças das mensalidades esperam a AGO:** até lá, nada é gerado, nem pelo botão "Gerar agora". Depois da AGO, com os valores aprovados lançados, a tesouraria ou a presidência liberam a cobrança (uma vez só), e o sistema passa a gerar sozinho, todo dia às 3 h, o que falta no exercício. A liberação só abre com os valores aprovados pela assembleia (a data e a ata) e gera as cobranças na hora. Nenhuma mensalidade nasce vencida: a que já venceu no dia da liberação não é gerada, quem é cadastrado depois dela paga a partir do cadastro, e o anual de quem escolheu cobre os mesmos meses.
+- **Os prazos da regularização das igrejas na virada do ano:** o documento mandado dentro do prazo e ainda na conferência não suspende a igreja, e a recusa dá 7 dias inteiros para mandar de novo.
+
 Mudanças feitas na configuração da produção, sem versão nova (decisões do presidente): a cobrança passou a começar em
 01/04/2027, e a carga inicial dos associados vai até a AGO de 28/04/2027 (07/12/2026).
 

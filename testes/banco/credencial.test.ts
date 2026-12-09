@@ -109,9 +109,11 @@ describe('Fase 3.1 — dados da credencial', () => {
       chamar(pastor, "update public.igrejas set cnpj = '11222333000181' where id = $1", [igreja]),
       erroComCodigo(SEM_PERMISSAO),
     )
+    // A sigla é única pela regra da busca (20261208170000): o gatilho barra antes do índice, com a mensagem de sempre
+    // (o 23505 do índice, a última guarda, fica provado em sigla_da_igreja.test.ts)
     await assert.rejects(
       chamar(secretaria, "insert into public.igrejas (nome, sigla) values ('Outra Igreja', 'iet')"),
-      erroComCodigo(DUPLICADO),
+      (erro: { code?: string; message?: string }) => erro.code === 'P0001' && erro.message === 'Já existe uma igreja com essa sigla.',
     )
   })
 

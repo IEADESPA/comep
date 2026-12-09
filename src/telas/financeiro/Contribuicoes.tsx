@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { MostrarCarga } from '../../componentes/Basicos'
 import { Chip } from '../../componentes/Telas'
 import { ok } from '../../dados/cliente'
@@ -26,6 +26,7 @@ import { useCarregar } from '../../estado/useCarregar'
 import { useUmaVez } from '../../estado/useUmaVez'
 import { contemTexto, hojeIso, iniciaisDe } from '../../utilitarios/formatos'
 import { TaxaInscricao, Valores, Vencimentos } from './ConfigFinanceiro'
+import { abrirOReciboQueSaiu } from './depoisDoPagamento'
 import { Medidor } from './comum'
 import { contarPlanos } from './planos'
 import { plural, porcento, useExercicio, type Concluir } from './util'
@@ -222,7 +223,7 @@ function LinhaPessoa({ p, opera, minha, concluir }: { p: Pessoa; opera: boolean;
         {iniciaisDe(p.nome)}
       </span>
       <span className="linha-corpo">
-        <strong>{p.nome}</strong>
+        <strong>{opera ? <Link to={`/financeiro/contribuicoes/ministros/${p.pessoa_id}`}>{p.nome}</Link> : p.nome}</strong>
         <span>
           nº {p.numero_registro} · {p.igreja ?? SEM_IGREJA}
         </span>
@@ -349,6 +350,7 @@ function RegistrarPagamento({ pessoaId, nome, concluir }: { pessoaId: string; no
   const [observacao, setObservacao] = useState('')
   const [motivo, setMotivo] = useState('')
   const [enviando, umaVez] = useUmaVez()
+  const navegar = useNavigate()
 
   return (
     <MostrarCarga carga={carga} recarregar={recarregar}>
@@ -364,12 +366,11 @@ function RegistrarPagamento({ pessoaId, nome, concluir }: { pessoaId: string; no
                 e.preventDefault()
                 const c = cobrancas.find((x) => x.id === cobrancaId)
                 if (!c) return
-                await umaVez(async () =>
-                  concluir(
-                    await registrarPagamento(c.id, data, Number(c.valor), forma, observacao),
-                    `Pagamento de ${nome} registrado (${nomeDaCobranca(c)}).`,
-                  ),
-                )
+                await umaVez(async () => {
+                  const r = await registrarPagamento(c.id, data, Number(c.valor), forma, observacao)
+                  // saiu o recibo: a tesouraria vai para os pagamentos e recibos do ministro (rodada 39, tela 10.11)
+                  if (concluir(r, `Pagamento de ${nome} registrado (${nomeDaCobranca(c)}).`)) await abrirOReciboQueSaiu(navegar, pessoaId, c.id)
+                })
               }}
             >
               <label>
@@ -524,7 +525,12 @@ function TabelaPorIgreja({ exercicio, atual, aoEscolher }: { exercicio: number; 
   )
 }
 
-/** /financeiro/contribuicoes/cobrancas — gerar as cobranças do exercício e o resumo dele. */
+/**
+ * /financeiro/contribuicoes/cobrancas — o resumo do exercício e o "Gerar agora". As cobranças esperam a liberação depois da
+ * AGO (decisão do presidente de 07/12/2026; a AGO não tem data fixa, rodada 41). A liberação gera na hora as do exercício
+ * (a pergunta 3, 09/12/2026); depois, a rotina das 3 h gera sozinha o que faltar, sem nascer vencida (quem é cadastrado
+ * depois paga a partir do cadastro: a pergunta 4).
+ */
 export function CobrancasDoAno({ concluir, somenteLeitura }: { concluir: Concluir; somenteLeitura: boolean }) {
   const hoje = hojeIso()
   const atual = exercicioDe(hoje)
@@ -556,13 +562,17 @@ export function CobrancasDoAno({ concluir, somenteLeitura }: { concluir: Conclui
               })
             }
           >
-            Gerar cobranças do exercício
+            Gerar agora
           </button>
         )}
       </div>
       <p className="detalhe">
-        Gera, para cada associado ativo, as mensalidades (ou a anuidade, para quem escolheu) pelo valor da categoria. Jubilado não
-        recebe cobrança. Pode gerar de novo quando entrar associado novo: nada se repete.
+        As cobranças esperam a liberação depois da AGO, que pode mudar os valores: até lá, nada é gerado, nem sozinho nem pelo
+        &quot;Gerar agora&quot;. A liberação gera na hora as do exercício, e nenhuma mensalidade nasce vencida: a que já venceu
+        não é gerada, e quem é cadastrado depois paga a partir do cadastro. Depois, o sistema gera sozinho, todo dia às 3 h,
+        as cobranças que faltam para cada associado ativo: as mensalidades (ou a anuidade,
+        para quem escolheu) pelo valor da categoria. Jubilado não recebe cobrança. &quot;Gerar agora&quot; faz o mesmo na hora, para o
+        exercício escolhido: nada se repete.
       </p>
       <ResumoCobrancas key={`${exercicio}-${versao}`} exercicio={exercicio} hoje={hoje} />
     </>

@@ -1,8 +1,10 @@
 // Fase 2.1: contribuições — a tesouraria gera, o associado escolhe o plano e informa o pagamento, a tesouraria confirma.
-// Associado FICTÍCIO criado pelo próprio teste (e arquivado no fim). Vale em qualquer dia do ano.
+// Associado FICTÍCIO criado pelo próprio teste (e arquivado no fim). Vale em qualquer dia do ano, menos de 10 a 31 de março
+// (aí o recém-cadastrado não tem mensalidade nenhuma no exercício: a pergunta 4, em exercicio.ts).
 // D-16: os planos em "Valores e planos" contam só quem paga hoje.
 import { expect, test, type Page } from './base'
 import { abrirFuncao, arquivarAssociadoDeTeste, criarAssociadoComLogin, mensagemNaTela, sufixoUnico, trocarPara } from './ajuda'
+import { anuidadeDeQuemEntraHoje, exercicioAtual, mensalidadesDeQuemEntraHoje, SEM_MENSALIDADE_NO_FIM_DE_MARCO } from './exercicio'
 
 const COMPROVANTE = {
   name: 'pix.pdf',
@@ -26,20 +28,17 @@ async function arquivarSobrasDeRodadasAnteriores(page: Page) {
   for (const sobra of sobras) await arquivarAssociadoDeTeste(page, sobra)
 }
 
-function exercicioAtual(): string {
-  const hoje = new Date()
-  const ano = hoje.getMonth() + 1 >= 4 ? hoje.getFullYear() : hoje.getFullYear() - 1
-  return `${ano}/${ano + 1}`
-}
-
 test('a tesouraria gera as cobranças; o associado escolhe a anuidade e informa o pagamento; a tesouraria confirma', async ({
   page,
 }, info) => {
+  test.skip(mensalidadesDeQuemEntraHoje() === 0, SEM_MENSALIDADE_NO_FIM_DE_MARCO)
   test.setTimeout(240_000)
   await arquivarSobrasDeRodadasAnteriores(page)
   const sufixo = sufixoUnico(info.project.name)
   const nome = `${PREFIXO} ${sufixo}`
   const anuidade = `Anuidade ${exercicioAtual()}`
+  const meses = mensalidadesDeQuemEntraHoje()
+  const valorDaAnuidade = anuidadeDeQuemEntraHoje()
   const associado = await criarAssociadoComLogin(page, {
     nome,
     email: `e2e.contribuinte.${sufixo}@example.com`,
@@ -51,18 +50,25 @@ test('a tesouraria gera as cobranças; o associado escolhe a anuidade e informa 
   await trocarPara(page, 'presidencia')
   await page.goto('financeiro')
   await abrirFuncao(page, 'Cobranças do ano', 'Contribuições')
-  await page.getByRole('button', { name: 'Gerar cobranças do exercício' }).click()
+  // A tela diz a verdade: as cobranças esperam a liberação depois da AGO (decisão do presidente de 07/12/2026; sem data
+  // fixa e sem nascer vencida, rodada 41). No banco de teste (de_teste), a migração 20261208090000 já libera a cobrança,
+  // e o "Gerar agora" gera. A verificação do GitHub não aplica migração: as do ramo têm de estar no comep-teste antes.
+  await expect(page.getByText(/As cobranças esperam a liberação depois da AGO, que pode mudar os valores/)).toBeVisible()
+  await expect(page.getByText(/nenhuma mensalidade nasce vencida/)).toBeVisible()
+  await expect(page.getByText(/quem é cadastrado depois paga a partir do cadastro/)).toBeVisible()
+  await page.getByRole('button', { name: 'Gerar agora' }).click()
   await expect(mensagemNaTela(page, /cobrança\(s\) gerada\(s\)/)).toBeVisible()
 
-  // 2. O associado vê as mensalidades, escolhe a anuidade e informa o pagamento
+  // 2. O associado vê as mensalidades, escolhe a anuidade e informa o pagamento. Ele foi cadastrado hoje: só as que
+  // vencem depois de hoje (a pergunta 4), e nenhuma vencida
   await trocarPara(page, associado)
   await page.goto('minhas-mensalidades')
-  await expect(page.getByRole('list', { name: 'Contribuições do exercício' }).getByRole('listitem')).toHaveCount(12)
+  await expect(page.getByRole('list', { name: 'Contribuições do exercício' }).getByRole('listitem')).toHaveCount(meses)
   await page.getByRole('button', { name: 'Prefiro pagar o ano inteiro (anuidade)' }).click()
   await expect(mensagemNaTela(page, 'Plano anual escolhido')).toBeVisible()
   const lista = page.getByRole('list', { name: 'Contribuições do exercício' })
   await expect(lista.getByRole('listitem')).toHaveCount(1)
-  await expect(lista).toContainText(`${anuidade} — R$ 200,00`)
+  await expect(lista).toContainText(`${anuidade} — ${valorDaAnuidade}`)
 
   // Sem comprovante, o PIX é recusado na própria tela
   await page.getByRole('checkbox', { name: new RegExp(`^${anuidade}`) }).check()
@@ -78,7 +84,7 @@ test('a tesouraria gera as cobranças; o associado escolhe a anuidade e informa 
   await page.goto('financeiro')
   await expect(page).toHaveURL(/\/financeiro\/comprovantes$/)
   const pagamento = page.getByRole('listitem', { name: `Pagamento de ${nome}` })
-  await expect(pagamento).toContainText(`${anuidade} · R$ 200,00`)
+  await expect(pagamento).toContainText(`${anuidade} · ${valorDaAnuidade}`)
   await expect(pagamento.getByRole('link', { name: 'Ver comprovante' })).toBeVisible()
   await pagamento.getByRole('button', { name: 'Confirmar', exact: true }).click()
   await expect(mensagemNaTela(page, `Pagamento de ${nome} confirmado`)).toBeVisible()
@@ -91,7 +97,7 @@ test('a tesouraria gera as cobranças; o associado escolhe a anuidade e informa 
   // O pagamento confirmado entrou sozinho no caixa (PIX → conta bancária)
   await abrirFuncao(page, 'Caixa')
   const noCaixa = page.getByRole('listitem', { name: `Contribuição de ${nome} — ${anuidade.toLowerCase()}` })
-  await expect(noCaixa).toContainText('R$ 200,00')
+  await expect(noCaixa).toContainText(valorDaAnuidade)
 
   // D-05: o "De onde veio" leva cada um a uma tela que abre. A presidência vai à ficha do ministro…
   const origem = noCaixa.getByRole('link', { name: `${anuidade} de ${nome}`, exact: true })

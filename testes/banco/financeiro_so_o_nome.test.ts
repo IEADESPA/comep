@@ -7,7 +7,7 @@
 import type { PGlite } from '@electric-sql/pglite'
 import assert from 'node:assert/strict'
 import { before, describe, it } from 'node:test'
-import { como, criarBanco, criarUsuario, darPerfil, erroComCodigo } from './ambiente.ts'
+import { CADASTRADO_HA_TEMPO, como, criarBanco, criarUsuario, darPerfil, erroComCodigo } from './ambiente.ts'
 
 const SEM_PERMISSAO = '42501'
 
@@ -56,8 +56,8 @@ describe('S6-04 — a tesouraria e o Conselho Fiscal veem só o nome e o número
       [pessoa.jubilado, true],
     ] as const) {
       await db.query(
-        "insert into public.associados (pessoa_id, forma_admissao, admitido_em, jubilado, observacoes) values ($1, 'cadastro_inicial', '2020-01-01', $2, 'Observação interna da secretaria (fictícia)')",
-        [quem, isento],
+        "insert into public.associados (pessoa_id, forma_admissao, admitido_em, jubilado, observacoes, criado_em) values ($1, 'cadastro_inicial', '2020-01-01', $2, 'Observação interna da secretaria (fictícia)', $3)",
+        [quem, isento, CADASTRADO_HA_TEMPO],
       )
       await db.query('insert into public.titulos_pessoa (pessoa_id, titulo_id) values ($1, $2)', [quem, titulo])
       await db.query("insert into public.vinculos_igreja (pessoa_id, igreja_id, funcao) values ($1, $2, 'Pastor auxiliar')", [quem, igreja])
