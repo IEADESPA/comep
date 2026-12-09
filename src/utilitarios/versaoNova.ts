@@ -1,14 +1,17 @@
 // A versão nova do aplicativo, sem o navegador (rodada 40, tela 13.12, aprovada em 08/12/2026; issue #132). O app fica
 // guardado no aparelho (service worker) e abre primeiro a versão guardada; publicada uma nova, o service worker novo
 // assume sozinho. O vigia decide o que fazer com a página que está na tela, que é a de antes:
-//   * fora de um cadastro, nada na hora: a versão nova entra sozinha quando a pessoa muda de tela (a recarga troca a
-//     tela que ela pediu, e nada se perde);
-//   * no meio de um cadastro (a "área crítica": cadastros em passos, formulários de documento, entrar e senha) ou com
-//     algo digitado na tela, nunca recarrega sozinho: o aviso no alto, com "Depois" e "Atualizar";
+//   * fora de um cadastro, nada na hora, nem o aviso (mesmo com uma busca digitada): a versão nova entra sozinha quando
+//     a pessoa muda de tela (a recarga troca a tela que ela pediu, e nada se perde). O aviso é só das áreas críticas
+//     (o comentário do presidente na 13.12; M3 do portão de 09/12);
+//   * no meio de um cadastro (a "área crítica": cadastros em passos, formulários de documento, entrar e senha) com algo
+//     digitado, nunca recarrega sozinho: o aviso no alto, com "Depois" e "Atualizar";
 //   * "Depois" fecha o aviso; ele volta quando o cadastro é mandado ("agora dá para atualizar sem perder nada"), e a
 //     troca de tela seguinte já leva a versão nova.
 // O que vale como "digitou": qualquer campo mexido desde que a pessoa entrou na área crítica, mesmo que o campo já
-// tenha saído da tela (os passos anteriores de um cadastro; M1 do portão de 08/12).
+// tenha saído da tela (os passos anteriores de um cadastro; M1 do portão de 08/12). O digitado fora de uma área (uma
+// busca na lista) não entra nessa conta, só o campo dele que ainda estiver na tela (m3 do portão de 09/12); de uma área
+// para a outra, a conta segue (o e-mail de "entrar" que vai para o primeiro acesso; C4 do portão de 08/12).
 
 export type TipoDoAviso = 'cadastro' | 'tela' | 'enviado'
 /** A área crítica: 'cadastro' (formulário que se manda) ou 'tela' (entrar, primeiro acesso, nova senha). */
@@ -70,10 +73,11 @@ export function criarVigiaDaVersao(amb: AmbienteDaVersao) {
     if (amb.agora() - amb.lerUltimaRecarga() < TRAVA_DA_RECARGA_MS) return
     recarregar()
   }
+  /** o aviso no alto, só numa área crítica (fora dela, a troca de tela leva a versão nova) */
   function avisarSeFor() {
-    if (dispensado) return
     const area = areaAtual()
-    mudarAviso(area ? { tipo: area.modo, oQue: area.oQue } : { tipo: 'tela', oQue: '' })
+    if (dispensado || !area) return
+    mudarAviso({ tipo: area.modo, oQue: area.oQue })
   }
 
   return {
@@ -86,9 +90,9 @@ export function criarVigiaDaVersao(amb: AmbienteDaVersao) {
         if (i >= 0) areas.splice(i, 1)
       }
     },
-    /** A pessoa digitou ou escolheu algo num campo. */
+    /** A pessoa digitou ou escolheu algo num campo (conta só numa área crítica; m3). */
     anotarDigitacao() {
-      mexeu = true
+      if (areas.length > 0) mexeu = true
     },
     /**
      * O service worker novo assumiu. `outraVersao`: a versão publicada é outra que a desta página? Se é a mesma (o
@@ -98,7 +102,7 @@ export function criarVigiaDaVersao(amb: AmbienteDaVersao) {
     versaoNovaAssumiu(outraVersao: boolean) {
       if (!outraVersao || esperando) return
       esperando = true
-      if ((areas.length > 0 && mexeu) || amb.haCampoMexido()) avisarSeFor()
+      if (areas.length > 0 && (mexeu || amb.haCampoMexido())) avisarSeFor()
     },
     /** A pessoa mudou de tela (o endereço mudou). */
     trocouDeTela() {

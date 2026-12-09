@@ -52,15 +52,28 @@ describe('a versão nova fora de um cadastro: entra sozinha na troca de tela', (
     assert.equal(vigia.aviso(), null)
   })
 
-  it('com algo digitado na tela (uma busca, por exemplo), avisa em vez de recarregar; ao mudar de tela, entra', () => {
+  it('com algo digitado fora de um cadastro (uma busca), nem aviso nem recarga: a faixa é só das áreas críticas (M3)', () => {
+    // o comentário do presidente na 13.12: "essa tarja só pode estar em áreas muito específicas do sistema"
     const { vigia, r } = montar({ campoNaTela: true })
     vigia.anotarDigitacao()
     vigia.versaoNovaAssumiu(true)
     assert.equal(r.recargas, 0)
-    assert.equal(vigia.aviso()?.tipo, 'tela')
+    assert.equal(vigia.aviso(), null)
     r.campoNaTela = false // a tela da busca saiu
     vigia.trocouDeTela()
     assert.equal(r.recargas, 1)
+    assert.equal(vigia.aviso(), null)
+  })
+
+  it('digitou numa busca e abriu um cadastro ainda vazio: a versão nova entra na troca de tela, sem aviso (m3)', () => {
+    const { vigia, r } = montar({ campoNaTela: true })
+    vigia.anotarDigitacao()
+    vigia.versaoNovaAssumiu(true)
+    r.campoNaTela = false // a busca saiu da tela...
+    vigia.entrarNaArea('cadastro', 'o cadastro') // ...e o cadastro vazio entrou (o React liga a área antes do vigia da troca)
+    vigia.trocouDeTela()
+    assert.equal(r.recargas, 1)
+    assert.equal(vigia.aviso(), null)
   })
 })
 
