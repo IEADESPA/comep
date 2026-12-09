@@ -17129,23 +17129,63 @@ button.config-item-nome:hover {
 
 /* A página pública "Conferir recibo" */
 .conferir-recibo {
-  max-width: 560px;
+  max-width: 660px;
 }
 
 .conferir-recibo h1 {
   margin: 0;
-  font-size: 24px;
+  font-size: 30px;
+}
+
+/* o resultado: a faixa à esquerda e o título na cor dele (verde, vale; vermelho, cancelado), como na rodada 43 */
+.conferir-recibo-vale,
+.conferir-recibo-cancelado {
+  border-left: 4px solid var(--area-cor);
 }
 
 .conferir-recibo-titulo {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
 }
 
 .conferir-recibo-titulo h2 {
   margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 24px;
+}
+
+.conferir-recibo-vale .conferir-recibo-titulo h2,
+.conferir-recibo-cancelado .conferir-recibo-titulo h2 {
+  color: var(--area-cor);
+}
+
+.conferir-recibo-texto {
+  margin: 0;
+  font-size: 14px;
+  color: var(--cor-texto);
+}
+
+.conferir-recibo-linha {
+  display: flex;
+  gap: 10px;
+}
+
+.conferir-recibo-linha input {
+  flex: 1;
+}
+
+.conferir-recibo-linha .botao {
+  white-space: nowrap;
+}
+
+.conferir-recibo-form .detalhe {
+  margin: 0;
+  font-size: 12.5px;
 }
 
 .conferir-recibo-dados {
@@ -17171,11 +17211,14 @@ button.config-item-nome:hover {
   color: var(--cor-titulo);
 }
 
+.conferir-recibo-form {
+  gap: 10px;
+}
+
 .conferir-recibo-form label {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-weight: 600;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--cor-titulo);
 }
 
 @media (max-width: 899.98px) {
@@ -17286,8 +17329,17 @@ button.config-item-nome:hover {
     min-width: 0;
   }
 
+  /* no celular, o número e a data lado a lado; o valor embaixo */
   .conferir-recibo-dados {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .conferir-recibo h1 {
+    font-size: 26px;
+  }
+
+  .conferir-recibo-titulo h2 {
+    font-size: 21px;
   }
 }
 
@@ -17715,9 +17767,20 @@ button.config-item-nome:hover {
 
 .modelo-exclusivo-receber {
   display: grid;
-  grid-template-columns: 170px 150px minmax(0, 1fr);
+  /* o botão cabe numa linha só; a data e a forma cedem, como no desenho */
+  grid-template-columns: minmax(0, 170px) minmax(0, 150px) auto;
   gap: 10px;
   align-items: end;
+}
+
+.modelo-exclusivo-receber input,
+.modelo-exclusivo-receber select {
+  height: 48px;
+}
+
+.modelo-exclusivo-receber .botao {
+  white-space: nowrap;
+  margin-bottom: 4px;
 }
 
 .modelo-exclusivo-receber label {
@@ -17731,6 +17794,7 @@ button.config-item-nome:hover {
 .modelo-exclusivo-botao {
   display: flex;
   justify-content: flex-end;
+  margin-left: 10px;
 }
 
 .modelo-exclusivo-acoes {
@@ -17834,6 +17898,11 @@ button.config-item-nome:hover {
 
   .modelo-exclusivo-botao {
     grid-column: 1 / -1;
+    margin-left: 0;
+  }
+
+  .modelo-exclusivo-receber .botao {
+    margin-bottom: 0;
   }
 
   .modelo-exclusivo-botao .botao {
