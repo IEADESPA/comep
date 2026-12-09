@@ -260,7 +260,11 @@ function ConferirAcrescentados({
             )}
           </ul>
         </section>
-        <Decisao rotulo={n === 1 ? 'Cargo acrescentado' : 'Cargos acrescentados'} aoDecidir={(aceito, motivo) => conferirCargosAcrescentados(ata.id, aceito, motivo)} />
+        {/* só os cargos desta página: o que chegar depois de ela abrir continua esperando (M1 do portão) */}
+        <Decisao
+          rotulo={n === 1 ? 'Cargo acrescentado' : 'Cargos acrescentados'}
+          aoDecidir={(aceito, motivo) => conferirCargosAcrescentados(ata.id, novos.map((m) => m.id), aceito, motivo)}
+        />
       </div>
       <aside className="coluna-lado">
         <section className="bloco" aria-label="Ao aceitar">

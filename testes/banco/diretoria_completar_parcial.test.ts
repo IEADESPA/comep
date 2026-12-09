@@ -79,8 +79,16 @@ describe('A diretoria das igrejas: completar a ata, a eleição parcial e o limi
         JSON.stringify({ diretoria, partes, pela_secretaria: pelaSecretaria }),
       ])
     )[0].n
-  const conferirAcrescentados = (quem: string, ata: string, aceito: boolean, motivo: string | null = null) =>
-    chamar(quem, 'select public.conferir_cargos_acrescentados($1, $2, $3)', [ata, aceito, motivo])
+  /** Os cargos acrescentados que esperam na ata: o que a página de conferir mostra à secretaria quando abre. */
+  const pendentesDaAta = async (ata: string) =>
+    (
+      await db.query<{ id: string }>("select id from public.igreja_diretoria where documento_id = $1 and conferencia = 'pendente' and arquivado_em is null order by ordem", [
+        ata,
+      ])
+    ).rows.map((r) => r.id)
+  /** A secretaria confere os cargos que viu (sem `vistos`: os que esperam agora, como a página que acabou de abrir). */
+  const conferirAcrescentados = async (quem: string, ata: string, aceito: boolean, motivo: string | null = null, vistos?: string[]) =>
+    chamar(quem, 'select public.conferir_cargos_acrescentados($1, $2::uuid[], $3, $4)', [ata, vistos ?? (await pendentesDaAta(ata)), aceito, motivo])
   const conferir = (quem: string, doc: string, aceito = true, motivo: string | null = null) =>
     chamar(quem, 'select public.conferir_documento_igreja($1, $2, $3)', [doc, aceito, motivo])
   const linhasDaAta = (ata: string) =>
@@ -97,14 +105,15 @@ describe('A diretoria das igrejas: completar a ata, a eleição parcial e o limi
   const validade = (doc: string) => um<{ valido_de: string; valido_ate: string | null }>('select valido_de::text, valido_ate::text from public.igreja_documentos where id = $1', [doc])
   const mandatoAte = async (igreja: string) => (await um<{ s: { mandato_ate: string | null } }>('select interno.situacao_igreja($1) as s', [igreja])).s.mandato_ate
   const linhaDoCargo = async (ata: string, cargo: string) => (await linhasDaAta(ata)).find((l) => l.cargo === cargo)!
-  const presideA = async (usuario: string) =>
+  const preside = async (usuario: string, igreja: string) =>
     (
       await um<{ sim: boolean }>(
         `select exists (select 1 from public.vinculos_igreja v where v.pessoa_id = $1 and v.igreja_id = $2 and v.pastor_presidente
                         and v.fim is null and v.arquivado_em is null) as sim`,
-        [pessoa[usuario], igrejaA],
+        [pessoa[usuario], igreja],
       )
     ).sim
+  const presideA = (usuario: string) => preside(usuario, igrejaA)
   const temPerfil = async (usuario: string, perfil: string) =>
     (await um<{ sim: boolean }>('select exists (select 1 from public.perfis_acesso where pessoa_id = $1 and perfil = $2 and arquivado_em is null) as sim', [pessoa[usuario], perfil])).sim
   const avisos = (usuario: string) =>
@@ -226,6 +235,8 @@ describe('A diretoria das igrejas: completar a ata, a eleição parcial e o limi
     it('as regras: a ata conferida e em vigor, a posse dentro da ata, o fim depois da posse, o ministro associado, o nome completo', async () => {
       const ruim: Membro[][] = [
         [{ cargo: 'Vogal', nome: 'Pessoa Fictícia Vogal', inicio: somar(posseA, -1), fim: fimA }],
+        // a posse depois do fim da ata: a linha nunca valeria (m7 do portão de 09/12/2026)
+        [{ cargo: 'Vogal', nome: 'Pessoa Fictícia Vogal', inicio: somar(fimA, 1), fim: anos(somar(fimA, 1), 1) }],
         [{ cargo: 'Vogal', nome: 'Pessoa Fictícia Vogal', inicio: posseA, fim: posseA }],
         [{ cargo: 'Vogal', nome: 'Pessoa Fictícia Vogal', inicio: posseA, fim: anos(posseA, 21) }],
         [{ cargo: 'Vogal', nome: 'Ana', inicio: posseA, fim: fimA }],
@@ -266,6 +277,40 @@ describe('A diretoria das igrejas: completar a ata, a eleição parcial e o limi
       await assert.rejects(acrescentar(pastorA, ataA, demais), erroComCodigo(BLOQUEADO_PELO_BANCO))
       assert.equal(await acrescentar(pastorA, ataA, demais.slice(1)), 30 - ativos)
       await conferirAcrescentados(secretaria, ataA, false, 'Teste: os vogais não estão na ata')
+    })
+
+    it('ninguém confere o cargo que ele mesmo acrescentou pela Minha igreja, nem a secretaria; a presidência confere', async () => {
+      // a secretaria que manda pela Minha igreja (e não pela ficha) espera a conferência de outra pessoa (M5 do portão)
+      await acrescentar(secretaria, ataB, [{ cargo: 'Conselheiro', nome: 'Conselheiro Fictício da Igreja B', inicio: posseA, fim: fimA }], false)
+      assert.equal((await linhaDoCargo(ataB, 'Conselheiro')).conferencia, 'pendente')
+      await assert.rejects(conferirAcrescentados(secretaria, ataB, true), erroComCodigo(SEM_PERMISSAO))
+      await conferirAcrescentados(presidencia, ataB, false, 'Teste: o conselheiro não está nesta ata')
+      assert.equal((await linhaDoCargo(ataB, 'Conselheiro')).conferencia, 'recusado')
+    })
+
+    it('a secretaria aceita só os cargos que viu: o acrescentado depois de ela abrir a página continua esperando e não dá acesso', async () => {
+      const ministroB = await ministro('ministro.b@diretoria.local', 'Ministro Fictício da Igreja B', igrejaB)
+      await acrescentar(pastorB, ataB, [{ cargo: 'Vogal', nome: 'Vogal Fictício Visto Pela Secretaria', inicio: posseA, fim: fimA }])
+      const vistos = await pendentesDaAta(ataB)
+      assert.equal(vistos.length, 1)
+      // enquanto ela lê a ata, quem preside acrescenta outro, ligado a um ministro da igreja (M1 do portão)
+      await acrescentar(pastorB, ataB, [{ cargo: 'Secretário', pessoa_id: pessoa[ministroB], inicio: posseA, fim: fimA }])
+      await conferirAcrescentados(secretaria, ataB, true, null, vistos)
+      const vale = (await queVale(igrejaB)).map((m) => m.cargo)
+      assert.ok(vale.includes('Vogal'))
+      assert.ok(!vale.includes('Secretário'))
+      const naoVisto = await linhaDoCargo(ataB, 'Secretário')
+      assert.equal(naoVisto.conferencia, 'pendente')
+      await assert.rejects(chamar(pastorB, 'select public.dar_acesso_editor($1, $2, true)', [igrejaB, naoVisto.id]), erroComCodigo(BLOQUEADO_PELO_BANCO))
+      // o que já foi conferido, o de outra ata e a lista vazia não se conferem
+      await assert.rejects(conferirAcrescentados(secretaria, ataB, false, 'Teste: de novo', vistos), erroComCodigo(BLOQUEADO_PELO_BANCO))
+      const daOutraAta = (await linhasDaAta(ataA))[0].id
+      await assert.rejects(conferirAcrescentados(secretaria, ataB, true, null, [naoVisto.id, daOutraAta]), erroComCodigo(BLOQUEADO_PELO_BANCO))
+      await assert.rejects(conferirAcrescentados(secretaria, ataB, true, null, []), erroComCodigo(BLOQUEADO_PELO_BANCO))
+      assert.equal((await linhaDoCargo(ataB, 'Secretário')).conferencia, 'pendente')
+      // ela vê o que faltou na página aberta de novo
+      await conferirAcrescentados(secretaria, ataB, false, 'Teste: o secretário não está nesta ata')
+      assert.equal((await linhaDoCargo(ataB, 'Secretário')).conferencia, 'recusado')
     })
   })
 
@@ -370,6 +415,18 @@ describe('A diretoria das igrejas: completar a ata, a eleição parcial e o limi
       assert.equal(await mandatoAte(igrejaA), antes)
       assert.ok((await queVale(igrejaA)).some((m) => m.cargo === 'Conselheiro'))
     })
+
+    it('o interino substituído não segura a validade: eleito o tesoureiro até o fim da ata, a diretoria volta a valer até ele', async () => {
+      // o interino de "o eleito que termina antes" encurtou a diretoria; o eleito depois dele vai até o fim da ata (M5)
+      const interino = await um<{ id: string }>("select id from public.igreja_diretoria where nome = 'Tesoureiro Fictício Interino'")
+      assert.equal((await validade(ataA)).valido_ate, somar(fimA, -60))
+      const p = await mandarAta(pastorA, igrejaA, [{ cargo: 'Tesoureiro', nome: 'Tesoureiro Fictício Eleito', inicio: somar(hoje, 1), fim: fimA, substitui_id: interino.id }], false, {
+        recompoe_id: ataA,
+      })
+      await conferir(secretaria, p, true)
+      assert.equal((await validade(ataA)).valido_ate, fimA)
+      assert.equal(await mandatoAte(igrejaA), fimA)
+    })
   })
 
   // -------------------------------------------------------------------
@@ -423,6 +480,49 @@ describe('A diretoria das igrejas: completar a ata, a eleição parcial e o limi
       assert.equal(ninguem.n, 0)
       // a secretaria devolve o acesso (para os testes seguintes)
       await db.query('update public.vinculos_igreja set pastor_presidente = true where pessoa_id = $1 and igreja_id = $2 and fim is null', [pessoa[pastorA], igrejaA])
+    })
+
+    it('o cargo "Presidente da igreja" escrito pelo nome também passa o acesso; o "Presidente do conselho fiscal", não', async () => {
+      // a ata lançada com quem preside pelo nome e o cargo com outro texto (M7 do portão de 09/12/2026)
+      const igrejaC = await igreja('Igreja Missão Fictícia C')
+      const pastorC = await ministro('pastor.c@diretoria.local', 'Presidente Fictício da Igreja C', igrejaC, true)
+      const eleitoC = await ministro('eleito.c@diretoria.local', 'Eleito Fictício da Igreja C', igrejaC)
+      const fiscalC = await ministro('fiscal.c@diretoria.local', 'Fiscal Fictício Novo da Igreja C', igrejaC)
+      const ataC = await mandarAta(
+        secretaria,
+        igrejaC,
+        [
+          { cargo: 'Presidente da igreja', nome: 'Presidente Fictício da Igreja C', inicio: posseA, fim: fimA },
+          { cargo: 'Presidente do conselho fiscal', nome: 'Fiscal Fictício Antigo da Igreja C', inicio: posseA, fim: fimA },
+        ],
+        true,
+      )
+      const fiscal = await linhaDoCargo(ataC, 'Presidente do conselho fiscal')
+      const p1 = await mandarAta(pastorC, igrejaC, [{ cargo: 'Presidente do conselho fiscal', pessoa_id: pessoa[fiscalC], inicio: somar(hoje, -2), fim: fimA, substitui_id: fiscal.id }], false, {
+        recompoe_id: ataC,
+      })
+      await conferir(secretaria, p1, true)
+      assert.equal(await preside(pastorC, igrejaC), true)
+      assert.equal(await preside(fiscalC, igrejaC), false)
+      const presidente = await linhaDoCargo(ataC, 'Presidente da igreja')
+      const p2 = await mandarAta(pastorC, igrejaC, [{ cargo: 'Presidente da igreja', pessoa_id: pessoa[eleitoC], inicio: somar(hoje, -1), fim: fimA, substitui_id: presidente.id }], false, {
+        recompoe_id: ataC,
+      })
+      await conferir(secretaria, p2, true)
+      assert.equal(await preside(eleitoC, igrejaC), true)
+      assert.equal(await preside(pastorC, igrejaC), false)
+    })
+
+    it('quem saiu estava só pelo nome e o eleito também: quem presidia perde o acesso, e a igreja fica sem ele até o eleito se associar', async () => {
+      const igrejaD = await igreja('Igreja Missão Fictícia D')
+      const pastorD = await ministro('pastor.d@diretoria.local', 'Presidente Fictício da Igreja D', igrejaD, true)
+      const ataD = await mandarAta(secretaria, igrejaD, [{ cargo: 'Pastor presidente', nome: 'Presidente Fictício da Igreja D', inicio: posseA, fim: fimA }], true)
+      const presidente = await linhaDoCargo(ataD, 'Pastor presidente')
+      const p = await mandarAta(pastorD, igrejaD, [{ cargo: 'Pastor presidente', nome: 'Eleito Fictício Não Associado D', inicio: somar(hoje, -1), fim: fimA, substitui_id: presidente.id }], false, {
+        recompoe_id: ataD,
+      })
+      await conferir(secretaria, p, true)
+      assert.equal(await preside(pastorD, igrejaD), false)
     })
   })
 

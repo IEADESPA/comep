@@ -179,9 +179,12 @@ export async function acrescentarCargos(
   return error ? falha(error) : ok(data as number)
 }
 
-/** A secretaria confere (ou recusa, com o motivo) os cargos acrescentados que esperam na ata. */
-export async function conferirCargosAcrescentados(ataId: string, aceito: boolean, motivo: string): Promise<Resultado<null>> {
-  const { error } = await cliente().rpc('conferir_cargos_acrescentados', { p_documento_id: ataId, p_aceito: aceito, p_motivo: motivo })
+/**
+ * A secretaria confere (ou recusa, com o motivo) os cargos acrescentados que ela VIU na página (`cargos`, os ids da
+ * lista). O que chegou depois de a página abrir continua esperando (M1 do portão de 09/12/2026).
+ */
+export async function conferirCargosAcrescentados(ataId: string, cargos: string[], aceito: boolean, motivo: string): Promise<Resultado<null>> {
+  const { error } = await cliente().rpc('conferir_cargos_acrescentados', { p_documento_id: ataId, p_cargos: cargos, p_aceito: aceito, p_motivo: motivo })
   return error ? falha(error) : ok(null)
 }
 

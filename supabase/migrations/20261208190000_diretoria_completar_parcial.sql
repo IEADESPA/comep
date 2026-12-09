@@ -171,6 +171,24 @@ $$;
 -- ---------------------------------------------------------------------
 -- 5. O que a eleição parcial conferida muda
 -- ---------------------------------------------------------------------
+-- O cargo de presidente da igreja pelo nome do cargo, como a ata escreve: "Presidente", "Presidente da igreja",
+-- "Pastor presidente", "Pr. presidente", "Presidente da diretoria", "Presidente geral" (com ou sem acento e
+-- maiúsculas). Não é: "Vice-presidente", "Presidente do conselho fiscal", "Ex-presidente". A tela usa a mesma regra
+-- (utilitarios/diretoria.ts, ehCargoDePresidente), para a ordem dos cargos e o acesso combinarem (M7 do portão).
+create function interno.cargo_de_presidente(p_cargo text)
+returns boolean
+language sql
+immutable
+set search_path = ''
+as $$
+  select coalesce(
+    trim(regexp_replace(lower(translate(p_cargo,
+      'ÁÀÂÃÄÉÈÊËÍÌÎÏÓÒÔÕÖÚÙÛÜÇáàâãäéèêëíìîïóòôõöúùûüç',
+      'AAAAAEEEEIIIIOOOOOUUUUCaaaaaeeeeiiiiooooouuuuc')), '\s+', ' ', 'g'))
+      ~ '^((pastora?|pra?\.?) )?presidente( (da|de|desta) (igreja|diretoria|associacao|instituicao)( .*)?| geral)?$',
+    false);
+$$;
+
 create function interno.efeitos_da_parcial(p_id uuid)
 returns void
 language plpgsql
@@ -212,11 +230,12 @@ begin
       raise exception 'O cargo de % já foi substituído por outra eleição parcial. Recuse esta ata.', v_eleito.cargo using errcode = 'P0001';
     end if;
 
-    -- o cargo de presidente da igreja (quem sai é o presidente marcado, ou o cargo se chama "Presidente"): o acesso passa
+    -- o cargo de presidente da igreja (quem sai é quem preside, ou o cargo é o de presidente, mesmo escrito pelo nome):
+    -- o acesso passa para o eleito
     select v.pessoa_id into v_atual from public.vinculos_igreja v
     where v.igreja_id = v_doc.igreja_id and v.pastor_presidente and v.fim is null and v.arquivado_em is null
     limit 1;
-    if (v_saiu.pessoa_id is not null and v_saiu.pessoa_id = v_atual) or lower(trim(v_saiu.cargo)) = 'presidente' then
+    if (v_saiu.pessoa_id is not null and v_saiu.pessoa_id = v_atual) or interno.cargo_de_presidente(v_saiu.cargo) then
       if v_eleito.inicio > current_date then
         raise exception 'A posse do novo presidente da igreja é em %: confira esta ata a partir desse dia, quando o acesso passa para ele.',
           to_char(v_eleito.inicio, 'DD/MM/YYYY') using errcode = 'P0001';
@@ -227,8 +246,8 @@ begin
           where igreja_id = v_doc.igreja_id and pastor_presidente and fim is null and arquivado_em is null;
           perform interno.tornar_pastor_presidente(v_eleito.pessoa_id, v_doc.igreja_id);
         end if;
-      elsif v_atual is not null and v_atual = v_saiu.pessoa_id then
-        -- o eleito ainda não é associado: quem saiu perde o acesso, e a igreja fica sem ele até o eleito se associar
+      elsif v_atual is not null then
+        -- o eleito ainda não é associado: quem presidia perde o acesso, e a igreja fica sem ele até o eleito se associar
         update public.vinculos_igreja set pastor_presidente = false
         where igreja_id = v_doc.igreja_id and pessoa_id = v_atual and pastor_presidente and fim is null and arquivado_em is null;
       end if;
@@ -620,9 +639,14 @@ declare
   v_n integer;
   v_cargos text;
 begin
-  select * into v_ata from public.igreja_documentos where id = p_documento_id and arquivado_em is null for update;
-  -- a mesma resposta para a ata que não existe e a de outra igreja
+  -- quem chama, antes de travar a linha da ata (m6 do portão); a mesma resposta para a ata que não existe e a de outra
+  -- igreja
+  select * into v_ata from public.igreja_documentos where id = p_documento_id and arquivado_em is null;
   if v_eu is null or not found or not interno.cuido_da_igreja(v_ata.igreja_id) then
+    raise exception 'Só o presidente da igreja, a secretaria ou a presidência acrescentam cargos à ata dela.' using errcode = '42501';
+  end if;
+  select * into v_ata from public.igreja_documentos where id = p_documento_id and arquivado_em is null for update;
+  if not found then
     raise exception 'Só o presidente da igreja, a secretaria ou a presidência acrescentam cargos à ata dela.' using errcode = '42501';
   end if;
   if p_dados is null or jsonb_typeof(p_dados -> 'pela_secretaria') is distinct from 'boolean' then
@@ -674,8 +698,9 @@ begin
     if v_fim > (v_inicio + interval '20 years')::date then
       raise exception 'Mandato de mais de 20 anos não é aceito: confira no estatuto e na ata o tempo de cada cargo.' using errcode = 'P0001';
     end if;
-    if v_inicio < v_ata.valido_de then
-      raise exception 'A posse do cargo acrescentado não vem antes da posse da ata (%).', to_char(v_ata.valido_de, 'DD/MM/YYYY') using errcode = 'P0001';
+    if v_inicio < v_ata.valido_de or v_inicio > v_ata.valido_ate then
+      raise exception 'A posse do cargo acrescentado fica dentro do mandato da ata (de % a %).',
+        to_char(v_ata.valido_de, 'DD/MM/YYYY'), to_char(v_ata.valido_ate, 'DD/MM/YYYY') using errcode = 'P0001';
     end if;
     if v_fim < current_date then
       raise exception 'O mandato deste cargo já terminou: só entra na diretoria o cargo que ainda vale.' using errcode = 'P0001';
@@ -749,8 +774,10 @@ begin
 end;
 $$;
 
--- A secretaria (ou a presidência) confere os cargos acrescentados que esperam, todos de uma vez, pela ata que já está lá
-create function interno.conferir_cargos_acrescentados(p_documento_id uuid, p_aceito boolean, p_motivo text)
+-- A secretaria (ou a presidência) confere, pela ata que já está lá, os cargos acrescentados que ela VIU na página
+-- (p_cargos, os ids da lista): o cargo acrescentado depois de a página abrir continua esperando (M1 do portão de
+-- 09/12/2026). Se um dos vistos já foi conferido ou saiu, nada muda: ela abre a página de novo.
+create function interno.conferir_cargos_acrescentados(p_documento_id uuid, p_cargos uuid[], p_aceito boolean, p_motivo text)
 returns void
 language plpgsql
 security definer
@@ -771,9 +798,17 @@ begin
   if not found then
     raise exception 'Ata não encontrada.' using errcode = 'P0001';
   end if;
+  if coalesce(cardinality(p_cargos), 0) = 0 then
+    raise exception 'Não há cargo acrescentado esperando a conferência nesta ata.' using errcode = 'P0001';
+  end if;
+  if exists (select 1 from unnest(p_cargos) c (id)
+             where not exists (select 1 from public.igreja_diretoria g
+                               where g.id = c.id and g.documento_id = v_ata.id and g.conferencia = 'pendente'
+                                 and g.arquivado_em is null)) then
+    raise exception 'Um dos cargos desta página já foi conferido ou saiu da ata. Abra a página de novo.' using errcode = 'P0001';
+  end if;
   if exists (select 1 from public.igreja_diretoria g
-             where g.documento_id = v_ata.id and g.conferencia = 'pendente' and g.arquivado_em is null
-               and g.acrescentado_por = v_eu) then
+             where g.id = any (p_cargos) and g.acrescentado_por = v_eu) then
     raise exception 'Ninguém confere o cargo que ele mesmo acrescentou pela Minha igreja. Lançado pela ficha da igreja, no módulo Igrejas, ele já entra conferido.' using errcode = '42501';
   end if;
   select string_agg(g.cargo || ': ' || g.nome, '; ' order by g.ordem),
@@ -781,10 +816,7 @@ begin
          array_agg(distinct g.acrescentado_em)
     into v_cargos, v_quem, v_instantes
   from public.igreja_diretoria g
-  where g.documento_id = v_ata.id and g.conferencia = 'pendente' and g.arquivado_em is null;
-  if v_cargos is null then
-    raise exception 'Não há cargo acrescentado esperando a conferência nesta ata.' using errcode = 'P0001';
-  end if;
+  where g.id = any (p_cargos);
   if p_aceito is null then
     raise exception 'Diga se os cargos foram aceitos.' using errcode = 'P0001';
   end if;
@@ -799,7 +831,7 @@ begin
   set conferencia = case when p_aceito then 'conferido' else 'recusado' end,
       motivo_recusa = case when p_aceito then null else left(trim(p_motivo), 500) end,
       conferido_por = v_eu, conferido_em = now()
-  where documento_id = v_ata.id and conferencia = 'pendente' and arquivado_em is null;
+  where id = any (p_cargos) and documento_id = v_ata.id and conferencia = 'pendente' and arquivado_em is null;
 
   select * into v_igreja from public.igrejas where id = v_ata.igreja_id;
   v_quem := interno.pastores_da_igreja(v_ata.igreja_id) || coalesce(v_quem, '{}');
@@ -876,25 +908,26 @@ create function public.acrescentar_cargos(p_documento_id uuid, p_dados jsonb)
 returns integer language sql security invoker set search_path = '' as $$
   select interno.acrescentar_cargos(p_documento_id, p_dados);
 $$;
-create function public.conferir_cargos_acrescentados(p_documento_id uuid, p_aceito boolean, p_motivo text)
+create function public.conferir_cargos_acrescentados(p_documento_id uuid, p_cargos uuid[], p_aceito boolean, p_motivo text)
 returns void language sql security invoker set search_path = '' as $$
-  select interno.conferir_cargos_acrescentados(p_documento_id, p_aceito, p_motivo);
+  select interno.conferir_cargos_acrescentados(p_documento_id, p_cargos, p_aceito, p_motivo);
 $$;
 
 -- os ajudantes que só as outras funções do banco chamam (como dono) ficam fechados
 revoke all on function interno.recalcular_validade_da_ata(uuid) from public;
 revoke all on function interno.efeitos_da_parcial(uuid) from public;
+revoke all on function interno.cargo_de_presidente(text) from public;
 -- as internas que as públicas chamam
 revoke all on function interno.salvar_mandato_do_estatuto(uuid, integer) from public;
 grant execute on function interno.salvar_mandato_do_estatuto(uuid, integer) to authenticated;
 revoke all on function interno.acrescentar_cargos(uuid, jsonb) from public;
 grant execute on function interno.acrescentar_cargos(uuid, jsonb) to authenticated;
-revoke all on function interno.conferir_cargos_acrescentados(uuid, boolean, text) from public;
-grant execute on function interno.conferir_cargos_acrescentados(uuid, boolean, text) to authenticated;
+revoke all on function interno.conferir_cargos_acrescentados(uuid, uuid[], boolean, text) from public;
+grant execute on function interno.conferir_cargos_acrescentados(uuid, uuid[], boolean, text) to authenticated;
 
 revoke all on function public.salvar_mandato_do_estatuto(uuid, integer) from public, anon;
 grant execute on function public.salvar_mandato_do_estatuto(uuid, integer) to authenticated;
 revoke all on function public.acrescentar_cargos(uuid, jsonb) from public, anon;
 grant execute on function public.acrescentar_cargos(uuid, jsonb) to authenticated;
-revoke all on function public.conferir_cargos_acrescentados(uuid, boolean, text) from public, anon;
-grant execute on function public.conferir_cargos_acrescentados(uuid, boolean, text) to authenticated;
+revoke all on function public.conferir_cargos_acrescentados(uuid, uuid[], boolean, text) from public, anon;
+grant execute on function public.conferir_cargos_acrescentados(uuid, uuid[], boolean, text) to authenticated;
