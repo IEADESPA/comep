@@ -1,0 +1,646 @@
+// O reajuste das cobranças em aberto quando a assembleia muda o valor no meio do exercício (issue #136; a 10.13 da
+// rodada 42, aprovada pelo presidente em 09/12/2026, com a R3, a R4 e a R5 nas recomendadas):
+//   * o aviso: quantas cobranças em aberto, da vigência em diante, ainda estão no valor antigo (por categoria e tipo);
+//   * a prévia, que não muda nada: de quanto para quanto, a diferença, os associados e quem fica de fora;
+//   * o reajuste: só a tesouraria ou a presidência, só com a assembleia (a data e a ata) no valor novo, nunca antes da
+//     vigência; o valor antigo fica no histórico de cada cobrança (e na auditoria);
+//   * R3: o plano anual em aberto fica proporcional (o valor antigo antes da vigência, o novo depois);
+//   * R4: a cobrança com comprovante a conferir fica de fora; se a tesouraria recusar, ela volta para o aviso;
+//   * R5: cada associado reajustado recebe um aviso no sino com o valor novo, desde quando e a assembleia.
+// O exemplo é o do desenho: o presidente de igreja de R$ 30,00 para R$ 35,00 por mês (o anual de R$ 330,00 para
+// R$ 385,00) e os demais de R$ 20,00 para R$ 25,00 (o anual de R$ 220,00 para R$ 275,00), pela AGE de 28/09/2027,
+// valendo desde 01/10/2027; a cobrança liberada em 26/04/2027 (abril não nasceu: o anual é 11/12). Dados de mentira.
+// Rodar: npm test
+
+import assert from 'node:assert/strict'
+import { describe, it } from 'node:test'
+import { como, criarBanco, criarUsuario, darPerfil, erroComCodigo } from './ambiente.ts'
+
+const RECUSADO = 'P0001'
+const recusado = (trecho: RegExp) => (erro: unknown) =>
+  (erro as { code?: string }).code === RECUSADO && trecho.test((erro as { message?: string }).message ?? '')
+
+type Linha = { categoria: string | null; tipo: string; valor_antes: number | null; valor_depois: number | null; cobrancas: number; diferenca: number }
+type Previa = {
+  vigente_desde: string
+  a_partir_de: string
+  exercicio: number
+  linhas: Linha[]
+  anuais: { valor_antes: number; valor_depois: number; meses_antigos: number; meses_novos: number }[]
+  cobrancas: number
+  associados: number
+  diferenca: number
+  ficam_de_fora: { anuais_pagos: number; mensais_pagas: number; a_conferir: number }
+}
+type Grupo = {
+  vigente_desde: string
+  primeiro_mes: string
+  a_partir_de: string
+  aprovado_em_assembleia: string | null
+  ata: string | null
+  assembleia: string | null
+  sem_assembleia: boolean
+  lancado_por: string | null
+  valor_de_hoje: boolean
+  valores: { categoria: string; tipo: string; valor: number }[]
+  pendentes: number
+  a_conferir: number
+  associados: number
+  linhas: { categoria: string; tipo: string; cobrancas: number }[]
+}
+type Reajuste = {
+  id: string
+  feito_em: string
+  feito_por: string | null
+  papel: string | null
+  vigente_desde: string
+  a_partir_de: string
+  aprovado_em_assembleia: string
+  ata: string
+  assembleia: string | null
+  cobrancas: number
+  associados: number
+  avisados: number
+  diferenca: number
+}
+type Situacao = {
+  hoje: string
+  exercicio: number
+  grupos: Grupo[]
+  reajustes: Reajuste[]
+  reajustadas: { nome: string; tipo: string; competencia: string; valor_antes: number; valor_depois: number }[]
+}
+
+const num = (v: unknown) => Number(v)
+
+/**
+ * O banco do teste: os valores do exercício 2027 (a AGO de 24/04/2027), a cobrança liberada em 26/04/2027 e os
+ * associados de mentira de cada caso: o mensal de cada categoria, o mensal que pagou outubro adiantado e mandou o
+ * comprovante de novembro (a conferir), o anual em aberto de cada categoria, o anual pago e o jubilado.
+ */
+async function montar() {
+  const db = await criarBanco()
+  await db.query('update public.config_financeiro set cobranca_automatica_desde = null where id')
+  await db.query('update public.valores_contribuicao set arquivado_em = now() where arquivado_em is null')
+  await db.query(
+    `insert into public.valores_contribuicao (categoria, tipo, valor, vigente_desde, aprovado_em_assembleia, ata, observacao) values
+       ('presidente_igreja', 'mensal',    30.00, '2027-04-01', '2027-04-24', '02/2027', 'De mentira.'),
+       ('presidente_igreja', 'anual',    330.00, '2027-04-01', '2027-04-24', '02/2027', 'De mentira.'),
+       ('presidente_igreja', 'inscricao',  0.00, '2027-04-01', '2027-04-24', '02/2027', 'De mentira.'),
+       ('nao_presidente',    'mensal',    20.00, '2027-04-01', '2027-04-24', '02/2027', 'De mentira.'),
+       ('nao_presidente',    'anual',    220.00, '2027-04-01', '2027-04-24', '02/2027', 'De mentira.'),
+       ('nao_presidente',    'inscricao',  0.00, '2027-04-01', '2027-04-24', '02/2027', 'De mentira.'),
+       ('jubilado',          'mensal',     0.00, '2027-04-01', '2027-04-24', '02/2027', 'De mentira.'),
+       ('jubilado',          'anual',      0.00, '2027-04-01', '2027-04-24', '02/2027', 'De mentira.'),
+       ('jubilado',          'inscricao',  0.00, '2027-04-01', '2027-04-24', '02/2027', 'De mentira.')`,
+  )
+  await db.query(
+    `insert into public.encontros (tipo, titulo, inicio, local, situacao) values
+       ('ago', 'AGO de mentira', '2027-04-24 19:00:00-03', 'Sede (de mentira)', 'realizado'),
+       ('age', 'AGE de mentira', '2027-09-28 19:00:00-03', 'Sede (de mentira)', 'realizado')`,
+  )
+
+  const pessoa: Record<string, string> = {}
+  const associar = async (nome: string, o: { preside?: boolean; jubilado?: boolean; anual?: boolean } = {}) => {
+    const igreja = (await db.query<{ id: string }>('insert into public.igrejas (nome) values ($1) returning id', [`Igreja Fictícia ${nome}`])).rows[0].id
+    pessoa[nome] = (await db.query<{ id: string }>('insert into public.pessoas (nome) values ($1) returning id', [`Ministro ${nome} de Teste`])).rows[0].id
+    await db.query(
+      `insert into public.associados (pessoa_id, forma_admissao, admitido_em, jubilado, situacao, criado_em)
+       values ($1, 'cadastro_inicial', '2015-03-10', $2, 'ativo', '2026-11-01 10:00:00-03')`,
+      [pessoa[nome], o.jubilado ?? false],
+    )
+    await db.query('insert into public.vinculos_igreja (pessoa_id, igreja_id, funcao, pastor_presidente) values ($1, $2, $3, $4)', [
+      pessoa[nome],
+      igreja,
+      o.preside ? null : 'Pastor auxiliar',
+      o.preside ?? false,
+    ])
+    if (o.anual) await db.query("insert into public.planos_contribuicao (pessoa_id, exercicio, tipo) values ($1, 2027, 'anual')", [pessoa[nome]])
+  }
+  await associar('Um')
+  await associar('Presidente', { preside: true })
+  await associar('Tres')
+  await associar('AnualDemais', { anual: true })
+  await associar('AnualPresidente', { preside: true, anual: true })
+  await associar('AnualPago', { anual: true })
+  await associar('Jubilado', { jubilado: true })
+
+  const usuario = async (perfil: string, nome: string) => {
+    const id = await criarUsuario(db, `${perfil}.reajuste@teste.local`, nome)
+    await darPerfil(db, id, perfil)
+    return id
+  }
+  const tesouraria = await usuario('tesouraria', 'Carlos Souza (de mentira)')
+  const presidencia = await usuario('presidencia', 'Presidência do Reajuste')
+  const fiscal = await usuario('conselho_fiscal', 'José Martins (de mentira)')
+  const secretaria = await usuario('secretaria', 'Secretaria do Reajuste')
+  const ministro = await usuario('ministro', 'Ministro Comum do Reajuste')
+
+  const comoQuem = async <T>(quem: string | null, acao: () => Promise<T>): Promise<T> => {
+    await db.query("select set_config('request.jwt.claim.sub', $1, false)", [quem ?? ''])
+    try {
+      return await acao()
+    } finally {
+      await db.query("select set_config('request.jwt.claim.sub', '', false)")
+    }
+  }
+  // a liberação em 26/04/2027 (depois da AGO): as cobranças de maio a março nascem na hora
+  await comoQuem(tesouraria, () => db.query("select interno.liberar_cobranca_automatica('2027-04-26')"))
+
+  const cobranca = async (nome: string, tipo: string, competencia?: string) =>
+    (
+      await db.query<{ id: string; valor: string; situacao: string }>(
+        `select id, valor, situacao from public.cobrancas
+         where pessoa_id = $1 and tipo = $2::public.tipo_valor and ($3::date is null or competencia = $3::date) and arquivado_em is null`,
+        [pessoa[nome], tipo, competencia ?? null],
+      )
+    ).rows[0]
+  const pagar = async (id: string, valor: number) =>
+    db.query("update public.cobrancas set situacao = 'paga', pago_em = '2027-09-20', valor_pago = $2, forma_pagamento = 'pix' where id = $1", [id, valor])
+
+  // o Tres pagou outubro adiantado e mandou o comprovante de novembro (a conferir); o AnualPago pagou o anual
+  await pagar((await cobranca('Tres', 'mensal', '2027-10-01')).id, 20)
+  const novembroDoTres = (await cobranca('Tres', 'mensal', '2027-11-01')).id
+  const informe = (
+    await db.query<{ id: string }>(
+      `insert into public.informes_pagamento (cobranca_id, pessoa_id, data_pagamento, valor, forma)
+       values ($1, $2, '2027-09-25', 20, 'pix') returning id`,
+      [novembroDoTres, pessoa.Tres],
+    )
+  ).rows[0].id
+  await pagar((await cobranca('AnualPago', 'anual')).id, 201.67)
+
+  /** O valor novo da AGE de 28/09/2027, valendo desde 01/10/2027, lançado pela tesouraria (com ou sem a assembleia). */
+  const lancarValorNovo = async (o: { semAssembleia?: boolean; desde?: string; valores?: [string, string, number][] } = {}) => {
+    const valores = o.valores ?? [
+      ['presidente_igreja', 'mensal', 35],
+      ['presidente_igreja', 'anual', 385],
+      ['nao_presidente', 'mensal', 25],
+      ['nao_presidente', 'anual', 275],
+    ]
+    for (const [categoria, tipo, valor] of valores) {
+      await db.query(
+        `insert into public.valores_contribuicao (categoria, tipo, valor, vigente_desde, aprovado_em_assembleia, ata, observacao, criado_por)
+         values ($1, $2, $3, $4, $5, $6, 'De mentira.', $7)`,
+        [categoria, tipo, valor, o.desde ?? '2027-10-01', o.semAssembleia ? null : '2027-09-28', o.semAssembleia ? null : '05/2027', tesouraria],
+      )
+    }
+  }
+
+  const situacaoEm = (quem: string | null, exercicio: number, dia: string) =>
+    comoQuem(quem, async () => (await db.query<{ s: Situacao }>('select interno.situacao_dos_reajustes($1, $2::date) as s', [exercicio, dia])).rows[0].s)
+  const previa = (quem: string | null, desde: string, aPartirDe: string) =>
+    comoQuem(quem, async () => (await db.query<{ p: Previa }>('select interno.previa_do_reajuste($1::date, $2::date) as p', [desde, aPartirDe])).rows[0].p)
+  const reajustar = (quem: string | null, desde: string, aPartirDe: string) =>
+    comoQuem(
+      quem,
+      async () =>
+        (await db.query<{ r: { id: string; cobrancas: number; associados: number; diferenca: number; avisados: number } }>(
+          'select interno.reajustar_cobrancas($1::date, $2::date) as r',
+          [desde, aPartirDe],
+        )).rows[0].r,
+    )
+  const valoresDe = async (nome: string, tipo = 'mensal') =>
+    Object.fromEntries(
+      (
+        await db.query<{ c: string; v: string }>(
+          `select to_char(competencia, 'YYYY-MM') as c, valor as v from public.cobrancas
+           where pessoa_id = $1 and tipo = $2::public.tipo_valor and arquivado_em is null order by competencia`,
+          [pessoa[nome], tipo],
+        )
+      ).rows.map((r) => [r.c, num(r.v)]),
+    )
+
+  return {
+    db,
+    pessoa,
+    tesouraria,
+    presidencia,
+    fiscal,
+    secretaria,
+    ministro,
+    informe,
+    novembroDoTres,
+    comoQuem,
+    cobranca,
+    lancarValorNovo,
+    situacaoEm,
+    previa,
+    reajustar,
+    valoresDe,
+  }
+}
+
+const grupoDe = (s: Situacao, desde: string) => {
+  const g = s.grupos.find((x) => x.vigente_desde === desde)
+  assert.ok(g, `o grupo de ${desde}`)
+  return g
+}
+
+describe('O reajuste das cobranças em aberto (#136, a 10.13 da rodada 42)', () => {
+  describe('quem vê e quem reajusta', () => {
+    it('veem a tesouraria, a presidência e o Conselho Fiscal; reajustam só a tesouraria e a presidência', async () => {
+      const m = await montar()
+      await m.lancarValorNovo()
+      for (const quem of [m.tesouraria, m.presidencia, m.fiscal]) {
+        assert.equal((await m.situacaoEm(quem, 2027, '2027-09-30')).exercicio, 2027)
+      }
+      for (const quem of [m.secretaria, m.ministro, null]) {
+        await assert.rejects(m.situacaoEm(quem, 2027, '2027-09-30'), erroComCodigo('42501'), String(quem))
+        await assert.rejects(m.previa(quem, '2027-10-01', '2027-10-01'), erroComCodigo('42501'), String(quem))
+      }
+      for (const quem of [m.fiscal, m.secretaria, m.ministro, null]) {
+        await assert.rejects(m.reajustar(quem, '2027-10-01', '2027-10-01'), erroComCodigo('42501'), String(quem))
+      }
+      // nada mudou
+      assert.equal((await m.valoresDe('Um'))['2027-10'], 20)
+    })
+
+    it('as permissões: as funções da API só para quem tem login (elas conferem o papel); as internas e as tabelas, de ninguém mais', async () => {
+      const m = await montar()
+      const pode = async (papel: string, funcao: string) =>
+        (await m.db.query<{ p: boolean }>("select has_function_privilege($1, $2, 'execute') as p", [papel, funcao])).rows[0].p
+      for (const funcao of [
+        'public.situacao_dos_reajustes(integer)',
+        'public.previa_do_reajuste(date, date)',
+        'public.reajustar_cobrancas(date, date)',
+        'public.meus_reajustes(integer)',
+      ]) {
+        assert.equal(await pode('authenticated', funcao), true, funcao)
+        for (const papel of ['anon', 'public']) assert.equal(await pode(papel, funcao), false, `${papel} ${funcao}`)
+      }
+      for (const funcao of [
+        'interno.situacao_dos_reajustes(integer, date)',
+        'interno.previa_do_reajuste(date, date)',
+        'interno.reajustar_cobrancas(date, date)',
+        'interno.meus_reajustes(integer)',
+        'interno.cobrancas_a_reajustar(date, date)',
+        'interno.grupo_do_reajuste(date, date)',
+        'interno.valor_vigente_linha(public.categoria_contribuicao, public.tipo_valor, date)',
+        'interno.primeiro_mes_da_vigencia(date)',
+        'interno.mes_do_exercicio(date, integer)',
+      ]) {
+        for (const papel of ['anon', 'authenticated', 'public']) assert.equal(await pode(papel, funcao), false, `${papel} ${funcao}`)
+      }
+      // as tabelas: só a leitura, para quem tem login (a regra de acesso filtra); gravar, só pelas funções
+      for (const tabela of ['public.reajustes_cobrancas', 'public.cobrancas_reajustadas']) {
+        const privilegio = async (papel: string, p: string) =>
+          (await m.db.query<{ p: boolean }>('select has_table_privilege($1, $2, $3) as p', [papel, tabela, p])).rows[0].p
+        assert.equal(await privilegio('authenticated', 'select'), true, tabela)
+        for (const p of ['insert', 'update', 'delete']) assert.equal(await privilegio('authenticated', p), false, `${tabela} ${p}`)
+        assert.equal(await privilegio('anon', 'select'), false, tabela)
+      }
+      // pela API: a tesouraria reajusta; o ministro não lê o histórico dos outros
+      await m.lancarValorNovo()
+      const feito = await como(m.db, m.tesouraria, () =>
+        m.db.query<{ r: { cobrancas: number } }>("select public.reajustar_cobrancas('2027-10-01', '2027-10-01') as r"),
+      )
+      assert.equal(feito.rows[0].r.cobrancas, 18)
+      const peloMinistro = await como(m.db, m.ministro, () => m.db.query('select * from public.cobrancas_reajustadas'))
+      assert.equal(peloMinistro.rows.length, 0)
+      const pelaFiscal = await como(m.db, m.fiscal, () => m.db.query('select * from public.cobrancas_reajustadas'))
+      assert.equal(pelaFiscal.rows.length, 18)
+      await assert.rejects(
+        como(m.db, m.tesouraria, () => m.db.query("update public.cobrancas_reajustadas set valor_depois = 1")),
+        erroComCodigo('42501'),
+      )
+    })
+  })
+
+  describe('o aviso: as cobranças em aberto ainda no valor antigo', () => {
+    it('sem valor novo, só o grupo de abril, que é o valor de hoje e já está nas cobranças', async () => {
+      const m = await montar()
+      const s = await m.situacaoEm(m.tesouraria, 2027, '2027-09-30')
+      assert.deepEqual(
+        s.grupos.map((g) => [g.vigente_desde, g.pendentes, g.valor_de_hoje, g.assembleia]),
+        [['2027-04-01', 0, true, 'AGO']],
+      )
+      assert.deepEqual(s.reajustes, [])
+    })
+
+    it('com o valor novo de 01/10: 18 cobranças (6 do presidente, 10 dos demais e 2 anuais), 5 associados, 1 a conferir', async () => {
+      const m = await montar()
+      await m.lancarValorNovo()
+      const s = await m.situacaoEm(m.tesouraria, 2027, '2027-09-30')
+      assert.equal(s.hoje, '2027-09-30')
+      const g = grupoDe(s, '2027-10-01')
+      assert.equal(g.primeiro_mes, '2027-10-01')
+      assert.equal(g.a_partir_de, '2027-10-01')
+      assert.equal(g.aprovado_em_assembleia, '2027-09-28')
+      assert.equal(g.ata, '05/2027')
+      assert.equal(g.assembleia, 'AGE')
+      assert.equal(g.sem_assembleia, false)
+      assert.equal(g.lancado_por, 'Carlos Souza (de mentira)')
+      assert.equal(g.valor_de_hoje, false)
+      assert.equal(g.pendentes, 18)
+      assert.equal(g.a_conferir, 1)
+      assert.equal(g.associados, 5)
+      assert.deepEqual(
+        g.linhas.map((l) => [l.categoria, l.tipo, l.cobrancas]),
+        [
+          ['presidente_igreja', 'mensal', 6],
+          ['nao_presidente', 'mensal', 10],
+          ['presidente_igreja', 'anual', 1],
+          ['nao_presidente', 'anual', 1],
+        ],
+      )
+      assert.deepEqual(
+        g.valores.map((v) => [v.categoria, v.tipo, num(v.valor)]),
+        [
+          ['presidente_igreja', 'mensal', 35],
+          ['presidente_igreja', 'anual', 385],
+          ['nao_presidente', 'mensal', 25],
+          ['nao_presidente', 'anual', 275],
+        ],
+      )
+      // o de abril segue como o valor de hoje (o de outubro ainda não começou)
+      assert.equal(grupoDe(s, '2027-04-01').valor_de_hoje, true)
+      assert.equal(grupoDe(s, '2027-04-01').pendentes, 0)
+      // em outubro, o valor de hoje passa a ser o novo
+      const emOutubro = await m.situacaoEm(m.tesouraria, 2027, '2027-10-02')
+      assert.equal(grupoDe(emOutubro, '2027-10-01').valor_de_hoje, true)
+      assert.equal(grupoDe(emOutubro, '2027-04-01').valor_de_hoje, false)
+      // o exercício seguinte não tem nada disso
+      assert.deepEqual((await m.situacaoEm(m.tesouraria, 2028, '2027-09-30')).grupos, [])
+    })
+
+    it('o valor novo sem a assembleia aparece travado (sem_assembleia), e a vigência no meio do mês começa no mês seguinte', async () => {
+      const m = await montar()
+      await m.lancarValorNovo({ semAssembleia: true, desde: '2027-10-15' })
+      const g = grupoDe(await m.situacaoEm(m.tesouraria, 2027, '2027-09-30'), '2027-10-15')
+      assert.equal(g.sem_assembleia, true)
+      assert.equal(g.assembleia, null)
+      assert.equal(g.primeiro_mes, '2027-11-01')
+      assert.equal(g.a_partir_de, '2027-11-01')
+      // novembro a março: 5 do presidente, 5 do Um e 4 do Tres (novembro a conferir), e os 2 anuais
+      assert.equal(g.pendentes, 5 + 5 + 4 + 2)
+      await assert.rejects(m.reajustar(m.tesouraria, '2027-10-15', '2027-11-01'), recusado(/assembleia/))
+      await assert.rejects(m.previa(m.tesouraria, '2027-10-15', '2027-11-01'), recusado(/assembleia/))
+    })
+  })
+
+  describe('a prévia (nada muda) e o reajuste', () => {
+    it('a prévia diz de quanto para quanto, a diferença e quem fica de fora, sem mudar nada', async () => {
+      const m = await montar()
+      await m.lancarValorNovo()
+      const p = await m.previa(m.tesouraria, '2027-10-01', '2027-10-01')
+      assert.equal(p.exercicio, 2027)
+      assert.deepEqual(
+        p.linhas.map((l) => [l.categoria, l.tipo, l.valor_antes === null ? null : num(l.valor_antes), l.valor_depois === null ? null : num(l.valor_depois), l.cobrancas, num(l.diferenca)]),
+        [
+          ['presidente_igreja', 'mensal', 30, 35, 6, 30],
+          ['nao_presidente', 'mensal', 20, 25, 10, 50],
+          [null, 'anual', null, null, 2, 55],
+        ],
+      )
+      // R3: 5 meses no valor antigo (maio a setembro) e 6 no novo (outubro a março)
+      assert.deepEqual(
+        p.anuais.map((a) => [num(a.valor_antes), num(a.valor_depois), a.meses_antigos, a.meses_novos]),
+        [
+          [302.5, 330, 5, 6],
+          [201.67, 229.17, 5, 6],
+        ],
+      )
+      assert.equal(p.cobrancas, 18)
+      assert.equal(p.associados, 5)
+      assert.equal(num(p.diferenca), 135)
+      assert.deepEqual(p.ficam_de_fora, { anuais_pagos: 1, mensais_pagas: 1, a_conferir: 1 })
+      assert.equal((await m.valoresDe('Um'))['2027-10'], 20)
+      assert.equal((await m.valoresDe('AnualPresidente', 'anual'))['2027-05'], 302.5)
+    })
+
+    it('o reajuste muda exatamente o que a prévia mostrou, guarda o valor antigo e avisa cada associado no sino (R5)', async () => {
+      const m = await montar()
+      await m.lancarValorNovo()
+      const p = await m.previa(m.tesouraria, '2027-10-01', '2027-10-01')
+      const r = await m.reajustar(m.tesouraria, '2027-10-01', '2027-10-01')
+      assert.equal(r.cobrancas, p.cobrancas)
+      assert.equal(r.associados, p.associados)
+      assert.equal(num(r.diferenca), num(p.diferenca))
+      assert.equal(r.avisados, 5)
+
+      // o mensal: de outubro em diante; setembro não muda
+      const um = await m.valoresDe('Um')
+      assert.equal(um['2027-09'], 20)
+      for (const mes of ['2027-10', '2027-11', '2027-12', '2028-01', '2028-02', '2028-03']) assert.equal(um[mes], 25, mes)
+      const presidente = await m.valoresDe('Presidente')
+      assert.equal(presidente['2027-09'], 30)
+      assert.equal(presidente['2027-10'], 35)
+      // o Tres: outubro pago não muda, novembro a conferir fica de fora (R4), dezembro em diante muda
+      const tres = await m.valoresDe('Tres')
+      assert.deepEqual([tres['2027-10'], tres['2027-11'], tres['2027-12'], tres['2028-03']], [20, 20, 25, 25])
+      // R3: o anual proporcional; o anual pago não muda
+      assert.equal((await m.valoresDe('AnualPresidente', 'anual'))['2027-05'], 330)
+      assert.equal((await m.valoresDe('AnualDemais', 'anual'))['2027-05'], 229.17)
+      assert.equal((await m.valoresDe('AnualPago', 'anual'))['2027-05'], 201.67)
+
+      // o histórico de cada cobrança (o valor antigo) e a auditoria
+      const historico = await m.db.query<{ antes: string; depois: string; anual: string | null }>(
+        `select cr.valor_antes as antes, cr.valor_depois as depois, cr.anual_novo as anual
+         from public.cobrancas_reajustadas cr join public.cobrancas c on c.id = cr.cobranca_id
+         where cr.reajuste_id = $1 and c.pessoa_id = $2`,
+        [r.id, m.pessoa.AnualPresidente],
+      )
+      assert.deepEqual(historico.rows.map((h) => [num(h.antes), num(h.depois), num(h.anual)]), [[302.5, 330, 385]])
+      const auditadas = await m.db.query<{ n: number }>(
+        `select count(*)::integer as n from public.auditoria a
+         where a.tabela = 'cobrancas' and a.operacao = 'UPDATE' and (a.dados_antes ->> 'valor')::numeric <> (a.dados_depois ->> 'valor')::numeric
+           and a.usuario_id = $1`,
+        [m.tesouraria],
+      )
+      assert.equal(auditadas.rows[0].n, 18)
+      const reajuste = await m.db.query<{ feito_por: string; papel: string; exercicio: number; criado_por: string }>(
+        'select feito_por, papel, exercicio, criado_por from public.reajustes_cobrancas where id = $1',
+        [r.id],
+      )
+      assert.equal(reajuste.rows[0].papel, 'tesouraria')
+      assert.equal(reajuste.rows[0].exercicio, 2027)
+      assert.equal(reajuste.rows[0].criado_por, m.tesouraria)
+
+      // R5: o aviso no sino, um por associado, com o valor novo, desde quando e a assembleia
+      const avisos = await m.db.query<{ pessoa_id: string; titulo: string; texto: string; link: string; tipo: string }>(
+        "select pessoa_id, titulo, texto, link, tipo from public.notificacoes where chave = $1 order by texto",
+        [`reajuste:${r.id}`],
+      )
+      assert.equal(avisos.rows.length, 5)
+      const doUm = avisos.rows.find((a) => a.pessoa_id === m.pessoa.Um)
+      assert.equal(doUm?.titulo, 'Mensalidade reajustada')
+      assert.equal(doUm?.tipo, 'mensalidade')
+      assert.equal(doUm?.link, '/minhas-mensalidades')
+      assert.equal(
+        doUm?.texto.replaceAll(' ', ' '),
+        'Sua mensalidade passou a R$ 25,00 a partir de outubro de 2027, pela AGE de 28/09/2027. O que já foi pago não muda.',
+      )
+      const doAnual = avisos.rows.find((a) => a.pessoa_id === m.pessoa.AnualPresidente)
+      assert.equal(doAnual?.titulo, 'Plano anual reajustado')
+      assert.equal(
+        doAnual?.texto.replaceAll(' ', ' '),
+        'Seu plano anual em aberto passou a R$ 330,00, com o valor novo a partir de outubro de 2027, pela AGE de 28/09/2027. O que já foi pago não muda.',
+      )
+      assert.equal(avisos.rows.some((a) => a.pessoa_id === m.pessoa.AnualPago || a.pessoa_id === m.pessoa.Jubilado), false)
+    })
+
+    it('depois: o aviso some, fica o reajuste (quem, quando, a assembleia, os avisados) e o que ainda está no valor antigo', async () => {
+      const m = await montar()
+      await m.lancarValorNovo()
+      await m.reajustar(m.tesouraria, '2027-10-01', '2027-10-01')
+      const s = await m.situacaoEm(m.fiscal, 2027, '2027-09-30')
+      const g = grupoDe(s, '2027-10-01')
+      assert.equal(g.pendentes, 0)
+      assert.equal(g.a_conferir, 1)
+      assert.equal(s.reajustes.length, 1)
+      const [r] = s.reajustes
+      assert.equal(r.feito_por, 'Carlos Souza (de mentira)')
+      assert.equal(r.papel, 'tesouraria')
+      assert.deepEqual(
+        [r.vigente_desde, r.a_partir_de, r.aprovado_em_assembleia, r.ata, r.assembleia, r.cobrancas, r.associados, r.avisados, num(r.diferenca)],
+        ['2027-10-01', '2027-10-01', '2027-09-28', '05/2027', 'AGE', 18, 5, 5, 135],
+      )
+      assert.equal(s.reajustadas.length, 18)
+      // os mensais primeiro (pelo mês e pelo nome), o anual no fim
+      assert.equal(s.reajustadas[0].tipo, 'mensal')
+      assert.equal(s.reajustadas[0].competencia, '2027-10-01')
+      assert.equal(s.reajustadas.at(-1)?.tipo, 'anual')
+      // rodar de novo: nada a reajustar (recusado, nada gravado)
+      await assert.rejects(m.reajustar(m.tesouraria, '2027-10-01', '2027-10-01'), recusado(/nada a reajustar/i))
+      assert.equal((await m.db.query('select 1 from public.reajustes_cobrancas')).rows.length, 1)
+    })
+
+    it('R4: recusado o comprovante, a cobrança volta para o aviso, e o reajuste seguinte pega só ela', async () => {
+      const m = await montar()
+      await m.lancarValorNovo()
+      await m.reajustar(m.tesouraria, '2027-10-01', '2027-10-01')
+      await m.db.query("update public.informes_pagamento set situacao = 'recusado', motivo_recusa = 'De mentira.' where id = $1", [m.informe])
+      const g = grupoDe(await m.situacaoEm(m.tesouraria, 2027, '2027-09-30'), '2027-10-01')
+      assert.equal(g.pendentes, 1)
+      assert.equal(g.a_conferir, 0)
+      const r = await m.reajustar(m.presidencia, '2027-10-01', '2027-10-01')
+      assert.equal(r.cobrancas, 1)
+      assert.equal((await m.valoresDe('Tres'))['2027-11'], 25)
+      const papel = await m.db.query<{ papel: string }>('select papel from public.reajustes_cobrancas where id = $1', [r.id])
+      assert.equal(papel.rows[0].papel, 'presidência')
+    })
+
+    it('a partir de um mês depois da vigência (a assembleia decidiu assim): os meses de antes ficam e não voltam ao aviso', async () => {
+      const m = await montar()
+      await m.lancarValorNovo()
+      const p = await m.previa(m.tesouraria, '2027-10-01', '2027-12-01')
+      // dezembro a março: 4 do presidente, 4 do Um, 4 do Tres, e os 2 anuais com 4 meses novos (8 no antigo)
+      assert.equal(p.cobrancas, 4 + 4 + 4 + 2)
+      assert.deepEqual(
+        p.anuais.map((a) => [num(a.valor_antes), num(a.valor_depois), a.meses_antigos, a.meses_novos]),
+        [
+          [302.5, 320.83, 7, 4],
+          [201.67, 220.0, 7, 4],
+        ],
+      )
+      await m.reajustar(m.tesouraria, '2027-10-01', '2027-12-01')
+      const um = await m.valoresDe('Um')
+      assert.deepEqual([um['2027-10'], um['2027-11'], um['2027-12']], [20, 20, 25])
+      const g = grupoDe(await m.situacaoEm(m.tesouraria, 2027, '2027-12-02'), '2027-10-01')
+      assert.equal(g.a_partir_de, '2027-12-01')
+      assert.equal(g.pendentes, 0)
+    })
+
+    it('as recusas: antes da vigência, fora do primeiro dia do mês, depois de março, sem valor lançado nessa vigência', async () => {
+      const m = await montar()
+      await m.lancarValorNovo()
+      await assert.rejects(m.reajustar(m.tesouraria, '2027-10-01', '2027-09-01'), recusado(/antes de outubro de 2027/))
+      await assert.rejects(m.previa(m.tesouraria, '2027-10-01', '2027-09-01'), recusado(/antes de outubro de 2027/))
+      await assert.rejects(m.reajustar(m.tesouraria, '2027-10-01', '2027-10-15'), recusado(/primeiro dia/))
+      await assert.rejects(m.reajustar(m.tesouraria, '2027-10-01', '2028-04-01'), recusado(/março de 2028/))
+      await assert.rejects(m.reajustar(m.tesouraria, '2027-11-01', '2027-11-01'), recusado(/Não há valor lançado/))
+      await assert.rejects(m.reajustar(m.tesouraria, null as unknown as string, '2027-11-01'), recusado(/Escolha/))
+      assert.equal((await m.db.query('select 1 from public.reajustes_cobrancas')).rows.length, 0)
+      assert.equal((await m.valoresDe('Um'))['2027-12'], 20)
+    })
+  })
+
+  describe('dois valores novos no mesmo exercício', () => {
+    it('em ordem: o anual já reajustado usa o anual do reajuste anterior nos meses que faltam', async () => {
+      const m = await montar()
+      await m.lancarValorNovo()
+      await m.lancarValorNovo({
+        desde: '2028-01-01',
+        valores: [
+          ['presidente_igreja', 'mensal', 40],
+          ['presidente_igreja', 'anual', 420],
+        ],
+      })
+      const s = await m.situacaoEm(m.tesouraria, 2027, '2027-09-30')
+      // outubro a dezembro no de outubro; janeiro a março do presidente no de janeiro
+      assert.equal(grupoDe(s, '2027-10-01').pendentes, 3 + 6 + 4 + 2)
+      assert.equal(grupoDe(s, '2028-01-01').pendentes, 3 + 1)
+      await m.reajustar(m.tesouraria, '2027-10-01', '2027-10-01')
+      // o anual do presidente: só outubro a dezembro no de outubro (janeiro em diante é do valor de janeiro)
+      // 302,50 - 302,50 x 3/11 + 385 x 3/12 = 316,25
+      assert.equal((await m.valoresDe('AnualPresidente', 'anual'))['2027-05'], 316.25)
+      const presidente = await m.valoresDe('Presidente')
+      assert.deepEqual([presidente['2027-12'], presidente['2028-01']], [35, 30])
+      await m.reajustar(m.tesouraria, '2028-01-01', '2028-01-01')
+      const depois = await m.valoresDe('Presidente')
+      assert.deepEqual([depois['2027-12'], depois['2028-01'], depois['2028-03']], [35, 40, 40])
+      // 330,00 - 385 x 3/12 + 420 x 3/12 = 338,75
+      assert.equal((await m.valoresDe('AnualPresidente', 'anual'))['2027-05'], 338.75)
+      // o anual dos demais não tem valor novo em janeiro: fica
+      assert.equal((await m.valoresDe('AnualDemais', 'anual'))['2027-05'], 229.17)
+    })
+
+    it('fora de ordem dá o mesmo: cada reajuste só mexe nos meses do seu valor', async () => {
+      const m = await montar()
+      await m.lancarValorNovo()
+      await m.lancarValorNovo({ desde: '2028-01-01', valores: [['presidente_igreja', 'anual', 420]] })
+      const deJaneiro = await m.reajustar(m.tesouraria, '2028-01-01', '2028-01-01')
+      assert.equal(deJaneiro.cobrancas, 1)
+      // 302,50 - 302,50 x 3/11 + 420 x 3/12 = 325,00
+      assert.equal((await m.valoresDe('AnualPresidente', 'anual'))['2027-05'], 325)
+      const p = await m.previa(m.tesouraria, '2027-10-01', '2027-10-01')
+      assert.deepEqual(
+        p.anuais.map((a) => [num(a.valor_antes), num(a.valor_depois), a.meses_antigos, a.meses_novos]),
+        [
+          [325, 338.75, 8, 3],
+          [201.67, 229.17, 5, 6],
+        ],
+      )
+      await m.reajustar(m.tesouraria, '2027-10-01', '2027-10-01')
+      // 325,00 - 302,50 x 3/11 + 385 x 3/12 = 338,75: o mesmo da ordem certa
+      assert.equal((await m.valoresDe('AnualPresidente', 'anual'))['2027-05'], 338.75)
+      // o mensal do presidente: outubro a março no de outubro (não há mensal novo em janeiro)
+      const presidente = await m.valoresDe('Presidente')
+      assert.deepEqual([presidente['2027-10'], presidente['2028-03']], [35, 35])
+    })
+  })
+
+  describe('o associado (Minhas mensalidades)', () => {
+    it('vê o "era" de cada cobrança sua e o aviso do reajuste; nada dos outros', async () => {
+      const m = await montar()
+      await m.lancarValorNovo()
+      await m.reajustar(m.tesouraria, '2027-10-01', '2027-10-01')
+      const usuarioDoUm = await criarUsuario(m.db, 'um.reajuste@teste.local', 'Ministro Um de Teste')
+      // o login passa a ser o do Ministro Um (a pessoa que o login criou fica sem ele)
+      await m.db.query('update public.pessoas set usuario_id = null where usuario_id = $1', [usuarioDoUm])
+      await m.db.query('update public.pessoas set usuario_id = $1 where id = $2', [usuarioDoUm, m.pessoa.Um])
+      const meus = await como(m.db, usuarioDoUm, () =>
+        m.db.query<{
+          r: {
+            cobrancas: Record<string, number>
+            ultimo: { tipo: string; valor: number; a_partir_de: string; aprovado_em_assembleia: string; assembleia: string; aviso: string | null; avisado_em: string | null } | null
+          }
+        }>('select public.meus_reajustes(2027) as r'),
+      )
+      const r = meus.rows[0].r
+      const outubro = (await m.cobranca('Um', 'mensal', '2027-10-01')).id
+      assert.equal(num(r.cobrancas[outubro]), 20)
+      assert.equal(Object.keys(r.cobrancas).length, 6)
+      assert.equal(r.ultimo?.tipo, 'mensal')
+      assert.equal(num(r.ultimo?.valor), 25)
+      assert.equal(r.ultimo?.a_partir_de, '2027-10-01')
+      assert.equal(r.ultimo?.assembleia, 'AGE')
+      assert.match(r.ultimo?.aviso ?? '', /passou a R\$\s25,00 a partir de outubro de 2027/)
+      assert.ok(r.ultimo?.avisado_em)
+      // o ministro sem reajuste não vê nada
+      const semNada = await como(m.db, m.ministro, () => m.db.query<{ r: { cobrancas: object; ultimo: null } }>('select public.meus_reajustes(2027) as r'))
+      assert.deepEqual(semNada.rows[0].r, { cobrancas: {}, ultimo: null })
+    })
+  })
+})
