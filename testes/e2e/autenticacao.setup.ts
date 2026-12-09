@@ -1,11 +1,48 @@
 // Entra uma vez com cada usuário fictício e guarda a sessão (playwright/.auth, fora do repositório).
+import type { Page } from '@playwright/test'
 import { expect, test as preparar } from './base'
 import { USUARIOS, arquivoDaSessao, entrar, type NomeUsuario } from './ajuda'
 
+type PedidoDoApp = { url: string; apikey: string; autorizacao: string }
+
+/**
+ * As sobras das rodadas cortadas no meio (issue #131): no começo da rodada, a presidência fictícia arquiva (só
+ * arquivado_em) o que o e2e deixou aberto há mais de 1 hora (public.arquivar_sobras_e2e, migração 20261209140000).
+ * Usa o endereço e a chave pública que o próprio app manda ao banco. A limpeza ajuda, mas não decide a rodada: se ela
+ * falhar, o aviso sai no log e os testes seguem.
+ */
+async function arquivarSobrasDoE2e(page: Page, pedidoDoApp: PedidoDoApp | null): Promise<void> {
+  if (!pedidoDoApp) {
+    console.warn('[sobras do e2e] o app não falou com o banco depois do login: a limpeza fica para a próxima rodada.')
+    return
+  }
+  const resposta = await page.request
+    .post(`${new URL(pedidoDoApp.url).origin}/rest/v1/rpc/arquivar_sobras_e2e`, {
+      headers: { apikey: pedidoDoApp.apikey, authorization: pedidoDoApp.autorizacao, 'content-type': 'application/json' },
+      data: {},
+      timeout: 30_000,
+    })
+    .catch((erro: unknown) => (erro instanceof Error ? erro : new Error(String(erro))))
+  if (resposta instanceof Error) console.warn(`[sobras do e2e] a limpeza não respondeu: ${resposta.message}`)
+  else if (!resposta.ok()) console.warn(`[sobras do e2e] a limpeza respondeu ${resposta.status()}: ${await resposta.text()}`)
+  else console.log(`[sobras do e2e] arquivadas: ${await resposta.text()}`)
+}
+
 for (const nome of Object.keys(USUARIOS) as NomeUsuario[]) {
   preparar(`sessão de ${nome}`, async ({ page }) => {
+    let pedidoDoApp: PedidoDoApp | null = null
+    if (nome === 'presidencia') {
+      // o primeiro pedido do app ao banco já com a sessão (o token do usuário, não a chave pública sozinha)
+      page.on('request', (pedido) => {
+        const cabecalhos = pedido.headers()
+        if (!pedidoDoApp && pedido.url().includes('/rest/v1/') && cabecalhos.apikey && cabecalhos.authorization?.startsWith('Bearer ey')) {
+          pedidoDoApp = { url: pedido.url(), apikey: cabecalhos.apikey, autorizacao: cabecalhos.authorization }
+        }
+      })
+    }
     await entrar(page, USUARIOS[nome])
     await expect(page.getByRole('button', { name: 'Sair' })).toBeVisible()
     await page.context().storageState({ path: arquivoDaSessao(nome) })
+    if (nome === 'presidencia') await arquivarSobrasDoE2e(page, pedidoDoApp)
   })
 }

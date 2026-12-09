@@ -1,15 +1,16 @@
 // As sobras do ponta a ponta no comep-teste (issue #131, 09/12/2026): as rodadas cortadas no meio deixam abertos os
 // associados, as pessoas e as igrejas "E2E …", com as cobranças deles. O banco de teste fica lento (o gerar_cobrancas
-// passa por cada associado aberto) e a verificação do PR cai por tempo. O roteiro testes/dados/arquivar-sobras-e2e.sql
-// arquiva (só arquivado_em; nada se apaga) o que é claramente do e2e: o nome com a palavra "E2E", criado há mais de
-// 3 horas (para não pegar uma rodada em curso). Só roda no banco de TESTE.
+// passa por cada associado aberto) e a verificação do PR cai por tempo. interno.arquivar_sobras_e2e (migração
+// 20261209140000), pelo roteiro testes/dados/arquivar-sobras-e2e.sql (à mão, corte de 3 horas) e pelo
+// public.arquivar_sobras_e2e (o e2e, no começo da rodada, corte de 1 hora), arquiva (só arquivado_em; nada se apaga)
+// o que é claramente do e2e: o nome com a palavra "E2E", criado antes do corte. Só age no banco de TESTE.
 // Rodar: npm test
 
 import type { PGlite } from '@electric-sql/pglite'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { before, describe, it } from 'node:test'
-import { criarBanco, criarUsuario } from './ambiente.ts'
+import { como, criarBanco, criarUsuario, darPerfil, erroComCodigo } from './ambiente.ts'
 
 const ROTEIRO = readFileSync(new URL('../dados/arquivar-sobras-e2e.sql', import.meta.url), 'utf8')
 
@@ -143,8 +144,80 @@ describe('Sobras do e2e — o roteiro arquiva só o que é do e2e e antigo, e na
         "insert into public.igrejas (nome, denominacao_id, criado_em) select 'Igreja E2E mwabc', id, now() - interval '9 days' from public.denominacoes returning id",
       )
     ).rows[0].id
-    await assert.rejects(() => outro.exec(ROTEIRO), /só roda no banco de TESTE/)
+    await assert.rejects(() => outro.exec(ROTEIRO), /só se arquivam no banco de TESTE/)
     const r = await outro.query<{ a: boolean }>('select arquivado_em is not null as a from public.igrejas where id = $1', [igreja])
     assert.equal(r.rows[0].a, false)
+  })
+
+  it('o corte nunca é de menos de 1 hora atrás (a rodada em curso não é tocada)', async () => {
+    await assert.rejects(() => db.query("select interno.arquivar_sobras_e2e(now() - interval '10 minutes')"), erroComCodigo('22023'))
+    await assert.rejects(() => db.query('select interno.arquivar_sobras_e2e(null)'), erroComCodigo('22023'))
+  })
+})
+
+describe('Sobras do e2e — quem pode chamar public.arquivar_sobras_e2e (o começo da rodada do e2e)', () => {
+  let db: PGlite
+  let e2ePresidencia: string
+  let presidenciaDeVerdade: string
+  let ministroE2e: string
+  let igrejaVelha: string
+  const SEM_PERMISSAO = /Sem permissão\./
+
+  before(async () => {
+    db = await criarBanco()
+    const denominacao = (await db.query<{ id: string }>("insert into public.denominacoes (nome) values ('Denominação do Começo (fictícia)') returning id")).rows[0].id
+    await db.query("insert into public.igrejas (nome, denominacao_id) values ('Igreja Fictícia A (teste)', $1)", [denominacao])
+    igrejaVelha = (
+      await db.query<{ id: string }>(
+        "insert into public.igrejas (nome, denominacao_id) values ('Igreja E2E mwabc', $1) returning id", [denominacao],
+      )
+    ).rows[0].id
+    await db.query("update public.igrejas set criado_em = now() - interval '2 hours' where id = $1", [igrejaVelha])
+    e2ePresidencia = await criarUsuario(db, 'e2e.presidencia@example.com', 'Presidência de Teste')
+    await darPerfil(db, e2ePresidencia, 'presidencia')
+    presidenciaDeVerdade = await criarUsuario(db, 'presidencia@comep.local', 'Presidência Fictícia')
+    await darPerfil(db, presidenciaDeVerdade, 'presidencia')
+    ministroE2e = await criarUsuario(db, 'e2e.ministro@example.com', 'Ministro de Teste')
+    await darPerfil(db, ministroE2e, 'ministro')
+  })
+
+  const aberta = async () =>
+    (await db.query<{ a: boolean }>('select arquivado_em is null as a from public.igrejas where id = $1', [igrejaVelha])).rows[0].a
+
+  it('o visitante nem chega à função; o ministro do e2e e a presidência de verdade recebem o mesmo "sem permissão"', async () => {
+    await assert.rejects(() => como(db, null, () => db.query('select public.arquivar_sobras_e2e()')), erroComCodigo('42501'))
+    for (const quem of [ministroE2e, presidenciaDeVerdade]) {
+      await assert.rejects(
+        () => como(db, quem, () => db.query('select public.arquivar_sobras_e2e()')),
+        (erro: unknown) => erroComCodigo('42501')(erro) && SEM_PERMISSAO.test((erro as Error).message),
+      )
+    }
+    assert.equal(await aberta(), true)
+  })
+
+  it('ninguém de fora chama a regra de dentro (interno) direto', async () => {
+    for (const quem of [e2ePresidencia, presidenciaDeVerdade]) {
+      await assert.rejects(
+        () => como(db, quem, () => db.query("select interno.arquivar_sobras_e2e(now() - interval '1 day')")),
+        erroComCodigo('42501'),
+      )
+    }
+    assert.equal(await aberta(), true)
+  })
+
+  it('a presidência fictícia do e2e arquiva as sobras de mais de 1 hora e recebe as contas', async () => {
+    const r = await como(db, e2ePresidencia, () => db.query<{ r: Record<string, number> }>('select public.arquivar_sobras_e2e() as r'))
+    assert.equal(r.rows[0].r.igrejas, 1)
+    assert.equal(await aberta(), false)
+  })
+
+  it('a presidência do e2e fora do banco de teste (sem a marca) também para', async () => {
+    const outro = await criarBanco()
+    const quem = await criarUsuario(outro, 'e2e.presidencia@example.com', 'Presidência de Teste')
+    await darPerfil(outro, quem, 'presidencia')
+    await assert.rejects(
+      () => como(outro, quem, () => outro.query('select public.arquivar_sobras_e2e()')),
+      (erro: unknown) => erroComCodigo('42501')(erro) && /só se arquivam no banco de TESTE/.test((erro as Error).message),
+    )
   })
 })
