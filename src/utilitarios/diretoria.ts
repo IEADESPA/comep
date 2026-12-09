@@ -3,6 +3,7 @@
 // eleições parciais, o que espera a secretaria, o histórico e o "como a diretoria vai ficar". As regras valem no banco
 // (interno.diretoria_que_vale, acrescentar_cargos e a eleição parcial); aqui é o que a tela mostra antes e depois.
 import type { DocumentoIgreja, MembroDiretoriaIgreja, MembroNovo } from '../dados/igrejas'
+import type { Carga } from './carga.ts'
 import { diaIsoDeInstante, formatarData, formatarDataDeInstante, hojeIso } from './formatos.ts'
 import { fimDoMandato, somarDias } from './regularizacao.ts'
 
@@ -150,6 +151,16 @@ export function avisoDoEstatutoAoConferir(
   }
 }
 
+/**
+ * O limite do estatuto para a secretaria conferir a mudança da diretoria: o "Conferir e aceitar" espera o limite lido,
+ * para o aviso aparecer antes de aceitar (B1 do portão). Se a leitura falhou, o botão fica desligado e a tela mostra o
+ * erro com o "Tentar de novo" (N6 da reconferência de 09/12/2026), como as outras páginas de conferir.
+ */
+export function estatutoParaConferir(carga: Carga<number | null>): { pronto: boolean; maxAnos: number | null; erro: string | null } {
+  if (carga.situacao === 'ok') return { pronto: true, maxAnos: carga.dados, erro: null }
+  return { pronto: false, maxAnos: null, erro: carga.situacao === 'erro' ? carga.erro : null }
+}
+
 // ---------------------------------------------------------------------
 // A diretoria em vigor, com os acrescentados e as eleições parciais
 // ---------------------------------------------------------------------
@@ -176,7 +187,7 @@ export function ehCargoDePresidente(cargo: string): boolean {
   return CARGO_DE_PRESIDENTE.test(
     semAcento(cargo)
       .toLowerCase()
-      .replace(/[-‐-―]/g, ' ')
+      .replace(/[-\u2010-\u2015]/g, ' ')
       .replace(/\s+/g, ' ')
       .trim(),
   )

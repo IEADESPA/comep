@@ -25,7 +25,7 @@ import {
 import { listarEmprestimos, type SituacaoEmprestimo } from '../../dados/patrimonio'
 import { useCarregar } from '../../estado/useCarregar'
 import { useUmaVez } from '../../estado/useUmaVez'
-import { avisoDoEstatutoAoConferir, cargosDaAtaPrincipal, ehParcial, mudancasEsperando } from '../../utilitarios/diretoria'
+import { avisoDoEstatutoAoConferir, cargosDaAtaPrincipal, ehParcial, estatutoParaConferir, mudancasEsperando } from '../../utilitarios/diretoria'
 import { FormAcrescentarCargo, FormEleicaoParcial } from './MudancasDaDiretoria'
 import { cnpjValido, formatarCnpj, formatarData, formatarDataDeInstante, hojeIso } from '../../utilitarios/formatos'
 import { MANDE_AQUI, NOME_DO_ITEM, oQueSuspendeu, textoDosDiasParaMandar } from '../../utilitarios/regularizacao'
@@ -419,7 +419,8 @@ function AbaDiretoria({
     return r.erro !== null ? r : ok(r.dados.filter((a) => a.situacao === 'ativo').map<OpcaoMinistro>((a) => ({ pessoa_id: a.pessoa_id, nome: a.nome, numero: a.numero_registro })))
   })
   const [estatuto, recarregarEstatuto] = useCarregar(() => mandatoDoEstatuto(igreja.id))
-  const maxAnos = estatuto.situacao === 'ok' ? estatuto.dados : null
+  const lido = estatutoParaConferir(estatuto)
+  const maxAnos = lido.maxAnos
   const [mudando, setMudando] = useState<'acrescentar' | 'parcial' | null>(null)
   const { vigente, proxima, membros, daAta, antiga } = diretoriaEmVigor(documentos, diretoria)
   const pendentes = documentos.filter((d) => d.tipo === 'ata_diretoria' && !ehParcial(d) && d.situacao === 'pendente')
@@ -438,7 +439,9 @@ function AbaDiretoria({
           nova={daAta(ata)}
           atual={membros}
           maxAnos={maxAnos}
-          estatutoPronto={estatuto.situacao !== 'carregando'}
+          estatutoPronto={lido.pronto}
+          erroDoEstatuto={lido.erro}
+          lerEstatutoDeNovo={recarregarEstatuto}
           concluir={concluir}
         />
       ))}
@@ -614,7 +617,7 @@ function MandatoDoEstatuto({ igrejaId, maxAnos, aoSalvar }: { igrejaId: string; 
 /**
  * A mudança da diretoria mandada pelo pastor: como estava e como fica, com Recusar e "Conferir e aceitar". Passou do
  * mandato máximo do estatuto? O aviso fica aqui (só avisa; B1 do portão de 09/12/2026), e o "Conferir e aceitar" espera
- * o limite carregar.
+ * o limite carregar. Se a leitura do limite falhou, o botão fica desligado, com o erro e o "Tentar de novo" (N6).
  */
 function MudancaParaConferir({
   ata,
@@ -622,6 +625,8 @@ function MudancaParaConferir({
   atual,
   maxAnos,
   estatutoPronto,
+  erroDoEstatuto,
+  lerEstatutoDeNovo,
   concluir,
 }: {
   ata: DocumentoIgreja
@@ -629,6 +634,8 @@ function MudancaParaConferir({
   atual: MembroDiretoriaIgreja[]
   maxAnos: number | null
   estatutoPronto: boolean
+  erroDoEstatuto: string | null
+  lerEstatutoDeNovo: () => void
   concluir: Concluir
 }) {
   const [recusando, setRecusando] = useState(false)
@@ -667,6 +674,16 @@ function MudancaParaConferir({
         })}
       </ul>
       <FaixaDoResultado faixa={avisoDoEstatutoAoConferir(nova, maxAnos)} />
+      {erroDoEstatuto && (
+        <div className="erro-carga" role="alert">
+          <p>
+            <strong>O mandato máximo pelo estatuto não carregou.</strong> {erroDoEstatuto}
+          </p>
+          <button type="button" className="botao botao-secundario" onClick={lerEstatutoDeNovo}>
+            Tentar de novo
+          </button>
+        </div>
+      )}
       {!recusando ? (
         <span className="acoes-item">
           <button type="button" className="botao botao-secundario" disabled={enviando} onClick={() => setRecusando(true)}>

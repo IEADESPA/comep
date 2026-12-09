@@ -9,6 +9,7 @@ import {
   aoAceitarAParcial,
   avisoDoEstatutoAoConferir,
   ehCargoDePresidente,
+  estatutoParaConferir,
   cargosDaAtaPrincipal,
   cargosEmTexto,
   linhaNaFila,
@@ -184,6 +185,13 @@ describe('a faixa do mandato e o aviso do estatuto (pergunta 1: avisa e não bar
     assert.equal(avisoDoEstatutoAoConferir([], 4), null)
     // o cargo sem as datas (como vem do banco) fica fora da conta, e o texto segue o dos que têm as datas
     assert.equal(avisoDoEstatutoAoConferir([...longo, { cargo: 'Vogal', inicio: null, fim: null }], 4)?.texto, avisoDoEstatutoAoConferir(longo, 4)?.texto)
+  })
+  it('o "Conferir e aceitar" espera o limite do estatuto lido; se a leitura falhou, fica desligado e mostra o erro (N6)', () => {
+    assert.deepEqual(estatutoParaConferir({ situacao: 'carregando' }), { pronto: false, maxAnos: null, erro: null })
+    assert.deepEqual(estatutoParaConferir({ situacao: 'erro', erro: 'Sem internet.' }), { pronto: false, maxAnos: null, erro: 'Sem internet.' })
+    assert.deepEqual(estatutoParaConferir({ situacao: 'ok', dados: 4 }), { pronto: true, maxAnos: 4, erro: null })
+    // sem o limite informado, também está pronto (nada a avisar)
+    assert.deepEqual(estatutoParaConferir({ situacao: 'ok', dados: null }), { pronto: true, maxAnos: null, erro: null })
   })
   it('o tempo por extenso', () => {
     assert.equal(duracaoEmTexto('2025-03-15', '2029-03-14'), '4 anos')
