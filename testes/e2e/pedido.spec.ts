@@ -116,10 +116,14 @@ async function preencherOPasso2(page: Page, dados: VoceEAIgreja): Promise<void> 
   await passo.getByLabel('Celular (WhatsApp)').fill(dados.celular)
   await passo.getByLabel('Título ministerial').selectOption({ label: 'Evangelista' })
   await passo.getByLabel('Desde').fill('2016')
-  await passo.getByLabel('Procure ou escreva o nome').fill(dados.igreja)
-  await expect(
-    passo.getByText(dados.achada ? `Achamos no sistema: ${dados.igreja}.` : /^Nenhuma igreja com esse nome no sistema: ela vai como você escreveu/),
-  ).toBeVisible()
+  await passo.getByLabel('Procure a sua igreja').fill(dados.igreja)
+  if (dados.achada) {
+    await passo.getByRole('button', { name: `Escolher ${dados.igreja}` }).click()
+  } else {
+    // a igreja que não está no sistema segue com o nome escrito (tela 9.26)
+    await expect(passo.getByText(`Nenhuma igreja encontrada com "${dados.igreja}"`)).toBeVisible()
+    await expect(passo.getByLabel('Nome da igreja')).toHaveValue(dados.igreja)
+  }
   // o bairro só aparece no computador, e só para a igreja escrita (13.9, passo 2)
   if (dados.bairro) await passo.getByLabel('Bairro').fill(dados.bairro)
   if (dados.presido) await passo.getByLabel('Eu presido esta igreja').check()
@@ -268,7 +272,9 @@ test('na reunião (carga inicial): o pedido em 3 passos, um item volta, ele foto
   const sufixo = sufixoUnico(info.project.name)
   const nome = `Candidato Carga E2E ${sufixo}`
   const email = `e2e.carga.${sufixo}@example.com`
-  const igrejaEscrita = `Igreja Escrita E2E ${sufixo}`
+  // sem o "E2E": para a secretaria, o texto de três palavras ou mais acha a igreja com duas delas (M1 do portão), e as
+  // igrejas de outros testes ("Igreja E2E <hora>-computador") dividiriam o "E2E" e o nome do projeto
+  const igrejaEscrita = `Igreja Escrita ${sufixo}`
   const motivo = 'A foto do documento ficou tremida.'
   const recado = 'Bem-vindo, irmão! Traga a credencial na próxima reunião (teste).'
   // Já cadastrado pela secretaria com o mesmo telefone do candidato: o aviso de repetido na aprovação (revisão do portão).
@@ -408,6 +414,24 @@ test('na reunião (carga inicial): o pedido em 3 passos, um item volta, ele foto
     await expect(page.getByRole('region', { name: 'Seus dados principais' }).getByText('Em regularização', { exact: true })).toBeVisible()
     await expect(page.getByText(`Você está em regularização até ${prazo}: a igreja que você escreveu ("${igrejaEscrita}") ainda não está no sistema.`, { exact: false })).toBeVisible()
 
+    // 8. A secretaria liga o ministro a uma igreja (tela 9.26): a busca já vem com o que ele escreveu (e não acha); ela
+    // procura de novo, escolhe a igreja (com o CNPJ e a situação) e liga. A ficha deixa de dizer "em regularização"
+    await trocarPara(page, 'presidencia')
+    await abrirFichaDoMinistro(page, nome)
+    await page.getByRole('link', { name: 'Ligar a uma igreja' }).click()
+    await expect(page.getByText(`No pedido ele escreveu "${igrejaEscrita}"`)).toBeVisible()
+    const procure = page.getByLabel('Procure a igreja', { exact: true })
+    await expect(procure).toHaveValue(igrejaEscrita)
+    await expect(page.getByText(`Nenhuma igreja encontrada com "${igrejaEscrita}"`)).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Ligar à igreja' })).toBeDisabled()
+    await procure.fill('Igreja Fictícia B')
+    const achadas = page.getByRole('radiogroup', { name: 'As igrejas achadas' })
+    await achadas.getByRole('radio', { name: /^Igreja Fictícia B \(teste\)/ }).click()
+    await expect(achadas.getByRole('radio', { name: /^Igreja Fictícia B \(teste\)/ })).toHaveAttribute('aria-checked', 'true')
+    await page.getByRole('button', { name: /^Ligar à / }).click()
+    await expect(mensagemNaTela(page, `${nome} foi ligado à Igreja Fictícia B (teste).`)).toBeVisible()
+    await expect(page.getByRole('heading', { name: nome, level: 1 })).toBeVisible()
+    await expect(page.getByText('Em regularização', { exact: true })).toHaveCount(0)
   } catch (erro) {
     erroDoPasso = erro
   }

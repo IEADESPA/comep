@@ -32,6 +32,16 @@ function regrasDeCima(css: string): Regra[] {
   return regras
 }
 
+/** O que está entre a chave que abre em `inicio - 1` e a que fecha com ela. */
+function dentroDoBloco(css: string, inicio: number): string {
+  let profundidade = 1
+  for (let i = inicio; i < css.length; i++) {
+    if (css[i] === '{') profundidade++
+    else if (css[i] === '}' && --profundidade === 0) return css.slice(inicio, i)
+  }
+  return css.slice(inicio)
+}
+
 const CORES = new Set(['color', 'background', 'background-color'])
 
 describe('estilos.css', () => {
@@ -74,5 +84,21 @@ describe('estilos.css', () => {
     for (const r of sozinha) assert.doesNotMatch(r.corpo, /(?:^|;)\s*padding(?:-left|-inline-start|-inline)?\s*:/, `linha ${r.linha}`)
     const texto = regrasDeCima(CSS).filter((r) => r.seletor.split(',').map((s) => s.trim()).includes('.botao-texto.alinhar-esquerda'))
     assert.ok(texto.some((r) => /(?:^|;)\s*padding-left\s*:\s*0\s*(?:;|$)/.test(r.corpo)))
+  })
+
+  it('na impressão some o que é da tela, também o seletor de função do celular (o recibo, rodada 39)', () => {
+    // A folha A4 tem uns 794 px de largura: menos que 900, então a página impressa pega o leiaute do celular. Sem
+    // esconder o seletor de função ("Contribuições · Situação dos ministros · 6 funções"), o recibo saía com uma
+    // primeira página só com ele.
+    const escondidos = new Set<string>()
+    for (const bloco of CSS.matchAll(/@media print\s*\{/g)) {
+      for (const r of regrasDeCima(dentroDoBloco(CSS, bloco.index + bloco[0].length))) {
+        if (!/(?:^|;)\s*display\s*:\s*none\s*!important/.test(r.corpo)) continue
+        for (const s of r.seletor.split(',')) escondidos.add(s.trim())
+      }
+    }
+    for (const seletor of ['.faixa-teste', '.topo', '.lateral', '.nao-imprimir', '.seletor-funcao']) {
+      assert.ok(escondidos.has(seletor), `${seletor} não some na impressão`)
+    }
   })
 })

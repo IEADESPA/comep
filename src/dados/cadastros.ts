@@ -52,13 +52,15 @@ export type Igreja = {
   convencao: string | null
   cadastrada_por: string | null
   criado_em: string
+  /** "Também conhecida como" (9.26): só para achar a igreja na busca; muda por salvarNomesConhecidos */
+  nomes_conhecidos: string[]
   denominacao: { nome: string; sigla: string | null; arquivado_em: string | null; tradicao: Tradicao | null } | null
   bairro: { nome: string; arquivado_em: string | null } | null
 }
 
 const CAMPOS_IGREJA =
   'id, nome, denominacao_id, cnpj, sigla, endereco, bairro_id, telefone, presidente_nome, cadastro, natureza_juridica, fundada_em, ' +
-  'membros, cep, email, site, convencao, cadastrada_por, criado_em, ' +
+  'membros, cep, email, site, convencao, cadastrada_por, criado_em, nomes_conhecidos, ' +
   'denominacao:denominacoes(nome, sigla, arquivado_em, tradicao), bairro:bairros(nome, arquivado_em)'
 
 // ---------- Denominações ----------

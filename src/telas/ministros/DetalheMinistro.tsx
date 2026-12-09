@@ -206,10 +206,18 @@ function CabecalhoFicha({
         </span>
         {aLigar && <span className="detalhe">{regularizacaoNaFicha(aLigar)}</span>}
       </div>
-      <button type="button" className="botao botao-secundario cabecalho-ficha-acoes" aria-expanded={falar} onClick={aoFalar}>
-        <Icone nome="conversa" tamanho={18} />
-        {falar ? 'Fechar a conversa' : 'Falar pelo WhatsApp'}
-      </button>
+      <span className="cabecalho-ficha-acoes">
+        {aLigar && (
+          <Link to={`/ministros/${associado.pessoa_id}/ligar`} className="botao">
+            <Icone nome="igreja" tamanho={18} />
+            Ligar a uma igreja
+          </Link>
+        )}
+        <button type="button" className="botao botao-secundario" aria-expanded={falar} onClick={aoFalar}>
+          <Icone nome="conversa" tamanho={18} />
+          {falar ? 'Fechar a conversa' : 'Falar pelo WhatsApp'}
+        </button>
+      </span>
     </section>
   )
 }
