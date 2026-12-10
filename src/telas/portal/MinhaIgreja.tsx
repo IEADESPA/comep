@@ -34,6 +34,7 @@ import { FiliaisDaIgreja } from '../igrejas/Filiais'
 import { PedidosDaIgreja, PedirCorrecaoDaIgreja } from './CorrecaoDaIgreja'
 import { CartoesDocumentos, DiretoriaDaMinhaIgreja, IgrejaSuspensa, PaginaDocumento, type DadosDaMinhaIgreja } from './DocumentosDaIgreja'
 import { MinistrosEditaveis } from './MinistrosEditaveis'
+import { naParteDosRecibos, telaDaIgrejaSuspensa } from '../../utilitarios/recibo'
 import { AbaRecibos, CAMINHO_DOS_RECIBOS, QuemVeOsRecibosDaIgreja, ReciboDaIgrejaAberto } from './RecibosDaIgreja'
 
 /**
@@ -45,7 +46,8 @@ import { AbaRecibos, CAMINHO_DOS_RECIBOS, QuemVeOsRecibosDaIgreja, ReciboDaIgrej
  * (/minha-igreja/correcao/:campo); a aba Ministros vira a lista à esquerda e o ministro à direita, onde quem preside
  * muda direto o título, a função e o ponto. O secretário com o acesso vê só a aba Ministros.
  * Rodada 43 (09/12/2026): a aba Recibos (os recibos em nome da igreja e quem vê); a tesouraria da igreja, com o acesso
- * "Recibos" que quem preside deu, vê só a aba Recibos.
+ * "Recibos" que quem preside deu, vê só a aba Recibos. Com a igreja suspensa, quem preside ainda abre os recibos, o
+ * "Quem vê" e o recibo do aviso do sino (o portão de 10/12/2026).
  */
 
 const abasDaIgreja = (ministros: number): readonly Aba[] => [
@@ -85,7 +87,7 @@ export function MinhaIgreja() {
   const location = useLocation()
   const { estado } = useSessao()
   const meuNome = estado.situacao === 'logado' && estado.conta?.tipo === 'ok' ? estado.conta.conta.nome : ''
-  const naRecibos = location.pathname === CAMINHO_DOS_RECIBOS || location.pathname.startsWith(`${CAMINHO_DOS_RECIBOS}/`)
+  const naRecibos = naParteDosRecibos(location.pathname)
   const naQuemVe = location.pathname === `${CAMINHO_DOS_RECIBOS}/quem-ve`
   const [retorno, setRetorno] = useState<{ sucesso?: string; erro?: string; caminho?: string }>({})
   const [carga, recarregar] = useCarregar(async () => {
@@ -176,6 +178,11 @@ export function MinhaIgreja() {
             )
           }
           if (minha.situacao.situacao === 'suspensa') {
+            // os recibos são documentos da igreja: suspensa, quem preside ainda abre a aba Recibos, o "Quem vê" (vê e tira o
+            // acesso) e o recibo do aviso do sino; o resto mostra o caminho de volta (o portão de 10/12/2026)
+            if (telaDaIgrejaSuspensa(location.pathname) === 'recibos') {
+              return <RecibosDaIgrejaSuspensa igreja={base.igreja} reciboId={reciboId} naQuemVe={naQuemVe} meuNome={meuNome} mensagem={mensagem} />
+            }
             return (
               <>
                 <Mensagem sucesso={mensagem.sucesso} erro={mensagem.erro} />
@@ -602,6 +609,47 @@ function TopoDaTesouraria({ igreja }: { igreja: IgrejaDosRecibos }) {
         )}
       </div>
     </section>
+  )
+}
+
+/**
+ * Os recibos da igreja suspensa, para quem preside (o portão de 10/12/2026): sem as abas (com ela suspensa, o resto de
+ * Minha igreja é o caminho de volta); no computador, o alto da igreja como o da tesouraria da igreja.
+ */
+function RecibosDaIgrejaSuspensa({
+  igreja,
+  reciboId,
+  naQuemVe,
+  meuNome,
+  mensagem,
+}: {
+  igreja: Igreja
+  reciboId: string
+  naQuemVe: boolean
+  meuNome: string
+  mensagem: { sucesso?: string; erro?: string }
+}) {
+  if (reciboId) return <ReciboDaIgrejaAberto key={reciboId} id={reciboId} />
+  const daIgreja = { id: igreja.id, nome: igreja.nome, papel: 'preside' as const }
+  const alto: IgrejaDosRecibos = {
+    igreja_id: igreja.id,
+    nome: igreja.nome,
+    cnpj: igreja.cnpj,
+    bairro: igreja.bairro?.nome ?? null,
+    denominacao: igreja.denominacao?.nome ?? null,
+    situacao: 'suspensa',
+    papel: 'preside',
+    ate: null,
+    dado_por_nome: null,
+  }
+  return (
+    <>
+      <div className="topo-e-abas so-computador">
+        <TopoDaTesouraria igreja={alto} />
+      </div>
+      <Mensagem sucesso={mensagem.sucesso} erro={mensagem.erro} />
+      {naQuemVe ? <QuemVeOsRecibosDaIgreja igreja={daIgreja} meuNome={meuNome} /> : <AbaRecibos igreja={daIgreja} meuNome={meuNome} />}
+    </>
   )
 }
 

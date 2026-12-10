@@ -18,6 +18,7 @@ import {
   opcoesDoAte,
   oQuePagou,
   partesDaReferencia,
+  telaDaIgrejaSuspensa,
   referenciaDoRecibo,
   referenteNoRecibo,
   valorPorExtenso,
@@ -171,5 +172,19 @@ describe('as datas, no fuso de Parauapebas', () => {
   it('a confirmação com a hora', () => {
     assert.equal(confirmadoNoRecibo('2027-04-09T22:42:00Z'), '09/04/2027 às 19h42')
     assert.equal(confirmadoNoRecibo('2027-05-10T23:05:00Z'), '10/05/2027 às 20h05')
+  })
+})
+
+describe('Minha igreja com a igreja suspensa (o portão de 10/12/2026, A5)', () => {
+  it('os recibos são documentos da igreja: quem preside abre a aba Recibos, o "Quem vê" e o recibo do aviso do sino', () => {
+    for (const caminho of ['/minha-igreja/recibos', '/minha-igreja/recibos/quem-ve', '/minha-igreja/recibos/0d6f2a1e-6b1f-4c1d-9a51-2f7c1f0a9b3e']) {
+      assert.equal(telaDaIgrejaSuspensa(caminho), 'recibos', caminho)
+    }
+  })
+
+  it('o resto de Minha igreja continua só com o caminho de volta (rodada 12)', () => {
+    for (const caminho of ['/minha-igreja', '/minha-igreja/documentos', '/minha-igreja/documentos/alvara', '/minha-igreja/diretoria', '/minha-igreja/recibosx']) {
+      assert.equal(telaDaIgrejaSuspensa(caminho), 'caminho-de-volta', caminho)
+    }
   })
 })

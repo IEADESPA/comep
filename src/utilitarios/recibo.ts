@@ -185,3 +185,21 @@ export function confirmadoNoRecibo(instante: string): string {
   const hora = data.toLocaleTimeString('pt-BR', { timeZone: FUSO, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
   return `${dia} às ${hora.replace(':', 'h')}`
 }
+
+// ---------- Minha igreja › Recibos ----------
+
+/** A aba Recibos de Minha igreja (rodada 43): a lista, o "Quem vê" (/quem-ve) e o recibo aberto (/<id>). */
+export const CAMINHO_DOS_RECIBOS = '/minha-igreja/recibos'
+
+/** O endereço é da aba Recibos (a lista, o "Quem vê" ou um recibo)? */
+export const naParteDosRecibos = (caminho: string): boolean =>
+  caminho === CAMINHO_DOS_RECIBOS || caminho.startsWith(`${CAMINHO_DOS_RECIBOS}/`)
+
+/**
+ * O que Minha igreja mostra a quem preside a igreja suspensa: o caminho de volta (rodada 12), menos os recibos, que são
+ * documentos da igreja: a aba Recibos, o "Quem vê" (ver e tirar o acesso) e o recibo do aviso do sino continuam
+ * abrindo (o portão de 10/12/2026, A5; o banco também deixa).
+ */
+export function telaDaIgrejaSuspensa(caminho: string): 'caminho-de-volta' | 'recibos' {
+  return naParteDosRecibos(caminho) ? 'recibos' : 'caminho-de-volta'
+}

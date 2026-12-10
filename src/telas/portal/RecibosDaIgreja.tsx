@@ -30,12 +30,20 @@ import { useNaTrilha } from '../../estado/trilha'
 import { useCarregar } from '../../estado/useCarregar'
 import { useUmaVez } from '../../estado/useUmaVez'
 import { diaMes, formatarData, formatarDataDeInstante, horaCurta, iniciaisDe, numeroDoRegistro } from '../../utilitarios/formatos'
-import { anosParaEscolher, arquivoDoRecibo, comoPagou, numeroDoRecibo, oQueAIgrejaPagou, opcoesDoAte } from '../../utilitarios/recibo'
+import {
+  anosParaEscolher,
+  arquivoDoRecibo,
+  CAMINHO_DOS_RECIBOS,
+  comoPagou,
+  numeroDoRecibo,
+  oQueAIgrejaPagou,
+  opcoesDoAte,
+} from '../../utilitarios/recibo'
 import { FolhaDoRecibo } from '../financeiro/FolhaDoRecibo'
 import { imprimirRecibo } from '../financeiro/imprimirRecibo'
 import { AcoesNoCelular, CabecalhoDoRecibo, CartaoDeLinhas, ReciboParaImprimir } from '../financeiro/PecasDoRecibo'
 
-export const CAMINHO_DOS_RECIBOS = '/minha-igreja/recibos'
+export { CAMINHO_DOS_RECIBOS }
 
 /** A igreja aberta e o meu papel nela: quem preside, ou a tesouraria da igreja (com quem deu o acesso e até quando). */
 export type IgrejaDosMeusRecibos = {
