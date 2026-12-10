@@ -101,13 +101,15 @@ async function montar() {
   )
 
   const pessoa: Record<string, string> = {}
-  const associar = async (nome: string, o: { preside?: boolean; jubilado?: boolean; anual?: boolean } = {}) => {
+  /** Um associado de mentira; o cadastro (o dia) é o de antes da liberação, se não disser outro. */
+  const associar = async (nome: string, o: { preside?: boolean; jubilado?: boolean; anual?: boolean; cadastro?: string } = {}) => {
     const igreja = (await db.query<{ id: string }>('insert into public.igrejas (nome) values ($1) returning id', [`Igreja Fictícia ${nome}`])).rows[0].id
     pessoa[nome] = (await db.query<{ id: string }>('insert into public.pessoas (nome) values ($1) returning id', [`Ministro ${nome} de Teste`])).rows[0].id
     await db.query(
       `insert into public.associados (pessoa_id, forma_admissao, admitido_em, jubilado, situacao, criado_em)
-       values ($1, 'cadastro_inicial', '2015-03-10', $2, 'ativo', '2026-11-01 10:00:00-03')`,
-      [pessoa[nome], o.jubilado ?? false],
+       values ($1, 'cadastro_inicial', coalesce($3::date, date '2015-03-10'), $2, 'ativo',
+               coalesce(($3::date + time '10:00') at time zone 'America/Belem', timestamptz '2026-11-01 10:00:00-03'))`,
+      [pessoa[nome], o.jubilado ?? false, o.cadastro ?? null],
     )
     await db.query('insert into public.vinculos_igreja (pessoa_id, igreja_id, funcao, pastor_presidente) values ($1, $2, $3, $4)', [
       pessoa[nome],
@@ -214,6 +216,7 @@ async function montar() {
   return {
     db,
     pessoa,
+    associar,
     tesouraria,
     presidencia,
     fiscal,
@@ -542,13 +545,14 @@ describe('O reajuste das cobranças em aberto (#136, a 10.13 da rodada 42)', () 
       assert.equal(g.pendentes, 0)
     })
 
-    it('as recusas: antes da vigência, fora do primeiro dia do mês, depois de março, sem valor lançado nessa vigência', async () => {
+    it('as recusas: antes da vigência, fora do primeiro dia do mês, nada a reajustar no exercício, sem valor lançado nessa vigência', async () => {
       const m = await montar()
       await m.lancarValorNovo()
       await assert.rejects(m.reajustar(m.tesouraria, '2027-10-01', '2027-09-01'), recusado(/antes de outubro de 2027/))
       await assert.rejects(m.previa(m.tesouraria, '2027-10-01', '2027-09-01'), recusado(/antes de outubro de 2027/))
       await assert.rejects(m.reajustar(m.tesouraria, '2027-10-01', '2027-10-15'), recusado(/primeiro dia/))
-      await assert.rejects(m.reajustar(m.tesouraria, '2027-10-01', '2028-04-01'), recusado(/março de 2028/))
+      // o reajuste é do exercício do mês escolhido (o I4 do portão): abril de 2028 é do exercício 2028, que não nasceu
+      await assert.rejects(m.reajustar(m.tesouraria, '2027-10-01', '2028-04-01'), recusado(/nada a reajustar/))
       await assert.rejects(m.reajustar(m.tesouraria, '2027-11-01', '2027-11-01'), recusado(/Não há valor lançado/))
       await assert.rejects(m.reajustar(m.tesouraria, null as unknown as string, '2027-11-01'), recusado(/Escolha/))
       assert.equal((await m.db.query('select 1 from public.reajustes_cobrancas')).rows.length, 0)
@@ -608,6 +612,173 @@ describe('O reajuste das cobranças em aberto (#136, a 10.13 da rodada 42)', () 
       // o mensal do presidente: outubro a março no de outubro (não há mensal novo em janeiro)
       const presidente = await m.valoresDe('Presidente')
       assert.deepEqual([presidente['2027-10'], presidente['2028-03']], [35, 35])
+    })
+  })
+
+  // As correções do portão de 10/12/2026: o plano anual é sempre a soma, mês a mês, de 1/12 do anual que cada mês vale
+  // (B1, I2 e I3), o reajuste alcança o exercício que já nasceu (I4), o desligado fica de fora (I5, o presidente em
+  // 10/12/2026) e o anual que nasce depois do reajuste já nasce no valor novo (I1)
+  describe('o anual mês a mês, em qualquer ordem (o portão de 10/12/2026)', () => {
+    const anualDe = async (m: Awaited<ReturnType<typeof montar>>, nome: string) => (await m.valoresDe(nome, 'anual'))['2027-05']
+    const anuaisDaPrevia = (p: Previa) => p.anuais.map((a) => [num(a.valor_antes), num(a.valor_depois), a.meses_antigos, a.meses_novos])
+
+    it('B1: o 2º valor lançado DEPOIS do 1º reajuste: 5 x 330/12 + 3 x 385/12 + 3 x 420/12 = 338,75, como na outra ordem', async () => {
+      const m = await montar()
+      await m.lancarValorNovo()
+      await m.reajustar(m.tesouraria, '2027-10-01', '2027-10-01')
+      assert.equal(await anualDe(m, 'AnualPresidente'), 330)
+      // só depois, a 2ª assembleia lança o valor de janeiro (só o presidente)
+      await m.lancarValorNovo({
+        desde: '2028-01-01',
+        valores: [
+          ['presidente_igreja', 'mensal', 40],
+          ['presidente_igreja', 'anual', 420],
+        ],
+      })
+      const s = await m.situacaoEm(m.tesouraria, 2027, '2027-12-15')
+      assert.equal(grupoDe(s, '2027-10-01').pendentes, 0)
+      assert.equal(grupoDe(s, '2028-01-01').pendentes, 3 + 1)
+      assert.deepEqual(anuaisDaPrevia(await m.previa(m.tesouraria, '2028-01-01', '2028-01-01')), [[330, 338.75, 8, 3]])
+      await m.reajustar(m.tesouraria, '2028-01-01', '2028-01-01')
+      assert.equal(await anualDe(m, 'AnualPresidente'), 338.75)
+      assert.equal(await anualDe(m, 'AnualDemais'), 229.17)
+      // nada mais a reajustar, em nenhum dos dois
+      const depois = await m.situacaoEm(m.tesouraria, 2027, '2027-12-15')
+      assert.deepEqual([grupoDe(depois, '2027-10-01').pendentes, grupoDe(depois, '2028-01-01').pendentes], [0, 0])
+    })
+
+    it('B1: o valor novo desde o 1º mês do anual e, depois, outro desde outubro: 5 x 385/12 + 6 x 420/12 = 370,42', async () => {
+      const m = await montar()
+      await m.lancarValorNovo({ desde: '2027-05-01', valores: [['presidente_igreja', 'mensal', 35], ['presidente_igreja', 'anual', 385]] })
+      await m.reajustar(m.tesouraria, '2027-05-01', '2027-05-01')
+      assert.equal(await anualDe(m, 'AnualPresidente'), 352.92)
+      await m.lancarValorNovo({ desde: '2027-10-01', valores: [['presidente_igreja', 'mensal', 40], ['presidente_igreja', 'anual', 420]] })
+      assert.deepEqual(anuaisDaPrevia(await m.previa(m.tesouraria, '2027-10-01', '2027-10-01')), [[352.92, 370.42, 5, 6]])
+      await m.reajustar(m.tesouraria, '2027-10-01', '2027-10-01')
+      assert.equal(await anualDe(m, 'AnualPresidente'), 370.42)
+      const presidente = await m.valoresDe('Presidente')
+      assert.deepEqual([presidente['2027-09'], presidente['2027-10']], [35, 40])
+    })
+
+    it('I2: o valor corrigido na mesma vigência, depois do reajuste, volta ao aviso no mensal e no anual (327,50)', async () => {
+      const m = await montar()
+      await m.lancarValorNovo()
+      await m.reajustar(m.tesouraria, '2027-10-01', '2027-10-01')
+      // a tesouraria errou o valor do presidente: arquiva e lança de novo, com a mesma vigência e a mesma assembleia
+      await m.db.query(
+        "update public.valores_contribuicao set arquivado_em = now() where categoria = 'presidente_igreja' and vigente_desde = '2027-10-01' and arquivado_em is null",
+      )
+      await m.lancarValorNovo({ valores: [['presidente_igreja', 'mensal', 34], ['presidente_igreja', 'anual', 380]] })
+      const g = grupoDe(await m.situacaoEm(m.tesouraria, 2027, '2027-10-02'), '2027-10-01')
+      assert.deepEqual(
+        g.linhas.map((l) => [l.categoria, l.tipo, l.cobrancas]),
+        [
+          ['presidente_igreja', 'mensal', 6],
+          ['presidente_igreja', 'anual', 1],
+        ],
+      )
+      assert.deepEqual(anuaisDaPrevia(await m.previa(m.tesouraria, '2027-10-01', '2027-10-01')), [[330, 327.5, 5, 6]])
+      await m.reajustar(m.tesouraria, '2027-10-01', '2027-10-01')
+      assert.equal(await anualDe(m, 'AnualPresidente'), 327.5)
+      assert.equal((await m.valoresDe('Presidente'))['2027-10'], 34)
+      // o grupo de abril não conta o mesmo anual de novo
+      assert.equal(grupoDe(await m.situacaoEm(m.tesouraria, 2027, '2027-10-02'), '2027-04-01').pendentes, 0)
+    })
+
+    it('I3: o mesmo valor reajustado de novo a partir de um mês anterior leva o anual junto (330,00)', async () => {
+      const m = await montar()
+      await m.lancarValorNovo()
+      await m.reajustar(m.tesouraria, '2027-10-01', '2027-12-01')
+      assert.equal(await anualDe(m, 'AnualPresidente'), 320.83)
+      const p = await m.previa(m.tesouraria, '2027-10-01', '2027-10-01')
+      assert.deepEqual(anuaisDaPrevia(p), [
+        [320.83, 330, 5, 6],
+        [220, 229.17, 5, 6],
+      ])
+      await m.reajustar(m.tesouraria, '2027-10-01', '2027-10-01')
+      assert.equal(await anualDe(m, 'AnualPresidente'), 330)
+      assert.equal(await anualDe(m, 'AnualDemais'), 229.17)
+      const um = await m.valoresDe('Um')
+      assert.deepEqual([um['2027-10'], um['2027-11']], [25, 25])
+      const g = grupoDe(await m.situacaoEm(m.tesouraria, 2027, '2027-12-02'), '2027-10-01')
+      assert.deepEqual([g.a_partir_de, g.pendentes], ['2027-10-01', 0])
+    })
+
+    it('I4: o valor com vigência no exercício anterior, lançado depois de o exercício novo nascer, aparece e é reajustado nele', async () => {
+      const m = await montar()
+      // o relógio do PGlite é o de hoje: a liberação passa a constar de antes, só para a geração de 2028 rodar
+      await m.db.query("update public.config_financeiro set cobranca_automatica_desde = '2026-12-01' where id")
+      await m.comoQuem(m.tesouraria, () => m.db.query('select interno.gerar_cobrancas(2028)'))
+      // a AGE de 20/02/2028 muda o valor desde 01/03/2028; a tesouraria lança depois de 2028 nascer
+      await m.lancarValorNovo({ desde: '2028-03-01' })
+      const s2028 = await m.situacaoEm(m.tesouraria, 2028, '2028-04-05')
+      const g = grupoDe(s2028, '2028-03-01')
+      assert.deepEqual([g.primeiro_mes, g.a_partir_de], ['2028-03-01', '2028-04-01'])
+      // as mensalidades de 2028 dos 6 que pagam (12 x 4 dos demais e 12 x 2 dos presidentes: o plano anual era de 2027)
+      assert.equal(g.pendentes, 12 * 6)
+      // no exercício 2027, só março de 2028
+      assert.equal(grupoDe(await m.situacaoEm(m.tesouraria, 2027, '2028-04-05'), '2028-03-01').pendentes, 3 + 2)
+      const r = await m.reajustar(m.tesouraria, '2028-03-01', '2028-04-01')
+      assert.equal(r.cobrancas, 12 * 6)
+      const exercicio = await m.db.query<{ exercicio: number }>('select exercicio from public.reajustes_cobrancas where id = $1', [r.id])
+      assert.equal(exercicio.rows[0].exercicio, 2028)
+      const um = await m.valoresDe('Um')
+      assert.deepEqual([um['2028-03'], um['2028-04'], um['2029-03']], [20, 25, 25])
+      const depois = await m.situacaoEm(m.tesouraria, 2028, '2028-04-05')
+      assert.equal(grupoDe(depois, '2028-03-01').pendentes, 0)
+      assert.equal(depois.reajustes.length, 1)
+      // o de 2027 continua com o seu (março de 2028)
+      assert.equal((await m.reajustar(m.tesouraria, '2028-03-01', '2028-03-01')).cobrancas, 3 + 2)
+      assert.equal((await m.valoresDe('Um'))['2028-03'], 25)
+    })
+
+    it('I5 (o presidente, 10/12/2026): o desligado e o falecido ficam de fora: as cobranças não mudam e não há aviso', async () => {
+      const m = await montar()
+      await m.db.query("update public.associados set situacao = 'desligado' where pessoa_id = $1", [m.pessoa.Um])
+      await m.db.query("update public.associados set situacao = 'falecido' where pessoa_id = $1", [m.pessoa.Presidente])
+      // o desligado continua com as cobranças em aberto (a regra de antes): elas só não são reajustadas
+      const abertasDoUm = await m.db.query("select 1 from public.cobrancas where pessoa_id = $1 and situacao = 'aberta' and arquivado_em is null", [m.pessoa.Um])
+      assert.equal(abertasDoUm.rows.length, 11)
+      await m.lancarValorNovo()
+      // o Tres (dezembro a março; novembro a conferir) e os 2 anuais
+      const g = grupoDe(await m.situacaoEm(m.tesouraria, 2027, '2027-09-30'), '2027-10-01')
+      assert.deepEqual([g.pendentes, g.associados], [4 + 2, 3])
+      const p = await m.previa(m.tesouraria, '2027-10-01', '2027-10-01')
+      assert.deepEqual([p.cobrancas, p.associados], [4 + 2, 3])
+      const r = await m.reajustar(m.tesouraria, '2027-10-01', '2027-10-01')
+      assert.deepEqual([r.cobrancas, r.associados, r.avisados], [4 + 2, 3, 3])
+      assert.equal((await m.valoresDe('Um'))['2027-12'], 20)
+      const avisos = await m.db.query(
+        "select 1 from public.notificacoes where pessoa_id = any($1::uuid[]) and chave like 'reajuste:%'",
+        [[m.pessoa.Um, m.pessoa.Presidente]],
+      )
+      assert.equal(avisos.rows.length, 0)
+    })
+
+    it('I1: o anual que nasce depois do reajuste (a troca de plano e o associado novo) já nasce no valor novo', async () => {
+      const m = await montar()
+      await m.lancarValorNovo()
+      await m.reajustar(m.tesouraria, '2027-10-01', '2027-10-01')
+      // o Um troca o mensal pelo anual: 5 x 220/12 + 6 x 275/12 = 229,17
+      await m.comoQuem(m.tesouraria, () => m.db.query("select interno.escolher_plano($1, 2027, 'anual')", [m.pessoa.Um]))
+      assert.equal(await anualDe(m, 'Um'), 229.17)
+      // o associado novo, cadastrado em 05/11/2027 com o plano anual: novembro a março no valor novo, 5 x 275/12
+      await m.associar('Novo', { anual: true, cadastro: '2027-11-05' })
+      await m.db.query('select interno.gerar_cobrancas_pessoa($1, 2027)', [m.pessoa.Novo])
+      const novo = await m.db.query<{ competencia: string; valor: string }>(
+        "select to_char(competencia, 'YYYY-MM') as competencia, valor from public.cobrancas where pessoa_id = $1 and tipo = 'anual'",
+        [m.pessoa.Novo],
+      )
+      assert.deepEqual(novo.rows.map((c) => [c.competencia, num(c.valor)]), [['2027-11', 114.58]])
+      // e o aviso não volta por eles
+      const g = grupoDe(await m.situacaoEm(m.tesouraria, 2027, '2027-11-06'), '2027-10-01')
+      assert.equal(g.pendentes, 0)
+    })
+
+    it('o anual de um exercício sem valor novo no meio continua o de sempre (11/12 de 330,00 = 302,50)', async () => {
+      const m = await montar()
+      assert.equal(await anualDe(m, 'AnualPresidente'), 302.5)
+      assert.equal(await anualDe(m, 'AnualDemais'), 201.67)
     })
   })
 
