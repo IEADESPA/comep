@@ -49,11 +49,12 @@ test('o pagamento em dinheiro dá o recibo; a tesouraria imprime, o ministro bai
         igreja: 'Igreja Fictícia A (teste)',
       })
 
-      // 1. As cobranças do exercício (a presidência gera; quem já tem não ganha outra)
+      // 1. As cobranças do exercício (a presidência gera agora, sem esperar a rotina da madrugada; quem já tem não ganha
+      //    outra). No comep-teste, a cobrança vem liberada (a migração 20261208090000, de_teste)
       await trocarPara(page, 'presidencia')
       await page.goto('financeiro')
       await abrirFuncao(page, 'Cobranças do ano', 'Contribuições')
-      await page.getByRole('button', { name: 'Gerar cobranças do exercício' }).click()
+      await page.getByRole('button', { name: 'Gerar agora' }).click()
       await expect(mensagemNaTela(page, /cobrança\(s\) gerada\(s\)/)).toBeVisible()
 
       // 2. A tesouraria registra o pagamento recebido em dinheiro
