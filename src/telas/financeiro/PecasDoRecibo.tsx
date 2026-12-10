@@ -1,9 +1,12 @@
 // Peças das telas do recibo (rodada 39, tela 10.11), do ministro e da tesouraria.
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
+import { Mensagem } from '../../componentes/Basicos'
 import { Icone } from '../../componentes/Icone'
-import type { Recibo } from '../../dados/recibos'
+import { formatarReais } from '../../dados/configuracoes'
+import { urlConferirRecibo, type Recibo } from '../../dados/recibos'
 import type { DadosComep } from '../../dados/site'
+import { numeroDoRecibo } from '../../utilitarios/recibo'
 import { PaginaDoRecibo } from './FolhaDoRecibo'
 
 /**
@@ -66,5 +69,45 @@ export function CartaoDeLinhas({ titulo, id, children, extra }: { titulo: ReactN
       </div>
       <ul className="linhas-com-icone">{children}</ul>
     </section>
+  )
+}
+
+/** No celular: Baixar PDF e Compartilhar (o endereço da página pública; sem ela, copia o texto). */
+export function AcoesNoCelular({ recibo: r, aoBaixar }: { recibo: Recibo; aoBaixar: () => void }) {
+  const [aviso, setAviso] = useState<{ sucesso?: string; erro?: string }>({})
+  async function compartilhar() {
+    const titulo = `Recibo nº ${numeroDoRecibo(r)} do COMEP`
+    const texto = `${titulo}, ${formatarReais(r.valor)}. Para conferir:`
+    const url = urlConferirRecibo(r.codigo)
+    setAviso({})
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: titulo, text: texto, url })
+      } catch {
+        // a pessoa fechou a janela de compartilhar: nada a fazer
+      }
+      return
+    }
+    try {
+      await navigator.clipboard.writeText(`${texto} ${url}`)
+      setAviso({ sucesso: 'O endereço para conferir o recibo foi copiado.' })
+    } catch {
+      setAviso({ erro: `Não deu para copiar. O código do recibo é ${r.codigo}.` })
+    }
+  }
+  return (
+    <div className="recibo-acoes-celular so-celular">
+      <div className="recibo-acoes-celular-botoes">
+        <button type="button" className="botao botao-com-icone" onClick={aoBaixar}>
+          <Icone nome="baixar" tamanho={19} />
+          Baixar PDF
+        </button>
+        <button type="button" className="botao botao-secundario botao-com-icone" onClick={() => void compartilhar()}>
+          <Icone nome="externo" tamanho={19} />
+          Compartilhar
+        </button>
+      </div>
+      <Mensagem sucesso={aviso.sucesso} erro={aviso.erro} />
+    </div>
   )
 }

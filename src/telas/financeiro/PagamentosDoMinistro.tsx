@@ -10,7 +10,7 @@ import { Chip } from '../../componentes/Telas'
 import { ok } from '../../dados/cliente'
 import { formatarReais } from '../../dados/configuracoes'
 import { exercicioDe, nomeDoExercicio, planoDe, situacaoDe, type SituacaoContribuicao } from '../../dados/financeiro'
-import { recibosDe, type Recibo } from '../../dados/recibos'
+import { recibosDe, type ReciboDoMinistro } from '../../dados/recibos'
 import { useSessao } from '../../estado/contexto'
 import { useCarregar } from '../../estado/useCarregar'
 import { formatarDataDeInstante, hojeIso, iniciaisDe, numeroDoRegistro } from '../../utilitarios/formatos'
@@ -85,7 +85,7 @@ function Conteudo({ pessoaId }: { pessoaId: string }) {
 }
 
 /** A faixa verde: "Pagamento registrado: saiu o recibo nº 0058/2027", com Ver e Imprimir o recibo. */
-function ReciboQueSaiu({ recibo: r }: { recibo: Recibo }) {
+function ReciboQueSaiu({ recibo: r }: { recibo: ReciboDoMinistro }) {
   const para = `/financeiro/recibos/${r.id}`
   const oQue = oQuePagou(r).charAt(0).toLowerCase() + oQuePagou(r).slice(1)
   return (
@@ -117,7 +117,7 @@ function ReciboQueSaiu({ recibo: r }: { recibo: Recibo }) {
   )
 }
 
-function PagamentosERecibos({ situacao: s, plano, recibos }: { situacao: SituacaoContribuicao; plano: 'mensal' | 'anual'; recibos: Recibo[] }) {
+function PagamentosERecibos({ situacao: s, plano, recibos }: { situacao: SituacaoContribuicao; plano: 'mensal' | 'anual'; recibos: ReciboDoMinistro[] }) {
   const situacao = s.jubilado && s.em_dia ? 'isento (jubilado)' : s.em_dia ? 'em dia' : 'em atraso'
   return (
     <section className="bloco recibo-pagamentos" aria-labelledby="titulo-pagamentos-e-recibos">
@@ -160,7 +160,7 @@ function PagamentosERecibos({ situacao: s, plano, recibos }: { situacao: Situaca
   )
 }
 
-function LinhaDoRecibo({ recibo: r }: { recibo: Recibo }) {
+function LinhaDoRecibo({ recibo: r }: { recibo: ReciboDoMinistro }) {
   const cancelado = r.situacao === 'cancelado'
   const para = `/financeiro/recibos/${r.id}`
   const numero = numeroDoRecibo(r)

@@ -32,6 +32,8 @@ const ORDEM_DO_PAPEL: readonly Perfil[] = [
   'presidente_igreja',
   'secretario_igreja',
   'ministro',
+  // a tesouraria da igreja é sempre um ministro da igreja (rodada 43): o cartão diz "Ministro"
+  'tesouraria_igreja',
 ]
 
 function papelDe(perfis: readonly Perfil[]): string {

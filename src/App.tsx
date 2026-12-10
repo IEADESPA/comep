@@ -171,6 +171,8 @@ export default function App() {
                 <Route index element={<Financeiro />} />
                 {/* O recibo do pagamento na tesouraria (rodada 39, tela 10.11): imprimir, o cancelado e os de cada ministro */}
                 <Route path="recibos/:id" element={<ReciboNaTesouraria />} />
+                {/* o recibo da igreja (rodada 43, tela 10.15): em Caixa › Modelos exclusivos */}
+                <Route path="caixa/modelos/recibos/:id" element={<ReciboNaTesouraria />} />
                 <Route path="contribuicoes/ministros/:pessoaId" element={<PagamentosDoMinistro />} />
                 <Route path=":parte" element={<Financeiro />} />
                 <Route path=":parte/:sub" element={<Financeiro />} />
@@ -254,6 +256,9 @@ export default function App() {
               <Route path="minha-igreja" element={<Area caminho="/minha-igreja" />}>
                 <Route index element={<MinhaIgreja />} />
                 <Route path=":aba" element={<MinhaIgreja />} />
+                {/* os recibos da igreja (rodada 43, tela 10.14): o recibo aberto e quem vê */}
+                <Route path="recibos/quem-ve" element={<MinhaIgreja />} />
+                <Route path="recibos/:reciboId" element={<MinhaIgreja />} />
                 <Route path="ministros/:pessoaId" element={<MinhaIgreja />} />
                 <Route path="correcao/:campo" element={<MinhaIgreja />} />
                 <Route path="documentos/:tipo" element={<MinhaIgreja />} />

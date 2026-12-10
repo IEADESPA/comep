@@ -17129,23 +17129,63 @@ button.config-item-nome:hover {
 
 /* A página pública "Conferir recibo" */
 .conferir-recibo {
-  max-width: 560px;
+  max-width: 660px;
 }
 
 .conferir-recibo h1 {
   margin: 0;
-  font-size: 24px;
+  font-size: 30px;
+}
+
+/* o resultado: a faixa à esquerda e o título na cor dele (verde, vale; vermelho, cancelado), como na rodada 43 */
+.conferir-recibo-vale,
+.conferir-recibo-cancelado {
+  border-left: 4px solid var(--area-cor);
 }
 
 .conferir-recibo-titulo {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
 }
 
 .conferir-recibo-titulo h2 {
   margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 24px;
+}
+
+.conferir-recibo-vale .conferir-recibo-titulo h2,
+.conferir-recibo-cancelado .conferir-recibo-titulo h2 {
+  color: var(--area-cor);
+}
+
+.conferir-recibo-texto {
+  margin: 0;
+  font-size: 14px;
+  color: var(--cor-texto);
+}
+
+.conferir-recibo-linha {
+  display: flex;
+  gap: 10px;
+}
+
+.conferir-recibo-linha input {
+  flex: 1;
+}
+
+.conferir-recibo-linha .botao {
+  white-space: nowrap;
+}
+
+.conferir-recibo-form .detalhe {
+  margin: 0;
+  font-size: 12.5px;
 }
 
 .conferir-recibo-dados {
@@ -17171,11 +17211,14 @@ button.config-item-nome:hover {
   color: var(--cor-titulo);
 }
 
+.conferir-recibo-form {
+  gap: 10px;
+}
+
 .conferir-recibo-form label {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-weight: 600;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--cor-titulo);
 }
 
 @media (max-width: 899.98px) {
@@ -17286,8 +17329,17 @@ button.config-item-nome:hover {
     min-width: 0;
   }
 
+  /* no celular, o número e a data lado a lado; o valor embaixo */
   .conferir-recibo-dados {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .conferir-recibo h1 {
+    font-size: 26px;
+  }
+
+  .conferir-recibo-titulo h2 {
+    font-size: 21px;
   }
 }
 
@@ -17318,5 +17370,550 @@ button.config-item-nome:hover {
 
   .recibo-impressao .pagina-recibo-corte {
     margin: 0;
+  }
+}
+
+/* ---------- O recibo da igreja (rodada 43, telas 10.14 e 10.15) ---------- */
+
+/* Minha igreja › Recibos: a lista do ano e, ao lado, os recibos da igreja e quem vê */
+.recibos-igreja-colunas {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 14px;
+  align-items: start;
+}
+
+.recibos-acesso-colunas {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 330px;
+  gap: 14px;
+  align-items: start;
+}
+
+.recibos-igreja-principal,
+.recibos-igreja-lado,
+.recibos-igreja-tesouraria {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.recibos-igreja-principal {
+  gap: 10px;
+}
+
+.recibos-igreja-tesouraria {
+  gap: 14px;
+}
+
+.recibos-igreja-celular-topo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+
+.recibos-igreja-de {
+  margin: 0;
+  font-size: 13px;
+  color: var(--cor-texto-suave);
+}
+
+.recibos-igreja-de strong {
+  color: var(--cor-titulo);
+}
+
+.bloco.recibos-igreja-lista {
+  gap: 8px;
+  padding: 14px 18px 8px;
+}
+
+.recibos-igreja-lista-topo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.recibos-igreja-lista-topo h2 {
+  flex: 1;
+  min-width: 0;
+  font-size: 17px;
+}
+
+/* "Ano 2027": a caixa pequena com o ano em negrito */
+.recibos-igreja-ano {
+  flex: none;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 0 0 12px;
+  border: 1px solid var(--cor-campo-borda, var(--cor-borda));
+  border-radius: 10px;
+  background: var(--cor-campo, var(--cor-superficie));
+  font-size: 13.5px;
+  color: var(--cor-texto);
+}
+
+.recibos-igreja-ano select {
+  height: 34px;
+  min-height: 0;
+  width: auto;
+  padding: 0 10px 0 6px;
+  border: 0;
+  background-color: transparent;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--cor-titulo);
+}
+
+.recibos-igreja-tabela th:first-child,
+.recibos-igreja-tabela td:first-child {
+  width: 104px;
+}
+
+.recibos-igreja-numero > * {
+  display: flex;
+  width: fit-content;
+}
+
+.recibos-igreja-numero {
+  vertical-align: middle;
+}
+
+.recibos-igreja-numero .chip {
+  margin-top: 5px;
+}
+
+.recibos-igreja-tabela .recibo-celula-valor {
+  width: 76px;
+}
+
+.recibos-igreja-tabela .recibo-celula-oque strong {
+  font-size: 14.5px;
+}
+
+/* o cancelado: o número riscado e o que foi pago em cinza (o chip "Cancelado" diz o resto) */
+.recibo-numero-riscado {
+  text-decoration: line-through;
+  color: var(--cor-texto-suave);
+}
+
+.recibo-linha-cancelado .recibo-celula-oque strong,
+.recibos-igreja-cartao.recibo-linha-cancelado > strong {
+  color: var(--cor-texto-suave);
+}
+
+.recibos-igreja-cartoes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recibos-igreja-cartao {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 0;
+}
+
+.recibos-igreja-cartao + .recibos-igreja-cartao {
+  border-top: 1px solid var(--cor-borda);
+}
+
+.recibos-igreja-cartao-topo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.recibos-igreja-cartao-topo .recibo-numero {
+  flex: 1;
+  min-width: 0;
+  font-size: 14.5px;
+}
+
+.recibos-igreja-cartao > strong {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--cor-titulo);
+}
+
+.recibos-igreja-ver {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding-top: 2px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--cor-marca-texto);
+  text-decoration: none;
+}
+
+/* Quem vê os recibos */
+.bloco.recibos-quem-ve {
+  gap: 2px;
+  padding: 14px 16px 6px;
+}
+
+.recibos-quem-ve h2,
+.recibos-dar-acesso h2,
+.recibos-no-sino h2 {
+  font-size: 15px;
+}
+
+.recibos-acesso-colunas .recibos-quem-ve h2,
+.recibos-acesso-colunas .recibos-dar-acesso h2 {
+  font-size: 16px;
+}
+
+.recibos-quem-ve-topo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.recibos-quem-ve-topo h2 {
+  flex: 1;
+}
+
+.recibos-mudar {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--cor-marca-texto);
+  text-decoration: none;
+}
+
+.recibos-quem-lista {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recibos-quem-lista > li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 0;
+}
+
+.recibos-quem-lista > li + li {
+  border-top: 1px solid var(--cor-borda);
+}
+
+.recibos-quem-lista .iniciais-redondas {
+  width: 36px;
+  height: 36px;
+  border-radius: 18px;
+  font-size: 12px;
+}
+
+.recibos-quem-texto {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: var(--cor-texto-suave);
+}
+
+.recibos-quem-texto strong {
+  font-size: 14px;
+  color: var(--cor-titulo);
+}
+
+.botao-link.recibos-tirar {
+  flex: none;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--area-pessoas);
+  white-space: nowrap;
+}
+
+/* Dar o acesso a mais uma pessoa */
+.bloco.recibos-dar-acesso {
+  gap: 10px;
+}
+
+.recibos-dar-acesso-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.recibos-dar-acesso-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-weight: 600;
+  color: var(--cor-titulo);
+}
+
+.recibos-dar-acesso-form .detalhe {
+  margin: 0;
+  font-size: 12.5px;
+}
+
+/* O "No sino" da tesouraria da igreja */
+.bloco.recibos-no-sino {
+  gap: 9px;
+  padding: 14px 16px;
+}
+
+.recibos-no-sino ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.recibos-no-sino li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.recibos-no-sino-corpo {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--cor-texto);
+}
+
+.recibos-no-sino-corpo .detalhe {
+  font-size: 12px;
+}
+
+/* Financeiro › Caixa › Modelos exclusivos */
+.modelos-exclusivos-tela {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.modelos-exclusivos-colunas {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 14px;
+  align-items: start;
+}
+
+.modelos-exclusivos-colunas .coluna-pilha {
+  gap: 12px;
+}
+
+.bloco.modelos-exclusivos-bloco {
+  gap: 2px;
+  padding: 14px 18px 6px;
+}
+
+.modelos-exclusivos-bloco h2 {
+  font-size: 16px;
+}
+
+.modelos-exclusivos-bloco .vazio {
+  margin: 6px 0 10px;
+}
+
+.modelos-exclusivos-lista {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.modelo-exclusivo {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 0;
+}
+
+.modelo-exclusivo + .modelo-exclusivo {
+  border-top: 1px solid var(--cor-borda);
+}
+
+.modelo-exclusivo-cabeca {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.modelo-exclusivo-cabeca strong {
+  flex: 1;
+  min-width: 0;
+  font-size: 14.5px;
+  color: var(--cor-titulo);
+}
+
+.modelo-exclusivo-detalhe {
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--cor-texto-suave);
+}
+
+.modelo-exclusivo-detalhe strong {
+  color: var(--cor-titulo);
+}
+
+.modelo-exclusivo-receber {
+  display: grid;
+  /* o botão cabe numa linha só; a data e a forma cedem, como no desenho */
+  grid-template-columns: minmax(0, 170px) minmax(0, 150px) auto;
+  gap: 10px;
+  align-items: end;
+}
+
+.modelo-exclusivo-receber input,
+.modelo-exclusivo-receber select {
+  height: 48px;
+}
+
+.modelo-exclusivo-receber .botao {
+  white-space: nowrap;
+  margin-bottom: 4px;
+}
+
+.modelo-exclusivo-receber label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-weight: 600;
+  color: var(--cor-titulo);
+}
+
+.modelo-exclusivo-botao {
+  display: flex;
+  justify-content: flex-end;
+  margin-left: 10px;
+}
+
+.modelo-exclusivo-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.modelo-exclusivo-desfazer > summary {
+  cursor: pointer;
+  list-style: none;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--area-pessoas);
+}
+
+.modelo-exclusivo-desfazer > summary::-webkit-details-marker {
+  display: none;
+}
+
+.modelo-exclusivo-desfazer[open] {
+  flex: 1 1 100%;
+}
+
+.modelo-exclusivo-desfazer .form-linha {
+  margin: 8px 0 0;
+}
+
+/* A página pública: "Em nome de", só no recibo da igreja */
+.conferir-recibo-em-nome {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (max-width: 899.98px) {
+  .recibos-igreja-colunas,
+  .recibos-acesso-colunas,
+  .modelos-exclusivos-colunas {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .bloco.recibos-igreja-lista {
+    gap: 4px;
+    padding: 12px 14px 6px;
+  }
+
+  .recibos-igreja-lista-topo h2 {
+    font-size: 15.5px;
+  }
+
+  .bloco.recibos-quem-ve {
+    padding: 11px 14px 4px;
+  }
+
+  .recibos-quem-lista > li {
+    padding: 8px 0;
+  }
+
+  .recibos-quem-lista .iniciais-redondas {
+    width: 34px;
+    height: 34px;
+  }
+
+  .recibos-quem-ve h2,
+  .recibos-no-sino h2 {
+    font-size: 14.5px;
+  }
+
+  .bloco.recibos-no-sino {
+    padding: 11px 14px;
+  }
+
+  .recibos-no-sino-corpo {
+    font-size: 12.5px;
+  }
+
+  .bloco.recibos-dar-acesso {
+    padding: 12px 14px;
+  }
+
+  .recibos-dar-acesso-form .acoes .botao {
+    width: 100%;
+    height: 50px;
+    justify-content: center;
+    font-size: 16px;
+  }
+
+  .bloco.modelos-exclusivos-bloco {
+    padding: 12px 14px 4px;
+  }
+
+  .modelos-exclusivos-bloco h2 {
+    font-size: 15px;
+  }
+
+  .modelo-exclusivo-receber {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .modelo-exclusivo-botao {
+    grid-column: 1 / -1;
+    margin-left: 0;
+  }
+
+  .modelo-exclusivo-receber .botao {
+    margin-bottom: 0;
+  }
+
+  .modelo-exclusivo-botao .botao {
+    width: 100%;
+    height: 50px;
+    justify-content: center;
+    font-size: 16px;
+  }
+
+  .modelos-exclusivos-tela > .botao-largo-celular {
+    height: 50px;
+    font-size: 16px;
   }
 }

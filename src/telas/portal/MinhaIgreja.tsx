@@ -21,6 +21,7 @@ import {
 } from '../../dados/igrejas'
 import { listarEmprestimos, type Emprestimo, type SituacaoEmprestimo } from '../../dados/patrimonio'
 import { atualizarContatoIgreja, ministrosDaMinhaIgreja, type MinistroDaMinhaIgreja } from '../../dados/portal'
+import { minhasIgrejasDosRecibos, type IgrejaDosRecibos } from '../../dados/recibos'
 import { useSessao } from '../../estado/contexto'
 import { agendaProxima } from '../../estado/resumos'
 import { useCarregar } from '../../estado/useCarregar'
@@ -33,6 +34,8 @@ import { FiliaisDaIgreja } from '../igrejas/Filiais'
 import { PedidosDaIgreja, PedirCorrecaoDaIgreja } from './CorrecaoDaIgreja'
 import { CartoesDocumentos, DiretoriaDaMinhaIgreja, IgrejaSuspensa, PaginaDocumento, type DadosDaMinhaIgreja } from './DocumentosDaIgreja'
 import { MinistrosEditaveis } from './MinistrosEditaveis'
+import { naParteDosRecibos, telaDaIgrejaSuspensa } from '../../utilitarios/recibo'
+import { AbaRecibos, CAMINHO_DOS_RECIBOS, QuemVeOsRecibosDaIgreja, ReciboDaIgrejaAberto } from './RecibosDaIgreja'
 
 /**
  * /minha-igreja — o pastor presidente representa a igreja diante do COMEP (14/11/2026).
@@ -42,6 +45,9 @@ import { MinistrosEditaveis } from './MinistrosEditaveis'
  * Rodadas 33, 35 e 36 (25/11/2026): o "Pedir correção" do nome e do CNPJ abre o pedido com o cartão CNPJ anexo
  * (/minha-igreja/correcao/:campo); a aba Ministros vira a lista à esquerda e o ministro à direita, onde quem preside
  * muda direto o título, a função e o ponto. O secretário com o acesso vê só a aba Ministros.
+ * Rodada 43 (09/12/2026): a aba Recibos (os recibos em nome da igreja e quem vê); a tesouraria da igreja, com o acesso
+ * "Recibos" que quem preside deu, vê só a aba Recibos. Com a igreja suspensa, quem preside ainda abre os recibos, o
+ * "Quem vê" e o recibo do aviso do sino (o portão de 10/12/2026).
  */
 
 const abasDaIgreja = (ministros: number): readonly Aba[] => [
@@ -51,6 +57,7 @@ const abasDaIgreja = (ministros: number): readonly Aba[] => [
   { para: '/minha-igreja/ministros', nome: `Ministros (${ministros})` },
   { para: '/minha-igreja/filiais', nome: 'Filiais' },
   { para: '/minha-igreja/agenda', nome: 'Agenda' },
+  { para: CAMINHO_DOS_RECIBOS, nome: 'Recibos' },
 ]
 
 type CargaMinhaIgreja = {
@@ -67,6 +74,8 @@ type CargaMinhaIgreja = {
   } | null
   /** a igreja em que eu tenho o acesso de secretário (sem presidir nenhuma) */
   secretario: IgrejaParaEditar | null
+  /** a igreja em que eu tenho o acesso "Recibos", a tesouraria da igreja (sem presidir nenhuma; rodada 43) */
+  tesouraria: IgrejaDosRecibos | null
 }
 
 const opcoesDe = (ministros: MinistroDaMinhaIgreja[]) => ministros.map((m) => ({ pessoa_id: m.pessoa_id, nome: m.nome, numero: m.numero_registro }))
@@ -74,14 +83,20 @@ const opcoesDe = (ministros: MinistroDaMinhaIgreja[]) => ministros.map((m) => ({
 const CAMPOS_DA_IGREJA: Record<string, CampoCorrecaoIgreja> = { nome: 'igreja_nome', cnpj: 'igreja_cnpj' }
 
 export function MinhaIgreja() {
-  const { aba = 'dados', tipo, parte = 'atual', campo, pessoaId = '' } = useParams()
+  const { aba = 'dados', tipo, parte = 'atual', campo, pessoaId = '', reciboId = '' } = useParams()
   const location = useLocation()
+  const { estado } = useSessao()
+  const meuNome = estado.situacao === 'logado' && estado.conta?.tipo === 'ok' ? estado.conta.conta.nome : ''
+  const naRecibos = naParteDosRecibos(location.pathname)
+  const naQuemVe = location.pathname === `${CAMINHO_DOS_RECIBOS}/quem-ve`
   const [retorno, setRetorno] = useState<{ sucesso?: string; erro?: string; caminho?: string }>({})
   const [carga, recarregar] = useCarregar(async () => {
-    const [minha, editaveis] = await Promise.all([minhaIgreja(), minhasIgrejasParaEditar()])
+    const [minha, editaveis, recibos] = await Promise.all([minhaIgreja(), minhasIgrejasParaEditar(), minhasIgrejasDosRecibos()])
     if (minha.erro !== null) return minha
     const secretario = editaveis.erro === null ? (editaveis.dados.find((e) => e.papel === 'secretario') ?? null) : null
-    const vazio: CargaMinhaIgreja = { minha: minha.dados, base: null, regular: null, secretario }
+    // sem a função (o banco ainda sem a rodada 43), a tela abre sem os recibos
+    const tesouraria = recibos.erro === null ? (recibos.dados.find((e) => e.papel === 'recibos') ?? null) : null
+    const vazio: CargaMinhaIgreja = { minha: minha.dados, base: null, regular: null, secretario, tesouraria }
     if (!minha.dados || minha.dados.cadastro !== 'completo') return ok<CargaMinhaIgreja>(vazio)
     const id = minha.dados.igreja_id
     const [igreja, documentos, diretoria] = await Promise.all([buscarIgreja(id), listarDocumentosIgreja(id), listarDiretoriaIgreja(id)])
@@ -91,7 +106,7 @@ export function MinhaIgreja() {
     if (!igreja.dados) return ok<CargaMinhaIgreja>(vazio)
     const base = { igreja: igreja.dados, situacao: minha.dados.situacao, documentos: documentos.dados, diretoria: diretoria.dados }
     // suspensa, só o caminho de volta (o banco não abre o resto)
-    if (minha.dados.situacao.situacao !== 'regular') return ok<CargaMinhaIgreja>({ minha: minha.dados, base, regular: null, secretario })
+    if (minha.dados.situacao.situacao !== 'regular') return ok<CargaMinhaIgreja>({ minha: minha.dados, base, regular: null, secretario, tesouraria })
     const [ministros, bairros, pedidos, avisos] = await Promise.all([
       ministrosDaMinhaIgreja(),
       listarItens('bairros'),
@@ -115,6 +130,7 @@ export function MinhaIgreja() {
         avisos: avisos.erro === null ? avisos.dados : [],
       },
       secretario,
+      tesouraria,
     })
   })
   const concluir: Concluir = (r, sucesso) => {
@@ -129,10 +145,21 @@ export function MinhaIgreja() {
     <div className="tela-nova">
       <CabecalhoTela titulo="Minha igreja" visivel={false} />
       <MostrarCarga carga={carga} recarregar={recarregar}>
-        {({ minha, base, regular, secretario }) => {
-          // o secretário com o acesso (rodada 36): só a aba Ministros da igreja em que ele tem o acesso
-          if ((!minha || !base) && secretario) {
-            return <IgrejaDoSecretario igreja={secretario} rota={pessoaId} mensagem={mensagem} />
+        {({ minha, base, regular, secretario, tesouraria }) => {
+          // o secretário com o acesso (rodada 36): só a aba Ministros; a tesouraria da igreja (rodada 43): só a aba Recibos
+          if ((!minha || !base) && (secretario || tesouraria)) {
+            return (
+              <IgrejaComAcesso
+                secretario={secretario}
+                tesouraria={tesouraria}
+                rota={pessoaId}
+                reciboId={naQuemVe ? '' : reciboId}
+                naRecibos={naRecibos}
+                naQuemVe={naQuemVe}
+                meuNome={meuNome}
+                mensagem={mensagem}
+              />
+            )
           }
           if (!minha || !base) {
             return minha?.cadastro === 'em_analise' ? (
@@ -151,6 +178,11 @@ export function MinhaIgreja() {
             )
           }
           if (minha.situacao.situacao === 'suspensa') {
+            // os recibos são documentos da igreja: suspensa, quem preside ainda abre a aba Recibos, o "Quem vê" (vê e tira o
+            // acesso) e o recibo do aviso do sino; o resto mostra o caminho de volta (o portão de 10/12/2026)
+            if (telaDaIgrejaSuspensa(location.pathname) === 'recibos') {
+              return <RecibosDaIgrejaSuspensa igreja={base.igreja} reciboId={reciboId} naQuemVe={naQuemVe} meuNome={meuNome} mensagem={mensagem} />
+            }
             return (
               <>
                 <Mensagem sucesso={mensagem.sucesso} erro={mensagem.erro} />
@@ -175,13 +207,17 @@ export function MinhaIgreja() {
             )
           }
           const { igreja } = base
+          const daIgreja = { id: igreja.id, nome: igreja.nome, papel: 'preside' as const }
+          // o recibo aberto toma a tela (sem o alto da igreja e as abas), como no desenho (rodada 43)
+          if (naRecibos && reciboId) return <ReciboDaIgrejaAberto key={reciboId} id={reciboId} />
           const campoDaIgreja = campo ? (CAMPOS_DA_IGREJA[campo] ?? null) : null
           const naCorrecao = location.pathname.startsWith('/minha-igreja/correcao/')
           const naLista = location.pathname.startsWith('/minha-igreja/ministros')
           return (
             <>
               {/* no celular, o pedido e o ministro aberto tomam a tela toda, com a seta de voltar (rodadas 35 e 36) */}
-              <div className={naCorrecao || (naLista && pessoaId) ? 'topo-e-abas so-computador' : 'topo-e-abas'}>
+              {/* no celular, os recibos também (rodada 43): o título com a seta de voltar */}
+              <div className={naCorrecao || (naLista && pessoaId) || naRecibos ? 'topo-e-abas so-computador' : 'topo-e-abas'}>
                 <TopoDaIgreja igreja={igreja} ministros={regular.ministros} />
                 <AbasDaTela rotulo="Partes da minha igreja" abas={abasDaIgreja(regular.ministros.length)} />
               </div>
@@ -196,6 +232,10 @@ export function MinhaIgreja() {
                     </p>
                   </Aviso>
                 )
+              ) : naQuemVe ? (
+                <QuemVeOsRecibosDaIgreja igreja={daIgreja} meuNome={meuNome} />
+              ) : naRecibos ? (
+                <AbaRecibos igreja={daIgreja} meuNome={meuNome} />
               ) : aba === 'documentos' ? (
                 <CartoesDocumentos dados={dados} concluir={concluir} />
               ) : aba === 'diretoria' ? (
@@ -489,32 +529,127 @@ function CampoDaIgreja({
 }
 
 // ---------------------------------------------------------------------
-// O secretário com o acesso (rodada 36): só a aba Ministros
+// Quem tem um acesso sem presidir: o secretário (rodada 36) vê só a aba Ministros; a tesouraria da igreja (rodada 43),
+// só a aba Recibos
 // ---------------------------------------------------------------------
 
-function IgrejaDoSecretario({
-  igreja,
+function IgrejaComAcesso({
+  secretario,
+  tesouraria,
   rota,
+  reciboId,
+  naRecibos,
+  naQuemVe,
+  meuNome,
   mensagem,
 }: {
-  igreja: IgrejaParaEditar
+  secretario: IgrejaParaEditar | null
+  tesouraria: IgrejaDosRecibos | null
   rota: string
+  reciboId: string
+  naRecibos: boolean
+  naQuemVe: boolean
+  meuNome: string
   mensagem: { sucesso?: string; erro?: string }
 }) {
+  // a aba aberta: os recibos (se tem o acesso), ou os ministros (o secretário); sem endereço, a do acesso que tem
+  const recibos = tesouraria && (naRecibos || !secretario) ? tesouraria : null
+  if (recibos && reciboId) return <ReciboDaIgrejaAberto key={reciboId} id={reciboId} />
+  const abas: Aba[] = [
+    ...(secretario ? [{ para: '/minha-igreja/ministros', nome: 'Ministros', tambem: recibos ? undefined : '/minha-igreja' }] : []),
+    ...(tesouraria ? [{ para: CAMINHO_DOS_RECIBOS, nome: 'Recibos' }] : []),
+  ]
+  const igreja = recibos ?? null
   return (
     <>
-      <div className={rota ? 'topo-e-abas so-computador' : 'topo-e-abas'}>
-        <section className="bloco topo-igreja" aria-labelledby="titulo-dados-igreja">
-          <Ladrilho area="pessoas" icone="igreja" tamanho={52} />
-          <div className="topo-igreja-texto">
-            <h2 id="titulo-dados-igreja">{igreja.nome}</h2>
-            <span className="detalhe">você tem o acesso de secretário desta igreja</span>
-          </div>
-        </section>
-        <AbasDaTela rotulo="Partes da minha igreja" abas={[{ para: '/minha-igreja/ministros', nome: 'Ministros', tambem: '/minha-igreja' }]} />
+      <div className={rota || recibos ? 'topo-e-abas so-computador' : 'topo-e-abas'}>
+        {igreja ? (
+          <TopoDaTesouraria igreja={igreja} />
+        ) : (
+          <section className="bloco topo-igreja" aria-labelledby="titulo-dados-igreja">
+            <Ladrilho area="pessoas" icone="igreja" tamanho={52} />
+            <div className="topo-igreja-texto">
+              <h2 id="titulo-dados-igreja">{secretario?.nome}</h2>
+              <span className="detalhe">você tem o acesso de secretário desta igreja</span>
+            </div>
+          </section>
+        )}
+        <AbasDaTela rotulo="Partes da minha igreja" abas={abas} />
       </div>
       <Mensagem sucesso={mensagem.sucesso} erro={mensagem.erro} />
-      <MinistrosEditaveis igrejaId={igreja.igreja_id} papel="secretario" rota={rota} pedidos={[]} />
+      {recibos ? (
+        naQuemVe ? (
+          <QuemVeOsRecibosDaIgreja igreja={{ id: recibos.igreja_id, nome: recibos.nome, papel: 'recibos' }} meuNome={meuNome} />
+        ) : (
+          <AbaRecibos
+            igreja={{ id: recibos.igreja_id, nome: recibos.nome, papel: 'recibos', ate: recibos.ate, dadoPorNome: recibos.dado_por_nome }}
+            meuNome={meuNome}
+          />
+        )
+      ) : secretario ? (
+        <MinistrosEditaveis igrejaId={secretario.igreja_id} papel="secretario" rota={rota} pedidos={[]} />
+      ) : null}
+    </>
+  )
+}
+
+/** O alto da igreja para a tesouraria da igreja: o nome, a denominação, o bairro, o CNPJ e a situação. */
+function TopoDaTesouraria({ igreja }: { igreja: IgrejaDosRecibos }) {
+  const linha = [igreja.denominacao, igreja.bairro, igreja.cnpj ? `CNPJ ${formatarCnpj(igreja.cnpj)}` : null].filter(Boolean).join(' · ')
+  return (
+    <section className="bloco topo-igreja" aria-labelledby="titulo-dados-igreja">
+      <Ladrilho area="pessoas" icone="igreja" tamanho={52} />
+      <div className="topo-igreja-texto">
+        <h2 id="titulo-dados-igreja">{igreja.nome}</h2>
+        {linha && <span className="detalhe">{linha}</span>}
+        {igreja.situacao === 'regular' && (
+          <span className="chips">
+            <SeloNivel nivel="regular" />
+          </span>
+        )}
+      </div>
+    </section>
+  )
+}
+
+/**
+ * Os recibos da igreja suspensa, para quem preside (o portão de 10/12/2026): sem as abas (com ela suspensa, o resto de
+ * Minha igreja é o caminho de volta); no computador, o alto da igreja como o da tesouraria da igreja. No "Quem vê",
+ * sem o "Dar o acesso", que o banco recusa com a igreja suspensa (a reconferência). Exportada para o teste da tela.
+ */
+export function RecibosDaIgrejaSuspensa({
+  igreja,
+  reciboId,
+  naQuemVe,
+  meuNome,
+  mensagem,
+}: {
+  igreja: Igreja
+  reciboId: string
+  naQuemVe: boolean
+  meuNome: string
+  mensagem: { sucesso?: string; erro?: string }
+}) {
+  if (reciboId) return <ReciboDaIgrejaAberto key={reciboId} id={reciboId} />
+  const daIgreja = { id: igreja.id, nome: igreja.nome, papel: 'preside' as const, suspensa: true }
+  const alto: IgrejaDosRecibos = {
+    igreja_id: igreja.id,
+    nome: igreja.nome,
+    cnpj: igreja.cnpj,
+    bairro: igreja.bairro?.nome ?? null,
+    denominacao: igreja.denominacao?.nome ?? null,
+    situacao: 'suspensa',
+    papel: 'preside',
+    ate: null,
+    dado_por_nome: null,
+  }
+  return (
+    <>
+      <div className="topo-e-abas so-computador">
+        <TopoDaTesouraria igreja={alto} />
+      </div>
+      <Mensagem sucesso={mensagem.sucesso} erro={mensagem.erro} />
+      {naQuemVe ? <QuemVeOsRecibosDaIgreja igreja={daIgreja} meuNome={meuNome} /> : <AbaRecibos igreja={daIgreja} meuNome={meuNome} />}
     </>
   )
 }

@@ -3,6 +3,9 @@
 
 const FUSO = 'America/Belem'
 
+/** O dia de hoje em Parauapebas (aaaa-mm-dd). */
+const hojeEmBelem = () => new Date().toLocaleDateString('sv-SE', { timeZone: FUSO })
+
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
 
 type Numerado = { numero: number; ano: number }
@@ -109,11 +112,62 @@ export function comeco(nome: string, palavras: number): string {
   return partes.slice(0, comTitulo + palavras).join(' ')
 }
 
-/** A forma no meio da frase: "pelo PIX", "em dinheiro", "por depósito". */
+/** A forma no meio da frase: "pelo PIX", "em dinheiro", "por depósito", "por depósito ou PIX". */
 export function comoPagou(forma: string): string {
   if (forma.toUpperCase() === 'PIX') return 'pelo PIX'
   if (forma.toLowerCase() === 'dinheiro') return 'em dinheiro'
-  return `por ${forma.toLowerCase()}`
+  return `por ${forma.toLowerCase().replace(/\bpix\b/g, 'PIX')}`
+}
+
+// ---------- O recibo da igreja (rodada 43, tela 10.14) ----------
+
+const semAcento = (texto: string) => texto.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+
+/** Os começos de nome de igreja que pedem "da" ou "do" ("da Igreja …", "do Ministério …"); o resto leva "de". */
+const FEMININOS = new Set(['igreja', 'primeira', 'segunda', 'terceira', 'assembleia', 'comunidade', 'congregacao', 'missao', 'catedral', 'casa', 'obra', 'convencao', 'associacao', 'sociedade', 'uniao', 'alianca', 'familia', 'nova', 'santa'])
+const MASCULINOS = new Set(['ministerio', 'templo', 'tabernaculo', 'centro', 'santuario', 'movimento', 'instituto', 'conselho', 'evangelho', 'reino', 'avivamento'])
+
+/** "Recebemos da Igreja …", "do Ministério …" ou "de IBFAV": pela primeira palavra do nome da igreja. */
+export function daIgreja(nome: string): 'da' | 'do' | 'de' {
+  const primeira = semAcento(nome.trim().split(/\s+/)[0] ?? '')
+  if (FEMININOS.has(primeira)) return 'da'
+  if (MASCULINOS.has(primeira)) return 'do'
+  return 'de'
+}
+
+type OQueFoiPago = { origem: 'modelo_exclusivo' } | ({ origem: 'contribuicao' } & Referencia)
+
+/** A frase depois de "referente", em três pedaços (o do meio em negrito): "ao modelo exclusivo…" ou "à mensalidade…". */
+export function referenteNoRecibo(r: OQueFoiPago): [string, string, string] {
+  if (r.origem === 'modelo_exclusivo') return ['ao ', 'modelo exclusivo da credencial', ' dos ministros da igreja']
+  const [antes, destaque, depois] = partesDaReferencia(r)
+  return [`à ${antes}`, destaque, depois]
+}
+
+/** O que a igreja pagou, para as listas: "Modelo exclusivo da credencial". */
+export function oQueAIgrejaPagou(_r: { origem: 'modelo_exclusivo' }): string {
+  return 'Modelo exclusivo da credencial'
+}
+
+/** Os anos do "Ano" da lista dos recibos da igreja: os que têm recibo, do mais novo; sem nenhum, o ano de hoje. */
+export function anosParaEscolher(recibos: { ano: number }[], anoDeHoje: number = Number(hojeEmBelem().slice(0, 4))): number[] {
+  const anos = [...new Set(recibos.map((r) => r.ano))].sort((a, b) => b - a)
+  return anos.length > 0 ? anos : [anoDeHoje]
+}
+
+const ddmmaaaa = (iso: string) => iso.split('-').reverse().join('/')
+
+/**
+ * "Até quando" vai o acesso aos recibos da igreja (rodada 43, R1): o fim do mandato (o padrão, e o máximo) e o fim de
+ * cada ano antes dele, a partir de hoje. As datas em aaaa-mm-dd.
+ */
+export function opcoesDoAte(fimDoMandato: string, hoje: string = hojeEmBelem()): { data: string; texto: string }[] {
+  const opcoes = [{ data: fimDoMandato, texto: `${ddmmaaaa(fimDoMandato)} (o fim do mandato)` }]
+  for (let ano = Number(fimDoMandato.slice(0, 4)); ano >= Number(hoje.slice(0, 4)); ano--) {
+    const fimDoAno = `${ano}-12-31`
+    if (fimDoAno < fimDoMandato && fimDoAno >= hoje) opcoes.push({ data: fimDoAno, texto: ddmmaaaa(fimDoAno) })
+  }
+  return opcoes
 }
 
 // ---------- As datas, no fuso de Parauapebas ----------
@@ -130,4 +184,22 @@ export function confirmadoNoRecibo(instante: string): string {
   const dia = data.toLocaleDateString('pt-BR', { timeZone: FUSO })
   const hora = data.toLocaleTimeString('pt-BR', { timeZone: FUSO, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
   return `${dia} às ${hora.replace(':', 'h')}`
+}
+
+// ---------- Minha igreja › Recibos ----------
+
+/** A aba Recibos de Minha igreja (rodada 43): a lista, o "Quem vê" (/quem-ve) e o recibo aberto (/<id>). */
+export const CAMINHO_DOS_RECIBOS = '/minha-igreja/recibos'
+
+/** O endereço é da aba Recibos (a lista, o "Quem vê" ou um recibo)? */
+export const naParteDosRecibos = (caminho: string): boolean =>
+  caminho === CAMINHO_DOS_RECIBOS || caminho.startsWith(`${CAMINHO_DOS_RECIBOS}/`)
+
+/**
+ * O que Minha igreja mostra a quem preside a igreja suspensa: o caminho de volta (rodada 12), menos os recibos, que são
+ * documentos da igreja: a aba Recibos, o "Quem vê" (ver e tirar o acesso) e o recibo do aviso do sino continuam
+ * abrindo (o portão de 10/12/2026, A5; o banco também deixa).
+ */
+export function telaDaIgrejaSuspensa(caminho: string): 'caminho-de-volta' | 'recibos' {
+  return naParteDosRecibos(caminho) ? 'recibos' : 'caminho-de-volta'
 }
