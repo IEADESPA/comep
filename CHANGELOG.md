@@ -17,6 +17,7 @@ Em preparo para a reunião de 14/12/2026, cada um no seu ramo, com a revisão no
 - **Financeiro, os detalhes do saldo inicial e do estorno** (PR #69, à espera da decisão sobre a verificação).
 - **A licença do código** (arquivo `LICENSE.md`): todos os direitos reservados, com a autorização gratuita para entidades religiosas e sem fins lucrativos, como no repositório da IEADESPA.
 - **O aviso do sino que a pessoa já leu não volta a aparecer como não lido** (issue #142): no celular, ao tocar um aviso logo depois de abrir o sino, a bolinha de não lido voltava sozinha; agora o aviso continua lido.
+- **O ambiente de teste volta a ficar rápido** (issue #131): o que os testes automáticos deixam aberto quando uma rodada é interrompida (igrejas, ministros e cobranças com "E2E" no nome) passa a ser arquivado sozinho no começo da rodada seguinte, sem apagar nada. Só no banco de teste: na produção, nada muda.
 - **Quando o banco de dados demora, a tela não fica mais parada no "Carregando…"** (issue #84): ela avisa e mostra o botão "Tentar de novo". Numa gravação, avisa que pode ter sido gravado, para a pessoa conferir antes de mandar de novo; no Termo de privacidade, pede para tocar de novo, e quem já tinha aceitado entra.
 
 Da Onda 1, que não vai à produção na semana da reunião:
