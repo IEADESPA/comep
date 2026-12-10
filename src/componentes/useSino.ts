@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { marcarNotificacoesLidas, minhasNotificacoes, type Notificacao, type TipoAviso } from '../dados/notificacoes'
 import type { MinhaConta } from '../dados/perfis'
 import type { Area, NomeIcone } from './Icone'
@@ -63,12 +63,26 @@ export function useSino(conta: MinhaConta | null): Sino {
   const [naoLidosNoBanco, setNaoLidosNoBanco] = useState(0)
   const [carregado, setCarregado] = useState(false)
   const [versao, setVersao] = useState(0)
+  // Os toques ("lido") e as leituras correm em paralelo. A leitura que o banco atendeu antes de gravar um toque traz o
+  // aviso ainda como não lido e, chegando depois do toque, desmarcaria o que a pessoa acabou de ler (#142: abrir o sino
+  // lê de novo, e no celular lento essa leitura chega depois do toque). Essa leitura não vale: o sino lê de novo quando
+  // os toques terminam de gravar (no banco, o lido nunca volta atrás).
+  const toques = useRef({ mandados: 0, gravando: 0, lerDeNovo: false })
 
   useEffect(() => {
     if (!pessoaId) return
     let ativo = true
+    const t = toques.current
+    const mandadosNaSaida = t.mandados
+    const gravandoNaSaida = t.gravando > 0
     void minhasNotificacoes(30).then((r) => {
       if (!ativo) return
+      if (gravandoNaSaida || t.mandados !== mandadosNaSaida) {
+        // pode ter sido atendida antes de um toque ser gravado
+        if (t.gravando > 0) t.lerDeNovo = true
+        else setVersao((v) => v + 1)
+        return
+      }
       if (r.erro === null) {
         setItens(r.dados.itens.map(avisoDoSino))
         setLidos(new Set(r.dados.itens.filter((n) => n.lida_em !== null).map((n) => n.id)))
@@ -103,7 +117,17 @@ export function useSino(conta: MinhaConta | null): Sino {
       if (novos.length === 0 && chaves !== null) return
       setLidos((atuais) => new Set([...atuais, ...alvo]))
       setNaoLidosNoBanco((n) => (chaves === null ? 0 : Math.max(0, n - novos.length)))
-      void marcarNotificacoesLidas(chaves)
+      const t = toques.current
+      t.mandados += 1
+      t.gravando += 1
+      const gravou = () => {
+        t.gravando -= 1
+        if (t.gravando === 0 && t.lerDeNovo) {
+          t.lerDeNovo = false
+          setVersao((v) => v + 1)
+        }
+      }
+      void marcarNotificacoesLidas(chaves).then(gravou, gravou)
     },
     [pessoaId, itens, lidos],
   )

@@ -79,6 +79,15 @@ export function hojeEmBelem(): string {
   return new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Belem' })
 }
 
+/**
+ * Um cadastro de muito tempo atrás (`associados.criado_em`), para os testes que geram cobranças. Aqui a cobrança vem
+ * liberada "desde sempre" (em `criarBanco`), e quem é cadastrado depois da liberação paga só a partir do cadastro (a
+ * pergunta 4, decisão do presidente de 09/12/2026): o associado criado "agora" perderia as mensalidades de antes de
+ * hoje, e o teste dependeria do dia em que roda. Não use em quem entra na conta das faltas às assembleias, que também
+ * começa no cadastro (`interno.faltas_seguidas`).
+ */
+export const CADASTRADO_HA_TEMPO = '2000-01-01 10:00:00-03'
+
 async function aplicar(db: PGlite, arquivo: string): Promise<void> {
   try {
     await db.exec(readFileSync(join(PASTA_MIGRACOES, arquivo), 'utf8'))
@@ -124,6 +133,15 @@ export async function criarBanco(opcoes: { antesDe?: string } = {}): Promise<PGl
   await db.exec(`do $$ begin
     if to_regclass('public.config_carga_inicial') is not null then
       update public.config_carga_inicial set termina_em = '2999-12-31';
+    end if;
+  end $$`)
+  // A cobrança espera a liberação depois da AGO (decisão do presidente de 07/12/2026): na produção, sem
+  // ela, nada é gerado, nem pelo botão. Os testes antigos geram pelo botão: aqui ela vem liberada "desde sempre", como no
+  // comep-teste. O cobranca_automatica.test.ts volta à nula da produção ou põe o dia que precisa.
+  await db.exec(`do $$ begin
+    if exists (select 1 from information_schema.columns
+               where table_schema = 'public' and table_name = 'config_financeiro' and column_name = 'cobranca_automatica_desde') then
+      update public.config_financeiro set cobranca_automatica_desde = '2000-01-01' where id;
     end if;
   end $$`)
   return db

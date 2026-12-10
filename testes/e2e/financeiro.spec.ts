@@ -50,7 +50,13 @@ test('a tesouraria gera as cobranças; o associado escolhe a anuidade e informa 
   await trocarPara(page, 'presidencia')
   await page.goto('financeiro')
   await abrirFuncao(page, 'Cobranças do ano', 'Contribuições')
-  await page.getByRole('button', { name: 'Gerar cobranças do exercício' }).click()
+  // A tela diz a verdade: as cobranças esperam a liberação depois da AGO (decisão do presidente de 07/12/2026; sem data
+  // fixa e sem nascer vencida, rodada 41). No banco de teste (de_teste), a migração 20261208090000 já libera a cobrança,
+  // e o "Gerar agora" gera. A verificação do GitHub não aplica migração: as do ramo têm de estar no comep-teste antes.
+  await expect(page.getByText(/As cobranças esperam a liberação depois da AGO, que pode mudar os valores/)).toBeVisible()
+  await expect(page.getByText(/nenhuma mensalidade nasce vencida/)).toBeVisible()
+  await expect(page.getByText(/quem é cadastrado depois paga a partir do cadastro/)).toBeVisible()
+  await page.getByRole('button', { name: 'Gerar agora' }).click()
   await expect(mensagemNaTela(page, /cobrança\(s\) gerada\(s\)/)).toBeVisible()
 
   // 2. O associado vê as mensalidades, escolhe a anuidade e informa o pagamento. Ele foi cadastrado hoje: só as que

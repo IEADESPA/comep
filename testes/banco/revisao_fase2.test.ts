@@ -4,7 +4,7 @@
 import type { PGlite } from '@electric-sql/pglite'
 import assert from 'node:assert/strict'
 import { before, describe, it } from 'node:test'
-import { como, criarBanco, criarUsuario, darPerfil, erroComCodigo } from './ambiente.ts'
+import { CADASTRADO_HA_TEMPO, como, criarBanco, criarUsuario, darPerfil, erroComCodigo } from './ambiente.ts'
 
 const SEM_PERMISSAO = '42501'
 const BLOQUEADO_PELO_BANCO = 'P0001'
@@ -44,9 +44,9 @@ describe('Revisão geral da Fase 2', () => {
     const pessoa = r.rows[0].id
     await db.exec(`
       begin;
-      insert into public.associados (pessoa_id, forma_admissao, admitido_em, assembleia_data, assembleia_ata)
+      insert into public.associados (pessoa_id, forma_admissao, admitido_em, assembleia_data, assembleia_ata, criado_em)
       values ('${pessoa}', '${forma}', '${admitido}', ${forma === 'assembleia' ? `'${admitido}'` : 'null'},
-              ${forma === 'assembleia' ? "'Ata de teste'" : 'null'});
+              ${forma === 'assembleia' ? "'Ata de teste'" : 'null'}, '${CADASTRADO_HA_TEMPO}');
       insert into public.vinculos_igreja (pessoa_id, igreja_id, pastor_presidente) values ('${pessoa}', '${igreja}', ${pastorPresidente});
       commit;
     `)
@@ -65,7 +65,10 @@ describe('Revisão geral da Fase 2', () => {
     // Todos são associados ativos (perfis da diretoria e do Conselho Fiscal só para associados)
     for (const u of [presidente, vice, tesoureiro, secretaria, conselheiro]) {
       const p = await pessoaDe(u)
-      await db.query("insert into public.associados (pessoa_id, forma_admissao, admitido_em) values ($1, 'cadastro_inicial', '2020-01-01')", [p])
+      await db.query(
+        "insert into public.associados (pessoa_id, forma_admissao, admitido_em, criado_em) values ($1, 'cadastro_inicial', '2020-01-01', $2)",
+        [p, CADASTRADO_HA_TEMPO],
+      )
       await db.query('insert into public.vinculos_igreja (pessoa_id, igreja_id) values ($1, $2)', [p, igreja])
     }
     await darPerfil(db, presidente, 'presidencia')

@@ -5,7 +5,7 @@
 import type { PGlite } from '@electric-sql/pglite'
 import assert from 'node:assert/strict'
 import { before, describe, it } from 'node:test'
-import { como, criarBanco, criarUsuario, darPerfil, erroComCodigo } from './ambiente.ts'
+import { CADASTRADO_HA_TEMPO, como, criarBanco, criarUsuario, darPerfil, erroComCodigo } from './ambiente.ts'
 
 const SEM_PERMISSAO = '42501'
 const BLOQUEADO_PELO_BANCO = 'P0001'
@@ -30,8 +30,8 @@ describe('Fase 2.1 — contribuições', () => {
   async function associar(usuarioId: string, opcoes: { presidente?: boolean; jubilado?: boolean; admitido?: string }) {
     const pessoa = await pessoaDe(usuarioId)
     await db.query(
-      "insert into public.associados (pessoa_id, forma_admissao, admitido_em, jubilado) values ($1, 'cadastro_inicial', $2, $3)",
-      [pessoa, opcoes.admitido ?? '2020-01-01', opcoes.jubilado ?? false],
+      "insert into public.associados (pessoa_id, forma_admissao, admitido_em, jubilado, criado_em) values ($1, 'cadastro_inicial', $2, $3, $4)",
+      [pessoa, opcoes.admitido ?? '2020-01-01', opcoes.jubilado ?? false, CADASTRADO_HA_TEMPO],
     )
     await db.query('insert into public.titulos_pessoa (pessoa_id, titulo_id) values ($1, $2)', [pessoa, titulo])
     await db.query('insert into public.vinculos_igreja (pessoa_id, igreja_id, pastor_presidente) values ($1, $2, $3)', [

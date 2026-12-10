@@ -4,7 +4,7 @@
 
 import assert from 'node:assert/strict'
 import { before, describe, it } from 'node:test'
-import { como, criarBanco, criarUsuario, darPerfil } from './ambiente.ts'
+import { CADASTRADO_HA_TEMPO, como, criarBanco, criarUsuario, darPerfil } from './ambiente.ts'
 import { blocoDoRoteiro as doRoteiro } from './roteiro_lancamento.ts'
 
 const blocoDoRoteiro = () => doRoteiro('cobranca-em-janeiro')
@@ -22,7 +22,11 @@ describe('Roteiro do lançamento, passo 2 — a cobrança começa em janeiro de 
     const pessoa: Record<string, string> = {}
     const associar = async (nome: string, admitido: string | null, preside: boolean) => {
       pessoa[nome] = (await db.query<{ id: string }>('insert into public.pessoas (nome) values ($1) returning id', [`Ministro ${nome} de Teste`])).rows[0].id
-      await db.query("insert into public.associados (pessoa_id, forma_admissao, admitido_em) values ($1, 'cadastro_inicial', $2::date)", [pessoa[nome], admitido])
+      // cadastrados antes da liberação, como na produção (a cobrança espera a AGO): o corte do cadastro não vale
+      await db.query(
+        "insert into public.associados (pessoa_id, forma_admissao, admitido_em, criado_em) values ($1, 'cadastro_inicial', $2::date, $3)",
+        [pessoa[nome], admitido, CADASTRADO_HA_TEMPO],
+      )
       await db.query('insert into public.titulos_pessoa (pessoa_id, titulo_id) values ($1, $2)', [pessoa[nome], titulo])
       await db.query("insert into public.vinculos_igreja (pessoa_id, igreja_id, funcao, pastor_presidente) values ($1, $2, $3, $4)", [
         pessoa[nome],

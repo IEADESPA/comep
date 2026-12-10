@@ -215,7 +215,7 @@ test('o Conselho Fiscal só vê: sem pagamentos a conferir e sem botões de lan�
 
   await abrirFuncao(page, 'Cobranças do ano', 'Contribuições')
   await expect(page.getByRole('heading', { name: 'Cobranças do ano', level: 1 })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Gerar cobranças do exercício' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Gerar agora' })).toHaveCount(0)
 
   await abrirFuncao(page, 'Situação dos ministros', 'Contribuições')
   await expect(page.getByRole('list', { name: 'Situação dos ministros' })).toBeVisible()

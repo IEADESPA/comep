@@ -5,7 +5,7 @@
 import type { PGlite } from '@electric-sql/pglite'
 import assert from 'node:assert/strict'
 import { before, describe, it } from 'node:test'
-import { como, criarBanco, criarUsuario, darPerfil, erroComCodigo } from './ambiente.ts'
+import { CADASTRADO_HA_TEMPO, como, criarBanco, criarUsuario, darPerfil, erroComCodigo } from './ambiente.ts'
 
 const SEM_PERMISSAO = '42501'
 const BLOQUEADO_PELO_BANCO = 'P0001'
@@ -202,6 +202,8 @@ describe('Entrega 4.5 — respostas de 14/11/2026', () => {
 
     it('troca no meio do exercício: mensal → anual proporcional deste mês em diante; anual → mensal; anual pago não volta', async () => {
       const pessoa = p[6]
+      // cadastrado há tempo: a cobrança aqui vem liberada "desde sempre" (o p[6] não entra na conta das faltas)
+      await db.query('update public.associados set criado_em = $2 where pessoa_id = $1', [pessoa, CADASTRADO_HA_TEMPO])
       await db.query('select interno.gerar_cobrancas_pessoa($1, $2)', [pessoa, exercicio])
       // a de abril já foi informada (há pagamento no exercício): a troca vale deste mês em diante
       const abril = await um<{ id: string }>("select id from public.cobrancas where pessoa_id = $1 and competencia = make_date($2, 4, 1)", [pessoa, exercicio])
@@ -298,6 +300,8 @@ describe('Entrega 4.5 — respostas de 14/11/2026', () => {
 
     it('aprovada na assembleia, o associado fica jubilado (isento); não refaz a votação; o jubilado vota, mas não é votado', async () => {
       const alvo = p[9]
+      // cadastrado há tempo, para ter as cobranças do mês em diante em qualquer dia (o p[9] não entra na conta das faltas)
+      await db.query('update public.associados set criado_em = $2 where pessoa_id = $1', [alvo, CADASTRADO_HA_TEMPO])
       await db.query('select interno.gerar_cobrancas_pessoa($1, $2)', [alvo, exercicio])
       const age = await assembleia('age', 70) // passada a hora da 2ª chamada
       const item = (

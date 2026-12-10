@@ -525,7 +525,12 @@ function TabelaPorIgreja({ exercicio, atual, aoEscolher }: { exercicio: number; 
   )
 }
 
-/** /financeiro/contribuicoes/cobrancas — gerar as cobranças do exercício e o resumo dele. */
+/**
+ * /financeiro/contribuicoes/cobrancas — o resumo do exercício e o "Gerar agora". As cobranças esperam a liberação depois da
+ * AGO (decisão do presidente de 07/12/2026; a AGO não tem data fixa, rodada 41). A liberação gera na hora as do exercício
+ * (a pergunta 3, 09/12/2026); depois, a rotina das 3 h gera sozinha o que faltar, sem nascer vencida (quem é cadastrado
+ * depois paga a partir do cadastro: a pergunta 4).
+ */
 export function CobrancasDoAno({ concluir, somenteLeitura }: { concluir: Concluir; somenteLeitura: boolean }) {
   const hoje = hojeIso()
   const atual = exercicioDe(hoje)
@@ -557,13 +562,17 @@ export function CobrancasDoAno({ concluir, somenteLeitura }: { concluir: Conclui
               })
             }
           >
-            Gerar cobranças do exercício
+            Gerar agora
           </button>
         )}
       </div>
       <p className="detalhe">
-        Gera, para cada associado ativo, as mensalidades (ou a anuidade, para quem escolheu) pelo valor da categoria. Jubilado não
-        recebe cobrança. Pode gerar de novo quando entrar associado novo: nada se repete.
+        As cobranças esperam a liberação depois da AGO, que pode mudar os valores: até lá, nada é gerado, nem sozinho nem pelo
+        &quot;Gerar agora&quot;. A liberação gera na hora as do exercício, e nenhuma mensalidade nasce vencida: a que já venceu
+        não é gerada, e quem é cadastrado depois paga a partir do cadastro. Depois, o sistema gera sozinho, todo dia às 3 h,
+        as cobranças que faltam para cada associado ativo: as mensalidades (ou a anuidade,
+        para quem escolheu) pelo valor da categoria. Jubilado não recebe cobrança. &quot;Gerar agora&quot; faz o mesmo na hora, para o
+        exercício escolhido: nada se repete.
       </p>
       <ResumoCobrancas key={`${exercicio}-${versao}`} exercicio={exercicio} hoje={hoje} />
     </>
