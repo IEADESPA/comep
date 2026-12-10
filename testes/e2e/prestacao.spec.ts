@@ -195,7 +195,7 @@ test('o balanço passa pela tesouraria, pela diretoria, pelo Conselho Fiscal e p
   await expect(historico).toContainText(`Parecer do teste automático ${sufixo}`)
 })
 
-test('o Conselho Fiscal só vê: sem pagamentos a conferir e sem botões de lançar ou gerar', async ({ page }) => {
+test('o Conselho Fiscal só vê: sem pagamentos a conferir e sem botões de lançar ou gerar', async ({ page }, info) => {
   await trocarPara(page, 'conselho')
   await page.goto('financeiro')
   // o Financeiro do Conselho Fiscal abre na prestação de contas e não tem os comprovantes a conferir
@@ -217,7 +217,10 @@ test('o Conselho Fiscal só vê: sem pagamentos a conferir e sem botões de lan�
   await expect(page.getByRole('heading', { name: 'Cobranças do ano', level: 1 })).toBeVisible()
   // o Conselho Fiscal vê a liberação (quando e por quem), sem nenhum botão (a 10.12 revista, rodada 42)
   await expect(page.getByRole('region', { name: 'Cobrança automática liberada' })).toBeVisible()
-  await expect(page.getByText('Você só vê esta tela.')).toBeVisible()
+  // o "Você só vê esta tela." fica na barra do computador; no celular, o desenho da 10.12 liberada não tem a barra
+  const soVer = page.getByText('Você só vê esta tela.')
+  if (info.project.name === 'celular') await expect(soVer).toBeHidden()
+  else await expect(soVer).toBeVisible()
   await expect(page.getByRole('button', { name: 'Gerar agora' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Liberar a cobrança' })).toHaveCount(0)
   // o reajuste das cobranças em aberto (a 10.13) é só de quem opera: sem o botão, e a rota volta para a prestação
