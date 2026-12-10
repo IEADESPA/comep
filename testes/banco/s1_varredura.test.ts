@@ -1,17 +1,23 @@
-// S1 (#82): a guarda contra a volta das igrejas abertas. Rodar: npm test
+// S1 (#82): uma guarda contra a volta das igrejas abertas. Rodar: npm test
 //
 // A regra do presidente (25/11/2026) entrou na 20261207120000 (o #73): a conta comum, o ministro de outra igreja e
 // quem não é da igreja leem dela só o que o site mostra (o nome, a sigla, o bairro e a denominação); a ficha inteira,
 // só a secretaria, a presidência e o ministro daquela igreja (antes_da_reuniao.test.ts testa cada caso).
 //
-// Esta varredura não olha uma tela nem uma função: a cada npm test, como cada um que NÃO é da igreja A, ela lê TODA
-// tabela e visão de `public` (só as colunas que o papel alcança) e chama TODA função de `public` que ele executa, e
-// procura nas respostas os dados que só a ficha tem (o CNPJ, o endereço, o CEP, o telefone, o e-mail, o nome de quem
-// preside, o site e a convenção; o CNPJ e o CEP também com a pontuação). Assim, a migração nova que abrir a ficha por
-// outro caminho (uma visão, uma função de leitura, um relatório) quebra aqui, mesmo sem ninguém lembrar do teste dela.
+// O que esta varredura cobre: a cada npm test, como cada um que NÃO é da igreja A, ela lê toda tabela e visão de
+// `public` (só as colunas que o papel alcança) e chama as funções de `public` que ele executa com argumentos de teste:
+// a função sem argumento e a que recebe o id da igreja A ou o de quem a preside (o texto vai como a sigla da igreja;
+// o jsonb, com as chaves id, igreja_id e p_id; o número, 1; a data, hoje). Nas respostas, procura os dados que só a
+// ficha tem (o CNPJ, o endereço, o CEP, o telefone, o e-mail, o nome de quem preside, o site e a convenção; o CNPJ e o
+// CEP também com a pontuação). A tabela ou a visão nova que mostrar a ficha, e a função desse formato, quebram aqui.
 //
-// O controle: o ministro da igreja A, que pode ver, acha a ficha inteira pela mesma varredura; sem isso, o teste
-// passaria por não enxergar nada. Vermelho provado em 10/12/2026 contra o banco de antes da 20261207120000.
+// O que ela NÃO vê: a função que só responde a outro argumento (uma busca por texto, o id de um vínculo, uma página,
+// outra chave no jsonb) ou que devolve o dado noutro formato (o telefone com pontuação, codificado). Função nova que
+// devolve dado de igreja continua precisando do teste dela.
+//
+// O controle: o ministro da igreja A, que pode ver, acha a ficha inteira pela mesma varredura; e cada papel tem de ter
+// lido a lista pública e um mínimo de funções tem de responder. Sem isso, o teste passaria por não enxergar nada.
+// Vermelho provado em 10/12/2026 contra o banco de antes da 20261207120000.
 //
 // Cada chamada roda num ponto de salvamento desfeito em seguida: nada do que a função grava fica para a próxima. A
 // função com argumento uuid é chamada duas vezes: com a igreja A e com quem preside a igreja A; a que recusa os
@@ -20,7 +26,7 @@
 import type { PGlite } from '@electric-sql/pglite'
 import assert from 'node:assert/strict'
 import { before, describe, it } from 'node:test'
-import { criarBanco, criarUsuario, darPerfil } from './ambiente.ts'
+import { criarBanco, criarUsuario, darPerfil, hojeEmBelem } from './ambiente.ts'
 
 // CNPJ fictício com os dígitos certos (gerado pela regra da Receita, sem ligação com ninguém)
 function cnpjFicticio(base: string): string {
@@ -55,7 +61,7 @@ const MARCAS_FORMATADAS = [
 /** Onde a varredura achou dados da ficha (a tabela, a visão ou a função) e quais. */
 type Achado = { onde: string; marcas: string[] }
 
-describe('S1 (#82): nenhum caminho abre a ficha da igreja a quem não é dela', () => {
+describe('S1 (#82): as tabelas, as visões e as funções varridas não abrem a ficha da igreja a quem não é dela', () => {
   let db: PGlite
   let igrejaA: string
   let pessoaDoPastorA: string
@@ -83,7 +89,7 @@ describe('S1 (#82): nenhum caminho abre a ficha da igreja a quem não é dela', 
       case 'jsonb': case 'json': return JSON.stringify({ id: uuid, igreja_id: uuid, p_id: uuid })
       case 'integer': case 'bigint': case 'smallint': case 'numeric': return 1
       case 'boolean': return true
-      case 'date': return '2026-12-10'
+      case 'date': return hojeEmBelem()
       default: return null
     }
   }
@@ -101,7 +107,7 @@ describe('S1 (#82): nenhum caminho abre a ficha da igreja a quem não é dela', 
          from pg_class c
          join pg_namespace n on n.oid = c.relnamespace
          join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
-         where n.nspname = 'public' and c.relkind in ('r', 'v', 'm')
+         where n.nspname = 'public' and c.relkind in ('r', 'v', 'm', 'p')
            and has_column_privilege($1, c.oid, a.attnum, 'select')
          group by c.relname order by c.relname`,
         [papel],
@@ -181,8 +187,11 @@ describe('S1 (#82): nenhum caminho abre a ficha da igreja a quem não é dela', 
     pessoaDoPastorA = await pessoaDe(pastorA)
     quem.ministroA = await ministro('ministro.a@varredura.local', 'Ministro da Igreja A Fictício', igrejaA)
     quem.ministroB = await ministro('ministro.b@varredura.local', 'Ministro da Igreja B Fictício', igrejaB)
+    quem.presidenteB = await ministro('presidente.b@varredura.local', 'Presidente da Igreja B Fictício', igrejaB, true)
     quem.exMinistroA = await ministro('ex.a@varredura.local', 'Ex-ministro da Igreja A Fictício', igrejaA)
     await db.query("update public.vinculos_igreja set inicio = '2020-01-01', fim = current_date - 1 where pessoa_id = $1", [await pessoaDe(quem.exMinistroA)])
+    quem.arquivadoA = await ministro('arquivado.a@varredura.local', 'Vínculo Arquivado na Igreja A Fictício', igrejaA)
+    await db.query('update public.vinculos_igreja set arquivado_em = now() where pessoa_id = $1', [await pessoaDe(quem.arquivadoA)])
     quem.comum = await criarUsuario(db, 'comum@varredura.local', 'Conta Comum Fictícia')
     for (const perfil of ['tesouraria', 'conselho_fiscal']) {
       quem[perfil] = await criarUsuario(db, `${perfil}@varredura.local`, `Perfil ${perfil} Fictício`)
@@ -201,18 +210,25 @@ describe('S1 (#82): nenhum caminho abre a ficha da igreja a quem não é dela', 
   const naoSaoDaIgrejaA: [string, string][] = [
     ['comum', 'a conta comum (só o login)'],
     ['ministroB', 'o ministro de outra igreja'],
+    ['presidenteB', 'quem preside outra igreja'],
     ['exMinistroA', 'quem saiu da igreja A'],
+    ['arquivadoA', 'quem tem o vínculo arquivado na igreja A'],
     ['tesouraria', 'a tesouraria'],
     ['conselho_fiscal', 'o Conselho Fiscal'],
     ['visitante', 'o visitante (sem login)'],
   ]
   for (const [nome, descricao] of naoSaoDaIgrejaA) {
-    it(`${descricao}: nenhuma tabela, visão ou função entrega a ficha da igreja A`, async () => {
+    it(`${descricao}: as tabelas, as visões e as funções varridas não entregam a ficha da igreja A`, async () => {
       const { achados, responderam } = await varrer(quem[nome])
       assert.deepEqual(achados, [], `${descricao} lê dados da ficha da igreja A`)
       // a varredura chegou lá: o logado leu as colunas públicas da tabela; o visitante, a lista do site
       const prova = quem[nome] ? 'tabela/visão igrejas' : 'função igrejas_publicas()'
       assert.ok(responderam.has(prova), `${descricao}: a varredura não leu ${prova}`)
+      // e as funções responderam: em 10/12/2026, de 35 a 56 para quem tem login e 10 para o visitante. Se cair muito,
+      // os argumentos de teste deixaram de servir (todas recusam) e a varredura ficou cega: ajuste o `argumento`.
+      const funcoes = [...responderam].filter((o) => o.startsWith('função ')).length
+      const piso = quem[nome] ? 25 : 5
+      assert.ok(funcoes >= piso, `${descricao}: só ${funcoes} funções responderam (o piso é ${piso})`)
     })
   }
 })
