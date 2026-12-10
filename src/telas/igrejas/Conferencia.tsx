@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { Aviso, BotaoConfirmar, Mensagem, MostrarCarga } from '../../componentes/Basicos'
-import { Ladrilho } from '../../componentes/Icone'
+import { Icone, Ladrilho } from '../../componentes/Icone'
 import { CabecalhoFuncao } from '../../componentes/MenuDoModulo'
 import { Selo } from '../../componentes/Telas'
 import { arquivarIgreja, buscarIgreja, type Igreja } from '../../dados/cadastros'
@@ -15,6 +15,7 @@ import {
   itensDaAnalise,
   listarDiretoriaIgreja,
   listarDocumentosIgreja,
+  mandatoDoEstatuto,
   NOME_DA_NATUREZA,
   NOME_DO_DOCUMENTO,
   NOME_DO_ITEM_ANALISE,
@@ -30,8 +31,8 @@ import { useUmaVez } from '../../estado/useUmaVez'
 import { formatarCnpj, formatarData, formatarDataDeInstante } from '../../utilitarios/formatos'
 import { faltaParaAtivarEmTexto, oQueFaltaParaAtivar } from '../../utilitarios/regularizacao'
 import { ProgressoConferencia } from '../inscricoes/Inscricoes'
-import { LinhaDocumento, type Concluir } from './componentes'
-import { resumoDoDocumento } from './regras'
+import { FaixaDoResultado, LinhaDocumento, type Concluir } from './componentes'
+import { avisoDoEstatutoAoConferir, linhaNaFila, nomeDoDocumento, resumoDoDocumento, type LinhaNaFila } from './regras'
 
 // Igrejas › Para conferir (aprovado na rodada 8 e na rodada 9, 18/11/2026):
 //   * as igrejas novas, cadastradas pelos próprios pastores, que a secretaria confere item por item;
@@ -45,7 +46,8 @@ type Retorno = { sucesso?: string; erro?: string }
  */
 export function ParaConferir({ parte }: { parte: 'novas' | 'documentos' }) {
   const location = useLocation()
-  const [retorno, setRetorno] = useState<Retorno>({ sucesso: (location.state as { mensagem?: string } | null)?.mensagem })
+  // a mensagem de quem conferiu (a ficha ou a página da diretoria) e voltou para a fila
+  const retorno: Retorno = { sucesso: (location.state as { mensagem?: string } | null)?.mensagem }
   const [carga, recarregar] = useCarregar(async () => {
     const [novas, docs] = await Promise.all([parte === 'novas' ? igrejasEmAnalise() : ok([]), parte === 'documentos' ? documentosParaConferir() : ok([])])
     if (novas.erro !== null) return novas
@@ -53,10 +55,6 @@ export function ParaConferir({ parte }: { parte: 'novas' | 'documentos' }) {
     // os documentos da igreja nova se conferem na análise dela
     return ok({ novas: novas.dados, docs: docs.dados.filter((d) => d.igreja?.cadastro !== 'em_analise') })
   })
-  const concluir: Concluir = (r, sucesso) => {
-    setRetorno(r.erro !== null ? { erro: r.erro } : { sucesso })
-    if (r.erro === null) recarregar()
-  }
   return (
     <div className="tela-nova">
       <CabecalhoFuncao
@@ -97,18 +95,25 @@ export function ParaConferir({ parte }: { parte: 'novas' | 'documentos' }) {
               )}
             </section>
           ) : (
+            <>
             <section className="bloco" aria-labelledby="titulo-docs">
               <h2 id="titulo-docs">Documentos das igrejas ({docs.length})</h2>
               {docs.length === 0 ? (
                 <p className="vazio">Nenhum documento esperando a conferência.</p>
               ) : (
-                <ul className="lista-linhas" aria-label="Documentos para conferir">
-                  {docs.map((d) => (
-                    <LinhaComIgreja key={d.id} d={d} igreja={d.igreja?.nome ?? 'Igreja'} concluir={concluir} />
-                  ))}
+                <ul className="lista-linhas fila-conferir" aria-label="Documentos para conferir">
+                  {docs
+                    .map((d) => ({ d, l: linhaNaFila(d, nomeDoDocumento) }))
+                    // o mais novo primeiro (9.30)
+                    .sort((a, b) => b.l.enviadoEm.localeCompare(a.l.enviadoEm))
+                    .map(({ d, l }) => (
+                      <LinhaDaFila key={`${d.id}-${l.tipo}`} igrejaId={d.igreja_id} igreja={d.igreja?.nome ?? 'Igreja'} l={l} />
+                    ))}
                 </ul>
               )}
             </section>
+            <TresJeitos />
+            </>
           )
         }
       </MostrarCarga>
@@ -116,13 +121,54 @@ export function ParaConferir({ parte }: { parte: 'novas' | 'documentos' }) {
   )
 }
 
-function LinhaComIgreja({ d, igreja, concluir }: { d: DocumentoIgreja; igreja: string; concluir: Concluir }) {
+/** A linha da fila (rodada 40, 9.30): a igreja, o que veio, o tipo, quando e o "Conferir". */
+function LinhaDaFila({ igrejaId, igreja, l }: { igrejaId: string; igreja: string; l: LinhaNaFila }) {
+  return (
+    <li aria-label={`${igreja}: ${l.tipo}`}>
+      <Ladrilho area="pessoas" icone="igreja" tamanho={36} />
+      <span className="linha-corpo">
+        <Link to={`/igrejas/${igrejaId}`} className="fila-igreja">
+          {igreja}
+        </Link>
+        <span>
+          {l.texto}
+          <span className="so-celular"> · {formatarDataDeInstante(l.enviadoEm)}</span>
+        </span>
+      </span>
+      <span className={`chip ${l.tipo === 'Cargo acrescentado' ? 'area-financas' : l.tipo === 'Eleição parcial' ? 'area-eventos' : 'chip-neutro'}`}>{l.tipo}</span>
+      <span className="detalhe fila-quando">enviado em {formatarDataDeInstante(l.enviadoEm)}</span>
+      <Link to={l.conferir} className="link-forte fila-conferir-link" aria-label={`Conferir: ${igreja}, ${l.texto}`}>
+        Conferir
+      </Link>
+    </li>
+  )
+}
+
+/** A legenda dos três jeitos de mudar a diretoria (9.30): no computador, em três colunas; no celular, uma nota. */
+function TresJeitos() {
   return (
     <>
-      <li className="linha-titulo-igreja">
-        <Link to={`/igrejas/${d.igreja_id}/documentos`}>{igreja}</Link>
-      </li>
-      <LinhaDocumento d={d} podeConferir aoConcluir={concluir} />
+      <section className="bloco tres-jeitos so-computador" aria-labelledby="titulo-tres-jeitos">
+        <h2 id="titulo-tres-jeitos">Os três jeitos de mudar a diretoria</h2>
+        <ul>
+          <li>
+            <span className="chip area-financas">Cargo acrescentado</span>
+            <span>O cargo que faltou, na mesma ata. Sem arquivo novo: confira pela ata que já está aqui.</span>
+          </li>
+          <li>
+            <span className="chip area-eventos">Eleição parcial</span>
+            <span>Uma ata nova só com os cargos eleitos. Os outros continuam; quem sai deixa o cargo na véspera da posse.</span>
+          </li>
+          <li>
+            <span className="chip chip-neutro">Ata nova</span>
+            <span>A diretoria toda, como hoje: como estava e como fica.</span>
+          </li>
+        </ul>
+      </section>
+      <p className="nota-com-icone so-celular">
+        <Icone nome="check" tamanho={16} />
+        <span>Cada mudança da diretoria vem com o tipo: cargo acrescentado, eleição parcial ou ata nova.</span>
+      </p>
     </>
   )
 }
@@ -137,18 +183,32 @@ export function AnaliseIgreja() {
   return <Analise key={id} id={id} />
 }
 
-type DadosAnalise = { igreja: Igreja | null; itens: ConferenciaItem[]; documentos: DocumentoIgreja[]; diretoria: MembroDiretoriaIgreja[] }
+type DadosAnalise = {
+  igreja: Igreja | null
+  itens: ConferenciaItem[]
+  documentos: DocumentoIgreja[]
+  diretoria: MembroDiretoriaIgreja[]
+  /** o mandato máximo pelo estatuto da igreja (só avisa: a secretaria vê o aviso ao conferir a diretoria) */
+  maxAnos: number | null
+}
 
 function Analise({ id }: { id: string }) {
   const navigate = useNavigate()
   const [retorno, setRetorno] = useState<Retorno>({})
   const [carga, recarregar] = useCarregar(async () => {
-    const [igreja, itens, documentos, diretoria] = await Promise.all([buscarIgreja(id), itensDaAnalise(id), listarDocumentosIgreja(id), listarDiretoriaIgreja(id)])
+    const [igreja, itens, documentos, diretoria, estatuto] = await Promise.all([
+      buscarIgreja(id),
+      itensDaAnalise(id),
+      listarDocumentosIgreja(id),
+      listarDiretoriaIgreja(id),
+      mandatoDoEstatuto(id),
+    ])
     if (igreja.erro !== null) return igreja
     if (itens.erro !== null) return itens
     if (documentos.erro !== null) return documentos
     if (diretoria.erro !== null) return diretoria
-    return ok<DadosAnalise>({ igreja: igreja.dados, itens: itens.dados, documentos: documentos.dados, diretoria: diretoria.dados })
+    if (estatuto.erro !== null) return estatuto
+    return ok<DadosAnalise>({ igreja: igreja.dados, itens: itens.dados, documentos: documentos.dados, diretoria: diretoria.dados, maxAnos: estatuto.dados })
   })
   const concluir: Concluir = (r, sucesso) => {
     setRetorno(r.erro !== null ? { erro: r.erro } : { sucesso })
@@ -163,7 +223,7 @@ function Analise({ id }: { id: string }) {
         <Link to="/igrejas/conferir">← Para conferir</Link>
       </p>
       <MostrarCarga carga={carga} recarregar={recarregar}>
-        {({ igreja, itens, documentos, diretoria }) => {
+        {({ igreja, itens, documentos, diretoria, maxAnos }) => {
           if (!igreja) {
             return (
               <Aviso titulo="Igreja não encontrada">
@@ -240,6 +300,11 @@ function Analise({ id }: { id: string }) {
                         item={item}
                         conferido={itens.find((i) => i.item === item)}
                         detalhe={detalhe[item]}
+                        aviso={
+                          item === 'diretoria' ? (
+                            <FaixaDoResultado faixa={avisoDoEstatutoAoConferir(daAta, maxAnos)} />
+                          ) : undefined
+                        }
                         concluir={concluir}
                       />
                     ))}
@@ -335,12 +400,15 @@ function ItemDaIgreja({
   item,
   conferido,
   detalhe,
+  aviso,
   concluir,
 }: {
   igrejaId: string
   item: ItemAnalise
   conferido: ConferenciaItem | undefined
   detalhe: string
+  /** o aviso embaixo do item (a diretoria que passa do mandato do estatuto) */
+  aviso?: ReactNode
   concluir: Concluir
 }) {
   const nome = NOME_DO_ITEM_ANALISE[item]
@@ -365,6 +433,7 @@ function ItemDaIgreja({
       <span className="linha-corpo">
         <strong>{nome}</strong>
         <span>{detalhe}</span>
+        {aviso}
         {!decidindo && (
           <span className="linha-selo">
             <Selo tipo={situacao === 'aprovado' ? 'aprovado' : 'recusado'}>

@@ -57,7 +57,7 @@ test('a igreja suspensa no dia: o caminho de volta com os 30 dias; o alvará do 
   await mandarPelaIgreja(page, 'Estatuto da igreja')
   await mandarPelaIgreja(page, 'Cartão CNPJ')
   await mandarPelaIgreja(page, 'Ata da diretoria', async (form) => {
-    await form.getByLabel('Posse (data da ata) *').fill(dia(0))
+    await form.getByLabel('Posse (data da ata)').fill(dia(0))
     await form.getByLabel('Nome completo 1').fill('Presidente Fictício da Igreja')
   })
   await mandarPelaIgreja(page, 'Alvará de licenciamento', async (form) => {
@@ -178,7 +178,7 @@ test('o pastor cadastra a igreja dele: o convite, os 5 passos e o acompanhamento
       await form.getByRole('button', { name: /^Continuar/ }).click()
       await form.getByRole('button', { name: /^Continuar/ }).click()
       await expect(form.getByText(`Você: ${pastor}`)).toBeVisible()
-      await form.getByLabel('Posse (data da ata) *').fill(dia(0))
+      await form.getByLabel('Posse (data da ata)').fill(dia(0))
       await form.getByRole('button', { name: /^Continuar/ }).click()
       await form.getByLabel('Escolher o estatuto').setInputFiles(pdfFicticio('estatuto.pdf'))
       await form.getByLabel('Escolher o Cartão CNPJ').setInputFiles(pdfFicticio('cartao.pdf'))

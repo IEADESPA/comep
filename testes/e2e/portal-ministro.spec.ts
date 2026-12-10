@@ -221,7 +221,7 @@ test('o pastor presidente vê os ministros da igreja dele e atualiza o contato d
       await page.goto('minha-igreja/diretoria')
       await page.getByText('Informar a diretoria (com a ata)').click()
       const ata = page.getByRole('form', { name: 'Mandar: Ata da diretoria' })
-      await ata.getByLabel('Posse (data da ata) *').fill(new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Belem' }))
+      await ata.getByLabel('Posse (data da ata)').fill(new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Belem' }))
       // a lista mostra o nome e o nº de registro: escolhe pela opção que tem o nome
       const quemOcupa = ata.getByLabel('Quem ocupa o cargo 1')
       await quemOcupa.selectOption((await quemOcupa.locator('option', { hasText: presidente }).getAttribute('value')) ?? '')

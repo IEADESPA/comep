@@ -27,7 +27,16 @@ export const NOME_DA_NATUREZA: Record<NaturezaJuridica, string> = {
 export const DOCUMENTOS_ESSENCIAIS: TipoDocumentoIgreja[] = ['estatuto', 'cartao_cnpj', 'ata_diretoria']
 export const DOCUMENTOS_DA_REGULARIDADE: TipoDocumentoIgreja[] = ['estatuto', 'cartao_cnpj', 'ata_diretoria', 'alvara']
 
-export type ParteDocumento = { id: string; ordem: number; arquivo_caminho: string; nome_arquivo: string | null; tamanho: number | null }
+export type ParteDocumento = {
+  id: string
+  ordem: number
+  arquivo_caminho: string
+  nome_arquivo: string | null
+  tamanho: number | null
+  /** a página juntada depois, com os cargos acrescentados (rodada 40) */
+  acrescentada_em?: string | null
+  arquivado_em?: string | null
+}
 
 export type DocumentoIgreja = {
   id: string
@@ -44,6 +53,8 @@ export type DocumentoIgreja = {
   natureza: NaturezaJuridica | null
   muda_natureza: boolean
   enviado_por: string | null
+  /** a eleição parcial: a ata principal da diretoria que esta ata recompõe (rodada 40) */
+  recompoe_id: string | null
   partes: ParteDocumento[]
 }
 
@@ -56,9 +67,14 @@ const CAMPOS_EM_ANALISE: string =
 
 const CAMPOS_DOCUMENTO =
   'id, igreja_id, tipo, descricao, arquivo_caminho, situacao, motivo_recusa, criado_em, conferido_em, valido_de, valido_ate, natureza, ' +
-  'muda_natureza, enviado_por, partes:igreja_documento_partes(id, ordem, arquivo_caminho, nome_arquivo, tamanho)'
+  'muda_natureza, enviado_por, recompoe_id, ' +
+  'partes:igreja_documento_partes(id, ordem, arquivo_caminho, nome_arquivo, tamanho, acrescentada_em, arquivado_em)'
 
-const emOrdem = (d: DocumentoIgreja): DocumentoIgreja => ({ ...d, partes: [...(d.partes ?? [])].sort((a, b) => a.ordem - b.ordem) })
+// a página juntada com cargos que a secretaria recusou sai da ata (fica guardada, arquivada)
+const emOrdem = (d: DocumentoIgreja): DocumentoIgreja => ({
+  ...d,
+  partes: (d.partes ?? []).filter((p) => !p.arquivado_em).sort((a, b) => a.ordem - b.ordem),
+})
 
 /** Os documentos da igreja (os trocados antes da conferência ficam de fora; o histórico fica). */
 export async function listarDocumentosIgreja(igrejaId: string): Promise<Resultado<DocumentoIgreja[]>> {
@@ -72,7 +88,15 @@ export async function listarDocumentosIgreja(igrejaId: string): Promise<Resultad
   return error ? falha(error) : ok(data.map(emOrdem))
 }
 
-export type MembroNovo = { cargo: string; pessoa_id?: string | null; nome?: string; inicio: string; fim: string }
+export type MembroNovo = {
+  cargo: string
+  pessoa_id?: string | null
+  nome?: string
+  inicio: string
+  fim: string
+  /** na eleição parcial: o cargo da diretoria em vigor que este eleito substitui (rodada 40) */
+  substitui_id?: string
+}
 
 export type NovoDocumento = {
   tipo: TipoDocumentoIgreja
@@ -82,6 +106,8 @@ export type NovoDocumento = {
   natureza?: NaturezaJuridica
   muda_natureza?: boolean
   diretoria?: MembroNovo[]
+  /** a eleição parcial: a ata principal que esta recompõe (rodada 40) */
+  recompoe_id?: string
   /**
    * O caminho, sempre dito: sim, lançado pela ficha ou pelo cadastro da igreja, no módulo Igrejas (só a secretaria e a
    * presidência), e entra já conferido, com o motivo na auditoria (decisão de 07/12/2026); não, pela Minha igreja, e
@@ -103,20 +129,77 @@ export async function enviarDocumentoIgreja(
   arquivos: ArquivoParaEnviar[],
   aoAvancar?: (enviadas: number) => void,
 ): Promise<Resultado<string>> {
-  const partes: { caminho: string; nome: string; tamanho: number }[] = []
+  const partes = await subirPartes(igrejaId, documento.tipo, arquivos, aoAvancar)
+  if (partes.erro !== null) return partes
+  const { data, error } = await cliente().rpc('enviar_documento_igreja', {
+    p_igreja_id: igrejaId,
+    p_dados: { ...documento, partes: partes.dados },
+  })
+  return error ? falha(error) : ok(data as string)
+}
+
+type ParteSubida = { caminho: string; nome: string; tamanho: number }
+
+/** Sobe os arquivos para a pasta da igreja (`aoAvancar` diz quantos já subiram, para a barra de envio). */
+async function subirPartes(
+  igrejaId: string,
+  prefixo: string,
+  arquivos: ArquivoParaEnviar[],
+  aoAvancar?: (enviadas: number) => void,
+): Promise<Resultado<ParteSubida[]>> {
+  const partes: ParteSubida[] = []
   const marca = Date.now()
   for (const [i, arquivo] of arquivos.entries()) {
-    const caminho = `${igrejaId}/${documento.tipo}-${marca}-${i + 1}.${arquivo.extensao}`
+    const caminho = `${igrejaId}/${prefixo}-${marca}-${i + 1}.${arquivo.extensao}`
     const envio = await cliente().storage.from('igrejas').upload(caminho, arquivo.blob, { upsert: false, contentType: arquivo.blob.type })
     if (envio.error) return { dados: null, erro: `Não foi possível enviar "${arquivo.nome}". Tente de novo.` }
     partes.push({ caminho, nome: arquivo.nome.slice(0, 200), tamanho: arquivo.blob.size })
     aoAvancar?.(i + 1)
   }
-  const { data, error } = await cliente().rpc('enviar_documento_igreja', {
-    p_igreja_id: igrejaId,
-    p_dados: { ...documento, partes },
+  return ok(partes)
+}
+
+/**
+ * Acrescenta à MESMA ata os cargos que faltaram (rodada 40, #125), com a página que faltou, se houver. Pela Minha
+ * igreja, esperam a secretaria conferir pela ata; pela ficha da igreja (secretaria e presidência), entram já conferidos.
+ */
+export async function acrescentarCargos(
+  ata: Pick<DocumentoIgreja, 'id' | 'igreja_id'>,
+  cargos: MembroNovo[],
+  arquivos: ArquivoParaEnviar[],
+  pelaSecretaria: boolean,
+  aoAvancar?: (enviadas: number) => void,
+): Promise<Resultado<number>> {
+  const partes = await subirPartes(ata.igreja_id, 'ata_diretoria-pagina', arquivos, aoAvancar)
+  if (partes.erro !== null) return partes
+  const { data, error } = await cliente().rpc('acrescentar_cargos', {
+    p_documento_id: ata.id,
+    p_dados: { diretoria: cargos, partes: partes.dados, pela_secretaria: pelaSecretaria },
   })
-  return error ? falha(error) : ok(data as string)
+  return error ? falha(error) : ok(data as number)
+}
+
+/**
+ * A secretaria confere (ou recusa, com o motivo) os cargos acrescentados que ela VIU na página (`cargos`, os ids da
+ * lista). O que chegou depois de a página abrir continua esperando (M1 do portão de 09/12/2026).
+ */
+export async function conferirCargosAcrescentados(ataId: string, cargos: string[], aceito: boolean, motivo: string): Promise<Resultado<null>> {
+  const { error } = await cliente().rpc('conferir_cargos_acrescentados', { p_documento_id: ataId, p_cargos: cargos, p_aceito: aceito, p_motivo: motivo })
+  return error ? falha(error) : ok(null)
+}
+
+/** O mandato máximo da diretoria pelo estatuto da igreja (rodada 40, pergunta 1): só avisa; vazio, não informado. */
+export async function mandatoDoEstatuto(igrejaId: string): Promise<Resultado<number | null>> {
+  const { data, error } = await cliente()
+    .rpc('fichas_das_igrejas', { p_id: igrejaId })
+    .select('mandato_max_anos')
+    .maybeSingle<{ mandato_max_anos: number | null }>()
+  return error ? falha(error) : ok(data?.mandato_max_anos ?? null)
+}
+
+export async function salvarMandatoDoEstatuto(igrejaId: string, anos: number | null): Promise<Resultado<null>> {
+  const { error } = await cliente().rpc('salvar_mandato_do_estatuto', { p_igreja_id: igrejaId, p_anos: anos })
+  return error ? falha(error) : ok(null)
 }
 
 export async function conferirDocumentoIgreja(id: string, aceito: boolean, motivo: string): Promise<Resultado<null>> {
@@ -130,29 +213,101 @@ export async function linkDocumentoIgreja(caminho: string): Promise<string | nul
   return data?.signedUrl ?? null
 }
 
-export type DocumentoParaConferir = DocumentoIgreja & { igreja: { nome: string; cadastro: CadastroIgreja } | null }
+/** O cargo acrescentado à ata, esperando a conferência (rodada 40). */
+export type CargoAcrescentado = Pick<MembroDiretoriaIgreja, 'id' | 'documento_id' | 'ordem' | 'cargo' | 'nome' | 'acrescentado_em'>
 
-/** Documentos esperando a conferência (secretaria e presidência), menos os da igreja arquivada. */
+export type DocumentoParaConferir = DocumentoIgreja & {
+  igreja: { nome: string; cadastro: CadastroIgreja } | null
+  /** a ata já conferida com cargos acrescentados esperando a conferência (rodada 40): a fila mostra os cargos */
+  acrescentados?: CargoAcrescentado[]
+  /** os cargos que vieram com a ata (a ata nova e a eleição parcial), para a fila dizer quais */
+  cargos?: { cargo: string; ordem: number | null; arquivado_em: string | null }[]
+}
+
+/**
+ * Documentos esperando a conferência (secretaria e presidência), menos os da igreja arquivada. A ata com cargos
+ * acrescentados esperando (rodada 40) entra uma vez, com os cargos: ela já está conferida, e o que se confere são eles.
+ */
 export async function documentosParaConferir(): Promise<Resultado<DocumentoParaConferir[]>> {
   // o nome da igreja vem junto; o cadastro (em análise ou não) e o arquivamento só pela ficha, que a tabela não abre
   // (S1-02). Lê só as fichas das igrejas dos documentos: a leitura inteira para em 1000 linhas (o limite do PostgREST),
   // e o banco de teste já passa disso (07/12/2026: 1727 igrejas, quase todas arquivadas pelos testes)
-  const docs = await cliente()
-    .from('igreja_documentos')
-    .select(`${CAMPOS_DOCUMENTO}, igreja:igrejas(nome)`)
-    .eq('situacao', 'pendente')
-    .is('arquivado_em', null)
-    .order('criado_em')
-    .returns<(DocumentoIgreja & { igreja: { nome: string } | null })[]>()
+  const [docs, cargos] = await Promise.all([
+    cliente()
+      .from('igreja_documentos')
+      .select(`${CAMPOS_DOCUMENTO}, igreja:igrejas(nome), cargos:igreja_diretoria(cargo, ordem, arquivado_em)`)
+      .eq('situacao', 'pendente')
+      .is('arquivado_em', null)
+      .order('criado_em')
+      .returns<(DocumentoIgreja & { igreja: { nome: string } | null; cargos: DocumentoParaConferir['cargos'] })[]>(),
+    cliente()
+      .from('igreja_diretoria')
+      .select('id, documento_id, ordem, cargo, nome, acrescentado_em')
+      .eq('conferencia', 'pendente')
+      .is('arquivado_em', null)
+      .order('ordem')
+      .returns<CargoAcrescentado[]>(),
+  ])
   if (docs.error) return falha(docs.error)
-  const ids = [...new Set(docs.data.map((d) => d.igreja_id))]
+  if (cargos.error) return falha(cargos.error)
+  const idsDasAtas = [...new Set(cargos.data.map((c) => c.documento_id).filter((id): id is string => id !== null))]
+  const atas =
+    idsDasAtas.length === 0
+      ? { data: [], error: null }
+      : await cliente()
+          .from('igreja_documentos')
+          .select(`${CAMPOS_DOCUMENTO}, igreja:igrejas(nome)`)
+          .in('id', idsDasAtas)
+          .is('arquivado_em', null)
+          .returns<(DocumentoIgreja & { igreja: { nome: string } | null })[]>()
+  if (atas.error) return falha(atas.error)
+  const todos: (DocumentoIgreja & Pick<DocumentoParaConferir, 'acrescentados' | 'cargos'> & { igreja: { nome: string } | null })[] = [
+    ...docs.data,
+    ...atas.data.map((a) => ({ ...a, acrescentados: cargos.data.filter((c) => c.documento_id === a.id) })),
+  ]
+  const ids = [...new Set(todos.map((d) => d.igreja_id))]
   if (ids.length === 0) return ok([])
   const fichas = await cliente().rpc('fichas_das_igrejas').select(CAMPOS_DA_FILA).in('id', ids).returns<FichaNaFila[]>()
   if (fichas.error) return falha(fichas.error)
-  return ok(filaDeDocumentos(docs.data, fichas.data).map((d) => ({ ...emOrdem(d), igreja: d.igreja })))
+  return ok(
+    filaDeDocumentos(todos, fichas.data).map((d) => ({
+      ...emOrdem(d),
+      igreja: d.igreja,
+      acrescentados: d.acrescentados,
+      cargos: d.cargos?.filter((c) => c.arquivado_em === null),
+    })),
+  )
+}
+
+/** Um documento da igreja (a página de conferir a diretoria, rodada 40). */
+export async function documentoIgreja(id: string): Promise<Resultado<DocumentoIgreja | null>> {
+  const { data, error } = await cliente().from('igreja_documentos').select(CAMPOS_DOCUMENTO).eq('id', id).is('arquivado_em', null).maybeSingle<DocumentoIgreja>()
+  return error ? falha(error) : ok(data ? emOrdem(data) : null)
+}
+
+/** O número de registro dos ministros associados (o "ministro nº 0034" da conferência da diretoria). */
+export async function numerosDosMinistros(pessoaIds: string[]): Promise<Resultado<Map<string, number>>> {
+  const unicos = [...new Set(pessoaIds)]
+  if (unicos.length === 0) return ok(new Map())
+  const { data, error } = await cliente()
+    .from('vw_associados')
+    .select('pessoa_id, numero_registro')
+    .in('pessoa_id', unicos)
+    .returns<{ pessoa_id: string; numero_registro: number }[]>()
+  return error ? falha(error) : ok(new Map(data.map((a) => [a.pessoa_id, a.numero_registro])))
+}
+
+/** O nome de cada pessoa ("por Elias Barbosa em 08/12/2026"); quem a pessoa não vê fica de fora. */
+export async function nomesDasPessoas(ids: string[]): Promise<Resultado<Map<string, string>>> {
+  const unicos = [...new Set(ids)]
+  if (unicos.length === 0) return ok(new Map())
+  const { data, error } = await cliente().from('pessoas').select('id, nome').in('id', unicos).returns<{ id: string; nome: string }[]>()
+  return error ? falha(error) : ok(new Map(data.map((p) => [p.id, p.nome])))
 }
 
 // ---------- Diretoria da igreja (vai com a ata) ----------
+
+export type ConferenciaDoCargo = 'pendente' | 'conferido' | 'recusado'
 
 export type MembroDiretoriaIgreja = {
   id: string
@@ -163,12 +318,26 @@ export type MembroDiretoriaIgreja = {
   nome: string
   inicio: string | null
   fim: string | null
+  /** na eleição parcial: o cargo que este eleito substitui */
+  substitui_id: string | null
+  /** o último dia de quem saiu por eleição parcial (a véspera da posse do eleito) */
+  encerrado_em: string | null
+  /** o cargo acrescentado depois à mesma ata, com a conferência própria (vazio: veio com a ata) */
+  acrescentado_em: string | null
+  acrescentado_por: string | null
+  conferencia: ConferenciaDoCargo | null
+  conferido_em: string | null
+  motivo_recusa: string | null
 }
+
+const CAMPOS_DIRETORIA =
+  'id, documento_id, ordem, cargo, pessoa_id, nome, inicio, fim, substitui_id, encerrado_em, acrescentado_em, acrescentado_por, ' +
+  'conferencia, conferido_em, motivo_recusa'
 
 export async function listarDiretoriaIgreja(igrejaId: string): Promise<Resultado<MembroDiretoriaIgreja[]>> {
   const { data, error } = await cliente()
     .from('igreja_diretoria')
-    .select('id, documento_id, ordem, cargo, pessoa_id, nome, inicio, fim')
+    .select(CAMPOS_DIRETORIA)
     .eq('igreja_id', igrejaId)
     .is('arquivado_em', null)
     .order('ordem')

@@ -6,6 +6,8 @@ import { QrCode } from '../../componentes/QrCode'
 import { criarLogin } from '../../dados/codigos'
 import { useSessao } from '../../estado/contexto'
 import { useCargaInicial } from '../../estado/useCargaInicial'
+import { useAreaCritica } from '../../estado/versaoNova'
+import { AvisoVersaoNova } from '../../componentes/AvisoVersaoNova'
 import type { PassoDoPedido } from '../../utilitarios/passosDoPedido'
 import { formatarData } from '../../utilitarios/formatos'
 import { TAMANHO_DO_NOME } from '../../utilitarios/textoLimpo'
@@ -180,6 +182,8 @@ export function CriarAcessoPedido() {
   const [senha, setSenha] = useState('')
   const [erro, setErro] = useState<string | null>(null)
   const [enviando, setEnviando] = useState(false)
+  // criar o acesso, como entrar: com algo digitado, a versão nova não recarrega sozinha (rodada 40, 13.12)
+  useAreaCritica('tela', '')
 
   if (estado.situacao === 'carregando') return <Carregando />
   if (estado.situacao === 'logado') return <Navigate to="/meu-pedido" replace />
@@ -198,6 +202,7 @@ export function CriarAcessoPedido() {
       <CabecalhoSite />
       <main className="site-secao associar">
         <div className="site-largura pedido-acesso">
+          <AvisoVersaoNova />
           <form
             className="bloco pedido-acesso-form"
             onSubmit={(e) => {

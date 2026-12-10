@@ -136,7 +136,7 @@ test('o presidente confere sozinho os 4 documentos que lançou pela tela de ante
         await form.getByLabel('Vale até *').fill(dia(300))
       })
       await mandarPelaFicha(page, 'Ata da diretoria', 'Esperando a conferência', async (form) => {
-        await form.getByLabel('Posse (data da ata) *').fill(dia(-30))
+        await form.getByLabel('Posse (data da ata)').fill(dia(-30))
         await form.getByLabel('Nome completo 1').fill('Presidente Fictício da Igreja')
       })
       await page.unroute(ENVIAR_DOCUMENTO)
