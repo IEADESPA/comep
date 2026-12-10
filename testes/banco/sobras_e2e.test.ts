@@ -277,6 +277,14 @@ describe('Sobras do e2e — fora do banco de teste (interno.ambiente.de_teste = 
     await nadaMudou(() => como(db, presidenciaDeVerdade, () => db.query('select public.arquivar_sobras_e2e()')))
   })
 
+  it('sem a linha em interno.ambiente (a marca sumiu), vale "não": o roteiro para, e nada muda', async () => {
+    await db.exec('alter table interno.ambiente disable trigger user; delete from interno.ambiente; alter table interno.ambiente enable trigger user;')
+    assert.equal((await um<{ n: number }>('select count(*)::int as n from interno.ambiente')).n, 0)
+    const antes = await fotografia(db)
+    await assert.rejects(() => db.query(ROTEIRO), recusaComMensagem('42501', FORA_DO_TESTE))
+    assert.deepEqual(await fotografia(db), antes)
+  })
+
   it('e no banco marcado como de teste, mas sem a igreja das sementes (a guarda a mais), também para', async () => {
     const outro = await criarBanco()
     await outro.exec('update interno.ambiente set de_teste = true')

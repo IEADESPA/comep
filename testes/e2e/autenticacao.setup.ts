@@ -16,6 +16,7 @@ async function arquivarSobrasDoE2e(page: Page, pedidoDoApp: PedidoDoApp | null):
     console.warn('[sobras do e2e] o app não falou com o banco depois do login: a limpeza fica para a próxima rodada.')
     return
   }
+  const inicio = Date.now()
   const resposta = await page.request
     .post(`${new URL(pedidoDoApp.url).origin}/rest/v1/rpc/arquivar_sobras_e2e`, {
       headers: { apikey: pedidoDoApp.apikey, authorization: pedidoDoApp.autorizacao, 'content-type': 'application/json' },
@@ -23,9 +24,11 @@ async function arquivarSobrasDoE2e(page: Page, pedidoDoApp: PedidoDoApp | null):
       timeout: 30_000,
     })
     .catch((erro: unknown) => (erro instanceof Error ? erro : new Error(String(erro))))
-  if (resposta instanceof Error) console.warn(`[sobras do e2e] a limpeza não respondeu: ${resposta.message}`)
-  else if (!resposta.ok()) console.warn(`[sobras do e2e] a limpeza respondeu ${resposta.status()}: ${await resposta.text()}`)
-  else console.log(`[sobras do e2e] arquivadas: ${await resposta.text()}`)
+  // o tempo vai no log: a chamada roda com o limite de tempo de quem tem login no Supabase (8 s)
+  const tempo = `${((Date.now() - inicio) / 1000).toFixed(1).replace('.', ',')} s`
+  if (resposta instanceof Error) console.warn(`[sobras do e2e] a limpeza não respondeu (${tempo}): ${resposta.message}`)
+  else if (!resposta.ok()) console.warn(`[sobras do e2e] a limpeza respondeu ${resposta.status()} (${tempo}): ${await resposta.text()}`)
+  else console.log(`[sobras do e2e] arquivadas em ${tempo}: ${await resposta.text()}`)
 }
 
 for (const nome of Object.keys(USUARIOS) as NomeUsuario[]) {
