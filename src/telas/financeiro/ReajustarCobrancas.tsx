@@ -23,6 +23,7 @@ import {
   notaDoComeco,
   NOME_NO_REAJUSTE,
   opcaoDoGrupo,
+  opcoesDoValorNovo,
   podeReajustar,
   subtituloDaConfirmacao,
   textoDoBotao,
@@ -100,7 +101,7 @@ function Escolher({ s, exercicio }: { s: SituacaoDosReajustes; exercicio: number
   }
 
   // no celular, só os valores que dá para escolher (o desenho mostra o do aviso); no computador, todos do exercício
-  const opcoes = larga ? s.grupos : s.grupos.filter(podeReajustar)
+  const opcoes = opcoesDoValorNovo(s.grupos, !larga)
   const valorNovo = (
     <fieldset className="reajustar-opcoes">
       <legend className={larga ? 'reajustar-passo' : 'liberar-rotulo'}>1. O valor novo</legend>
@@ -480,7 +481,8 @@ function Confirmar({ g, p, exercicio, larga, aoFechar }: { g: GrupoDoReajuste; p
         <>
           <div className="liberar-confirmar-alto">
             <h2 id="reajustar-titulo">{textoDoBotao(p.cobrancas)}?</h2>
-            <span>{subtitulo}</span>
+            {/* na janela, o subtítulo vai corrido, sem negrito (como no desenho); no celular, o período em negrito */}
+            <span>{subtituloDaConfirmacao(g, p.a_partir_de, exercicio).map((t) => (typeof t === 'string' ? t : t.forte)).join('')}</span>
           </div>
           {tabela}
           {corpo}

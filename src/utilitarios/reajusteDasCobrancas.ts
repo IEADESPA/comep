@@ -133,6 +133,11 @@ export function podeReajustar(g: GrupoDoReajuste): boolean {
   return !g.sem_assembleia && g.pendentes > 0
 }
 
+/** As opções de "1. O valor novo": o mais novo primeiro (como no desenho); no celular, só os que dá para escolher. */
+export function opcoesDoValorNovo(grupos: GrupoDoReajuste[], soAsQuePodem: boolean): GrupoDoReajuste[] {
+  return grupos.filter((g) => !soAsQuePodem || podeReajustar(g)).sort((a, b) => b.vigente_desde.localeCompare(a.vigente_desde))
+}
+
 /** "as mensalidades e a anuidade" (o que o valor novo mudou). */
 function oQueMudou(g: GrupoDoReajuste): string {
   const mensal = g.valores.some((v) => v.tipo === 'mensal')
@@ -400,6 +405,18 @@ export function textoDoFeito(r: ReajusteFeito, diaDeInstante: (i: string) => str
 export function quemFez(reajustes: ReajusteFeito[]): string {
   const nomes = [...new Set(reajustes.filter((r) => r.feito_por).map((r) => `${r.feito_por}${r.papel ? ` (${r.papel})` : ''}`))]
   return `${nomes.length > 0 ? `Quem fez: ${nomes.join(', ')}. ` : ''}Fica também em Administração › Auditoria.`
+}
+
+/**
+ * "Algumas cobranças reajustadas": um exemplo de cada mudança (o tipo, o valor de antes e o de depois), na ordem do
+ * banco (os mensais primeiro), até `quantas`; faltando mudanças, completa com as seguintes da lista.
+ */
+export function algumasReajustadas(lista: CobrancaReajustada[], quantas = 3): CobrancaReajustada[] {
+  const mudanca = (c: CobrancaReajustada) => `${c.tipo}:${c.valor_antes}:${c.valor_depois}`
+  const vistas = new Set<string>()
+  const primeiras = lista.filter((c) => !vistas.has(mudanca(c)) && vistas.add(mudanca(c)))
+  const resto = lista.filter((c) => !primeiras.includes(c))
+  return [...primeiras, ...resto].slice(0, quantas)
 }
 
 /** "outubro/2027" (o mensal) ou "plano anual". */

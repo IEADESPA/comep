@@ -6,6 +6,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { Trecho } from '../../src/utilitarios/liberacaoDaCobranca.ts'
 import {
+  algumasReajustadas,
   efeitosDoReajuste,
   eraDaCobranca,
   faixaDoAssociado,
@@ -20,6 +21,7 @@ import {
   notaDoAnual,
   notaDoComeco,
   opcaoDoGrupo,
+  opcoesDoValorNovo,
   primeiroMes,
   quemFez,
   subtituloDaConfirmacao,
@@ -164,6 +166,9 @@ describe('Os textos do reajuste (#136, a 10.13 da rodada 42)', () => {
       detalhe: 'é o valor de hoje: já está nas cobranças',
     })
     assert.match(opcaoDoGrupo({ ...grupoDeOutubro, sem_assembleia: true }, false, dia).detalhe, /sem a assembleia/)
+    // como no desenho: o valor mais novo primeiro (o de outubro, depois o de hoje); no celular, só os que dá para escolher
+    assert.deepEqual(opcoesDoValorNovo([grupoDeAbril, grupoDeOutubro], false).map((g) => g.vigente_desde), ['2027-10-01', '2027-04-01'])
+    assert.deepEqual(opcoesDoValorNovo([grupoDeAbril, grupoDeOutubro], true).map((g) => g.vigente_desde), ['2027-10-01'])
     // o do endereço, se pode; senão, o primeiro que pode
     assert.equal(grupoEscolhido(situacao([grupoDeAbril, grupoDeOutubro]), '2027-04-01')?.vigente_desde, '2027-10-01')
     assert.equal(grupoEscolhido(situacao([grupoDeAbril]), null), null)
@@ -252,6 +257,31 @@ describe('Os textos do reajuste (#136, a 10.13 da rodada 42)', () => {
     assert.equal(textoDoQueFicou(0), null)
     assert.equal(mesDaReajustada({ nome: 'Rafael Nunes', tipo: 'mensal', competencia: '2027-10-01', valor_antes: 20, valor_depois: 25 }), 'outubro/2027')
     assert.equal(mesDaReajustada({ nome: 'Elias Prado', tipo: 'anual', competencia: '2027-05-01', valor_antes: 201.67, valor_depois: 229.17 }), 'plano anual')
+
+    // "Algumas cobranças reajustadas": um exemplo de cada mudança, na ordem do banco (os mensais primeiro), até 3
+    const mensal = (nome: string, antes: number, depois: number, competencia = '2027-10-01') =>
+      ({ nome, tipo: 'mensal' as const, competencia, valor_antes: antes, valor_depois: depois })
+    const anual = (nome: string, antes: number, depois: number) => ({ nome, tipo: 'anual' as const, competencia: '2027-05-01', valor_antes: antes, valor_depois: depois })
+    const lista = [
+      mensal('Ana Lima', 20, 25),
+      mensal('Bruno Alves', 20, 25),
+      mensal('Débora Castro', 30, 35),
+      mensal('Ana Lima', 20, 25, '2027-11-01'),
+      anual('Elias Prado', 201.67, 229.17),
+      anual('Josué Ribeiro', 302.5, 330),
+    ]
+    assert.deepEqual(
+      algumasReajustadas(lista).map((c) => c.nome),
+      ['Ana Lima', 'Débora Castro', 'Elias Prado'],
+    )
+    // com uma mudança só, os primeiros da lista
+    assert.deepEqual(
+      algumasReajustadas(lista.slice(0, 2).concat(lista[3])).map((c) => `${c.nome} ${c.competencia}`),
+      ['Ana Lima 2027-10-01', 'Bruno Alves 2027-10-01', 'Ana Lima 2027-11-01'],
+    )
+    // duas mudanças: a 2ª de cada vem depois, para completar 3
+    assert.deepEqual(algumasReajustadas([lista[0], lista[1], lista[2]]).map((c) => c.nome), ['Ana Lima', 'Débora Castro', 'Bruno Alves'])
+    assert.deepEqual(algumasReajustadas([]), [])
   })
 
   it('o associado: a faixa e o "era"', () => {

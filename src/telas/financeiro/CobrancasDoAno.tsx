@@ -34,6 +34,7 @@ import {
   type Trecho,
 } from '../../utilitarios/liberacaoDaCobranca'
 import {
+  algumasReajustadas,
   comoFunciona,
   diferencaEmReais,
   grupoDoAviso,
@@ -701,7 +702,7 @@ function ReajustesFeitos({ r }: { r: SituacaoDosReajustes }) {
   const aConferir = r.grupos.reduce((soma, g) => soma + g.a_conferir, 0)
   const ficou = textoDoQueFicou(aConferir)
   const ultimo = r.reajustes[0]
-  const reajustadas = todas ? r.reajustadas : r.reajustadas.slice(0, 3)
+  const reajustadas = todas ? r.reajustadas : algumasReajustadas(r.reajustadas)
   return (
     <div className="liberar-colunas reajuste-colunas reajuste-depois">
       <div className="liberar-coluna">

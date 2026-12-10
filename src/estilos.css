@@ -12351,6 +12351,25 @@ a.mudancas-numero-link {
   text-align: left !important;
 }
 
+/* Os reajustes deste exercício: a assembleia à esquerda, com folga; as cobranças e a diferença à direita, numa linha */
+.reajuste-feitos .liberar-tabela.so-computador th:nth-child(2) {
+  text-align: left;
+}
+
+.reajuste-feitos .liberar-tabela th + th,
+.reajuste-feitos .liberar-tabela th + td,
+.reajuste-feitos .liberar-tabela td + td {
+  padding-left: 14px;
+}
+
+.reajuste-feitos .liberar-tabela td:last-child {
+  white-space: nowrap;
+}
+
+.reajuste-algumas .liberar-tabela thead th:nth-child(2) {
+  text-align: left;
+}
+
 .liberar-tabela s,
 .reajustar-linhas s {
   color: var(--cor-texto-suave);
@@ -12396,8 +12415,10 @@ a.mudancas-numero-link {
   color: var(--cor-titulo);
 }
 
+/* o ícone à esquerda, o título e o aviso ao lado (o .bloco é em coluna) */
 .reajuste-sino {
   display: flex;
+  flex-direction: row;
   align-items: flex-start;
   gap: 10px;
 }
@@ -12536,11 +12557,22 @@ a.mudancas-numero-link {
   min-height: 46px;
 }
 
+/* o "de → para" e a diferença numa linha só (como no desenho); quem quebra é o nome da cobrança */
+.reajustar-tabela td:nth-child(3),
 .reajustar-tabela td:last-child {
   white-space: nowrap;
 }
 
-.reajustar-diferenca {
+.reajustar-tabela th[scope='row'] {
+  padding-right: 10px;
+}
+
+.reajustar-tabela td + td {
+  padding-left: 14px;
+}
+
+.reajustar-diferenca,
+.liberar-tabela td.reajustar-diferenca {
   color: var(--area-financas) !important;
   font-weight: 700;
   white-space: nowrap;
@@ -12670,6 +12702,11 @@ a.mudancas-numero-link {
 
   .reajuste-colunas {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  /* depois do reajuste, a tabela dos reajustes (4 colunas) fica com mais espaço, como no desenho */
+  .reajuste-colunas.reajuste-depois {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
   }
 
   .reajustar-colunas {
