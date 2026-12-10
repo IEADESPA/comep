@@ -168,6 +168,54 @@ test.describe('o ministro', () => {
     await expect(denovo.getByRole('img', { name: 'não lido' })).toHaveCount(0)
   })
 
+  test('o aviso tocado continua lido quando a leitura do sino chega depois do toque (#142)', async ({ page }) => {
+    // O sino de mentira (nada vai ao banco): um aviso não lido. A leitura que sai ao abrir o sino fica parada na rota
+    // até o toque ser gravado e só então chega, com o que o banco dizia antes do toque (ainda não lido), como no
+    // celular lento. As leituras depois do toque gravado já trazem o lido.
+    const aviso = {
+      id: '00000000-0000-4000-8000-000000000142',
+      tipo: 'recado',
+      titulo: 'Aviso de teste do sino',
+      texto: 'Tocar marca como lido.',
+      link: null,
+      urgente: false,
+      quando: new Date().toISOString(),
+      lida_em: null as string | null,
+      enviada_por: null,
+    }
+    const antesDoToque = { itens: [aviso], nao_lidas: 1 }
+    const depoisDoToque = { itens: [{ ...aviso, lida_em: new Date().toISOString() }], nao_lidas: 0 }
+    let segurar = false
+    let gravado = false
+    const paradas: Route[] = []
+    await page.route('**/rest/v1/rpc/minhas_notificacoes*', (rota) =>
+      gravado ? rota.fulfill({ json: depoisDoToque }) : segurar ? void paradas.push(rota) : rota.fulfill({ json: antesDoToque }),
+    )
+    await page.route('**/rest/v1/rpc/marcar_notificacoes_lidas*', (rota) => {
+      gravado = true
+      return rota.fulfill({ json: 1 })
+    })
+    await page.goto('painel')
+    await expect(page.getByRole('button', { name: 'Avisos (1 novo)' })).toBeVisible()
+    segurar = true
+    const sino = await abrirSino(page)
+    await expect.poll(() => paradas.length, { message: 'a leitura de quando o sino abriu chegou à rota' }).toBeGreaterThan(0)
+    const item = sino.getByRole('list', { name: 'Avisos para você' }).getByRole('listitem').filter({ hasText: 'Aviso de teste do sino' })
+    const naoLido = item.getByRole('img', { name: 'não lido' })
+    await expect(naoLido).toHaveCount(1)
+    const gravou = page.waitForResponse((r) => r.url().includes('/rpc/marcar_notificacoes_lidas'))
+    await item.getByRole('button').click()
+    await gravou
+    await expect(naoLido).toHaveCount(0)
+    // a leitura atrasada chega agora, ainda com o aviso não lido; a bolinha voltaria logo depois: confere por um tempo
+    for (const rota of paradas.splice(0)) await rota.fulfill({ json: antesDoToque })
+    for (let i = 0; i < 10; i++) {
+      expect(await naoLido.count(), 'a bolinha do aviso não volta').toBe(0)
+      expect(await page.getByRole('button', { name: /^Avisos \(\d+ novos?\)$/ }).count(), 'o sino não volta a contar o aviso').toBe(0)
+      await page.waitForTimeout(150)
+    }
+  })
+
   test('Meu perfil › Avisos: ativar neste aparelho, o que chega e o silêncio à noite', async ({ page }) => {
     await page.addInitScript(inscricaoFalsa, ENDERECO_FALSO)
     await page.goto('meu-perfil/avisos')
