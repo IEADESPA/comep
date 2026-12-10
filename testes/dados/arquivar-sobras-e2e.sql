@@ -3,9 +3,10 @@
 -- Issue #131 (09/12/2026). Arquiva à mão (só arquivado_em; nada se apaga) as sobras das rodadas de e2e cortadas no
 -- meio: o nome com a palavra "E2E", criado há mais de 3 horas; da pessoa, o associado, as cobranças abertas e os
 -- avisos; quem uma regra do banco não deixa arquivar é pulado e contado em "pulados". A regra inteira está em
--- interno.arquivar_sobras_e2e (supabase/migrations/20261209140000_sobras_do_e2e.sql), e o e2e já chama a mesma regra
--- no começo de cada rodada. Fora do banco marcado como de teste (interno.ambiente.de_teste), ela para sem mexer em
--- nada. Conferido em testes/banco/sobras_e2e.test.ts.
+-- interno.arquivar_sobras_e2e (supabase/migrations/20261209140000_sobras_do_e2e.sql e, com o limite de 3 s por
+-- chamada, 20261210140000_sobras_do_e2e_limite_de_tempo.sql), e o e2e já chama a mesma regra no começo de cada
+-- rodada. Se "faltam" não der 0, rodar de novo. Fora do banco marcado como de teste (interno.ambiente.de_teste), ela
+-- para sem mexer em nada. Conferido em testes/banco/sobras_e2e.test.ts.
 --
 -- Rodar SÓ com a trava do comep-teste (C:\MCP\travas\comep-teste), depois da migração aplicada lá, com o supabase do
 -- projeto (node_modules/.bin/supabase; a `db query` vai ao banco local sem o --remote):

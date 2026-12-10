@@ -144,7 +144,7 @@ describe('Sobras do e2e — no banco de teste, o roteiro arquiva só o que é do
     assert.equal(await arquivado('associados', id.assocVelho), true)
     assert.equal(await arquivado('cobrancas', id.abertaVelha), true)
     assert.equal(await arquivado('notificacoes', id.avisoVelho), true)
-    assert.deepEqual(resultado, { cobrancas: 1, avisos: 1, associados: 1, pessoas: 1, igrejas: 1, pulados: 2 })
+    assert.deepEqual(resultado, { cobrancas: 1, avisos: 1, associados: 1, pessoas: 1, igrejas: 1, pulados: 2, faltam: 0 })
   })
 
   it('só a cobrança ABERTA é arquivada: a cancelada (e a paga, que é histórico do caixa) fica como está', async () => {
@@ -192,7 +192,7 @@ describe('Sobras do e2e — no banco de teste, o roteiro arquiva só o que é do
          select 'notificacoes', max(arquivado_em)::text from public.notificacoes`,
       )).rows
     const primeira = await marcas()
-    assert.deepEqual(await rodarRoteiro(), { cobrancas: 0, avisos: 0, associados: 0, pessoas: 0, igrejas: 0, pulados: 2 })
+    assert.deepEqual(await rodarRoteiro(), { cobrancas: 0, avisos: 0, associados: 0, pessoas: 0, igrejas: 0, pulados: 2, faltam: 0 })
     assert.deepEqual(await marcas(), primeira)
     assert.deepEqual(await contar(), antes)
   })
@@ -350,7 +350,7 @@ describe('Sobras do e2e — quem pode chamar public.arquivar_sobras_e2e (o come�
   it('a presidência fictícia do e2e (com o perfil) arquiva as sobras de mais de 1 hora e recebe as contas', async () => {
     await darPerfil(db, e2ePresidencia, 'presidencia')
     const r = await como(db, e2ePresidencia, () => db.query<{ r: Contas }>('select public.arquivar_sobras_e2e() as r'))
-    assert.deepEqual(r.rows[0].r, { cobrancas: 0, avisos: 0, associados: 0, pessoas: 0, igrejas: 1, pulados: 0 })
+    assert.deepEqual(r.rows[0].r, { cobrancas: 0, avisos: 0, associados: 0, pessoas: 0, igrejas: 1, pulados: 0, faltam: 0 })
     assert.equal(await aberta(), false)
   })
 
@@ -371,5 +371,35 @@ describe('Sobras do e2e — quem pode chamar public.arquivar_sobras_e2e (o come�
     for (const papel of ['public', 'anon', 'authenticated']) {
       assert.equal(await pode(papel, 'interno.arquivar_sobras_e2e(timestamptz)'), false, papel)
     }
+  })
+
+  // No comep-teste, em 10/12/2026, a primeira chamada do e2e levou 6,7 s para 103 pessoas; quem tem login tem o limite
+  // de 8 s por comando. Cada chamada trabalha no máximo uns 3 s e deixa o resto para a próxima rodada ("faltam").
+  it('com o banco lento, a chamada para em cerca de 3 s, conta o que falta e a próxima continua de onde parou', async () => {
+    const pessoas: string[] = []
+    for (let i = 0; i < 20; i++) pessoas.push((await associado(db, `Troca E2E mwlento${i}`, `lento${i}@sobras.local`, 1)).pessoa)
+    const abertas = async () =>
+      (await db.query<{ n: number }>('select count(*)::int as n from public.pessoas where id = any($1) and arquivado_em is null', [pessoas])).rows[0].n
+    await db.exec(`
+      create function public.banco_lento() returns trigger language plpgsql as $$
+      begin
+        perform pg_sleep(0.25); -- cada aviso arquivado leva 0,25 s: as 20 pessoas levariam 5 s
+        return new;
+      end $$;
+      create trigger banco_lento before update on public.notificacoes for each row execute function public.banco_lento();`)
+    try {
+      const inicio = Date.now()
+      const r = (await como(db, e2ePresidencia, () => db.query<{ r: Contas }>('select public.arquivar_sobras_e2e() as r'))).rows[0].r
+      const levou = Date.now() - inicio
+      assert.ok(levou < 4500, `levou ${levou} ms`)
+      assert.ok(r.pessoas > 0 && r.faltam > 0, JSON.stringify(r))
+      assert.equal(r.pessoas + r.faltam, 20)
+      assert.equal(await abertas(), r.faltam)
+    } finally {
+      await db.exec('drop trigger banco_lento on public.notificacoes; drop function public.banco_lento();')
+    }
+    const r2 = (await como(db, e2ePresidencia, () => db.query<{ r: Contas }>('select public.arquivar_sobras_e2e() as r'))).rows[0].r
+    assert.equal(r2.faltam, 0)
+    assert.equal(await abertas(), 0)
   })
 })
