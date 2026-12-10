@@ -201,6 +201,28 @@ describe('Sobras do e2e — no banco de teste, o roteiro arquiva só o que é do
     await assert.rejects(() => db.query("select interno.arquivar_sobras_e2e(now() - interval '10 minutes')"), erroComCodigo('22023'))
     await assert.rejects(() => db.query('select interno.arquivar_sobras_e2e(null)'), erroComCodigo('22023'))
   })
+
+  it('um erro que não é regra do banco (um defeito) não vira "pulado": a limpeza para inteira, e nada muda', async () => {
+    const outra = await associado(db, 'Troca E2E mwdefeito', 'troca.defeito@sobras.local', 12)
+    await db.query("update public.notificacoes set titulo = 'Aviso que falha (fictício)' where id = $1", [outra.aviso])
+    await db.exec(`
+      create function public.falha_de_teste() returns trigger language plpgsql as $$
+      begin
+        if new.titulo = 'Aviso que falha (fictício)' then
+          raise exception 'Defeito de teste (fictício).' using errcode = 'XX000';
+        end if;
+        return new;
+      end $$;
+      create trigger falha_de_teste before update on public.notificacoes for each row execute function public.falha_de_teste();`)
+    try {
+      const antesDoDefeito = await fotografia(db)
+      await assert.rejects(rodarRoteiro, erroComCodigo('XX000'))
+      assert.deepEqual(await fotografia(db), antesDoDefeito)
+      assert.equal(await arquivado('pessoas', outra.pessoa), false)
+    } finally {
+      await db.exec('drop trigger falha_de_teste on public.notificacoes; drop function public.falha_de_teste();')
+    }
+  })
 })
 
 describe('Sobras do e2e — fora do banco de teste (interno.ambiente.de_teste = "não", como na produção), nada muda', () => {
