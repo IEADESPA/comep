@@ -59,6 +59,12 @@ test('a tesouraria gera as cobranças; o associado escolhe a anuidade e informa 
   await expect(page.getByRole('button', { name: 'Liberar a cobrança' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Gerar agora' }).click()
   await expect(mensagemNaTela(page, /cobrança\(s\) gerada\(s\)/)).toBeVisible()
+  // O reajuste das cobranças em aberto (a 10.13, rodada 42) abre para quem opera. A rodada não lança valor novo nem
+  // reajusta: o comep-teste é de todos, e as cobranças dos outros testes mudariam. Sem valor novo no exercício, a tela
+  // diz que não há nada a reajustar (com um, mostra a prévia, que não muda nada)
+  await page.goto('financeiro/contribuicoes/cobrancas/reajustar')
+  await expect(page.getByRole('heading', { level: 1, name: /^Reajustar( as cobranças em aberto)?$/ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /^(Nada a reajustar|3\. A prévia)$/ })).toBeVisible()
 
   // 2. O associado vê as mensalidades, escolhe a anuidade e informa o pagamento. Ele foi cadastrado hoje: só as que
   // vencem depois de hoje (a pergunta 4), e nenhuma vencida

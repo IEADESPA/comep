@@ -220,6 +220,10 @@ test('o Conselho Fiscal só vê: sem pagamentos a conferir e sem botões de lan�
   await expect(page.getByText('Você só vê esta tela.')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Gerar agora' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Liberar a cobrança' })).toHaveCount(0)
+  // o reajuste das cobranças em aberto (a 10.13) é só de quem opera: sem o botão, e a rota volta para a prestação
+  await expect(page.getByRole('button', { name: /^(Reajustar as em aberto|Ver e reajustar)$/ })).toHaveCount(0)
+  await page.goto('financeiro/contribuicoes/cobrancas/reajustar')
+  await expect(page).toHaveURL(/\/financeiro\/prestacao$/)
 
   await abrirFuncao(page, 'Situação dos ministros', 'Contribuições')
   await expect(page.getByRole('list', { name: 'Situação dos ministros' })).toBeVisible()
