@@ -5,12 +5,17 @@
 //   * B4: o acesso parado (a pessoa saiu da igreja) conta no limite de 2 até quem preside tirar.
 //   * A5: a igreja suspensa: quem preside continua vendo os recibos e quem vê, e tira o acesso; dar o acesso a outra
 //     pessoa espera a igreja voltar a ser regular; quem tem o acesso continua lendo.
-//   * A2 (decisão do presidente): ligar uma entrada de valor diferente do modelo é recusado, como no "Receber".
+//   * I1 da reconferência: quem preside e foi desligado do COMEP (o vínculo de presidente fica) deixa de ler os
+//     recibos, de ver o "Quem vê", de dar e tirar o acesso e de receber o aviso.
+//   * A2 (decisão do presidente): ligar uma entrada de valor diferente do modelo (menor ou maior) é recusado, como no
+//     "Receber".
 //   * B3: ligar só aceita a entrada lançada à mão (nem a da cobrança, nem a da transferência, nem a do evento) e nunca a
 //     que já está ligada a outra origem.
 //   * A3 (decisão do presidente): sem o CNPJ da igreja ou do COMEP, o recibo não sai: o "Receber" e o ligar recusam e
 //     dizem onde preencher. O endereço da igreja não entra no recibo (o nome e o CNPJ bastam).
 //   * B2: o recibo cancelado não se regrava, nem pela porta do sistema.
+//   * R4 da reconferência: a função nova `interno.presido_a_igreja` só o banco chama (nem quem está logado, nem o
+//     visitante).
 // Dados fictícios.
 
 import type { PGlite } from '@electric-sql/pglite'
@@ -27,6 +32,7 @@ const CNPJ = {
   semAta: '98765432000198',
   suspensa: '45612378000184',
   ligar: '74185296000107',
+  desligado: '25836914000118',
 }
 const RECUSA_DE_QUEM_NAO_PRESIDE = '42501: Só quem preside a igreja vê e dá o acesso aos recibos dela.'
 const ESCOLHA_UMA_ENTRADA = 'P0001: Escolha uma entrada do caixa (o pagamento da igreja).'
@@ -266,6 +272,55 @@ describe('O recibo para a igreja: os achados do portão e as decisões de 10/12/
     })
   })
 
+  describe('I1 da reconferência: quem preside e foi desligado do COMEP', () => {
+    let acessoDaDebora: string
+
+    before(async () => {
+      await novaIgreja('desligado', 'Igreja Fictícia Boas Novas', CNPJ.desligado)
+      await ministro('davi', 'Pr. Davi Fictício', 'desligado', true)
+      await ministro('debora', 'Ev. Débora Fictícia', 'desligado')
+      await ministro('elias', 'Pb. Elias Fictício', 'desligado')
+      await ataConferida('desligado', 'davi')
+      await novoModelo('desligado')
+      await receber('desligado')
+      acessoDaDebora = await darAcesso('davi', 'desligado', 'debora')
+      // antes do desligamento: quem preside lê o recibo, está nas minhas igrejas e recebe o aviso
+      assert.equal(await ler('davi', 'desligado'), 1)
+      assert.equal((await minhas('davi')).length, 1)
+      assert.ok((await quemRecebeOAviso('desligado')).includes(pessoa.davi))
+      // o desligamento: o cadastro já tira a marca de presidente do vínculo (o gatilho sincronizar_perfil_ministro)
+      await db.query("update public.associados set situacao = 'desligado' where pessoa_id = $1", [pessoa.davi])
+      const presidente = () =>
+        um<{ n: number }>(
+          'select count(*)::int as n from public.vinculos_igreja where pessoa_id = $1 and pastor_presidente and fim is null and arquivado_em is null',
+          [pessoa.davi],
+        )
+      assert.equal((await presidente()).n, 0, 'o cadastro tirou a marca de presidente')
+      // o recibo não depende só do cadastro: com o vínculo ainda marcado (marcado de novo depois do desligamento, à
+      // mão), quem não é associado ativo continua sem presidir para os recibos (o segundo cadeado, nas funções)
+      await db.query('update public.vinculos_igreja set pastor_presidente = true where pessoa_id = $1', [pessoa.davi])
+      assert.equal((await presidente()).n, 1)
+    })
+
+    it('deixa de ler os recibos da igreja e some das minhas igrejas', async () => {
+      assert.equal(await ler('davi', 'desligado'), 0)
+      assert.deepEqual(await minhas('davi'), [])
+    })
+
+    it('não vê o "Quem vê", não dá nem tira o acesso e não recebe o aviso', async () => {
+      assert.equal(await mensagem(quemVe('davi', 'desligado')), RECUSA_DE_QUEM_NAO_PRESIDE)
+      assert.equal(await mensagem(darAcesso('davi', 'desligado', 'elias')), RECUSA_DE_QUEM_NAO_PRESIDE)
+      assert.equal(await mensagem(retirar('davi', acessoDaDebora)), RECUSA_DE_QUEM_NAO_PRESIDE)
+      // nada mudou: o acesso da Débora continua um só, sem ser tirado
+      assert.equal(
+        await contar('select count(*)::int as n from public.igreja_acessos_recibos where igreja_id = $1 and retirado_em is null', [igreja.desligado]),
+        1,
+      )
+      assert.equal(await contar('select count(*)::int as n from public.igreja_acessos_recibos where igreja_id = $1', [igreja.desligado]), 1)
+      assert.ok(!(await quemRecebeOAviso('desligado')).includes(pessoa.davi))
+    })
+  })
+
   describe('o ligar da entrada que já estava no Caixa', () => {
     it('B3: a entrada da cobrança, a da transferência e a do evento são recusadas; o modelo continua sem pagar', async () => {
       const cobranca = (
@@ -295,11 +350,17 @@ describe('O recibo para a igreja: os achados do portão e as decisões de 10/12/
       assert.equal(await reciboDoModelo('ligar'), undefined)
     })
 
-    it('A2: a entrada de valor diferente do modelo é recusada, com o porquê; nada muda', async () => {
+    it('A2: a entrada de valor diferente do modelo (menor ou maior) é recusada, com o porquê; nada muda', async () => {
       const cinquenta = await entradaAMao(50)
       assert.equal(
         await mensagem(ligar('ligar', cinquenta)),
         'P0001: A entrada é de R$ 50,00, e o modelo exclusivo custa R$ 300,00: só se liga a entrada do valor do modelo, que é o valor do recibo da igreja.',
+      )
+      // a maior também (o I1 da reconferência): um centavo a mais já não é o valor do modelo
+      const maior = await entradaAMao(300.01)
+      assert.equal(
+        await mensagem(ligar('ligar', maior)),
+        'P0001: A entrada é de R$ 300,01, e o modelo exclusivo custa R$ 300,00: só se liga a entrada do valor do modelo, que é o valor do recibo da igreja.',
       )
       assert.equal(await pago('ligar'), false)
       assert.equal(await reciboDoModelo('ligar'), undefined)
@@ -381,6 +442,16 @@ describe('O recibo para a igreja: os achados do portão e as decisões de 10/12/
       )
       await db.exec('rollback').catch(() => undefined)
       assert.equal((await um<{ m: string }>('select motivo_cancelamento as m from public.recibos where id = $1', [r?.id])).m, 'Registrado por engano')
+    })
+  })
+
+  describe('R4 da reconferência: a permissão da função nova', () => {
+    it('interno.presido_a_igreja: só o banco chama (nem quem está logado, nem o visitante)', async () => {
+      const pode = await um<{ logado: boolean; visitante: boolean }>(
+        `select has_function_privilege('authenticated', 'interno.presido_a_igreja(uuid)', 'execute') as logado,
+                has_function_privilege('anon', 'interno.presido_a_igreja(uuid)', 'execute') as visitante`,
+      )
+      assert.deepEqual(pode, { logado: false, visitante: false })
     })
   })
 })
