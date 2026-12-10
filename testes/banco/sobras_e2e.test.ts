@@ -482,6 +482,13 @@ describe('Sobras do e2e — quem pode chamar public.arquivar_sobras_e2e (o come�
       "insert into public.mandatos (pessoa_id, cargo, inicio, fim) values ($1, 'conselheiro_fiscal', current_date - 400, current_date - 60)",
       [exMandato.pessoa],
     )
+    // o mandato em curso registrado por engano e arquivado também não barra
+    const mandatoArquivado = await associado(db, 'Troca E2E mwmandatoarquivado', 'mandato.arquivado@sobras.local', 2)
+    await db.query(
+      "insert into public.mandatos (pessoa_id, cargo, inicio, fim) values ($1, 'conselheiro_fiscal', current_date - 30, current_date + 300)",
+      [mandatoArquivado.pessoa],
+    )
+    await db.query('update public.mandatos set arquivado_em = now() where pessoa_id = $1', [mandatoArquivado.pessoa])
     await db.exec(`
       create sequence public.tentativas_de_teste;
       create function public.banco_lento() returns trigger language plpgsql as $$
@@ -494,12 +501,14 @@ describe('Sobras do e2e — quem pode chamar public.arquivar_sobras_e2e (o come�
     try {
       const r = (await como(db, e2ePresidencia, () => db.query<{ r: Contas }>('select public.arquivar_sobras_e2e() as r'))).rows[0].r
       // pulados: os 16 daqui e o desligado do teste anterior
-      assert.deepEqual(r, { cobrancas: 4, avisos: 4, associados: 4, pessoas: 4, igrejas: 0, pulados: 17, faltam: 0 })
+      assert.deepEqual(r, { cobrancas: 5, avisos: 5, associados: 5, pessoas: 5, igrejas: 0, pulados: 17, faltam: 0 })
       const tentativas = (
         await db.query<{ n: number }>('select (case when is_called then last_value else 0 end)::int as n from public.tentativas_de_teste')
       ).rows[0].n
-      assert.equal(tentativas, 4) // só os avisos dos 3 comuns e do mandato que já terminou
-      assert.equal((await db.query<{ a: boolean }>('select arquivado_em is not null as a from public.pessoas where id = $1', [exMandato.pessoa])).rows[0].a, true)
+      assert.equal(tentativas, 5) // só os avisos dos 3 comuns, do mandato que já terminou e do mandato arquivado
+      for (const quem of [exMandato.pessoa, mandatoArquivado.pessoa]) {
+        assert.equal((await db.query<{ a: boolean }>('select arquivado_em is not null as a from public.pessoas where id = $1', [quem])).rows[0].a, true)
+      }
       const inteirosAbertos = (
         await db.query<{ n: number }>(
           `select count(*)::int as n from public.pessoas p
