@@ -54,6 +54,8 @@ export type IgrejaDosMeusRecibos = {
   ate?: string | null
   /** quem preside, que deu o acesso (só na tesouraria da igreja) */
   dadoPorNome?: string | null
+  /** a igreja suspensa: quem preside vê e tira o acesso, mas dar o acesso espera a igreja voltar a ser regular */
+  suspensa?: boolean
 }
 
 /** "PIX · pago em 10/05 · confirmado em 11/05", ou "<o motivo> · cancelado em 11/05 pelo estorno". */
@@ -407,7 +409,7 @@ export function QuemVeOsRecibosDaIgreja({ igreja, meuNome }: { igreja: IgrejaDos
                   ))}
                 </ul>
               </section>
-              <DarOAcesso igrejaId={igreja.id} q={q} concluir={concluir} />
+              <DarOAcesso igrejaId={igreja.id} suspensa={igreja.suspensa === true} q={q} concluir={concluir} />
             </div>
             <div className="so-computador">
               <CartaoDeLinhas titulo="O que a tesouraria da igreja vê" id="titulo-o-que-a-tesouraria-ve">
@@ -470,10 +472,12 @@ function AcessoDado({
 
 function DarOAcesso({
   igrejaId,
+  suspensa,
   q,
   concluir,
 }: {
   igrejaId: string
+  suspensa: boolean
   q: QuemVeOsRecibos
   concluir: (r: { erro: string | null }, sucesso: string) => void
 }) {
@@ -499,7 +503,12 @@ function DarOAcesso({
   return (
     <section className="bloco recibos-dar-acesso" aria-labelledby="titulo-dar-o-acesso">
       <h2 id="titulo-dar-o-acesso">Dar o acesso a mais uma pessoa</h2>
-      {!q.ate_maximo ? (
+      {suspensa ? (
+        <p className="detalhe">
+          Com a igreja suspensa, dar o acesso a outra pessoa espera a igreja voltar a ser regular. Você continua vendo os
+          recibos e pode tirar o acesso de quem já tem.
+        </p>
+      ) : !q.ate_maximo ? (
         <p className="detalhe">
           O acesso vai até o fim do mandato, que vem da ata da diretoria conferida pelo COMEP: mande a ata em Minha igreja ›
           Diretoria antes.

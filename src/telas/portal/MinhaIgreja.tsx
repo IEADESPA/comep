@@ -614,9 +614,10 @@ function TopoDaTesouraria({ igreja }: { igreja: IgrejaDosRecibos }) {
 
 /**
  * Os recibos da igreja suspensa, para quem preside (o portão de 10/12/2026): sem as abas (com ela suspensa, o resto de
- * Minha igreja é o caminho de volta); no computador, o alto da igreja como o da tesouraria da igreja.
+ * Minha igreja é o caminho de volta); no computador, o alto da igreja como o da tesouraria da igreja. No "Quem vê",
+ * sem o "Dar o acesso", que o banco recusa com a igreja suspensa (a reconferência). Exportada para o teste da tela.
  */
-function RecibosDaIgrejaSuspensa({
+export function RecibosDaIgrejaSuspensa({
   igreja,
   reciboId,
   naQuemVe,
@@ -630,7 +631,7 @@ function RecibosDaIgrejaSuspensa({
   mensagem: { sucesso?: string; erro?: string }
 }) {
   if (reciboId) return <ReciboDaIgrejaAberto key={reciboId} id={reciboId} />
-  const daIgreja = { id: igreja.id, nome: igreja.nome, papel: 'preside' as const }
+  const daIgreja = { id: igreja.id, nome: igreja.nome, papel: 'preside' as const, suspensa: true }
   const alto: IgrejaDosRecibos = {
     igreja_id: igreja.id,
     nome: igreja.nome,
