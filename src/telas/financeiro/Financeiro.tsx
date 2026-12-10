@@ -14,6 +14,7 @@ import { nomeDoExercicio } from '../../dados/financeiro'
 import { useExercicio, type Concluir } from './util'
 import { ComprovantesConferidos, ComprovantesParaConferir } from './Comprovantes'
 import { CobrancasDoAno } from './CobrancasDoAno'
+import { ReajustarCobrancas } from './ReajustarCobrancas'
 import { ContribuicoesPorIgreja, PainelContribuicoes, ValoresEPlanos } from './Contribuicoes'
 import { DespesasDecididas, DespesasEsperando } from './Despesas'
 import { ModelosExclusivosNoCaixa } from './ModelosExclusivos'
@@ -55,8 +56,11 @@ type Tela = {
    * do Financeiro e sem o aviso do Conselho Fiscal (a tela diz "Você só vê esta tela").
    */
   altoDoExercicio?: boolean
-  /** No celular, com este parâmetro no endereço, o conteúdo toma a tela (sem o alto): a confirmação vira uma tela própria. */
-  cheiaNoCelular?: string
+  /**
+   * No celular, com este parâmetro no endereço, o conteúdo toma a tela (sem o alto): a confirmação vira uma tela própria.
+   * Com `true`, sempre (a tela tem o título próprio, com o voltar).
+   */
+  cheiaNoCelular?: string | true
 }
 
 const TELAS: Record<string, Tela> = {
@@ -72,6 +76,15 @@ const TELAS: Record<string, Tela> = {
     altoDoExercicio: true,
     cheiaNoCelular: 'liberar',
     conteudo: (c) => <CobrancasDoAno concluir={c.concluir} perfis={c.perfis} somenteLeitura={!c.opera} />,
+  },
+  // o reajuste das cobranças em aberto (#136, a 10.13 da rodada 42): abaixo de Cobranças do ano, só quem opera
+  'contribuicoes/cobrancas/reajustar': {
+    funcao: 'Contribuições',
+    titulo: 'Reajustar as cobranças em aberto',
+    altoDoExercicio: true,
+    cheiaNoCelular: true,
+    soQuemOpera: true,
+    conteudo: () => <ReajustarCobrancas />,
   },
   'contribuicoes/valores': {
     funcao: 'Contribuições',
@@ -138,14 +151,14 @@ const TELAS: Record<string, Tela> = {
   'prestacao/balanco': { funcao: 'Prestação de contas', titulo: 'Balanço e parecer', conteudo: () => <PrestacaoBalanco /> },
 }
 
-/** /financeiro, /financeiro/:parte e /financeiro/:parte/:sub. */
+/** /financeiro, /financeiro/:parte, /financeiro/:parte/:sub e /financeiro/:parte/:sub/:mais. */
 export function Financeiro() {
   const { estado } = useSessao()
-  const { parte, sub } = useParams()
+  const { parte, sub, mais } = useParams()
   if (estado.situacao !== 'logado' || estado.conta?.tipo !== 'ok') return <Carregando />
   const perfis = estado.conta.conta.perfis
   const opera = perfis.includes('tesouraria') || perfis.includes('presidencia')
-  const chave = sub ? `${parte}/${sub}` : (parte ?? '')
+  const chave = [parte, sub, mais].filter(Boolean).join('/')
   const tela = TELAS[chave]
   // /financeiro (ou um endereço que não existe) abre o que espera alguém: os comprovantes, para quem opera;
   // a prestação de contas, para o Conselho Fiscal (os comprovantes a conferir não são dele — Art. 14: só leitura)
@@ -165,7 +178,8 @@ function TelaDoFinanceiro({ tela, pessoaId, perfis, opera }: { tela: Tela; pesso
     return r.erro === null
   }
   const conteudo = tela.conteudo({ pessoaId, perfis, opera, concluir })
-  if (!larga && tela.cheiaNoCelular && parametros.has(tela.cheiaNoCelular)) return <div className="tela-nova fin-tela">{conteudo}</div>
+  if (!larga && (tela.cheiaNoCelular === true || (tela.cheiaNoCelular && parametros.has(tela.cheiaNoCelular))))
+    return <div className="tela-nova fin-tela">{conteudo}</div>
   const avisoDoConselho =
     !opera && !tela.altoDoExercicio && `Você vê o financeiro como Conselho Fiscal: só leitura${tela.funcao === 'Prestação de contas' ? ', e o parecer sobre o balanço anual' : ''}.`
   return (

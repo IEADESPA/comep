@@ -254,7 +254,7 @@ export function linhasDosValores(valores: ValorDaLiberacao[]): { categoria: Cate
 }
 
 /** "ata nº 02/2027" (o número) ou "ata Livro 3, fl. 12" (outra referência). */
-const textoDaAta = (ata: string) => (/^\d/.test(ata) ? `ata nº ${ata}` : `ata ${ata}`)
+export const textoDaAta = (ata: string) => (/^\d/.test(ata) ? `ata nº ${ata}` : `ata ${ata}`)
 
 /** "Aprovados na AGO de 24/04/2027 (ata nº 02/2027) · lançados por Carlos Souza em 26/04/2027.", por assembleia. */
 export function linhasDaAssembleia(valores: ValorDaLiberacao[], diaDeInstante: (instante: string) => string): Trecho[][] {

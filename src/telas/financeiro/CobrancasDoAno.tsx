@@ -6,6 +6,7 @@ import { Chip } from '../../componentes/Telas'
 import { formatarReais } from '../../dados/configuracoes'
 import { exercicioDe, gerarCobrancas, nomeDoExercicio, resumoDoExercicio, type ResumoExercicio } from '../../dados/financeiro'
 import { liberarCobranca, situacaoDaLiberacao } from '../../dados/liberacao'
+import { situacaoDosReajustes } from '../../dados/reajuste'
 import type { Perfil } from '../../dados/perfis'
 import { useCarregar } from '../../estado/useCarregar'
 import { useTelaLarga } from '../../estado/useTelaLarga'
@@ -25,12 +26,30 @@ import {
   quemLiberou,
   textoDasMensalidades,
   textoDoAnual,
+  textoDaAta,
   textoDosAssociados,
   valoresDeDepois,
   type Passo,
   type SituacaoDaLiberacao,
   type Trecho,
 } from '../../utilitarios/liberacaoDaCobranca'
+import {
+  comoFunciona,
+  diferencaEmReais,
+  grupoDoAviso,
+  linhasDoAviso,
+  mesDaReajustada,
+  nomeDaAssembleia,
+  quemFez,
+  textoDoAviso,
+  textoDoFeito,
+  textoDoQueFicou,
+  tituloDasLinhasDoAviso,
+  tituloDoAviso,
+  tituloDoFeito,
+  type GrupoDoReajuste,
+  type SituacaoDosReajustes,
+} from '../../utilitarios/reajusteDasCobrancas'
 import { PassosEmTrilho } from '../pedido/PassosDoPedido'
 import { EscolherExercicio } from './comum'
 import { useExercicio, type Concluir } from './util'
@@ -476,91 +495,342 @@ function JanelaDaLiberacao({ aoFechar, children }: { aoFechar: () => void; child
 }
 
 // ---------------------------------------------------------------------
-// 3. Depois de liberada
+// 3. Depois de liberada, com o aviso do valor novo e os reajustes do exercício (issue #136; a 10.13 da rodada 42)
 // ---------------------------------------------------------------------
 
+/** O reajuste das cobranças em aberto (a 10.13): Financeiro.tsx, a tela 'contribuicoes/cobrancas/reajustar'. */
+export const CAMINHO_DO_REAJUSTE = '/financeiro/contribuicoes/cobrancas/reajustar'
+
+/** O que a tela mostra no exercício: só a liberação, o aviso do valor novo ou o reajuste feito. */
+type Modo = 'liberada' | 'aviso' | 'depois'
+
+const horaDe = (instante: string) =>
+  new Date(instante).toLocaleTimeString('pt-BR', { timeZone: 'America/Belem', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).replace(':', 'h')
+
 function Liberada({ s, concluir, somenteLeitura }: { s: SituacaoDaLiberacao; concluir: Concluir; somenteLeitura: boolean }) {
+  const [exercicio] = useExercicio()
+  const [versao, setVersao] = useState(0)
+  return (
+    <ExercicioLiberado
+      key={`${exercicio}-${versao}`}
+      s={s}
+      concluir={concluir}
+      somenteLeitura={somenteLeitura}
+      aoGerar={() => setVersao((v) => v + 1)}
+    />
+  )
+}
+
+function ExercicioLiberado(props: { s: SituacaoDaLiberacao; concluir: Concluir; somenteLeitura: boolean; aoGerar: () => void }) {
+  const [exercicio] = useExercicio()
+  const [carga, recarregar] = useCarregar(() => situacaoDosReajustes(exercicio))
+  return <MostrarCarga carga={carga} recarregar={recarregar}>{(r) => <ComOsReajustes {...props} r={r} />}</MostrarCarga>
+}
+
+function ComOsReajustes({
+  s,
+  r,
+  concluir,
+  somenteLeitura,
+  aoGerar,
+}: {
+  s: SituacaoDaLiberacao
+  r: SituacaoDosReajustes
+  concluir: Concluir
+  somenteLeitura: boolean
+  aoGerar: () => void
+}) {
   const atual = exercicioDe(s.hoje)
   const [exercicio, escolher] = useExercicio()
   const [enviando, umaVez] = useUmaVez()
-  const [versao, setVersao] = useState(0)
-  const hora = (instante: string) =>
-    new Date(instante).toLocaleTimeString('pt-BR', { timeZone: 'America/Belem', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).replace(':', 'h')
+  const navigate = useNavigate()
   const liberadaEm = s.liberada_em ?? ''
   const liberadaNoExercicio = exercicioDe(liberadaEm) === exercicio
+  const grupo = grupoDoAviso(r)
+  const ultimo = grupo ? null : (r.reajustes[0] ?? null)
+  const modo: Modo = grupo ? 'aviso' : ultimo ? 'depois' : 'liberada'
+  const reajustar = () =>
+    navigate(`${CAMINHO_DO_REAJUSTE}?${new URLSearchParams({ exercicio: String(exercicio), ...(grupo ? { valor: grupo.vigente_desde } : {}) })}`)
+
+  const gerar = (
+    <button
+      type="button"
+      className="botao"
+      disabled={enviando}
+      onClick={() =>
+        void umaVez(async () => {
+          const g = await gerarCobrancas(exercicio)
+          const certo = concluir(
+            g,
+            g.erro === null
+              ? g.dados === 0
+                ? `Nenhuma cobrança nova: o exercício ${nomeDoExercicio(exercicio)} já estava gerado para todos.`
+                : `${g.dados} cobrança(s) gerada(s) para o exercício ${nomeDoExercicio(exercicio)}.`
+              : '',
+          )
+          if (certo) aoGerar()
+        })
+      }
+    >
+      Gerar agora
+    </button>
+  )
+  const chip = <Chip area="financas">Liberada em {formatarData(liberadaEm)}</Chip>
 
   return (
     <>
       <div className="fin-barra-acoes cobrancas-barra so-computador">
         <span className="cobrancas-barra-exercicio">
           <EscolherExercicio exercicio={exercicio} aoEscolher={escolher} anos={[atual + 1, atual, atual - 1]} />
+          {modo === 'aviso' && <span className="cobrancas-hoje">hoje, {formatarData(s.hoje)}</span>}
         </span>
         <span className="cobrancas-botoes">
-          <Chip area="financas">Liberada em {formatarData(liberadaEm)}</Chip>
+          {modo === 'liberada' && chip}
           {somenteLeitura ? (
             <span className="cobrancas-so-ver">Você só vê esta tela.</span>
           ) : (
-            <button
-              type="button"
-              className="botao"
-              disabled={enviando}
-              onClick={() =>
-                void umaVez(async () => {
-                  const r = await gerarCobrancas(exercicio)
-                  const certo = concluir(
-                    r,
-                    r.erro === null
-                      ? r.dados === 0
-                        ? `Nenhuma cobrança nova: o exercício ${nomeDoExercicio(exercicio)} já estava gerado para todos.`
-                        : `${r.dados} cobrança(s) gerada(s) para o exercício ${nomeDoExercicio(exercicio)}.`
-                      : '',
-                  )
-                  if (certo) setVersao((v) => v + 1)
-                })
-              }
-            >
-              Gerar agora
-            </button>
+            <>
+              {modo !== 'liberada' && (
+                <button type="button" className="botao botao-secundario cobrancas-reajustar" onClick={reajustar}>
+                  <Icone nome="mensalidade" tamanho={16} />
+                  Reajustar as em aberto
+                </button>
+              )}
+              {gerar}
+            </>
           )}
         </span>
       </div>
-      <section className="liberar-feito" aria-labelledby="liberar-feito-titulo">
-        <span className="liberar-feito-bola" aria-hidden="true">
-          <Icone nome="check" tamanho={20} traco={2.8} />
-        </span>
-        <span>
-          <strong id="liberar-feito-titulo">Cobrança automática liberada</strong>
-          <span>
-            <Texto trechos={quemLiberou(s, hora)} />
+      {grupo ? (
+        <AvisoDoValorNovo g={grupo} soVer={somenteLeitura} aoReajustar={reajustar} />
+      ) : ultimo ? (
+        <section className="liberar-feito" aria-labelledby="reajuste-feito-titulo">
+          <span className="liberar-feito-bola" aria-hidden="true">
+            <Icone nome="check" tamanho={20} traco={2.8} />
           </span>
-        </span>
-      </section>
-      <ResumoLiberado key={`${exercicio}-${versao}`} exercicio={exercicio} hoje={s.hoje} liberadaNoExercicio={liberadaNoExercicio} />
-      <Cartao titulo="Desde a liberação" classe="liberar-desde">
-        <Trilho passos={passosDesdeALiberacao(s)} rotulo="Desde a liberação" />
-      </Cartao>
+          <span>
+            <strong id="reajuste-feito-titulo">{tituloDoFeito(ultimo)}</strong>
+            <span>
+              <Texto trechos={textoDoFeito(ultimo, formatarDataDeInstante, horaDe)} />
+            </span>
+          </span>
+        </section>
+      ) : (
+        <section className="liberar-feito" aria-labelledby="liberar-feito-titulo">
+          <span className="liberar-feito-bola" aria-hidden="true">
+            <Icone nome="check" tamanho={20} traco={2.8} />
+          </span>
+          <span>
+            <strong id="liberar-feito-titulo">Cobrança automática liberada</strong>
+            <span>
+              <Texto trechos={quemLiberou(s, horaDe)} />
+            </span>
+          </span>
+        </section>
+      )}
+      <ResumoLiberado exercicio={exercicio} hoje={s.hoje} liberadaNoExercicio={liberadaNoExercicio} modo={modo} diferenca={ultimo?.diferenca ?? 0} />
+      {grupo ? (
+        <div className="liberar-colunas reajuste-colunas">
+          <Cartao titulo={tituloDasLinhasDoAviso(grupo)} classe="reajuste-antigo">
+            <table className="liberar-tabela" aria-label={tituloDasLinhasDoAviso(grupo)}>
+              <thead>
+                <tr>
+                  <th scope="col">Cobrança</th>
+                  <th scope="col">Quantas</th>
+                </tr>
+              </thead>
+              <tbody>
+                {linhasDoAviso(grupo).map((l) => (
+                  <tr key={l.rotulo} className={l.fora ? 'reajuste-linha-fora' : undefined}>
+                    <th scope="row">{l.rotulo}</th>
+                    <td>{l.quantas}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </Cartao>
+          <Cartao titulo="Como funciona" classe="reajuste-como so-computador">
+            <ul className="liberar-efeitos reajuste-como-lista">
+              {comoFunciona(exercicio).map((trechos, i) => (
+                <li key={i}>
+                  <Icone nome={(['mensalidade', 'check', 'relogio'] as const)[i]} tamanho={17} />
+                  <span>
+                    <Texto trechos={trechos} />
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </Cartao>
+        </div>
+      ) : ultimo ? (
+        <ReajustesFeitos r={r} />
+      ) : (
+        <Cartao titulo="Desde a liberação" classe="liberar-desde">
+          <Trilho passos={passosDesdeALiberacao(s)} rotulo="Desde a liberação" />
+        </Cartao>
+      )}
     </>
   )
 }
 
-function ResumoLiberado({ exercicio, hoje, liberadaNoExercicio }: { exercicio: number; hoje: string; liberadaNoExercicio: boolean }) {
+/** O aviso amarelo: há um valor novo, e quantas cobranças em aberto ainda estão no antigo. */
+function AvisoDoValorNovo({ g, soVer, aoReajustar }: { g: GrupoDoReajuste; soVer: boolean; aoReajustar: () => void }) {
+  return (
+    <section className="reajuste-aviso" aria-labelledby="reajuste-aviso-titulo">
+      <span className="reajuste-aviso-icone" aria-hidden="true">
+        <Icone nome="alerta" tamanho={20} traco={2.2} />
+      </span>
+      <span className="reajuste-aviso-texto">
+        <strong id="reajuste-aviso-titulo">{tituloDoAviso(g)}</strong>
+        <span>
+          <Texto trechos={textoDoAviso(g, soVer)} />
+        </span>
+      </span>
+      {!soVer && (
+        <button type="button" className="botao reajuste-aviso-botao" onClick={aoReajustar}>
+          Ver e reajustar
+        </button>
+      )}
+    </section>
+  )
+}
+
+/** Depois do reajuste: os reajustes do exercício, o que ainda ficou no valor antigo e algumas cobranças reajustadas. */
+function ReajustesFeitos({ r }: { r: SituacaoDosReajustes }) {
+  const [todas, setTodas] = useState(false)
+  const aConferir = r.grupos.reduce((soma, g) => soma + g.a_conferir, 0)
+  const ficou = textoDoQueFicou(aConferir)
+  const ultimo = r.reajustes[0]
+  const reajustadas = todas ? r.reajustadas : r.reajustadas.slice(0, 3)
+  return (
+    <div className="liberar-colunas reajuste-colunas reajuste-depois">
+      <div className="liberar-coluna">
+        <Cartao titulo="Os reajustes deste exercício" classe="reajuste-feitos">
+          <table className="liberar-tabela so-computador" aria-label="Os reajustes deste exercício">
+            <thead>
+              <tr>
+                <th scope="col">Quando</th>
+                <th scope="col">Assembleia</th>
+                <th scope="col">Cobranças</th>
+                <th scope="col">Diferença</th>
+              </tr>
+            </thead>
+            <tbody>
+              {r.reajustes.map((x) => (
+                <tr key={x.id}>
+                  <th scope="row">
+                    {formatarDataDeInstante(x.feito_em)}, {horaDe(x.feito_em)}
+                  </th>
+                  <td className="reajuste-assembleia">
+                    {nomeDaAssembleia(x.aprovado_em_assembleia, x.assembleia)} · {textoDaAta(x.ata)}
+                  </td>
+                  <td>{x.cobrancas}</td>
+                  <td>{diferencaEmReais(Number(x.diferenca))}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <table className="liberar-tabela so-celular" aria-label="Os reajustes deste exercício">
+            <thead>
+              <tr>
+                <th scope="col">Quando</th>
+                <th scope="col">Cobranças</th>
+              </tr>
+            </thead>
+            <tbody>
+              {r.reajustes.map((x) => (
+                <tr key={x.id}>
+                  <th scope="row">
+                    {formatarDataDeInstante(x.feito_em)} · {nomeDaAssembleia(x.aprovado_em_assembleia, x.assembleia, true)}
+                  </th>
+                  <td>
+                    {x.cobrancas} · {diferencaEmReais(Number(x.diferenca))}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="detalhe">{quemFez(r.reajustes)}</p>
+        </Cartao>
+        {ficou && (
+          <Cartao titulo={ficou.titulo} classe="reajuste-ficou">
+            <p>{ficou.texto}</p>
+          </Cartao>
+        )}
+      </div>
+      <div className="liberar-coluna so-computador">
+        {ultimo && r.reajustadas.length > 0 && (
+          <Cartao titulo="Algumas cobranças reajustadas" classe="reajuste-algumas">
+            <table className="liberar-tabela" aria-label="Algumas cobranças reajustadas">
+              <thead>
+                <tr>
+                  <th scope="col">Associado</th>
+                  <th scope="col">Mês</th>
+                  <th scope="col">Valor</th>
+                </tr>
+              </thead>
+              <tbody>
+                {reajustadas.map((c, i) => (
+                  <tr key={`${c.nome}-${c.competencia}-${i}`}>
+                    <th scope="row">{c.nome}</th>
+                    <td className="reajuste-mes">{mesDaReajustada(c)}</td>
+                    <td>
+                      <s>{formatarReais(c.valor_antes)}</s> → <strong>{formatarReais(c.valor_depois)}</strong>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {r.reajustadas.length > 3 && (
+              <button type="button" className="reajuste-ver-todas" aria-expanded={todas} onClick={() => setTodas((t) => !t)}>
+                {todas ? 'Ver só algumas' : `Ver as ${r.reajustadas.length} →`}
+              </button>
+            )}
+          </Cartao>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function ResumoLiberado({
+  exercicio,
+  hoje,
+  liberadaNoExercicio,
+  modo,
+  diferenca,
+}: {
+  exercicio: number
+  hoje: string
+  liberadaNoExercicio: boolean
+  modo: Modo
+  diferenca: number
+}) {
   const [carga, recarregar] = useCarregar(() => resumoDoExercicio(exercicio, hoje))
   return (
     <MostrarCarga carga={carga} recarregar={recarregar}>
-      {(r) => <NumerosDoExercicio resumo={r} exercicio={exercicio} liberadaNoExercicio={liberadaNoExercicio} />}
+      {(r) => <NumerosDoExercicio resumo={r} exercicio={exercicio} liberadaNoExercicio={liberadaNoExercicio} modo={modo} diferenca={diferenca} />}
     </MostrarCarga>
   )
 }
 
-/** Os quatro números do exercício: as cobranças, o previsto, o recebido e o vencido. */
+/**
+ * Os quatro números do exercício: as cobranças, o previsto, o recebido e o vencido. Com o aviso do valor novo, o
+ * previsto diz "no valor antigo"; depois do reajuste, quanto era antes dele (os outros ficam só com o número, como no
+ * desenho da 10.13).
+ */
 function NumerosDoExercicio({
   resumo: r,
   exercicio,
   liberadaNoExercicio,
+  modo = 'liberada',
+  diferenca = 0,
 }: {
   resumo: ResumoExercicio
   exercicio: number
   liberadaNoExercicio: boolean
+  modo?: Modo
+  diferenca?: number
 }) {
   const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`
   const periodo =
@@ -570,19 +840,23 @@ function NumerosDoExercicio({
         : `${nomeDoMes(r.primeiraCompetencia, true)} a ${nomeDoMes(r.ultimaCompetencia, true)}`
       : `exercício ${nomeDoExercicio(exercicio)}`
   const vencido = r.vencido > 0 ? 'vencido e não pago' : liberadaNoExercicio ? 'nenhuma nasceu vencida' : 'nada vencido'
+  const soLiberada = modo === 'liberada'
+  const previsto = modo === 'aviso' ? 'no valor antigo' : modo === 'depois' ? `era ${formatarReais(r.previsto - diferenca)}` : periodo
   return (
     <ul className="numeros-grandes fin-numeros-cobranca" aria-label={`Resumo do exercício ${nomeDoExercicio(exercicio)}`}>
       <li className="area-assembleias">
         <span>Cobranças</span>
         <strong>{r.cobrancas}</strong>
-        <small>
-          {plural(r.mensais, 'mensal', 'mensais')} e {plural(r.anuais, 'anual', 'anuais')}
-        </small>
+        {soLiberada && (
+          <small>
+            {plural(r.mensais, 'mensal', 'mensais')} e {plural(r.anuais, 'anual', 'anuais')}
+          </small>
+        )}
       </li>
       <li className="area-assembleias">
         <span>Previsto</span>
         <strong>{formatarReais(r.previsto)}</strong>
-        <small>{periodo}</small>
+        <small>{previsto}</small>
       </li>
       <li className="area-financas">
         <span>Recebido</span>
@@ -591,7 +865,7 @@ function NumerosDoExercicio({
       <li className="area-pessoas">
         <span>Vencido</span>
         <strong>{formatarReais(r.vencido)}</strong>
-        <small>{vencido}</small>
+        {soLiberada && <small>{vencido}</small>}
       </li>
     </ul>
   )

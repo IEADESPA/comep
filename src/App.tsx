@@ -174,6 +174,8 @@ export default function App() {
                 <Route path="contribuicoes/ministros/:pessoaId" element={<PagamentosDoMinistro />} />
                 <Route path=":parte" element={<Financeiro />} />
                 <Route path=":parte/:sub" element={<Financeiro />} />
+                {/* o reajuste das cobranças em aberto (#136): /financeiro/contribuicoes/cobrancas/reajustar */}
+                <Route path=":parte/:sub/:mais" element={<Financeiro />} />
               </Route>
               {/* O Conselho Fiscal mês a mês (Fase 5.5, parte 10) */}
               <Route path="conselho-fiscal" element={<Area caminho="/conselho-fiscal" />}>
