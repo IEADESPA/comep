@@ -20,6 +20,8 @@ const BLOQUEADO_PELO_BANCO = 'P0001'
 const REGRA_DA_TABELA = '23514'
 const NAO_EXISTE = '00000000-0000-4000-8000-000000000000'
 const CNPJ_A = '11222333000181'
+const CNPJ_B = '98765432000198'
+const CNPJ_DO_COMEP = '12345678000195'
 const FIM_DO_MANDATO = '2028-12-31'
 
 type ReciboDaIgreja = {
@@ -146,7 +148,9 @@ describe('O recibo para a igreja (#141, rodada 43)', () => {
   before(async () => {
     db = await criarBanco()
     igrejaA = (await um<{ id: string }>("insert into public.igrejas (nome, cnpj) values ('Igreja Evangélica Fictícia Vida Nova', $1) returning id", [CNPJ_A])).id
-    igrejaB = (await um<{ id: string }>("insert into public.igrejas (nome) values ('Ministério Fictício Monte Sião') returning id")).id
+    igrejaB = (await um<{ id: string }>("insert into public.igrejas (nome, cnpj) values ('Ministério Fictício Monte Sião', $1) returning id", [CNPJ_B])).id
+    // o recibo da igreja leva o CNPJ das duas partes (decisão do presidente, 10/12/2026; recibo_da_igreja_portao.test.ts)
+    await db.query('update public.dados_comep set cnpj = $1', [CNPJ_DO_COMEP])
     pastorA = await usuarioAssociado('pa@recibo-igreja.local', 'Pr. André Fictício', igrejaA, true)
     lucia = await usuarioAssociado('lucia@recibo-igreja.local', 'Ev. Lúcia Fictícia', igrejaA, false)
     marcos = await usuarioAssociado('marcos@recibo-igreja.local', 'Pb. Marcos Fictício', igrejaA, false)
@@ -350,7 +354,7 @@ describe('O recibo para a igreja (#141, rodada 43)', () => {
       ])
       await chamar(presidencia, 'select public.registrar_pagamento_exclusivo($1, current_date, $2)', [modeloB, entrada])
       const r = await reciboDoModelo(modeloB)
-      assert.deepEqual([r.numero, r.origem, r.igreja_id, r.igreja_cnpj, r.nome, r.forma], [3, 'modelo_exclusivo', igrejaB, null, 'Ministério Fictício Monte Sião', 'Depósito ou PIX'])
+      assert.deepEqual([r.numero, r.origem, r.igreja_id, r.igreja_cnpj, r.nome, r.forma], [3, 'modelo_exclusivo', igrejaB, CNPJ_B, 'Ministério Fictício Monte Sião', 'Depósito ou PIX'])
       assert.deepEqual([r.recebido_por_nome, r.recebido_por_papel], ['Presidência Fictícia do COMEP', 'Presidência do COMEP'])
       assert.equal((await avisosDe(pastorB, `recibo:${r.id}`)).length, 1)
       // ligar de novo o modelo já pago é recusado (como "Receber o pagamento"): nunca dois recibos do mesmo pagamento

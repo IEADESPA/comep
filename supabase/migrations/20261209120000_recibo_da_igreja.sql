@@ -19,6 +19,12 @@
 --   * R4: a página pública "Conferir recibo" do recibo de igreja mostra o nome da igreja (nunca o CNPJ); a do ministro
 --     continua sem o nome.
 -- Quem lê o recibo da igreja: quem preside a igreja, quem tem o acesso, a tesouraria e a presidência do COMEP.
+-- Decisões do presidente de 10/12/2026 (o portão do revisor):
+--   * o recibo traz o nome e o CNPJ das DUAS partes e o valor pago (o endereço da igreja não entra). Sem o CNPJ da igreja
+--     ou do COMEP, o recibo não sai: o "Receber" e o ligar recusam e dizem onde preencher;
+--   * ligar uma entrada de valor diferente do modelo é recusado, como no "Receber" (o recibo é sempre o valor do modelo);
+--   * a igreja suspensa: quem preside continua vendo os recibos e quem vê, e tira o acesso; dar o acesso a outra pessoa
+--     espera a igreja voltar a ser regular. Quem tem o acesso continua vendo.
 -- =====================================================================
 
 
@@ -42,7 +48,7 @@ alter table public.recibos add constraint recibos_titular check (
    and igreja_id is null and igreja_cnpj is null and modelo_id is null)
   or
   (origem = 'modelo_exclusivo'
-   and igreja_id is not null and modelo_id is not null
+   and igreja_id is not null and igreja_cnpj is not null and modelo_id is not null
    and cobranca_id is null and pessoa_id is null and numero_registro is null and tipo is null and competencia is null and exercicio is null)
 );
 comment on table public.recibos is
@@ -209,6 +215,18 @@ as $$
   order by x.papel, g.nome;
 $$;
 
+-- Eu presido a igreja hoje (regular ou suspensa: os recibos são documentos da igreja, e ver e tirar o acesso continuam
+-- valendo com ela suspensa; dar o acesso confere também a igreja regular, em dar_acesso_recibos)
+create function interno.presido_a_igreja(p_igreja_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (select 1 from interno.quem_preside_a_igreja(p_igreja_id) q where q = (select interno.minha_pessoa_id()));
+$$;
+
 -- O fim do mandato: até quando vale a ata da diretoria conferida (o teto do acesso)
 create function interno.fim_do_mandato_da_igreja(p_igreja_id uuid)
 returns date
@@ -230,7 +248,7 @@ as $$
 declare
   v_eu uuid := (select interno.minha_pessoa_id());
 begin
-  if p_igreja_id is null or p_igreja_id not in (select x from interno.igrejas_que_presido() x) then
+  if p_igreja_id is null or not interno.presido_a_igreja(p_igreja_id) then
     raise exception 'Só quem preside a igreja vê e dá o acesso aos recibos dela.' using errcode = '42501';
   end if;
   return jsonb_build_object(
@@ -285,8 +303,12 @@ declare
   v_ativos integer;
   v_id     uuid;
 begin
-  if p_igreja_id is null or p_igreja_id not in (select x from interno.igrejas_que_presido() x) then
+  if p_igreja_id is null or not interno.presido_a_igreja(p_igreja_id) then
     raise exception 'Só quem preside a igreja vê e dá o acesso aos recibos dela.' using errcode = '42501';
+  end if;
+  if p_igreja_id not in (select x from interno.igrejas_que_presido() x) then
+    raise exception 'Com a igreja suspensa, quem preside vê os recibos e tira o acesso; dar o acesso a outra pessoa espera a igreja voltar a ser regular.'
+      using errcode = 'P0001';
   end if;
   -- um pedido por vez na mesma igreja (o limite de 2 não se fura com dois cliques)
   perform 1 from public.igrejas where id = p_igreja_id for update;
@@ -343,7 +365,7 @@ declare
   v_acesso public.igreja_acessos_recibos;
 begin
   select * into v_acesso from public.igreja_acessos_recibos where id = p_id and arquivado_em is null for update;
-  if v_acesso.id is null or v_acesso.igreja_id not in (select x from interno.igrejas_que_presido() x) then
+  if v_acesso.id is null or not interno.presido_a_igreja(v_acesso.igreja_id) then
     raise exception 'Só quem preside a igreja vê e dá o acesso aos recibos dela.' using errcode = '42501';
   end if;
   if v_acesso.retirado_em is not null then
@@ -387,6 +409,16 @@ begin
   if v_modelo.id is null or v_igreja.id is null or v_lancamento.id is null or v_lancamento.situacao <> 'efetivado'
      or v_lancamento.tipo <> 'entrada' then
     raise exception 'O recibo da igreja só sai do pagamento do modelo exclusivo, com a entrada no caixa.' using errcode = 'P0001';
+  end if;
+  -- o recibo traz o CNPJ das duas partes (decisão do presidente, 10/12/2026): sem um deles, o pagamento não se registra
+  -- (a entrada no caixa e o modelo pago voltam com a recusa, na mesma transação)
+  if nullif(trim(v_igreja.cnpj), '') is null then
+    raise exception 'O cadastro da igreja (%) está sem o CNPJ, e o recibo sai em nome dela, com o CNPJ. A secretaria do COMEP preenche o CNPJ na ficha da igreja, em Igrejas; depois, registre o pagamento.',
+      v_igreja.nome using errcode = 'P0001';
+  end if;
+  if (select nullif(trim(d.cnpj), '') from public.dados_comep d where d.id) is null then
+    raise exception 'O CNPJ do COMEP não está preenchido, e o recibo da igreja leva o CNPJ das duas partes. Preencha em Configurações › Dados do COMEP; depois, registre o pagamento.'
+      using errcode = 'P0001';
   end if;
   -- o ano do recibo é o do dia da confirmação, em Belém (como o do ministro)
   v_ano := extract(year from (v_agora at time zone 'America/Belem'))::integer;
@@ -467,8 +499,9 @@ begin
 end;
 $$;
 
--- Ligar uma entrada que já está no caixa: o de sempre (20261121090000), recusando o modelo já pago, e o recibo da
--- igreja. A forma não fica no lançamento: vem da conta (o caixa é dinheiro; o banco, depósito ou PIX).
+-- Ligar uma entrada que já está no caixa: o de sempre (20261121090000), recusando o modelo já pago e a entrada de valor
+-- diferente do modelo (decisão do presidente, 10/12/2026: o recibo é sempre o valor do modelo, como no "Receber"), e o
+-- recibo da igreja. A forma não fica no lançamento: vem da conta (o caixa é dinheiro; o banco, depósito ou PIX).
 create or replace function interno.registrar_pagamento_exclusivo(p_id uuid, p_pago_em date, p_lancamento_id uuid)
 returns void
 language plpgsql
@@ -477,6 +510,7 @@ set search_path = ''
 as $$
 declare
   v_modelo public.credencial_modelos;
+  v_valor  numeric;
 begin
   if not (select interno.tenho_perfil('tesouraria', 'presidencia')) then
     raise exception 'Só a tesouraria ou a presidência registram o pagamento do modelo exclusivo.' using errcode = '42501';
@@ -505,6 +539,11 @@ begin
   if v_modelo.exclusivo_pago_em is not null then
     raise exception 'Este modelo já está pago. Para corrigir, desfaça o pagamento (a entrada do caixa é cancelada) e registre de novo.'
       using errcode = 'P0001';
+  end if;
+  select l.valor into v_valor from public.lancamentos l where l.id = p_lancamento_id;
+  if v_valor is distinct from v_modelo.exclusivo_valor then
+    raise exception 'A entrada é de %, e o modelo exclusivo custa %: só se liga a entrada do valor do modelo, que é o valor do recibo da igreja.',
+      interno.em_reais(v_valor), interno.em_reais(v_modelo.exclusivo_valor) using errcode = 'P0001';
   end if;
   update public.credencial_modelos
   set exclusivo_pago_em = p_pago_em, exclusivo_lancamento_id = p_lancamento_id
@@ -642,6 +681,7 @@ revoke all on public.igreja_acessos_recibos from public, anon, authenticated;
 
 revoke all on function interno.acesso_recibos_vale(public.igreja_acessos_recibos) from public;
 revoke all on function interno.quem_preside_a_igreja(uuid) from public;
+revoke all on function interno.presido_a_igreja(uuid) from public;
 revoke all on function interno.igrejas_dos_meus_recibos() from public;
 revoke all on function interno.quem_recebe_os_avisos_dos_recibos(uuid) from public;
 revoke all on function interno.minhas_igrejas_dos_recibos() from public;
