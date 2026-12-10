@@ -1,7 +1,7 @@
 // As sobras do ponta a ponta no comep-teste (issue #131, 09/12/2026): as rodadas cortadas no meio deixam abertos os
 // associados, as pessoas e as igrejas "E2E …", com as cobranças deles. O banco de teste fica lento (o gerar_cobrancas
-// passa por cada associado aberto) e a verificação do PR cai por tempo. interno.arquivar_sobras_e2e (migração
-// 20261209140000), pelo roteiro testes/dados/arquivar-sobras-e2e.sql (à mão, corte de 3 horas) e pelo
+// passa por cada associado aberto) e a verificação do PR cai por tempo. interno.arquivar_sobras_e2e (migrações
+// 20261209140000 e 20261210140000, no máximo 3 s por chamada), pelo roteiro testes/dados/arquivar-sobras-e2e.sql (à mão, corte de 3 horas) e pelo
 // public.arquivar_sobras_e2e (o e2e, no começo da rodada, corte de 1 hora), arquiva (só arquivado_em; nada se apaga)
 // o que é claramente do e2e: o nome com a palavra "E2E", criado antes do corte. Só age no banco marcado como de teste
 // (interno.ambiente.de_teste, que a produção tem como "não"); quem uma regra do banco não deixa arquivar é pulado.
@@ -223,6 +223,33 @@ describe('Sobras do e2e — no banco de teste, o roteiro arquiva só o que é do
       await db.exec('drop trigger falha_de_teste on public.notificacoes; drop function public.falha_de_teste();')
     }
   })
+
+  it('outra regra do banco (um P0001 que a fila não conhece) também só pula aquela pessoa, inteira; as outras seguem', async () => {
+    const barrada = await associado(db, 'Troca E2E mwregra', 'troca.regra@sobras.local', 12)
+    const segue = await associado(db, 'Troca E2E mwsegue', 'troca.segue@sobras.local', 12)
+    await db.query("update public.notificacoes set titulo = 'Aviso que a regra barra (fictício)' where id = $1", [barrada.aviso])
+    await db.exec(`
+      create function public.regra_de_teste() returns trigger language plpgsql as $$
+      begin
+        if new.titulo = 'Aviso que a regra barra (fictício)' and new.arquivado_em is not null then
+          raise exception 'Regra de teste (fictícia).' using errcode = 'P0001';
+        end if;
+        return new;
+      end $$;
+      create trigger regra_de_teste before update on public.notificacoes for each row execute function public.regra_de_teste();`)
+    try {
+      const r = await rodarRoteiro()
+      assert.equal(r.pulados, 3, JSON.stringify(r)) // o desligado, o do mandato e esta
+      assert.equal(r.faltam, 0, JSON.stringify(r))
+      for (const [tabela, chave] of [['pessoas', barrada.pessoa], ['associados', barrada.assoc], ['cobrancas', barrada.aberta], ['notificacoes', barrada.aviso]]) {
+        assert.equal(await arquivado(tabela, chave), false, tabela)
+      }
+      assert.equal(await arquivado('pessoas', segue.pessoa), true)
+      assert.equal(await arquivado('notificacoes', segue.aviso), true)
+    } finally {
+      await db.exec('drop trigger regra_de_teste on public.notificacoes; drop function public.regra_de_teste();')
+    }
+  })
 })
 
 describe('Sobras do e2e — fora do banco de teste (interno.ambiente.de_teste = "não", como na produção), nada muda', () => {
@@ -306,10 +333,12 @@ describe('Sobras do e2e — quem pode chamar public.arquivar_sobras_e2e (o come�
   let presidenciaDeVerdade: string
   let ministroE2e: string
   let igrejaVelha: string
+  let denominacao: string
 
   before(async () => {
     const banco = await bancoDeTeste()
     db = banco.db
+    denominacao = banco.denominacao
     igrejaVelha = (
       await db.query<{ id: string }>(
         "insert into public.igrejas (nome, denominacao_id) values ('Igreja E2E mwabc', $1) returning id", [banco.denominacao],
@@ -375,11 +404,31 @@ describe('Sobras do e2e — quem pode chamar public.arquivar_sobras_e2e (o come�
 
   // No comep-teste, em 10/12/2026, a primeira chamada do e2e levou 6,7 s para 103 pessoas; quem tem login tem o limite
   // de 8 s por comando. Cada chamada trabalha no máximo uns 3 s e deixa o resto para a próxima rodada ("faltam").
-  it('com o banco lento, a chamada para em cerca de 3 s, conta o que falta e a próxima continua de onde parou', async () => {
+  it('com o banco lento, a chamada para em cerca de 3 s, entre uma pessoa e outra, conta o que falta e a próxima continua de onde parou', async () => {
     const pessoas: string[] = []
     for (let i = 0; i < 20; i++) pessoas.push((await associado(db, `Troca E2E mwlento${i}`, `lento${i}@sobras.local`, 1)).pessoa)
+    const igrejaLenta = (
+      await db.query<{ id: string }>("insert into public.igrejas (nome, denominacao_id) values ('Igreja E2E mwlenta', $1) returning id", [denominacao])
+    ).rows[0].id
+    await db.query("update public.igrejas set criado_em = now() - interval '2 hours' where id = $1", [igrejaLenta])
+    // um desligado mais novo que as 20 (2,4 horas): pela data, ficaria depois do ponto em que a chamada para
+    const desligado = await associado(db, 'Associado Termo E2E mwlentodesligado', 'lento.desligado@sobras.local', 0.1)
+    await db.query("update public.associados set situacao = 'desligado' where id = $1", [desligado.assoc])
     const abertas = async () =>
       (await db.query<{ n: number }>('select count(*)::int as n from public.pessoas where id = any($1) and arquivado_em is null', [pessoas])).rows[0].n
+    // cada pessoa fica inteira: arquivada com o associado, a cobrança aberta e os avisos, ou aberta com tudo
+    const pelaMetade = async () =>
+      (await db.query<{ nome: string }>(
+        `select p.nome from public.pessoas p
+         where p.id = any($1)
+           and (select count(distinct x) from unnest(array[
+                  p.arquivado_em is not null,
+                  (select bool_and(a.arquivado_em is not null) from public.associados a where a.pessoa_id = p.id),
+                  (select bool_and(c.arquivado_em is not null) from public.cobrancas c where c.pessoa_id = p.id and c.situacao = 'aberta'),
+                  (select bool_and(n.arquivado_em is not null) from public.notificacoes n where n.pessoa_id = p.id)
+                ]) x) > 1`,
+        [pessoas],
+      )).rows.map((r) => r.nome)
     await db.exec(`
       create function public.banco_lento() returns trigger language plpgsql as $$
       begin
@@ -393,13 +442,77 @@ describe('Sobras do e2e — quem pode chamar public.arquivar_sobras_e2e (o come�
       const levou = Date.now() - inicio
       assert.ok(levou < 4500, `levou ${levou} ms`)
       assert.ok(r.pessoas > 0 && r.faltam > 0, JSON.stringify(r))
+      // o desligado vem na frente da fila e já conta como pulado: "faltam" não o conta
+      assert.equal(r.pulados, 1, JSON.stringify(r))
       assert.equal(r.pessoas + r.faltam, 20)
       assert.equal(await abertas(), r.faltam)
+      assert.deepEqual(await pelaMetade(), [])
+      // as igrejas não esperam o tempo: saem na mesma chamada, mesmo com pessoas faltando
+      assert.equal(r.igrejas, 1, JSON.stringify(r))
+      assert.equal((await db.query<{ a: boolean }>('select arquivado_em is not null as a from public.igrejas where id = $1', [igrejaLenta])).rows[0].a, true)
     } finally {
       await db.exec('drop trigger banco_lento on public.notificacoes; drop function public.banco_lento();')
     }
     const r2 = (await como(db, e2ePresidencia, () => db.query<{ r: Contas }>('select public.arquivar_sobras_e2e() as r'))).rows[0].r
     assert.equal(r2.faltam, 0)
     assert.equal(await abertas(), 0)
+    assert.deepEqual(await pelaMetade(), [])
+  })
+
+  it('quem a regra do banco barra (desligado, falecido, mandato em curso) sai da fila sem ser tentado: na frente da fila, não gasta o tempo da chamada', async () => {
+    const barrados: string[] = []
+    for (let i = 0; i < 14; i++) {
+      const b = await associado(db, `Associado Termo E2E mwbarrado${i}`, `barrado${i}@sobras.local`, 10)
+      await db.query("update public.associados set situacao = 'desligado' where id = $1", [b.assoc])
+      barrados.push(b.pessoa)
+    }
+    const falecido = await associado(db, 'Associado Termo E2E mwfalecido', 'falecido@sobras.local', 10)
+    await db.query("update public.associados set situacao = 'falecido' where id = $1", [falecido.assoc])
+    barrados.push(falecido.pessoa)
+    const comMandato = await associado(db, 'Candidato AGO E2E mwmandato', 'mandato.fila@sobras.local', 10)
+    await db.query(
+      "insert into public.mandatos (pessoa_id, cargo, inicio, fim) values ($1, 'conselheiro_fiscal', current_date - 30, current_date + 300)",
+      [comMandato.pessoa],
+    )
+    barrados.push(comMandato.pessoa)
+    for (let i = 0; i < 3; i++) await associado(db, `Troca E2E mwdepois${i}`, `depois${i}@sobras.local`, 2)
+    // o mandato que já terminou não barra: sai como os outros
+    const exMandato = await associado(db, 'Troca E2E mwexmandato', 'exmandato@sobras.local', 2)
+    await db.query(
+      "insert into public.mandatos (pessoa_id, cargo, inicio, fim) values ($1, 'conselheiro_fiscal', current_date - 400, current_date - 60)",
+      [exMandato.pessoa],
+    )
+    await db.exec(`
+      create sequence public.tentativas_de_teste;
+      create function public.banco_lento() returns trigger language plpgsql as $$
+      begin
+        perform nextval('public.tentativas_de_teste'); -- conta cada aviso tentado (o nextval não volta atrás)
+        perform pg_sleep(0.25); -- os 16 barrados, se fossem tentados, gastariam 4 s
+        return new;
+      end $$;
+      create trigger banco_lento before update on public.notificacoes for each row execute function public.banco_lento();`)
+    try {
+      const r = (await como(db, e2ePresidencia, () => db.query<{ r: Contas }>('select public.arquivar_sobras_e2e() as r'))).rows[0].r
+      // pulados: os 16 daqui e o desligado do teste anterior
+      assert.deepEqual(r, { cobrancas: 4, avisos: 4, associados: 4, pessoas: 4, igrejas: 0, pulados: 17, faltam: 0 })
+      const tentativas = (
+        await db.query<{ n: number }>('select (case when is_called then last_value else 0 end)::int as n from public.tentativas_de_teste')
+      ).rows[0].n
+      assert.equal(tentativas, 4) // só os avisos dos 3 comuns e do mandato que já terminou
+      assert.equal((await db.query<{ a: boolean }>('select arquivado_em is not null as a from public.pessoas where id = $1', [exMandato.pessoa])).rows[0].a, true)
+      const inteirosAbertos = (
+        await db.query<{ n: number }>(
+          `select count(*)::int as n from public.pessoas p
+           where p.id = any($1) and p.arquivado_em is null
+             and not exists (select 1 from public.associados a where a.pessoa_id = p.id and a.arquivado_em is not null)
+             and not exists (select 1 from public.cobrancas c where c.pessoa_id = p.id and c.situacao = 'aberta' and c.arquivado_em is not null)
+             and not exists (select 1 from public.notificacoes n where n.pessoa_id = p.id and n.arquivado_em is not null)`,
+          [barrados],
+        )
+      ).rows[0].n
+      assert.equal(inteirosAbertos, 16)
+    } finally {
+      await db.exec('drop trigger banco_lento on public.notificacoes; drop function public.banco_lento(); drop sequence public.tentativas_de_teste;')
+    }
   })
 })
