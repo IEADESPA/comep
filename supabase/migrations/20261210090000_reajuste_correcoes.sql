@@ -13,8 +13,10 @@
 --     fora (as cobranças deles não mudam e eles não recebem o aviso);
 --   * I1: o plano anual que nasce depois (na geração e na troca do mensal pelo anual) já nasce no valor de cada mês: a
 --     soma de 1/12 do anual em vigor em cada mês que ele cobre. Sem valor novo no meio do exercício, é o de sempre (o
---     anual cheio, ou 11/12 dele, e assim por diante).
--- A volta: trabalho/construcao/volta-reajuste-correcoes.sql, na bancada (devolve a 20261209150000).
+--     anual cheio, ou 11/12 dele, e assim por diante);
+--   * m1 e m2 (a liberação, #135): no "só informar", a data da assembleia tem o piso das datas do sistema; e a ata só
+--     de espaço invisível (ou sem letra nem número) conta como faltando, também na trava da liberação e no reajuste.
+-- A volta (o plano de volta do PR): cada função recriada volta à versão de antes, letra por letra, e saem as três novas.
 
 
 -- ---------------------------------------------------------------------
@@ -578,7 +580,90 @@ $$;
 
 
 -- ---------------------------------------------------------------------
--- 9. Permissões: as funções novas são internas, de ninguém (as recriadas mantêm as suas)
+-- 9. Ter a assembleia (a última versão é a da 20261209130000; o m2 do portão): a ata conta quando tem ao menos uma
+--    letra ou um número. A ata só de espaço, quebra de linha, tabulação ou espaço invisível conta como faltando
+-- ---------------------------------------------------------------------
+create or replace function interno.tem_assembleia(p_data date, p_ata text)
+returns boolean
+language sql
+immutable
+set search_path = ''
+as $$
+  select p_data is not null and coalesce(p_ata, '') ~ '[[:alnum:]]';
+$$;
+comment on function interno.tem_assembleia(date, text) is
+  'Um valor tem a assembleia quando tem a data dela e a ata, com ao menos uma letra ou um número (a ata só de espaço, '
+  'quebra de linha, tabulação ou espaço invisível conta como faltando). A regra única da trava da liberação, da tela, do '
+  '"só informar" e do reajuste (rodada 42, R2).';
+
+
+-- ---------------------------------------------------------------------
+-- 10. O "só informar" (a última versão é a da 20261209130000; o m1 e o m2 do portão): a data da assembleia tem o piso
+--     das datas do sistema (1900, como a data da igreja), e a ata, a regra de "ter a assembleia"
+-- ---------------------------------------------------------------------
+create or replace function interno.informar_assembleia_dos_valores(p_ids uuid[], p_data date, p_ata text, p_hoje date)
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_ata        text := nullif(btrim(coalesce(p_ata, ''), E' \t\r\n ​‌‍⁠﻿'), '');
+  v_pedidos    integer;
+  v_achados    integer;
+  v_ja_tem     integer;
+  v_informados integer;
+begin
+  if not (select interno.tenho_perfil('tesouraria', 'presidencia')) then
+    raise exception 'Só a tesouraria ou a presidência informam a assembleia dos valores.' using errcode = '42501';
+  end if;
+  if p_data is null then
+    raise exception 'Informe a data da assembleia que aprovou os valores.' using errcode = 'P0001';
+  end if;
+  if p_data > p_hoje then
+    raise exception 'A data da assembleia não pode ser depois de hoje.' using errcode = 'P0001';
+  end if;
+  if p_data < date '1900-01-01' then
+    raise exception 'Confira a data da assembleia: ela está antiga demais.' using errcode = 'P0001';
+  end if;
+  if not interno.tem_assembleia(p_data, v_ata) then
+    raise exception 'Informe a ata da assembleia (o número ou a referência).' using errcode = 'P0001';
+  end if;
+  if length(v_ata) > 200 then
+    raise exception 'A ata tem no máximo 200 caracteres.' using errcode = 'P0001';
+  end if;
+  select count(distinct i)::integer into v_pedidos from unnest(p_ids) as i where i is not null;
+  if v_pedidos = 0 then
+    raise exception 'Escolha ao menos um valor.' using errcode = 'P0001';
+  end if;
+  -- um ato só: as linhas travadas; o valor arquivado, o que não existe ou o que já tem a assembleia recusam tudo
+  select count(*)::integer,
+         count(*) filter (where interno.tem_assembleia(vc.aprovado_em_assembleia, vc.ata))::integer
+  into v_achados, v_ja_tem
+  from (
+    select vc.aprovado_em_assembleia, vc.ata
+    from public.valores_contribuicao vc
+    where vc.id = any (p_ids) and vc.arquivado_em is null
+    for update
+  ) vc;
+  if v_achados <> v_pedidos then
+    raise exception 'Um dos valores escolhidos não existe ou foi arquivado: nada foi informado.' using errcode = 'P0001';
+  end if;
+  if v_ja_tem > 0 then
+    raise exception 'Um dos valores escolhidos já tem a assembleia: para mudar, arquive e lance de novo. Nada foi informado.'
+      using errcode = 'P0001';
+  end if;
+  update public.valores_contribuicao vc
+  set aprovado_em_assembleia = p_data, ata = v_ata
+  where vc.id = any (p_ids) and vc.arquivado_em is null;
+  get diagnostics v_informados = row_count;
+  return v_informados;
+end;
+$$;
+
+
+-- ---------------------------------------------------------------------
+-- 11. Permissões: as funções novas são internas, de ninguém (as recriadas mantêm as suas)
 -- ---------------------------------------------------------------------
 revoke all on function interno.valor_vigente_no_instante(public.categoria_contribuicao, public.tipo_valor, date, timestamptz) from public, anon, authenticated;
 revoke all on function interno.anual_dos_meses(public.categoria_contribuicao, date, integer) from public, anon, authenticated;

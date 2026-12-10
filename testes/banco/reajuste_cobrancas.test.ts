@@ -299,10 +299,12 @@ describe('O reajuste das cobranças em aberto (#136, a 10.13 da rodada 42)', () 
         m.db.query<{ r: { cobrancas: number } }>("select public.reajustar_cobrancas('2027-10-01', '2027-10-01') as r"),
       )
       assert.equal(feito.rows[0].r.cobrancas, 18)
-      const peloMinistro = await como(m.db, m.ministro, () => m.db.query('select * from public.cobrancas_reajustadas'))
-      assert.equal(peloMinistro.rows.length, 0)
-      const pelaFiscal = await como(m.db, m.fiscal, () => m.db.query('select * from public.cobrancas_reajustadas'))
-      assert.equal(pelaFiscal.rows.length, 18)
+      for (const [tabela, linhas] of [['public.cobrancas_reajustadas', 18], ['public.reajustes_cobrancas', 1]] as const) {
+        const peloMinistro = await como(m.db, m.ministro, () => m.db.query(`select * from ${tabela}`))
+        assert.equal(peloMinistro.rows.length, 0, `o ministro não lê ${tabela}`)
+        const pelaFiscal = await como(m.db, m.fiscal, () => m.db.query(`select * from ${tabela}`))
+        assert.equal(pelaFiscal.rows.length, linhas, `o Conselho Fiscal lê ${tabela}`)
+      }
       await assert.rejects(
         como(m.db, m.tesouraria, () => m.db.query("update public.cobrancas_reajustadas set valor_depois = 1")),
         erroComCodigo('42501'),
@@ -481,6 +483,35 @@ describe('O reajuste das cobranças em aberto (#136, a 10.13 da rodada 42)', () 
         'Seu plano anual em aberto passou a R$ 330,00, com o valor novo a partir de outubro de 2027, pela AGE de 28/09/2027. O que já foi pago não muda.',
       )
       assert.equal(avisos.rows.some((a) => a.pessoa_id === m.pessoa.AnualPago || a.pessoa_id === m.pessoa.Jubilado), false)
+    })
+
+    it('se uma cobrança da prévia não muda (outra mudança no meio), o reajuste recusa tudo: nada é reajustado', async () => {
+      const m = await montar()
+      await m.lancarValorNovo()
+      // uma mudança no meio, de mentira: o banco deixa de gravar o valor novo numa cobrança (dezembro do Um)
+      await m.db.exec(`
+        create function public.teste_segura_uma_cobranca() returns trigger language plpgsql as $$
+        begin
+          if new.id = current_setting('teste.segura')::uuid and new.valor <> old.valor then return null; end if;
+          return new;
+        end $$;
+        create trigger teste_segura_uma_cobranca before update on public.cobrancas
+          for each row execute function public.teste_segura_uma_cobranca();`)
+      const dezembro = await m.db.query<{ id: string }>(
+        "select id from public.cobrancas where pessoa_id = $1 and tipo = 'mensal' and competencia = '2027-12-01'",
+        [m.pessoa.Um],
+      )
+      await m.db.query("select set_config('teste.segura', $1, false)", [dezembro.rows[0].id])
+      await assert.rejects(m.reajustar(m.tesouraria, '2027-10-01', '2027-10-01'), recusado(/não mudou todas as cobranças da prévia \(17 de 18\)/))
+      await m.db.exec('drop trigger teste_segura_uma_cobranca on public.cobrancas; drop function public.teste_segura_uma_cobranca();')
+      // nada ficou: nem o reajuste, nem o histórico, nem as cobranças mudadas, nem o aviso
+      for (const tabela of ['public.reajustes_cobrancas', 'public.cobrancas_reajustadas']) {
+        assert.equal((await m.db.query(`select 1 from ${tabela}`)).rows.length, 0, tabela)
+      }
+      assert.equal((await m.valoresDe('Um'))['2027-10'], 20)
+      assert.equal((await m.db.query("select 1 from public.notificacoes where chave like 'reajuste:%'")).rows.length, 0)
+      // sem a mudança no meio, o mesmo reajuste vai inteiro
+      assert.equal((await m.reajustar(m.tesouraria, '2027-10-01', '2027-10-01')).cobrancas, 18)
     })
 
     it('depois: o aviso some, fica o reajuste (quem, quando, a assembleia, os avisados) e o que ainda está no valor antigo', async () => {

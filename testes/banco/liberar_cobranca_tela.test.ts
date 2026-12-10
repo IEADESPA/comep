@@ -438,7 +438,7 @@ describe('A tela "Liberar a cobrança automática" (#135, a 10.12 revista da rod
       assert.equal(await m.informarEm(m.presidencia, ids.slice(0, 2), '2027-04-24', '02/2027', '2027-04-26'), 2)
     })
 
-    it('recusa: sem a data, a data depois de hoje, a ata em branco (espaço, quebra de linha ou tabulação), nenhum valor', async () => {
+    it('recusa: sem a data, a data depois de hoje ou antiga demais, a ata em branco (espaço, quebra de linha, tabulação ou espaço invisível) ou com mais de 200 letras, nenhum valor', async () => {
       const m = await montar()
       const ids = await m.idsSemAssembleia()
       const recusa = (texto: RegExp) => (erro: unknown) => {
@@ -448,9 +448,15 @@ describe('A tela "Liberar a cobrança automática" (#135, a 10.12 revista da rod
       }
       await assert.rejects(m.informarEm(m.tesouraria, ids, null, '02/2027', '2027-04-26'), recusa(/data da assembleia/))
       await assert.rejects(m.informarEm(m.tesouraria, ids, '2027-04-27', '02/2027', '2027-04-26'), recusa(/depois de hoje/))
-      for (const ata of [null, '', '   ', '\n\t', ' \r\n ']) {
-        await assert.rejects(m.informarEm(m.tesouraria, ids, '2027-04-24', ata, '2027-04-26'), recusa(/ata/), JSON.stringify(ata))
+      // o piso das datas do sistema (o mesmo da data da igreja): o portão de 10/12/2026 informou 01/01/0001
+      for (const data of ['0001-01-01', '1899-12-31']) {
+        await assert.rejects(m.informarEm(m.tesouraria, ids, data, '02/2027', '2027-04-26'), recusa(/antiga demais/), data)
       }
+      // o espaço invisível (U+200B, U+FEFF) e o espaço que não quebra (U+00A0) também contam como ata em branco
+      for (const ata of [null, '', '   ', '\n\t', ' \r\n ', '​', ' ​ ﻿ ', '-/-']) {
+        await assert.rejects(m.informarEm(m.tesouraria, ids, '2027-04-24', ata, '2027-04-26'), recusa(/Informe a ata/), JSON.stringify(ata))
+      }
+      await assert.rejects(m.informarEm(m.tesouraria, ids, '2027-04-24', `Ata ${'1'.repeat(197)}`, '2027-04-26'), recusa(/200 caracteres/))
       await assert.rejects(m.informarEm(m.tesouraria, [], '2027-04-24', '02/2027', '2027-04-26'), recusa(/Escolha/))
       // nada mudou
       assert.equal((await m.idsSemAssembleia()).length, 9)
@@ -469,11 +475,17 @@ describe('A tela "Liberar a cobrança automática" (#135, a 10.12 revista da rod
       assert.deepEqual(datas.rows, [{ d: '2027-04-24' }])
     })
 
-    it('a ata que só tinha espaço (ou quebra de linha) conta como faltando: pode ser informada', async () => {
+    it('a ata que só tinha espaço, quebra de linha ou espaço invisível conta como faltando: a trava segura e pode ser informada', async () => {
       const m = await montar()
-      await m.db.query("update public.valores_contribuicao set aprovado_em_assembleia = '2027-04-20', ata = E'\\n' where arquivado_em is null")
       const todos = (await m.db.query<{ id: string }>('select id from public.valores_contribuicao where arquivado_em is null')).rows.map((r) => r.id)
-      assert.equal(await m.informarEm(m.tesouraria, todos, '2027-04-24', '02/2027', '2027-04-26'), 9)
+      for (const ata of ['\n', '​', ' ﻿']) {
+        await m.db.query("update public.valores_contribuicao set aprovado_em_assembleia = '2027-04-20', ata = $1 where arquivado_em is null", [ata])
+        const s = await m.situacaoEm(m.tesouraria, '2027-04-26')
+        assert.equal(s.pode_liberar, false, JSON.stringify(ata))
+        assert.ok(s.valores.every((v) => v.sem_assembleia), JSON.stringify(ata))
+        assert.equal(await m.informarEm(m.tesouraria, todos, '2027-04-24', `${'0'.repeat(193)}02/2027`, '2027-04-26'), 9, JSON.stringify(ata))
+        assert.equal((await m.situacaoEm(m.tesouraria, '2027-04-26')).pode_liberar, true, JSON.stringify(ata))
+      }
     })
 
     it('o valor arquivado e o que não existe: recusa tudo (um ato só, nada informado)', async () => {
