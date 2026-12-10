@@ -236,18 +236,30 @@ export function opcaoDoGrupo(g: GrupoDoReajuste, curto: boolean, diaDeInstante: 
   return { titulo: `${assembleia} · ${desde}`, detalhe: [ata, lancado, valoresDoGrupo(g)].filter(Boolean).join(' · ') }
 }
 
-/** Os meses que o reajuste pode começar: do primeiro mês do valor até março ("outubro de 2027 (a vigência)"). */
+/**
+ * O primeiro mês em que o reajuste pode começar no exercício: o do valor ou, se ele vem de antes do exercício (lançado
+ * depois de o exercício nascer, o I4 do portão), abril.
+ */
+export function comecoNoExercicio(g: GrupoDoReajuste, exercicio: number): string {
+  const abril = `${exercicio}-04-01`
+  return g.primeiro_mes > abril ? g.primeiro_mes : abril
+}
+
+/** Os meses que o reajuste pode começar: do primeiro mês do valor no exercício até março ("outubro de 2027 (a vigência)"). */
 export function mesesParaComecar(g: GrupoDoReajuste, exercicio: number, curto: boolean): { valor: string; rotulo: string }[] {
   const fim = `${exercicio + 1}-03-01`
   const meses: { valor: string; rotulo: string }[] = []
-  for (let mes = g.primeiro_mes; mes <= fim; mes = somarMeses(mes, 1)) {
+  for (let mes = comecoNoExercicio(g, exercicio); mes <= fim; mes = somarMeses(mes, 1)) {
     meses.push({ valor: mes, rotulo: `${nomeDoMes(mes, true)}${!curto && mes === g.primeiro_mes ? ' (a vigência)' : ''}` })
   }
   return meses
 }
 
 /** "Não pode ser antes de outubro: até setembro valia o valor antigo. Pode ser depois, se a assembleia decidir assim." */
-export function notaDoComeco(g: GrupoDoReajuste): string {
+export function notaDoComeco(g: GrupoDoReajuste, exercicio: number): string {
+  if (comecoNoExercicio(g, exercicio) !== g.primeiro_mes) {
+    return `O valor vale desde ${nomeDoMes(g.primeiro_mes, true)}: neste exercício, o reajuste começa em abril. Pode ser depois, se a assembleia decidir assim.`
+  }
   return `Não pode ser antes de ${nomeDoMes(g.primeiro_mes)}: até ${nomeDoMes(somarMeses(g.primeiro_mes, -1))} valia o valor antigo. Pode ser depois, se a assembleia decidir assim.`
 }
 

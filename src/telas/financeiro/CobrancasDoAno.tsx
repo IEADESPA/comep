@@ -9,6 +9,7 @@ import { liberarCobranca, situacaoDaLiberacao } from '../../dados/liberacao'
 import { situacaoDosReajustes } from '../../dados/reajuste'
 import type { Perfil } from '../../dados/perfis'
 import { useCarregar } from '../../estado/useCarregar'
+import { useConferido } from '../../estado/useConferido'
 import { useTelaLarga } from '../../estado/useTelaLarga'
 import { useUmaVez } from '../../estado/useUmaVez'
 import { formatarData, formatarDataDeInstante } from '../../utilitarios/formatos'
@@ -333,9 +334,7 @@ function Confirmar({
   concluir: Concluir
   recarregar: () => void
 }) {
-  const [conferi, setConferi] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
-  const [enviando, umaVez] = useUmaVez()
   const idErro = useId()
   const idConferi = useId()
   const anual = textoDoAnual(s, !larga)
@@ -351,7 +350,6 @@ function Confirmar({
   ]
 
   async function liberar() {
-    if (!conferi) return
     setErro(null)
     const r = await liberarCobranca()
     if (r.erro !== null) return setErro(r.erro)
@@ -359,6 +357,8 @@ function Confirmar({
     concluir(r, `Cobrança automática liberada em ${formatarData(r.dados)}: as cobranças do exercício foram geradas agora.`)
     recarregar()
   }
+  // sem o "Conferi", nada é gravado; com ele, uma vez só (o I6 do portão)
+  const conferido = useConferido(liberar)
 
   const meses = (
     <div className="liberar-quando">
@@ -390,7 +390,7 @@ function Confirmar({
   )
   const caixa = (
     <label className="liberar-conferi" htmlFor={idConferi}>
-      <input id={idConferi} type="checkbox" checked={conferi} onChange={(e) => setConferi(e.target.checked)} />
+      <input id={idConferi} type="checkbox" checked={conferido.conferi} onChange={(e) => conferido.marcar(e.target.checked)} />
       Conferi: são os valores aprovados na assembleia.
     </label>
   )
@@ -403,10 +403,10 @@ function Confirmar({
     <button
       type="submit"
       className="botao"
-      disabled={!conferi || enviando}
+      disabled={!conferido.podeConfirmar}
       aria-describedby={erro ? idErro : undefined}
     >
-      {enviando ? 'Liberando…' : 'Liberar a cobrança'}
+      {conferido.enviando ? 'Liberando…' : 'Liberar a cobrança'}
     </button>
   )
   const formulario = (corpo: ReactNode) => (
@@ -415,7 +415,7 @@ function Confirmar({
       noValidate
       onSubmit={(e) => {
         e.preventDefault()
-        void umaVez(liberar)
+        void conferido.confirmar()
       }}
     >
       {corpo}

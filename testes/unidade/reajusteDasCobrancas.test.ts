@@ -7,6 +7,7 @@ import { describe, it } from 'node:test'
 import type { Trecho } from '../../src/utilitarios/liberacaoDaCobranca.ts'
 import {
   algumasReajustadas,
+  comecoNoExercicio,
   efeitosDoReajuste,
   eraDaCobranca,
   faixaDoAssociado,
@@ -178,9 +179,24 @@ describe('Os textos do reajuste (#136, a 10.13 da rodada 42)', () => {
     assert.deepEqual(meses[0], { valor: '2027-10-01', rotulo: 'outubro de 2027 (a vigência)' })
     assert.deepEqual(meses.at(-1), { valor: '2028-03-01', rotulo: 'março de 2028' })
     assert.equal(mesesParaComecar(grupoDeOutubro, 2027, true)[0].rotulo, 'outubro de 2027')
-    assert.equal(notaDoComeco(grupoDeOutubro), 'Não pode ser antes de outubro: até setembro valia o valor antigo. Pode ser depois, se a assembleia decidir assim.')
+    assert.equal(notaDoComeco(grupoDeOutubro, 2027), 'Não pode ser antes de outubro: até setembro valia o valor antigo. Pode ser depois, se a assembleia decidir assim.')
     assert.equal(primeiroMes('2027-10-01'), '2027-10-01')
     assert.equal(primeiroMes('2027-10-15'), '2027-11-01')
+  })
+
+  it('o valor de antes do exercício (o I4 do portão): o reajuste nele começa em abril', () => {
+    // a AGE de fevereiro mudou o valor desde 01/03/2028, lançado depois de o exercício 2028 nascer
+    const grupoDeMarco: GrupoDoReajuste = { ...grupoDeOutubro, vigente_desde: '2028-03-01', primeiro_mes: '2028-03-01', a_partir_de: '2028-04-01' }
+    assert.equal(comecoNoExercicio(grupoDeMarco, 2028), '2028-04-01')
+    assert.equal(comecoNoExercicio(grupoDeOutubro, 2027), '2027-10-01')
+    const meses = mesesParaComecar(grupoDeMarco, 2028, false)
+    assert.equal(meses.length, 12)
+    assert.deepEqual(meses[0], { valor: '2028-04-01', rotulo: 'abril de 2028' })
+    assert.deepEqual(meses.at(-1), { valor: '2029-03-01', rotulo: 'março de 2029' })
+    assert.equal(
+      notaDoComeco(grupoDeMarco, 2028),
+      'O valor vale desde março de 2028: neste exercício, o reajuste começa em abril. Pode ser depois, se a assembleia decidir assim.',
+    )
   })
 
   it('a prévia, a nota do anual (R3) e quem fica de fora', () => {

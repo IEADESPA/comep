@@ -7,11 +7,12 @@ import { formatarReais } from '../../dados/configuracoes'
 import { previaDoReajuste, reajustarCobrancas, situacaoDosReajustes } from '../../dados/reajuste'
 import { useNaTrilha } from '../../estado/trilha'
 import { useCarregar } from '../../estado/useCarregar'
+import { useConferido } from '../../estado/useConferido'
 import { useTelaLarga } from '../../estado/useTelaLarga'
-import { useUmaVez } from '../../estado/useUmaVez'
 import { formatarDataDeInstante } from '../../utilitarios/formatos'
 import type { Trecho } from '../../utilitarios/liberacaoDaCobranca'
 import {
+  comecoNoExercicio,
   diferencaEmReais,
   efeitosDoReajuste,
   ficamDeFora,
@@ -84,7 +85,11 @@ function Escolher({ s, exercicio }: { s: SituacaoDosReajustes; exercicio: number
   const [parametros, setParametros] = useSearchParams()
   const grupo = grupoEscolhido(s, parametros.get(VALOR))
   const pedido = parametros.get(COMECO)
-  const comeco = grupo ? (pedido && pedido >= grupo.primeiro_mes && pedido <= `${exercicio + 1}-03-01` ? pedido : grupo.a_partir_de) : null
+  const comeco = grupo
+    ? pedido && pedido >= comecoNoExercicio(grupo, exercicio) && pedido <= `${exercicio + 1}-03-01`
+      ? pedido
+      : grupo.a_partir_de
+    : null
   const voltar = () => navigate(`${CAMINHO_DAS_COBRANCAS}?exercicio=${exercicio}`)
   const idComeco = useId()
 
@@ -141,7 +146,7 @@ function Escolher({ s, exercicio }: { s: SituacaoDosReajustes; exercicio: number
           </option>
         ))}
       </select>
-      {larga && <p className="reajustar-explica">{notaDoComeco(grupo)}</p>}
+      {larga && <p className="reajustar-explica">{notaDoComeco(grupo, exercicio)}</p>}
     </div>
   )
 
@@ -349,9 +354,7 @@ function CartaoDaPrevia({ p, larga }: { p: PreviaDoReajuste; larga: boolean }) {
 
 /** A confirmação: no computador, a janela; no celular, a tela própria ("Confirmar o reajuste"). */
 function Confirmar({ g, p, exercicio, larga, aoFechar }: { g: GrupoDoReajuste; p: PreviaDoReajuste; exercicio: number; larga: boolean; aoFechar: () => void }) {
-  const [conferi, setConferi] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
-  const [enviando, umaVez] = useUmaVez()
   const navigate = useNavigate()
   const idErro = useId()
   const idConferi = useId()
@@ -359,13 +362,14 @@ function Confirmar({ g, p, exercicio, larga, aoFechar }: { g: GrupoDoReajuste; p
   const icones: NomeIcone[] = ['ministros', 'olho', 'check']
 
   async function reajustar() {
-    if (!conferi) return
     setErro(null)
     const r = await reajustarCobrancas(p.vigente_desde, p.a_partir_de)
     if (r.erro !== null) return setErro(r.erro)
     // a tela das cobranças mostra o reajuste feito (a faixa verde), no lugar do aviso
     navigate(`${CAMINHO_DAS_COBRANCAS}?exercicio=${exercicio}`, { replace: true })
   }
+  // sem o "Conferi", nada é gravado; com ele, uma vez só (o I6 do portão)
+  const conferido = useConferido(reajustar)
 
   const linhas = linhasDaPrevia(p)
   const tabela = (
@@ -426,7 +430,7 @@ function Confirmar({ g, p, exercicio, larga, aoFechar }: { g: GrupoDoReajuste; p
   )
   const caixa = (
     <label className="liberar-conferi" htmlFor={idConferi}>
-      <input id={idConferi} type="checkbox" checked={conferi} onChange={(e) => setConferi(e.target.checked)} />
+      <input id={idConferi} type="checkbox" checked={conferido.conferi} onChange={(e) => conferido.marcar(e.target.checked)} />
       {textoDoConferi(g)}
     </label>
   )
@@ -436,8 +440,8 @@ function Confirmar({ g, p, exercicio, larga, aoFechar }: { g: GrupoDoReajuste; p
     </p>
   )
   const botao = (
-    <button type="submit" className="botao" disabled={!conferi || enviando} aria-describedby={erro ? idErro : undefined}>
-      {enviando ? 'Reajustando…' : textoDoBotao(p.cobrancas)}
+    <button type="submit" className="botao" disabled={!conferido.podeConfirmar} aria-describedby={erro ? idErro : undefined}>
+      {conferido.enviando ? 'Reajustando…' : textoDoBotao(p.cobrancas)}
     </button>
   )
   const formulario = (conteudo: ReactNode) => (
@@ -446,7 +450,7 @@ function Confirmar({ g, p, exercicio, larga, aoFechar }: { g: GrupoDoReajuste; p
       noValidate
       onSubmit={(e) => {
         e.preventDefault()
-        void umaVez(reajustar)
+        void conferido.confirmar()
       }}
     >
       {conteudo}
