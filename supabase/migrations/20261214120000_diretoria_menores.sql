@@ -9,24 +9,30 @@
 --        estreitos. Os dois lados usam a forma NFD sem os acentos e a mesma lista de espaços (a do \s do JavaScript),
 --        escrita por extenso, para não depender do idioma do servidor.
 --   N13. "Presidenta" e "Pastora presidenta" também são o cargo de presidente da igreja.
---   N11, N12 e N14 (e o B1, o I1 e o I2 do portão de 14/12/2026). O acesso de presidente da igreja na eleição parcial
---        é decidido numa função só, interno.acesso_na_parcial, UMA VEZ PARA A PARCIAL INTEIRA (não linha a linha), e a
---        conferência (interno.efeitos_da_parcial) e a página de conferir usam a mesma resposta. Ela olha a diretoria que
---        fica (sem as linhas da parcial e sem quem ela substitui):
+--   N11, N12 e N14 (e o B1, o I1 e o I2 do portão e o R-B1 e o R-I1 da reconferência, de 14/12/2026). O acesso de
+--        presidente da igreja na eleição parcial é decidido numa função só, interno.acesso_na_parcial, UMA VEZ PARA A
+--        PARCIAL INTEIRA (não linha a linha), e a conferência (interno.efeitos_da_parcial) e a página de conferir usam a
+--        mesma resposta. A linha da diretoria "pode ser" de quem tem o acesso se é ligada a ele ou se, escrita só pelo
+--        nome, tem o primeiro e o último nome dele (o R-B1, interno.linha_pode_ser_de). O nome só leva à dúvida, nunca
+--        passa o acesso. Ela olha a diretoria que fica (sem as linhas da parcial e sem quem ela substitui):
 --          - sai um cargo com o nome de presidente: o acesso passa ao eleito (ou quem preside o deixa, se o eleito não é
 --            associado). Fica a dúvida se os cargos de presidente que saem vão para pessoas diferentes; se quem tem o
---            acesso continua noutro cargo com esse nome; ou se o cargo que sai era de outra pessoa e quem tem o acesso
---            continua na diretoria (o I2: o "Presidente da diretoria" de outra pessoa, com o "Pastor titular" que fica);
+--            acesso continua na diretoria, em qualquer cargo (noutro de presidente; ou de "Pastor titular", o I2 e o
+--            R-I1); ou se o cargo que sai não era dele (pela ligação) e ele é ou foi, nesta diretoria, um cargo de outro
+--            nome (o R-I1: o "Pastor titular" dele trocado junto ou antes, ou escrito só pelo nome);
 --          - sai, num cargo de outro nome ("Pastor titular"), quem tem o acesso: o acesso passa se ele sai da diretoria,
---            nenhum cargo que fica tem o nome de presidente, os cargos dele vão para uma pessoa só e ele não teve outro
---            cargo nesta diretoria, trocado antes (N14; e o N12: a linha do próprio eleito, escrita "Presidente", não
---            conta). Se ele continua noutro cargo de presidente, nada muda (o presidente dos jovens do N1). Nos outros
---            casos, fica a dúvida: o N11 (outra pessoa é o "Presidente da diretoria"); ele continua noutro cargo (o
---            tesoureiro); os cargos dele vão para pessoas diferentes (o B1: "Pastor titular" e "Tesoureiro"); ou um
---            cargo dele já saiu antes numa dúvida (o I1: a parcial seguinte, do tesoureiro).
+--            nenhum cargo que fica tem o nome de presidente, a linha que sai é ligada a ele (não só pelo nome), os cargos
+--            dele vão para uma pessoa só e ele não teve outro cargo nesta diretoria, trocado antes (N14; e o N12: a
+--            linha do próprio eleito, escrita "Presidente", não conta). Se ele continua noutro cargo de presidente, nada
+--            muda (o presidente dos jovens do N1). Nos outros casos, fica a dúvida: o N11 (outra pessoa é o "Presidente
+--            da diretoria"); ele continua noutro cargo (o tesoureiro; também escrito só pelo nome, o R-B1); a linha dele
+--            que sai é só pelo nome; os cargos dele vão para pessoas diferentes (o B1: "Pastor titular" e "Tesoureiro");
+--            ou um cargo dele já saiu antes (o I1: a parcial seguinte, do tesoureiro).
 --        Na dúvida, o acesso NÃO muda (erra para menos: só pede a mão da secretaria) e o aviso diz isso. Antes, nesses
 --        casos, o acesso ficava sem aviso (N11) ou passava ao eleito errado (o tesoureiro, os dois cargos de
---        presidente, o B1, o I1 e o I2: errava para mais).
+--        presidente, o B1, o I1, o I2, o R-B1 e o R-I1: errava para mais). Os casos do R-I1 ficam na dúvida até o
+--        presidente responder qual dos dois preside a igreja, o "Pastor titular" ou o "Presidente da diretoria" (a
+--        pergunta 1 do PR).
 --   N16. A página de conferir mostra, antes de aceitar, o que a conferência vai fazer com o acesso:
 --        public.acesso_ao_aceitar_parcial, só para a secretaria e a presidência.
 --   N15 só ganhou o teste (o filtro já estava certo); nada muda aqui.
@@ -66,6 +72,28 @@ revoke all on function interno.cargo_de_presidente(text) from public;
 -- ---------------------------------------------------------------------
 -- 2. N11, N12 e N14: o que a eleição parcial faz com o acesso de presidente da igreja, numa função só
 -- ---------------------------------------------------------------------
+-- R-B1 (reconferência de 14/12/2026): a linha da diretoria pode ser desta pessoa? Ligada a ela; ou, escrita só pelo nome
+-- (a primeira opção do campo), com o primeiro e o último nome dela, sem acento, maiúscula nem pontuação ("Pr. Fulano
+-- Silva" pode ser "Fulano de Tal Silva"). O engano (outra pessoa com o mesmo nome) só leva à dúvida.
+create function interno.linha_pode_ser_de(p_linha_pessoa uuid, p_linha_nome text, p_pessoa uuid, p_nome text)
+returns boolean
+language sql
+immutable
+set search_path = ''
+as $$
+  select case
+           when p_pessoa is null then false
+           when p_linha_pessoa is not null then p_linha_pessoa = p_pessoa
+           else n <> '' and position(' ' || split_part(n, ' ', 1) || ' ' in l) > 0
+                        and position(' ' || reverse(split_part(reverse(n), ' ', 1)) || ' ' in l) > 0
+         end
+  from (select ' ' || btrim(regexp_replace(coalesce(interno.nome_para_comparar(normalize(p_linha_nome, NFC)), ''), '[^a-z0-9]+', ' ', 'g')) || ' ' as l,
+               btrim(regexp_replace(coalesce(interno.nome_para_comparar(normalize(p_nome, NFC)), ''), '[^a-z0-9]+', ' ', 'g')) as n) x;
+$$;
+
+revoke all on function interno.linha_pode_ser_de(uuid, text, uuid, text) from public;
+
+
 -- Para a eleição parcial inteira: null (o acesso não muda e o aviso não fala dele) ou
 --   {"efeito": "passa" | "sai" | "duvida", "de_id", "de" (quem tem o acesso hoje), "para_id", "para" (o eleito),
 --    "posse" (a do eleito)}
@@ -76,6 +104,9 @@ revoke all on function interno.cargo_de_presidente(text) from public;
 --           com o acesso, a dúvida não muda nada e não tem quem avisar (null).
 -- A diretoria que fica não tem as linhas desta parcial nem quem ela substitui, e os cargos de antes contam só da ata
 -- principal e das parciais já conferidas dela: a resposta é a mesma antes de conferir (a página) e ao conferir.
+-- A linha de quem tem o acesso: ligada a ele, ou só pelo nome dele (interno.linha_pode_ser_de, logo acima). O nome
+-- só serve para ficar na dúvida: "o cargo de presidente não era dele" olha só a ligação, e a linha dele só pelo nome
+-- que sai não passa o acesso.
 create function interno.acesso_na_parcial(p_doc public.igreja_documentos)
 returns jsonb
 language plpgsql
@@ -85,28 +116,41 @@ set search_path = ''
 as $$
 declare
   v_atual uuid;
+  v_nome text;                  -- o nome dele, para as linhas escritas só pelo nome
   v_atual_preside boolean;      -- quem tem o acesso fica noutro cargo com o nome de presidente
   v_atual_fica boolean;         -- quem tem o acesso fica na diretoria, em qualquer cargo
   v_outro_presidente boolean;   -- algum cargo que fica tem o nome de presidente
-  v_de_outro boolean;           -- algum cargo de presidente que sai não era de quem tem o acesso
+  v_de_outro boolean;           -- algum cargo de presidente que sai não era ligado a quem tem o acesso
   v_eleitos int;                -- quantas pessoas diferentes recebem os cargos que decidem
   v_trocados int;               -- os cargos de quem tem o acesso que esta parcial troca
+  v_pelo_nome int;              -- desses, os que são dele só pelo nome
   v_meus_cargos int;            -- os cargos que ele teve nesta diretoria (a ata e as parciais conferidas dela)
+  v_outro_nome boolean;         -- algum desses tem outro nome que não o de presidente ("Pastor titular")
   v_eleito public.igreja_diretoria;
   v_efeito text;
 begin
-  select v.pessoa_id into v_atual from public.vinculos_igreja v
+  select v.pessoa_id, p.nome into v_atual, v_nome
+  from public.vinculos_igreja v join public.pessoas p on p.id = v.pessoa_id
   where v.igreja_id = p_doc.igreja_id and v.pastor_presidente and v.fim is null and v.arquivado_em is null
   limit 1;
 
-  select coalesce(bool_or(interno.cargo_de_presidente(w.cargo) and w.pessoa_id = v_atual), false),
-         coalesce(bool_or(w.pessoa_id = v_atual), false),
+  select coalesce(bool_or(interno.cargo_de_presidente(w.cargo) and interno.linha_pode_ser_de(w.pessoa_id, w.nome, v_atual, v_nome)), false),
+         coalesce(bool_or(interno.linha_pode_ser_de(w.pessoa_id, w.nome, v_atual, v_nome)), false),
          coalesce(bool_or(interno.cargo_de_presidente(w.cargo)), false)
     into v_atual_preside, v_atual_fica, v_outro_presidente
   from interno.diretoria_que_vale(p_doc.igreja_id) w
   where w.documento_id <> p_doc.id
     and not exists (select 1 from public.igreja_diretoria g
                     where g.documento_id = p_doc.id and g.substitui_id = w.id and g.arquivado_em is null);
+
+  -- os cargos dele nesta diretoria: os da ata principal e das parciais conferidas dela (também os que esta troca)
+  select count(*), coalesce(bool_or(not interno.cargo_de_presidente(g.cargo)), false)
+    into v_meus_cargos, v_outro_nome
+  from public.igreja_diretoria g join public.igreja_documentos d on d.id = g.documento_id
+  where interno.linha_pode_ser_de(g.pessoa_id, g.nome, v_atual, v_nome)
+    and g.arquivado_em is null and coalesce(g.conferencia, 'conferido') = 'conferido'
+    and g.documento_id <> p_doc.id and d.arquivado_em is null
+    and (d.id = p_doc.recompoe_id or (d.recompoe_id = p_doc.recompoe_id and d.situacao = 'conferido'));
 
   -- 1. os cargos com o nome de presidente que esta parcial troca
   select count(distinct coalesce(e.pessoa_id::text, lower(btrim(e.nome)))), coalesce(bool_or(s.pessoa_id is distinct from v_atual), false)
@@ -122,30 +166,29 @@ begin
     v_efeito := case
                   when v_eleitos > 1 then 'duvida'                -- dois cargos de presidente para pessoas diferentes
                   when v_atual_preside then 'duvida'              -- ele continua noutro cargo com esse nome
-                  when v_atual_fica and v_de_outro then 'duvida'  -- I2: o cargo era de outra pessoa, e ele continua
+                  when v_de_outro and (v_atual_fica or v_outro_nome) then 'duvida'
+                                                                  -- o cargo era de outra pessoa, e ele continua na
+                                                                  --   diretoria (I2) ou é ou foi "Pastor titular" nela,
+                                                                  --   trocado junto, antes ou só pelo nome (R-I1)
                   else 'passa'
                 end;
   elsif v_atual is not null then
     -- 2. quem sai é quem tem o acesso, num cargo de outro nome ("Pastor titular")
-    select count(*), count(distinct coalesce(e.pessoa_id::text, lower(btrim(e.nome))))
-      into v_trocados, v_eleitos
+    select count(*), count(*) filter (where s.pessoa_id is null), count(distinct coalesce(e.pessoa_id::text, lower(btrim(e.nome))))
+      into v_trocados, v_pelo_nome, v_eleitos
     from public.igreja_diretoria e join public.igreja_diretoria s on s.id = e.substitui_id
-    where e.documento_id = p_doc.id and e.arquivado_em is null and s.pessoa_id = v_atual;
+    where e.documento_id = p_doc.id and e.arquivado_em is null and interno.linha_pode_ser_de(s.pessoa_id, s.nome, v_atual, v_nome);
     if v_trocados = 0 then
       return null;
     end if;
     select e.* into v_eleito
     from public.igreja_diretoria e join public.igreja_diretoria s on s.id = e.substitui_id
-    where e.documento_id = p_doc.id and e.arquivado_em is null and s.pessoa_id = v_atual
+    where e.documento_id = p_doc.id and e.arquivado_em is null and interno.linha_pode_ser_de(s.pessoa_id, s.nome, v_atual, v_nome)
     order by e.ordem limit 1;
-    select count(*) into v_meus_cargos
-    from public.igreja_diretoria g join public.igreja_documentos d on d.id = g.documento_id
-    where g.pessoa_id = v_atual and g.arquivado_em is null and coalesce(g.conferencia, 'conferido') = 'conferido'
-      and g.documento_id <> p_doc.id and d.arquivado_em is null
-      and (d.id = p_doc.recompoe_id or (d.recompoe_id = p_doc.recompoe_id and d.situacao = 'conferido'));
     v_efeito := case
                   when v_atual_preside then null                          -- continua presidente pelo outro cargo (N1)
                   when v_atual_fica or v_outro_presidente then 'duvida'   -- ele continua noutro cargo; ou o N11
+                  when v_pelo_nome > 0 then 'duvida'                      -- R-B1: a linha dele que sai é só pelo nome
                   when v_eleitos > 1 then 'duvida'                        -- B1: os cargos dele vão para pessoas diferentes
                   when v_meus_cargos > v_trocados then 'duvida'           -- I1: outro cargo dele saiu antes
                   else 'passa'                                            -- N14 e N12
@@ -162,7 +205,7 @@ begin
   return jsonb_build_object(
     'efeito', v_efeito,
     'de_id', v_atual,
-    'de', (select p.nome from public.pessoas p where p.id = v_atual),
+    'de', v_nome,
     'para_id', v_eleito.pessoa_id,
     'para', v_eleito.nome,
     'posse', v_eleito.inicio);
