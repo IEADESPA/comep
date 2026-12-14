@@ -68,7 +68,11 @@ describe('O ministro em regularização: as correções do portão (28/11/2026)'
     const m = await candidato('aviso')
     await aprovarNaCarga(secretaria, m.pedido)
     await chamar(presidencia, 'select public.ligar_ministro_a_igreja($1, $2, false)', [m.pessoa, igreja])
-    const aviso = await db.query<{ texto: string }>("select texto from public.notificacoes where pessoa_id = $1 and tipo = 'pedido'", [m.pessoa])
+    // o aviso da ligação (o da aprovação, de antes, é outro: aviso_da_aprovacao.test.ts)
+    const aviso = await db.query<{ texto: string }>(
+      "select texto from public.notificacoes where pessoa_id = $1 and tipo = 'pedido' and chave like 'igreja-ligada:%'",
+      [m.pessoa],
+    )
     assert.equal(aviso.rows.length, 1)
     assert.equal(
       aviso.rows[0].texto,

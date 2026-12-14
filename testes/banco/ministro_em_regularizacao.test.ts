@@ -218,9 +218,11 @@ describe('O ministro em regularização: aprovado com a igreja escrita (27/11/20
         [m.pessoa, await pessoaDe(presidencia)],
       )
       assert.deepEqual(linha.rows, [{ igreja_id: igreja, por_presidencia: true, ligado: true }], 'fica o registro de quem ligou')
-      const aviso = await db.query<{ titulo: string; texto: string }>("select titulo, texto from public.notificacoes where pessoa_id = $1 and tipo = 'pedido'", [
-        m.pessoa,
-      ])
+      // o aviso da ligação (o da aprovação, de antes, é outro: aviso_da_aprovacao.test.ts)
+      const aviso = await db.query<{ titulo: string; texto: string }>(
+        "select titulo, texto from public.notificacoes where pessoa_id = $1 and tipo = 'pedido' and chave like 'igreja-ligada:%'",
+        [m.pessoa],
+      )
       assert.equal(aviso.rows.length, 1)
       assert.match(aviso.rows[0].texto, /Igreja Fictícia Cadastrada/)
 
