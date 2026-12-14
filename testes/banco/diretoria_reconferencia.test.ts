@@ -624,13 +624,22 @@ describe('A diretoria das igrejas: as correções da reconferência de 09/12/202
      * ORDEM DADA (a tela manda na ordem do peso do cargo: o tesoureiro antes do "Pastor titular"). Trocas com o mesmo
      * `quem` vão para a mesma pessoa. `pelaFicha`: a secretaria lança a parcial já conferida, sem a página de conferir.
      * `semAcesso`: ninguém tem o acesso quando a página abre (tirado depois de quem preside mandar a parcial).
+     * `nome`: o nome do cadastro de quem tem o acesso. `homonimo`: outro ministro da igreja com esse mesmo nome, sem o
+     * acesso, que entra em `linhas` como `h`.
      * Devolve o que a página mostrou antes ([efeito, de] de cada frase), quem tem o acesso depois e o aviso.
      */
-    async function varios(rotulo: string, linhas: (p: string) => Omit<Membro, 'inicio' | 'fim'>[], trocas: Troca[], opcoes: { pelaFicha?: boolean; semAcesso?: boolean } = {}) {
+    async function varios(
+      rotulo: string,
+      linhas: (p: string, h: string) => Omit<Membro, 'inicio' | 'fim'>[],
+      trocas: Troca[],
+      opcoes: { pelaFicha?: boolean; semAcesso?: boolean; nome?: string; homonimo?: boolean } = {},
+    ) {
       const ig = await igreja(`Igreja Missão Fictícia ${rotulo}`)
       const chave = rotulo.toLowerCase()
-      const pastor = await ministro(`pastor.${chave}@portao.local`, `Presidente Fictício ${rotulo}`, ig, true)
-      const ata = await mandarAta(secretaria, ig, linhas(pessoa[pastor]).map((l) => ({ ...l, inicio: posse, fim })), true)
+      const nome = opcoes.nome ?? `Presidente Fictício ${rotulo}`
+      const pastor = await ministro(`pastor.${chave}@portao.local`, nome, ig, true)
+      const homonimo = opcoes.homonimo ? pessoa[await ministro(`homonimo.${chave}@portao.local`, nome, ig)] : ''
+      const ata = await mandarAta(secretaria, ig, linhas(pessoa[pastor], homonimo).map((l) => ({ ...l, inicio: posse, fim })), true)
       const eleitos: Record<string, Omit<Membro, 'cargo' | 'inicio' | 'fim'>> = {}
       const membros: Membro[] = []
       for (const t of trocas) {
@@ -1024,6 +1033,31 @@ describe('A diretoria das igrejas: as correções da reconferência de 09/12/202
       assert.deepEqual((await previa(parcial)).map((x) => x.efeito), ['passa'])
       await conferir(secretaria, parcial, true)
       assert.deepEqual(await quemPreside(ig), ['Eleito Fictício Acrescentado'])
+    })
+
+    // -----------------------------------------------------------------
+    // A reconferência 2 da #147 (14/12/2026): as duas guardas do nome que nenhum teste segurava (R2-m2)
+    // -----------------------------------------------------------------
+    it('R2-m2 (N6): a linha ligada a OUTRO ministro com o mesmo nome do cadastro não é de quem tem o acesso: a parcial dela não fala do acesso', async () => {
+      for (const [rotulo, linhas] of [
+        // quem tem o acesso não está na ata, e o homônimo é o "Tesoureiro" (no erro, o acesso iria ao novo tesoureiro)
+        ['N6fora', (_p: string, h: string) => [{ cargo: 'Pastor titular', nome: 'Pastor Fictício Outro N6fora' }, { cargo: 'Tesoureiro', pessoa_id: h }]],
+        // quem tem o acesso é o "Pastor titular", e o homônimo, o "Tesoureiro" (no erro, a dúvida)
+        ['N6dele', (p: string, h: string) => [{ cargo: 'Pastor titular', pessoa_id: p }, { cargo: 'Tesoureiro', pessoa_id: h }]],
+      ] as const) {
+        const r = await varios(rotulo, linhas, [{ sai: 'Tesoureiro', quem: 'Tes' }], { homonimo: true })
+        assert.deepEqual(r.antes, [], rotulo)
+        assert.deepEqual(r.depois, [`Presidente Fictício ${rotulo}`], rotulo)
+        assert.doesNotMatch(r.aviso, /acesso/, rotulo)
+      }
+    })
+
+    it('R2-m2 (N3): o primeiro nome dentro de outro nome ("Ana" em "Mariana") não é ele: o "Presidente da diretoria" de outra pessoa não impede o acesso de passar', async () => {
+      const r = await varios('N3', (p) => [{ cargo: 'Pastor presidente', pessoa_id: p }, { cargo: 'Presidente da diretoria', nome: 'Mariana Fictícia N3' }], [{ sai: 'Pastor presidente', quem: 'Pres' }], {
+        nome: 'Ana Fictícia N3',
+      })
+      assert.deepEqual(r.antes, [['passa', 'Ana Fictícia N3']])
+      assert.deepEqual(r.depois, ['Eleito Fictício N3 Pres'])
     })
   })
 
