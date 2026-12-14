@@ -472,7 +472,8 @@ describe('A diretoria das igrejas: as correções da reconferência de 09/12/202
     /**
      * A igreja com a ata `linhas` (quem preside, o ministro com o acesso, entra como `p`); a eleição parcial troca o
      * cargo `sai` pelo eleito (associado, ou só pelo nome), com o nome de cargo `cargoNovo`. Devolve o que a página de
-     * conferir mostrou antes, quem tem o acesso depois de aceitar e o aviso que quem presidia recebeu.
+     * conferir mostrou antes, quem tem o acesso depois de aceitar, o aviso que quem presidia recebeu e o que a página
+     * mostraria depois de conferida (nada: só a parcial esperando a conferência tem o que mostrar).
      */
     async function cenario(rotulo: string, linhas: (p: string) => Omit<Membro, 'inicio' | 'fim'>[], sai: string, cargoNovo = sai, associado = true) {
       const ig = await igreja(`Igreja Missão Fictícia ${rotulo}`)
@@ -484,7 +485,7 @@ describe('A diretoria das igrejas: as correções da reconferência de 09/12/202
       // o erro da página não para o cenário: o que a conferência faz é conferido do mesmo jeito
       const antes = await previa(parcial).catch((e: Error) => e.message)
       await conferir(secretaria, parcial, true)
-      return { antes, depois: await quemPreside(ig), aviso: await avisoDaParcial(pastor) }
+      return { antes, depois: await quemPreside(ig), aviso: await avisoDaParcial(pastor), aposConferir: await previa(parcial) }
     }
     const DUVIDA = (quem: string) =>
       new RegExp(`O acesso de presidente da igreja continua com ${quem}: pela ata, não dá para saber se quem preside a igreja mudou\\. Se mudou, peça à secretaria do COMEP que passe o acesso\\.`)
@@ -508,6 +509,8 @@ describe('A diretoria das igrejas: as correções da reconferência de 09/12/202
       assert.deepEqual(r.depois, ['Presidente Fictício N11'])
       assert.match(r.aviso, DUVIDA('Presidente Fictício N11'))
       assert.deepEqual(r.antes, [{ efeito: 'duvida', de: 'Presidente Fictício N11', para: 'Eleito Fictício N11' }])
+      // conferida, a dúvida continua na diretoria, mas a página não tem mais o que mostrar
+      assert.deepEqual(r.aposConferir, [])
     })
 
     it('quem preside é o "Pastor titular" e também o tesoureiro: a parcial do tesoureiro não passa o acesso ao novo tesoureiro', async () => {
@@ -535,6 +538,18 @@ describe('A diretoria das igrejas: as correções da reconferência de 09/12/202
       assert.deepEqual(r.depois, ['Presidente Fictício N16b'])
       assert.doesNotMatch(r.aviso, /acesso/)
       assert.deepEqual(r.antes, [])
+    })
+
+    it('N16: a parcial recusada não tem o que mostrar, e o acesso não muda', async () => {
+      const ig = await igreja('Igreja Missão Fictícia N16d')
+      const pastor = await ministro('pastor.n16d@menores.local', 'Presidente Fictício N16d', ig, true)
+      const eleito = await ministro('eleito.n16d@menores.local', 'Eleito Fictício N16d', ig)
+      const ata = await mandarAta(secretaria, ig, [{ cargo: 'Presidente', pessoa_id: pessoa[pastor], inicio: posse, fim }], true)
+      const parcial = await parcialEsperando(pastor, ig, ata, 'Presidente', { pessoa_id: pessoa[eleito] })
+      assert.deepEqual(await previa(parcial), [{ efeito: 'passa', de: 'Presidente Fictício N16d', para: 'Eleito Fictício N16d' }])
+      await conferir(secretaria, parcial, false, 'A ata fictícia veio sem a assinatura.')
+      assert.deepEqual(await previa(parcial), [])
+      assert.deepEqual(await quemPreside(ig), ['Presidente Fictício N16d'])
     })
 
     describe('N16: quem pode ver o que a página de conferir mostra do acesso', () => {
