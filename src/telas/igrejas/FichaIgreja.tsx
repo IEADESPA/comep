@@ -12,8 +12,10 @@ import {
   conferirDocumentoIgreja,
   listarDiretoriaIgreja,
   listarDocumentosIgreja,
+  mandatoDoEstatuto,
   NOME_DA_NATUREZA,
   regularizarIgreja,
+  salvarMandatoDoEstatuto,
   situacaoDaIgreja,
   type DocumentoIgreja,
   type MembroDiretoriaIgreja,
@@ -23,10 +25,12 @@ import {
 import { listarEmprestimos, type SituacaoEmprestimo } from '../../dados/patrimonio'
 import { useCarregar } from '../../estado/useCarregar'
 import { useUmaVez } from '../../estado/useUmaVez'
+import { avisoDoEstatutoAoConferir, cargosDaAtaPrincipal, ehParcial, estatutoParaConferir, mudancasEsperando } from '../../utilitarios/diretoria'
+import { FormAcrescentarCargo, FormEleicaoParcial } from './MudancasDaDiretoria'
 import { cnpjValido, formatarCnpj, formatarData, formatarDataDeInstante, hojeIso } from '../../utilitarios/formatos'
 import { MANDE_AQUI, NOME_DO_ITEM, oQueSuspendeu, textoDosDiasParaMandar } from '../../utilitarios/regularizacao'
 import { Limitacoes } from './CadastrarIgreja'
-import { FormDocumento, LinhaDocumento, SeloNivel, type Concluir } from './componentes'
+import { FaixaDoResultado, FormDocumento, LinhaDocumento, SeloNivel, type Concluir } from './componentes'
 import { descreverSituacao, diretoriaEmVigor, type OpcaoMinistro } from './regras'
 import { FiliaisDaIgreja } from './Filiais'
 import { funcaoSemRepetir } from '../../utilitarios/funcaoNoVinculo'
@@ -414,12 +418,62 @@ function AbaDiretoria({
     const r = await listarAssociados()
     return r.erro !== null ? r : ok(r.dados.filter((a) => a.situacao === 'ativo').map<OpcaoMinistro>((a) => ({ pessoa_id: a.pessoa_id, nome: a.nome, numero: a.numero_registro })))
   })
+  const [estatuto, recarregarEstatuto] = useCarregar(() => mandatoDoEstatuto(igreja.id))
+  const lido = estatutoParaConferir(estatuto)
+  const maxAnos = lido.maxAnos
+  const [mudando, setMudando] = useState<'acrescentar' | 'parcial' | null>(null)
   const { vigente, proxima, membros, daAta, antiga } = diretoriaEmVigor(documentos, diretoria)
-  const pendentes = documentos.filter((d) => d.tipo === 'ata_diretoria' && d.situacao === 'pendente')
+  const pendentes = documentos.filter((d) => d.tipo === 'ata_diretoria' && !ehParcial(d) && d.situacao === 'pendente')
+  // rodada 40: os cargos acrescentados à ata e a eleição parcial, conferidos na página própria
+  const esperando = vigente ? mudancasEsperando(vigente, documentos, diretoria) : null
+  const terminou: Concluir = (r, sucesso) => {
+    concluir(r, sucesso)
+    if (r.erro === null) setMudando(null)
+  }
   return (
     <div className="aba-conteudo">
       {pendentes.map((ata) => (
-        <MudancaParaConferir key={ata.id} ata={ata} nova={daAta(ata)} atual={membros} concluir={concluir} />
+        <MudancaParaConferir
+          key={ata.id}
+          ata={ata}
+          nova={daAta(ata)}
+          atual={membros}
+          maxAnos={maxAnos}
+          estatutoPronto={lido.pronto}
+          erroDoEstatuto={lido.erro}
+          lerEstatutoDeNovo={recarregarEstatuto}
+          concluir={concluir}
+        />
+      ))}
+      {vigente && esperando && esperando.acrescentados.length > 0 && (
+        <section className="bloco linha-para-conferir" aria-label="Cargos acrescentados para conferir">
+          <span className="linha-selo">
+            <Selo tipo="analise">Cargo acrescentado</Selo>
+            <span className="detalhe">
+              {esperando.acrescentados.map((m) => m.cargo).join(', ')} · na ata de {formatarData(vigente.valido_de)}
+            </span>
+          </span>
+          <Link to={`/igrejas/conferir/documentos/diretoria/${vigente.id}`} className="botao">
+            Conferir
+          </Link>
+        </section>
+      )}
+      {esperando?.parciais.map((p) => (
+        <section key={p.id} className="bloco linha-para-conferir" aria-label="Eleição parcial para conferir">
+          <span className="linha-selo">
+            <Selo tipo="analise">Eleição parcial</Selo>
+            <span className="detalhe">
+              {diretoria
+                .filter((m) => m.documento_id === p.id)
+                .map((m) => m.cargo)
+                .join(', ')}{' '}
+              · posse em {formatarData(p.valido_de)}
+            </span>
+          </span>
+          <Link to={`/igrejas/conferir/documentos/diretoria/${p.id}`} className="botao">
+            Conferir
+          </Link>
+        </section>
       ))}
       <section className="bloco" aria-labelledby="titulo-diretoria-vigor">
         <h2 id="titulo-diretoria-vigor">Diretoria em vigor</h2>
@@ -456,6 +510,53 @@ function AbaDiretoria({
           </p>
         )}
       </section>
+      {vigente && associados.situacao === 'ok' && (
+        <section className="bloco" aria-label="Mudar a diretoria pela igreja">
+          <h2>Mudar a diretoria pela igreja</h2>
+          <p className="detalhe">Pela secretaria, a mudança entra já conferida, com o motivo na auditoria.</p>
+          {mudando === null ? (
+            <span className="acoes-item">
+              <button type="button" className="botao botao-secundario" onClick={() => setMudando('acrescentar')}>
+                Acrescentar cargo à ata
+              </button>
+              <button type="button" className="botao botao-secundario" onClick={() => setMudando('parcial')}>
+                Registrar a eleição parcial
+              </button>
+            </span>
+          ) : mudando === 'acrescentar' ? (
+            <FormAcrescentarCargo
+              ata={vigente}
+              vigor={membros}
+              ministros={associados.dados}
+              pelaSecretaria
+              aoConcluir={terminou}
+              aoCancelar={() => setMudando(null)}
+            />
+          ) : (
+            <FormEleicaoParcial
+              igrejaId={igreja.id}
+              ata={vigente}
+              principal={cargosDaAtaPrincipal(vigente, diretoria)}
+              vigor={membros}
+              ministros={associados.dados}
+              pelaSecretaria
+              aoConcluir={terminou}
+              aoCancelar={() => setMudando(null)}
+            />
+          )}
+        </section>
+      )}
+      {estatuto.situacao === 'ok' && (
+        <MandatoDoEstatuto
+          key={String(maxAnos)}
+          igrejaId={igreja.id}
+          maxAnos={maxAnos}
+          aoSalvar={(r, sucesso) => {
+            concluir(r, sucesso)
+            if (r.erro === null) recarregarEstatuto()
+          }}
+        />
+      )}
       <details className="acao-recolhida">
         <summary>Registrar a ata nova pela igreja</summary>
         {associados.situacao !== 'ok' ? (
@@ -469,6 +570,7 @@ function AbaDiretoria({
             diretoriaAtual={membros}
             textoBotao="Registrar a ata"
             pelaSecretaria
+            maxAnos={maxAnos}
             aoConcluir={(r) => concluir(r, 'Ata registrada pela secretaria (já conferida).')}
           />
         )}
@@ -477,8 +579,65 @@ function AbaDiretoria({
   )
 }
 
-/** A mudança da diretoria mandada pelo pastor: como estava e como fica, com Recusar e "Conferir e aceitar". */
-function MudancaParaConferir({ ata, nova, atual, concluir }: { ata: DocumentoIgreja; nova: MembroDiretoriaIgreja[]; atual: MembroDiretoriaIgreja[]; concluir: Concluir }) {
+/**
+ * O mandato máximo da diretoria pelo estatuto da igreja (rodada 40, pergunta 1): a secretaria informa, olhando o
+ * estatuto; a ata que passar disso só ganha o aviso (não barra), para quem manda e para quem confere.
+ */
+function MandatoDoEstatuto({ igrejaId, maxAnos, aoSalvar }: { igrejaId: string; maxAnos: number | null; aoSalvar: Concluir }) {
+  const [anos, setAnos] = useState(maxAnos === null ? '' : String(maxAnos))
+  const [enviando, umaVez] = useUmaVez()
+  return (
+    <form
+      className="bloco form-linha form-compacto mandato-do-estatuto"
+      aria-label="Mandato máximo pelo estatuto"
+      onSubmit={(e) => {
+        e.preventDefault()
+        void umaVez(async () => aoSalvar(await salvarMandatoDoEstatuto(igrejaId, anos === '' ? null : Number(anos)), 'Mandato do estatuto salvo.'))
+      }}
+    >
+      <label>
+        Mandato máximo pelo estatuto
+        <select value={anos} onChange={(e) => setAnos(e.target.value)}>
+          <option value="">Não informado</option>
+          {Array.from({ length: 20 }, (_, i) => i + 1).map((n) => (
+            <option key={n} value={n}>
+              {n === 1 ? '1 ano' : `${n} anos`}
+            </option>
+          ))}
+        </select>
+      </label>
+      <button type="submit" className="botao botao-secundario" disabled={enviando || anos === (maxAnos === null ? '' : String(maxAnos))}>
+        Salvar
+      </button>
+      <span className="detalhe">Só avisa: a ata que passar disso vai assim mesmo, com o aviso para quem confere.</span>
+    </form>
+  )
+}
+
+/**
+ * A mudança da diretoria mandada pelo pastor: como estava e como fica, com Recusar e "Conferir e aceitar". Passou do
+ * mandato máximo do estatuto? O aviso fica aqui (só avisa; B1 do portão de 09/12/2026), e o "Conferir e aceitar" espera
+ * o limite carregar. Se a leitura do limite falhou, o botão fica desligado, com o erro e o "Tentar de novo" (N6).
+ */
+function MudancaParaConferir({
+  ata,
+  nova,
+  atual,
+  maxAnos,
+  estatutoPronto,
+  erroDoEstatuto,
+  lerEstatutoDeNovo,
+  concluir,
+}: {
+  ata: DocumentoIgreja
+  nova: MembroDiretoriaIgreja[]
+  atual: MembroDiretoriaIgreja[]
+  maxAnos: number | null
+  estatutoPronto: boolean
+  erroDoEstatuto: string | null
+  lerEstatutoDeNovo: () => void
+  concluir: Concluir
+}) {
   const [recusando, setRecusando] = useState(false)
   const [motivo, setMotivo] = useState('')
   const [enviando, umaVez] = useUmaVez()
@@ -514,12 +673,23 @@ function MudancaParaConferir({ ata, nova, atual, concluir }: { ata: DocumentoIgr
           )
         })}
       </ul>
+      <FaixaDoResultado faixa={avisoDoEstatutoAoConferir(nova, maxAnos)} />
+      {erroDoEstatuto && (
+        <div className="erro-carga" role="alert">
+          <p>
+            <strong>O mandato máximo pelo estatuto não carregou.</strong> {erroDoEstatuto}
+          </p>
+          <button type="button" className="botao botao-secundario" onClick={lerEstatutoDeNovo}>
+            Tentar de novo
+          </button>
+        </div>
+      )}
       {!recusando ? (
         <span className="acoes-item">
           <button type="button" className="botao botao-secundario" disabled={enviando} onClick={() => setRecusando(true)}>
             Recusar
           </button>
-          <button type="button" className="botao" disabled={enviando} onClick={() => void decidir(true)}>
+          <button type="button" className="botao" disabled={enviando || !estatutoPronto} onClick={() => void decidir(true)}>
             Conferir e aceitar
           </button>
         </span>

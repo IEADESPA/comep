@@ -39,11 +39,17 @@ function anotarExcecoes(page: Page): string[] {
 }
 
 /** Clica no "Escolher…" (o rótulo abre a janela do sistema) e escolhe o PDF fictício; depois, o foco no campo (o Tab). */
-async function escolherArquivo(page: Page, rotulo: string, nome: string) {
+async function escolherArquivo(page: Page, rotulo: string, nome: string, { ataDaDiretoria = false } = {}) {
   const janela = page.waitForEvent('filechooser')
   await page.locator('label.zona-envio', { hasText: rotulo }).click()
   await (await janela).setFiles(pdfFicticio(nome))
   expect(await moldura(page), 'depois de escolher o arquivo, a moldura continua na tela').toEqual(NO_LUGAR)
+  if (ataDaDiretoria) {
+    // a ata da diretoria (rodada 40, 9.29): a escolhida vira a caixa no alto, com o "Trocar", no lugar do campo
+    await expect(page.locator('.caixa-ata').filter({ hasText: '1 parte · escolhida' })).toBeInViewport()
+    await expect(page.getByLabel(rotulo, { exact: true })).toHaveCount(0)
+    return
+  }
   await expect(page.getByRole('list', { name: 'Partes escolhidas' }).getByText(nome)).toBeInViewport()
   // o campo escondido também recebe o foco pelo teclado (Tab) e pelo leitor de tela: a página não rola
   await page.getByLabel(rotulo, { exact: true }).focus()
@@ -113,8 +119,8 @@ test.describe('quem preside a igreja, na Minha igreja', () => {
 
   test('defeitos 1 e 2: a diretoria com os cargos novos e, depois, a ata: a tela continua no lugar', async ({ page }) => {
     const excecoes = anotarExcecoes(page)
-    await page.goto('minha-igreja/diretoria')
-    await page.getByText(/^(Mandar a ata nova, com a diretoria|Informar a diretoria \(com a ata\))$/).click()
+    // a ata nova tem página própria (rodada 40, 9.29)
+    await page.goto('minha-igreja/diretoria/ata-nova')
     const cargos = page.getByRole('list', { name: 'Cargos da diretoria' })
     await expect(cargos).toBeVisible()
     const antes = await cargos.getByRole('listitem').count()
@@ -123,7 +129,7 @@ test.describe('quem preside a igreja, na Minha igreja', () => {
       await cargos.getByRole('textbox', { name: `Cargo ${antes + i + 1}`, exact: true }).fill(cargo[0])
       await cargos.getByRole('textbox', { name: `Nome completo ${antes + i + 1}`, exact: true }).fill(cargo[1])
     }
-    await escolherArquivo(page, 'Escolher os arquivos do documento', 'ata-ficticia.pdf')
+    await escolherArquivo(page, 'Escolher os arquivos do documento', 'ata-ficticia.pdf', { ataDaDiretoria: true })
     await foto(page, 'minha-igreja-ata-depois-dos-cargos')
     expect(excecoes, 'nenhuma exceção na página').toEqual([])
   })
