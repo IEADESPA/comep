@@ -70,7 +70,7 @@ describe('Ministros: a revisão do delta (I-1, M-2 e M-4)', () => {
     evangelista = (await db.query<{ id: string }>("select id from public.titulos_ministeriais where nome = 'Evangelista'")).rows[0].id
     igreja = (await db.query<{ id: string }>("insert into public.igrejas (nome, cadastro) values ('Igreja Fictícia do Delta', 'completo') returning id"))
       .rows[0].id
-    await db.query("update public.config_carga_inicial set termina_em = '2026-12-10'")
+    await db.query("update public.config_carga_inicial set termina_em = '2999-12-10'")
   })
 
   // ---------- I-1 ----------
@@ -80,16 +80,16 @@ describe('Ministros: a revisão do delta (I-1, M-2 e M-4)', () => {
     const perfis = await chamar(c.usuario, 'select perfil from public.perfis_acesso')
     assert.equal(perfis.rows.length, 0, 'o candidato não tem perfil nenhum')
     const r = await chamar(c.usuario, 'select public.fim_da_carga_inicial()::text as fim')
-    assert.equal((r.rows[0] as { fim: string }).fim, '2026-12-10')
+    assert.equal((r.rows[0] as { fim: string }).fim, '2999-12-10')
   })
 
   it('I-1: o visitante do site (sem login) também lê a data, e ela acompanha a mudança da presidência', async () => {
     const r = await chamar(null, 'select public.fim_da_carga_inicial()::text as fim')
-    assert.equal((r.rows[0] as { fim: string }).fim, '2026-12-10')
-    await chamar(presidencia, "update public.config_carga_inicial set termina_em = '2026-12-15'")
+    assert.equal((r.rows[0] as { fim: string }).fim, '2999-12-10')
+    await chamar(presidencia, "update public.config_carga_inicial set termina_em = '2999-12-15'")
     const depois = await chamar(null, 'select public.fim_da_carga_inicial()::text as fim')
-    assert.equal((depois.rows[0] as { fim: string }).fim, '2026-12-15')
-    await db.query("update public.config_carga_inicial set termina_em = '2026-12-10'")
+    assert.equal((depois.rows[0] as { fim: string }).fim, '2999-12-15')
+    await db.query("update public.config_carga_inicial set termina_em = '2999-12-10'")
   })
 
   it('I-1: só a data: a configuração continua fechada a quem não é do COMEP, e ninguém de fora muda a data', async () => {
@@ -99,7 +99,7 @@ describe('Ministros: a revisão do delta (I-1, M-2 e M-4)', () => {
     const mudou = await chamar(c.usuario, "update public.config_carga_inicial set termina_em = '2999-01-01' returning 1")
     assert.equal(mudou.rows.length, 0, 'o candidato não muda a data')
     const fim = await db.query<{ fim: string }>('select termina_em::text as fim from public.config_carga_inicial')
-    assert.equal(fim.rows[0].fim, '2026-12-10')
+    assert.equal(fim.rows[0].fim, '2999-12-10')
   })
 
   // ---------- M-2 ----------
