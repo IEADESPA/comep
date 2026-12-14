@@ -16,6 +16,7 @@ import {
   type TipoDocumentoIgreja,
 } from '../../dados/igrejas'
 import { useUmaVez } from '../../estado/useUmaVez'
+import { avisarQueMandou, useAreaCritica } from '../../estado/versaoNova'
 import { formatarData, formatarDataDeInstante, hojeIso } from '../../utilitarios/formatos'
 import {
   diasEntre,
@@ -39,6 +40,7 @@ import {
   faltaNaDiretoria,
   fraseDaSuspensao,
   membrosDaDiretoria,
+  mudarPosse,
   resumoDoDocumento,
   type EstadoDiretoria,
   type OpcaoMinistro,
@@ -307,6 +309,8 @@ function AtualizarDocumento({
   concluir: Concluir
 }) {
   const navigate = useNavigate()
+  // o envio em passos guarda tudo só na tela: a versão nova nunca recarrega sozinha no meio dele (rodada 40, 13.12)
+  useAreaCritica('cadastro', 'o documento')
   const hoje = hojeIso()
   const comDatas = tipo === 'ata_diretoria' || tipo === 'alvara'
   const passos = comDatas ? ['O arquivo', 'As datas novas', 'Conferir e mandar'] : tipo === 'cartao_cnpj' ? ['O arquivo', 'A natureza', 'Conferir e mandar'] : ['O arquivo', 'Conferir e mandar']
@@ -319,7 +323,9 @@ function AtualizarDocumento({
   // S7-02 (a): começa na natureza da igreja; sem ela, nada marcado (o Cartão CNPJ só sai com a escolha)
   const [natureza, setNatureza] = useState<NaturezaJuridica | null>(() => naturezaInicial(dados.igreja.natureza_juridica))
   const [mudaNatureza, setMudaNatureza] = useState(false)
-  const [diretoria, setDiretoria] = useState<EstadoDiretoria>(() => ({ ...diretoriaInicial(diretoriaEmVigor(dados.documentos, dados.diretoria).membros), posse: inicio }))
+  const [diretoria, setDiretoria] = useState<EstadoDiretoria>(() =>
+    mudarPosse(diretoriaInicial(diretoriaEmVigor(dados.documentos, dados.diretoria).membros), inicio),
+  )
   const [erro, setErro] = useState<string | null>(null)
   const [enviando, umaVez] = useUmaVez()
   const titulo = useRef<HTMLHeadingElement>(null)
@@ -360,6 +366,7 @@ function AtualizarDocumento({
       arquivos,
     )
     if (r.erro !== null) return setErro(r.erro)
+    avisarQueMandou()
     const mensagem = `${NOME_DO_DOCUMENTO[tipo]}: enviado. A secretaria vai conferir.`
     concluir(r, mensagem)
     navigate(`/minha-igreja/documentos/${tipo}`, { state: { mensagem } })
@@ -464,70 +471,6 @@ function AtualizarDocumento({
         </button>
       </div>
     </form>
-  )
-}
-
-// ---------------------------------------------------------------------
-// A diretoria (vai com a ata)
-// ---------------------------------------------------------------------
-
-export function DiretoriaDaMinhaIgreja({ dados, concluir }: { dados: DadosDaMinhaIgreja; concluir: Concluir }) {
-  const { igreja, documentos, diretoria, ministros } = dados
-  const { vigente, proxima, membros } = diretoriaEmVigor(documentos, diretoria)
-  const esperando = documentos.filter((d) => d.tipo === 'ata_diretoria' && d.situacao === 'pendente')
-  return (
-    <section className="aba-conteudo" aria-labelledby="titulo-diretoria-minha-igreja">
-      <h3 id="titulo-diretoria-minha-igreja" className="somente-leitor">
-        Diretoria da igreja
-      </h3>
-      <section className="bloco" aria-label="Diretoria em vigor">
-        <h2>Diretoria em vigor</h2>
-        {membros.length === 0 ? (
-          <p className="vazio">A diretoria da igreja ainda não foi informada com a ata.</p>
-        ) : (
-          <ul className="lista-linhas" aria-label="Diretoria da igreja">
-            {membros.map((m) => (
-              <li key={m.id}>
-                <span className="linha-corpo">
-                  <strong>{m.cargo}</strong>
-                  <span>{m.nome}</span>
-                </span>
-                {m.pessoa_id ? <Chip area="pessoas">ministro da igreja</Chip> : <Chip area="assembleias">nome completo</Chip>}
-                {m.fim && <span className="detalhe">até {formatarData(m.fim)}</span>}
-              </li>
-            ))}
-          </ul>
-        )}
-        {vigente && (
-          <p className="detalhe">
-            Mandato de {formatarData(vigente.valido_de)} a {formatarData(vigente.valido_ate)}: vale o menor mandato. Sem a ata nova até
-            lá, a igreja fica suspensa no dia seguinte.
-          </p>
-        )}
-        {proxima && <p className="detalhe">A próxima diretoria já foi conferida: entra sozinha em {formatarData(proxima.valido_de)}.</p>}
-        {esperando.length > 0 && (
-          <p className="linha-selo">
-            <Selo tipo="analise">Ata nova esperando a secretaria</Selo>
-          </p>
-        )}
-      </section>
-      <details className="acao-recolhida">
-        <summary>{membros.length > 0 ? 'Mandar a ata nova, com a diretoria' : 'Informar a diretoria (com a ata)'}</summary>
-        <FormDocumento
-          igrejaId={igreja.id}
-          tipoFixo="ata_diretoria"
-          naturezaDaIgreja={igreja.natureza_juridica}
-          ministros={ministros}
-          diretoriaAtual={membros}
-          textoBotao="Mandar para a secretaria conferir"
-          aoConcluir={(r) => concluir(r, 'Ata e diretoria enviadas: a secretaria vai conferir.')}
-        />
-      </details>
-      <p className="detalhe">
-        Já tem a ata da próxima diretoria? <Link to="/minha-igreja/documentos/ata_diretoria/atualizar">Mande antes de vencer</Link>: ela entra
-        sozinha quando a atual termina.
-      </p>
-    </section>
   )
 }
 

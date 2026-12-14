@@ -14,13 +14,16 @@ export const PERFIS = [
 /**
  * `secretario_igreja` é calculado, não se concede: o secretário da diretoria da igreja a quem quem preside deu o acesso
  * (rodada 36). Abre para ele Minha igreja, só com a aba Ministros. Vem de `minhas_igrejas_para_editar`.
+ * `tesouraria_igreja` também é calculado: o ministro a quem quem preside deu o acesso "Recibos" (rodada 43, R1). Abre
+ * para ele Minha igreja, só com a aba Recibos. Vem de `minhas_igrejas_dos_recibos`.
  */
-export type Perfil = (typeof PERFIS)[number] | 'secretario_igreja'
+export type Perfil = (typeof PERFIS)[number] | 'secretario_igreja' | 'tesouraria_igreja'
 
 export const NOME_DO_PERFIL: Record<Perfil, string> = {
   ministro: 'Ministro',
   presidente_igreja: 'Presidente de igreja',
   secretario_igreja: 'Secretário de igreja, com acesso',
+  tesouraria_igreja: 'Tesouraria de igreja, com acesso',
   secretaria: 'Secretaria',
   tesouraria: 'Tesouraria',
   presidencia: 'Presidência',
@@ -70,14 +73,20 @@ export async function buscarMinhaConta(usuarioId: string): Promise<ResultadoCont
   if (!data) return { tipo: 'sem_cadastro' }
 
   // Os perfis do cargo (mandato em vigor) entram também; se o banco ainda não tiver a função, ficam os dados à mão.
-  // O secretário da igreja com o acesso de quem preside (rodada 36) ganha o perfil calculado `secretario_igreja`.
-  const [doMandato, editar] = await Promise.all([cliente().rpc('meus_perfis'), cliente().rpc('minhas_igrejas_para_editar')])
+  // O secretário da igreja com o acesso de quem preside (rodada 36) ganha o perfil calculado `secretario_igreja`; quem
+  // tem o acesso "Recibos" (rodada 43), o `tesouraria_igreja`.
+  const [doMandato, editar, recibos] = await Promise.all([
+    cliente().rpc('meus_perfis'),
+    cliente().rpc('minhas_igrejas_para_editar'),
+    cliente().rpc('minhas_igrejas_dos_recibos'),
+  ])
   // Outro erro (sem internet, ou o servidor não respondeu a tempo): a conta fica em erro, com o "Tentar de novo". Com os
   // perfis a menos, o menu encolheria e o módulo aberto mostraria "Sem acesso" de engano (portão do tempo limite, I-2).
-  if ([doMandato.error, editar.error].some((e) => e && !ehFuncaoQueFalta(e.code))) return { tipo: 'erro', mensagem: CADASTRO_NAO_CHEGOU }
+  if ([doMandato.error, editar.error, recibos.error].some((e) => e && !ehFuncaoQueFalta(e.code))) return { tipo: 'erro', mensagem: CADASTRO_NAO_CHEGOU }
   const perfis = new Set<Perfil>(data.perfis_acesso.map((p) => p.perfil))
   if (!doMandato.error) for (const p of (doMandato.data as string[] | null) ?? []) if ((PERFIS as readonly string[]).includes(p)) perfis.add(p as Perfil)
   if (!editar.error && ((editar.data as { papel: string }[] | null) ?? []).some((i) => i.papel === 'secretario')) perfis.add('secretario_igreja')
+  if (!recibos.error && ((recibos.data as { papel: string }[] | null) ?? []).some((i) => i.papel === 'recibos')) perfis.add('tesouraria_igreja')
 
   return {
     tipo: 'ok',

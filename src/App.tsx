@@ -6,6 +6,8 @@ import { ITENS_MENU } from './componentes/menu'
 import { ExigeFuncao, ExigePerfil, RotaProtegida } from './componentes/Rotas'
 import { bancoConfigurado } from './dados/cliente'
 import { ProvedorSessao } from './estado/ProvedorSessao'
+import { VigiaDaTrocaDeTela } from './estado/versaoNova'
+import { ConferirDiretoria } from './telas/igrejas/ConferirDiretoria'
 import { Acessos } from './telas/administracao/Acessos'
 import { Auditoria } from './telas/administracao/Auditoria'
 import { ConfigDadosComep } from './telas/administracao/ConfigDadosComep'
@@ -171,6 +173,8 @@ export default function App() {
                 <Route index element={<Financeiro />} />
                 {/* O recibo do pagamento na tesouraria (rodada 39, tela 10.11): imprimir, o cancelado e os de cada ministro */}
                 <Route path="recibos/:id" element={<ReciboNaTesouraria />} />
+                {/* o recibo da igreja (rodada 43, tela 10.15): em Caixa › Modelos exclusivos */}
+                <Route path="caixa/modelos/recibos/:id" element={<ReciboNaTesouraria />} />
                 <Route path="contribuicoes/ministros/:pessoaId" element={<PagamentosDoMinistro />} />
                 <Route path=":parte" element={<Financeiro />} />
                 <Route path=":parte/:sub" element={<Financeiro />} />
@@ -254,10 +258,15 @@ export default function App() {
               <Route path="minha-igreja" element={<Area caminho="/minha-igreja" />}>
                 <Route index element={<MinhaIgreja />} />
                 <Route path=":aba" element={<MinhaIgreja />} />
+                {/* os recibos da igreja (rodada 43, tela 10.14): o recibo aberto e quem vê */}
+                <Route path="recibos/quem-ve" element={<MinhaIgreja />} />
+                <Route path="recibos/:reciboId" element={<MinhaIgreja />} />
                 <Route path="ministros/:pessoaId" element={<MinhaIgreja />} />
                 <Route path="correcao/:campo" element={<MinhaIgreja />} />
                 <Route path="documentos/:tipo" element={<MinhaIgreja />} />
                 <Route path="documentos/:tipo/:parte" element={<MinhaIgreja />} />
+                {/* mudar a diretoria (rodada 40): acrescentar cargo, a eleição parcial e a ata nova */}
+                <Route path="diretoria/:passo" element={<MinhaIgreja />} />
               </Route>
               <Route path="cadastrar-minha-igreja" element={<Area caminho="/cadastrar-minha-igreja" />}>
                 <Route index element={<CadastroDaMinhaIgreja />} />
@@ -276,6 +285,8 @@ export default function App() {
                 <Route path="conferir/documentos" element={<ParaConferir parte="documentos" />} />
                 <Route path="conferir/correcoes" element={<CorrecoesDaIgreja />} />
                 <Route path="conferir/correcoes/:id" element={<ConferirCorrecao daIgreja />} />
+                {/* os cargos acrescentados à ata e a eleição parcial (rodada 40, 9.30) */}
+                <Route path="conferir/documentos/diretoria/:id" element={<ConferirDiretoria />} />
                 <Route path="conferir/:id" element={<AnaliseIgreja />} />
                 <Route path="regularizacao" element={<CentralRegularizacao />} />
                 <Route path="nova" element={<CadastrarIgreja />} />
@@ -344,6 +355,8 @@ export default function App() {
           </Route>
           <Route path="*" element={<PaginaNaoEncontrada />} />
         </Routes>
+        {/* a versão nova que espera entra quando a pessoa muda de tela, fora de um cadastro (rodada 40, 13.12) */}
+        <VigiaDaTrocaDeTela />
       </BrowserRouter>
     </ProvedorSessao>
     </LimiteDeErro>

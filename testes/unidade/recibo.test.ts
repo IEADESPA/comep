@@ -6,15 +6,21 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
+  anosParaEscolher,
   arquivoDoRecibo,
   comoPagou,
   comeco,
   confirmadoNoRecibo,
+  daIgreja,
   dataDoRecibo,
   numeroDoRecibo,
+  oQueAIgrejaPagou,
+  opcoesDoAte,
   oQuePagou,
   partesDaReferencia,
+  telaDaIgrejaSuspensa,
   referenciaDoRecibo,
+  referenteNoRecibo,
   valorPorExtenso,
 } from '../../src/utilitarios/recibo.ts'
 
@@ -93,6 +99,66 @@ describe('as frases curtas das listas e dos avisos', () => {
     assert.equal(comoPagou('Depósito'), 'por depósito')
     assert.equal(comoPagou('Transferência'), 'por transferência')
     assert.equal(comoPagou('Cheque'), 'por cheque')
+    // a entrada ligada pela conta do banco (o recibo da igreja, rodada 43): o PIX continua em maiúsculas
+    assert.equal(comoPagou('Depósito ou PIX'), 'por depósito ou PIX')
+  })
+})
+
+// O recibo para a igreja (rodada 43, tela 10.14): "Recebemos da Igreja …, CNPJ …, referente ao modelo exclusivo …"
+describe('o recibo da igreja', () => {
+  it('"Recebemos da/do/de": pela primeira palavra do nome da igreja', () => {
+    assert.equal(daIgreja('Igreja Evangélica Vida Nova'), 'da')
+    assert.equal(daIgreja('Primeira Igreja Batista'), 'da')
+    assert.equal(daIgreja('Assembleia de Deus Ministério Madureira'), 'da')
+    assert.equal(daIgreja('Comunidade Cristã da Paz'), 'da')
+    assert.equal(daIgreja('Congregação Cristã'), 'da')
+    assert.equal(daIgreja('Missão Rio Verde'), 'da')
+    assert.equal(daIgreja('Ministério do Céu'), 'do')
+    assert.equal(daIgreja('Templo Central'), 'do')
+    assert.equal(daIgreja('Tabernáculo da Fé'), 'do')
+    assert.equal(daIgreja('Centro Evangélico'), 'do')
+    // a sigla e o que não se sabe: "de", que sempre cabe
+    assert.equal(daIgreja('IBFAV'), 'de')
+    assert.equal(daIgreja('  igreja  batista'), 'da')
+    assert.equal(daIgreja(''), 'de')
+  })
+
+  it('o que a igreja pagou: o modelo exclusivo da credencial, com o "ao" e a parte em negrito', () => {
+    assert.deepEqual(referenteNoRecibo({ origem: 'modelo_exclusivo' }), ['ao ', 'modelo exclusivo da credencial', ' dos ministros da igreja'])
+    assert.equal(oQueAIgrejaPagou({ origem: 'modelo_exclusivo' }), 'Modelo exclusivo da credencial')
+  })
+
+  it('o do ministro continua "referente à" mensalidade, anuidade ou taxa', () => {
+    assert.deepEqual(referenteNoRecibo({ origem: 'contribuicao', tipo: 'mensal', competencia: '2027-04-01', exercicio: 2027 }), [
+      'à mensalidade de ',
+      'abril de 2027',
+      ' (exercício 2027/2028)',
+    ])
+    assert.deepEqual(referenteNoRecibo({ origem: 'contribuicao', tipo: 'inscricao', competencia: '2027-04-01', exercicio: 2027 }), [
+      'à ',
+      'taxa de inscrição no COMEP',
+      '',
+    ])
+  })
+
+  it('o ano da lista: os anos que têm recibo, do mais novo; sem recibo, o ano de hoje', () => {
+    assert.deepEqual(anosParaEscolher([{ ano: 2027 }, { ano: 2027 }, { ano: 2026 }], 2028), [2027, 2026])
+    assert.deepEqual(anosParaEscolher([{ ano: 2026 }, { ano: 2028 }], 2028), [2028, 2026])
+    assert.deepEqual(anosParaEscolher([], 2027), [2027])
+  })
+
+  it('"Até quando" o acesso aos recibos: o fim do mandato primeiro, e o fim de cada ano antes dele, a partir de hoje', () => {
+    assert.deepEqual(opcoesDoAte('2028-12-31', '2026-12-09'), [
+      { data: '2028-12-31', texto: '31/12/2028 (o fim do mandato)' },
+      { data: '2027-12-31', texto: '31/12/2027' },
+      { data: '2026-12-31', texto: '31/12/2026' },
+    ])
+    assert.deepEqual(opcoesDoAte('2027-03-15', '2026-12-09'), [
+      { data: '2027-03-15', texto: '15/03/2027 (o fim do mandato)' },
+      { data: '2026-12-31', texto: '31/12/2026' },
+    ])
+    // o mandato que acaba hoje: só ele
+    assert.deepEqual(opcoesDoAte('2026-12-31', '2026-12-31'), [{ data: '2026-12-31', texto: '31/12/2026 (o fim do mandato)' }])
   })
 })
 
@@ -106,5 +172,19 @@ describe('as datas, no fuso de Parauapebas', () => {
   it('a confirmação com a hora', () => {
     assert.equal(confirmadoNoRecibo('2027-04-09T22:42:00Z'), '09/04/2027 às 19h42')
     assert.equal(confirmadoNoRecibo('2027-05-10T23:05:00Z'), '10/05/2027 às 20h05')
+  })
+})
+
+describe('Minha igreja com a igreja suspensa (o portão de 10/12/2026, A5)', () => {
+  it('os recibos são documentos da igreja: quem preside abre a aba Recibos, o "Quem vê" e o recibo do aviso do sino', () => {
+    for (const caminho of ['/minha-igreja/recibos', '/minha-igreja/recibos/quem-ve', '/minha-igreja/recibos/0d6f2a1e-6b1f-4c1d-9a51-2f7c1f0a9b3e']) {
+      assert.equal(telaDaIgrejaSuspensa(caminho), 'recibos', caminho)
+    }
+  })
+
+  it('o resto de Minha igreja continua só com o caminho de volta (rodada 12)', () => {
+    for (const caminho of ['/minha-igreja', '/minha-igreja/documentos', '/minha-igreja/documentos/alvara', '/minha-igreja/diretoria', '/minha-igreja/recibosx']) {
+      assert.equal(telaDaIgrejaSuspensa(caminho), 'caminho-de-volta', caminho)
+    }
   })
 })

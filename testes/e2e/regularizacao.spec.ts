@@ -22,6 +22,7 @@ import {
   sufixoUnico,
   trocarPara,
 } from './ajuda'
+import { esperarACarga } from './carga'
 
 test.use({ storageState: arquivoDaSessao('presidencia') })
 
@@ -41,6 +42,19 @@ async function mandarPelaIgreja(page: Page, documento: string, preencher?: (form
   await expect(mensagemNaTela(page, `${documento}: enviado. Mandado pela secretaria, já entra conferido.`)).toBeVisible()
 }
 
+/** Na ficha da igreja (aba Documentos), a presidência confere o alvará que espera a conferência. */
+async function conferirOAlvara(page: Page, endereco: string) {
+  await page.goto(`${endereco}/documentos`)
+  const conferir = page
+    .getByRole('listitem', { name: 'Alvará de licenciamento' })
+    .filter({ hasText: 'Esperando a conferência' })
+    .getByRole('button', { name: 'Conferir' })
+  // com o comep-teste lento, a ficha já abriu com o erro da carga, e o clique esperou até os 240 s do teste (14/12)
+  await esperarACarga(page, conferir)
+  await conferir.click()
+  await expect(mensagemNaTela(page, 'Alvará de licenciamento: conferido.')).toBeVisible()
+}
+
 test('a igreja suspensa no dia: o caminho de volta com os 30 dias; o alvará do ano seguinte entra sozinho', async ({ page }, info) => {
   test.setTimeout(240_000)
   const sufixo = sufixoUnico(info.project.name)
@@ -57,7 +71,7 @@ test('a igreja suspensa no dia: o caminho de volta com os 30 dias; o alvará do 
   await mandarPelaIgreja(page, 'Estatuto da igreja')
   await mandarPelaIgreja(page, 'Cartão CNPJ')
   await mandarPelaIgreja(page, 'Ata da diretoria', async (form) => {
-    await form.getByLabel('Posse (data da ata) *').fill(dia(0))
+    await form.getByLabel('Posse (data da ata)').fill(dia(0))
     await form.getByLabel('Nome completo 1').fill('Presidente Fictício da Igreja')
   })
   await mandarPelaIgreja(page, 'Alvará de licenciamento', async (form) => {
@@ -94,13 +108,7 @@ test('a igreja suspensa no dia: o caminho de volta com os 30 dias; o alvará do 
 
   // 3. A presidência confere o alvará novo: a igreja volta a ser regular
   await trocarPara(page, 'presidencia')
-  await page.goto(`${endereco}/documentos`)
-  await page
-    .getByRole('listitem', { name: 'Alvará de licenciamento' })
-    .filter({ hasText: 'Esperando a conferência' })
-    .getByRole('button', { name: 'Conferir' })
-    .click()
-  await expect(mensagemNaTela(page, 'Alvará de licenciamento: conferido.')).toBeVisible()
+  await conferirOAlvara(page, endereco)
   await abrirAbaDaIgreja(page, 'Situação')
   await expect(page.getByRole('region', { name: 'A igreja', exact: true })).toContainText('Regular')
 
@@ -125,13 +133,7 @@ test('a igreja suspensa no dia: o caminho de volta com os 30 dias; o alvará do 
 
   // 5. A presidência confere o próximo: no cartão do pastor, "entra sozinho" no dia certo
   await trocarPara(page, 'presidencia')
-  await page.goto(`${endereco}/documentos`)
-  await page
-    .getByRole('listitem', { name: 'Alvará de licenciamento' })
-    .filter({ hasText: 'Esperando a conferência' })
-    .getByRole('button', { name: 'Conferir' })
-    .click()
-  await expect(mensagemNaTela(page, 'Alvará de licenciamento: conferido.')).toBeVisible()
+  await conferirOAlvara(page, endereco)
   await trocarPara(page, sessaoPastor)
   await page.goto('minha-igreja/documentos')
   await expect(page.getByRole('list', { name: 'Documentos da igreja' }).getByRole('link', { name: 'Alvará de licenciamento' })).toContainText(
@@ -178,7 +180,7 @@ test('o pastor cadastra a igreja dele: o convite, os 5 passos e o acompanhamento
       await form.getByRole('button', { name: /^Continuar/ }).click()
       await form.getByRole('button', { name: /^Continuar/ }).click()
       await expect(form.getByText(`Você: ${pastor}`)).toBeVisible()
-      await form.getByLabel('Posse (data da ata) *').fill(dia(0))
+      await form.getByLabel('Posse (data da ata)').fill(dia(0))
       await form.getByRole('button', { name: /^Continuar/ }).click()
       await form.getByLabel('Escolher o estatuto').setInputFiles(pdfFicticio('estatuto.pdf'))
       await form.getByLabel('Escolher o Cartão CNPJ').setInputFiles(pdfFicticio('cartao.pdf'))
