@@ -6,6 +6,8 @@
 // (apoio/notificacoesDeMentira.ts), e escolhe a ordem em que as respostas chegam. Os casos contam as leituras, porque
 // cada uma vai ao banco (e gasta a cota de logs do Supabase): nem uma a menos (o sino ficaria parado, e o toque que
 // falhou, escondido), nem uma a mais (um laço de leituras enquanto o toque grava).
+// Desde o #143 (14/12/2026): o toque que o banco não grava volta o aviso a não lido, com a mensagem no painel (o painel
+// desenhado com o React de verdade, no fim do arquivo), e o "Marcar todos" vai só até a leitura que a tela mostra.
 // Rodar: npm test
 
 import assert from 'node:assert/strict'
