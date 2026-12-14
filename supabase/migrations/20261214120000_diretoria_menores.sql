@@ -82,10 +82,9 @@ immutable
 set search_path = ''
 as $$
   select case
-           when p_pessoa is null then false
            when p_linha_pessoa is not null then p_linha_pessoa = p_pessoa
-           else n <> '' and position(' ' || split_part(n, ' ', 1) || ' ' in l) > 0
-                        and position(' ' || reverse(split_part(reverse(n), ' ', 1)) || ' ' in l) > 0
+           else position(' ' || split_part(n, ' ', 1) || ' ' in l) > 0
+                and position(' ' || reverse(split_part(reverse(n), ' ', 1)) || ' ' in l) > 0
          end
   from (select ' ' || btrim(regexp_replace(coalesce(interno.nome_para_comparar(normalize(p_linha_nome, NFC)), ''), '[^a-z0-9]+', ' ', 'g')) || ' ' as l,
                btrim(regexp_replace(coalesce(interno.nome_para_comparar(normalize(p_nome, NFC)), ''), '[^a-z0-9]+', ' ', 'g')) as n) x;

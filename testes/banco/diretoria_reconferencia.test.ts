@@ -803,8 +803,8 @@ describe('A diretoria das igrejas: as correções da reconferência de 09/12/202
     it('R-B1: quem tem o acesso é "Pastor titular" escrito só pelo nome e "Tesoureiro" ligado a ele; sai do tesoureiro: fica a dúvida', async () => {
       for (const [rotulo, nome] of [
         ['RBum', 'Presidente Fictício RBum'],
-        // o nome escrito de outro jeito: o título na frente, sem o nome do meio, em maiúsculas
-        ['RBpr', 'Pr. PRESIDENTE RBpr'],
+        // o nome escrito de outro jeito: o título na frente, sem o nome do meio, em maiúsculas, com o ponto no fim
+        ['RBpr', 'Pr. PRESIDENTE RBpr.'],
       ] as const) {
         ficaADuvida(await varios(rotulo, (p) => [{ cargo: 'Pastor titular', nome }, { cargo: 'Tesoureiro', pessoa_id: p }], [{ sai: 'Tesoureiro', quem: 'Tes' }]), rotulo)
       }
@@ -824,9 +824,41 @@ describe('A diretoria das igrejas: as correções da reconferência de 09/12/202
     })
 
     it('R-B1: o caso de todo dia continua: o "Presidente" escrito só pelo nome de quem tem o acesso, trocado: o acesso passa ao eleito', async () => {
-      const r = await varios('RBpres', () => [{ cargo: 'Presidente', nome: 'Presidente Fictício RBpres' }, { cargo: 'Tesoureiro', nome: 'Tesoureiro Fictício RBpres' }], [{ sai: 'Presidente', quem: 'Pres' }])
+      // os outros só têm o primeiro nome dele, ou só o último: não são ele
+      const r = await varios(
+        'RBpres',
+        () => [
+          { cargo: 'Presidente', nome: 'Presidente Fictício RBpres' },
+          { cargo: 'Tesoureiro', nome: 'Tesoureiro Fictício RBpres' },
+          { cargo: 'Secretário', nome: 'Presidente Fictício Secretário' },
+        ],
+        [{ sai: 'Presidente', quem: 'Pres' }],
+      )
       assert.deepEqual(r.depois, ['Eleito Fictício RBpres Pres'])
       assert.deepEqual(r.antes, [['passa', 'Presidente Fictício RBpres']])
+    })
+
+    it('R-B1: o nome com o acento separado da letra (colado do PDF) ou com hífen, na ata ou no cadastro, é o mesmo nome', async () => {
+      const agudo = String.fromCharCode(0x301)
+      for (const [rotulo, cadastro, naAta] of [
+        ['Ata', 'Érico Fictício Acento Ata', `E${agudo}rico Fictício Acento Ata`],
+        ['Cadastro', `E${agudo}rico Fictício Acento Cadastro`, 'Érico Fictício Acento Cadastro'],
+        ['Hifen', 'Ana-Clara Fictícia Acento Hifen', 'Ana Clara Fictícia Acento Hifen'],
+      ]) {
+        const ig = await igreja(`Igreja Missão Fictícia Acento ${rotulo}`)
+        const pastor = await ministro(`pastor.acento.${rotulo.toLowerCase()}@portao.local`, cadastro, ig, true)
+        const eleito = await ministro(`eleito.acento.${rotulo.toLowerCase()}@portao.local`, `Eleito Fictício Acento ${rotulo}`, ig)
+        const ata = await mandarAta(secretaria, ig, [{ cargo: 'Pastor titular', nome: naAta, inicio: posse, fim }, { cargo: 'Tesoureiro', pessoa_id: pessoa[pastor], inicio: posse, fim }], true)
+        const parcial = await parcialEsperando(pastor, ig, ata, 'Tesoureiro', { pessoa_id: pessoa[eleito] })
+        assert.deepEqual((await previa(parcial)).map((x) => x.efeito), ['duvida'], rotulo)
+        await conferir(secretaria, parcial, true)
+        assert.deepEqual(await quemPreside(ig), [cadastro], rotulo)
+      }
+    })
+
+    it('R-B1: quem tem o acesso é "Pastor presidente" (ligado) e "Presidente da diretoria" só pelo nome; sai do primeiro: fica a dúvida', async () => {
+      const r = await varios('DoisDeleNome', (p) => [{ cargo: 'Pastor presidente', pessoa_id: p }, { cargo: 'Presidente da diretoria', nome: 'Presidente Fictício DoisDeleNome' }], [{ sai: 'Pastor presidente', quem: 'Pres' }])
+      ficaADuvida(r, 'DoisDeleNome')
     })
 
     it('R-I1: o "Pastor titular" (quem tem o acesso) e o "Presidente da diretoria" (outra pessoa) trocados na mesma parcial: fica a dúvida, seja quem for eleito', async () => {
@@ -860,28 +892,47 @@ describe('A diretoria das igrejas: as correções da reconferência de 09/12/202
       ficaADuvida({ antes, depois: await quemPreside(r.ig), aviso: await avisoDaParcial(r.pastor) }, 'RIseq')
     })
 
-    it('R-I1: a linha do "Pastor titular" (quem tem o acesso) só pelo nome; a parcial do "Presidente da diretoria" de outra pessoa: fica a dúvida', async () => {
-      for (const [rotulo, associado] of [
-        ['RInome', true],
-        ['RInomeleigo', false],
+    it('R-I1: a linha do "Pastor titular" (quem tem o acesso) só pelo nome; a parcial do "Presidente da diretoria" de outra pessoa (com ele ou sem): fica a dúvida', async () => {
+      for (const [rotulo, trocas] of [
+        ['RInome', [{ sai: 'Presidente da diretoria', quem: 'Dir' }]],
+        ['RInomeleigo', [{ sai: 'Presidente da diretoria', quem: 'Dir', associado: false }]],
+        ['RInomejunto', [{ sai: 'Presidente da diretoria', quem: 'Dir' }, { sai: 'Pastor titular', quem: 'Tit' }]],
       ] as const) {
-        const r = await varios(rotulo, () => [{ cargo: 'Pastor titular', nome: `Presidente Fictício ${rotulo}` }, { cargo: 'Presidente da diretoria', nome: `Leigo Fictício ${rotulo}` }], [
-          { sai: 'Presidente da diretoria', quem: 'Dir', associado },
-        ])
+        const r = await varios(rotulo, () => [{ cargo: 'Pastor titular', nome: `Presidente Fictício ${rotulo}` }, { cargo: 'Presidente da diretoria', nome: `Leigo Fictício ${rotulo}` }], [...trocas])
         ficaADuvida(r, rotulo)
       }
     })
 
-    it('Q2: duas atas principais em vigor; ele é "Tesoureiro" na de antes e "Pastor titular" na nova; a parcial do Pastor titular fica na dúvida', async () => {
-      const ig = await igreja('Igreja Missão Fictícia Duas Atas')
-      const pastor = await ministro('pastor.duasatas@portao.local', 'Presidente Fictício Duas Atas', ig, true)
-      const eleito = await ministro('eleito.duasatas@portao.local', 'Eleito Fictício Duas Atas', ig)
-      await mandarAta(secretaria, ig, [{ cargo: 'Tesoureiro', pessoa_id: pessoa[pastor], inicio: somar(hoje, -400), fim: somar(hoje, 300) }], true)
-      const nova = await mandarAta(secretaria, ig, [{ cargo: 'Pastor titular', pessoa_id: pessoa[pastor], inicio: posse, fim }, { cargo: 'Secretário', nome: 'Secretário Fictício Duas Atas', inicio: posse, fim }], true)
-      const parcial = await parcialEsperando(pastor, ig, nova, 'Pastor titular', { pessoa_id: pessoa[eleito] })
-      assert.deepEqual((await previa(parcial)).map((x) => x.efeito), ['duvida'])
+    /**
+     * Duas atas principais em vigor (a de antes não sai quando a nova é conferida): na de antes, ele é "Tesoureiro"
+     * (ligado ou só pelo nome); a parcial troca `sai` da nova. Devolve o que a página mostrou e quem tem o acesso depois.
+     */
+    async function duasAtas(rotulo: string, pelaLigacao: boolean, nova: (p: string) => Omit<Membro, 'inicio' | 'fim'>[], sai: string) {
+      const ig = await igreja(`Igreja Missão Fictícia ${rotulo}`)
+      const pastor = await ministro(`pastor.${rotulo.toLowerCase()}@portao.local`, `Presidente Fictício ${rotulo}`, ig, true)
+      const eleito = await ministro(`eleito.${rotulo.toLowerCase()}@portao.local`, `Eleito Fictício ${rotulo}`, ig)
+      const tesoureiro = pelaLigacao ? { pessoa_id: pessoa[pastor] } : { nome: `Presidente Fictício ${rotulo}` }
+      await mandarAta(secretaria, ig, [{ cargo: 'Tesoureiro', ...tesoureiro, inicio: somar(hoje, -400), fim: somar(hoje, 300) }], true)
+      const ata = await mandarAta(secretaria, ig, nova(pessoa[pastor]).map((l) => ({ ...l, inicio: posse, fim })), true)
+      const parcial = await parcialEsperando(pastor, ig, ata, sai, { pessoa_id: pessoa[eleito] })
+      const efeitos = (await previa(parcial)).map((x) => x.efeito)
       await conferir(secretaria, parcial, true)
-      assert.deepEqual(await quemPreside(ig), ['Presidente Fictício Duas Atas'])
+      return { efeitos, depois: await quemPreside(ig) }
+    }
+
+    it('Q2: duas atas principais em vigor; ele é "Tesoureiro" na de antes (ligado ou só pelo nome) e "Pastor titular" na nova; a parcial do Pastor titular fica na dúvida', async () => {
+      for (const [rotulo, pelaLigacao] of [
+        ['DuasAtas', true],
+        ['DuasAtasNome', false],
+      ] as const) {
+        const r = await duasAtas(rotulo, pelaLigacao, (p) => [{ cargo: 'Pastor titular', pessoa_id: p }, { cargo: 'Secretário', nome: `Secretário Fictício ${rotulo}` }], 'Pastor titular')
+        assert.deepEqual(r, { efeitos: ['duvida'], depois: [`Presidente Fictício ${rotulo}`] }, rotulo)
+      }
+    })
+
+    it('I2 com duas atas principais em vigor: ele é "Tesoureiro" na de antes; a parcial troca o "Presidente da diretoria" (de outra pessoa) da nova: fica a dúvida', async () => {
+      const r = await duasAtas('DuasAtasDir', true, () => [{ cargo: 'Presidente da diretoria', nome: 'Leigo Fictício DuasAtasDir' }, { cargo: 'Secretário', nome: 'Secretário Fictício DuasAtasDir' }], 'Presidente da diretoria')
+      assert.deepEqual(r, { efeitos: ['duvida'], depois: ['Presidente Fictício DuasAtasDir'] })
     })
 
     it('R17: a corrente: ele entra de "Tesoureiro" por uma parcial, sai do "Pastor titular" (dúvida) e depois do "Tesoureiro": o acesso não vai ao novo tesoureiro', async () => {
