@@ -246,6 +246,14 @@ type Montado = Awaited<ReturnType<typeof montar>>
 const anualDe = async (m: Montado, nome: string) => (await m.valoresDe(nome, 'anual'))['2027-05']
 /** Os anuais da prévia: [antes, depois, meses no valor antigo, meses no novo]. */
 const anuaisDaPrevia = (p: Previa) => p.anuais.map((a) => [num(a.valor_antes), num(a.valor_depois), a.meses_antigos, a.meses_novos])
+/** Os meses guardados no plano anual de um associado (`YYYY-MM`). */
+const mesesGuardados = async (m: Montado, nome: string) =>
+  (
+    await m.db.query<{ m: string }>(
+      "select to_char(unnest(meses_do_anual), 'YYYY-MM') as m from public.cobrancas where pessoa_id = $1 and tipo = 'anual' and arquivado_em is null",
+      [m.pessoa[nome]],
+    )
+  ).rows.map((r) => r.m)
 /** A troca do mensal pelo anual, pela tesouraria. */
 const trocarParaAnual = (m: Montado, nome: string) =>
   m.comoQuem(m.tesouraria, () => m.db.query("select interno.escolher_plano($1, 2027, 'anual')", [m.pessoa[nome]]))
@@ -316,6 +324,7 @@ describe('O reajuste das cobranças em aberto (#136, a 10.13 da rodada 42)', () 
         'interno.anual_mes_a_mes(uuid, date, date)',
         'interno.meses_ate_marco(date, integer)',
         'interno.meses_do_anual(public.cobrancas)',
+        'interno.meses_do_anual_pela_historia(public.cobrancas)',
       ]) {
         for (const papel of ['anon', 'authenticated', 'public']) assert.equal(await pode(papel, funcao), false, `${papel} ${funcao}`)
       }
@@ -978,15 +987,8 @@ describe('O reajuste das cobranças em aberto (#136, a 10.13 da rodada 42)', () 
       await trocarParaAnual(m, 'Um')
       assert.equal(await anualDe(m, 'Um'), 183.33)
       await aplicarMigracao(m.db, '20261210090000')
-      const mesesDe = async (nome: string) =>
-        (
-          await m.db.query<{ m: string }>(
-            "select to_char(unnest(meses_do_anual), 'YYYY-MM') as m from public.cobrancas where pessoa_id = $1 and tipo = 'anual' and arquivado_em is null",
-            [m.pessoa[nome]],
-          )
-        ).rows.map((r) => r.m)
-      assert.deepEqual(await mesesDe('Tres'), ['2027-05', '2027-06', '2027-07', '2027-08', '2027-09', '2027-12', '2028-01', '2028-02', '2028-03'])
-      assert.deepEqual(await mesesDe('Um'), ['2027-05', '2027-06', '2027-07', '2027-08', '2027-09', '2027-11', '2027-12', '2028-01', '2028-02', '2028-03'])
+      assert.deepEqual(await mesesGuardados(m, 'Tres'), ['2027-05', '2027-06', '2027-07', '2027-08', '2027-09', '2027-12', '2028-01', '2028-02', '2028-03'])
+      assert.deepEqual(await mesesGuardados(m, 'Um'), ['2027-05', '2027-06', '2027-07', '2027-08', '2027-09', '2027-11', '2027-12', '2028-01', '2028-02', '2028-03'])
       await m.lancarValorNovo()
       await m.reajustar(m.tesouraria, '2027-10-01', '2027-10-01')
       assert.equal(await anualDe(m, 'Tres'), 183.33)
@@ -994,6 +996,54 @@ describe('O reajuste das cobranças em aberto (#136, a 10.13 da rodada 42)', () 
       assert.equal(await anualDe(m, 'Um'), 206.25)
       // o anual da liberação (sem buraco): maio a março, (5 x 220 + 6 x 275)/12
       assert.equal(await anualDe(m, 'AnualDemais'), 229.17)
+    })
+
+    it('o mês com uma mensalidade cancelada pela jubilação e outra trocada pelo plano entra no anual de antes da migração (229,17); o que só foi cancelado, não', async () => {
+      const m = await montar({ antesDe: '20261210090000' })
+      // o Um: outubro cancelado como na jubilação; desfeita a jubilação, a geração refaz outubro, e a troca leva os 11 meses
+      await m.db.query(
+        "update public.cobrancas set situacao = 'cancelada', cancelada_como = 'jubilado', observacao = 'Jubilado (de mentira).' where pessoa_id = $1 and tipo = 'mensal' and competencia = '2027-10-01'",
+        [m.pessoa.Um],
+      )
+      await m.db.query('select interno.gerar_cobrancas_pessoa($1, 2027)', [m.pessoa.Um])
+      await trocarParaAnual(m, 'Um')
+      assert.equal(await anualDe(m, 'Um'), 201.67)
+      // o Presidente: outubro cancelado pela jubilação e NÃO refeito; a troca leva só os outros 10 meses
+      await m.db.query(
+        "update public.cobrancas set situacao = 'cancelada', cancelada_como = 'jubilado', observacao = 'Jubilado (de mentira).' where pessoa_id = $1 and tipo = 'mensal' and competencia = '2027-10-01'",
+        [m.pessoa.Presidente],
+      )
+      await trocarParaAnual(m, 'Presidente')
+      assert.equal(await anualDe(m, 'Presidente'), 275)
+      await aplicarMigracao(m.db, '20261210090000')
+      assert.equal((await mesesGuardados(m, 'Um')).length, 11)
+      const doPresidente = await mesesGuardados(m, 'Presidente')
+      assert.deepEqual([doPresidente.length, doPresidente.includes('2027-10')], [10, false])
+      await m.lancarValorNovo()
+      await m.reajustar(m.tesouraria, '2027-10-01', '2027-10-01')
+      assert.equal(await anualDe(m, 'Um'), 229.17)
+      // o Presidente: (5 x 330 + 5 x 385)/12 = 297,92, sem outubro
+      assert.equal(await anualDe(m, 'Presidente'), 297.92)
+    })
+
+    it('o anual pago antes da migração e estornado depois conta só os meses que substituiu (183,33)', async () => {
+      const m = await montar({ antesDe: '20261210090000' })
+      await trocarParaAnual(m, 'Tres')
+      const anual = await m.cobranca('Tres', 'anual')
+      await m.comoQuem(m.tesouraria, () => m.db.query("select public.registrar_pagamento($1, current_date, 165, 'PIX', null)", [anual.id]))
+      await aplicarMigracao(m.db, '20261210090000')
+      // o estorno (o PIX devolvido) reabre o anual: ele substitui maio a setembro e dezembro a março, não outubro e novembro
+      const lancamento = (await m.db.query<{ id: string }>('select id from public.lancamentos where cobranca_id = $1', [anual.id])).rows[0].id
+      await m.comoQuem(m.tesouraria, () => m.db.query("select public.cancelar_lancamento($1, 'PIX devolvido (de mentira)')", [lancamento]))
+      assert.equal((await m.cobranca('Tres', 'anual')).situacao, 'aberta')
+      await m.lancarValorNovo()
+      assert.deepEqual(anuaisDaPrevia(await m.previa(m.tesouraria, '2027-10-01', '2027-10-01')), [
+        [302.5, 330, 5, 6],
+        [201.67, 229.17, 5, 6],
+        [165, 183.33, 5, 4],
+      ])
+      await m.reajustar(m.tesouraria, '2027-10-01', '2027-10-01')
+      assert.equal(await anualDe(m, 'Tres'), 183.33)
     })
   })
 

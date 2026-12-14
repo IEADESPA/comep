@@ -23,18 +23,22 @@
 --     como mensalidade);
 --   * N2: a prévia da liberação faz a conta do anual da geração (a mesma função) e diz se os meses têm valores
 --     diferentes (a tela deixa de dizer "N/12 do valor" nesse caso).
+-- E as da reconferência 2 (14/12/2026): os meses pela história contam o mês em que a mensalidade cancelada pela
+-- jubilação foi refeita e trocada pelo plano (m1), e valem também para o anual que não guardou os meses, como o pago
+-- de antes desta migração que depois é estornado (m2).
 -- A volta (o plano de volta do PR): cada função recriada volta à versão de antes, letra por letra; saem as funções
 -- novas e a coluna dos meses do anual.
 
 
 -- ---------------------------------------------------------------------
 -- 0. Os meses que o plano anual substitui (N1 e N3 da reconferência). Guardados na cobrança anual: a geração guarda do
---    primeiro mês até março; a troca do mensal pelo anual, só as mensalidades que ela troca. Nulo (o anual lançado
---    fora destas funções): da competência até março, como antes
+--    primeiro mês até março; a troca do mensal pelo anual, só as mensalidades que ela troca. Sem eles (o anual de
+--    antes desta migração que não estava em aberto, como o pago que depois é estornado, ou o lançado fora destas
+--    funções): os meses pela história das mensalidades (m2 da reconferência 2)
 -- ---------------------------------------------------------------------
 alter table public.cobrancas add column meses_do_anual date[];
 comment on column public.cobrancas.meses_do_anual is
-  'Só no plano anual: os meses que ele substitui (o primeiro dia de cada). Nulo: da competência até março.';
+  'Só no plano anual: os meses que ele substitui (o primeiro dia de cada). Nulo: os meses pela história das mensalidades.';
 
 create function interno.meses_ate_marco(p_de date, p_exercicio integer)
 returns date[]
@@ -48,28 +52,47 @@ $$;
 comment on function interno.meses_ate_marco(date, integer) is
   'Os meses (o primeiro dia de cada) de um mês até março, o fim do exercício.';
 
+-- Os meses pela história das mensalidades, da competência a março: fica fora o mês em que alguma mensalidade continuou
+-- (paga, a conferir, em aberto ou cancelada à mão); com só as canceladas pela troca de plano e pela jubilação, o mês
+-- entra se uma delas foi trocada pelo plano (a cancelada pela jubilação a geração refaz, e a troca leva a nova: m1 da
+-- reconferência 2); o mês que nunca teve mensalidade (o anual que nasceu anual) também entra
+create function interno.meses_do_anual_pela_historia(p_cobranca public.cobrancas)
+returns date[]
+language sql
+stable
+set search_path = ''
+as $$
+  select coalesce(array_agg(m.mes order by m.mes), '{}')
+  from unnest(interno.meses_ate_marco(p_cobranca.competencia, p_cobranca.exercicio)) m (mes)
+  cross join lateral (
+    select count(*) filter (where x.situacao <> 'cancelada' or x.cancelada_como is null
+                                  or x.cancelada_como not in ('plano', 'jubilado')) as continuou,
+           count(*) filter (where x.situacao = 'cancelada' and x.cancelada_como = 'plano') as trocadas,
+           count(*) as todas
+    from public.cobrancas x
+    where x.pessoa_id = p_cobranca.pessoa_id and x.exercicio = p_cobranca.exercicio and x.tipo = 'mensal'
+      and x.competencia = m.mes and x.arquivado_em is null
+  ) h
+  where h.continuou = 0 and (h.trocadas > 0 or h.todas = 0);
+$$;
+comment on function interno.meses_do_anual_pela_historia(public.cobrancas) is
+  'Os meses que o plano anual substituiu, pela história das mensalidades (para o anual que não guardou os meses).';
+
 create function interno.meses_do_anual(p_cobranca public.cobrancas)
 returns date[]
 language sql
-immutable
+stable
 set search_path = ''
 as $$
-  select coalesce(p_cobranca.meses_do_anual, interno.meses_ate_marco(p_cobranca.competencia, p_cobranca.exercicio));
+  select coalesce(p_cobranca.meses_do_anual, interno.meses_do_anual_pela_historia(p_cobranca));
 $$;
 comment on function interno.meses_do_anual(public.cobrancas) is
-  'Os meses que o plano anual substitui: os guardados nele ou, sem eles, da competência até março.';
+  'Os meses que o plano anual substitui: os guardados nele ou, sem eles, os meses pela história das mensalidades.';
 
--- o plano anual em aberto de antes desta migração: os meses pela história (da competência a março, menos os meses que
--- continuaram com a mensalidade: paga, a conferir, em aberto ou cancelada por outro motivo que não a troca de plano)
+-- o plano anual em aberto de antes desta migração guarda os meses pela história, como os que nascem daqui em diante (o
+-- pago e o cancelado não são tocados: se um voltar a ficar em aberto, a mesma conta vale na hora)
 update public.cobrancas c
-set meses_do_anual = array(
-      select m.mes
-      from unnest(interno.meses_ate_marco(c.competencia, c.exercicio)) m (mes)
-      where not exists (
-        select 1 from public.cobrancas x
-        where x.pessoa_id = c.pessoa_id and x.exercicio = c.exercicio and x.tipo = 'mensal' and x.competencia = m.mes
-          and x.arquivado_em is null and (x.situacao <> 'cancelada' or x.cancelada_como is distinct from 'plano'))
-      order by m.mes)
+set meses_do_anual = interno.meses_do_anual_pela_historia(c)
 where c.tipo = 'anual' and c.situacao = 'aberta' and c.arquivado_em is null and c.meses_do_anual is null;
 
 
@@ -878,6 +901,7 @@ $$;
 -- ---------------------------------------------------------------------
 revoke all on function interno.meses_ate_marco(date, integer) from public, anon, authenticated;
 revoke all on function interno.meses_do_anual(public.cobrancas) from public, anon, authenticated;
+revoke all on function interno.meses_do_anual_pela_historia(public.cobrancas) from public, anon, authenticated;
 revoke all on function interno.valor_vigente_no_instante(public.categoria_contribuicao, public.tipo_valor, date, timestamptz) from public, anon, authenticated;
 revoke all on function interno.anual_dos_meses(public.categoria_contribuicao, date[]) from public, anon, authenticated;
 revoke all on function interno.anual_mes_a_mes(uuid, date, date) from public, anon, authenticated;
