@@ -971,18 +971,27 @@ describe('O reajuste das cobranças em aberto (#136, a 10.13 da rodada 42)', () 
       const m = await montar({ antesDe: '20261210090000' })
       await trocarParaAnual(m, 'Tres')
       assert.equal(await anualDe(m, 'Tres'), 165)
+      // o Um teve outubro cancelado pela tesouraria (um mês dispensado) antes de trocar: o anual não substituiu outubro
+      await m.comoQuem(m.tesouraria, async () =>
+        m.db.query('select interno.cancelar_cobranca($1, $2)', [(await m.cobranca('Um', 'mensal', '2027-10-01')).id, 'Mês dispensado (de mentira).']),
+      )
+      await trocarParaAnual(m, 'Um')
+      assert.equal(await anualDe(m, 'Um'), 183.33)
       await aplicarMigracao(m.db, '20261210090000')
-      const meses = await m.db.query<{ m: string }>(
-        "select to_char(unnest(meses_do_anual), 'YYYY-MM') as m from public.cobrancas where pessoa_id = $1 and tipo = 'anual' and arquivado_em is null",
-        [m.pessoa.Tres],
-      )
-      assert.deepEqual(
-        meses.rows.map((r) => r.m),
-        ['2027-05', '2027-06', '2027-07', '2027-08', '2027-09', '2027-12', '2028-01', '2028-02', '2028-03'],
-      )
+      const mesesDe = async (nome: string) =>
+        (
+          await m.db.query<{ m: string }>(
+            "select to_char(unnest(meses_do_anual), 'YYYY-MM') as m from public.cobrancas where pessoa_id = $1 and tipo = 'anual' and arquivado_em is null",
+            [m.pessoa[nome]],
+          )
+        ).rows.map((r) => r.m)
+      assert.deepEqual(await mesesDe('Tres'), ['2027-05', '2027-06', '2027-07', '2027-08', '2027-09', '2027-12', '2028-01', '2028-02', '2028-03'])
+      assert.deepEqual(await mesesDe('Um'), ['2027-05', '2027-06', '2027-07', '2027-08', '2027-09', '2027-11', '2027-12', '2028-01', '2028-02', '2028-03'])
       await m.lancarValorNovo()
       await m.reajustar(m.tesouraria, '2027-10-01', '2027-10-01')
       assert.equal(await anualDe(m, 'Tres'), 183.33)
+      // o Um: (5 x 220 + 5 x 275)/12 = 206,25, sem o outubro dispensado
+      assert.equal(await anualDe(m, 'Um'), 206.25)
       // o anual da liberação (sem buraco): maio a março, (5 x 220 + 6 x 275)/12
       assert.equal(await anualDe(m, 'AnualDemais'), 229.17)
     })
