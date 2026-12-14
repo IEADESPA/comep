@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Aviso, BotaoConfirmar, Carregando, ErroDaConta, Mensagem, MostrarCarga } from '../../componentes/Basicos'
 import { Icone } from '../../componentes/Icone'
 import { CabecalhoTela, Selo, type TipoSelo } from '../../componentes/Telas'
@@ -11,6 +11,7 @@ import { useSessao } from '../../estado/contexto'
 import { useCargaInicial } from '../../estado/useCargaInicial'
 import { avisarQueMandou, useAreaCritica } from '../../estado/versaoNova'
 import { useCarregar } from '../../estado/useCarregar'
+import { useRespostaDoPedido } from '../../estado/useRespostaDoPedido'
 import { aprovadoNaCargaInicial } from '../../utilitarios/cargaInicial'
 import { anoDoDesde } from '../../utilitarios/desdeDoTitulo'
 import { cpfMascarado, formatarData, formatarDataDeInstante, horaCurta, numeroDoRegistro } from '../../utilitarios/formatos'
@@ -89,6 +90,9 @@ function ConteudoMeuPedido({ pessoaId, jaEhMinistro }: { pessoaId: string; jaEhM
 
   // aprovado: a conta ganha o perfil de ministro, e o sistema se abre (o menu completo)
   const situacao = carga.situacao === 'ok' ? carga.dados.pedido?.situacao : undefined
+  // esperando a resposta ("Pode guardar o celular"): a tela confere sozinha e carrega de novo quando ela chega (#154)
+  const buscarPedido = useCallback(() => meuPedido(pessoaId), [pessoaId])
+  useRespostaDoPedido(situacao, buscarPedido, recarregar)
   const jaRecarregou = useRef(false)
   useEffect(() => {
     if (situacao === 'aprovado' && !jaEhMinistro && !jaRecarregou.current) {
