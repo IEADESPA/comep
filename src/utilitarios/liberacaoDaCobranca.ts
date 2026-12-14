@@ -47,7 +47,8 @@ export type SituacaoDaLiberacao = {
     primeiro_vencimento: string | null
     meses_do_anual: number
     vencimento_anual: string | null
-    anual: { categoria: CategoriaDaLiberacao; inteiro: number; valor: number }[]
+    /** O anual que nasce, por categoria: `mes_a_mes` diz que os meses têm valores diferentes (um valor novo já lançado). */
+    anual: { categoria: CategoriaDaLiberacao; inteiro: number; valor: number; mes_a_mes: boolean }[]
   }
 }
 
@@ -213,12 +214,20 @@ export function textoDasMensalidades(s: SituacaoDaLiberacao): Trecho[] {
   return trechos
 }
 
-/** O plano anual na confirmação (R1: proporcional aos meses que nascem). Nulo sem valor anual. */
+/**
+ * O plano anual na confirmação (R1: proporcional aos meses que nascem). Com um valor novo já lançado no meio do
+ * exercício, cada mês vale o anual em vigor nele, e o texto diz isso em vez de "N/12 do valor". Nulo sem valor anual.
+ */
 export function textoDoAnual(s: SituacaoDaLiberacao, curto: boolean): Trecho[] | null {
   const n = s.nasce
   if (n.anual.length === 0 || !n.vencimento_anual || !n.primeira_competencia) return null
   const vence = formatarData(n.vencimento_anual)
   const valores = n.anual.map((a) => reais(a.valor)).join(' e ')
+  if (n.anual.some((a) => a.mes_a_mes)) {
+    return curto
+      ? [{ forte: 'Plano anual:' }, ` cada mês pelo valor em vigor nele, vence em ${vence}.`]
+      : [{ forte: 'Plano anual:' }, ` cobre de ${nomeDoMes(n.primeira_competencia)} a março, cada mês pelo valor em vigor nele (${valores}), e vence em ${vence}.`]
+  }
   if (n.meses_do_anual === 12) {
     return curto
       ? [{ forte: 'Plano anual:' }, ` o valor inteiro, vence em ${vence}.`]

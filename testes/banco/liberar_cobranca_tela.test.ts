@@ -53,7 +53,7 @@ type Situacao = {
     primeiro_vencimento: string | null
     meses_do_anual: number
     vencimento_anual: string | null
-    anual: { categoria: string; inteiro: number; valor: number }[]
+    anual: { categoria: string; inteiro: number; valor: number; mes_a_mes: boolean }[]
   }
 }
 
@@ -312,12 +312,47 @@ describe('A tela "Liberar a cobrança automática" (#135, a 10.12 revista da rod
       const m = await montar({ comAssembleia: true })
       const s = await m.situacaoEm(m.tesouraria, '2027-04-26')
       assert.deepEqual(
-        s.nasce.anual.map((a) => [a.categoria, Number(a.inteiro), Number(a.valor)]).sort(),
+        s.nasce.anual.map((a) => [a.categoria, Number(a.inteiro), Number(a.valor), a.mes_a_mes]).sort(),
         [
-          ['nao_presidente', 200, 183.33],
-          ['presidente_igreja', 400, 366.67],
+          ['nao_presidente', 200, 183.33, false],
+          ['presidente_igreja', 400, 366.67, false],
         ],
       )
+    })
+
+    it('com um valor de outubro já lançado (o N2 da reconferência): a prévia é a conta da geração, mês a mês (330,00 e 229,17)', async () => {
+      const m = await montar({ comAssembleia: true })
+      // os anuais do exemplo do reajuste: 330 e 220 desde abril; 385 e 275 desde outubro, aprovados na mesma AGO
+      await m.db.query("update public.valores_contribuicao set arquivado_em = now() where arquivado_em is null and tipo = 'anual'")
+      await m.db.query(
+        `insert into public.valores_contribuicao (categoria, tipo, valor, vigente_desde, aprovado_em_assembleia, ata, observacao) values
+           ('presidente_igreja', 'anual', 330, '2027-04-01', '2027-04-24', '02/2027', 'De mentira.'),
+           ('nao_presidente',    'anual', 220, '2027-04-01', '2027-04-24', '02/2027', 'De mentira.'),
+           ('presidente_igreja', 'anual', 385, '2027-10-01', '2027-04-24', '02/2027', 'De mentira.'),
+           ('nao_presidente',    'anual', 275, '2027-10-01', '2027-04-24', '02/2027', 'De mentira.')`,
+      )
+      await m.db.query("insert into public.planos_contribuicao (pessoa_id, exercicio, tipo) values ($1, 2027, 'anual'), ($2, 2027, 'anual')", [
+        m.pessoa.dois,
+        m.pessoa.presidente,
+      ])
+      const s = await m.situacaoEm(m.tesouraria, '2027-04-26')
+      // maio a setembro no de abril e outubro a março no de outubro: (5 x 330 + 6 x 385)/12 e (5 x 220 + 6 x 275)/12
+      assert.deepEqual(
+        s.nasce.anual.map((a) => [a.categoria, Number(a.inteiro), Number(a.valor), a.mes_a_mes]).sort(),
+        [
+          ['nao_presidente', 220, 229.17, true],
+          ['presidente_igreja', 330, 330, true],
+        ],
+      )
+      assert.equal(s.nasce.meses_do_anual, 11)
+      await m.liberarEm(m.tesouraria, '2027-04-26')
+      const nasceram = await m.db.query<{ pessoa_id: string; valor: string }>(
+        "select pessoa_id, valor::text as valor from public.cobrancas where tipo = 'anual' and arquivado_em is null",
+      )
+      const doAnual = (pessoa: string) => Number(nasceram.rows.find((c) => c.pessoa_id === pessoa)?.valor)
+      assert.equal(nasceram.rows.length, 2)
+      assert.equal(doAnual(m.pessoa.dois), 229.17)
+      assert.equal(doAnual(m.pessoa.presidente), 330)
     })
 
     it('o anual inteiro vence na AGO, mas nunca antes do dia da liberação (a AGO em 03/04, liberada em 05/04: 10/04)', async () => {

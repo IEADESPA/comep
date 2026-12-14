@@ -79,8 +79,8 @@ function situacao(extra: Partial<SituacaoDaLiberacao> = {}, nasce: Partial<Situa
       meses_do_anual: 11,
       vencimento_anual: '2027-05-10',
       anual: [
-        { categoria: 'presidente_igreja', inteiro: 330, valor: 302.5 },
-        { categoria: 'nao_presidente', inteiro: 220, valor: 201.67 },
+        { categoria: 'presidente_igreja', inteiro: 330, valor: 302.5, mes_a_mes: false },
+        { categoria: 'nao_presidente', inteiro: 220, valor: 201.67, mes_a_mes: false },
       ],
       ...nasce,
     },
@@ -127,8 +127,39 @@ describe('a confirmação (o desenho aprovado: liberada em 26/04/2027)', () => {
       'Plano anual: cobre de maio a março, 11/12 do valor (R$ 302,50 e R$ 201,67), e vence em 10/05/2027.',
     )
     assert.equal(texto(textoDoAnual(situacao(), true) ?? []), 'Plano anual: 11/12 do valor, vence em 10/05/2027.')
-    const inteiro = situacao({}, { meses_do_anual: 12, vencimento_anual: '2027-04-30', anual: [{ categoria: 'presidente_igreja', inteiro: 330, valor: 330 }] })
+    const inteiro = situacao({}, { meses_do_anual: 12, vencimento_anual: '2027-04-30', anual: [{ categoria: 'presidente_igreja', inteiro: 330, valor: 330, mes_a_mes: false }] })
     assert.equal(texto(textoDoAnual(inteiro, false) ?? []), 'Plano anual: o valor inteiro (R$ 330,00), vence em 30/04/2027.')
+  })
+
+  it('com um valor novo já lançado no meio do exercício, os meses têm valores diferentes: "cada mês pelo valor em vigor nele" (N2)', () => {
+    const mesAMes = situacao({}, {
+      anual: [
+        { categoria: 'presidente_igreja', inteiro: 330, valor: 330, mes_a_mes: true },
+        { categoria: 'nao_presidente', inteiro: 220, valor: 229.17, mes_a_mes: true },
+      ],
+    })
+    assert.equal(
+      texto(textoDoAnual(mesAMes, false) ?? []),
+      'Plano anual: cobre de maio a março, cada mês pelo valor em vigor nele (R$ 330,00 e R$ 229,17), e vence em 10/05/2027.',
+    )
+    assert.equal(texto(textoDoAnual(mesAMes, true) ?? []), 'Plano anual: cada mês pelo valor em vigor nele, vence em 10/05/2027.')
+    // os 12 meses também: não é "o valor inteiro"; basta uma categoria com o valor novo
+    const doze = situacao(
+      {},
+      {
+        meses_do_anual: 12,
+        primeira_competencia: '2027-04-01',
+        vencimento_anual: '2027-04-30',
+        anual: [
+          { categoria: 'presidente_igreja', inteiro: 330, valor: 357.5, mes_a_mes: true },
+          { categoria: 'nao_presidente', inteiro: 220, valor: 220, mes_a_mes: false },
+        ],
+      },
+    )
+    assert.equal(
+      texto(textoDoAnual(doze, false) ?? []),
+      'Plano anual: cobre de abril a março, cada mês pelo valor em vigor nele (R$ 357,50 e R$ 220,00), e vence em 30/04/2027.',
+    )
   })
 
   it('quem recebe: os ativos menos os jubilados; gera na hora (a pergunta 3)', () => {
