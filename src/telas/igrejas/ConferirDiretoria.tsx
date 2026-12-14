@@ -5,7 +5,8 @@
 //     aceita, quem sai deixa o cargo na véspera da posse.
 // Passou do mandato máximo do estatuto da igreja? A secretaria vê o aviso aqui (só avisa; resposta 1 da rodada 40).
 // Recusou? O motivo vai no sino para quem preside, que corrige ali mesmo. No celular, como no desenho: a seta de voltar
-// à fila no alto, sem o "Ao aceitar" do lado, e os dois botões numa linha.
+// à fila no alto, sem o "Ao aceitar" do lado, e os dois botões numa linha. Na parcial do cargo de presidente, o "Ao
+// aceitar" diz o que acontece com o acesso de presidente da igreja (N16 da #147; o banco decide).
 import { useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { Aviso, Mensagem, MostrarCarga } from '../../componentes/Basicos'
@@ -15,6 +16,7 @@ import { Selo } from '../../componentes/Telas'
 import { buscarIgreja } from '../../dados/cadastros'
 import { ok } from '../../dados/cliente'
 import {
+  acessoAoAceitarParcial,
   conferirCargosAcrescentados,
   conferirDocumentoIgreja,
   documentoIgreja,
@@ -23,6 +25,7 @@ import {
   mandatoDoEstatuto,
   nomesDasPessoas,
   numerosDosMinistros,
+  type AcessoNaParcial,
   type DocumentoIgreja,
   type MembroDiretoriaIgreja,
 } from '../../dados/igrejas'
@@ -39,6 +42,7 @@ import {
   composicaoDaAta,
   diretoriaEmVigor,
   ehParcial,
+  frasesDoAcesso,
   mudancasEsperando,
   ondeProcurarNaAta,
   textoDePartes,
@@ -63,8 +67,16 @@ export function ConferirDiretoria() {
     if (diretoria.erro !== null) return diretoria
     const pessoas = diretoria.dados.map((m) => m.pessoa_id).filter((p): p is string => p !== null)
     const quem = [doc.dados.enviado_por, ...diretoria.dados.map((m) => m.acrescentado_por)].filter((p): p is string => p !== null)
-    const [numeros, nomes, estatuto] = await Promise.all([numerosDosMinistros(pessoas), nomesDasPessoas(quem), mandatoDoEstatuto(igrejaId)])
+    // o acesso de presidente, só na parcial esperando: sem ele, a página não abre (a secretaria não aceita sem saber)
+    const parcialEsperando = ehParcial(doc.dados) && doc.dados.situacao === 'pendente'
+    const [numeros, nomes, estatuto, acesso] = await Promise.all([
+      numerosDosMinistros(pessoas),
+      nomesDasPessoas(quem),
+      mandatoDoEstatuto(igrejaId),
+      parcialEsperando ? acessoAoAceitarParcial(id) : Promise.resolve(ok<AcessoNaParcial[]>([])),
+    ])
     if (estatuto.erro !== null) return estatuto
+    if (acesso.erro !== null) return acesso
     return ok({
       doc: doc.dados,
       igreja: igreja.dados,
@@ -74,6 +86,7 @@ export function ConferirDiretoria() {
       numeros: numeros.erro === null ? numeros.dados : new Map<string, number>(),
       nomes: nomes.erro === null ? nomes.dados : new Map<string, string>(),
       maxAnos: estatuto.dados,
+      acesso: acesso.dados,
     })
   })
   return (
@@ -98,7 +111,7 @@ export function ConferirDiretoria() {
               </Aviso>
             )
           }
-          const { doc, igreja, documentos, diretoria, numeros, nomes, maxAnos } = d
+          const { doc, igreja, documentos, diretoria, numeros, nomes, maxAnos, acesso } = d
           /** A igreja no alto; no celular, embaixo do nome, o que veio (como no desenho). */
           const cabecalho = (oQueVeio: string) => (
             <section className="conferir-diretoria-igreja" aria-label="A igreja">
@@ -129,6 +142,7 @@ export function ConferirDiretoria() {
                   quem={quem}
                   por={nomes.get(doc.enviado_por ?? '')}
                   maxAnos={maxAnos}
+                  acesso={acesso}
                 />
               </>
             )
@@ -359,6 +373,7 @@ function ConferirParcial({
   quem,
   por,
   maxAnos,
+  acesso,
 }: {
   parcial: DocumentoIgreja
   principal: DocumentoIgreja
@@ -367,6 +382,7 @@ function ConferirParcial({
   quem: (m: { pessoa_id: string | null }) => string
   por: string | undefined
   maxAnos: number | null
+  acesso: AcessoNaParcial[]
 }) {
   const posse = parcial.valido_de ?? ''
   const vigor = diretoriaEmVigor(documentos, diretoria).membros
@@ -386,6 +402,7 @@ function ConferirParcial({
     saem.map(({ e, saiu }) => ({ nome: e.nome, inicio: e.inicio, saiu: saiu?.nome })),
     posse,
   )
+  const frasesDeAcesso = frasesDoAcesso(acesso)
   const validade =
     comoFica.validade < fimDaDiretoria
       ? `A diretoria passa a valer só até ${formatarData(comoFica.validade)}: é o menor mandato.`
@@ -458,6 +475,12 @@ function ConferirParcial({
             {validade}
           </span>
         </p>
+        {frasesDeAcesso.length > 0 && (
+          <p className="nota-com-icone so-celular">
+            <Icone nome="chave" tamanho={16} />
+            <span>{frasesDeAcesso.join(' ')}</span>
+          </p>
+        )}
         <Decisao rotulo="Eleição parcial" aoDecidir={(aceito, motivo) => conferirDocumentoIgreja(parcial.id, aceito, motivo)} />
       </div>
       <aside className="coluna-lado so-computador">
@@ -506,6 +529,11 @@ function ConferirParcial({
                 </>
               )}
             </ItemComIcone>
+            {frasesDeAcesso.map((f) => (
+              <ItemComIcone key={f} icone="chave">
+                {f}
+              </ItemComIcone>
+            ))}
           </ul>
         </section>
       </aside>

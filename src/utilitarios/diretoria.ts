@@ -2,7 +2,7 @@
 // duas datas e os atalhos (9.29, opção 2), o aviso do estatuto, a diretoria em vigor com os cargos acrescentados e as
 // eleições parciais, o que espera a secretaria, o histórico e o "como a diretoria vai ficar". As regras valem no banco
 // (interno.diretoria_que_vale, acrescentar_cargos e a eleição parcial); aqui é o que a tela mostra antes e depois.
-import type { DocumentoIgreja, MembroDiretoriaIgreja, MembroNovo } from '../dados/igrejas'
+import type { AcessoNaParcial, DocumentoIgreja, MembroDiretoriaIgreja, MembroNovo } from '../dados/igrejas'
 import type { Carga } from './carga.ts'
 import { diaIsoDeInstante, formatarData, formatarDataDeInstante, hojeIso } from './formatos.ts'
 import { fimDoMandato, somarDias } from './regularizacao.ts'
@@ -174,22 +174,39 @@ const conferido = (m: Membro) => (m.conferencia ?? 'conferido') === 'conferido'
 const pelaOrdem = (a: Membro, b: Membro) => (a.ordem ?? 0) - (b.ordem ?? 0)
 
 /**
- * O cargo de presidente da igreja, como a ata escreve: "Presidente", "Presidente da igreja" (e o nome da igreja
- * depois), "Pastor presidente", "Pr. presidente", "Pastor-presidente", "Diretor Presidente", "Presidente da diretoria",
- * "Presidente geral" (com ou sem acento e maiúsculas; o hífen conta como espaço). Não é o vice, o do conselho fiscal, o
- * ex-presidente nem o presidente de um grupo da igreja ("Presidente da associação de jovens"). A mesma regra do banco
+ * O cargo de presidente da igreja, como a ata escreve: "Presidente" (ou "Presidenta"), "Presidente da igreja" (e o
+ * nome da igreja depois), "Pastor presidente", "Pr. presidente", "Pastor-presidente", "Diretor Presidente", "Presidente
+ * da diretoria", "Presidente geral" (com ou sem acento, composto ou decomposto, e maiúsculas; o hífen e qualquer espaço,
+ * também o que não quebra, contam como espaço). Não é o vice, o do conselho fiscal, o ex-presidente nem o presidente de
+ * um grupo da igreja ("Presidente da associação de jovens"). A mesma regra do banco, passo a passo
  * (interno.cargo_de_presidente, que passa o acesso na eleição parcial): a ordem da tela e o acesso combinam (M7 do
- * portão e N1 a N3 da reconferência de 09/12/2026).
+ * portão, N1 a N3 da reconferência de 09/12/2026, N10 e N13 da #147).
  */
 const CARGO_DE_PRESIDENTE =
-  /^((pastora?|pra?\.?|diretora?) )?presidente( geral| (da|de|desta) igreja( .+)?| da diretoria( executiva)?| da (associacao|instituicao))?$/
+  /^((pastora?|pra?\.?|diretora?) )?president[ae]( geral| (da|de|desta) igreja( .+)?| da diretoria( executiva)?| da (associacao|instituicao))?$/
+/** Os espaços (os do \s do JavaScript), escritos por extenso como no banco, que assim não depende do idioma do servidor. */
+const ESPACOS = /[\t\n\v\f\r \u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]+/g
 export function ehCargoDePresidente(cargo: string): boolean {
   return CARGO_DE_PRESIDENTE.test(
     semAcento(cargo)
       .toLowerCase()
       .replace(/[-\u2010-\u2015]/g, ' ')
-      .replace(/\s+/g, ' ')
+      .replace(ESPACOS, ' ')
       .trim(),
+  )
+}
+
+/**
+ * O que a conferência da eleição parcial faz com o acesso de presidente da igreja, dito antes de aceitar (N16 da
+ * #147). Quem decide é o banco (interno.acesso_na_parcial, a mesma função da conferência); aqui, só as frases.
+ */
+export function frasesDoAcesso(acessos: AcessoNaParcial[]): string[] {
+  return acessos.map((a) =>
+    a.efeito === 'passa'
+      ? `O acesso de presidente da igreja passa ${a.de ? `de ${a.de} ` : ''}para ${a.para}.`
+      : a.efeito === 'sai'
+        ? `${a.de} deixa o acesso de presidente da igreja, e a igreja fica sem esse acesso até ${a.para} se associar ao COMEP.`
+        : `O acesso de presidente da igreja continua com ${a.de}: pela ata, não dá para saber se quem preside a igreja mudou. Se mudou, marque o novo presidente na ficha do ministro.`,
   )
 }
 

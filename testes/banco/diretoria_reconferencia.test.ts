@@ -6,12 +6,20 @@
 //       e a tela dão a mesma resposta. Quem preside e ocupa outro cargo também não perde o acesso pela parcial desse outro.
 //   N4: o aviso da eleição parcial conferida diz quem deixou o acesso de presidente e para quem ele passou.
 //   N8: recusado um de dois cargos que vieram juntos, a página que veio com eles fica na ata (o outro ainda pode valer).
+//
+// E os menores da reconferência 2 (issue #147, migração 20261214120000):
+//   N10 e N13: o banco e a tela tratam o nome do cargo do mesmo jeito (o espaço que não quebra, a letra acentuada
+//       decomposta, "Presidenta"), em milhares de combinações.
+//   N11, N12 e N14: quando quem preside sai por um cargo de outro nome ("Pastor titular"), o acesso passa ao eleito só
+//       quando a ata deixa claro que esse era o cargo de presidente; na dúvida, ele não muda e o aviso diz isso.
+//   N15: a 1ª consulta da situação da igreja não conta a eleição parcial esperando como a ata que "nunca veio".
+//   N16: o que a página de conferir mostra do acesso é o que a conferência faz (a mesma função do banco).
 
 import type { PGlite } from '@electric-sql/pglite'
 import assert from 'node:assert/strict'
 import { before, describe, it } from 'node:test'
 import { ehCargoDePresidente } from '../../src/utilitarios/diretoria.ts'
-import { como, criarBanco, criarUsuario, darPerfil, hojeEmBelem } from './ambiente.ts'
+import { como, criarBanco, criarUsuario, darPerfil, erroComCodigo, hojeEmBelem } from './ambiente.ts'
 
 /** A data de N dias a partir de uma data aaaa-mm-dd. */
 function somar(data: string, dias: number): string {
@@ -45,9 +53,12 @@ describe('A diretoria das igrejas: as correções da reconferência de 09/12/202
     chamar(quem, 'select public.conferir_documento_igreja($1, $2, $3)', [doc, aceito, motivo])
   const linhaDoCargo = async (ata: string, cargo: string) =>
     (await um<{ id: string }>('select id from public.igreja_diretoria where documento_id = $1 and cargo = $2 and arquivado_em is null', [ata, cargo])).id
+  /** A eleição parcial de um cargo, mandada por quem preside, esperando a secretaria (o eleito pode ir com outro nome de cargo). */
+  const parcialEsperando = async (quemManda: string, igreja: string, ata: string, cargo: string, eleito: Omit<Membro, 'cargo' | 'inicio' | 'fim'>, cargoNovo = cargo) =>
+    mandarAta(quemManda, igreja, [{ cargo: cargoNovo, ...eleito, inicio: somar(hoje, -2), fim, substitui_id: await linhaDoCargo(ata, cargo) }], false, { recompoe_id: ata })
   /** A eleição parcial de um cargo, mandada por quem preside e conferida pela secretaria. */
   const parcialConferida = async (quemManda: string, igreja: string, ata: string, cargo: string, eleito: Omit<Membro, 'cargo' | 'inicio' | 'fim'>) => {
-    const p = await mandarAta(quemManda, igreja, [{ cargo, ...eleito, inicio: somar(hoje, -2), fim, substitui_id: await linhaDoCargo(ata, cargo) }], false, { recompoe_id: ata })
+    const p = await parcialEsperando(quemManda, igreja, ata, cargo, eleito)
     await conferir(secretaria, p, true)
     return p
   }
@@ -367,6 +378,250 @@ describe('A diretoria das igrejas: as correções da reconferência de 09/12/202
       await chamar(secretaria, 'select public.conferir_cargos_acrescentados($1, $2::uuid[], false, $3)', [ata, [await linhaDoCargo(ata, 'Secretário')], 'Teste: o secretário não está na página'])
       const parte = await um<{ arquivada: boolean }>('select arquivado_em is not null as arquivada from public.igreja_documento_partes where arquivo_caminho = $1', [pagina.caminho])
       assert.equal(parte.arquivada, false)
+    })
+  })
+
+  // -------------------------------------------------------------------
+  // Os menores da reconferência 2 (#147): N10 e N13, o nome do cargo
+  // -------------------------------------------------------------------
+  describe('N10 e N13: o nome do cargo, igual no banco e na tela', () => {
+    const banco = async (nomes: string[]) =>
+      (await db.query<{ r: boolean }>('select interno.cargo_de_presidente(n) as r from unnest($1::text[]) with ordinality as t (n, i) order by i', [nomes])).rows.map((x) => x.r)
+
+    it('o espaço que não quebra, a letra decomposta e a forma feminina', async () => {
+      // [o nome do cargo como a ata escreve, é o de presidente da igreja?]
+      const nomes: [string, boolean][] = [
+        // N10: o espaço que não quebra (o texto colado do Word ou do PDF) e os outros espaços largos ou estreitos
+        ['Presidente\u00a0da igreja', true],
+        ['\u00a0Presidente\u00a0', true],
+        ['Pastor\u00a0presidente', true],
+        ['Pr.\u00a0Presidente', true],
+        ['Diretor\u00a0Presidente', true],
+        ['Presidente\u202fgeral', true],
+        ['Presidente\u2003da\u2003diretoria', true],
+        ['Vice\u00a0presidente', false],
+        ['Presidente\u00a0da associação de jovens', false],
+        // o espaço de largura zero não é espaço (nos dois lados): fica de fora
+        ['Presidente\u200bgeral', false],
+        // N10: a letra acentuada decomposta (a letra e o acento separados, como alguns programas gravam)
+        ['Presidente da associac\u0327a\u0303o', true],
+        ['Presidente da instituic\u0327a\u0303o', true],
+        ['Pre\u0301sidente', true],
+        ['Presidente da associac\u0327a\u0303o de jovens', false],
+        // N13: a forma feminina
+        ['Presidenta', true],
+        ['Pastora presidenta', true],
+        ['Pra. Presidenta', true],
+        ['Diretora-presidenta', true],
+        ['Presidenta da igreja', true],
+        ['Vice-presidenta', false],
+        ['Presidenta da associação de jovens', false],
+        ['Presidenta executiva', false],
+      ]
+      const noBanco = await banco(nomes.map(([n]) => n))
+      const errados = nomes.flatMap(([cargo, esperado], i) =>
+        noBanco[i] !== esperado || ehCargoDePresidente(cargo) !== esperado ? [`${JSON.stringify(cargo)}: banco ${noBanco[i]}, tela ${ehCargoDePresidente(cargo)}, esperado ${esperado}`] : [],
+      )
+      assert.deepEqual(errados, [])
+    })
+
+    it('o banco e a tela dão a mesma resposta em milhares de combinações (espaços de todo tipo, hífens, acento composto ou decomposto)', async () => {
+      const antes = ['', 'Pastor', 'Pastora', 'Pr.', 'Pra', 'Diretor', 'Diretora', 'Vice', 'Ex', '1º']
+      const juntas = [' ', '-', '–', '  ', '\t', '\u00a0', '\u202f', '\u2003', '\u3000', '\ufeff', '\u200b', '\u2212']
+      const nucleos = ['Presidente', 'presidenta', 'PRESIDENTE', 'Pre\u0301sidente', 'Présidente']
+      const depois = [
+        '',
+        ' geral',
+        ' da igreja',
+        ' da Igreja Missão Fictícia',
+        ' desta igreja',
+        ' da diretoria',
+        ' da diretoria executiva',
+        ' da diretoria de jovens',
+        ' da associação',
+        ' da associac\u0327a\u0303o',
+        ' da associação de jovens',
+        ' da instituição',
+        ' da instituic\u0327a\u0303o',
+        ' do conselho fiscal',
+        '-geral',
+        ' de honra',
+        ' executivo',
+        '\u00a0da\u00a0igreja',
+        '\u00a0',
+      ]
+      const nomes: string[] = []
+      for (const a of antes) for (const j of a ? juntas : ['']) for (const n of nucleos) for (const d of depois) nomes.push(`${a}${j}${n}${d}`)
+      const noBanco = await banco(nomes)
+      const diferentes = nomes.filter((n, i) => noBanco[i] !== ehCargoDePresidente(n)).map((n) => JSON.stringify(n))
+      assert.ok(nomes.length > 5000, `${nomes.length} nomes`)
+      assert.deepEqual(diferentes.slice(0, 20), [])
+      // e as duas respostas aparecem (o teste não passa só porque tudo é "não")
+      assert.ok(noBanco.filter(Boolean).length > 500)
+    })
+  })
+
+  // -------------------------------------------------------------------
+  // Os menores da reconferência 2 (#147): N11, N12, N14 e N16, quem fica com o acesso
+  // -------------------------------------------------------------------
+  describe('N11, N12, N14 e N16: o acesso de presidente quando quem preside sai por um cargo de outro nome', () => {
+    type Acesso = { efeito: string; de: string | null; para: string }
+    /** O que a página de conferir mostra do acesso, antes de aceitar (N16). */
+    const previa = async (parcial: string, quem = secretaria) =>
+      ((await chamar(quem, 'select public.acesso_ao_aceitar_parcial($1) as a', [parcial])).rows as { a: Acesso[] }[])[0].a
+    /**
+     * A igreja com a ata `linhas` (quem preside, o ministro com o acesso, entra como `p`); a eleição parcial troca o
+     * cargo `sai` pelo eleito (associado, ou só pelo nome), com o nome de cargo `cargoNovo`. Devolve o que a página de
+     * conferir mostrou antes, quem tem o acesso depois de aceitar e o aviso que quem presidia recebeu.
+     */
+    async function cenario(rotulo: string, linhas: (p: string) => Omit<Membro, 'inicio' | 'fim'>[], sai: string, cargoNovo = sai, associado = true) {
+      const ig = await igreja(`Igreja Missão Fictícia ${rotulo}`)
+      const chave = rotulo.toLowerCase()
+      const pastor = await ministro(`pastor.${chave}@menores.local`, `Presidente Fictício ${rotulo}`, ig, true)
+      const eleito = associado ? { pessoa_id: pessoa[await ministro(`eleito.${chave}@menores.local`, `Eleito Fictício ${rotulo}`, ig)] } : { nome: `Eleito Fictício ${rotulo}` }
+      const ata = await mandarAta(secretaria, ig, linhas(pessoa[pastor]).map((l) => ({ ...l, inicio: posse, fim })), true)
+      const parcial = await parcialEsperando(pastor, ig, ata, sai, eleito, cargoNovo)
+      // o erro da página não para o cenário: o que a conferência faz é conferido do mesmo jeito
+      const antes = await previa(parcial).catch((e: Error) => e.message)
+      await conferir(secretaria, parcial, true)
+      return { antes, depois: await quemPreside(ig), aviso: await avisoDaParcial(pastor) }
+    }
+    const DUVIDA = (quem: string) =>
+      new RegExp(`O acesso de presidente da igreja continua com ${quem}: pela ata, não dá para saber se quem preside a igreja mudou\\. Se mudou, peça à secretaria do COMEP que passe o acesso\\.`)
+
+    it('N14: quem preside é o "Pastor titular" e nenhum cargo tem o nome de presidente: o acesso passa ao eleito', async () => {
+      const r = await cenario('N14', (p) => [{ cargo: 'Pastor titular', pessoa_id: p }, { cargo: 'Tesoureiro', nome: 'Tesoureiro Fictício N14' }], 'Pastor titular')
+      assert.deepEqual(r.depois, ['Eleito Fictício N14'])
+      assert.match(r.aviso, /O acesso de presidente da igreja passou de Presidente Fictício N14 para Eleito Fictício N14\./)
+      assert.deepEqual(r.antes, [{ efeito: 'passa', de: 'Presidente Fictício N14', para: 'Eleito Fictício N14' }])
+    })
+
+    it('N12: o eleito entra com o cargo escrito "Presidente" no lugar do "Pastor titular" de quem preside: o acesso passa', async () => {
+      const r = await cenario('N12', (p) => [{ cargo: 'Pastor titular', pessoa_id: p }], 'Pastor titular', 'Presidente')
+      assert.deepEqual(r.depois, ['Eleito Fictício N12'])
+      assert.match(r.aviso, /O acesso de presidente da igreja passou de Presidente Fictício N12 para Eleito Fictício N12\./)
+      assert.deepEqual(r.antes, [{ efeito: 'passa', de: 'Presidente Fictício N12', para: 'Eleito Fictício N12' }])
+    })
+
+    it('N11: quem preside é o "Pastor titular" e outra pessoa é o "Presidente da diretoria": o acesso não muda, e o aviso diz isso', async () => {
+      const r = await cenario('N11', (p) => [{ cargo: 'Pastor titular', pessoa_id: p }, { cargo: 'Presidente da diretoria', nome: 'Leigo Fictício N11' }], 'Pastor titular')
+      assert.deepEqual(r.depois, ['Presidente Fictício N11'])
+      assert.match(r.aviso, DUVIDA('Presidente Fictício N11'))
+      assert.deepEqual(r.antes, [{ efeito: 'duvida', de: 'Presidente Fictício N11', para: 'Eleito Fictício N11' }])
+    })
+
+    it('quem preside é o "Pastor titular" e também o tesoureiro: a parcial do tesoureiro não passa o acesso ao novo tesoureiro', async () => {
+      const r = await cenario('N11b', (p) => [{ cargo: 'Pastor titular', pessoa_id: p }, { cargo: 'Tesoureiro', pessoa_id: p }], 'Tesoureiro')
+      assert.deepEqual(r.depois, ['Presidente Fictício N11b'])
+      assert.match(r.aviso, DUVIDA('Presidente Fictício N11b'))
+      assert.deepEqual(r.antes, [{ efeito: 'duvida', de: 'Presidente Fictício N11b', para: 'Eleito Fictício N11b' }])
+    })
+
+    it('dois cargos com o nome de presidente: a parcial do outro não tira o acesso de quem preside pelo seu', async () => {
+      const r = await cenario('N11c', (p) => [{ cargo: 'Pastor presidente', pessoa_id: p }, { cargo: 'Presidente da diretoria', nome: 'Leigo Fictício N11c' }], 'Presidente da diretoria')
+      assert.deepEqual(r.depois, ['Presidente Fictício N11c'])
+      assert.match(r.aviso, DUVIDA('Presidente Fictício N11c'))
+      assert.deepEqual(r.antes, [{ efeito: 'duvida', de: 'Presidente Fictício N11c', para: 'Eleito Fictício N11c' }])
+    })
+
+    it('N16: o eleito só pelo nome: a página diz que quem preside deixa o acesso, e a conferência faz isso', async () => {
+      const r = await cenario('N16a', (p) => [{ cargo: 'Presidente', pessoa_id: p }], 'Presidente', 'Presidente', false)
+      assert.deepEqual(r.depois, [])
+      assert.deepEqual(r.antes, [{ efeito: 'sai', de: 'Presidente Fictício N16a', para: 'Eleito Fictício N16a' }])
+    })
+
+    it('N16: a parcial de outro cargo: a página não fala do acesso, e ele não muda', async () => {
+      const r = await cenario('N16b', (p) => [{ cargo: 'Presidente', pessoa_id: p }, { cargo: 'Tesoureiro', nome: 'Tesoureiro Fictício N16b' }], 'Tesoureiro')
+      assert.deepEqual(r.depois, ['Presidente Fictício N16b'])
+      assert.doesNotMatch(r.aviso, /acesso/)
+      assert.deepEqual(r.antes, [])
+    })
+
+    describe('N16: quem pode ver o que a página de conferir mostra do acesso', () => {
+      let parcial: string
+      let pastor: string
+      let presidencia: string
+      let qualquer: string
+      const outro = '00000000-0000-4000-8000-000000000001'
+      before(async () => {
+        const ig = await igreja('Igreja Missão Fictícia N16c')
+        pastor = await ministro('pastor.n16c@menores.local', 'Presidente Fictício N16c', ig, true)
+        const eleito = await ministro('eleito.n16c@menores.local', 'Eleito Fictício N16c', ig)
+        const ata = await mandarAta(secretaria, ig, [{ cargo: 'Presidente', pessoa_id: pessoa[pastor], inicio: posse, fim }], true)
+        parcial = await parcialEsperando(pastor, ig, ata, 'Presidente', { pessoa_id: pessoa[eleito] })
+        presidencia = await criarUsuario(db, 'presidencia.n16c@menores.local', 'Presidência Fictícia N16c')
+        await darPerfil(db, presidencia, 'presidencia')
+        qualquer = await criarUsuario(db, 'qualquer.n16c@menores.local', 'Pessoa Fictícia N16c')
+      })
+
+      it('a secretaria e a presidência veem; a ata principal, a que não existe e a já conferida não têm nada', async () => {
+        const esperado = [{ efeito: 'passa', de: 'Presidente Fictício N16c', para: 'Eleito Fictício N16c' }]
+        assert.deepEqual(await previa(parcial), esperado)
+        assert.deepEqual(await previa(parcial, presidencia), esperado)
+        assert.deepEqual(await previa(outro), [])
+        const principal = (await um<{ recompoe_id: string }>('select recompoe_id from public.igreja_documentos where id = $1', [parcial])).recompoe_id
+        assert.deepEqual(await previa(principal), [])
+      })
+
+      it('quem preside a igreja, outra pessoa com login e o visitante não veem: a mesma recusa para a que existe e a que não existe', async () => {
+        for (const quem of [pastor, qualquer, null]) {
+          for (const id of [parcial, outro]) {
+            await assert.rejects(chamar(quem, 'select public.acesso_ao_aceitar_parcial($1)', [id]), erroComCodigo('42501'), `${quem ?? 'visitante'} ${id}`)
+          }
+        }
+        const recusa = async (id: string) => chamar(qualquer, 'select public.acesso_ao_aceitar_parcial($1)', [id]).then(() => '', (e: Error) => e.message)
+        assert.equal(await recusa(parcial), await recusa(outro))
+      })
+
+      it('o lixo e a injeção no número da ata param no tipo (uuid), antes de ler qualquer coisa', async () => {
+        for (const lixo of ['lixo', "'; drop table public.igrejas; --", '']) {
+          await assert.rejects(chamar(secretaria, 'select public.acesso_ao_aceitar_parcial($1)', [lixo]), erroComCodigo('22P02'), lixo)
+        }
+        assert.ok((await um<{ n: number }>('select count(*)::int as n from public.igrejas')).n > 0)
+      })
+
+      it('depois de conferida, a página não tem mais o que mostrar', async () => {
+        await conferir(secretaria, parcial, true)
+        assert.deepEqual(await previa(parcial), [])
+        assert.deepEqual(await quemPreside((await um<{ igreja_id: string }>('select igreja_id from public.igreja_documentos where id = $1', [parcial])).igreja_id), ['Eleito Fictício N16c'])
+      })
+    })
+  })
+
+  // -------------------------------------------------------------------
+  // Os menores da reconferência 2 (#147): N15, a 1ª consulta da situação da igreja
+  // -------------------------------------------------------------------
+  describe('N15: a eleição parcial esperando não conta como a ata que nunca veio', () => {
+    it('com a ata principal só no futuro e a parcial dela mandada dentro do prazo, a ata continua vencida', async () => {
+      // a igreja de 2020 que nunca mandou a ata da diretoria até hoje: a ata principal, conferida, começa daqui a 10
+      // dias; no dia de hoje, a ata "nunca veio", e o prazo para mandar terminou em 2020. Ela é ativada hoje (para quem
+      // preside poder mandar a parcial) e passa a 2020 depois.
+      const ig = await igreja('Igreja Missão Fictícia N15')
+      const pastor = await ministro('pastor.n15@menores.local', 'Presidente Fictício N15', ig, true)
+      await enviar(secretaria, ig, { tipo: 'estatuto', pela_secretaria: true })
+      await enviar(secretaria, ig, { tipo: 'cartao_cnpj', natureza: 'organizacao_religiosa', pela_secretaria: true })
+      await enviar(secretaria, ig, { tipo: 'alvara', valido_de: somar(hoje, -10), valido_ate: somar(hoje, 1000), pela_secretaria: true })
+      const ata = await mandarAta(
+        secretaria,
+        ig,
+        [
+          { cargo: 'Presidente', pessoa_id: pessoa[pastor], inicio: somar(hoje, 10), fim: somar(hoje, 1400) },
+          { cargo: 'Tesoureiro', nome: 'Tesoureiro Fictício N15', inicio: somar(hoje, 10), fim: somar(hoje, 1400) },
+        ],
+        true,
+      )
+      const parcial = await mandarAta(
+        pastor,
+        ig,
+        [{ cargo: 'Tesoureiro', nome: 'Tesoureiro Fictício Novo N15', inicio: somar(hoje, 20), fim: somar(hoje, 1400), substitui_id: await linhaDoCargo(ata, 'Tesoureiro') }],
+        false,
+        { recompoe_id: ata },
+      )
+      // a igreja ativada em 2020 e a parcial "mandada" dentro dos 30 dias de lá (a consulta olha o dia do envio)
+      await db.query("update public.igrejas set ativada_em = '2020-01-01' where id = $1", [ig])
+      await db.query("update public.igreja_documentos set criado_em = '2020-01-15 12:00:00-03' where id = $1", [parcial])
+      const s = (await um<{ s: Situacao & { pendencias: string[] } }>('select interno.situacao_igreja($1, $2::date) as s', [ig, hoje])).s
+      assert.deepEqual([s.situacao, s.vencidos, s.pendencias, s.perfil_bloqueado], ['suspensa', ['ata_diretoria'], [], true])
     })
   })
 })
