@@ -10,6 +10,10 @@
 
 import assert from 'node:assert/strict'
 import { after, afterEach, before, beforeEach, describe, it } from 'node:test'
+import { createElement as h } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { MemoryRouter } from 'react-router'
+import type { PainelAvisos } from '../../src/componentes/Sino.tsx'
 import type { Sino, useSino } from '../../src/componentes/useSino.ts'
 import type { MinhaConta } from '../../src/dados/perfis.ts'
 import type { fila, Leitura, Notificacao, Toque } from './apoio/notificacoesDeMentira.ts'
@@ -22,6 +26,8 @@ type Modulo = { useSino: typeof useSino; montarGancho: typeof montarGancho; fila
 
 const CONTA: MinhaConta = { pessoaId: 'p-ficticia', nome: 'Pb. Fictício', perfis: ['ministro'] }
 const QUANDO = '2026-12-09T13:00:00Z'
+/** A mensagem do toque que falhou (#143). */
+const NAO_MARCOU = 'Não foi possível marcar como lido. Tente de novo.'
 type Resposta = Parameters<Leitura['responder']>[0]
 
 function aviso(id: string, lido: boolean): Notificacao {
@@ -224,6 +230,7 @@ describe('o sino: o aviso tocado continua lido quando a leitura chega depois do 
     await responderAReleitura(banco({ A: false, B: true }))
     assert.ok(!s.atual.lidos.has('A'))
     assert.equal(s.atual.naoLidos, 1)
+    assert.equal(s.atual.erro, NAO_MARCOU, 'com a mensagem (#143)')
   })
 
   it('o toque falha DEPOIS de a leitura atrasada chegar: o sino lê de novo e mostra o aviso não lido, que é a verdade', async () => {
@@ -238,6 +245,7 @@ describe('o sino: o aviso tocado continua lido quando a leitura chega depois do 
     await responderAReleitura(banco({ A: false, B: true }))
     assert.ok(!s.atual.lidos.has('A'), 'o aviso volta a não lido')
     assert.equal(s.atual.naoLidos, 1)
+    assert.equal(s.atual.erro, NAO_MARCOU, 'com a mensagem (#143)')
   })
 
   it('o toque fica sem resposta do banco (a promessa rejeitada): o sino lê de novo, mostra a verdade e não fica parado', async () => {
@@ -251,6 +259,7 @@ describe('o sino: o aviso tocado continua lido quando a leitura chega depois do 
     await responderAReleitura(banco({ A: false, B: true }))
     assert.ok(!s.atual.lidos.has('A'), 'o aviso volta a não lido')
     assert.equal(s.atual.naoLidos, 1)
+    assert.equal(s.atual.erro, NAO_MARCOU, 'com a mensagem (#143)')
     // o toque que falhou não conta mais como "gravando": a leitura seguinte vale, e o aviso novo aparece
     await abrirOSino(s)
     await responderLeitura(banco({ N: false, A: false, B: true }))
@@ -418,5 +427,109 @@ describe('o sino: o aviso tocado continua lido quando a leitura chega depois do 
     assert.equal(s.atual.naoLidos, 6, 'depois da leitura atrasada')
     await responderAReleitura(banco({ A: true, B: false }, 5))
     assert.equal(s.atual.naoLidos, 6, 'no fim')
+  })
+
+  // #143, m1: sem leitura no ar, nada mostrava a verdade depois do toque que falhou; o aviso ficava como lido até a
+  // próxima leitura (5 minutos, voltar à aba ou abrir o sino), sem mensagem. Agora o toque que falha desfaz na tela o
+  // que marcou e diz que não deu, sem ir ao banco de novo.
+  it('o toque falha (o banco diz que não) sem leitura no ar: o aviso volta a não lido, a contagem volta e a mensagem aparece, sem leitura a mais (#143)', async () => {
+    const s = await abrir({ A: false, B: true })
+    assert.equal(s.atual.erro, null, 'sem mensagem ao abrir')
+    s.atual.marcarLido('A')
+    await andar()
+    continuaLido(s, 'A', 'logo depois do toque')
+    await responderToque({ dados: null, erro: 'Não foi possível concluir. Tente de novo.' })
+    assert.ok(!s.atual.lidos.has('A'), 'o aviso volta a não lido')
+    assert.equal(s.atual.naoLidos, 1, 'a bolinha do sino volta')
+    assert.equal(s.atual.erro, NAO_MARCOU)
+    semLeituraNoAr('depois do toque que falhou')
+    assert.equal(m.fila.leiturasPedidas, 1, 'só a de entrar')
+  })
+
+  it('o toque fica sem resposta do banco (a promessa rejeitada) sem leitura no ar: o aviso volta a não lido, com a mensagem (#143)', async () => {
+    const s = await abrir({ A: false, B: true }, 3)
+    assert.equal(s.atual.naoLidos, 4)
+    s.atual.marcarLido('A')
+    await andar()
+    assert.equal(s.atual.naoLidos, 3)
+    await falharToque()
+    assert.ok(!s.atual.lidos.has('A'), 'o aviso volta a não lido')
+    assert.equal(s.atual.naoLidos, 4, 'a contagem volta, com os de fora da lista')
+    assert.equal(s.atual.erro, NAO_MARCOU)
+    semLeituraNoAr('depois do toque que falhou')
+  })
+
+  it('"Marcar todos" falha sem leitura no ar: todos voltam a não lidos, a contagem volta (com os de fora da lista) e a mensagem aparece (#143)', async () => {
+    const s = await abrir({ A: false, B: false, C: true }, 5)
+    assert.equal(s.atual.naoLidos, 7)
+    s.atual.marcarTodos()
+    await andar()
+    assert.equal(s.atual.naoLidos, 0)
+    await responderToque({ dados: null, erro: 'Não foi possível concluir. Tente de novo.' })
+    assert.ok(!s.atual.lidos.has('A') && !s.atual.lidos.has('B'), 'os dois voltam a não lidos')
+    assert.ok(s.atual.lidos.has('C'), 'o que já era lido continua lido')
+    assert.equal(s.atual.naoLidos, 7)
+    assert.equal(s.atual.erro, NAO_MARCOU)
+    semLeituraNoAr('depois do toque que falhou')
+  })
+
+  it('dois toques, o primeiro falha e o segundo grava: só o do primeiro volta a não lido; a mensagem some no toque seguinte (#143)', async () => {
+    const s = await abrir({ A: false, B: false, C: false })
+    s.atual.marcarLido('A')
+    await andar()
+    s.atual.marcarLido('B')
+    await andar()
+    assert.equal(s.atual.naoLidos, 1)
+    await responderToque({ dados: null, erro: 'Não foi possível concluir. Tente de novo.' }) // o A
+    await responderToque({ dados: 1, erro: null }) // o B
+    assert.ok(!s.atual.lidos.has('A'), 'o A volta a não lido')
+    assert.ok(s.atual.lidos.has('B'), 'o B continua lido')
+    assert.equal(s.atual.naoLidos, 2)
+    assert.equal(s.atual.erro, NAO_MARCOU)
+    // tocar de novo tira a mensagem; agora grava
+    s.atual.marcarLido('A')
+    await andar()
+    assert.equal(s.atual.erro, null, 'a mensagem some no toque seguinte')
+    await responderToque({ dados: 1, erro: null })
+    assert.ok(s.atual.lidos.has('A'), 'depois de tocar de novo, o A fica lido')
+    assert.equal(s.atual.naoLidos, 1, 'só o C')
+    assert.equal(s.atual.erro, null)
+    semLeituraNoAr('no fim')
+    assert.equal(m.fila.leiturasPedidas, 1, 'só a de entrar')
+  })
+})
+
+describe('o painel do sino: o toque que falhou aparece numa mensagem curta (#143)', () => {
+  type Painel = { PainelAvisos: typeof PainelAvisos }
+  let painel: Painel
+
+  before(async () => {
+    // o painel de verdade, com o React de verdade (sem trocas)
+    painel = await montar<Painel>('sino-painel', `export { PainelAvisos } from './src/componentes/Sino'`)
+  })
+
+  function desenhar(erro: string | null): string {
+    const sino: Sino = {
+      itens: [{ chave: 'A', area: 'pessoas', icone: 'aviso', titulo: 'Aviso A', texto: 'Texto de mentira.', quando: QUANDO, para: null, urgente: false, de: null }],
+      carregado: true,
+      lidos: new Set(),
+      naoLidos: 1,
+      erro,
+      marcarLido: () => {},
+      marcarTodos: () => {},
+      recarregar: () => {},
+    }
+    return renderToStaticMarkup(h(MemoryRouter, null, h(painel.PainelAvisos, { sino, veMural: false, fechar: () => {} })))
+  }
+
+  it('com o toque que falhou, a mensagem aparece como alerta, logo abaixo do título', () => {
+    const html = desenhar(NAO_MARCOU)
+    assert.ok(html.includes(`</div><p class="erro" role="alert">${NAO_MARCOU}</p>`), html)
+  })
+
+  it('sem erro, nenhuma mensagem', () => {
+    const html = desenhar(null)
+    assert.ok(!html.includes('role="alert"'), html)
+    assert.ok(!html.includes(NAO_MARCOU))
   })
 })
