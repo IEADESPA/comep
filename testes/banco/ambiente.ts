@@ -97,6 +97,7 @@ async function aplicar(db: PGlite, arquivo: string): Promise<void> {
   // O `alter database ... set timezone` só vale nas conexões novas (na produção, todas as de depois dela), e o PGlite tem
   // uma conexão só, aberta antes: a sessão passa para Belém aqui, e as migrações seguintes e os testes rodam como na
   // produção. Sem isso, o current_date seria o de UTC, e das 21h à meia-noite de Belém ele já é o dia seguinte.
+  // (O criarBanco já abre a sessão em Belém; esta linha fica para quem aplicar a migração do fuso à parte.)
   if (arquivo.startsWith(MIGRACAO_DO_FUSO)) await db.exec(`set timezone to 'America/Belem'`)
 }
 
@@ -107,6 +108,11 @@ async function aplicar(db: PGlite, arquivo: string): Promise<void> {
 export async function criarBanco(opcoes: { antesDe?: string } = {}): Promise<PGlite> {
   const db = new PGlite({ extensions: { pgcrypto } })
   await db.exec(IMITACAO_SUPABASE)
+  // Em Belém desde a primeira migração: as de antes da do fuso também calculam "hoje" (a 20261112173735 abre as contas
+  // no começo do exercício de hoje). Na produção elas rodaram uma vez, em novembro de 2026; aqui rodam a cada teste, e
+  // em UTC, das 21h à meia-noite de 31/03, as contas nasciam em 01/04 e o lançamento de hoje ficava antes do início
+  // delas (31 testes do Financeiro falhavam).
+  await db.exec(`set timezone to 'America/Belem'`)
   for (const arquivo of MIGRACOES) {
     if (opcoes.antesDe && arquivo >= opcoes.antesDe) break
     await aplicar(db, arquivo)

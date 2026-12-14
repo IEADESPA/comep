@@ -47,7 +47,8 @@ describe('Fase 5.2 — comissões', () => {
       await assert.rejects(salvar(u[0], null, { nome: 'Comissão X', tipo: 'permanente' }), erroComCodigo(SEM_PERMISSAO))
       await assert.rejects(salvar(secretaria, null, { nome: 'Eleições 2027', tipo: 'temporaria' }), erroComCodigo(BLOQUEADO_PELO_BANCO))
       educacao = await salvar(secretaria, null, { nome: 'Comissão de Educação', tipo: 'permanente', area: 'Educação' })
-      await salvar(presidencia, null, { nome: 'Eleições 2027', tipo: 'temporaria', fim: '2027-04-30' })
+      // o término bem no futuro: a comissão começa hoje, e um término fixo (30/04/2027) seria recusado a partir de 01/05/2027
+      await salvar(presidencia, null, { nome: 'Eleições 2027', tipo: 'temporaria', fim: '2999-04-30' })
       // o nome não se repete entre as ativas
       await assert.rejects(salvar(secretaria, null, { nome: 'comissão de educação', tipo: 'permanente' }), erroComCodigo(BLOQUEADO_PELO_BANCO))
     })

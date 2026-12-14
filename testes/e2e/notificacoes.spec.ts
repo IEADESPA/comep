@@ -37,6 +37,7 @@ function inscricaoFalsa(endereco: string) {
   }
 }
 import { abrirFichaDoMinistro, arquivoDaSessao, mensagemNaTela, sufixoUnico } from './ajuda'
+import { esperarACarga } from './carga'
 
 const MINISTRO = 'Ministro de Teste'
 /** A escolha do WhatsApp da pessoa, que a ficha do ministro lê (privacidade_de). */
@@ -117,7 +118,8 @@ test.describe('a presidência fala com o ministro', () => {
   test('Administração › Avisos e notificações mostra quantos ativaram e o envio', async ({ page }) => {
     await page.goto('configuracoes/avisos')
     await expect(page.getByRole('heading', { name: 'Avisos e notificações', level: 1 })).toBeVisible()
-    await expect(page.getByText('Ativaram os avisos')).toBeVisible()
+    // a situacao_dos_avisos conta as notificações de todos: com o comep-teste lento, ela já voltou com o 57014 (14/12)
+    await esperarACarga(page, page.getByText('Ativaram os avisos'))
     await expect(page.getByRole('heading', { name: 'O envio para o celular', level: 2 })).toBeVisible()
     await expect(page.getByRole('list', { name: 'O que o sistema avisa' })).toContainText('Assembleia ou reunião convocada')
   })

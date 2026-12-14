@@ -3,6 +3,7 @@
 // Dados FICTÍCIOS do banco de teste; a igreja criada aqui é arquivada no fim (nada se apaga).
 import { expect, test } from './base'
 import { abrirAbaDaIgreja, abrirFuncao, arquivarIgrejaAberta, arquivoDaSessao, DENOMINACAO_DE_TESTE, mensagemNaTela, sufixoUnico } from './ajuda'
+import { esperarACarga } from './carga'
 
 test.use({ storageState: arquivoDaSessao('presidencia') })
 
@@ -21,7 +22,8 @@ test('o painel do módulo, a tabela por situação e a Central de regularizaçã
 
   await abrirFuncao(page, 'Central de regularização')
   await expect(page).toHaveURL(/\/igrejas\/regularizacao$/)
-  await expect(page.getByRole('heading', { name: 'As regras' })).toBeVisible()
+  // a Central espera a situacao_das_igrejas, que já passou de 11 s com o comep-teste lento (10/12 e 14/12, no celular)
+  await esperarACarga(page, page.getByRole('heading', { name: 'As regras' }))
   // as regras de 26/11/2026: os dias, sem o fim da transição
   const regras = page.getByRole('region', { name: 'As regras' })
   await expect(regras.getByLabel('Dias para mandar o documento que falta ou que venceu')).toHaveValue('30')
@@ -43,6 +45,7 @@ test('o painel do módulo, a tabela por situação e a Central de regularizaçã
   await regras.getByRole('button', { name: 'Voltar' }).click()
   await expect(regras.getByRole('button', { name: 'Salvar as regras' })).toBeVisible()
   await page.reload()
+  await esperarACarga(page, page.getByRole('heading', { name: 'As regras' }))
   await expect(page.getByRole('region', { name: 'As regras' }).getByLabel('Dias para mandar de novo, depois da recusa fora do prazo')).toHaveValue('7')
 })
 
