@@ -9757,6 +9757,994 @@ a.mudancas-numero-link {
   font-weight: 700;
 }
 
+/* A versão nova do sistema (rodada 40, tela 13.12): a faixa no ALTO, logo abaixo do cabeçalho, que empurra a tela e não
+   cobre nada. Só aparece no meio de um cadastro ou com algo digitado; vazia, a região de aviso fica fora da página. */
+.aviso-versao-nova-vazio {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.aviso-versao-nova {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 12px 10px 14px;
+  margin-bottom: 16px;
+  border-radius: 14px;
+  background: var(--cor-marca-suave);
+  border: 1px solid var(--cor-marca);
+}
+.aviso-versao-nova-texto {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  color: var(--cor-marca-texto);
+}
+.aviso-versao-nova-texto > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.aviso-versao-nova-texto strong {
+  font-size: 15px;
+  line-height: 1.3;
+  color: var(--cor-titulo);
+}
+.aviso-versao-nova-texto strong + span {
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--cor-texto);
+}
+.aviso-versao-nova-botoes {
+  flex: none;
+  display: flex;
+  gap: 8px;
+}
+/* os dois botões com 44 px de altura: o alvo de toque (B5 do portão de 08/12) */
+.aviso-versao-nova-botoes .botao {
+  min-height: 44px;
+  min-width: 96px;
+  padding: 0 16px;
+  border-radius: 10px;
+  font-size: 14.5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+.aviso-versao-nova-botoes .botao-secundario {
+  background: var(--cor-superficie);
+  color: var(--cor-texto);
+  border: 1px solid var(--cor-campo-borda);
+}
+/* entrar, primeiro acesso e nova senha: no alto da folha branca; o formulário fica no meio do espaço que sobra */
+.acesso-folha > .aviso-versao-nova {
+  align-self: stretch;
+  margin-bottom: 0;
+}
+.pedido-acesso > .aviso-versao-nova {
+  grid-column: 1 / -1;
+  margin-bottom: 0;
+}
+@media (min-width: 900px) {
+  .acesso-folha > .aviso-versao-nova {
+    margin-bottom: auto;
+  }
+  .acesso-folha > .aviso-versao-nova + .acesso-form {
+    margin-bottom: auto;
+  }
+}
+@media (max-width: 899.98px) {
+  .aviso-versao-nova {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 12px;
+  }
+  .aviso-versao-nova-texto strong {
+    font-size: 14.5px;
+  }
+  .aviso-versao-nova-botoes .botao {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+/* A diretoria da igreja (rodada 40, 9.27 a 9.30): a diretoria em vigor, os três jeitos de mudar, as páginas de
+   acrescentar cargo e da eleição parcial, o mandato com as duas datas e a conferência da secretaria. */
+.pagina-mudanca {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.titulo-da-mudanca h1 {
+  font-size: 20px;
+}
+
+.voltar-botao {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.pagina-duas-colunas {
+  display: grid;
+  gap: 14px;
+  align-items: start;
+}
+
+.coluna-principal,
+.coluna-lado,
+.diretoria-lado {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.pagina-duas-colunas .acoes,
+.conferir-diretoria-acoes {
+  justify-content: flex-end;
+}
+
+.pagina-duas-colunas .bloco h2,
+.diretoria-da-igreja .bloco h2,
+.tres-jeitos h2 {
+  font-family: var(--letra-titulo);
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.diretoria-colunas {
+  display: grid;
+  gap: 14px;
+  align-items: start;
+}
+
+@media (min-width: 900px) {
+  .pagina-duas-colunas {
+    grid-template-columns: minmax(0, 1fr) 340px;
+  }
+
+  /* a eleição parcial e a conferência: o lado leva a ata e a diretoria como fica, mais largo */
+  .pagina-duas-colunas.lado-largo {
+    grid-template-columns: minmax(0, 1fr) 385px;
+  }
+
+  .diretoria-colunas {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  }
+}
+
+/* A linha da diretoria: o cargo em letra pequena, o nome embaixo; à direita, quem é, até quando e o "Atualizar" */
+.lista-diretoria,
+.lista-conferir,
+.cargos-eleitos,
+.caminhos-diretoria,
+.linhas-acrescentar,
+.lista-com-icones {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lista-diretoria > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 9px 0;
+}
+
+.lista-diretoria > li + li {
+  border-top: 1px solid var(--cor-borda);
+}
+
+.cargo-e-nome {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.cargo-e-nome > strong {
+  font-size: 15px;
+  color: var(--cor-titulo);
+}
+
+.cargo-rotulo {
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--cor-texto-suave);
+}
+
+.cargo-rotulo-eleito {
+  color: var(--cor-marca-texto);
+}
+
+.cargo-e-nome .detalhe,
+.cargo-e-nome .detalhe-eleito {
+  font-size: 13px;
+}
+
+.detalhe-eleito {
+  color: var(--area-eventos);
+}
+
+.lista-conferir .detalhe-eleito {
+  color: var(--area-financas);
+}
+
+.detalhe-atencao {
+  color: var(--cor-atencao-texto);
+  font-weight: 600;
+}
+
+.linha-diretoria-lado {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px 12px;
+  text-align: right;
+}
+
+.chip-neutro {
+  --area-cor: var(--area-assembleias);
+  --area-fundo: var(--area-assembleias-fundo);
+}
+
+.lista-diretoria > li.linha-eleito {
+  margin: 4px -10px 0;
+  padding: 9px 10px;
+  border-top: 0;
+  border-radius: 10px;
+  background: var(--area-eventos-fundo);
+}
+
+.linha-eleito s {
+  color: var(--cor-texto-suave);
+}
+
+.marca-eleito {
+  flex: none;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--area-eventos);
+}
+
+.linha-esperando .cargo-e-nome > strong {
+  color: var(--cor-texto-suave);
+}
+
+/* As notas pequenas com o ícone (o sino, o relógio), fora de um bloco; dentro dele, no corpo do texto */
+p.nota-com-icone:not(.bloco) {
+  display: flex;
+  align-items: flex-start;
+  font-size: 13px;
+  color: var(--cor-texto-suave);
+}
+
+p.nota-com-icone:not(.bloco) > svg {
+  margin-top: 1px;
+  color: var(--cor-texto-suave);
+}
+
+.bloco p.nota-com-icone {
+  font-size: 14px;
+  color: var(--cor-texto);
+}
+
+.bloco p.nota-com-icone > svg {
+  color: var(--cor-marca-texto);
+}
+
+/* Os três jeitos de mudar (o primeiro em destaque) */
+.caminhos-diretoria {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.caminho-diretoria {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 64px;
+  padding: 12px 14px;
+  border: 1px solid var(--cor-borda);
+  border-radius: 12px;
+  background: var(--cor-superficie);
+  color: var(--cor-texto);
+  text-decoration: none;
+}
+
+.caminho-diretoria:hover {
+  border-color: var(--cor-campo-borda);
+}
+
+.caminho-diretoria > svg:last-child {
+  flex: none;
+  color: var(--cor-texto-suave);
+}
+
+.caminho-destaque {
+  border: 2px solid var(--cor-marca);
+  background: var(--cor-marca-suave);
+}
+
+.caminho-destaque > svg:last-child {
+  color: var(--cor-marca-texto);
+}
+
+.caminho-diretoria .ladrilho,
+.caminho-icone-neutro {
+  border-radius: 10px;
+}
+
+.caminho-icone-neutro {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--area-assembleias-fundo);
+  color: var(--area-assembleias);
+}
+
+.caminho-texto {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.caminho-texto strong {
+  font-size: 15px;
+  color: var(--cor-titulo);
+}
+
+.caminho-texto > span {
+  font-size: 13px;
+  color: var(--cor-texto-suave);
+}
+
+/* A faixa do resultado com a borda (verde: vale até…; âmbar: termina antes, passa do estatuto) */
+.faixa-borda {
+  border: 1px solid var(--area-eventos);
+}
+
+.faixa-resultado.faixa-ok.faixa-borda {
+  border-color: var(--area-financas);
+}
+
+.faixa-resultado.faixa-perigo.faixa-borda {
+  border-color: var(--area-pessoas);
+}
+
+/* A ata no alto: o ícone, o nome, o que ela é e a ação ("Abrir", "Trocar") */
+.caixa-ata {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--cor-borda);
+  border-radius: 12px;
+  background: var(--cor-fundo);
+}
+
+.caixa-ata-icone {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  background: var(--area-assembleias-fundo);
+  color: var(--area-assembleias);
+}
+
+.caixa-ata-texto {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.caixa-ata-texto strong {
+  font-size: 14.5px;
+  color: var(--cor-titulo);
+}
+
+.caixa-ata-texto span {
+  font-size: 12.5px;
+  color: var(--cor-texto-suave);
+}
+
+.caixa-ata-acao {
+  flex: none;
+}
+
+.caixa-ata-acao a,
+.caixa-ata-acao .botao-link {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--cor-marca-texto);
+  text-decoration: none;
+}
+
+/* Acrescentar cargo: uma linha por cargo novo */
+.linhas-acrescentar > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  padding: 10px 0;
+}
+
+/* quem ocupa: "ministro nº 0034" ou "nome completo" embaixo do campo, como no desenho */
+.linhas-acrescentar .quem-ocupa .rotulo-com-dica {
+  display: contents;
+}
+
+.linhas-acrescentar .quem-ocupa .dica {
+  order: 3;
+  margin-top: -2px;
+}
+
+.linhas-acrescentar > li + li {
+  border-top: 1px solid var(--cor-borda);
+}
+
+.linhas-acrescentar > li > .botao-texto {
+  justify-self: start;
+}
+
+@media (min-width: 900px) {
+  .linhas-acrescentar > li {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) 132px 132px;
+    gap: 8px;
+  }
+
+  /* quatro campos numa linha: a letra um pouco menor, para o cargo e o nome caberem inteiros */
+  .linhas-acrescentar input,
+  .linhas-acrescentar select {
+    font-size: 15px;
+    padding-inline: 10px;
+  }
+}
+
+.quem-ocupa {
+  min-width: 0;
+  display: grid;
+  gap: 0.3rem;
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+.rotulo-com-dica {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.dica {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--cor-texto-suave);
+  white-space: nowrap;
+}
+
+.acrescentar-rodape {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+/* A eleição parcial: a ata, os cargos marcados (o eleito em vermelho) e o "como funciona" */
+.parcial-ata {
+  display: grid;
+  gap: 10px;
+  align-items: end;
+}
+
+@media (min-width: 900px) {
+  .parcial-ata {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  }
+}
+
+.cargos-eleitos {
+  display: flex;
+  flex-direction: column;
+}
+
+.cargos-eleitos > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--cor-borda);
+}
+
+.cargo-marcar {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-weight: 400;
+  cursor: pointer;
+}
+
+.cargo-marcar > input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--cor-marca);
+}
+
+.cargos-eleitos > li.cargo-eleito-aberto {
+  margin: 8px 0 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--cor-marca);
+  border-radius: 12px;
+  background: var(--cor-marca-suave);
+}
+
+.cargo-eleito-aberto .cargo-e-nome > span:not(.cargo-rotulo) {
+  font-size: 14px;
+}
+
+.cargo-eleito-aberto s {
+  color: var(--cor-texto-suave);
+}
+
+.cargo-eleito-campos {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+  align-items: end;
+}
+
+.cargo-eleito-campos > .botao-texto {
+  justify-self: start;
+}
+
+/* no celular, "+ N cargos que continuam" recolhe os cargos que não mudam (9.28) */
+.cargos-eleitos > li.mais-cargos {
+  padding: 6px 0;
+}
+
+.cargos-eleitos > li.mais-cargos .botao-texto {
+  min-height: 44px;
+  color: var(--cor-texto-suave);
+  font-weight: 400;
+  font-size: 14px;
+  text-decoration: none;
+}
+
+@media (max-width: 899.98px) {
+  .cargos-eleitos > li.recolhido-no-celular {
+    display: none;
+  }
+
+  /* quem entra (a lista e o nome) na largura toda; o "até" embaixo */
+  .cargo-eleito-campos {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.lista-com-icones {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.lista-com-icones > li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 14px;
+}
+
+.lista-com-icones > li > svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--cor-marca-texto);
+}
+
+/* O mandato da diretoria: as duas datas, os atalhos dos anos e "mesmo mandato para todos" (9.29, opção 2) */
+.cartao-mandato {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 18px;
+  border: 1px solid var(--cor-borda);
+  border-radius: 16px;
+  background: var(--cor-superficie);
+}
+
+.cartao-mandato h3 {
+  margin: 0;
+  font-family: var(--letra-titulo);
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.mandato-datas {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+
+.cartao-mandato > .caixa-marcar input,
+.cargo-marcar > input {
+  accent-color: var(--cor-marca);
+}
+
+.cartao-mandato > .caixa-marcar input {
+  width: 22px;
+  height: 22px;
+}
+
+.mandato-atalhos {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.mandato-atalhos-rotulo {
+  font-size: 13px;
+  color: var(--cor-texto-suave);
+}
+
+.mandato-atalhos-botoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.atalho-anos {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--cor-campo-borda);
+  border-radius: 999px;
+  background: var(--cor-superficie);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--cor-texto);
+  cursor: pointer;
+}
+
+.atalho-anos.aceso {
+  border-color: var(--cor-marca);
+  background: var(--cor-marca);
+  color: #fff;
+}
+
+.atalho-anos-lista {
+  width: auto;
+  min-height: 36px;
+  padding: 0.3rem 0.7rem;
+  border-radius: 999px;
+  font-size: 13px;
+}
+
+@media (min-width: 900px) {
+  .mandato-datas {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  }
+
+  .mandato-atalhos {
+    grid-column: auto;
+    display: grid;
+    gap: 0.3rem;
+  }
+
+  .mandato-atalhos-botoes {
+    min-height: 46px;
+    align-items: center;
+  }
+
+  .mandato-atalhos-rotulo {
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--cor-texto);
+  }
+}
+
+.linha-estatuto {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--cor-texto-suave);
+}
+
+.linha-estatuto.passou {
+  color: var(--cor-atencao-texto);
+}
+
+.linha-estatuto > svg {
+  flex: none;
+}
+
+.linha-cargo-datas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.linha-cargo-datas input {
+  width: 150px;
+  padding: 0.45rem 0.6rem;
+  font-weight: 700;
+}
+
+.linha-cargo-propria .linha-cargo-datas input {
+  border-color: var(--area-eventos);
+}
+
+.linha-cargo-ate {
+  font-size: 13px;
+  color: var(--cor-texto-suave);
+  white-space: nowrap;
+}
+
+.linha-cargo-ate.texto-atencao {
+  color: var(--cor-atencao-texto);
+}
+
+.mais-um-cargo {
+  align-self: flex-start;
+}
+
+/* A ficha da igreja: o que espera a secretaria e o mandato máximo pelo estatuto */
+.linha-para-conferir {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.mandato-do-estatuto select {
+  width: auto;
+}
+
+/* A fila "Para conferir" (9.30): a igreja, o que veio, o tipo, quando e o "Conferir" */
+.fila-igreja {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--cor-titulo);
+  text-decoration: none;
+}
+
+.fila-igreja:hover {
+  text-decoration: underline;
+}
+
+.fila-quando {
+  flex: none;
+  white-space: nowrap;
+}
+
+.tres-jeitos ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.tres-jeitos li {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13.5px;
+}
+
+.tres-jeitos .chip {
+  justify-content: flex-start;
+  border-radius: 8px;
+}
+
+/* Conferir a diretoria (9.30): a igreja no alto e os cargos para conferir */
+.conferir-diretoria-igreja {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.conferir-diretoria-igreja .ladrilho {
+  border-radius: 12px;
+}
+
+.conferir-diretoria-igreja > span {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.conferir-diretoria-igreja strong {
+  font-family: var(--letra-titulo);
+  font-size: 20px;
+  color: var(--cor-titulo);
+}
+
+.conferir-diretoria-igreja a {
+  font-size: 13px;
+  color: var(--cor-texto-suave);
+  text-decoration: none;
+}
+
+.conferir-diretoria-igreja a:hover {
+  text-decoration: underline;
+}
+
+.lista-conferir > li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 0;
+}
+
+.lista-conferir > li + li {
+  border-top: 1px solid var(--cor-borda);
+}
+
+.lista-conferir s {
+  color: var(--cor-texto-suave);
+}
+
+.lista-conferir .detalhe {
+  font-size: 13px;
+}
+
+@media (max-width: 899.98px) {
+  .titulo-da-mudanca h1 {
+    font-size: 20px;
+  }
+
+  /* Conferir a diretoria no celular (9.30): a lupa do "Procure na ata" fica */
+  .bloco p.nota-procure > svg {
+    display: block;
+  }
+
+  /* no celular, a seta do título volta (o "Cancelar" e o "Voltar" saem) e o botão principal ocupa a largura */
+  .pagina-mudanca .pagina-duas-colunas .acoes > .botao-secundario {
+    display: none;
+  }
+
+  .pagina-duas-colunas .acoes > .botao {
+    flex: 1 1 100%;
+    min-height: 52px;
+    font-size: 16px;
+  }
+
+  /* ...menos no Conferir a diretoria (9.30): "Recusar" e "Conferir e aceitar" lado a lado, como no desenho */
+  .pagina-duas-colunas .acoes.conferir-diretoria-acoes {
+    flex-wrap: nowrap;
+  }
+
+  .pagina-duas-colunas .acoes.conferir-diretoria-acoes > .botao {
+    flex: 1 1 0;
+    min-height: 48px;
+    font-size: 15px;
+  }
+
+  .pagina-duas-colunas .acoes.conferir-diretoria-acoes > .botao-secundario {
+    flex: 0 0 38%;
+  }
+
+  /* a diretoria em vigor no celular: o cargo e o nome, embaixo quem é e até quando; à direita, o "Atualizar" ou o selo */
+  .diretoria-da-igreja .lista-diretoria > li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 12px;
+  }
+
+  .diretoria-da-igreja .linha-diretoria-lado {
+    display: contents;
+  }
+
+  .diretoria-da-igreja .linha-diretoria-lado > .detalhe {
+    grid-column: 1;
+    font-size: 13px;
+    text-align: left;
+  }
+
+  .diretoria-da-igreja .linha-diretoria-lado > :not(.detalhe) {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: center;
+  }
+
+  .pagina-duas-colunas .lista-diretoria > li {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
+  }
+
+  .pagina-duas-colunas .lista-diretoria > li > .detalhe,
+  .pagina-duas-colunas .lista-diretoria > li > .marca-eleito {
+    text-align: left;
+  }
+
+  .caminho-diretoria {
+    min-height: 56px;
+    padding: 10px 12px;
+  }
+
+  .linha-cargo-datas input {
+    width: 100%;
+    flex: 1 1 130px;
+  }
+
+  /* a fila no celular: o nome e o tipo em cima; o que veio e quando embaixo; a linha inteira abre a conferência */
+  .fila-conferir > li {
+    position: relative;
+    flex-wrap: wrap;
+  }
+
+  .fila-conferir > li > .ladrilho,
+  .fila-conferir .fila-quando {
+    display: none;
+  }
+
+  .fila-conferir > li > .linha-corpo {
+    flex: 1 1 60%;
+    order: 1;
+  }
+
+  .fila-conferir > li > .chip {
+    order: 2;
+    align-self: flex-start;
+  }
+
+  .fila-conferir-link {
+    position: absolute;
+    inset: 0;
+    font-size: 0;
+  }
+
+  .tres-jeitos ul {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* As filiais em cartões (opção 2 da rodada 12) */
 .cartoes-filiais {
   margin: 0;

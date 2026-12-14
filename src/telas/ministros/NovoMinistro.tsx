@@ -16,6 +16,7 @@ import { listarIgrejas, listarTitulos, type Igreja, type Titulo } from '../../da
 import { buscarFimDaCargaInicial } from '../../dados/cargaInicial'
 import { ok } from '../../dados/cliente'
 import { useCarregar } from '../../estado/useCarregar'
+import { avisarQueMandou, useAreaCritica } from '../../estado/versaoNova'
 import { cargaInicialAberta } from '../../utilitarios/cargaInicial'
 import { formatarData, hojeIso } from '../../utilitarios/formatos'
 import { TAMANHO_DO_NOME, TAMANHO_DO_TELEFONE } from '../../utilitarios/textoLimpo'
@@ -108,6 +109,8 @@ function PassosNoAlto({ atual }: { atual: number }) {
 
 function PassoAPasso({ titulos, igrejas }: { titulos: Titulo[]; igrejas: Igreja[] }) {
   const navigate = useNavigate()
+  // o cadastro em passos guarda tudo só na tela: a versão nova nunca recarrega sozinha no meio dele (rodada 40, 13.12)
+  useAreaCritica('cadastro', 'o cadastro')
   const [passo, setPasso] = useState(0)
   const [dados, setDados] = useState<NovoAssociado>({
     nome: '',
@@ -170,6 +173,7 @@ function PassoAPasso({ titulos, igrejas }: { titulos: Titulo[]; igrejas: Igreja[
       setErro(r.erro)
       return
     }
+    avisarQueMandou()
     navigate(`/ministros/${r.dados}`, { replace: true, state: { mensagem: 'Ministro cadastrado.' } })
   }
 
