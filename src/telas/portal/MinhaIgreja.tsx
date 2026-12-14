@@ -13,6 +13,7 @@ import {
   listarDiretoriaIgreja,
   listarDocumentosIgreja,
   listarPedidosCorrecao,
+  mandatoDoEstatuto,
   minhaIgreja,
   type CampoCorrecaoIgreja,
   type MinhaIgrejaResumo,
@@ -32,7 +33,8 @@ import { diaEMes, formatarCnpj, formatarData, formatarDataDeInstante, hojeIso, q
 import { SeloNivel, type Concluir } from '../igrejas/componentes'
 import { FiliaisDaIgreja } from '../igrejas/Filiais'
 import { PedidosDaIgreja, PedirCorrecaoDaIgreja } from './CorrecaoDaIgreja'
-import { CartoesDocumentos, DiretoriaDaMinhaIgreja, IgrejaSuspensa, PaginaDocumento, type DadosDaMinhaIgreja } from './DocumentosDaIgreja'
+import { DiretoriaDaMinhaIgreja } from './DiretoriaDaIgreja'
+import { CartoesDocumentos, IgrejaSuspensa, PaginaDocumento, type DadosDaMinhaIgreja } from './DocumentosDaIgreja'
 import { MinistrosEditaveis } from './MinistrosEditaveis'
 import { naParteDosRecibos, telaDaIgrejaSuspensa } from '../../utilitarios/recibo'
 import { AbaRecibos, CAMINHO_DOS_RECIBOS, QuemVeOsRecibosDaIgreja, ReciboDaIgrejaAberto } from './RecibosDaIgreja'
@@ -71,6 +73,8 @@ type CargaMinhaIgreja = {
     anexos: AnexoDoPedido[]
     /** o "No sino" da aba Dados (rodada 33): os meus avisos das respostas às correções desta igreja */
     avisos: AvisoDaCorrecao[]
+    /** o mandato máximo da diretoria pelo estatuto da igreja (rodada 40; só avisa) */
+    maxAnos: number | null
   } | null
   /** a igreja em que eu tenho o acesso de secretário (sem presidir nenhuma) */
   secretario: IgrejaParaEditar | null
@@ -83,7 +87,7 @@ const opcoesDe = (ministros: MinistroDaMinhaIgreja[]) => ministros.map((m) => ({
 const CAMPOS_DA_IGREJA: Record<string, CampoCorrecaoIgreja> = { nome: 'igreja_nome', cnpj: 'igreja_cnpj' }
 
 export function MinhaIgreja() {
-  const { aba = 'dados', tipo, parte = 'atual', campo, pessoaId = '', reciboId = '' } = useParams()
+  const { aba = 'dados', tipo, parte = 'atual', campo, pessoaId = '', reciboId = '', passo } = useParams()
   const location = useLocation()
   const { estado } = useSessao()
   const meuNome = estado.situacao === 'logado' && estado.conta?.tipo === 'ok' ? estado.conta.conta.nome : ''
@@ -107,11 +111,12 @@ export function MinhaIgreja() {
     const base = { igreja: igreja.dados, situacao: minha.dados.situacao, documentos: documentos.dados, diretoria: diretoria.dados }
     // suspensa, só o caminho de volta (o banco não abre o resto)
     if (minha.dados.situacao.situacao !== 'regular') return ok<CargaMinhaIgreja>({ minha: minha.dados, base, regular: null, secretario, tesouraria })
-    const [ministros, bairros, pedidos, avisos] = await Promise.all([
+    const [ministros, bairros, pedidos, avisos, estatuto] = await Promise.all([
       ministrosDaMinhaIgreja(),
       listarItens('bairros'),
       listarPedidosCorrecao(),
       avisosDasCorrecoesDaIgreja(id),
+      mandatoDoEstatuto(id),
     ])
     if (ministros.erro !== null) return ministros
     if (bairros.erro !== null) return bairros
@@ -128,6 +133,8 @@ export function MinhaIgreja() {
         anexos: anexos.erro === null ? anexos.dados : [],
         // sem os avisos, a aba Dados abre sem o painel (o sino do topo continua com eles)
         avisos: avisos.erro === null ? avisos.dados : [],
+        // sem o limite do estatuto, a ata vai sem o aviso (ele não barra)
+        maxAnos: estatuto.erro === null ? estatuto.dados : null,
       },
       secretario,
       tesouraria,
@@ -206,6 +213,15 @@ export function MinhaIgreja() {
               </>
             )
           }
+          // mudar a diretoria (rodada 40): a página toma a tela, com a seta de voltar
+          if (passo) {
+            return (
+              <>
+                <Mensagem sucesso={mensagem.sucesso} erro={mensagem.erro} />
+                <DiretoriaDaMinhaIgreja dados={dados} passo={passo} maxAnos={regular.maxAnos} concluir={concluir} />
+              </>
+            )
+          }
           const { igreja } = base
           const daIgreja = { id: igreja.id, nome: igreja.nome, papel: 'preside' as const }
           // o recibo aberto toma a tela (sem o alto da igreja e as abas), como no desenho (rodada 43)
@@ -239,7 +255,7 @@ export function MinhaIgreja() {
               ) : aba === 'documentos' ? (
                 <CartoesDocumentos dados={dados} concluir={concluir} />
               ) : aba === 'diretoria' ? (
-                <DiretoriaDaMinhaIgreja dados={dados} concluir={concluir} />
+                <DiretoriaDaMinhaIgreja dados={dados} passo={undefined} maxAnos={regular.maxAnos} concluir={concluir} />
               ) : naLista ? (
                 <MinistrosEditaveis
                   igrejaId={igreja.id}
