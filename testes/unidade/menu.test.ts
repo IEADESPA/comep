@@ -2,7 +2,7 @@
 // Cada função liga a um endereço que existe; o endereço aberto acende a função certa. Rodar: npm test
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { funcoesVisiveis, ITENS_MENU, localizar, MODULOS, trilhaDe } from '../../src/componentes/menu.ts'
+import { funcoesVisiveis, ITENS_MENU, itensVisiveis, localizar, MODULOS, trilhaDe } from '../../src/componentes/menu.ts'
 import { iniciaisDe, numeroDoRegistro } from '../../src/utilitarios/formatos.ts'
 
 const onde = (caminho: string) => {
@@ -42,6 +42,19 @@ describe('o menu do módulo', () => {
   it('o recibo (rodada 39): a página do ministro e o recibo na tesouraria acendem Situação dos ministros', () => {
     assert.deepEqual(onde('/financeiro/contribuicoes/ministros/abc'), ['financeiro', 'contribuicoes', 'Situação dos ministros'])
     assert.deepEqual(onde('/financeiro/recibos/abc'), ['financeiro', 'contribuicoes', 'Situação dos ministros'])
+  })
+
+  it('o recibo da igreja (rodada 43): na tesouraria acende Caixa › Modelos exclusivos; a tesouraria da igreja vê Minha igreja', () => {
+    assert.deepEqual(onde('/financeiro/caixa/modelos/recibos/abc'), ['financeiro', 'caixa', 'Modelos exclusivos'])
+    assert.equal(
+      trilhaDe('/financeiro/caixa/modelos/recibos/abc', localizar('/financeiro/caixa/modelos/recibos/abc'), 'Modelos exclusivos › Recibo'),
+      'Início › Financeiro › Caixa › Modelos exclusivos › Recibo',
+    )
+    assert.equal(trilhaDe('/minha-igreja/recibos', null, 'Recibos'), 'Minha igreja › Recibos')
+    assert.equal(trilhaDe('/minha-igreja/recibos/quem-ve', null, 'Recibos › Quem vê'), 'Minha igreja › Recibos › Quem vê')
+    const caminhos = (perfis: Parameters<typeof itensVisiveis>[0]) => itensVisiveis(perfis).map((i) => i.caminho)
+    assert.ok(caminhos(['ministro', 'tesouraria_igreja']).includes('/minha-igreja'), 'a tesouraria da igreja entra em Minha igreja')
+    assert.ok(!caminhos(['ministro']).includes('/minha-igreja'), 'o ministro comum, não')
   })
 
   it('a trilha do alto: a subfunção, ou o fim que a tela põe no lugar dela (rodada 39)', () => {

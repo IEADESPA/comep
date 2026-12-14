@@ -9,7 +9,7 @@
 import type { PGlite } from '@electric-sql/pglite'
 import assert from 'node:assert/strict'
 import { before, describe, it } from 'node:test'
-import { como, criarBanco, criarUsuario, darPerfil, erroComCodigo } from './ambiente.ts'
+import { como, criarBanco, criarUsuario, darPerfil, erroComCodigo, hojeEmBelem } from './ambiente.ts'
 
 const BLOQUEADO_PELO_BANCO = 'P0001'
 
@@ -156,25 +156,31 @@ describe('Os achados IMPORTANTES do Financeiro (S4-01, S4-02, S4-07)', () => {
 
     it('o modelo exclusivo, a compra do patrimônio e a despesa recusada não entram no evento', async () => {
       const denominacao = (await um<{ id: string }>("insert into public.denominacoes (nome) values ('Denominação Fictícia') returning id")).id
-      const igreja = (await um<{ id: string }>("insert into public.igrejas (nome, denominacao_id) values ('Igreja Fictícia do Evento', $1) returning id", [denominacao])).id
+      const igreja = (
+        await um<{ id: string }>("insert into public.igrejas (nome, cnpj, denominacao_id) values ('Igreja Fictícia do Evento', '11222333000181', $1) returning id", [
+          denominacao,
+        ])
+      ).id
+      // o recibo da igreja leva o CNPJ das duas partes (decisão do presidente, 10/12/2026): sem eles, o pagamento é recusado
+      await db.query("update public.dados_comep set cnpj = '12345678000195'")
       const modelo = id(await chamar(secretaria, 'select public.salvar_modelo(null, $1::jsonb) as id', [JSON.stringify({ nome: 'Exclusivo fictício', tipo: 'exclusivo', igreja_id: igreja, valor: 300 })]))
       const exclusivo = id(await chamar(tesouraria, "select public.receber_pagamento_exclusivo($1, current_date, 'PIX') as id", [modelo]))
       await assert.rejects(ligar(exclusivo), recusa(/outra origem/))
 
       const item = id(await chamar(secretaria, 'select public.salvar_item_patrimonio(null, $1::jsonb) as id', [JSON.stringify({ nome: 'Mesa fictícia', quantidade: 1, forma_aquisicao: 'compra' })]))
-      const compra = await lancar(tesouraria, banco, 'saida', material, new Date().toISOString().slice(0, 10), 400, 'Compra da mesa')
+      const compra = await lancar(tesouraria, banco, 'saida', material, hojeEmBelem(), 400, 'Compra da mesa')
       await chamar(presidencia, 'select public.autorizar_despesa($1, true, null)', [compra])
       await chamar(tesouraria, 'select public.ligar_compra_patrimonio($1, $2)', [item, compra])
       await assert.rejects(ligar(compra), recusa(/outra origem/))
 
-      const recusada = await lancar(tesouraria, banco, 'saida', material, new Date().toISOString().slice(0, 10), 90, 'Despesa recusada')
+      const recusada = await lancar(tesouraria, banco, 'saida', material, hojeEmBelem(), 90, 'Despesa recusada')
       await chamar(presidencia, "select public.autorizar_despesa($1, false, 'Sem nota fiscal')", [recusada])
       await assert.rejects(ligar(recusada), recusa(/recusad/))
       assert.equal(await receitas(), 0)
     })
 
     it('o lançado no Caixa (avulso) entra; as finanças do evento contam só ele', async () => {
-      const oferta = await lancar(tesouraria, banco, 'entrada', ofertas, new Date().toISOString().slice(0, 10), 120, 'Oferta do congresso')
+      const oferta = await lancar(tesouraria, banco, 'entrada', ofertas, hojeEmBelem(), 120, 'Oferta do congresso')
       await ligar(oferta)
       assert.equal(await receitas(), 120)
       // conciliação: a receita do evento é a soma das entradas efetivadas ligadas a ele, todas lançadas no Caixa
@@ -221,7 +227,7 @@ describe('Os achados IMPORTANTES do Financeiro (S4-01, S4-02, S4-07)', () => {
 
     it('cancelar um lançamento que não é contribuição não avisa ninguém', async () => {
       const antes = Number((await um<{ n: string }>('select count(*) as n from public.notificacoes')).n)
-      const avulso = await lancar(tesouraria, banco, 'entrada', ofertas, new Date().toISOString().slice(0, 10), 15, 'Oferta lançada em dobro')
+      const avulso = await lancar(tesouraria, banco, 'entrada', ofertas, hojeEmBelem(), 15, 'Oferta lançada em dobro')
       await chamar(tesouraria, "select public.cancelar_lancamento($1, 'Lançada em dobro')", [avulso])
       assert.equal(Number((await um<{ n: string }>('select count(*) as n from public.notificacoes')).n), antes)
     })
