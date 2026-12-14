@@ -216,6 +216,50 @@ test.describe('o ministro', () => {
     }
   })
 
+  test('o toque que falha volta o aviso a não lido, com a mensagem; o "Marcar todos" vai só até a leitura que o sino mostrou (#143)', async ({ page }) => {
+    // O sino de mentira (nada vai ao banco): dois avisos não lidos e até onde a leitura chegou (o texto do banco, com
+    // os microssegundos). O toque num aviso falha; o "Marcar todos" grava.
+    const aviso = (n: number) => ({
+      id: `00000000-0000-4000-8000-00000000143${n}`,
+      tipo: 'recado',
+      titulo: `Aviso ${n} de teste do sino`,
+      texto: 'Texto de mentira.',
+      link: null,
+      urgente: false,
+      quando: new Date().toISOString(),
+      lida_em: null,
+      enviada_por: null,
+    })
+    const chegada = '2026-12-14T10:00:00.123456-03:00'
+    await page.route('**/rest/v1/rpc/minhas_notificacoes*', (rota) =>
+      rota.fulfill({ json: { itens: [aviso(1), aviso(2)], nao_lidas: 2, ultima_chegada: chegada } }),
+    )
+    await page.route('**/rest/v1/rpc/marcar_notificacoes_lidas*', (rota) =>
+      rota.fulfill({ status: 400, json: { code: 'P0001', message: 'Falha simulada no teste.' } }),
+    )
+    const pedidos: unknown[] = []
+    await page.route('**/rest/v1/rpc/marcar_todas_notificacoes_lidas*', (rota) => {
+      pedidos.push(rota.request().postDataJSON())
+      return rota.fulfill({ json: 2 })
+    })
+    await page.goto('painel')
+    await expect(page.getByRole('button', { name: 'Avisos (2 novos)' })).toBeVisible()
+    const sino = await abrirSino(page)
+    const item = sino.getByRole('list', { name: 'Avisos para você' }).getByRole('listitem').filter({ hasText: 'Aviso 1 de teste do sino' })
+    const falhou = page.waitForResponse((r) => r.url().includes('/rpc/marcar_notificacoes_lidas'))
+    await item.getByRole('button').click()
+    await falhou
+    await expect(sino.getByRole('alert')).toHaveText('Não foi possível marcar como lido. Tente de novo.')
+    await expect(item.getByRole('img', { name: 'não lido' })).toHaveCount(1)
+    await expect(page.getByRole('button', { name: 'Avisos (2 novos)' })).toBeVisible()
+    const gravou = page.waitForResponse((r) => r.url().includes('/rpc/marcar_todas_notificacoes_lidas'))
+    await sino.getByRole('button', { name: 'Marcar todos como lidos' }).click()
+    await gravou
+    expect(pedidos).toEqual([{ p_ate: chegada }])
+    await expect(sino.getByRole('alert')).toHaveCount(0)
+    await expect(sino.getByRole('img', { name: 'não lido' })).toHaveCount(0)
+  })
+
   test('Meu perfil › Avisos: ativar neste aparelho, o que chega e o silêncio à noite', async ({ page }) => {
     await page.addInitScript(inscricaoFalsa, ENDERECO_FALSO)
     await page.goto('meu-perfil/avisos')
