@@ -12,10 +12,15 @@ import {
   cadastrarMinistro,
   comLimpeza,
   cpfAleatorio,
+  dataBr,
+  fimSeguroDaCarga,
+  garantirCargaAberta,
   guardarSessao,
   mensagemNaTela,
+  mudarFimDaCarga,
   noCelular,
   saudacao,
+  secaoDaCarga,
   sufixoUnico,
   telefoneAleatorio,
   trocarPara,
@@ -32,57 +37,11 @@ const COMPROVANTE = {
 // (revisão do portão, I-2)
 test.use({ actionTimeout: 20_000 })
 
-// ---------- A data da carga inicial (Configurações) ----------
-
-/** Hoje (aaaa-mm-dd), no fuso de Parauapebas, como o banco. */
-function hojeEmParauapebas(): string {
-  return new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Belem' })
-}
+// ---------- A data da carga inicial (Configurações; as funções estão no ajuda.ts, que o preparo também usa) ----------
 
 /** Um dia antes de hoje (aaaa-mm-dd), no fuso de Parauapebas, como o banco. */
 function ontemEmParauapebas(): string {
   return new Date(Date.now() - 24 * 60 * 60 * 1000).toLocaleDateString('sv-SE', { timeZone: 'America/Belem' })
-}
-
-function diasDepois(dia: string, dias: number): string {
-  const data = new Date(`${dia}T12:00:00Z`)
-  data.setUTCDate(data.getUTCDate() + dias)
-  return data.toISOString().slice(0, 10)
-}
-
-const dataBr = (iso: string) => iso.split('-').reverse().join('/')
-
-/**
- * A data que deixa a carga aberta para os outros testes: a de antes, se ainda não passou; senão, daqui a 30 dias.
- * Revisão do delta, M-4: uma rodada que caiu no meio deixava "ontem" gravado, e a seguinte lia e devolvia essa data.
- */
-function fimSeguroDaCarga(fimDeAntes: string): string {
-  const hoje = hojeEmParauapebas()
-  return fimDeAntes >= hoje ? fimDeAntes : diasDepois(hoje, 30)
-}
-
-/** Configurações › Carga inicial dos associados (a presidência; o cartão tem endereço próprio desde configuracoes-2). */
-async function secaoDaCarga(page: Page) {
-  await page.goto('configuracoes/carga-inicial')
-  const secao = page.getByRole('form', { name: 'Carga inicial dos associados' })
-  const campo = secao.getByLabel(/^A carga inicial vai até/)
-  await expect(campo).not.toHaveValue('')
-  return { secao, campo }
-}
-
-async function mudarFimDaCarga(page: Page, dia: string): Promise<void> {
-  const { secao, campo } = await secaoDaCarga(page)
-  await campo.fill(dia)
-  await secao.getByRole('button', { name: 'Salvar a data' }).click()
-  await expect(mensagemNaTela(page, `A carga inicial vai até ${dataBr(dia)}.`)).toBeVisible()
-}
-
-/** O teste da reunião precisa da carga aberta: se a data do banco de teste já passou, a presidência estende. */
-async function garantirCargaAberta(page: Page): Promise<void> {
-  await trocarPara(page, 'presidencia')
-  const { campo } = await secaoDaCarga(page)
-  const fim = await campo.inputValue()
-  if (fim < hojeEmParauapebas()) await mudarFimDaCarga(page, fimSeguroDaCarga(fim))
 }
 
 // ---------- O caminho do candidato (13.9) ----------
