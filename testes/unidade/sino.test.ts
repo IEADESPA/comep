@@ -34,10 +34,16 @@ function aviso(id: string, lido: boolean): Notificacao {
   return { id, tipo: 'recado', titulo: `Aviso ${id}`, texto: 'Texto de mentira.', link: null, urgente: false, quando: QUANDO, lida_em: lido ? QUANDO : null, enviada_por: null }
 }
 
-/** O que o banco responde: os avisos da lista (o id e se está lido) e quantos não lidos ficam fora dela (a lista traz os 30 mais novos). */
-function banco(avisos: Record<string, boolean>, foraDaLista = 0): Resposta {
+/** A chegada do aviso mais novo que a leitura viu (#143): o texto do banco, com os microssegundos. */
+const CHEGADA = '2026-12-09T10:00:00.123456-03:00'
+
+/**
+ * O que o banco responde: os avisos da lista (o id e se está lido), quantos não lidos ficam fora dela (a lista traz os
+ * 30 mais novos) e até onde a leitura chegou.
+ */
+function banco(avisos: Record<string, boolean>, foraDaLista = 0, ultimaChegada = CHEGADA): Resposta {
   const itens = Object.entries(avisos).map(([id, lido]) => aviso(id, lido))
-  return { dados: { itens, nao_lidas: itens.filter((n) => n.lida_em === null).length + foraDaLista }, erro: null }
+  return { dados: { itens, nao_lidas: itens.filter((n) => n.lida_em === null).length + foraDaLista, ultima_chegada: ultimaChegada }, erro: null }
 }
 
 const andar = async () => {
@@ -118,10 +124,10 @@ describe('o sino: o aviso tocado continua lido quando a leitura chega depois do 
   }
 
   /** Monta o sino com a primeira leitura respondida. */
-  async function abrir(avisos: Record<string, boolean>, foraDaLista = 0): Promise<Gancho> {
+  async function abrir(avisos: Record<string, boolean>, foraDaLista = 0, ultimaChegada = CHEGADA): Promise<Gancho> {
     sino = m.montarGancho(m.useSino, CONTA)
     await andar()
-    await responderLeitura(banco(avisos, foraDaLista))
+    await responderLeitura(banco(avisos, foraDaLista, ultimaChegada))
     assert.equal(sino.atual.carregado, true)
     return sino
   }
@@ -194,7 +200,7 @@ describe('o sino: o aviso tocado continua lido quando a leitura chega depois do 
     await abrirOSino(s)
     s.atual.marcarTodos()
     await andar()
-    assert.deepEqual(m.fila.toques.map((t) => t.ids), [null])
+    assert.deepEqual(m.fila.toques.map((t) => [t.ids, t.ate]), [[null, CHEGADA]], 'até onde a leitura chegou (#143)')
     assert.equal(s.atual.naoLidos, 0)
     await responderLeitura(banco({ A: false, B: false }, 5))
     continuaLido(s, 'A', 'depois da leitura atrasada')
@@ -496,6 +502,41 @@ describe('o sino: o aviso tocado continua lido quando a leitura chega depois do 
     assert.equal(s.atual.erro, null)
     semLeituraNoAr('no fim')
     assert.equal(m.fila.leiturasPedidas, 1, 'só a de entrar')
+  })
+
+  // #143, m5: o "Marcar todos" mandava null, e o banco marcava também o aviso que chegou depois da última leitura.
+  // Agora ele manda até onde chegou a leitura que a tela mostra (a ultima_chegada), e o banco marca só até ali.
+  it('"Marcar todos" manda até onde chegou a leitura que a tela mostra, e não null (#143)', async () => {
+    const s = await abrir({ A: false, B: false }, 5, '2026-12-09T10:05:00.654321-03:00')
+    s.atual.marcarTodos()
+    await andar()
+    assert.deepEqual(m.fila.toques.map((t) => [t.ids, t.ate]), [[null, '2026-12-09T10:05:00.654321-03:00']])
+    assert.equal(s.atual.naoLidos, 0)
+    await responderToque({ dados: 7, erro: null })
+    semLeituraNoAr('no fim')
+  })
+
+  it('a leitura descartada (com um toque gravando) não muda até onde o "Marcar todos" marca; a que vale muda (#143)', async () => {
+    const T1 = '2026-12-09T10:00:00.111111-03:00'
+    const T2 = '2026-12-09T10:07:00.222222-03:00'
+    const s = await abrir({ A: false, B: false }, 0, T1)
+    s.atual.marcarLido('A')
+    await andar()
+    await abrirOSino(s)
+    // o banco atendeu antes de gravar o A, e o aviso novo N já tinha chegado: a leitura não vale, e a tela não mostra o N
+    await responderLeitura(banco({ N: false, A: false, B: false }, 0, T2))
+    assert.deepEqual(chaves(s), ['A', 'B'])
+    s.atual.marcarTodos()
+    await andar()
+    assert.deepEqual(m.fila.toques.map((t) => [t.ids, t.ate]), [[['A'], null], [null, T1]], 'o "Marcar todos" vai só até o que a tela mostra')
+    await responderToque({ dados: 1, erro: null })
+    await responderToque({ dados: 1, erro: null })
+    await responderAReleitura(banco({ N: false, A: true, B: true }, 0, T2))
+    assert.ok(!s.atual.lidos.has('N'), 'o N chega não lido')
+    assert.equal(s.atual.naoLidos, 1)
+    s.atual.marcarTodos()
+    await andar()
+    assert.deepEqual(m.fila.toques.map((t) => [t.ids, t.ate]), [[null, T2]], 'depois da leitura que valeu, até o N')
   })
 })
 

@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { marcarNotificacoesLidas, minhasNotificacoes, type Notificacao, type TipoAviso } from '../dados/notificacoes'
+import {
+  marcarNotificacoesLidas,
+  marcarTodasNotificacoesLidas,
+  minhasNotificacoes,
+  type Notificacao,
+  type TipoAviso,
+} from '../dados/notificacoes'
 import type { MinhaConta } from '../dados/perfis'
 import type { Area, NomeIcone } from './Icone'
 
@@ -66,6 +72,8 @@ export function useSino(conta: MinhaConta | null): Sino {
   const [itens, setItens] = useState<AvisoDoSino[]>([])
   const [lidos, setLidos] = useState<ReadonlySet<string>>(new Set())
   const [naoLidosNoBanco, setNaoLidosNoBanco] = useState(0)
+  // até onde chegou a leitura que a tela mostra: o "Marcar todos" marca só até ali (#143)
+  const [ultimaChegada, setUltimaChegada] = useState<string | null>(null)
   const [carregado, setCarregado] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
   const [versao, setVersao] = useState(0)
@@ -93,6 +101,7 @@ export function useSino(conta: MinhaConta | null): Sino {
         setItens(r.dados.itens.map(avisoDoSino))
         setLidos(new Set(r.dados.itens.filter((n) => n.lida_em !== null).map((n) => n.id)))
         setNaoLidosNoBanco(r.dados.nao_lidas)
+        setUltimaChegada(r.dados.ultima_chegada)
       }
       setCarregado(true)
     })
@@ -120,7 +129,17 @@ export function useSino(conta: MinhaConta | null): Sino {
       if (!pessoaId) return
       const alvo = chaves ?? itens.map((i) => i.chave)
       const novos = alvo.filter((c) => !lidos.has(c))
-      if (novos.length === 0 && chaves !== null) return
+      let gravar: () => ReturnType<typeof marcarNotificacoesLidas>
+      if (chaves !== null) {
+        if (novos.length === 0) return
+        gravar = () => marcarNotificacoesLidas(chaves)
+      } else {
+        // "Marcar todos": só os avisos que chegaram até a leitura que a tela mostra; o que chegou depois continua não
+        // lido, e a próxima leitura o mostra (#143)
+        const ate = ultimaChegada
+        if (ate === null) return
+        gravar = () => marcarTodasNotificacoesLidas(ate)
+      }
       // o que este toque tira da contagem (e devolve, se o banco não gravar)
       const descontados = chaves === null ? naoLidosNoBanco : Math.min(naoLidosNoBanco, novos.length)
       setErro(null)
@@ -142,12 +161,12 @@ export function useSino(conta: MinhaConta | null): Sino {
           setVersao((v) => v + 1)
         }
       }
-      void marcarNotificacoesLidas(chaves).then(
+      void gravar().then(
         (r) => terminou(r.erro === null),
         () => terminou(false),
       )
     },
-    [pessoaId, itens, lidos, naoLidosNoBanco],
+    [pessoaId, itens, lidos, naoLidosNoBanco, ultimaChegada],
   )
 
   // os não lidos da lista mais os que ficaram de fora dela (a lista mostra os 30 mais novos)

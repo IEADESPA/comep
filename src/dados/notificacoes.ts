@@ -31,17 +31,31 @@ export type Notificacao = {
   enviada_por: string | null
 }
 
-export type MinhasNotificacoes = { itens: Notificacao[]; nao_lidas: number }
+export type MinhasNotificacoes = {
+  itens: Notificacao[]
+  nao_lidas: number
+  /**
+   * Até onde a leitura chegou: quando chegou o aviso mais novo que ela viu (null = nenhum). O "Marcar todos" marca só
+   * até ali (#143). É o texto do banco, com os microssegundos: não passa por Date, que os perde.
+   */
+  ultima_chegada: string | null
+}
 
 /** As minhas notificações, da mais nova para a mais velha (e quantas ainda não li). */
 export async function minhasNotificacoes(limite = 30): Promise<Resultado<MinhasNotificacoes>> {
   const { data, error } = await cliente().rpc('minhas_notificacoes', { p_limite: limite })
-  return error ? falha(error) : ok((data ?? { itens: [], nao_lidas: 0 }) as MinhasNotificacoes)
+  return error ? falha(error) : ok((data ?? { itens: [], nao_lidas: 0, ultima_chegada: null }) as MinhasNotificacoes)
 }
 
-/** Marca como lidas (sem a lista: todas). */
-export async function marcarNotificacoesLidas(ids: string[] | null): Promise<Resultado<number>> {
+/** Marca como lidas as da lista. */
+export async function marcarNotificacoesLidas(ids: string[]): Promise<Resultado<number>> {
   const { data, error } = await cliente().rpc('marcar_notificacoes_lidas', { p_ids: ids })
+  return error ? falha(error) : ok((data ?? 0) as number)
+}
+
+/** "Marcar todos": marca como lidas as que chegaram até `ate` (a ultima_chegada da leitura que a tela mostra). */
+export async function marcarTodasNotificacoesLidas(ate: string): Promise<Resultado<number>> {
+  const { data, error } = await cliente().rpc('marcar_todas_notificacoes_lidas', { p_ate: ate })
   return error ? falha(error) : ok((data ?? 0) as number)
 }
 
