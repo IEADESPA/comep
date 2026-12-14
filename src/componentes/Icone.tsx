@@ -39,6 +39,8 @@ const CAMINHOS = {
   imprimir: 'M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v8H6z',
   chave: 'M7.5 21a5.5 5.5 0 1 0 0-11 5.5 5.5 0 0 0 0 11zM21 2l-9.6 9.6M15.5 7.5l3 3L22 7l-3-3',
   check: 'M20 6L9 17l-5-5',
+  // a versão nova do sistema (rodada 40, 13.12)
+  atualizar: 'M21 12a9 9 0 1 1-2.6-6.4M21 4v5h-5',
   mais: 'M12 5v14M5 12h14',
   filtro: 'M3 5h18l-7 8v6l-4-2v-4z',
   baixo: 'M6 9l6 6 6-6',

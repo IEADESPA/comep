@@ -19,6 +19,7 @@ import {
 } from '../../dados/igrejas'
 import { useCarregar } from '../../estado/useCarregar'
 import { useRegrasDasIgrejas } from '../../estado/useRegrasDasIgrejas'
+import { avisarQueMandou, useAreaCritica } from '../../estado/versaoNova'
 import { cnpjValido, formatarData, hojeIso } from '../../utilitarios/formatos'
 import { listaPorExtenso, menorMandato } from '../../utilitarios/regularizacao'
 import { EscolherArquivos, FormDiretoria, type ArquivoEscolhido } from './componentes'
@@ -253,6 +254,8 @@ function faltaNoPasso(passo: number, dados: DadosCadastroIgreja): string | null 
  */
 export function PassoAPassoIgreja({ quem, listas, eu }: { quem: 'secretaria' | 'pastor'; listas: Listas; eu?: OpcaoMinistro }) {
   const navigate = useNavigate()
+  // o cadastro em passos guarda tudo só na tela: a versão nova nunca recarrega sozinha no meio dele (rodada 40, 13.12)
+  useAreaCritica('cadastro', 'o cadastro')
   const [passo, setPasso] = useState(0)
   const [dados, setDados] = useState<DadosCadastroIgreja>(VAZIO)
   const [presidente, setPresidente] = useState<string>(eu?.pessoa_id ?? '')
@@ -318,6 +321,7 @@ export function PassoAPassoIgreja({ quem, listas, eu }: { quem: 'secretaria' | '
     if (outroNome.trim()) await mandar('outro', docs.outro, { descricao: outroNome })
     setEnviando(null)
     const aviso = falhas.length > 0 ? ` Mas não foi possível enviar: ${falhas.join('; ')}. Mande de novo.` : ''
+    avisarQueMandou()
     if (pastor) {
       navigate('/cadastrar-minha-igreja', { replace: true, state: { mensagem: `Cadastro enviado para a secretaria conferir.${aviso}` } })
     } else {
