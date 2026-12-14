@@ -230,7 +230,13 @@ describe('Fase 5.5, parte 12 — a blindagem do Financeiro', () => {
   describe('o modelo exclusivo da credencial', () => {
     it('pago sempre com a entrada no caixa; desfazer estorna; a tabela recusa pago sem lançamento', async () => {
       const denominacao = (await um<{ id: string }>("insert into public.denominacoes (nome) values ('Denominação Fictícia') returning id")).id
-      const igreja = (await um<{ id: string }>("insert into public.igrejas (nome, denominacao_id) values ('Igreja Batista Fictícia', $1) returning id", [denominacao])).id
+      const igreja = (
+        await um<{ id: string }>("insert into public.igrejas (nome, cnpj, denominacao_id) values ('Igreja Batista Fictícia', '11222333000181', $1) returning id", [
+          denominacao,
+        ])
+      ).id
+      // o recibo da igreja leva o CNPJ das duas partes (decisão do presidente, 10/12/2026): sem eles, o pagamento é recusado
+      await db.query("update public.dados_comep set cnpj = '12345678000195'")
       const modelo = (
         (await chamar(secretaria, 'select public.salvar_modelo(null, $1::jsonb) as id', [JSON.stringify({ nome: 'Exclusivo fictício', tipo: 'exclusivo', igreja_id: igreja, valor: 300 })]))
           .rows[0] as { id: string }

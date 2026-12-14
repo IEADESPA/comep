@@ -18,7 +18,7 @@ import {
   situacaoDe,
   type Cobranca,
 } from '../../dados/financeiro'
-import { recibosDe, type Recibo } from '../../dados/recibos'
+import { recibosDe, type ReciboDoMinistro } from '../../dados/recibos'
 import { useSessao } from '../../estado/contexto'
 import { useCarregar } from '../../estado/useCarregar'
 import { useTelaLarga } from '../../estado/useTelaLarga'
@@ -301,7 +301,7 @@ function notaDoQueEspera(esperando: Cobranca[]): string {
 /** A forma e o dia, no detalhe da linha: "PIX em 08/04", "em dinheiro em 10/05". */
 const formaEDia = (forma: string | null, dia: string) => `${forma?.toLowerCase() === 'dinheiro' ? 'em dinheiro' : (forma ?? 'pago')} em ${dia}`
 
-function detalheDaLinha(c: Cobranca, estado: ReturnType<typeof estadoDaCobranca>, recibo: Recibo | null): string {
+function detalheDaLinha(c: Cobranca, estado: ReturnType<typeof estadoDaCobranca>, recibo: ReciboDoMinistro | null): string {
   if (estado === 'paga') {
     const pago = formaEDia(c.forma_pagamento, diaMes(`${c.pago_em}T12:00:00Z`))
     return recibo ? `${pago} · recibo nº ${numeroDoRecibo(recibo)}` : pago
@@ -328,7 +328,7 @@ function LinhaCobranca({
   aoPagar,
 }: {
   cobranca: Cobranca
-  recibo: Recibo | null
+  recibo: ReciboDoMinistro | null
   hoje: string
   /** a vencida ou a próxima a vencer: "Pagar" leva ao "Informar pagamento" */
   pagar: boolean

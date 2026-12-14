@@ -82,7 +82,7 @@ const TELAS: Record<string, Tela> = {
   'caixa/modelos': {
     funcao: 'Caixa',
     titulo: 'Modelos exclusivos',
-    sub: 'O pagamento do modelo exclusivo da credencial, que a igreja paga: receber ou desfazer, com a entrada no caixa.',
+    // sem a linha de baixo, como no desenho da rodada 43 (tela 10.15): o cartão "De onde sai o recibo da igreja" explica
     soQuemOpera: true,
     conteudo: (c) => <ModelosExclusivosNoCaixa concluir={c.concluir} />,
   },

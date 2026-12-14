@@ -1,7 +1,8 @@
 // O recibo do pagamento (rodada 39, tela 10.11, aprovada pelo presidente em 08/12/2026). Rodar: npm test
 //   * Todo pagamento que o ministro faz ao COMEP e a tesouraria confirma ganha um recibo (pergunta 4): a mensalidade, a
 //     anuidade e a taxa de inscrição, em dinheiro (ao registrar) ou pelo PIX (ao confirmar o comprovante). O modelo
-//     exclusivo da credencial é pago pela igreja: não é pagamento do ministro e não ganha recibo.
+//     exclusivo da credencial é pago pela igreja: não é pagamento do ministro; desde a rodada 43, ganha o recibo em nome
+//     da igreja (recibo_da_igreja.test.ts).
 //   * O número recomeça a cada ano do calendário, pelo dia da confirmação em Belém (pergunta 3), na ordem, sem buraco e
 //     sem repetir: um contador numa linha por ano, na mesma transação (a falha não gasta número), e o índice único
 //     (ano, número) como a última guarda, se duas confirmações chegarem juntas. Na tela: 0001/2027.
@@ -124,7 +125,8 @@ describe('O recibo do pagamento (10.11)', () => {
       assert.equal(r.recebido_por_papel, 'Presidência do COMEP')
     })
 
-    it('a anuidade e a taxa de inscrição também; o modelo exclusivo (pago pela igreja) e a entrada à mão no caixa, não', async () => {
+    // o modelo exclusivo, pago pela igreja, ganha o recibo em nome DA IGREJA (rodada 43): recibo_da_igreja.test.ts
+    it('a anuidade e a taxa de inscrição também; a entrada à mão no caixa, não', async () => {
       const anual = await cobranca(pessoaOutro, '2025-04-01', 'anual')
       await pagarEmDinheiro(anual)
       assert.equal((await reciboDa(anual)).tipo, 'anual')
@@ -309,7 +311,9 @@ describe('O recibo do pagamento (10.11)', () => {
     it('o visitante vê só o número, o ano, a data, o valor e se vale: sem o nome, o nº do associado nem o que pagou', async () => {
       const r = await um<{ codigo: string; numero: number; ano: number }>("select codigo, numero, ano from public.recibos where situacao = 'valido' order by numero limit 1")
       const [achado] = await conferir(null, r.codigo)
-      assert.deepEqual(Object.keys(achado).sort(), ['ano', 'data', 'numero', 'situacao', 'valor'])
+      // desde a rodada 43 (R4), a página tem "Em nome de" só no recibo de igreja; no do ministro, vem sempre vazio
+      assert.deepEqual(Object.keys(achado).sort(), ['ano', 'data', 'em_nome_de', 'numero', 'situacao', 'valor'])
+      assert.equal(achado.em_nome_de, null)
       assert.equal(achado.numero, r.numero)
       assert.equal(achado.ano, r.ano)
       assert.equal(achado.situacao, 'valido')

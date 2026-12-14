@@ -1,6 +1,7 @@
 {
   // Os testes de unidade que rodam o código de src/ com arquivos de mentira no lugar de módulos de verdade (o sino,
-  // testes/unidade/sino.test.ts): o `tsc -b` confere que a mentira tem os mesmos tipos e assinaturas da verdade.
+  // testes/unidade/sino.test.ts, e o Quem vê da igreja suspensa, recibosDaIgrejaSuspensa.test.ts): o `tsc -b` confere
+  // que a mentira tem os mesmos tipos e assinaturas da verdade.
   "compilerOptions": {
     "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.testes.tsbuildinfo",
     "target": "es2023",
@@ -23,5 +24,5 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["testes/unidade/sino.test.ts", "testes/unidade/apoio"]
+  "include": ["testes/unidade/sino.test.ts", "testes/unidade/recibosDaIgrejaSuspensa.test.ts", "testes/unidade/apoio"]
 }
