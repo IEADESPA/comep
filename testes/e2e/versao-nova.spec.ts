@@ -122,6 +122,18 @@ async function abrirOAppGuardado(page: Page) {
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null)
 }
 
+/**
+ * Da tela de entrar para o primeiro acesso, pelo link, e espera a tela nova. O endereço muda na hora do clique, mas a
+ * tela vem depois, numa transição do roteador (o BrowserRouter do react-router troca a tela com o startTransition): logo
+ * depois do toHaveURL, o "primeiro campo" ainda podia ser o E-mail da tela de entrar, e o texto sumia com ela (14/12/2026,
+ * PR #153). O primeiro campo do primeiro acesso é o código; o teste escreve no E-mail, pelo nome.
+ */
+async function irParaOPrimeiroAcesso(page: Page) {
+  await page.getByRole('link', { name: /primeiro acesso/i }).first().click()
+  await expect(page).toHaveURL(/primeiro-acesso/)
+  await expect(page.getByRole('heading', { name: 'Primeiro acesso', level: 1 })).toBeVisible()
+}
+
 /** O service worker novo assumiu a página (a versão nova chegou), sem esperar recarga. */
 async function procurarAVersaoNova(page: Page) {
   await page.evaluate(
@@ -151,13 +163,13 @@ test('B1: na primeira abertura, a página que já é a nova não recarrega nem a
   await abrirOAppGuardado(page)
   await page.waitForTimeout(1_000)
   // nem a troca de tela recarrega (não há versão nova esperando), nem o digitado faz aparecer o aviso
-  await page.getByRole('link', { name: /primeiro acesso/i }).first().click()
-  await expect(page).toHaveURL(/primeiro-acesso/)
-  await page.getByRole('textbox').first().fill('pessoa.ficticia@example.com')
+  await irParaOPrimeiroAcesso(page)
+  const email = page.getByLabel('E-mail', { exact: true })
+  await email.fill('pessoa.ficticia@example.com')
   await page.waitForTimeout(1_500)
   expect(contagem.cargas).toBe(1)
   await expect(aviso(page)).toHaveCount(0)
-  await expect(page.getByRole('textbox').first()).toHaveValue('pessoa.ficticia@example.com')
+  await expect(email).toHaveValue('pessoa.ficticia@example.com')
 })
 
 test('fora de um cadastro, a versão nova não recarrega a tela que a pessoa lê: entra quando ela muda de tela', async ({ page }) => {
@@ -187,9 +199,8 @@ test('M1/M2: com o e-mail digitado e a pessoa já no primeiro acesso, nada recar
   const contagem = contarCargas(page)
   await page.getByLabel('E-mail').fill('pessoa.ficticia@example.com')
   // segue para o primeiro acesso: o campo do e-mail sai da tela (o C4 do portão)
-  await page.getByRole('link', { name: /primeiro acesso/i }).first().click()
-  await expect(page).toHaveURL(/primeiro-acesso/)
-  const campo = page.getByRole('textbox').first()
+  await irParaOPrimeiroAcesso(page)
+  const campo = page.getByLabel('E-mail', { exact: true })
   await campo.fill('pessoa.ficticia@example.com')
   publicar('3')
   await procurarAVersaoNova(page)

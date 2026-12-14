@@ -1,18 +1,19 @@
 // A folha do recibo (rodada 39, tela 10.11): sempre branca (é um documento), no claro e no escuro, na tela, no papel e
 // no PDF. O COMEP (o nome, o CNPJ e a sede, dos Dados do COMEP), o número antes do ano, o valor, o nome e o nº do
 // associado, o que foi pago, a forma, as datas, quem recebeu e o QR que abre a página pública "Conferir recibo".
-// O recibo cancelado leva o carimbo CANCELADO por cima.
+// O recibo cancelado leva o carimbo CANCELADO por cima. O recibo da igreja (rodada 43, tela 10.14) é o mesmo papel com o
+// titular trocado: "Recebemos da Igreja …, CNPJ …", referente ao que a igreja pagou.
 import { Simbolo } from '../../componentes/Icone'
 import { QrCode } from '../../componentes/QrCode'
 import { formatarReais } from '../../dados/configuracoes'
 import { urlConferirRecibo, type Recibo } from '../../dados/recibos'
 import type { DadosComep } from '../../dados/site'
 import { formatarCnpj, formatarData, numeroDoRegistro } from '../../utilitarios/formatos'
-import { confirmadoNoRecibo, dataDoRecibo, numeroDoRecibo, partesDaReferencia, valorPorExtenso } from '../../utilitarios/recibo'
+import { confirmadoNoRecibo, daIgreja, dataDoRecibo, numeroDoRecibo, referenteNoRecibo, valorPorExtenso } from '../../utilitarios/recibo'
 
 /** `papel`: a versão de imprimir (preto no branco, sem a borda), a mesma do PDF. */
 export function FolhaDoRecibo({ recibo: r, comep, papel = false }: { recibo: Recibo; comep: DadosComep | null; papel?: boolean }) {
-  const [antes, destaque, depois] = partesDaReferencia(r)
+  const [antes, destaque, depois] = referenteNoRecibo(r)
   const sede = [comep?.cnpj ? `CNPJ ${formatarCnpj(comep.cnpj)}` : null, comep?.endereco_sede].filter(Boolean).join(' · ')
   const cancelado = r.situacao === 'cancelado'
   return (
@@ -39,12 +40,22 @@ export function FolhaDoRecibo({ recibo: r, comep, papel = false }: { recibo: Rec
         <strong>{formatarReais(r.valor)}</strong>
       </div>
       <p className="folha-recibo-texto">
-        Recebemos de <strong>{r.nome}</strong>
-        {r.numero_registro !== null && `, associado nº ${numeroDoRegistro(r.numero_registro)}`}, a quantia de{' '}
+        {r.origem === 'modelo_exclusivo' ? (
+          <>
+            Recebemos {daIgreja(r.nome)} <strong>{r.nome}</strong>
+            {r.igreja_cnpj && `, CNPJ ${formatarCnpj(r.igreja_cnpj)}`}
+          </>
+        ) : (
+          <>
+            Recebemos de <strong>{r.nome}</strong>
+            {r.numero_registro !== null && `, associado nº ${numeroDoRegistro(r.numero_registro)}`}
+          </>
+        )}
+        , a quantia de{' '}
         <strong>
           {formatarReais(r.valor)} ({valorPorExtenso(r.valor)})
         </strong>
-        , referente à {antes}
+        , referente {antes}
         <strong>{destaque}</strong>
         {depois}.
       </p>

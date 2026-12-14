@@ -76,7 +76,14 @@ describe('Fase 5.5 (parte 7) — os modelos da credencial', () => {
     const pent = await um<{ id: string }>("insert into public.denominacoes (nome, tradicao) values ('Pentecostal Fictícia', 'pentecostal') returning id")
     const bat = await um<{ id: string }>("insert into public.denominacoes (nome, tradicao) values ('Batista Fictícia', 'batista') returning id")
     igrejaPentecostal = (await um<{ id: string }>("insert into public.igrejas (nome, sigla, denominacao_id) values ('Igreja Pentecostal Fictícia', 'IPF', $1) returning id", [pent.id])).id
-    igrejaBatista = (await um<{ id: string }>("insert into public.igrejas (nome, sigla, denominacao_id) values ('Igreja Batista Fictícia', 'IBF', $1) returning id", [bat.id])).id
+    igrejaBatista = (
+      await um<{ id: string }>(
+        "insert into public.igrejas (nome, sigla, cnpj, denominacao_id) values ('Igreja Batista Fictícia', 'IBF', '11222333000181', $1) returning id",
+        [bat.id],
+      )
+    ).id
+    // o recibo da igreja leva o CNPJ das duas partes (decisão do presidente, 10/12/2026): sem eles, o pagamento é recusado
+    await db.query("update public.dados_comep set cnpj = '12345678000195'")
     igrejaSemRegistro = (
       await um<{ id: string }>("insert into public.igrejas (nome, sigla, cadastro, denominacao_id) values ('Igreja Sem Registro Fictícia', 'ISR', 'sem_registro', $1) returning id", [pent.id])
     ).id
