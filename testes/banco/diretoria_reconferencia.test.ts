@@ -730,6 +730,33 @@ describe('A diretoria das igrejas: as correções da reconferência de 09/12/202
       }
     })
 
+    it('quem tem o acesso é "Pastor presidente" e "Presidente da diretoria": a parcial de um dos dois não tira o acesso (ele continua no outro)', async () => {
+      const r = await varios('DoisDele', (p) => [{ cargo: 'Pastor presidente', pessoa_id: p }, { cargo: 'Presidente da diretoria', pessoa_id: p }], [{ sai: 'Presidente da diretoria', quem: 'Dir' }])
+      assert.deepEqual(r.depois, ['Presidente Fictício DoisDele'])
+      assert.match(r.aviso, DUVIDA('Presidente Fictício DoisDele'))
+      assert.deepEqual(r.antes, [['duvida', 'Presidente Fictício DoisDele']])
+    })
+
+    it('a parcial recusada não conta como cargo de quem tem o acesso: depois dela, a do "Pastor titular" passa o acesso (N14)', async () => {
+      const ig = await igreja('Igreja Missão Fictícia Recusada')
+      const pastor = await ministro('pastor.recusada@portao.local', 'Presidente Fictício Recusada', ig, true)
+      const eleito = await ministro('eleito.recusada@portao.local', 'Eleito Fictício Recusada', ig)
+      const ata = await mandarAta(
+        secretaria,
+        ig,
+        [
+          { cargo: 'Pastor titular', pessoa_id: pessoa[pastor], inicio: posse, fim },
+          { cargo: 'Tesoureiro', nome: 'Tesoureiro Fictício Recusada', inicio: posse, fim },
+        ],
+        true,
+      )
+      // a parcial do tesoureiro, com quem preside como o eleito, recusada pela secretaria
+      const recusada = await parcialEsperando(pastor, ig, ata, 'Tesoureiro', { pessoa_id: pessoa[pastor] })
+      await conferir(secretaria, recusada, false, 'A ata fictícia veio sem a assinatura.')
+      await parcialConferida(pastor, ig, ata, 'Pastor titular', { pessoa_id: pessoa[eleito] })
+      assert.deepEqual(await quemPreside(ig), ['Eleito Fictício Recusada'])
+    })
+
     it('a posse no futuro: o acesso que passa espera o dia da posse; a dúvida confere antes, sem mexer no acesso', async () => {
       const daqui5 = somar(hoje, 5)
       const [ano, mes, dia] = daqui5.split('-')
