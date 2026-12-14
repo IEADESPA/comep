@@ -9,19 +9,24 @@
 --        estreitos. Os dois lados usam a forma NFD sem os acentos e a mesma lista de espaços (a do \s do JavaScript),
 --        escrita por extenso, para não depender do idioma do servidor.
 --   N13. "Presidenta" e "Pastora presidenta" também são o cargo de presidente da igreja.
---   N11, N12 e N14. O acesso de presidente da igreja na eleição parcial é decidido numa função só,
---        interno.acesso_na_parcial, que a conferência (interno.efeitos_da_parcial) e a página de conferir usam. Ela
---        olha a diretoria que fica (sem as linhas da parcial e sem quem ela substitui):
---          - o cargo que sai tem o nome de presidente: o acesso passa ao eleito (ou quem preside o deixa, se o eleito
---            não é associado), a não ser que quem preside continue noutro cargo com esse nome (aí fica a dúvida);
---          - quem sai é quem preside, num cargo de outro nome ("Pastor titular"): o acesso passa se ele sai da diretoria
---            e nenhum cargo que fica tem o nome de presidente (N14; e o N12: a linha do próprio eleito, escrita
---            "Presidente", não conta); se ele continua noutro cargo de presidente, nada muda (o presidente dos jovens
---            do N1); nos outros casos (N11: outra pessoa é o "Presidente da diretoria"; ou ele continua noutro cargo,
---            como o tesoureiro), fica a dúvida.
+--   N11, N12 e N14 (e o B1, o I1 e o I2 do portão de 14/12/2026). O acesso de presidente da igreja na eleição parcial
+--        é decidido numa função só, interno.acesso_na_parcial, UMA VEZ PARA A PARCIAL INTEIRA (não linha a linha), e a
+--        conferência (interno.efeitos_da_parcial) e a página de conferir usam a mesma resposta. Ela olha a diretoria que
+--        fica (sem as linhas da parcial e sem quem ela substitui):
+--          - sai um cargo com o nome de presidente: o acesso passa ao eleito (ou quem preside o deixa, se o eleito não é
+--            associado). Fica a dúvida se os cargos de presidente que saem vão para pessoas diferentes; se quem tem o
+--            acesso continua noutro cargo com esse nome; ou se o cargo que sai era de outra pessoa e quem tem o acesso
+--            continua na diretoria (o I2: o "Presidente da diretoria" de outra pessoa, com o "Pastor titular" que fica);
+--          - sai, num cargo de outro nome ("Pastor titular"), quem tem o acesso: o acesso passa se ele sai da diretoria,
+--            nenhum cargo que fica tem o nome de presidente, os cargos dele vão para uma pessoa só e ele não teve outro
+--            cargo nesta diretoria, trocado antes (N14; e o N12: a linha do próprio eleito, escrita "Presidente", não
+--            conta). Se ele continua noutro cargo de presidente, nada muda (o presidente dos jovens do N1). Nos outros
+--            casos, fica a dúvida: o N11 (outra pessoa é o "Presidente da diretoria"); ele continua noutro cargo (o
+--            tesoureiro); os cargos dele vão para pessoas diferentes (o B1: "Pastor titular" e "Tesoureiro"); ou um
+--            cargo dele já saiu antes numa dúvida (o I1: a parcial seguinte, do tesoureiro).
 --        Na dúvida, o acesso NÃO muda (erra para menos: só pede a mão da secretaria) e o aviso diz isso. Antes, nesses
---        casos, o acesso ficava sem aviso (N11) ou passava ao eleito (o tesoureiro e os dois cargos de presidente,
---        achados nesta correção: errava para mais).
+--        casos, o acesso ficava sem aviso (N11) ou passava ao eleito errado (o tesoureiro, os dois cargos de
+--        presidente, o B1, o I1 e o I2: errava para mais).
 --   N16. A página de conferir mostra, antes de aceitar, o que a conferência vai fazer com o acesso:
 --        public.acesso_ao_aceitar_parcial, só para a secretaria e a presidência.
 --   N15 só ganhou o teste (o filtro já estava certo); nada muda aqui.
@@ -61,15 +66,17 @@ revoke all on function interno.cargo_de_presidente(text) from public;
 -- ---------------------------------------------------------------------
 -- 2. N11, N12 e N14: o que a eleição parcial faz com o acesso de presidente da igreja, numa função só
 -- ---------------------------------------------------------------------
--- Para um eleito que substitui alguém: null (o acesso não muda e o aviso não fala dele) ou
---   {"efeito": "passa" | "sai" | "duvida", "de_id", "de" (quem tem o acesso hoje), "para" (o eleito)}
+-- Para a eleição parcial inteira: null (o acesso não muda e o aviso não fala dele) ou
+--   {"efeito": "passa" | "sai" | "duvida", "de_id", "de" (quem tem o acesso hoje), "para_id", "para" (o eleito),
+--    "posse" (a do eleito)}
 --   passa:  o acesso passa ao eleito, associado ativo;
 --   sai:    o eleito não é associado: quem tem o acesso o deixa, e a igreja fica sem ele até o eleito se associar
 --           (a pergunta 3 da rodada 40);
---   duvida: a ata não deixa claro se o cargo era o de presidente da igreja: o acesso não muda, e a secretaria decide.
--- A diretoria que fica não tem as linhas desta parcial nem quem ela substitui: a resposta é a mesma antes de conferir
--- (a página) e ao conferir.
-create function interno.acesso_na_parcial(p_doc public.igreja_documentos, p_eleito public.igreja_diretoria)
+--   duvida: a ata não deixa claro quem preside a igreja agora: o acesso não muda, e a secretaria decide. Sem ninguém
+--           com o acesso, a dúvida não muda nada e não tem quem avisar (null).
+-- A diretoria que fica não tem as linhas desta parcial nem quem ela substitui, e os cargos de antes contam só da ata
+-- principal e das parciais já conferidas dela: a resposta é a mesma antes de conferir (a página) e ao conferir.
+create function interno.acesso_na_parcial(p_doc public.igreja_documentos)
 returns jsonb
 language plpgsql
 stable
@@ -77,58 +84,92 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_saiu public.igreja_diretoria;
   v_atual uuid;
-  v_atual_preside boolean;
-  v_outro_presidente boolean;
-  v_atual_fica boolean;
+  v_atual_preside boolean;      -- quem tem o acesso fica noutro cargo com o nome de presidente
+  v_atual_fica boolean;         -- quem tem o acesso fica na diretoria, em qualquer cargo
+  v_outro_presidente boolean;   -- algum cargo que fica tem o nome de presidente
+  v_de_outro boolean;           -- algum cargo de presidente que sai não era de quem tem o acesso
+  v_eleitos int;                -- quantas pessoas diferentes recebem os cargos que decidem
+  v_trocados int;               -- os cargos de quem tem o acesso que esta parcial troca
+  v_meus_cargos int;            -- os cargos que ele teve nesta diretoria (a ata e as parciais conferidas dela)
+  v_eleito public.igreja_diretoria;
   v_efeito text;
 begin
-  select * into v_saiu from public.igreja_diretoria where id = p_eleito.substitui_id;
-  if not found then
-    return null;
-  end if;
   select v.pessoa_id into v_atual from public.vinculos_igreja v
   where v.igreja_id = p_doc.igreja_id and v.pastor_presidente and v.fim is null and v.arquivado_em is null
   limit 1;
 
   select coalesce(bool_or(interno.cargo_de_presidente(w.cargo) and w.pessoa_id = v_atual), false),
-         coalesce(bool_or(interno.cargo_de_presidente(w.cargo)), false),
-         coalesce(bool_or(w.pessoa_id = v_atual), false)
-    into v_atual_preside, v_outro_presidente, v_atual_fica
+         coalesce(bool_or(w.pessoa_id = v_atual), false),
+         coalesce(bool_or(interno.cargo_de_presidente(w.cargo)), false)
+    into v_atual_preside, v_atual_fica, v_outro_presidente
   from interno.diretoria_que_vale(p_doc.igreja_id) w
   where w.documento_id <> p_doc.id
     and not exists (select 1 from public.igreja_diretoria g
                     where g.documento_id = p_doc.id and g.substitui_id = w.id and g.arquivado_em is null);
 
-  if interno.cargo_de_presidente(v_saiu.cargo) then
-    -- o cargo é o de presidente; mas, se quem tem o acesso continua noutro cargo com esse nome, a ata tem dois
-    v_efeito := case when v_atual_preside then 'duvida' else 'passa' end;
-  elsif v_saiu.pessoa_id is not null and v_saiu.pessoa_id = v_atual then
-    -- quem sai é quem preside, num cargo de outro nome ("Pastor titular")
+  -- 1. os cargos com o nome de presidente que esta parcial troca
+  select count(distinct coalesce(e.pessoa_id::text, lower(btrim(e.nome)))), coalesce(bool_or(s.pessoa_id is distinct from v_atual), false)
+    into v_eleitos, v_de_outro
+  from public.igreja_diretoria e join public.igreja_diretoria s on s.id = e.substitui_id
+  where e.documento_id = p_doc.id and e.arquivado_em is null and interno.cargo_de_presidente(s.cargo);
+
+  if v_eleitos > 0 then
+    select e.* into v_eleito
+    from public.igreja_diretoria e join public.igreja_diretoria s on s.id = e.substitui_id
+    where e.documento_id = p_doc.id and e.arquivado_em is null and interno.cargo_de_presidente(s.cargo)
+    order by e.ordem limit 1;
     v_efeito := case
-                  when v_atual_preside then null                       -- continua presidente pelo outro cargo (N1)
-                  when v_outro_presidente or v_atual_fica then 'duvida' -- N11; ou ele continua noutro cargo
-                  else 'passa'                                          -- N14 e N12
+                  when v_eleitos > 1 then 'duvida'                -- dois cargos de presidente para pessoas diferentes
+                  when v_atual_preside then 'duvida'              -- ele continua noutro cargo com esse nome
+                  when v_atual_fica and v_de_outro then 'duvida'  -- I2: o cargo era de outra pessoa, e ele continua
+                  else 'passa'
+                end;
+  elsif v_atual is not null then
+    -- 2. quem sai é quem tem o acesso, num cargo de outro nome ("Pastor titular")
+    select count(*), count(distinct coalesce(e.pessoa_id::text, lower(btrim(e.nome))))
+      into v_trocados, v_eleitos
+    from public.igreja_diretoria e join public.igreja_diretoria s on s.id = e.substitui_id
+    where e.documento_id = p_doc.id and e.arquivado_em is null and s.pessoa_id = v_atual;
+    if v_trocados = 0 then
+      return null;
+    end if;
+    select e.* into v_eleito
+    from public.igreja_diretoria e join public.igreja_diretoria s on s.id = e.substitui_id
+    where e.documento_id = p_doc.id and e.arquivado_em is null and s.pessoa_id = v_atual
+    order by e.ordem limit 1;
+    select count(*) into v_meus_cargos
+    from public.igreja_diretoria g join public.igreja_documentos d on d.id = g.documento_id
+    where g.pessoa_id = v_atual and g.arquivado_em is null and coalesce(g.conferencia, 'conferido') = 'conferido'
+      and g.documento_id <> p_doc.id and d.arquivado_em is null
+      and (d.id = p_doc.recompoe_id or (d.recompoe_id = p_doc.recompoe_id and d.situacao = 'conferido'));
+    v_efeito := case
+                  when v_atual_preside then null                          -- continua presidente pelo outro cargo (N1)
+                  when v_atual_fica or v_outro_presidente then 'duvida'   -- ele continua noutro cargo; ou o N11
+                  when v_eleitos > 1 then 'duvida'                        -- B1: os cargos dele vão para pessoas diferentes
+                  when v_meus_cargos > v_trocados then 'duvida'           -- I1: outro cargo dele saiu antes
+                  else 'passa'                                            -- N14 e N12
                 end;
   end if;
 
-  if v_efeito = 'passa' and not (p_eleito.pessoa_id is not null and interno.associado_ativo(p_eleito.pessoa_id)) then
+  if v_efeito = 'passa' and not (v_eleito.pessoa_id is not null and interno.associado_ativo(v_eleito.pessoa_id)) then
     v_efeito := 'sai';
   end if;
-  -- nada muda: o eleito já tem o acesso, ou ninguém o tinha e o eleito não é associado
-  if v_efeito is null or (v_efeito = 'passa' and v_atual = p_eleito.pessoa_id) or (v_efeito = 'sai' and v_atual is null) then
+  -- nada muda: o eleito já tem o acesso, ou ninguém o tinha (nem o eleito recebe, nem há de quem tirar)
+  if v_efeito is null or (v_efeito = 'passa' and v_atual = v_eleito.pessoa_id) or (v_efeito in ('sai', 'duvida') and v_atual is null) then
     return null;
   end if;
   return jsonb_build_object(
     'efeito', v_efeito,
     'de_id', v_atual,
     'de', (select p.nome from public.pessoas p where p.id = v_atual),
-    'para', p_eleito.nome);
+    'para_id', v_eleito.pessoa_id,
+    'para', v_eleito.nome,
+    'posse', v_eleito.inicio);
 end;
 $$;
 
-revoke all on function interno.acesso_na_parcial(public.igreja_documentos, public.igreja_diretoria) from public;
+revoke all on function interno.acesso_na_parcial(public.igreja_documentos) from public;
 
 
 -- ---------------------------------------------------------------------
@@ -173,31 +214,31 @@ begin
     if not found then
       raise exception 'O cargo de % já foi substituído por outra eleição parcial. Recuse esta ata.', v_eleito.cargo using errcode = 'P0001';
     end if;
-
-    -- o acesso de presidente da igreja (a mesma resposta que a página de conferir mostrou)
-    v_mudanca := interno.acesso_na_parcial(v_doc, v_eleito);
-    if v_mudanca ->> 'efeito' in ('passa', 'sai') and v_eleito.inicio > current_date then
-      raise exception 'A posse do novo presidente da igreja é em %: confira esta ata a partir desse dia, quando o acesso passa para ele.',
-        to_char(v_eleito.inicio, 'DD/MM/YYYY') using errcode = 'P0001';
-    end if;
-    if v_mudanca ->> 'efeito' = 'passa' then
-      update public.vinculos_igreja set pastor_presidente = false
-      where igreja_id = v_doc.igreja_id and pastor_presidente and fim is null and arquivado_em is null;
-      perform interno.tornar_pastor_presidente(v_eleito.pessoa_id, v_doc.igreja_id);
-      v_acesso := v_acesso || ' O acesso de presidente da igreja passou '
-        || coalesce('de ' || (v_mudanca ->> 'de') || ' ', '') || 'para ' || v_eleito.nome || '.';
-    elsif v_mudanca ->> 'efeito' = 'sai' then
-      -- o eleito ainda não é associado: quem presidia perde o acesso, e a igreja fica sem ele até o eleito se associar
-      update public.vinculos_igreja set pastor_presidente = false
-      where igreja_id = v_doc.igreja_id and pessoa_id = (v_mudanca ->> 'de_id')::uuid and pastor_presidente
-        and fim is null and arquivado_em is null;
-      v_acesso := v_acesso || ' ' || (v_mudanca ->> 'de') || ' deixou o acesso de presidente da igreja, e a igreja fica sem esse acesso até '
-        || v_eleito.nome || ' se associar ao COMEP.';
-    elsif v_mudanca ->> 'efeito' = 'duvida' then
-      v_acesso := v_acesso || ' O acesso de presidente da igreja continua com ' || (v_mudanca ->> 'de')
-        || ': pela ata, não dá para saber se quem preside a igreja mudou. Se mudou, peça à secretaria do COMEP que passe o acesso.';
-    end if;
   end loop;
+
+  -- o acesso de presidente da igreja: uma decisão para a parcial inteira, a mesma que a página de conferir mostrou
+  v_mudanca := interno.acesso_na_parcial(v_doc);
+  if v_mudanca ->> 'efeito' in ('passa', 'sai') and (v_mudanca ->> 'posse')::date > current_date then
+    raise exception 'A posse do novo presidente da igreja é em %: confira esta ata a partir desse dia, quando o acesso passa para ele.',
+      to_char((v_mudanca ->> 'posse')::date, 'DD/MM/YYYY') using errcode = 'P0001';
+  end if;
+  if v_mudanca ->> 'efeito' = 'passa' then
+    update public.vinculos_igreja set pastor_presidente = false
+    where igreja_id = v_doc.igreja_id and pastor_presidente and fim is null and arquivado_em is null;
+    perform interno.tornar_pastor_presidente((v_mudanca ->> 'para_id')::uuid, v_doc.igreja_id);
+    v_acesso := ' O acesso de presidente da igreja passou '
+      || coalesce('de ' || (v_mudanca ->> 'de') || ' ', '') || 'para ' || (v_mudanca ->> 'para') || '.';
+  elsif v_mudanca ->> 'efeito' = 'sai' then
+    -- o eleito ainda não é associado: quem presidia perde o acesso, e a igreja fica sem ele até o eleito se associar
+    update public.vinculos_igreja set pastor_presidente = false
+    where igreja_id = v_doc.igreja_id and pessoa_id = (v_mudanca ->> 'de_id')::uuid and pastor_presidente
+      and fim is null and arquivado_em is null;
+    v_acesso := ' ' || (v_mudanca ->> 'de') || ' deixou o acesso de presidente da igreja, e a igreja fica sem esse acesso até '
+      || (v_mudanca ->> 'para') || ' se associar ao COMEP.';
+  elsif v_mudanca ->> 'efeito' = 'duvida' then
+    v_acesso := ' O acesso de presidente da igreja continua com ' || (v_mudanca ->> 'de')
+      || ': pela ata, não dá para saber se quem preside a igreja mudou. Se mudou, peça à secretaria do COMEP que passe o acesso.';
+  end if;
 
   perform interno.recalcular_validade_da_ata(v_principal.id);
   select valido_ate into v_principal.valido_ate from public.igreja_documentos where id = v_principal.id;
@@ -220,7 +261,8 @@ revoke all on function interno.efeitos_da_parcial(uuid) from public;
 -- 4. N16: o que a página de conferir mostra do acesso, antes de aceitar
 -- ---------------------------------------------------------------------
 -- Só a secretaria e a presidência (quem confere); para os outros, a mesma recusa, exista a ata ou não. A ata que não é
--- uma eleição parcial esperando a conferência não tem nada a mostrar.
+-- uma eleição parcial esperando a conferência não tem nada a mostrar. Uma frase no máximo: a decisão é da parcial
+-- inteira (o B1 do portão: com uma por linha, a página mostrava frases que se contradiziam).
 create function interno.acesso_ao_aceitar_parcial(p_id uuid)
 returns jsonb
 language plpgsql
@@ -230,6 +272,7 @@ set search_path = ''
 as $$
 declare
   v_doc public.igreja_documentos;
+  v_mudanca jsonb;
 begin
   if not (select interno.tenho_perfil('secretaria', 'presidencia')) then
     raise exception 'Só a secretaria ou a presidência conferem a eleição parcial.' using errcode = '42501';
@@ -239,11 +282,11 @@ begin
   if not found then
     return '[]'::jsonb;
   end if;
-  return (select coalesce(jsonb_agg(x.mudanca - 'de_id' order by x.ordem), '[]'::jsonb)
-          from (select g.ordem, interno.acesso_na_parcial(v_doc, g) as mudanca
-                from public.igreja_diretoria g
-                where g.documento_id = v_doc.id and g.arquivado_em is null and g.substitui_id is not null) x
-          where x.mudanca is not null);
+  v_mudanca := interno.acesso_na_parcial(v_doc);
+  if v_mudanca is null then
+    return '[]'::jsonb;
+  end if;
+  return jsonb_build_array(v_mudanca - 'de_id' - 'para_id' - 'posse');
 end;
 $$;
 
