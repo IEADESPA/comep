@@ -218,13 +218,16 @@ describe('O ministro em regularização: aprovado com a igreja escrita (27/11/20
         [m.pessoa, await pessoaDe(presidencia)],
       )
       assert.deepEqual(linha.rows, [{ igreja_id: igreja, por_presidencia: true, ligado: true }], 'fica o registro de quem ligou')
-      // o aviso da ligação (o da aprovação, de antes, é outro: aviso_da_aprovacao.test.ts)
-      const aviso = await db.query<{ titulo: string; texto: string }>(
-        "select titulo, texto from public.notificacoes where pessoa_id = $1 and tipo = 'pedido' and chave like 'igreja-ligada:%'",
+      // os avisos do pedido: o da aprovação, de antes (aviso_da_aprovacao.test.ts), e um só da ligação
+      const avisos = await db.query<{ chave: string; texto: string }>(
+        "select chave, texto from public.notificacoes where pessoa_id = $1 and tipo = 'pedido' order by chave",
         [m.pessoa],
       )
-      assert.equal(aviso.rows.length, 1)
-      assert.match(aviso.rows[0].texto, /Igreja Fictícia Cadastrada/)
+      assert.deepEqual(
+        avisos.rows.map((a) => a.chave.replace(/^(igreja-ligada|pedido):[^:]+/, '$1:<id>')),
+        ['igreja-ligada:<id>', 'pedido:<id>:aprovado'],
+      )
+      assert.match(avisos.rows[0].texto, /Igreja Fictícia Cadastrada/)
 
       // ligar de novo: ele não está mais esperando
       await assert.rejects(ligar(secretaria, m.pessoa, igreja), rejeitaCom(BLOQUEADO_PELO_BANCO, /não está esperando/))

@@ -5,8 +5,10 @@
 -- recebe no sino (e no celular, se ativou) cada decisão da secretaria ou da assembleia:
 --   * a aprovação, na carga inicial (aprovar_na_carga_inicial) e pela Assembleia Ordinária (aprovar_pedido), com o
 --     número de associado; o link leva ao Início, onde ficam as boas-vindas nos 7 dias seguintes;
---   * a recusa, com o motivo (na análise ou na assembleia);
---   * o "Mandar para a AGO" (a ficha aceita pela secretaria, Art. 7º);
+--   * a recusa (na análise ou na assembleia), SEM o motivo: ele é texto livre da secretaria e o aviso aparece na tela
+--     do celular; quem pediu lê o motivo no Meu pedido (como o I-1 do bloco 14, 20261127170000);
+--   * o "Mandar para a AGO" (a ficha aceita pela secretaria, Art. 7º), sem prometer a convocação no sino: ela só vai
+--     aos associados ativos (20261120230000); a data da assembleia aparece nos passos do Meu pedido;
 --   * a pendência ("um item volta"), como já era.
 -- A desistência e o reenvio são do próprio candidato: não avisam.
 --
@@ -28,7 +30,6 @@ declare
   v_agora  public.situacao_pedido;
   v_numero integer;
   v_quem   text;
-  v_motivo text;
 begin
   if new.situacao is not distinct from old.situacao then
     return null;
@@ -50,7 +51,8 @@ begin
   elsif new.situacao = 'aguardando_assembleia' then
     perform interno.notificar(
       array[new.pessoa_id], 'pedido', 'O seu pedido vai para a Assembleia Ordinária',
-      'A secretaria conferiu o seu pedido. A Assembleia Ordinária decide (Art. 7º); você recebe no sino a convocação e a resposta.',
+      'A secretaria conferiu o seu pedido. Quem decide é a Assembleia Ordinária (Art. 7º): a data aparece no Meu pedido '
+      || 'quando for marcada, e a resposta chega no sino.',
       '/meu-pedido', 'pedido:' || new.id || ':assembleia', false, now());
 
   elsif new.situacao = 'aprovado' then
@@ -68,10 +70,9 @@ begin
       '/painel', 'pedido:' || new.id || ':aprovado', false, now());
 
   elsif new.situacao = 'recusado' then
-    v_motivo := trim(new.motivo_recusa);
+    -- sem o motivo (o aviso aparece na tela do celular): ele fica no Meu pedido
     perform interno.notificar(
-      array[new.pessoa_id], 'pedido', 'O seu pedido foi recusado',
-      'Motivo: ' || v_motivo || case when right(v_motivo, 1) in ('.', '!', '?') then '' else '.' end,
+      array[new.pessoa_id], 'pedido', 'O seu pedido foi recusado', 'O motivo está no Meu pedido.',
       '/meu-pedido', 'pedido:' || new.id || ':recusado', false, now());
   end if;
   return null;
@@ -79,7 +80,8 @@ end;
 $$;
 comment on function interno.notificar_pedido_associacao() is
   'O aviso da decisão do pedido de associação para quem pediu (no fim da transação, só a situação que ficou): a '
-  'pendência, o "Mandar para a AGO", a aprovação com o número e a recusa com o motivo (issue #154).';
+  'pendência, o "Mandar para a AGO", a aprovação com o número e a recusa, sem o motivo (issue #154; portão de '
+  '14/12/2026).';
 
 -- no fim da transação (a aprovação da carga inicial passa por "esperando a AGO" antes de "aprovado")
 drop trigger notificar_pedido_associacao on public.pedidos_associacao;

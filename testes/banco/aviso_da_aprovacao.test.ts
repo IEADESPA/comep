@@ -1,7 +1,10 @@
 // O aviso da decisão do pedido de associação (issue #154, achado P1-01 do revisor permanente, 14/12/2026): a aprovação
 // (na carga inicial e pela Assembleia Ordinária), a recusa e o "Mandar para a AGO" avisam quem pediu, no sino (e no
 // celular), como a pendência já avisava. A aprovação da carga inicial passa por "esperando a AGO" e "aprovado" na mesma
-// transação: sai um aviso só, o da aprovação. A desistência e o reenvio são do próprio candidato: não avisam.
+// transação: sai um aviso só, o da aprovação. A desistência e o reenvio são do próprio candidato: não avisam. Portão de
+// 14/12/2026: a recusa vai SEM o motivo (texto livre da secretaria, que aparece na tela do celular; ele fica no Meu
+// pedido), como o I-1 do bloco 14 (20261127170000); e o "vai para a AGO" não promete a convocação no sino, que só vai
+// aos associados ativos (20261120230000).
 // Rodar: npm test
 
 import type { PGlite } from '@electric-sql/pglite'
@@ -10,6 +13,10 @@ import { before, describe, it } from 'node:test'
 import { como, criarBanco, criarUsuario, darPerfil, hojeEmBelem } from './ambiente.ts'
 
 type Aviso = { tipo: string; titulo: string; texto: string; link: string | null; urgente: boolean }
+
+const TEXTO_AGO =
+  'A secretaria conferiu o seu pedido. Quem decide é a Assembleia Ordinária (Art. 7º): a data aparece no Meu pedido quando for marcada, e a resposta chega no sino.'
+const RECUSA = { tipo: 'pedido', titulo: 'O seu pedido foi recusado', texto: 'O motivo está no Meu pedido.', link: '/meu-pedido', urgente: false }
 
 describe('O aviso da decisão do pedido de associação (#154)', () => {
   let db: PGlite
@@ -31,6 +38,11 @@ describe('O aviso da decisão do pedido de associação (#154)', () => {
         [pessoa],
       )
     ).rows
+  /** As chaves dos avisos da pessoa, com a mesma ordem (a chave diz de qual pedido é o aviso). */
+  const chavesDe = async (pessoa: string) =>
+    (await db.query<{ chave: string }>('select chave from public.notificacoes where pessoa_id = $1 order by criado_em, quando, chave', [pessoa])).rows.map(
+      (r) => r.chave,
+    )
   const numeroDe = async (pessoa: string) =>
     (await db.query<{ n: number }>('select numero_registro as n from public.associados where pessoa_id = $1', [pessoa])).rows[0].n
 
@@ -113,14 +125,10 @@ describe('O aviso da decisão do pedido de associação (#154)', () => {
     const c = await pedidoEnviado('ago')
     await mandarParaAgo(c.pedido)
     assert.deepEqual(await avisosDe(c.pessoa), [
-      {
-        tipo: 'pedido',
-        titulo: 'O seu pedido vai para a Assembleia Ordinária',
-        texto: 'A secretaria conferiu o seu pedido. A Assembleia Ordinária decide (Art. 7º); você recebe no sino a convocação e a resposta.',
-        link: '/meu-pedido',
-        urgente: false,
-      },
+      { tipo: 'pedido', titulo: 'O seu pedido vai para a Assembleia Ordinária', texto: TEXTO_AGO, link: '/meu-pedido', urgente: false },
     ])
+    // quem aceitou a ficha não recebe nada
+    assert.deepEqual(await avisosDe(await pessoaDe(secretaria)), [])
     const hoje = hojeEmBelem()
     await chamar(presidencia, "select public.aprovar_pedido($1, $2::date, 'Ata fictícia 1')", [c.pedido, hoje])
     const numero = String(await numeroDe(c.pessoa)).padStart(4, '0')
@@ -135,27 +143,28 @@ describe('O aviso da decisão do pedido de associação (#154)', () => {
     })
   })
 
-  it('a recusa avisa com o motivo (na análise e na assembleia)', async () => {
+  it('a recusa avisa sem o motivo, que fica no Meu pedido (na análise e na assembleia); quem recusou não recebe nada', async () => {
     const a = await pedidoEnviado('recusa')
     await chamar(secretaria, "update public.pedidos_associacao set situacao = 'recusado', motivo_recusa = 'Já é associado.' where id = $1", [a.pedido])
-    assert.deepEqual(await avisosDe(a.pessoa), [
-      { tipo: 'pedido', titulo: 'O seu pedido foi recusado', texto: 'Motivo: Já é associado.', link: '/meu-pedido', urgente: false },
-    ])
+    assert.deepEqual(await avisosDe(a.pessoa), [RECUSA])
+    assert.deepEqual(await avisosDe(await pessoaDe(secretaria)), [])
 
     const b = await pedidoEnviado('recusa-ago')
     await mandarParaAgo(b.pedido)
     await chamar(
       presidencia,
-      "update public.pedidos_associacao set situacao = 'recusado', motivo_recusa = '  A assembleia não aprovou (teste)  ', assembleia_data = $2::date where id = $1",
+      "update public.pedidos_associacao set situacao = 'recusado', motivo_recusa = 'A assembleia não aprovou (teste).', assembleia_data = $2::date where id = $1",
       [b.pedido, hojeEmBelem()],
     )
     assert.deepEqual(
       (await avisosDe(b.pessoa)).map((x) => [x.titulo, x.texto]),
       [
-        ['O seu pedido vai para a Assembleia Ordinária', 'A secretaria conferiu o seu pedido. A Assembleia Ordinária decide (Art. 7º); você recebe no sino a convocação e a resposta.'],
-        ['O seu pedido foi recusado', 'Motivo: A assembleia não aprovou (teste).'],
+        ['O seu pedido vai para a Assembleia Ordinária', TEXTO_AGO],
+        [RECUSA.titulo, RECUSA.texto],
       ],
     )
+    assert.deepEqual(await avisosDe(await pessoaDe(presidencia)), [])
+    assert.deepEqual(await avisosDe(await pessoaDe(secretaria)), [])
   })
 
   it('um item volta: o aviso da pendência continua um só; o reenvio e a desistência (do próprio candidato) não avisam', async () => {
@@ -198,9 +207,14 @@ describe('O aviso da decisão do pedido de associação (#154)', () => {
     )
   })
 
-  it('quem foi recusado e fez outro pedido recebe o aviso da decisão do pedido novo', async () => {
+  it('quem foi recusado e fez outro pedido recebe de novo os avisos do pedido novo (a chave é do pedido, não da pessoa)', async () => {
     const c = await pedidoEnviado('de-novo')
-    await chamar(secretaria, "update public.pedidos_associacao set situacao = 'recusado', motivo_recusa = 'Faltou a carta (teste)' where id = $1", [c.pedido])
+    await mandarParaAgo(c.pedido)
+    await chamar(
+      presidencia,
+      "update public.pedidos_associacao set situacao = 'recusado', motivo_recusa = 'Faltou a carta (teste).', assembleia_data = $2::date where id = $1",
+      [c.pedido, hojeEmBelem()],
+    )
     const novo = await chamar(
       c.usuario,
       `insert into public.pedidos_associacao (pessoa_id, titulo_id, igreja_id, funcao, pastor_presidente,
@@ -209,13 +223,23 @@ describe('O aviso da decisão do pedido de associação (#154)', () => {
       [c.pessoa, evangelista, igreja, `pessoas/${c.pessoa}/foto-2.jpg`, `pessoas/${c.pessoa}/comprovante-3.pdf`],
     )
     const pedidoNovo = (novo.rows[0] as { id: string }).id
-    await chamar(secretaria, "update public.pedidos_associacao set situacao = 'recusado', motivo_recusa = 'Faltou a carta de novo (teste)' where id = $1", [
-      pedidoNovo,
-    ])
+    await mandarParaAgo(pedidoNovo)
+    await chamar(presidencia, "select public.aprovar_pedido($1, $2::date, 'Ata fictícia 2')", [pedidoNovo, hojeEmBelem()])
     assert.deepEqual(
-      (await avisosDe(c.pessoa)).map((a) => a.texto),
-      ['Motivo: Faltou a carta (teste).', 'Motivo: Faltou a carta de novo (teste).'],
+      (await avisosDe(c.pessoa)).map((a) => a.titulo),
+      [
+        'O seu pedido vai para a Assembleia Ordinária',
+        'O seu pedido foi recusado',
+        'O seu pedido vai para a Assembleia Ordinária',
+        'Pedido aprovado: bem-vindo ao COMEP!',
+      ],
     )
+    assert.deepEqual(await chavesDe(c.pessoa), [
+      `pedido:${c.pedido}:assembleia`,
+      `pedido:${c.pedido}:recusado`,
+      `pedido:${pedidoNovo}:assembleia`,
+      `pedido:${pedidoNovo}:aprovado`,
+    ])
   })
 
   it('o número acima de 9999 sai inteiro, como na tela', async () => {
