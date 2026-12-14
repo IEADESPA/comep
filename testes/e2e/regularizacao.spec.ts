@@ -22,6 +22,7 @@ import {
   sufixoUnico,
   trocarPara,
 } from './ajuda'
+import { esperarACarga } from './carga'
 
 test.use({ storageState: arquivoDaSessao('presidencia') })
 
@@ -39,6 +40,19 @@ async function mandarPelaIgreja(page: Page, documento: string, preencher?: (form
   await form.getByLabel('Escolher os arquivos do documento').setInputFiles(pdfFicticio(`${documento}.pdf`))
   await form.getByRole('button', { name: 'Mandar o documento' }).click()
   await expect(mensagemNaTela(page, `${documento}: enviado. Mandado pela secretaria, já entra conferido.`)).toBeVisible()
+}
+
+/** Na ficha da igreja (aba Documentos), a presidência confere o alvará que espera a conferência. */
+async function conferirOAlvara(page: Page, endereco: string) {
+  await page.goto(`${endereco}/documentos`)
+  const conferir = page
+    .getByRole('listitem', { name: 'Alvará de licenciamento' })
+    .filter({ hasText: 'Esperando a conferência' })
+    .getByRole('button', { name: 'Conferir' })
+  // com o comep-teste lento, a ficha já abriu com o erro da carga, e o clique esperou até os 240 s do teste (14/12)
+  await esperarACarga(page, conferir)
+  await conferir.click()
+  await expect(mensagemNaTela(page, 'Alvará de licenciamento: conferido.')).toBeVisible()
 }
 
 test('a igreja suspensa no dia: o caminho de volta com os 30 dias; o alvará do ano seguinte entra sozinho', async ({ page }, info) => {
@@ -94,13 +108,7 @@ test('a igreja suspensa no dia: o caminho de volta com os 30 dias; o alvará do 
 
   // 3. A presidência confere o alvará novo: a igreja volta a ser regular
   await trocarPara(page, 'presidencia')
-  await page.goto(`${endereco}/documentos`)
-  await page
-    .getByRole('listitem', { name: 'Alvará de licenciamento' })
-    .filter({ hasText: 'Esperando a conferência' })
-    .getByRole('button', { name: 'Conferir' })
-    .click()
-  await expect(mensagemNaTela(page, 'Alvará de licenciamento: conferido.')).toBeVisible()
+  await conferirOAlvara(page, endereco)
   await abrirAbaDaIgreja(page, 'Situação')
   await expect(page.getByRole('region', { name: 'A igreja', exact: true })).toContainText('Regular')
 
@@ -125,13 +133,7 @@ test('a igreja suspensa no dia: o caminho de volta com os 30 dias; o alvará do 
 
   // 5. A presidência confere o próximo: no cartão do pastor, "entra sozinho" no dia certo
   await trocarPara(page, 'presidencia')
-  await page.goto(`${endereco}/documentos`)
-  await page
-    .getByRole('listitem', { name: 'Alvará de licenciamento' })
-    .filter({ hasText: 'Esperando a conferência' })
-    .getByRole('button', { name: 'Conferir' })
-    .click()
-  await expect(mensagemNaTela(page, 'Alvará de licenciamento: conferido.')).toBeVisible()
+  await conferirOAlvara(page, endereco)
   await trocarPara(page, sessaoPastor)
   await page.goto('minha-igreja/documentos')
   await expect(page.getByRole('list', { name: 'Documentos da igreja' }).getByRole('link', { name: 'Alvará de licenciamento' })).toContainText(
