@@ -1,19 +1,27 @@
 // O Meu pedido que espera a resposta (src/estado/useRespostaDoPedido.ts; issue #154, 14/12/2026): a tela "Pedido
 // enviado!" diz "Pode guardar o celular. A resposta aparece aqui e no sino", e antes só mudava fechando e abrindo de novo.
 // Agora, enquanto o pedido espera (enviado, ou mandado para a AGO), a tela confere a situação quando volta a ficar à vista
-// (o celular desbloqueado, a aba de volta) e a cada 30 segundos com ela à vista; mudou, carrega a tela de novo. O teste
+// (o celular desbloqueado, a aba de volta) e a cada 5 minutos com ela à vista, como o sino (useSino.ts); mudou, carrega a
+// tela de novo. O teste
 // roda o gancho de verdade, montado com o React de mentira só de ganchos (apoio/reactDeMentira.ts), com o relógio e a
 // aba de mentira, e as conferências paradas numa fila até o teste responder. Os casos contam as conferências, porque
-// cada uma vai ao banco: nenhuma com a tela escondida nem com o pedido já respondido. Rodar: npm test
+// cada uma vai ao banco: nenhuma com a tela escondida nem com o pedido já respondido. E a tela: o Meu pedido liga o
+// gancho com a situação do pedido carregado, a recarga dela e a leitura do pedido de quem entrou (portão de 14/12/2026,
+// M3); e, esperando a AGO, promete no sino só o que chega lá (I2). Rodar: npm test
 
 import assert from 'node:assert/strict'
 import { after, afterEach, before, beforeEach, describe, it } from 'node:test'
+import { createElement as h, type ComponentType, type Context } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { MemoryRouter } from 'react-router'
 import type { Resultado } from '../../src/dados/cliente.ts'
+import type { ValorSessao } from '../../src/estado/contexto.ts'
 import type { useRespostaDoPedido } from '../../src/estado/useRespostaDoPedido.ts'
+import type { meuPedidoDeMentira, ParouNoGancho } from './apoio/meuPedidoDeMentira.ts'
 import { montar } from './apoio/montar.ts'
 import type { montarGancho } from './apoio/reactDeMentira.ts'
 
-type Modulo = { useRespostaDoPedido: typeof useRespostaDoPedido; SEGUNDOS_PARA_CONFERIR: number; montarGancho: typeof montarGancho }
+type Modulo = { useRespostaDoPedido: typeof useRespostaDoPedido; montarGancho: typeof montarGancho }
 type Resposta = Resultado<{ situacao: string } | null>
 type Conferencia = { responder: (r: Resposta) => void; falhar: (e: Error) => void }
 
@@ -37,7 +45,7 @@ describe('o Meu pedido esperando a resposta confere sozinho e carrega de novo qu
   before(async () => {
     m = await montar<Modulo>(
       'respostaDoPedido',
-      `export { useRespostaDoPedido, SEGUNDOS_PARA_CONFERIR } from './src/estado/useRespostaDoPedido'
+      `export { useRespostaDoPedido } from './src/estado/useRespostaDoPedido'
        export { montarGancho } from 'react'`,
       {},
       { react: 'testes/unidade/apoio/reactDeMentira.ts' },
@@ -115,11 +123,11 @@ describe('o Meu pedido esperando a resposta confere sozinho e carrega de novo qu
   }
   const situacao = (s: string): Resposta => ({ dados: { situacao: s }, erro: null })
 
-  it('enviado: a cada 30 segundos com a tela à vista confere; enquanto nada muda, não carrega de novo; aprovado, carrega', async () => {
+  it('enviado: a cada 5 minutos com a tela à vista confere; enquanto nada muda, não carrega de novo; aprovado, carrega', async () => {
     await abrir('enviado')
     assert.equal(conferencias.length, 0, 'ao abrir, a tela já carregou: não confere de novo')
-    assert.equal([...relogios.values()][0].ms, m.SEGUNDOS_PARA_CONFERIR * 1000)
-    assert.equal(m.SEGUNDOS_PARA_CONFERIR, 30)
+    // como o sino: cada conferência é a leitura inteira do pedido; uma aba esquecida à vista não pesa no banco
+    assert.equal([...relogios.values()][0].ms, 5 * 60_000)
     await passarOTempo()
     assert.equal(conferencias.length, 1)
     await responder(situacao('enviado'))
@@ -144,6 +152,13 @@ describe('o Meu pedido esperando a resposta confere sozinho e carrega de novo qu
     await abrir('aguardando_assembleia')
     await voltarATela()
     await responder(situacao('recusado'))
+    assert.equal(recargas, 1)
+  })
+
+  it('o pedido que sumiu (a leitura volta sem pedido) também carrega a tela de novo', async () => {
+    await abrir('enviado')
+    await voltarATela()
+    await responder({ dados: null, erro: null })
     assert.equal(recargas, 1)
   })
 
@@ -181,5 +196,105 @@ describe('o Meu pedido esperando a resposta confere sozinho e carrega de novo qu
     assert.equal(ouvintes.size, 0)
     await responder(situacao('aprovado'))
     assert.equal(recargas, 0)
+  })
+})
+
+describe('o Meu pedido liga o gancho: a situação do pedido carregado, a recarga da tela e o pedido de quem entrou', () => {
+  type Tela = {
+    ContextoSessao: Context<ValorSessao | null>
+    MeuPedido: ComponentType
+    meuPedidoDeMentira: typeof meuPedidoDeMentira
+    ParouNoGancho: typeof ParouNoGancho
+  }
+  let t: Tela
+  const fetchDeVerdade = globalThis.fetch
+  /** os endereços que chegaram ao servidor de mentira */
+  let enderecos: URL[] = []
+
+  before(async () => {
+    // o arquivo de apoio fica no lugar do useCarregar e do gancho; o resto da tela é o de verdade, com o React de verdade
+    const apoio = 'testes/unidade/apoio/meuPedidoDeMentira.ts'
+    t = await montar<Tela>(
+      'meuPedidoLigaOGancho',
+      `export { ContextoSessao } from './src/estado/contexto'
+       export { MeuPedido } from './src/telas/pedido/MeuPedido'
+       export { meuPedidoDeMentira, ParouNoGancho } from './testes/unidade/apoio/meuPedidoDeMentira'`,
+      { VITE_SUPABASE_URL: 'https://exemplo.invalido', VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_ficticia' },
+      { 'src/estado/useCarregar.ts': apoio, 'src/estado/useRespostaDoPedido.ts': apoio },
+    )
+    // o servidor de mentira: nenhum pedido
+    globalThis.fetch = ((endereco: RequestInfo | URL) => {
+      enderecos.push(new URL(String(endereco)))
+      return Promise.resolve(new Response('[]', { status: 200, headers: { 'content-type': 'application/json' } }))
+    }) as typeof fetch
+  })
+  after(() => {
+    globalThis.fetch = fetchDeVerdade
+  })
+
+  const sessao: ValorSessao = {
+    estado: {
+      situacao: 'logado',
+      sessao: { usuarioId: 'u-ficticio', email: 'candidato@exemplo.invalido' } as never,
+      conta: { tipo: 'ok', conta: { pessoaId: 'p-candidato-ficticio', nome: 'Candidato Fictício', perfis: [] } },
+    },
+    sair: async () => {},
+    recarregarConta: () => {},
+  }
+  const tela = () => renderToStaticMarkup(h(MemoryRouter, null, h(t.ContextoSessao.Provider, { value: sessao }, h(t.MeuPedido))))
+
+  /** Desenha o Meu pedido de um candidato com o pedido carregado nesta situação, até o gancho; devolve a chamada. */
+  function desenhar(situacao: string) {
+    t.meuPedidoDeMentira.dados = { pedido: { situacao } }
+    t.meuPedidoDeMentira.chamada = null
+    assert.throws(tela, t.ParouNoGancho)
+    const chamada = t.meuPedidoDeMentira.chamada
+    assert.ok(chamada, 'a tela chamou o gancho')
+    return chamada
+  }
+
+  it('o gancho recebe a situação do pedido carregado e a recarga da tela', () => {
+    for (const s of ['enviado', 'aguardando_assembleia']) {
+      const chamada = desenhar(s)
+      assert.equal(chamada.situacao, s)
+      assert.equal(chamada.recarregar, t.meuPedidoDeMentira.recarregar)
+    }
+  })
+
+  it('a conferência lê o pedido de quem entrou', async () => {
+    const chamada = desenhar('enviado')
+    enderecos = []
+    const r = await chamada.buscarPedido()
+    assert.equal(r.erro, null)
+    assert.equal(r.dados, null)
+    const lidos = enderecos.filter((u) => u.pathname === '/rest/v1/pedidos_associacao')
+    assert.equal(lidos.length, 1)
+    assert.equal(lidos[0].searchParams.get('pessoa_id'), 'eq.p-candidato-ficticio')
+  })
+
+  it('esperando a AGO, a tela promete no sino só o que chega lá: a resposta, não a convocação (portão, I2)', () => {
+    // o pedido mandado para a AGO, depois da carga inicial (só os campos que a tela lê)
+    const pedido = {
+      id: 'pedido-ficticio',
+      pessoa_id: 'p-candidato-ficticio',
+      situacao: 'aguardando_assembleia',
+      enviado_em: '2027-05-03T13:00:00Z',
+      criado_em: '2027-05-03T12:50:00Z',
+      aceite_diretor_em: '2027-05-04T14:00:00Z',
+      assembleia_data: null,
+      itens: [],
+    }
+    t.meuPedidoDeMentira.dados = { pedido, pessoa: null, titulos: [], igrejas: [], recado: null, proximaAgo: null }
+    t.meuPedidoDeMentira.parar = false
+    let html: string
+    try {
+      html = tela()
+    } finally {
+      t.meuPedidoDeMentira.parar = true
+    }
+    assert.equal(t.meuPedidoDeMentira.chamada?.situacao, 'aguardando_assembleia')
+    assert.match(html, /Esperando a assembleia/)
+    assert.ok(html.includes('Você recebe no sino a resposta da secretaria e a da assembleia.'), 'o que chega no sino')
+    assert.doesNotMatch(html, /convoca/i, 'a convocação só vai aos associados ativos')
   })
 })

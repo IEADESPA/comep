@@ -268,7 +268,8 @@ function ConteudoMeuPedido({ pessoaId, jaEhMinistro }: { pessoaId: string; jaEhM
                     entra pelo caminho do estatuto: a secretaria confere e a assembleia aprova (Art. 7º).
                   </FaixaDeAviso>
                   <NotaComIcone icone="sino" className="so-computador">
-                    Você recebe no sino a convocação da assembleia e a resposta.
+                    {/* a convocação da AGO só vai no sino aos associados ativos (portão do #154, 14/12/2026) */}
+                    Você recebe no sino a resposta da secretaria e a da assembleia.
                   </NotaComIcone>
                 </div>
               </div>
