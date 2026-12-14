@@ -980,12 +980,28 @@ describe('O reajuste das cobranças em aberto (#136, a 10.13 da rodada 42)', () 
       const m = await montar({ antesDe: '20261210090000' })
       await trocarParaAnual(m, 'Tres')
       assert.equal(await anualDe(m, 'Tres'), 165)
-      // o Um teve outubro cancelado pela tesouraria (um mês dispensado) antes de trocar: o anual não substituiu outubro
-      await m.comoQuem(m.tesouraria, async () =>
-        m.db.query('select interno.cancelar_cobranca($1, $2)', [(await m.cobranca('Um', 'mensal', '2027-10-01')).id, 'Mês dispensado (de mentira).']),
+      // o Um trocou pelo anual e voltou ao mensal (outubro foi trocado uma vez e refeito); depois a tesouraria cancelou
+      // outubro (um mês dispensado) e ele trocou de novo: o anual de agora não substituiu outubro
+      const anualAbertoDe = async (nome: string) =>
+        num(
+          (
+            await m.db.query<{ v: string }>(
+              "select valor as v from public.cobrancas where pessoa_id = $1 and tipo = 'anual' and situacao = 'aberta' and arquivado_em is null",
+              [m.pessoa[nome]],
+            )
+          ).rows[0].v,
+        )
+      await trocarParaAnual(m, 'Um')
+      await m.comoQuem(m.tesouraria, () => m.db.query("select interno.escolher_plano($1, 2027, 'mensal')", [m.pessoa.Um]))
+      const outubroDoUm = await m.db.query<{ id: string }>(
+        "select id from public.cobrancas where pessoa_id = $1 and tipo = 'mensal' and competencia = '2027-10-01' and situacao = 'aberta'",
+        [m.pessoa.Um],
+      )
+      await m.comoQuem(m.tesouraria, () =>
+        m.db.query('select interno.cancelar_cobranca($1, $2)', [outubroDoUm.rows[0].id, 'Mês dispensado (de mentira).']),
       )
       await trocarParaAnual(m, 'Um')
-      assert.equal(await anualDe(m, 'Um'), 183.33)
+      assert.equal(await anualAbertoDe('Um'), 183.33)
       await aplicarMigracao(m.db, '20261210090000')
       assert.deepEqual(await mesesGuardados(m, 'Tres'), ['2027-05', '2027-06', '2027-07', '2027-08', '2027-09', '2027-12', '2028-01', '2028-02', '2028-03'])
       assert.deepEqual(await mesesGuardados(m, 'Um'), ['2027-05', '2027-06', '2027-07', '2027-08', '2027-09', '2027-11', '2027-12', '2028-01', '2028-02', '2028-03'])
@@ -993,7 +1009,7 @@ describe('O reajuste das cobranças em aberto (#136, a 10.13 da rodada 42)', () 
       await m.reajustar(m.tesouraria, '2027-10-01', '2027-10-01')
       assert.equal(await anualDe(m, 'Tres'), 183.33)
       // o Um: (5 x 220 + 5 x 275)/12 = 206,25, sem o outubro dispensado
-      assert.equal(await anualDe(m, 'Um'), 206.25)
+      assert.equal(await anualAbertoDe('Um'), 206.25)
       // o anual da liberação (sem buraco): maio a março, (5 x 220 + 6 x 275)/12
       assert.equal(await anualDe(m, 'AnualDemais'), 229.17)
     })
