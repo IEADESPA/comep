@@ -334,12 +334,66 @@ export type MinistroDeTeste = {
   pastorPresidente?: boolean
 }
 
+// ---------- A data da carga inicial (Configurações) ----------
+
+/** Hoje (aaaa-mm-dd), no fuso de Parauapebas, como o banco. */
+export function hojeEmParauapebas(): string {
+  return new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Belem' })
+}
+
+function diasDepois(dia: string, dias: number): string {
+  const data = new Date(`${dia}T12:00:00Z`)
+  data.setUTCDate(data.getUTCDate() + dias)
+  return data.toISOString().slice(0, 10)
+}
+
+export const dataBr = (iso: string) => iso.split('-').reverse().join('/')
+
+/**
+ * A data que deixa a carga aberta para os testes: a de antes, se ela ainda passa de hoje (a rodada que começa à noite
+ * termina de madrugada); senão, daqui a um ano. Revisão do delta, M-4: uma rodada que caiu no meio deixava "ontem"
+ * gravado, e a seguinte lia e devolvia essa data. 14/12/2026: com "daqui a 30 dias", a data do comep-teste venceu entre
+ * as rodadas (10/12) e os specs que cadastram ministro caíram antes de o pedido.spec estendê-la.
+ */
+export function fimSeguroDaCarga(fimDeAntes: string): string {
+  const hoje = hojeEmParauapebas()
+  return fimDeAntes > hoje ? fimDeAntes : diasDepois(hoje, 365)
+}
+
+/** Configurações › Carga inicial dos associados (a presidência; o cartão tem endereço próprio desde configuracoes-2). */
+export async function secaoDaCarga(page: Page) {
+  await page.goto('configuracoes/carga-inicial')
+  const secao = page.getByRole('form', { name: 'Carga inicial dos associados' })
+  const campo = secao.getByLabel(/^A carga inicial vai até/)
+  await expect(campo).not.toHaveValue('')
+  return { secao, campo }
+}
+
+export async function mudarFimDaCarga(page: Page, dia: string): Promise<void> {
+  const { secao, campo } = await secaoDaCarga(page)
+  await campo.fill(dia)
+  await secao.getByRole('button', { name: 'Salvar a data' }).click()
+  await expect(mensagemNaTela(page, `A carga inicial vai até ${dataBr(dia)}.`)).toBeVisible()
+}
+
+/**
+ * A carga aberta no banco de teste: se a data não passa de hoje, a presidência a estende. Roda no preparo
+ * (autenticacao.setup.ts), antes de qualquer spec, e no teste da reunião (pedido.spec.ts).
+ */
+export async function garantirCargaAberta(page: Page): Promise<void> {
+  await trocarPara(page, 'presidencia')
+  const { campo } = await secaoDaCarga(page)
+  const fim = await campo.inputValue()
+  const seguro = fimSeguroDaCarga(fim)
+  if (seguro !== fim) await mudarFimDaCarga(page, seguro)
+}
+
 /** Cadastrar ministro, passo a passo (1 Dados pessoais, 2 Igreja e ministério, 3 No COMEP). Termina na ficha. */
 export async function cadastrarMinistro(page: Page, dados: MinistroDeTeste): Promise<void> {
   vigiarPedidos(page)
   await page.goto('ministros/novo')
-  // A carga inicial (26/11/2026) fecha o "Cadastrar ministro" depois da data das Configurações: no banco de teste, a
-  // presidência estende a data (Configurações › Carga inicial dos associados), senão os testes que cadastram param aqui
+  // A carga inicial (26/11/2026) fecha o "Cadastrar ministro" depois da data das Configurações: no banco de teste, o
+  // preparo (autenticacao.setup.ts) a deixa aberta antes de qualquer spec (garantirCargaAberta)
   const fechada = page.getByRole('heading', { name: 'A carga inicial terminou' })
   const formulario = page.getByLabel(/^Nome completo/).or(fechada)
   // No PR #64 e no #65 (28/11/2026), no celular (a segunda metade da rodada completa), nem o formulário nem o aviso vieram
@@ -354,7 +408,9 @@ export async function cadastrarMinistro(page: Page, dados: MinistroDeTeste): Pro
     await esperarNaTela(page, formulario, 'o formulário "Cadastrar ministro" (ou o aviso da carga inicial), depois de recarregar')
   }
   if (await fechada.isVisible()) {
-    throw new Error('A carga inicial do banco de teste terminou: estenda a data em Configurações › Carga inicial dos associados.')
+    throw new Error(
+      'A carga inicial do banco de teste terminou, e o preparo (autenticacao.setup.ts) não a estendeu: confira a data em Configurações › Carga inicial dos associados.',
+    )
   }
   await page.getByLabel(/^Nome completo/).fill(dados.nome)
   if (dados.telefone) await page.getByLabel(/^Telefone/).fill(dados.telefone)
