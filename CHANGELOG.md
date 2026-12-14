@@ -23,7 +23,7 @@ Em preparo para a reunião de 14/12/2026, cada um no seu ramo, com a revisão no
 
 Depois da reunião de 14/12/2026:
 
-- **A resposta do pedido de associação chega no sino e aparece no Meu pedido sem fechar e abrir de novo** (issue #154): quem pediu recebe o aviso quando o pedido é aprovado (com o número de associado), recusado (com o motivo) ou mandado para a Assembleia Ordinária, como já recebia a pendência; e o Meu pedido, enquanto espera a resposta, se atualiza sozinho quando a pessoa volta para a tela e a cada 30 segundos.
+- **A resposta do pedido de associação chega no sino e aparece no Meu pedido sem fechar e abrir de novo** (issue #154): quem pediu recebe o aviso quando o pedido é aprovado (com o número de associado), recusado (o motivo fica no Meu pedido, fora da tela do celular) ou mandado para a Assembleia Ordinária, como já recebia a pendência; e o Meu pedido, enquanto espera a resposta, se atualiza sozinho quando a pessoa volta para a tela e a cada 5 minutos.
 
 Da Onda 1, que não vai à produção na semana da reunião:
 
