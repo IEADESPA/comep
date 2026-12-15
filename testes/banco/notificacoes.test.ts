@@ -429,6 +429,27 @@ describe('Fase 5.5, parte 11 — as notificações', () => {
       const linha = await um<{ motivo_arquivo: string }>('select motivo_arquivo from public.inscricoes_push where endpoint = $1', [sede])
       assert.equal(linha.motivo_arquivo, 'saiu')
     })
+
+    it('desligar um aparelho pelo número dele ("Tirar" e "Sair de todos os outros", #101): só quem é dono desliga, e a resposta não diz se ele existe', async () => {
+      const dono = await criarUsuario(db, 'tres.aparelhos@teste.local', 'Pessoa de Três Aparelhos')
+      for (const a of ['este', 'outro', 'tablet']) await inscrever(dono, `https://fcm.googleapis.com/fcm/send/tres-${a}`)
+      const ativos = async () => {
+        const r = await chamar(dono, 'select public.minhas_preferencias_avisos() as p')
+        return (r.rows[0] as { p: { aparelhos: { id: string; endpoint: string }[] } }).p.aparelhos
+      }
+      const nomes = async () => (await ativos()).map((a) => a.endpoint.split('tres-')[1]).sort()
+      const id = (await ativos()).find((a) => a.endpoint.endsWith('tres-outro'))?.id
+      const desligar = async (quem: string | null, numero: string | undefined) =>
+        (await chamar(quem, 'select public.cancelar_inscricao_push(null, $1) as r', [numero])).rows
+      // outra pessoa recebe a mesma resposta para o aparelho que existe e para o que não existe, e nada muda
+      assert.deepEqual(await desligar(m[0], id), await desligar(m[0], '00000000-0000-4000-8000-000000000000'))
+      await assert.rejects(desligar(null, id), erroComCodigo(SEM_PERMISSAO))
+      assert.deepEqual(await nomes(), ['este', 'outro', 'tablet'])
+      await desligar(dono, id)
+      assert.deepEqual(await nomes(), ['este', 'tablet'])
+      const linha = await um<{ motivo_arquivo: string }>('select motivo_arquivo from public.inscricoes_push where id = $1', [id])
+      assert.equal(linha.motivo_arquivo, 'saiu')
+    })
   })
 
   describe('a secretaria fala com a pessoa', () => {
