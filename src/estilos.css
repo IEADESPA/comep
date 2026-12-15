@@ -192,7 +192,9 @@ a.botao {
   text-decoration: none;
 }
 
-.botao:disabled {
+.botao:disabled,
+.lateral-sair:disabled,
+.menu-celular-sair:disabled {
   opacity: 0.6;
   cursor: wait;
 }

@@ -16,6 +16,7 @@ import {
   desativarNoAparelho,
   ehIphoneSemInstalar,
   estadoNoAparelho,
+  meusAvisos,
   tirarAparelho,
   type EstadoNoAparelho,
 } from '../../estado/avisosNoAparelho'
@@ -60,10 +61,10 @@ export function AtivarAvisos({ pessoaId }: { pessoaId: string }) {
   const [fechado, setFechado] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
 
-  // quem já ativou (e não parou neste aparelho): confere que ele continua inscrito (a chave do envio pode ter chegado depois)
+  // quem já ativou (e não parou neste aparelho) volta a receber ao entrar; se falhou, o Início tenta de novo
   const ativou = carga.situacao === 'ok' && carga.dados.ativou_em !== null
   useEffect(() => {
-    if (ativou) void conferirInscricao(pessoaId, true)
+    if (ativou) void conferirInscricao(pessoaId)
   }, [pessoaId, ativou])
 
   if (fechado || carga.situacao !== 'ok') return null
@@ -190,7 +191,7 @@ function Interruptor({
 }
 
 export function PreferenciasDeAvisos({ pessoaId, pastor }: { pessoaId: string; pastor: boolean }) {
-  const [carga, recarregar] = useCarregar(minhasPreferenciasAvisos)
+  const [carga, recarregar] = useCarregar(meusAvisos)
   return (
     <MostrarCarga carga={carga} recarregar={recarregar}>
       {(prefs) => <Preferencias pessoaId={pessoaId} prefs={prefs} pastor={pastor} recarregar={recarregar} />}
@@ -249,7 +250,7 @@ function Preferencias({
 
   async function tirar(a: AparelhoInscrito) {
     const erro = await tirarAparelho(pessoaId, a)
-    setRetorno(erro ? { erro } : { sucesso: 'O aparelho saiu da lista: ele não recebe mais os avisos.' })
+    setRetorno(erro ? { erro } : { sucesso: 'O aparelho saiu da lista dos que recebem os avisos.' })
     recarregar()
   }
 
