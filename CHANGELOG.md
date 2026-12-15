@@ -19,7 +19,6 @@ Em preparo para a reunião de 14/12/2026, cada um no seu ramo, com a revisão no
 - **A versão nova do aplicativo** (issue #132) entra sozinha quando você muda de tela. No meio de um cadastro, ela espera, com um aviso no alto, e nada do que foi digitado se perde; fora dos cadastros, não aparece aviso nenhum.
 - **A licença do código** (arquivo `LICENSE.md`): todos os direitos reservados, com a autorização gratuita para entidades religiosas e sem fins lucrativos, como no repositório da IEADESPA.
 - **O aviso do sino que a pessoa já leu não volta a aparecer como não lido** (issue #142): no celular, ao tocar um aviso logo depois de abrir o sino, a bolinha de não lido voltava sozinha; agora o aviso continua lido.
-- **Os avisos do sino merecem confiança** (issue #143): quando o toque num aviso não chega ao servidor (sem internet, por exemplo), o aviso volta a aparecer como não lido e o sino diz "Não foi possível marcar como lido. Tente de novo."; e o "Marcar todos como lidos" marca só os avisos que já tinham chegado quando o sino mostrou a lista: o aviso que chega depois continua como novo.
 - **Quando o banco de dados demora, a tela não fica mais parada no "Carregando…"** (issue #84): ela avisa e mostra o botão "Tentar de novo". Numa gravação, avisa que pode ter sido gravado, para a pessoa conferir antes de mandar de novo; no Termo de privacidade, pede para tocar de novo, e quem já tinha aceitado entra.
 
 Da Onda 1, que não vai à produção na semana da reunião:
@@ -31,6 +30,7 @@ Da Onda 1 (a produção até 23/12/2026, depois da reunião):
 
 - **As cobranças das mensalidades esperam a AGO:** até lá, nada é gerado, nem pelo botão "Gerar agora". Depois da AGO, com os valores aprovados lançados, a tesouraria ou a presidência liberam a cobrança (uma vez só), e o sistema passa a gerar sozinho, todo dia às 3 h, o que falta no exercício. A liberação só abre com os valores aprovados pela assembleia (a data e a ata) e gera as cobranças na hora. Nenhuma mensalidade nasce vencida: a que já venceu no dia da liberação não é gerada, quem é cadastrado depois dela paga a partir do cadastro, e o anual de quem escolheu cobre os mesmos meses.
 - **Os prazos da regularização das igrejas na virada do ano:** o documento mandado dentro do prazo e ainda na conferência não suspende a igreja, e a recusa dá 7 dias inteiros para mandar de novo.
+- **Os avisos do sino merecem confiança** (issue #143): quando o toque num aviso não chega ao servidor (sem internet, por exemplo), o aviso volta a aparecer como não lido e o sino diz "Não foi possível marcar como lido. Tente de novo."; e o "Marcar todos como lidos" marca só os avisos que já tinham chegado quando o sino mostrou a lista: o aviso que chega depois continua como novo.
 
 Mudanças feitas na configuração da produção, sem versão nova (decisões do presidente): a cobrança passou a começar em
 01/04/2027, e a carga inicial dos associados vai até a AGO de 28/04/2027 (07/12/2026).
