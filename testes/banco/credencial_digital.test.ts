@@ -161,6 +161,21 @@ describe('Fase 3.2 — credencial digital e validação', () => {
       assert.equal((await validar(codigo)).foto_publica, `${codigo}/foto-1.jpg`)
     })
 
+    for (const situacao of ['desligado', 'falecido']) {
+      it(`${situacao}: a validação mostra "inativa", só com o nome; de volta a ativo, a credencial vale de novo`, async () => {
+        const codigoDele = (await dados(secretaria, [pessoaOutro])).credenciais[0].codigo as string
+        assert.equal((await validar(codigoDele)).situacao, 'valida')
+        await db.query('update public.associados set situacao = $1 where pessoa_id = $2', [situacao, pessoaOutro])
+        const { consultado_em, ...resto } = await validar(codigoDele)
+        assert.ok(consultado_em)
+        assert.deepEqual(resto, { situacao: 'inativa', nome: 'Outro Ministro' })
+        // e ninguém tira a credencial dele, nem a secretaria
+        assert.deepEqual((await dados(secretaria, [pessoaOutro])).credenciais, [])
+        await db.query("update public.associados set situacao = 'ativo' where pessoa_id = $1", [pessoaOutro])
+        assert.equal((await validar(codigoDele)).situacao, 'valida')
+      })
+    }
+
     it('associado arquivado: a validação mostra "inativa"', async () => {
       await db.query('update public.associados set arquivado_em = now() where pessoa_id = $1', [pessoaOutro])
       const outroCodigo = await db.query<{ codigo: string }>(
