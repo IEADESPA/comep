@@ -954,6 +954,72 @@ describe('A cobrança automática — a rotina diária (Onda 1, entrega 1)', () 
     })
   })
 
+  // Os menores do portão da cobrança (issue #144, 15/12/2026).
+  describe('os menores do portão (#144)', () => {
+    type Valor = { categoria?: string; tipo?: string; valor: number; desde: string; assembleia?: boolean }
+    /** Um valor lançado pela tesouraria, com ou sem a data da assembleia e a ata. Devolve o id. */
+    const lancar = async (m: Montado, v: Valor) =>
+      (
+        await m.db.query<{ id: string }>(
+          `insert into public.valores_contribuicao (categoria, tipo, valor, vigente_desde, aprovado_em_assembleia, ata)
+           values ($1, $2, $3, $4, $5, $6) returning id`,
+          [v.categoria ?? 'nao_presidente', v.tipo ?? 'mensal', v.valor, v.desde, v.assembleia ? '2027-03-20' : null, v.assembleia ? 'Ata 01/2027 (de mentira)' : null],
+        )
+      ).rows[0].id
+    const escolherAnual = (m: Montado, nome: string, exercicio: number) =>
+      como(m.db, m.tesouraria, () => m.db.query("select public.escolher_plano($1, $2, 'anual')", [m.pessoa[nome], exercicio]))
+    const anualDe = async (m: Montado, nome: string) =>
+      (await m.cobrancas(nome)).map((c) => ({ tipo: c.tipo, competencia: c.competencia, vencimento: c.vencimento, valor: c.valor }))
+
+    describe('M6: os limites de dinheiro que estavam sem teste', () => {
+      it('o primeiro mês segue o dia de vencimento da configuração, não o dia 10 fixo', async () => {
+        for (const [dia, meses] of [
+          ['2027-04-20', 12],
+          ['2027-04-21', 11],
+        ] as const) {
+          const m = await montar()
+          await m.db.exec('update public.config_financeiro set dia_vencimento_mensal = 20 where id')
+          await m.liberarEm(m.tesouraria, dia)
+          const lista = await m.cobrancas('antigo')
+          assert.equal(lista.length, meses, dia)
+          assert.equal(lista[0].vencimento, meses === 12 ? '2027-04-20' : '2027-05-20')
+        }
+      })
+
+      it('março, o último mês do exercício, nasce: na liberação de 10/03/2028 e para quem é cadastrado em 09/03', async () => {
+        const m = await montar()
+        await escolherAnual(m, 'presidente', 2027)
+        await m.liberarEm(m.tesouraria, '2028-03-10')
+        assert.deepEqual((await m.cobrancas('antigo')).map((c) => [c.competencia, c.vencimento]), [['2028-03', '2028-03-10']])
+        // o anual de um mês só: 1/12 de R$ 400,00
+        assert.deepEqual(await anualDe(m, 'presidente'), [{ tipo: 'anual', competencia: '2028-03', vencimento: '2028-03-10', valor: '33.33' }])
+
+        const outro = await montar()
+        await outro.liberarEm(outro.tesouraria, '2027-04-05')
+        await outro.associar('marco', { admitido: '2028-03-09', cadastrado: '2028-03-09 10:00:00-03' })
+        await outro.rodar(madrugada('2028-03-10'))
+        assert.deepEqual((await outro.cobrancas('marco')).map((c) => c.competencia), ['2028-03'])
+      })
+
+      it('liberada de 11 a 31/03, nada nasce: o exercício seguinte não é antecipado', async () => {
+        const m = await montar()
+        await m.liberarEm(m.tesouraria, '2028-03-11')
+        assert.equal(await m.total(), 0)
+        assert.equal(await m.rodar(madrugada('2028-03-31')), 0)
+        assert.equal(await m.rodar(madrugada('2028-04-01')), 4 * 12)
+      })
+
+      it('liberada de 11 a 31/03, a trava olha os valores do exercício seguinte; até 10/03, também os de agora', async () => {
+        const m = await montar({ valoresSemAssembleia: true })
+        for (const categoria of ['nao_presidente', 'presidente_igreja']) {
+          for (const tipo of ['mensal', 'anual']) await lancar(m, { categoria, tipo, valor: 50, desde: '2028-04-01', assembleia: true })
+        }
+        await assert.rejects(m.liberarEm(m.tesouraria, '2028-03-10'), erroComCodigo(RECUSADO))
+        assert.equal(await m.liberarEm(m.tesouraria, '2028-03-11'), '2028-03-11')
+      })
+    })
+  })
+
   describe('o agendamento (pg_cron)', () => {
     async function comCronDeMentira(db: PGlite) {
       await db.exec(`
