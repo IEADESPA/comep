@@ -59,7 +59,10 @@ async function abrirOSinoELer(page: Page) {
   return { sino, naoLidos: itens.filter((n) => n.lida_em === null).map((n) => n.id) }
 }
 
-/** A presidência manda um recado ao ministro de teste, pela ficha dele. */
+/**
+ * A presidência manda um recado ao ministro de teste, pela ficha dele. No teto de 30 recados do dia, falha dizendo o
+ * motivo: sem o recado não há aviso não lido, e quem chama não teria o que provar.
+ */
 async function mandarRecadoAoMinistro(page: Page, texto: string) {
   await abrirFichaDoMinistro(page, MINISTRO)
   await page.getByRole('button', { name: 'Falar pelo WhatsApp' }).click()
@@ -67,7 +70,9 @@ async function mandarRecadoAoMinistro(page: Page, texto: string) {
   await conversa.getByLabel('Mensagem pronta').selectOption('livre')
   await conversa.getByLabel('A mensagem (pode mudar antes de mandar)').fill(texto)
   await conversa.getByRole('button', { name: 'Mandar pelo aplicativo' }).click()
-  await expect(mensagemNaTela(page, /^Mandado:/)).toBeVisible()
+  const teto = page.getByRole('alert').filter({ hasText: /recados para esta pessoa hoje/ })
+  await expect(mensagemNaTela(page, /^Mandado:/).or(teto).first()).toBeVisible()
+  expect(await teto.count(), 'o teto de 30 recados do dia chegou (não é defeito do código): rodar de novo amanhã').toBe(0)
 }
 
 test.describe('a presidência fala com o ministro', () => {

@@ -533,6 +533,11 @@ describe('o sino: o aviso tocado continua lido quando a leitura chega depois do 
     await responderLeitura(banco({ A: false, B: true }))
     assert.equal(s.atual.naoLidos, 1)
     assert.equal(s.atual.erro, NAO_MARCOU, 'o A ainda espera o toque')
+    // a leitura que também falha (sem internet) não diz nada do A: a mensagem fica
+    await abrirOSino(s)
+    await responderLeitura({ dados: null, erro: 'Não foi possível concluir. Tente de novo.' })
+    assert.equal(s.atual.naoLidos, 1)
+    assert.equal(s.atual.erro, NAO_MARCOU, 'a leitura com erro não tira a mensagem')
     // o B não lido não segura a mensagem do A
     await abrirOSino(s)
     await responderLeitura(banco({ A: true, B: false }))
