@@ -68,10 +68,17 @@ describe('O ministro em regularização: as correções do portão (28/11/2026)'
     const m = await candidato('aviso')
     await aprovarNaCarga(secretaria, m.pedido)
     await chamar(presidencia, 'select public.ligar_ministro_a_igreja($1, $2, false)', [m.pessoa, igreja])
-    const aviso = await db.query<{ texto: string }>("select texto from public.notificacoes where pessoa_id = $1 and tipo = 'pedido'", [m.pessoa])
-    assert.equal(aviso.rows.length, 1)
+    // os avisos do pedido: o da aprovação, de antes (aviso_da_aprovacao.test.ts), e um só da ligação
+    const avisos = await db.query<{ chave: string; texto: string }>(
+      "select chave, texto from public.notificacoes where pessoa_id = $1 and tipo = 'pedido' order by chave",
+      [m.pessoa],
+    )
+    assert.deepEqual(
+      avisos.rows.map((a) => a.chave.replace(/^(igreja-ligada|pedido):[^:]+/, '$1:<id>')),
+      ['igreja-ligada:<id>', 'pedido:<id>:aprovado'],
+    )
     assert.equal(
-      aviso.rows[0].texto,
+      avisos.rows[0].texto,
       'A secretaria do COMEP ligou o seu cadastro à igreja Igreja Fictícia Cadastrada. Você não está mais em regularização.',
     )
   })

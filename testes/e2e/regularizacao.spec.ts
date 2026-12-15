@@ -22,7 +22,7 @@ import {
   sufixoUnico,
   trocarPara,
 } from './ajuda'
-import { esperarACarga } from './carga'
+import { ESPERA_DA_TELA, esperarACarga } from './carga'
 
 test.use({ storageState: arquivoDaSessao('presidencia') })
 
@@ -146,7 +146,7 @@ test('a igreja suspensa no dia: o caminho de volta com os 30 dias; o alvará do 
   await arquivarIgrejaAberta(page)
 })
 
-test('o pastor cadastra a igreja dele: o convite, os 5 passos e o acompanhamento; a secretaria confere item por item e ativa', async ({ page }, info) => {
+test('o pastor cadastra a igreja dele: os 5 passos e o acompanhamento; a secretaria confere item por item e ativa', async ({ page }, info) => {
   test.setTimeout(240_000)
   const sufixo = sufixoUnico(info.project.name)
   const pastor = `Pastor Cadastro E2E ${sufixo}`
@@ -159,19 +159,29 @@ test('o pastor cadastra a igreja dele: o convite, os 5 passos e o acompanhamento
   await comLimpeza(
     page,
     async () => {
-      // um ministro associado (ainda não é pastor presidente) entra: o convite está no Início
+      // um ministro associado (ainda não é pastor presidente), já ligado a uma igreja do COMEP
       const sessao = await criarAssociadoComLogin(page, {
         nome: pastor,
         email: `e2e.cadastro.igreja.${sufixo}@example.com`,
         senha: 'SenhaE2e123',
         igreja: 'Igreja Fictícia A (teste)',
       })
-      await expect(page.getByRole('heading', { name: 'A igreja que você preside ainda não está no COMEP?' })).toBeVisible()
-      await page.getByRole('link', { name: 'Cadastrar a minha igreja' }).click()
-      await expect(page).toHaveURL(/\/cadastrar-minha-igreja$/)
+      // no Início, o convite não aparece para ele (issue #156; para quem ainda não tem igreja ligada, ele está no
+      // pedido.spec.ts). O convite, quando aparece, vem tarde, depois de outra consulta: por isso, aqui o vínculo tem de
+      // vir na resposta, e o Início tem de terminar todas as consultas. O about:blank fecha o Início de antes, para a
+      // resposta dele, atrasada, não valer pela deste
+      await page.goto('about:blank')
+      const vinculo = page.waitForResponse((r) => r.url().includes('/rest/v1/vinculos_igreja'), { timeout: ESPERA_DA_TELA })
+      await page.goto('painel')
+      expect(await (await vinculo).json(), 'o vínculo em vigor que o ministro lê').toHaveLength(1)
+      await page.waitForLoadState('networkidle', { timeout: ESPERA_DA_TELA })
+      await expect(page.getByRole('heading', { name: 'Para você' })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'A igreja que você preside ainda não está no COMEP?' })).toHaveCount(0)
 
-      // os 5 passos, com os documentos
+      // o endereço do cadastro continua abrindo: os 5 passos, com os documentos
+      await page.goto('cadastrar-minha-igreja')
       const form = page.getByRole('form', { name: 'Cadastrar a minha igreja' })
+      await esperarACarga(page, form)
       await form.getByLabel(/^Nome da igreja/).fill(igreja)
       await form.getByLabel(/^Denominação/).selectOption({ label: DENOMINACAO_DE_TESTE })
       await form.getByLabel(/^CNPJ/).fill(cnpjAleatorio())
