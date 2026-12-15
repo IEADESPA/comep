@@ -6,7 +6,7 @@
 // Fase 3.4: a secretaria muda o modelo no editor; sem modelo salvo, vale o MODELO_PADRAO.
 // Fase 5.5 (parte 7): vários modelos (um por grupo); o do ministro em readequação tem a faixa de aviso.
 import type { DadosCredencial, PacoteCredenciais } from '../dados/credencial'
-import { formatarCnpj, formatarCpf, formatarData, formatarDataDeInstante } from './formatos.ts'
+import { formatarCnpj, formatarCpf, formatarData, formatarDataDeInstante, tituloNaCredencial } from './formatos.ts'
 import { ehSimbolo, SIMBOLOS, type ChaveSimbolo } from './simbolos.ts'
 
 export const LARGURA_MM = 85.6
@@ -187,7 +187,7 @@ export type ValoresCredencial = Record<ChaveCampo, string>
 
 /** O que cada dado mostra. Falta de dado obrigatório aparece como "—" (é pendência); o pai é opcional. */
 export function valoresDaCredencial(c: DadosCredencial, textoVerso: string): ValoresCredencial {
-  const titulo = c.titulo ?? ''
+  const titulo = tituloNaCredencial(c.titulo, c.titulo_suspenso)
   const funcao = c.funcao ?? ''
   return {
     nome: c.nome,
@@ -441,6 +441,14 @@ function opcao<T extends string | number>(v: unknown, opcoes: readonly T[], padr
 
 const sim = (v: unknown, padrao: boolean) => (typeof v === 'boolean' ? v : padrao)
 
+/**
+ * A credencial não fala de votar nem de ser votado (decisão de 15/12/2026). A versão gravada não muda nem se apaga: a
+ * frase que a faixa de aviso trazia sai aqui, ao desenhar, em qualquer modelo e também na versão antiga que voltar a uso.
+ */
+const FRASE_DE_VOTO = /(\s*[·–-]\s*)?sem direito a voto/gi
+
+const textoDoDesenho = (v: unknown, maximo: number) => (typeof v === 'string' ? v.replace(FRASE_DE_VOTO, '').slice(0, maximo) : '')
+
 /** O cartão de um modelo (o modelo antigo, sem o tamanho, é o CR80). */
 export function cartaoDe(m: { cartao?: Cartao }): Cartao {
   return m.cartao ?? CARTAO_PADRAO
@@ -485,7 +493,7 @@ function elemento(b: Bruto, id: string, c: Cartao): Elemento | null {
       return {
         ...base,
         tipo: 'texto',
-        texto: typeof b.texto === 'string' ? b.texto.slice(0, 400) : '',
+        texto: textoDoDesenho(b.texto, 400),
         tamanho: num(b.tamanho, 3, 40, TEXTO.tamanho),
         peso: opcao(b.peso, [400, 600, 700, 800] as const, 400),
         cor: cor(b.cor, TINTA),
@@ -540,7 +548,7 @@ function elemento(b: Bruto, id: string, c: Cartao): Elemento | null {
       return {
         ...base,
         tipo: 'faixa',
-        texto: typeof b.texto === 'string' ? b.texto.slice(0, 120) : '',
+        texto: textoDoDesenho(b.texto, 120),
         cor: cor(b.cor, FAIXA.cor),
         cor2: cor(b.cor2, FAIXA.cor2),
         corTexto: cor(b.corTexto, FAIXA.corTexto),
@@ -848,7 +856,7 @@ const CINZA_TOPO_2 = '#3f3f46'
 const FAIXA: Omit<ElementoFaixa, 'id' | 'x' | 'y' | 'w' | 'h'> = {
   tipo: 'faixa',
   rotacao: 0,
-  texto: 'Em readequação · sem direito a voto',
+  texto: 'Em readequação',
   cor: '#18181b',
   cor2: '#f59e0b',
   corTexto: '#18181b',

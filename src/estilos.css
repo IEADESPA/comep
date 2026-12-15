@@ -11137,7 +11137,7 @@ p.nota-com-icone:not(.bloco) > svg {
     display: grid;
     grid-template-columns: 30px minmax(0, 2.1fr) minmax(0, 0.55fr) minmax(0, 1.7fr) minmax(0, 1.5fr) 20px;
     min-height: 52px;
-    padding: 0 18px 0 0;
+    padding: 4px 18px 4px 0;
   }
 }
 

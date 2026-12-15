@@ -620,9 +620,8 @@ function EditarQuemRecebe({ m, painel, opcoes, aoMudar }: { m: ModeloGrupo; pain
         {m.tipo === 'readequacao' && (
           <>
             <p>
-              Recebem este modelo os <strong>ministros das igrejas sem registro</strong> (a categoria "ministro em readequação"):
-              participam, mas não votam, não são votados e não têm cargo. Ele vale antes de todos os outros e não pode ser
-              trocado por outro.
+              Recebem este modelo os <strong>ministros das igrejas sem registro</strong> (a categoria "ministro em readequação").
+              Ele vale antes de todos os outros e não pode ser trocado por outro.
             </p>
             <p className="detalhe">
               Prazo da readequação: {painel.dias_readequacao ? `${painel.dias_readequacao} dias` : '—'}, contados da ativação de cada

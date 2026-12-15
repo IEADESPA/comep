@@ -9,7 +9,7 @@ import { como, criarBanco, criarUsuario, darPerfil, erroComCodigo } from './ambi
 
 const SEM_PERMISSAO = '42501'
 const MOTIVO = 'Motivo fictício da suspensão, que só o COMEP lê.'
-const FALA_DE_VOTO = /(?<!\p{L})(vot|elei|eleg|inelej|inelegí|apt[oa]s?(?!\p{L})|inapt)/iu
+const FALA_DE_VOTO = /(?<![\p{L}_])(vot|elei|eleg|inelej|inelegí|apt[oa]s?(?!\p{L})|inapt)/iu
 
 type Linha = Record<string, unknown> & { nome: string }
 

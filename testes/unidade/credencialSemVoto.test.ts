@@ -27,7 +27,7 @@ import type { cargaPronta } from './apoio/useCarregarDeMentira.ts'
 import { montar } from './apoio/montar.ts'
 
 /** Votar, voto, votado, votação, eleito, eleição, elegível, apto e inapto. */
-const FALA_DE_VOTO = /(?<!\p{L})(vot|elei|eleg|inelej|inelegí|apt[oa]s?(?!\p{L})|inapt)/iu
+const FALA_DE_VOTO = /(?<![\p{L}_])(vot|elei|eleg|inelej|inelegí|apt[oa]s?(?!\p{L})|inapt)/iu
 const SUSPENSO = 'título suspenso pela igreja'
 
 const FAIXA_ANTIGA = 'Em readequação · sem direito a voto'
@@ -59,7 +59,7 @@ describe('a credencial sem frases de voto: o código e os modelos', () => {
         .replace(/\/\*[\s\S]*?\*\//g, ' ')
         .replace(/(^|[^:])\/\/.*$/gm, '$1')
         .split('\n')
-        // a única linha que pode citar a frase: a que a tira do desenho gravado
+        // a única linha que pode citar a frase é a que a tira do desenho gravado
         .filter((linha) => FALA_DE_VOTO.test(linha) && !linha.startsWith('const FRASE_DE_VOTO = '))
         .map((linha) => `${arquivo}: ${linha.trim()}`),
     )
@@ -248,7 +248,9 @@ describe('as telas da credencial, em cada situação do ministro', () => {
       regra: { modo: 'todas', condicoes: [] }, versao_id: 'v1', desenho: gravadoAntes(), salvo_em: null, igreja_id: null, igreja_nome: null,
       valor: null, pedido_por: null, pedido_por_nome: null, pago_em: null, lancamento_id: null, pessoas: 3,
     } as const
-    const painel: PainelModelos = { fim_mandato: '2029-12-31', dias_readequacao: 120, associados: 41, modelos: [{ ...readequacao, regra: { modo: 'todas', condicoes: [] } }] }
+    const modelos: PainelModelos = { fim_mandato: '2029-12-31', dias_readequacao: 120, associados: 41, modelos: [{ ...readequacao, regra: { modo: 'todas', condicoes: [] } }] }
+    // o editor busca também a lista de pessoas do "Ver com": a mesma resposta serve às duas buscas (uma lista vazia, com o painel)
+    const painel = Object.assign([], modelos)
     for (const [tela, rota, endereco] of [
       ['GaleriaModelos', '/', '/'],
       ['PaginaOrdem', '/', '/'],

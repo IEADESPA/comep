@@ -98,7 +98,7 @@ describe('Fase 3.2 — credencial digital e validação', () => {
       for (const sigiloso of ['cpf', 'nome_mae', 'nome_pai', 'pessoa_id', 'codigo']) assert.equal(sigiloso in v, false, sigiloso)
     })
 
-    it('em atraso: a credencial vale, mas mostra que está inapto para votar', async () => {
+    it('em atraso: a credencial vale, mas mostra a contribuição em atraso', async () => {
       await db.query(
         `insert into public.cobrancas (pessoa_id, exercicio, tipo, competencia, vencimento, categoria, valor)
          values ($1, 2025, 'mensal', '2025-05-01', '2025-05-10', 'nao_presidente', 20)`,

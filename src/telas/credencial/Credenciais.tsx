@@ -82,13 +82,14 @@ export function SituacaoAgora({ c }: { c: DadosCredencial }) {
         )}{' '}
         {c.readequacao ? (
           <span className="etiqueta">
-            Ministro em readequação: participa, mas não vota{c.prazo_readequacao ? ` (prazo até ${formatarData(c.prazo_readequacao)})` : ''}
+            Ministro em readequação{c.prazo_readequacao ? ` (prazo até ${formatarData(c.prazo_readequacao)})` : ''}
           </span>
         ) : c.em_dia ? (
-          <span className="etiqueta etiqueta-ok">{c.jubilado ? 'Isento (jubilado): vota, não é votado' : 'Em dia: apto a votar e ser votado'}</span>
+          <span className="etiqueta etiqueta-ok">{c.jubilado ? 'Isento (jubilado)' : 'Em dia'}</span>
         ) : (
-          <span className="etiqueta etiqueta-atraso">Em atraso: inapto para votar até regularizar</span>
-        )}
+          <span className="etiqueta etiqueta-atraso">Contribuição em atraso</span>
+        )}{' '}
+        {c.titulo_suspenso && <span className="etiqueta etiqueta-atraso">Título suspenso pela igreja</span>}
       </p>
       <p className="detalhe">
         {c.valida_ate
@@ -173,6 +174,12 @@ function MinhaCredencialNaTela({ pacote, c }: { pacote: PacoteCredenciais; c: Da
           <Icone nome={vencida ? 'alerta' : 'check'} tamanho={16} traco={2.6} />
           {situacao}
         </Chip>
+        {c.titulo_suspenso && (
+          <Chip area="eventos">
+            <Icone nome="alerta" tamanho={16} traco={2.6} />
+            Título suspenso pela igreja
+          </Chip>
+        )}
         <span className="detalhe">
           {c.valida_ate ? `Válida até ${formatarData(c.valida_ate)} (fim do mandato)` : 'Válida enquanto o associado estiver ativo'}
           {c.emitida_em && ` · emitida em ${formatarDataDeInstante(c.emitida_em)}`}
@@ -424,12 +431,17 @@ const FALTA: Record<string, string> = {
 function SituacaoDaCredencial({ l, fimMandato }: { l: LinhaCredencial; fimMandato: string | null }) {
   const ate = l.valida_ate ?? fimMandato
   const [primeira, ...outras] = l.pendencias
-  // a categoria do ministro em readequação aparece sempre (com a pendência, se houver)
-  const readequacao = l.readequacao && <Chip area="assembleias">Em readequação</Chip>
+  // a categoria do ministro em readequação e o título suspenso aparecem sempre (com a pendência, se houver)
+  const sempre = (
+    <>
+      {l.readequacao && <Chip area="assembleias">Em readequação</Chip>}
+      {l.titulo_suspenso && <Chip area="eventos">Título suspenso</Chip>}
+    </>
+  )
   if (primeira) {
     return (
       <>
-        {readequacao}
+        {sempre}
         <span title={`Falta: ${l.pendencias.join(', ')}`}>
           <Chip area="eventos">
             {FALTA[primeira] ?? primeira}
@@ -439,9 +451,17 @@ function SituacaoDaCredencial({ l, fimMandato }: { l: LinhaCredencial; fimMandat
       </>
     )
   }
-  if (readequacao) return readequacao
-  if (!l.em_dia) return <Chip area="pessoas">Válida · em atraso</Chip>
-  return <Chip area="financas">{ate ? `Válida até ${formatarData(ate)}` : 'Válida'}</Chip>
+  if (l.readequacao) return sempre
+  return (
+    <>
+      {sempre}
+      {l.em_dia ? (
+        <Chip area="financas">{ate ? `Válida até ${formatarData(ate)}` : 'Válida'}</Chip>
+      ) : (
+        <Chip area="pessoas">Válida · em atraso</Chip>
+      )}
+    </>
+  )
 }
 
 export function CredencialDe() {

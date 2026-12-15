@@ -87,6 +87,8 @@ export type DadosCredencial = {
   /** ministro em readequação (a igreja dele é sem registro) */
   readequacao?: boolean
   prazo_readequacao?: string | null
+  /** o título está suspenso pela igreja (o motivo, só o COMEP lê, na ficha do ministro) */
+  titulo_suspenso?: boolean
   /** o logotipo da denominação da igreja da pessoa (enviado pela secretaria), ou vazio */
   denominacao_logotipo?: string | null
 }
@@ -133,6 +135,8 @@ export type Validacao = {
   /** ministro em readequação (a igreja dele é sem registro): a conferência mostra a faixa e o prazo */
   readequacao?: boolean
   prazo_readequacao?: string | null
+  /** o título está suspenso pela igreja (o motivo não vem) */
+  titulo_suspenso?: boolean
 }
 
 /** Página pública do QR Code: funciona sem login. */
@@ -423,6 +427,8 @@ export type LinhaCredencial = {
   modelo_id: string | null
   modelo: string | null
   valida_ate: string | null
+  /** o título está suspenso pela igreja (o motivo não vem) */
+  titulo_suspenso?: boolean
 }
 
 export type ListaDeCredenciais = { fim_mandato: string | null; dias_readequacao: number | null; credenciais: LinhaCredencial[] }
