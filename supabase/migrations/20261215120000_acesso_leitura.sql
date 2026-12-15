@@ -17,23 +17,24 @@
 -- ---------------------------------------------------------------------
 -- 1. A diretoria
 -- ---------------------------------------------------------------------
-create function interno.motivo_do_encerramento(p_mandato_id uuid)
-returns text
+-- Os motivos que a pessoa pode ver. A visão lê esta lista uma vez por consulta, e não uma vez por mandato.
+create function interno.motivos_do_encerramento()
+returns table (mandato_id uuid, motivo text)
 language sql
 stable
 security definer
 set search_path = ''
 as $$
-  select m.motivo_encerramento
+  select m.id, m.motivo_encerramento
   from public.mandatos m
-  where m.id = p_mandato_id
+  where m.encerrado_em is not null
     and (m.pessoa_id = (select interno.minha_pessoa_id()) or (select interno.tenho_perfil('secretaria', 'presidencia')));
 $$;
-revoke all on function interno.motivo_do_encerramento(uuid) from public;
-grant execute on function interno.motivo_do_encerramento(uuid) to authenticated;
+revoke all on function interno.motivos_do_encerramento() from public;
+grant execute on function interno.motivos_do_encerramento() to authenticated;
 
 -- Só as colunas da lista. O "vigente" faz a conta de interno.fim_efetivo com as duas datas: passar a linha inteira
--- para a função pediria a leitura de todas as colunas.
+-- para a função pediria a leitura de todas as colunas (o teste do banco confere que as duas contas dão no mesmo).
 create or replace view public.vw_mandatos
 with (security_invoker = true)
 as
@@ -46,13 +47,17 @@ select
   m.inicio,
   m.fim,
   m.encerrado_em,
-  interno.motivo_do_encerramento(m.id) as motivo_encerramento,
+  mo.motivo as motivo_encerramento,
   m.encontro_id,
   e.titulo as encontro_titulo,
   (current_date between m.inicio and coalesce(m.encerrado_em - 1, m.fim) and not interno.saiu_do_comep(m.pessoa_id)) as vigente
 from public.mandatos m
 left join public.encontros e on e.id = m.encontro_id
+left join interno.motivos_do_encerramento() mo on mo.mandato_id = m.id
 where m.arquivado_em is null;
+
+-- a visão era a única a chamá-la com quem lê; as funções do banco a usam por dentro
+revoke execute on function interno.fim_efetivo(public.mandatos) from authenticated;
 
 revoke select on public.mandatos from authenticated;
 grant select (id, pessoa_id, cargo, inicio, fim, encerrado_em, encontro_id, arquivado_em) on public.mandatos to authenticated;

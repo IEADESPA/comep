@@ -148,6 +148,27 @@ describe('Quem lê a diretoria, as assembleias e as reuniões (issue #157)', () 
       }
     })
 
+    it('em exercício é quem está no período do mandato e continua no COMEP, com a mesma conta das funções do banco', async () => {
+      await db.exec('begin')
+      try {
+        // o mandato de quem saiu, se um dia ficar aberto: não conta
+        await db.exec('alter table public.mandatos disable trigger user')
+        const aberto = 'update public.mandatos set encerrado_em = null, motivo_encerramento = null where encerrado_em is not null returning cargo'
+        const reabertos = (await db.query<{ cargo: string }>(aberto)).rows.map((r) => r.cargo).sort()
+        assert.deepEqual(reabertos, ['segundo_tesoureiro', 'vice_presidente'])
+        const r = await db.query<{ cargo: string }>('select cargo from public.vw_mandatos where vigente order by cargo')
+        assert.deepEqual(r.rows.map((l) => l.cargo), ['primeiro_tesoureiro', 'segundo_tesoureiro'])
+      } finally {
+        await db.exec('rollback')
+      }
+      // a visão faz a conta do último dia com as duas datas: a mesma de interno.fim_efetivo
+      const r = await db.query(
+        `select v.cargo from public.vw_mandatos v join public.mandatos m using (id)
+         where v.vigente <> (current_date between m.inicio and interno.fim_efetivo(m) and not interno.saiu_do_comep(m.pessoa_id))`,
+      )
+      assert.deepEqual(r.rows, [])
+    })
+
     it('na tabela, o motivo, o documento e quem registrou não saem na leitura direta, nem para a presidência', async () => {
       for (const quem of ['ministro', 'presidencia'] as const) {
         for (const coluna of ['motivo_encerramento', 'documento', 'criado_por', '*']) {
@@ -204,20 +225,24 @@ describe('Quem lê a diretoria, as assembleias e as reuniões (issue #157)', () 
       await assert.rejects(linhas(null, "select interno.cpf_valido('529.982.247-25')"), erroComCodigo(SEM_PERMISSAO))
     })
 
+    it('cada função roda só com quem precisa dela: o visitante, com nenhuma', async () => {
+      const r = await db.query<{ f: string; quem: string[] }>(
+        `select f, array(select p from unnest(array['anon', 'authenticated', 'service_role']) p where has_function_privilege(p, f, 'execute') order by p) as quem
+         from unnest(array['interno.cpf_valido(text)', 'interno.fim_efetivo(public.mandatos)', 'interno.motivos_do_encerramento()', 'interno.proteger_versao_modelo()']) f`,
+      )
+      assert.deepEqual(Object.fromEntries(r.rows.map((l) => [l.f, l.quem])), {
+        'interno.cpf_valido(text)': ['authenticated', 'service_role'], // a restrição da coluna roda com quem grava
+        'interno.fim_efetivo(public.mandatos)': [], // só por dentro das funções do banco
+        'interno.motivos_do_encerramento()': ['authenticated'], // a lista da diretoria
+        'interno.proteger_versao_modelo()': [], // gatilho
+      })
+    })
+
     it('a conferência do CPF continua rodando em quem grava o cadastro: a pessoa e a chave do servidor', async () => {
       const trocar = 'update public.pessoas set telefone = $2 where usuario_id = $1 returning telefone'
       for (const quem of ['candidato', 'ministro'] as const) {
         assert.deepEqual(await linhas(u[quem], trocar, [u[quem], '(94) 9 9999-0001']), [{ telefone: '(94) 9 9999-0001' }], quem)
       }
-      const r = await db.query<{ papel: string; pode: boolean }>(
-        `select papel, has_function_privilege(papel, 'interno.cpf_valido(text)', 'execute') as pode
-         from unnest(array['anon', 'authenticated', 'service_role']) as papel order by papel`,
-      )
-      assert.deepEqual(r.rows, [
-        { papel: 'anon', pode: false },
-        { papel: 'authenticated', pode: true },
-        { papel: 'service_role', pode: true },
-      ])
       // e o CPF errado continua recusado
       await assert.rejects(db.query("update public.pessoas set cpf = '111.111.111-11' where usuario_id = $1", [u.ministro]), erroComCodigo('23514'))
     })
