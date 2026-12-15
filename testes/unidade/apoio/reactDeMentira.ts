@@ -1,4 +1,4 @@
-// Um React de mentira, só com os ganchos (useState, useEffect, useCallback, useMemo e useRef), para um teste de unidade
+// Um React de mentira, só com os ganchos (useState, useEffect, useCallback, useMemo, useRef e o contexto), para um teste de unidade
 // rodar um gancho de verdade de src/ sem navegador: o gancho é chamado como numa tela; depois de cada desenho, rodam os
 // efeitos cujas dependências mudaram (com a limpeza do anterior antes); cada setState que muda o valor pede outro
 // desenho, que acontece na fila de promessas, como no React. O teste liga este arquivo no lugar do 'react' ao montar o
@@ -79,6 +79,10 @@ export function useCallback<T>(funcao: T, deps: readonly unknown[]): T {
 export function useRef<T>(inicial: T): { current: T } {
   return guardado(() => ({ current: inicial }), [])
 }
+
+/** O contexto, só com o que um provedor de src/estado usa: o teste lê o valor no elemento que o provedor devolve. */
+export const createContext = <T>(valor: T) => ({ Provider: 'provedor' as const, valor })
+export const useContext = <T>(contexto: { valor: T }): T => contexto.valor
 
 /**
  * Monta o gancho, como uma tela que o usa: `atual` é o que o gancho devolveu no último desenho. `desmontar` roda as

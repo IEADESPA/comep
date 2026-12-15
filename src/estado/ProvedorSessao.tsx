@@ -1,7 +1,14 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { aoMudarSessao, DIAS_CONECTADO, entrouEm, sair as sairDoSistema, sessaoAtual, type Sessao } from '../dados/autenticacao'
+import { aoMudarSessao, DIAS_CONECTADO, entrouEm, sair as encerrarSessao, sessaoAtual, type Sessao } from '../dados/autenticacao'
 import { buscarMinhaConta, type ResultadoConta } from '../dados/perfis'
+import { desligarAoSair, desligarNoNavegador } from './avisosNoAparelho'
 import { ContextoSessao, type EstadoSessao, type ValorSessao } from './contexto'
+
+/** Sai deste aparelho: primeiro os avisos dele param (o banco só aceita com o login), depois a sessão termina (#101). */
+async function sairDoSistema() {
+  await desligarAoSair()
+  await encerrarSessao()
+}
 
 export function ProvedorSessao({ children }: { children: ReactNode }) {
   // undefined = ainda verificando se há alguém logado neste aparelho
@@ -14,7 +21,10 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
     sessaoAtual().then((s) => {
       if (ativo) setSessao(s)
     })
-    const pararDeEscutar = aoMudarSessao((s) => setSessao(s))
+    const pararDeEscutar = aoMudarSessao((s, encerrou) => {
+      setSessao(s)
+      if (encerrou) void desligarNoNavegador()
+    })
     return () => {
       ativo = false
       pararDeEscutar()

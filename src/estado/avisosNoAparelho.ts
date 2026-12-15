@@ -124,9 +124,40 @@ export async function desativarNoAparelho(): Promise<string | null> {
   const reg = await registro()
   const inscricao = reg ? await reg.pushManager.getSubscription() : null
   if (!inscricao) return null
-  const r = await cancelarInscricaoPush({ endpoint: inscricao.endpoint })
-  await inscricao.unsubscribe().catch(() => false)
+  // os dois ao mesmo tempo: com o banco lento ou fora do ar, o navegador já não recebe
+  const [r] = await Promise.all([
+    cancelarInscricaoPush({ endpoint: inscricao.endpoint }),
+    inscricao.unsubscribe().catch(() => false),
+  ])
   return r.erro
+}
+
+/** Quanto o "Sair" espera o aparelho se desligar dos avisos, no máximo. */
+const ESPERA_AO_SAIR = 3000
+
+/**
+ * Antes de a pessoa sair do sistema: este aparelho deixa de receber os avisos dela (os outros aparelhos continuam).
+ * Nunca prende a saída: sem internet, com erro ou sem resposta, a sessão termina do mesmo jeito. Se o banco não soube,
+ * a inscrição cancelada no navegador basta: nada chega aqui, e o próximo envio a arquiva (404 ou 410).
+ */
+export async function desligarAoSair(): Promise<void> {
+  if (!temSuporte() || Notification.permission !== 'granted') return
+  await Promise.race([desativarNoAparelho().catch(() => null), new Promise((fim) => setTimeout(fim, ESPERA_AO_SAIR))])
+}
+
+/**
+ * A sessão deste aparelho foi encerrada (em outro aparelho, em outra aba ou pelo servidor): sem o login, o banco não
+ * aceita o pedido, e só o navegador cancela a inscrição.
+ */
+export async function desligarNoNavegador(): Promise<void> {
+  if (!temSuporte() || Notification.permission !== 'granted') return
+  try {
+    const reg = await registro()
+    const inscricao = reg ? await reg.pushManager.getSubscription() : null
+    await inscricao?.unsubscribe()
+  } catch {
+    // o navegador recusou: não há mais o que fazer sem o login
+  }
 }
 
 /**

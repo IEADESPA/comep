@@ -406,6 +406,29 @@ describe('Fase 5.5, parte 11 — as notificações', () => {
         )
       }
     })
+
+    it('quem sai do sistema num aparelho (#101): o envio não pega mais aquele, e os outros da pessoa continuam', async () => {
+      const dono = await criarUsuario(db, 'dois.aparelhos@teste.local', 'Pessoa de Dois Aparelhos')
+      const idDono = (await um<{ id: string }>('select id from public.pessoas where usuario_id = $1', [dono])).id
+      const [sede, celular] = ['sede', 'celular'].map((a) => `https://fcm.googleapis.com/fcm/send/dois-${a}`)
+      await inscrever(dono, sede)
+      await inscrever(dono, celular)
+      await chamar(dono, `select public.salvar_preferencias_avisos('{"silencio_noite": false}'::jsonb)`)
+      await db.query("select interno.notificar(array[$1]::uuid[], 'recado', 'Recado', 'Um recado.', null, 'recado:sair')", [idDono])
+      const aviso = (await comChave(idDono, 'recado:sair'))[0].id
+      const aondeVai = async () => (await pendentes()).filter((l) => l.notificacao_id === aviso).map((l) => l.endpoint).sort()
+      const sair = (quem: string | null, endereco: string) => chamar(quem, 'select public.cancelar_inscricao_push($1, null)', [endereco])
+      assert.deepEqual(await aondeVai(), [celular, sede])
+      // outra pessoa, ou alguém sem o login, não desliga o aparelho dela
+      await sair(m[0], sede)
+      await assert.rejects(sair(null, sede), erroComCodigo(SEM_PERMISSAO))
+      assert.deepEqual(await aondeVai(), [celular, sede])
+      // o "Sair" no computador da sede manda o endereço dele
+      await sair(dono, sede)
+      assert.deepEqual(await aondeVai(), [celular])
+      const linha = await um<{ motivo_arquivo: string }>('select motivo_arquivo from public.inscricoes_push where endpoint = $1', [sede])
+      assert.equal(linha.motivo_arquivo, 'saiu')
+    })
   })
 
   describe('a secretaria fala com a pessoa', () => {
