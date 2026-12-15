@@ -4,7 +4,7 @@
 // A chave PÚBLICA do envio (VAPID) vem de VITE_VAPID_PUBLICA (variável do repositório, como o endereço do
 // Supabase; a chave privada fica só nos segredos da função). Sem ela, o aparelho não se inscreve: os avisos
 // continuam no sino, e a tela diz que o envio para o celular ainda vai ser ligado.
-import { cancelarInscricaoPush, registrarInscricaoPush } from '../dados/notificacoes'
+import { cancelarInscricaoPush, minhasPreferenciasAvisos, registrarInscricaoPush } from '../dados/notificacoes'
 
 export type EstadoNoAparelho =
   /** o navegador não tem a notificação (no iPhone, só com o aplicativo adicionado à tela de início) */
@@ -74,15 +74,19 @@ async function registro(): Promise<ServiceWorkerRegistration | null> {
   return Promise.race([navigator.serviceWorker.ready, new Promise<null>((fim) => setTimeout(() => fim(null), 4000))])
 }
 
+/** A inscrição deste aparelho no navegador (null = não está inscrito). */
+async function inscricaoAtual(): Promise<PushSubscription | null> {
+  const reg = await registro()
+  return reg ? reg.pushManager.getSubscription() : null
+}
+
 /** Como estão os avisos neste aparelho agora. */
 export async function estadoNoAparelho(): Promise<EstadoNoAparelho> {
   if (!temSuporte()) return 'sem_suporte'
   if (Notification.permission === 'denied') return 'bloqueado'
   if (Notification.permission === 'default') return 'perguntar'
   if (!chavePublicaDoEnvio()) return 'sem_envio'
-  const reg = await registro()
-  const inscricao = reg ? await reg.pushManager.getSubscription() : null
-  return inscricao ? 'ativo' : 'parado'
+  return (await inscricaoAtual()) ? 'ativo' : 'parado'
 }
 
 async function guardar(inscricao: PushSubscription): Promise<string | null> {
@@ -121,8 +125,7 @@ export async function ativarNoAparelho(): Promise<{ estado: EstadoNoAparelho; er
 
 /** "Parar de receber neste aparelho". */
 export async function desativarNoAparelho(): Promise<string | null> {
-  const reg = await registro()
-  const inscricao = reg ? await reg.pushManager.getSubscription() : null
+  const inscricao = await inscricaoAtual()
   if (!inscricao) return null
   // os dois ao mesmo tempo: com o banco lento ou fora do ar, o navegador já não recebe
   const [r] = await Promise.all([
@@ -152,11 +155,26 @@ export async function desligarAoSair(): Promise<void> {
 export async function desligarNoNavegador(): Promise<void> {
   if (!temSuporte() || Notification.permission !== 'granted') return
   try {
-    const reg = await registro()
-    const inscricao = reg ? await reg.pushManager.getSubscription() : null
-    await inscricao?.unsubscribe()
+    await (await inscricaoAtual())?.unsubscribe()
   } catch {
     // o navegador recusou: não há mais o que fazer sem o login
+  }
+}
+
+/**
+ * "Sair de todos os outros aparelhos": os avisos param neles na hora, no banco, sem esperar que alguém abra o sistema
+ * ali; este aparelho continua. Devolve se deu certo em todos (sem saber qual é este aparelho, não desliga nenhum).
+ */
+export async function desligarOsOutros(): Promise<boolean> {
+  try {
+    const este = (await inscricaoAtual())?.endpoint
+    const prefs = await minhasPreferenciasAvisos()
+    if (prefs.erro !== null) return false
+    const outros = prefs.dados.aparelhos.filter((a) => a.endpoint !== este)
+    const respostas = await Promise.all(outros.map((a) => cancelarInscricaoPush({ id: a.id })))
+    return respostas.every((r) => r.erro === null)
+  } catch {
+    return false
   }
 }
 

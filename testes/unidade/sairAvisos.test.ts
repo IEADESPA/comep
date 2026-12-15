@@ -7,23 +7,26 @@
 import assert from 'node:assert/strict'
 import { after, afterEach, before, beforeEach, describe, it, mock } from 'node:test'
 import type { ValorSessao } from '../../src/estado/contexto.ts'
-import type { conferirInscricao } from '../../src/estado/avisosNoAparelho.ts'
+import type * as AvisosNoAparelho from '../../src/estado/avisosNoAparelho.ts'
 import type { entrarComEmail } from '../../src/dados/autenticacao.ts'
 import { montar } from './apoio/montar.ts'
 import type { montarGancho } from './apoio/reactDeMentira.ts'
 
-type Modulo = {
+type Modulo = typeof AvisosNoAparelho & {
   ProvedorSessao: (props: { children: null }) => { props: { value: ValorSessao } }
-  conferirInscricao: typeof conferirInscricao
+  MinhaSeguranca: (props: { trocarSenha: null }) => Elemento
   entrarComEmail: typeof entrarComEmail
   montarGancho: typeof montarGancho
 }
+/** Um elemento da tela, como o React o recebe. */
+type Elemento = { type: unknown; props: Record<string, unknown> & { children?: unknown } }
 type Pedido = { caminho: string; corpo: Record<string, unknown>; token: string | null }
 type Resposta = { status: number; corpo: unknown } | 'sem internet' | 'sem resposta'
 
 const DIA = 86_400
 const CANCELAR = '/rest/v1/rpc/cancelar_inscricao_push'
 const REGISTRAR = '/rest/v1/rpc/registrar_inscricao_push'
+const PREFERENCIAS = '/rest/v1/rpc/minhas_preferencias_avisos'
 const SAIR = '/auth/v1/logout'
 const RENOVAR = '/auth/v1/token?refresh_token'
 const ENDERECO = 'https://aparelho.invalid/este'
@@ -132,7 +135,8 @@ describe('sair do sistema desliga os avisos deste aparelho (#101)', () => {
     m = await montar<Modulo>(
       'sair-avisos',
       `export { ProvedorSessao } from './src/estado/ProvedorSessao'
-       export { conferirInscricao } from './src/estado/avisosNoAparelho'
+       export * from './src/estado/avisosNoAparelho'
+       export { MinhaSeguranca } from './src/telas/privacidade/Privacidade'
        export { entrarComEmail } from './src/dados/autenticacao'
        export { montarGancho } from 'react'`,
       {
@@ -169,6 +173,27 @@ describe('sair do sistema desliga os avisos deste aparelho (#101)', () => {
     assert.equal((await m.entrarComEmail('ministro@exemplo.invalido', 'senha-ficticia')).erro, null)
     await andar()
   }
+  /** Os elementos da tela que servem (a tela de mentira não desenha os componentes de dentro). */
+  function achar(no: unknown, serve: (e: Elemento) => boolean): Elemento[] {
+    if (Array.isArray(no)) return no.flatMap((n) => achar(n, serve))
+    if (typeof no !== 'object' || no === null || !('props' in no)) return []
+    const e = no as Elemento
+    return [...(serve(e) ? [e] : []), ...achar(e.props.children, serve)]
+  }
+  /** Meu perfil › Segurança: toca em "Sair de todos os outros aparelhos" e devolve a mensagem que a tela mostra. */
+  async function sairDosOutros() {
+    const seguranca = m.montarGancho(m.MinhaSeguranca, { trocarSenha: null })
+    const [botao] = achar(seguranca.atual, (e) => e.type === 'button' && [e.props.children].flat().includes('Sair de todos os outros aparelhos'))
+    await (botao.props.onClick as () => Promise<void>)()
+    await andar()
+    const [mensagem] = achar(seguranca.atual, (e) => 'sucesso' in e.props && 'erro' in e.props)
+    seguranca.desmontar()
+    return { sucesso: mensagem.props.sucesso, erro: mensagem.props.erro }
+  }
+  const aparelhos = (...lista: [string, string][]) => ({
+    status: 200,
+    corpo: { ativou_em: '2026-12-01T12:00:00Z', recusou_em: null, tipos_desligados: [], silencio_noite: true, aparelhos: lista.map(([id, endpoint]) => ({ id, endpoint, aparelho: 'Celular · Chrome', criado_em: '2026-12-01T12:00:00Z', ultimo_envio_em: null })) },
+  })
   async function entrarESair() {
     await entrar()
     assert.equal(situacao(), 'logado')
@@ -269,5 +294,61 @@ describe('sair do sistema desliga os avisos deste aparelho (#101)', () => {
     await m.conferirInscricao(true)
     assert.equal(situacao(), 'logado')
     assert.equal(pedidos.find((p) => p.caminho === REGISTRAR)?.corpo.p_endpoint, `${ENDERECO}-de-novo`)
+  })
+
+  it('"Sair de todos os outros aparelhos": o banco tira os outros da lista na hora, e este continua recebendo', async () => {
+    await entrar()
+    respostas[PREFERENCIAS] = aparelhos(['i-celular', 'https://aparelho.invalid/celular'], ['i-este', ENDERECO], ['i-tablet', 'https://aparelho.invalid/tablet'])
+    pedidos = []
+    const tela = await sairDosOutros()
+    assert.deepEqual(pedidos.filter((p) => p.caminho === CANCELAR).map((p) => p.corpo), [
+      { p_endpoint: null, p_id: 'i-celular' },
+      { p_endpoint: null, p_id: 'i-tablet' },
+    ])
+    assert.equal(nomes()[0], SAIR)
+    assert.equal(inscrito, ENDERECO)
+    assert.equal(situacao(), 'logado')
+    assert.equal(tela.sucesso, 'Pronto: os outros aparelhos saíram. Este continua conectado.')
+  })
+
+  it('"Sair de todos os outros aparelhos" num aparelho que não recebe avisos: os da lista são todos dos outros', async () => {
+    await entrar()
+    inscrito = null
+    respostas[PREFERENCIAS] = aparelhos(['i-celular', 'https://aparelho.invalid/celular'])
+    pedidos = []
+    await sairDosOutros()
+    assert.deepEqual(pedidos.filter((p) => p.caminho === CANCELAR).map((p) => p.corpo.p_id), ['i-celular'])
+  })
+
+  it('os outros saíram, mas desligar os avisos deles falhou: a tela não diz que deu tudo certo', async () => {
+    const SO_A_SAIDA = 'Os outros aparelhos saíram, mas não deu para desligar os avisos deles agora. Tente de novo em instantes.'
+    await entrar()
+    const outro = aparelhos(['i-celular', 'https://aparelho.invalid/celular'])
+    // a lista não chega; a lista chega, mas o banco não desliga
+    for (const [lista, cancelar] of [['sem internet', { status: 204, corpo: null }], [outro, 'sem internet']] as [Resposta, Resposta][]) {
+      respostas[PREFERENCIAS] = lista
+      respostas[CANCELAR] = cancelar
+      assert.deepEqual(await sairDosOutros(), { sucesso: undefined, erro: SO_A_SAIDA })
+    }
+    // o navegador não diz qual é este aparelho: nenhum é desligado (este continua)
+    respostas[PREFERENCIAS] = outro
+    const olhar = registro.pushManager.getSubscription
+    registro.pushManager.getSubscription = () => Promise.reject(new Error('o navegador recusou'))
+    pedidos = []
+    try {
+      assert.deepEqual(await sairDosOutros(), { sucesso: undefined, erro: SO_A_SAIDA })
+    } finally {
+      registro.pushManager.getSubscription = olhar
+    }
+    assert.ok(!nomes().includes(CANCELAR))
+  })
+
+  it('os outros aparelhos não saíram: a tela diz isso, e os avisos deles ficam como estavam', async () => {
+    await entrar()
+    respostas[PREFERENCIAS] = aparelhos(['i-celular', 'https://aparelho.invalid/celular'])
+    respostas[SAIR] = 'sem internet'
+    pedidos = []
+    assert.equal((await sairDosOutros()).erro, 'Não foi possível sair dos outros aparelhos agora. Tente de novo em instantes.')
+    assert.ok(!nomes().includes(CANCELAR))
   })
 })

@@ -20,7 +20,7 @@ Em preparo para a reunião de 14/12/2026, cada um no seu ramo, com a revisão no
 - **A licença do código** (arquivo `LICENSE.md`): todos os direitos reservados, com a autorização gratuita para entidades religiosas e sem fins lucrativos, como no repositório da IEADESPA.
 - **O aviso do sino que a pessoa já leu não volta a aparecer como não lido** (issue #142): no celular, ao tocar um aviso logo depois de abrir o sino, a bolinha de não lido voltava sozinha; agora o aviso continua lido.
 - **Quando o banco de dados demora, a tela não fica mais parada no "Carregando…"** (issue #84): ela avisa e mostra o botão "Tentar de novo". Numa gravação, avisa que pode ter sido gravado, para a pessoa conferir antes de mandar de novo; no Termo de privacidade, pede para tocar de novo, e quem já tinha aceitado entra.
-- **"Sair" também desliga os avisos daquele aparelho** (issue #101): quem sai do sistema no computador da sede ou num celular emprestado não recebe mais ali os próprios avisos. Os outros aparelhos da pessoa continuam, e ao entrar de novo os avisos voltam para quem os tinha ligado.
+- **"Sair" também desliga os avisos daquele aparelho** (issue #101): quem sai do sistema no computador da sede ou num celular emprestado não recebe mais ali os próprios avisos. Os outros aparelhos da pessoa continuam, e ao entrar de novo os avisos voltam para quem os tinha ligado. "Sair de todos os outros aparelhos", em Meu perfil › Segurança, desliga os avisos deles na hora, e este continua recebendo.
 
 Da Onda 1, que não vai à produção na semana da reunião:
 

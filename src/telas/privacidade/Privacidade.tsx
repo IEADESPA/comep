@@ -6,6 +6,7 @@ import { MioloEmBreve } from '../Simples'
 import { DIAS_CONECTADO, entrouEm, sairDosOutrosAparelhos } from '../../dados/autenticacao'
 import { meusDados, minhaPrivacidade, salvarPrivacidade, type MinhaPrivacidade } from '../../dados/privacidade'
 import { historicoDosMeusDados } from '../../dados/igrejaEdita'
+import { desligarOsOutros } from '../../estado/avisosNoAparelho'
 import { useCarregar } from '../../estado/useCarregar'
 import { formatarData, formatarDataDeInstante, formatarDiaEHora, hojeIso, horaCurta } from '../../utilitarios/formatos'
 import { historicoParaMostrar } from '../../utilitarios/historicoDosDados'
@@ -268,8 +269,12 @@ export function MinhaSeguranca({ trocarSenha }: { trocarSenha: ReactNode }) {
             onClick={async () => {
               setEnviando(true)
               const r = await sairDosOutrosAparelhos()
+              // quem saiu não recebe mais os avisos ali (#101); se isso falhar, a saída dos outros vale do mesmo jeito
+              const desligou = r.erro === null && (await desligarOsOutros())
               setEnviando(false)
-              setRetorno(r.erro !== null ? { erro: r.erro } : { sucesso: 'Pronto: os outros aparelhos saíram. Este continua conectado.' })
+              if (r.erro !== null) setRetorno({ erro: r.erro })
+              else if (desligou) setRetorno({ sucesso: 'Pronto: os outros aparelhos saíram. Este continua conectado.' })
+              else setRetorno({ erro: 'Os outros aparelhos saíram, mas não deu para desligar os avisos deles agora. Tente de novo em instantes.' })
             }}
           >
             <Icone nome="sair" tamanho={17} />
