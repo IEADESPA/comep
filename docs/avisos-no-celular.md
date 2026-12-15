@@ -83,7 +83,7 @@ Cada rodada do envio também gera os avisos com data: os documentos da igreja 60
 - **"Parar de receber neste aparelho" dura** (issue #159): a escolha fica guardada no aparelho, separada por pessoa. Abrir o sistema, ou sair e entrar de novo, não liga os avisos; "Receber os avisos neste aparelho" liga. Os outros aparelhos da pessoa, e quem mais usa aquele aparelho, não mudam. "Tirar" este aparelho da lista é o mesmo que parar nele. Com os dados do site apagados ou bloqueados no navegador, a escolha se perde.
 - **O que chega:**
   - os assuntos que a pessoa deixou ligados;
-  - o recado da secretaria e o pedido de associação chegam sempre.
+  - o recado da secretaria e o pedido de associação chegam sempre (do pedido: a pendência, o "vai para a Assembleia Ordinária", a aprovação, com o número de associado, e a recusa, sem o motivo, que fica no Meu pedido; issue #154).
 - **Silêncio à noite (22h às 7h):** só o urgente chega, por exemplo, a igreja suspensa. O resto espera as 7h.
 - **O que não vai:** aviso já lido no sino e aviso com mais de 3 dias.
 - **Aparelho que não existe mais** (o navegador responde 404 ou 410): a inscrição é arquivada.

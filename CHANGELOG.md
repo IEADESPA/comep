@@ -23,6 +23,10 @@ Em preparo para a reunião de 14/12/2026, cada um no seu ramo, com a revisão no
 - **"Sair" também desliga os avisos daquele aparelho** (issue #101): quem sai do sistema no computador da sede ou num celular emprestado não recebe mais ali os próprios avisos. Os outros aparelhos da pessoa continuam, e ao entrar de novo os avisos voltam para quem os tinha ligado. "Sair de todos os outros aparelhos", em Meu perfil › Segurança, desliga os avisos deles na hora, e este continua recebendo.
 - **"Parar de receber neste aparelho" agora dura** (issue #159): em Meu perfil › Avisos, quem para de receber num aparelho continua sem receber nele até ligar de novo. Antes, os avisos voltavam ao abrir o Início.
 
+Depois da reunião de 14/12/2026:
+
+- **A resposta do pedido de associação chega no sino e aparece no Meu pedido sem fechar e abrir de novo** (issue #154): quem pediu recebe o aviso quando o pedido é aprovado (com o número de associado), recusado (o motivo fica no Meu pedido, fora da tela do celular) ou mandado para a Assembleia Ordinária, como já recebia a pendência; e o Meu pedido, enquanto espera a resposta, se atualiza sozinho quando a pessoa volta para a tela e a cada 5 minutos.
+
 Da Onda 1, que não vai à produção na semana da reunião:
 
 - **A busca da igreja e o recibo do pagamento** (rodada 39): ao escolher a igreja (no pedido, na troca de igreja e quando a secretaria liga o ministro), uma busca só, pelo CNPJ, pela sigla, pelo nome ou por um nome pelo qual a igreja é conhecida (que não pode ser a sigla de outra igreja: a sigla oficial ganha, e o presidente da igreja que tinha o nome recebe um aviso no sino). A sigla não se repete nem escrita de outro jeito (IBFAV, I.B.F.A.V. e IBF AV são a mesma); a secretaria, ao ligar o ministro, acha a igreja também pelo que ele escreveu no pedido, com o bairro. E todo pagamento confirmado pela tesouraria ganha um recibo com número (0001/2027), com um aviso só no sino, para imprimir, baixar em PDF e conferir pelo QR, sem o nome.
