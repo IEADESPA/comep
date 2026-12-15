@@ -60,7 +60,7 @@ export type Sino = {
   carregado: boolean
   lidos: ReadonlySet<string>
   naoLidos: number
-  /** a mensagem do último toque que falhou (some no toque seguinte) */
+  /** a mensagem do último toque que falhou (some no toque seguinte, ou quando o banco já diz lido o que ele ia marcar) */
   erro: string | null
   marcarLido: (chave: string) => void
   marcarTodos: () => void
@@ -75,7 +75,8 @@ export function useSino(conta: MinhaConta | null): Sino {
   // até onde chegou a leitura que a tela mostra: o "Marcar todos" marca só até ali (#143)
   const [ultimaChegada, setUltimaChegada] = useState<string | null>(null)
   const [carregado, setCarregado] = useState(false)
-  const [erro, setErro] = useState<string | null>(null)
+  // o último toque que o banco não gravou: os avisos que ele ia marcar ('todos' = o "Marcar todos"; null = nenhum falhou)
+  const [falhou, setFalhou] = useState<string[] | 'todos' | null>(null)
   const [versao, setVersao] = useState(0)
   // Os toques ("lido") e as leituras correm em paralelo. A leitura que o banco atendeu antes de gravar um toque traz o
   // aviso ainda como não lido e, chegando depois do toque, desmarcaria o que a pessoa acabou de ler (#142: abrir o sino
@@ -102,6 +103,11 @@ export function useSino(conta: MinhaConta | null): Sino {
         setLidos(new Set(r.dados.itens.filter((n) => n.lida_em !== null).map((n) => n.id)))
         setNaoLidosNoBanco(r.dados.nao_lidas)
         setUltimaChegada(r.dados.ultima_chegada)
+        // o banco já diz lido o que o toque ia marcar (gravou depois, ou foi lido em outro aparelho): não há o que
+        // tentar de novo, e a mensagem sai (#143)
+        const naoLidos = r.dados.itens.filter((n) => n.lida_em === null).map((n) => n.id)
+        const aindaFalta = (f: string[] | 'todos') => (f === 'todos' ? r.dados.nao_lidas > 0 : f.some((c) => naoLidos.includes(c)))
+        setFalhou((f) => (f !== null && aindaFalta(f) ? f : null))
       }
       setCarregado(true)
     })
@@ -142,7 +148,7 @@ export function useSino(conta: MinhaConta | null): Sino {
       }
       // o que este toque tira da contagem (e devolve, se o banco não gravar)
       const descontados = chaves === null ? naoLidosNoBanco : Math.min(naoLidosNoBanco, novos.length)
-      setErro(null)
+      setFalhou(null)
       setLidos((atuais) => new Set([...atuais, ...alvo]))
       setNaoLidosNoBanco((n) => Math.max(0, n - descontados))
       const t = toques.current
@@ -154,7 +160,7 @@ export function useSino(conta: MinhaConta | null): Sino {
           // #143: sem leitura no ar, nada mostraria a verdade; o toque desfaz na tela o que marcou e diz que não deu
           setLidos((atuais) => new Set([...atuais].filter((c) => !novos.includes(c))))
           setNaoLidosNoBanco((n) => n + descontados)
-          setErro(NAO_MARCOU)
+          setFalhou(chaves ?? 'todos')
         }
         if (t.gravando === 0 && t.lerDeNovo) {
           t.lerDeNovo = false
@@ -176,7 +182,7 @@ export function useSino(conta: MinhaConta | null): Sino {
     carregado,
     lidos,
     naoLidos: Math.max(naoLidosNaLista, naoLidosNoBanco),
-    erro,
+    erro: falhou === null ? null : NAO_MARCOU,
     marcarLido: (chave) => marcar([chave]),
     marcarTodos: () => marcar(null),
     recarregar: () => setVersao((v) => v + 1),
