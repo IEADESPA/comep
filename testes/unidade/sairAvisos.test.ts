@@ -29,7 +29,7 @@ type Modulo = typeof AvisosNoAparelho & {
 /** Um elemento da tela, como o React o recebe. */
 type Elemento = { type: unknown; props: Record<string, unknown> & { children?: unknown } }
 type Pedido = { caminho: string; corpo: Record<string, unknown>; token: string | null }
-type Resposta = { status: number; corpo: unknown } | 'sem internet' | 'sem resposta'
+type Resposta = { status: number; corpo: unknown; depoisDe?: Promise<void> } | 'sem internet' | 'sem resposta'
 
 const DIA = 86_400
 const CANCELAR = '/rest/v1/rpc/cancelar_inscricao_push'
@@ -136,8 +136,8 @@ describe('os avisos deste aparelho: ao sair do sistema (#101) e ao parar de rece
         return new Promise<Response>((_r, desistir) => init?.signal?.addEventListener('abort', () => desistir(init.signal?.reason)))
       }
       const semCorpo = resposta.status === 204
-      return Promise.resolve(
-        new Response(semCorpo ? null : JSON.stringify(resposta.corpo), { status: resposta.status, headers: { 'content-type': 'application/json' } }),
+      return Promise.resolve(resposta.depoisDe).then(
+        () => new Response(semCorpo ? null : JSON.stringify(resposta.corpo), { status: resposta.status, headers: { 'content-type': 'application/json' } }),
       )
     }) as typeof fetch
   })
@@ -555,9 +555,39 @@ describe('os avisos deste aparelho: ao sair do sistema (#101) e ao parar de rece
       await andar()
       assert.equal(situacao(), 'logado')
       assert.deepEqual(registros(), [])
+
+      // o mesmo, com a sessão encerrada por fora do "Sair"
+      inscrito = null
+      await abrirOSistema()
+      await m.cliente().auth.signOut({ scope: 'local' })
+      await andar()
+      await entrarDeNovo('u-outra')
+      segurada.soltar()
+      await andar()
+      assert.deepEqual(registros(), [])
+
+      // quem para de receber no meio do caminho continua parado
+      inscrito = null
+      await abrirOSistema()
+      await m.desativarNoAparelho('p-ficticia')
+      segurada.soltar()
+      await andar()
+      assert.deepEqual(registros(), [])
     } finally {
       devolver()
     }
+  })
+
+  it('a pessoa sai antes de o banco dizer se ela ligou os avisos: o navegador não é inscrito depois da saída', async () => {
+    inscrito = null
+    let responder = () => {}
+    respostas[PREFERENCIAS] = { ...aparelhos(), depoisDe: new Promise((pronto) => (responder = pronto)) }
+    await entrar()
+    await tela?.atual.props.value.sair()
+    responder()
+    await andar()
+    assert.equal(situacao(), 'deslogado')
+    assert.equal(inscrito, null)
   })
 
   it('enquanto a pessoa sai, as telas sabem (o botão diz "Saindo…"); o servidor que não responde não prende quem entra de novo', async () => {

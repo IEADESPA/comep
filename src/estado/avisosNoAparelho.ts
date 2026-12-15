@@ -83,7 +83,7 @@ async function inscricaoAtual(): Promise<PushSubscription | null> {
 
 // "Parar de receber neste aparelho" é uma escolha guardada no aparelho, separada por pessoa (quem divide o computador não
 // herda a escolha do outro), como em src/componentes/menuRecolhido.ts. Dura até a pessoa ativar de novo (#159).
-// Sem armazenamento (janela anônima, dados bloqueados), vale só até ela abrir o Início.
+// Sem armazenamento (janela anônima, dados bloqueados), vale só até ela abrir o Início ou entrar de novo.
 const chaveParado = (pessoaId: string) => `comep-avisos-parados:${pessoaId}`
 
 function parouAqui(pessoaId: string): boolean {
