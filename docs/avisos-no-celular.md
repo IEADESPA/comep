@@ -76,7 +76,7 @@ Cada rodada do envio também gera os avisos com data: os documentos da igreja 60
 - **Quem recebe:** só quem ativou, e só no aparelho em que ativou.
 - **O que chega:**
   - os assuntos que a pessoa deixou ligados;
-  - o recado da secretaria e o pedido de associação chegam sempre.
+  - o recado da secretaria e o pedido de associação chegam sempre (do pedido: a pendência, o "vai para a Assembleia Ordinária", a aprovação, com o número de associado, e a recusa, sem o motivo, que fica no Meu pedido; issue #154).
 - **Silêncio à noite (22h às 7h):** só o urgente chega, por exemplo, a igreja suspensa. O resto espera as 7h.
 - **O que não vai:** aviso já lido no sino e aviso com mais de 3 dias.
 - **Aparelho que não existe mais** (o navegador responde 404 ou 410): a inscrição é arquivada.

@@ -6,7 +6,7 @@ import { ehDaDiretoria, perfisEfetivos } from '../../componentes/menu'
 import { ok } from '../../dados/cliente'
 import { buscarConfigCredencial } from '../../dados/credencial'
 import { situacaoDe } from '../../dados/financeiro'
-import { minhaIgreja } from '../../dados/igrejas'
+import { jaTemIgreja } from '../../dados/igrejas'
 import { meuPedido } from '../../dados/pedidos'
 import { notaQueVale, notasDaPessoa } from '../../dados/notasDaSecretaria'
 import { NOME_DO_PERFIL, type MinhaConta } from '../../dados/perfis'
@@ -109,8 +109,8 @@ function InicioDaConta({ conta }: { conta: MinhaConta }) {
 }
 
 // ---------------------------------------------------------------------
-// O convite para o pastor cadastrar a igreja dele (rodada 9: o aviso no Início). Quem não é pastor presidente
-// fecha o convite, e ele não volta neste aparelho.
+// O convite para o pastor cadastrar a igreja dele (rodada 9: o aviso no Início), só para quem não está ligado a uma igreja
+// do COMEP (issue #156, 15/12/2026). Quem não é pastor presidente fecha o convite, e ele não volta neste aparelho.
 // ---------------------------------------------------------------------
 
 const CHAVE_CONVITE = 'comep:convite-cadastrar-igreja'
@@ -123,11 +123,10 @@ function conviteFechado(pessoaId: string): boolean {
   }
 }
 
-function ConviteIgreja({ pessoaId }: { pessoaId: string }) {
+export function ConviteIgreja({ pessoaId }: { pessoaId: string }) {
   const [fechado, setFechado] = useState(() => conviteFechado(pessoaId))
-  const [carga] = useCarregar(minhaIgreja)
-  // a igreja dele já está no COMEP (ou em análise): o aviso é outro, no "Para você"
-  if (fechado || carga.situacao !== 'ok' || carga.dados !== null) return null
+  const [carga] = useCarregar(() => jaTemIgreja(pessoaId))
+  if (fechado || carga.situacao !== 'ok' || carga.dados) return null
   const fechar = () => {
     try {
       const atuais = (localStorage.getItem(CHAVE_CONVITE) ?? '').split(',').filter(Boolean)
