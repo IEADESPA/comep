@@ -238,6 +238,15 @@ describe('Quem lê a diretoria, as assembleias e as reuniões (issue #157)', () 
       })
     })
 
+    it('toda função que roda como dona (security definer) tem o caminho de busca vazio', async () => {
+      const r = await db.query<{ f: string }>(
+        `select p.oid::regprocedure::text as f from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+         where n.nspname in ('public', 'interno') and p.prosecdef and not ('search_path=""' = any (coalesce(p.proconfig, '{}')))
+         order by 1`,
+      )
+      assert.deepEqual(r.rows.map((l) => l.f), [])
+    })
+
     it('a conferência do CPF continua rodando em quem grava o cadastro: a pessoa e a chave do servidor', async () => {
       const trocar = 'update public.pessoas set telefone = $2 where usuario_id = $1 returning telefone'
       for (const quem of ['candidato', 'ministro'] as const) {
