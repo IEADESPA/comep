@@ -590,7 +590,7 @@ describe('os avisos deste aparelho: ao sair do sistema (#101) e ao parar de rece
     assert.equal(inscrito, null)
   })
 
-  it('enquanto a pessoa sai, as telas sabem (o botão diz "Saindo…"); o servidor que não responde não prende quem entra de novo', async () => {
+  it('enquanto a pessoa sai, as telas sabem (o botão diz "Saindo…"), e só até a sessão terminar, mesmo sem resposta do servidor', async () => {
     await entrar()
     const saindo = () => tela?.atual.props.value.saindo
     assert.equal(saindo(), false)
