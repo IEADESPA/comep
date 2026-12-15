@@ -241,6 +241,20 @@ describe('O ministro em regularização: aprovado com a igreja escrita (27/11/20
       await assert.rejects(ligar(secretaria, m.pessoa, igreja), rejeitaCom(BLOQUEADO_PELO_BANCO, /não está esperando/))
     })
 
+    it('o ministro lê o próprio vínculo em vigor, e só o dele: nenhum enquanto espera, um depois de ligado (o convite do Início)', async () => {
+      const m = await pedidoDe('le-o-vinculo')
+      await aprovarNaCarga(secretaria, m.pedido)
+      // a consulta do Início (jaTemIgreja, src/dados/igrejas.ts), com o login do próprio ministro
+      const emVigor = async (quem: string) =>
+        (await chamar(quem, 'select igreja_id from public.vinculos_igreja where pessoa_id = $1 and fim is null and arquivado_em is null', [m.pessoa])).rows
+      assert.deepEqual(await emVigor(m.usuario), [], 'com a igreja só escrita no pedido, não há vínculo')
+      await ligar(secretaria, m.pessoa, igreja)
+      assert.deepEqual(await emVigor(m.usuario), [{ igreja_id: igreja }])
+      const colega = await pedidoDe('le-o-do-colega')
+      await aprovarNaCarga(secretaria, colega.pedido)
+      assert.deepEqual(await emVigor(colega.usuario), [], 'o do colega, não')
+    })
+
     it('a igreja precisa existir e já ter sido conferida; quem não espera ligação dá a mesma mensagem, exista ou não', async () => {
       const m = await pedidoDe('igreja-errada')
       await aprovarNaCarga(secretaria, m.pedido)

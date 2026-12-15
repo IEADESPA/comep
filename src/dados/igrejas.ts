@@ -396,6 +396,15 @@ export async function minhaIgreja(): Promise<Resultado<MinhaIgrejaResumo | null>
   return error ? falha(error) : ok((data ?? null) as MinhaIgrejaResumo | null)
 }
 
+/** A pessoa já tem igreja no COMEP? A do vínculo em vigor (a só escrita no pedido não tem vínculo) ou a que ela cadastrou e está em análise. */
+export async function jaTemIgreja(pessoaId: string): Promise<Resultado<boolean>> {
+  const { data, error } = await cliente().from('vinculos_igreja').select('id').eq('pessoa_id', pessoaId).is('fim', null).is('arquivado_em', null)
+  if (error) return falha(error)
+  if (data.length > 0) return ok(true)
+  const minha = await minhaIgreja()
+  return minha.erro !== null ? minha : ok(minha.dados !== null)
+}
+
 export type SituacaoNaLista = {
   igreja_id: string
   situacao: SituacaoIgreja
