@@ -1037,6 +1037,15 @@ describe('O reajuste das cobranças em aberto (#136, a 10.13 da rodada 42)', () 
       assert.equal(await anualAbertoDe('Um'), 206.25)
       // o anual da liberação (sem buraco): maio a março, (5 x 220 + 6 x 275)/12
       assert.equal(await anualDe(m, 'AnualDemais'), 229.17)
+      // o outubro cancelado sem o motivo gravado (de antes da coluna cancelada_como) conta como o dispensado à mão: fora
+      await m.db.query('update public.cobrancas set cancelada_como = null where id = $1', [outubroDoUm.rows[0].id])
+      const pelaHistoria = await m.db.query<{ meses: number; outubro: boolean }>(
+        `select cardinality(h.meses) as meses, '2027-10-01' = any (h.meses) as outubro
+           from public.cobrancas c cross join lateral interno.meses_do_anual_pela_historia(c) h (meses)
+          where c.pessoa_id = $1 and c.tipo = 'anual' and c.situacao = 'aberta' and c.arquivado_em is null`,
+        [m.pessoa.Um],
+      )
+      assert.deepEqual(pelaHistoria.rows, [{ meses: 10, outubro: false }])
     })
 
     it('o mês com uma mensalidade cancelada pela jubilação e outra trocada pelo plano entra no anual de antes da migração (229,17); o que só foi cancelado, não', async () => {
