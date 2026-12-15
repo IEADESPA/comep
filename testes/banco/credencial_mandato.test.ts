@@ -82,7 +82,7 @@ describe('Fase 3.3 — validade da credencial por mandato', () => {
     codigos.b = c.codigo
     assert.notEqual(c.codigo, codigos.a)
     assert.equal(c.valida_ate, await dia(1000))
-    assert.equal(c.foto_publica, `${codigos.a}/foto.jpg`, 'a foto pública continua até ser publicada de novo')
+    assert.equal(c.foto_publica, null, 'a foto da antiga fica na pasta do código antigo; a nova recebe a dela ao abrir')
     const antiga = await validar(codigos.a)
     assert.equal(antiga.situacao, 'vencida')
     assert.equal(antiga.renovada, true)
