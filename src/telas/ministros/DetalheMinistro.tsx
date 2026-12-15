@@ -4,6 +4,7 @@ import { Aviso, BotaoConfirmar, Mensagem, MostrarCarga } from '../../componentes
 import { CamposIdentidade } from '../../componentes/CamposIdentidade'
 import { GerarCodigo } from '../../componentes/GerarCodigo'
 import { Icone } from '../../componentes/Icone'
+import { emBreve } from '../../componentes/menu'
 import { NotasNaFicha } from '../../componentes/NotasDaSecretaria'
 import { PendenciasCredencial } from '../../componentes/PendenciasCredencial'
 import { AbasDaTela, Chip, FotoOuIniciais, type Aba } from '../../componentes/Telas'
@@ -34,6 +35,7 @@ import { formatarData, formatarDiaEHora, hojeIso, numeroDoRegistro } from '../..
 import { erroDaIdentidade, identidadeInicial, identidadeParaGravar } from '../../utilitarios/identidade'
 import { TAMANHO_DO_NOME, TAMANHO_DO_TELEFONE } from '../../utilitarios/textoLimpo'
 import { CredencialNaTela, SituacaoAgora } from '../credencial/Credenciais'
+import { MioloEmBreve } from '../Simples'
 import { formatarDesde } from '../../utilitarios/desdeDoTitulo'
 import { regularizacaoNaFicha } from '../../utilitarios/ministroEmRegularizacao'
 import { FalarPeloWhatsApp } from './FalarPeloWhatsApp'
@@ -147,7 +149,7 @@ function Ficha({ pessoaId, aba }: { pessoaId: string; aba: string }) {
               ) : aba === 'contribuicao' ? (
                 <Contribuicao ficha={ficha} valores={valores} situacao={situacao} />
               ) : aba === 'credencial' ? (
-                <AbaCredencial pessoaId={pessoaId} />
+                emBreve('/credenciais') ? <CredencialEmBreve /> : <AbaCredencial pessoaId={pessoaId} />
               ) : aba === 'acesso' ? (
                 <AbaAcesso ficha={ficha} />
               ) : aba === 'situacao' ? (
@@ -279,6 +281,21 @@ function Dados({ ficha, concluir }: Pick<PropsConteudo, 'ficha' | 'concluir'>) {
           </button>
         </div>
       </form>
+    </section>
+  )
+}
+
+/** A aba "Credencial" segue o módulo Credenciais: enquanto ele não abrir (src/componentes/menu.ts), só o "Em breve". */
+function CredencialEmBreve() {
+  return (
+    <section className="bloco em-breve-cartao" aria-label="Credencial: em breve">
+      <MioloEmBreve
+        area="pessoas"
+        icone="credencial"
+        nome="Credencial"
+        titulo="h2"
+        frase="Esta parte do sistema está sendo preparada e chega numa próxima atualização."
+      />
     </section>
   )
 }
