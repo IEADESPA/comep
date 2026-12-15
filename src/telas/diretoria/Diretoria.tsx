@@ -186,7 +186,8 @@ function LinhaMandato({
       <span>
         {formatarData(m.inicio)} a {formatarData(m.fim)}
         {m.encontro_titulo && ` · eleito(a) em ${m.encontro_titulo}`}
-        {m.encerrado_em && ` · encerrado em ${formatarData(m.encerrado_em)} (${m.motivo_encerramento})`}
+        {m.encerrado_em && ` · encerrado em ${formatarData(m.encerrado_em)}`}
+        {m.motivo_encerramento && ` (${m.motivo_encerramento})`}
         {aberto && m.inicio > hoje && ' · ainda não tomou posse'}
       </span>
       {podeEncerrar && (

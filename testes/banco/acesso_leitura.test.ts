@@ -62,10 +62,10 @@ async function semear(db: PGlite) {
     db.query(
       `insert into public.mandatos (pessoa_id, cargo, inicio, fim, encontro_id, documento, encerrado_em, motivo_encerramento)
        values ($1, $2::public.cargo, current_date + $3::int, current_date + 1000, $4, 'Ata de teste',
-               case when $5 then current_date - 10 end, case when $5 then $6 end)`,
+               case when $5 then current_date end, case when $5 then $6 end)`,
       [await pessoa(quem), cargo, inicio, eleicao, encerrado, MOTIVO],
     )
-  await mandato('exTesoureiro', 'segundo_tesoureiro', -300, true)
+  await mandato('exTesoureiro', 'segundo_tesoureiro', -300, true) // acaba hoje: hoje já não vale
   await mandato('ministro', 'segundo_secretario', 30, false) // a posse ainda não chegou
   await mandato('saiu', 'vice_presidente', -300, false)
   await db.query("update public.associados set situacao = 'desligado' where pessoa_id = $1", [await pessoa('saiu')]) // o mandato acaba junto
@@ -76,6 +76,8 @@ async function semear(db: PGlite) {
     "insert into public.mandatos (pessoa_id, cargo, inicio, fim, encontro_id) values ($1, 'primeiro_tesoureiro', current_date - 300, current_date + 1000, $2)",
     [titular.rows[0].id, eleicao],
   )
+  // o registro arquivado não aparece para ninguém
+  await db.query("insert into public.mandatos (pessoa_id, cargo, inicio, fim, arquivado_em) values ($1, 'presidente', current_date - 5, current_date + 900, now())", [titular.rows[0].id])
   return u
 }
 
@@ -116,6 +118,7 @@ describe('Quem lê a diretoria, as assembleias e as reuniões (issue #157)', () 
           ],
           quem,
         )
+        assert.equal((await linhas(u[quem], 'select id from public.mandatos')).length, r.length, `${quem}: a tabela dá as mesmas linhas`)
       }
     })
 
@@ -182,7 +185,7 @@ describe('Quem lê a diretoria, as assembleias e as reuniões (issue #157)', () 
         const [{ c }] = await linhas<{ c: { titulo: string; pauta: unknown[] }[] }>(quem, 'select public.convocacoes_publicas() as c')
         assert.deepEqual(
           c.map((e) => [e.titulo, e.pauta.length]).sort(),
-          [['Assembleia cancelada', 2], ['Assembleia convocada', 2]],
+          [['Assembleia cancelada', 2], ['Assembleia convocada', 2], ['Eleição', 2]], // as dos últimos 2 anos; a reunião mensal não vai ao site
         )
       }
       for (const alvo of ['encontros', 'encontro_pauta']) await assert.rejects(linhas(null, `select id from public.${alvo}`), erroComCodigo(SEM_PERMISSAO))
