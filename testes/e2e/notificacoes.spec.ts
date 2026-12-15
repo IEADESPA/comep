@@ -50,6 +50,26 @@ async function abrirSino(page: Page) {
   return lista
 }
 
+/** Carrega o Início, abre o sino (que lê os avisos de novo) e devolve o painel e os avisos da lista que o banco disse não lidos. */
+async function abrirOSinoELer(page: Page) {
+  await page.goto('painel')
+  const leitura = page.waitForResponse((r) => r.url().includes('/rpc/minhas_notificacoes') && r.ok())
+  const sino = await abrirSino(page)
+  const { itens } = (await (await leitura).json()) as { itens: { id: string; lida_em: string | null }[] }
+  return { sino, naoLidos: itens.filter((n) => n.lida_em === null).map((n) => n.id) }
+}
+
+/** A presidência manda um recado ao ministro de teste, pela ficha dele. */
+async function mandarRecadoAoMinistro(page: Page, texto: string) {
+  await abrirFichaDoMinistro(page, MINISTRO)
+  await page.getByRole('button', { name: 'Falar pelo WhatsApp' }).click()
+  const conversa = page.getByRole('region', { name: 'Falar com o ministro' })
+  await conversa.getByLabel('Mensagem pronta').selectOption('livre')
+  await conversa.getByLabel('A mensagem (pode mudar antes de mandar)').fill(texto)
+  await conversa.getByRole('button', { name: 'Mandar pelo aplicativo' }).click()
+  await expect(mensagemNaTela(page, /^Mandado:/)).toBeVisible()
+}
+
 test.describe('a presidência fala com o ministro', () => {
   test.use({ storageState: arquivoDaSessao('presidencia') })
 
@@ -260,6 +280,38 @@ test.describe('o ministro', () => {
     expect(pedidos).toEqual([{ p_ate: chegada }])
     await expect(sino.getByRole('alert')).toHaveCount(0)
     await expect(sino.getByRole('img', { name: 'não lido' })).toHaveCount(0)
+  })
+
+  test('"Marcar todos" grava no banco de verdade, e os avisos continuam lidos depois de recarregar (#143)', async ({ page, browser }, info) => {
+    // SEM rota de mentira: é o único caso em que a marcar_todas_notificacoes_lidas passa pelo PostgREST (os testes do
+    // banco rodam no PGlite, que não passa por ele). Sem a 20261214130000 no banco, ou com outro nome de parâmetro no
+    // site, o PostgREST responde 404, e o teste cai.
+    test.setTimeout(120_000)
+    let antes = await abrirOSinoELer(page)
+    if (antes.naoLidos.length === 0) {
+      // nenhum aviso novo desde a última rodada: a presidência manda um recado
+      const presidencia = await browser.newContext({ storageState: arquivoDaSessao('presidencia') })
+      try {
+        await mandarRecadoAoMinistro(await presidencia.newPage(), `Recado de teste ${sufixoUnico(info.project.name)}.`)
+      } finally {
+        await presidencia.close()
+      }
+      antes = await abrirOSinoELer(page)
+    }
+    expect(antes.naoLidos.length, 'há aviso não lido na lista').toBeGreaterThan(0)
+
+    const pedido = page.waitForResponse((r) => r.url().includes('/rpc/marcar_todas_notificacoes_lidas') && r.request().method() === 'POST')
+    await antes.sino.getByRole('button', { name: 'Marcar todos como lidos' }).click()
+    const resposta = await pedido
+    expect(resposta.status(), 'o banco tem a função, com o p_ate').toBe(200)
+    expect(await resposta.json(), 'quantos avisos o banco marcou').toBeGreaterThanOrEqual(antes.naoLidos.length)
+    await expect(antes.sino.getByRole('alert')).toHaveCount(0)
+
+    // o lido ficou no banco: recarregando, os mesmos avisos continuam lidos
+    const depois = await abrirOSinoELer(page)
+    expect(antes.naoLidos.filter((id) => depois.naoLidos.includes(id)), 'os avisos marcados que voltaram não lidos').toEqual([])
+    await expect(depois.sino.getByRole('listitem').first()).toBeVisible()
+    await expect(depois.sino.getByRole('img', { name: 'não lido' })).toHaveCount(0)
   })
 
   test('Meu perfil › Avisos: ativar neste aparelho, o que chega e o silêncio à noite', async ({ page }) => {
