@@ -483,7 +483,7 @@ As telas do pastor presidente do lote das Igrejas e da regularização (rodadas 
 - ponta a ponta: `testes/e2e/regularizacao.spec.ts`:
   - **a suspensão**: a presidência registra pela igreja o alvará que venceu ontem; a igreja fica suspensa hoje; o pastor vê o aviso no Início e, na Minha igreja, o caminho de volta com "30 dias para mandar"; manda o alvará novo; a presidência confere e a igreja volta a ser regular;
   - **o envio antecipado**: o cartão do alvará abre a página do documento; o passo a passo do "Atualizar" já traz 01/01 a 31/12 do ano seguinte e diz que "entra sozinho"; a presidência confere e o cartão mostra "O próximo já foi conferido: entra sozinho em 01/01";
-  - **o cadastro pelo pastor**: o convite no Início, os 5 passos com os documentos, a conferência item por item (um item recusado, mandado de novo só ele), "Ativar a igreja" e a Minha igreja do pastor;
+  - **o cadastro pelo pastor**: os 5 passos com os documentos (desde 15/12/2026, o ministro já ligado a uma igreja não vê o convite no Início e abre o cadastro pelo endereço; o convite, para quem ainda não tem igreja ligada, está no `pedido.spec.ts`: issue #156), a conferência item por item (um item recusado, mandado de novo só ele), "Ativar a igreja" e a Minha igreja do pastor;
   - e o `portal-ministro.spec` passou para os cartões (o estatuto em 2 partes pelo passo a passo do "Atualizar", e o histórico com as partes).
 
 ## Entrega 5.5.10 — Telas novas, parte 7: os modelos da credencial e o módulo Credenciais (versão 5.5.0-teste.11)

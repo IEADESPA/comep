@@ -166,17 +166,22 @@ test('o pastor cadastra a igreja dele: os 5 passos e o acompanhamento; a secreta
         senha: 'SenhaE2e123',
         igreja: 'Igreja Fictícia A (teste)',
       })
-      // no Início, depois da resposta do vínculo dele, o convite não aparece (issue #156; para quem ainda não tem igreja
-      // ligada, ele está no pedido.spec.ts); o endereço do cadastro continua abrindo
+      // no Início, o convite não aparece para ele (issue #156; para quem ainda não tem igreja ligada, ele está no
+      // pedido.spec.ts). O convite, quando aparece, vem tarde, depois de outra consulta: por isso, aqui o vínculo tem de
+      // vir na resposta, e o Início tem de terminar todas as consultas. O about:blank fecha o Início de antes, para a
+      // resposta dele, atrasada, não valer pela deste
+      await page.goto('about:blank')
       const vinculo = page.waitForResponse((r) => r.url().includes('/rest/v1/vinculos_igreja'), { timeout: ESPERA_DA_TELA })
       await page.goto('painel')
-      await vinculo
+      expect(await (await vinculo).json(), 'o vínculo em vigor que o ministro lê').toHaveLength(1)
+      await page.waitForLoadState('networkidle', { timeout: ESPERA_DA_TELA })
       await expect(page.getByRole('heading', { name: 'Para você' })).toBeVisible()
       await expect(page.getByRole('heading', { name: 'A igreja que você preside ainda não está no COMEP?' })).toHaveCount(0)
-      await page.goto('cadastrar-minha-igreja')
 
-      // os 5 passos, com os documentos
+      // o endereço do cadastro continua abrindo: os 5 passos, com os documentos
+      await page.goto('cadastrar-minha-igreja')
       const form = page.getByRole('form', { name: 'Cadastrar a minha igreja' })
+      await esperarACarga(page, form)
       await form.getByLabel(/^Nome da igreja/).fill(igreja)
       await form.getByLabel(/^Denominação/).selectOption({ label: DENOMINACAO_DE_TESTE })
       await form.getByLabel(/^CNPJ/).fill(cnpjAleatorio())
