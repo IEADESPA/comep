@@ -786,7 +786,12 @@ describe('A cobrança automática — a rotina diária (Onda 1, entrega 1)', () 
       const m = await montar()
       const usuario = await criarUsuario(m.db, 'anual.rotina@teste.local', 'Ministro Anual de Teste')
       const eu = await m.pessoaDe(usuario)
-      await m.db.query("insert into public.associados (pessoa_id, forma_admissao, admitido_em) values ($1, 'cadastro_inicial', '2020-01-01')", [eu])
+      // cadastrado antes da liberação (como os outros deste arquivo): com o cadastro "agora", o anual começaria no mês
+      // seguinte ao dia em que o teste roda, e o teste falharia a partir de 10/05/2027 (a pergunta 4)
+      await m.db.query(
+        "insert into public.associados (pessoa_id, forma_admissao, admitido_em, criado_em) values ($1, 'cadastro_inicial', '2020-01-01', '2026-11-01 10:00:00-03')",
+        [eu],
+      )
       await como(m.db, usuario, () => m.db.query("select public.escolher_plano($1, 2027, 'anual')", [eu]))
       assert.equal((await m.db.query<{ n: number }>('select count(*)::int as n from public.cobrancas where pessoa_id = $1', [eu])).rows[0].n, 0)
       await m.liberarEm(m.tesouraria, '2027-04-29')

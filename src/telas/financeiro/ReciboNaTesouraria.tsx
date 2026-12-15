@@ -3,13 +3,15 @@
 //     branco, a linha para cortar), "Como sai no papel", Imprimir e Baixar PDF.
 //   * O cancelado (o estorno no Caixa): a folha com o carimbo, quando, quem e o motivo, o recibo certo (se já saiu) e que
 //     o número não volta a ser usado.
-import { useParams } from 'react-router'
+// /financeiro/caixa/modelos/recibos/:id — o recibo da igreja (rodada 43, tela 10.15): o mesmo, em Financeiro › Caixa ›
+// Modelos exclusivos; o cancelado é o de "Desfazer o pagamento" (o estorno), e o certo é o do pagamento recebido de novo.
+import { Navigate, useLocation, useParams } from 'react-router'
 import { Aviso, MostrarCarga } from '../../componentes/Basicos'
 import { Icone } from '../../componentes/Icone'
 import { Chip } from '../../componentes/Telas'
 import { ok } from '../../dados/cliente'
 import { nomeDoExercicio } from '../../dados/financeiro'
-import { buscarRecibo, reciboDaCobranca, type Recibo } from '../../dados/recibos'
+import { buscarRecibo, reciboDaCobranca, reciboDoModelo, type Recibo } from '../../dados/recibos'
 import { buscarDadosComep, type DadosComep } from '../../dados/site'
 import { useNaTrilha } from '../../estado/trilha'
 import { useCarregar } from '../../estado/useCarregar'
@@ -28,17 +30,25 @@ function Conteudo({ id }: { id: string }) {
   const [carga, recarregar] = useCarregar(async () => {
     const [recibo, comep] = await Promise.all([buscarRecibo(id), buscarDadosComep()])
     if (recibo.erro !== null) return recibo
-    // o cancelado diz qual é o recibo certo, se o pagamento já foi registrado de novo
-    const certo = recibo.dados?.situacao === 'cancelado' ? await reciboDaCobranca(recibo.dados.cobranca_id) : ok(null)
+    // o cancelado diz qual é o recibo certo, se o pagamento já foi registrado (ou recebido) de novo
+    const r = recibo.dados
+    const certo =
+      r?.situacao !== 'cancelado' ? ok(null) : r.origem === 'modelo_exclusivo' ? await reciboDoModelo(r.modelo_id) : await reciboDaCobranca(r.cobranca_id)
     return ok({ recibo: recibo.dados, comep: comep.erro === null ? comep.dados : null, certo: certo.erro === null ? certo.dados : null })
   })
-  // a trilha do alto: "Início › Financeiro › Contribuições › Ev. Samuel Araújo Pinto › Recibo"
-  useNaTrilha(carga.situacao === 'ok' && carga.dados.recibo ? `${carga.dados.recibo.nome} › Recibo` : 'Recibo')
+  // a trilha do alto: "Início › Financeiro › Contribuições › Ev. Samuel Araújo Pinto › Recibo"; o da igreja,
+  // "Início › Financeiro › Caixa › Modelos exclusivos › Recibo"
+  const aberto = carga.situacao === 'ok' ? carga.dados.recibo : null
+  useNaTrilha(aberto ? `${aberto.origem === 'modelo_exclusivo' ? 'Modelos exclusivos' : aberto.nome} › Recibo` : 'Recibo')
+  const naCaixa = useLocation().pathname.startsWith(CAMINHO_DOS_MODELOS)
   return (
     <div className="tela-nova recibo-tela">
       <MostrarCarga carga={carga} recarregar={recarregar}>
         {({ recibo, comep, certo }) =>
-          recibo ? (
+          // o recibo da igreja abre em Caixa › Modelos exclusivos (o menu acende a função certa)
+          recibo?.origem === 'modelo_exclusivo' && !naCaixa ? (
+            <Navigate to={`${CAMINHO_DOS_MODELOS}/recibos/${recibo.id}`} replace />
+          ) : recibo ? (
             recibo.situacao === 'cancelado' ? (
               <ReciboCancelado recibo={recibo} comep={comep} certo={certo} />
             ) : (
@@ -60,8 +70,14 @@ function Conteudo({ id }: { id: string }) {
 
 /** O motivo é digitado no estorno; a frase seguinte começa depois do ponto. */
 const comPonto = (texto: string) => (/[.!?]$/.test(texto.trim()) ? texto.trim() : `${texto.trim()}.`)
-const doMinistro = (r: Recibo) => `/financeiro/contribuicoes/ministros/${r.pessoa_id}`
-const moduloDe = (r: Recibo) => `Financeiro › Contribuições · exercício ${nomeDoExercicio(r.exercicio)}`
+const CAMINHO_DOS_MODELOS = '/financeiro/caixa/modelos'
+/** De onde se chega ao recibo: os pagamentos do ministro, ou os modelos exclusivos (o recibo da igreja). */
+const voltarDe = (r: Recibo) =>
+  r.origem === 'modelo_exclusivo'
+    ? { para: CAMINHO_DOS_MODELOS, texto: 'Modelos exclusivos' }
+    : { para: `/financeiro/contribuicoes/ministros/${r.pessoa_id}`, texto: comeco(r.nome, 2) }
+const moduloDe = (r: Recibo) =>
+  r.origem === 'modelo_exclusivo' ? 'Financeiro › Caixa' : `Financeiro › Contribuições · exercício ${nomeDoExercicio(r.exercicio)}`
 
 function ImprimirORecibo({ recibo: r, comep }: { recibo: Recibo; comep: DadosComep | null }) {
   const arquivo = arquivoDoRecibo(r)
@@ -69,8 +85,8 @@ function ImprimirORecibo({ recibo: r, comep }: { recibo: Recibo; comep: DadosCom
   return (
     <>
       <CabecalhoDoRecibo
-        voltarPara={doMinistro(r)}
-        voltarTexto={comeco(r.nome, 2)}
+        voltarPara={voltarDe(r).para}
+        voltarTexto={voltarDe(r).texto}
         modulo={moduloDe(r)}
         titulo={`Imprimir o recibo nº ${numeroDoRecibo(r)}`}
         tituloCelular={`Recibo nº ${numeroDoRecibo(r)}`}
@@ -117,9 +133,10 @@ function ImprimirORecibo({ recibo: r, comep }: { recibo: Recibo; comep: DadosCom
 
 function ReciboCancelado({ recibo: r, comep, certo }: { recibo: Recibo; comep: DadosComep | null; certo: Recibo | null }) {
   const numero = numeroDoRecibo(r)
+  const daIgreja = r.origem === 'modelo_exclusivo'
   return (
     <>
-      <CabecalhoDoRecibo voltarPara={doMinistro(r)} voltarTexto={comeco(r.nome, 2)} modulo={moduloDe(r)} titulo={`Recibo nº ${numero}`} />
+      <CabecalhoDoRecibo voltarPara={voltarDe(r).para} voltarTexto={voltarDe(r).texto} modulo={moduloDe(r)} titulo={`Recibo nº ${numero}`} />
       <div className="recibo-colunas recibo-colunas-cancelado nao-imprimir">
         <FolhaDoRecibo recibo={r} comep={comep} />
         <div className="recibo-lado">
@@ -137,7 +154,14 @@ function ReciboCancelado({ recibo: r, comep, certo }: { recibo: Recibo; comep: D
                     </strong>
                   </>
                 )}
-                {r.cancelado_por_nome && `, por ${r.cancelado_por_nome}`}, com o estorno no Caixa.
+                {r.cancelado_por_nome && `, por ${r.cancelado_por_nome}`}
+                {daIgreja ? (
+                  <>
+                    , ao <strong>desfazer o pagamento</strong> (o estorno no Caixa).
+                  </>
+                ) : (
+                  ', com o estorno no Caixa.'
+                )}
               </span>
             </li>
             <li>
@@ -158,16 +182,31 @@ function ReciboCancelado({ recibo: r, comep, certo }: { recibo: Recibo; comep: D
                 O número <strong>{numero}</strong> não volta a ser usado: a ordem continua sem buracos escondidos.
               </span>
             </li>
-            <li>
-              <Icone nome="sino" tamanho={18} />
-              <span>
-                {comeco(r.nome, 1)} vê o recibo marcado "cancelado" e recebe o aviso no sino. Quem ler o QR vê: cancelado.
-              </span>
-            </li>
+            {daIgreja ? (
+              <li>
+                <Icone nome="sino" tamanho={18} />
+                <span className="so-computador">
+                  Em Minha igreja, o recibo aparece marcado "cancelado", e quem preside a igreja e a tesouraria dela recebem o aviso.
+                  Quem ler o QR vê: cancelado.
+                </span>
+                <span className="so-celular">A igreja vê o recibo marcado "cancelado" e recebe o aviso. O QR mostra: cancelado.</span>
+              </li>
+            ) : (
+              <li>
+                <Icone nome="sino" tamanho={18} />
+                <span>
+                  {comeco(r.nome, 1)} vê o recibo marcado "cancelado" e recebe o aviso no sino. Quem ler o QR vê: cancelado.
+                </span>
+              </li>
+            )}
           </CartaoDeLinhas>
           <p className="pedido-nota-com-icone so-computador">
             <Icone nome="cadeado" tamanho={16} />
-            <span>Recibo não se apaga nem se edita. Para corrigir, cancela-se pelo estorno e registra-se o certo, que ganha o número seguinte.</span>
+            <span>
+              {daIgreja
+                ? 'Recibo não se apaga nem se edita. Para corrigir, desfaz-se o pagamento (o estorno) e recebe-se de novo: o certo ganha o número seguinte.'
+                : 'Recibo não se apaga nem se edita. Para corrigir, cancela-se pelo estorno e registra-se o certo, que ganha o número seguinte.'}
+            </span>
           </p>
         </div>
       </div>

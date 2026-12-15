@@ -109,6 +109,9 @@ describe('O ministro em regularização: aprovado com a igreja escrita (27/11/20
     evangelista = (await db.query<{ id: string }>("select id from public.titulos_ministeriais where nome = 'Evangelista'")).rows[0].id
     igreja = await novaIgreja('Igreja Fictícia Cadastrada')
     await db.query("update public.config_carga_inicial set termina_em = '2999-12-31'")
+    // O prazo nasce em 28/04/2027 (o "nasce em" confere o padrão da migração). Aqui ele fica no futuro, para o "prazo
+    // vencido" não depender do dia em que o teste roda: com 28/04/2027, ele falhava a partir de 29/04/2027.
+    await db.query("update public.config_carga_inicial set prazo_ligar_igreja = '2999-04-28'")
   })
 
   describe('a aprovação na carga inicial com a igreja escrita', () => {
@@ -133,7 +136,7 @@ describe('O ministro em regularização: aprovado com a igreja escrita (27/11/20
       const lista = await aLigar(secretaria)
       assert.deepEqual(
         lista.map((l) => [l.pessoa_id, l.numero_registro, l.igreja_informada, l.pastor_presidente, l.funcao, l.prazo, l.prazo_vencido]),
-        [[m.pessoa, numero, IGREJA_ESCRITA, true, 'Pastor', '2027-04-28', false]],
+        [[m.pessoa, numero, IGREJA_ESCRITA, true, 'Pastor', '2999-04-28', false]],
       )
     })
 
@@ -171,16 +174,21 @@ describe('O ministro em regularização: aprovado com a igreja escrita (27/11/20
 
   describe('o prazo para se ligar a uma igreja', () => {
     it('nasce em 28/04/2027; quem é do COMEP lê; só a presidência muda', async () => {
-      assert.equal(await prazo(), '2027-04-28')
+      const padrao = await db.query<{ padrao: string }>(
+        `select column_default as padrao from information_schema.columns
+         where table_schema = 'public' and table_name = 'config_carga_inicial' and column_name = 'prazo_ligar_igreja'`,
+      )
+      assert.match(padrao.rows[0].padrao, /2027-04-28/)
       const lida = await chamar(tesouraria, 'select prazo_ligar_igreja from public.config_carga_inicial')
       assert.equal(lida.rows.length, 1)
+      const antes = await prazo()
       await chamar(secretaria, "update public.config_carga_inicial set prazo_ligar_igreja = '2027-10-27'")
       await chamar(tesouraria, "update public.config_carga_inicial set prazo_ligar_igreja = '2027-10-27'")
-      assert.equal(await prazo(), '2027-04-28', 'a secretaria e a tesouraria não mudam o prazo')
+      assert.equal(await prazo(), antes, 'a secretaria e a tesouraria não mudam o prazo')
       await chamar(presidencia, "update public.config_carga_inicial set prazo_ligar_igreja = '2027-10-27'")
       assert.equal(await prazo(), '2027-10-27')
       assert.ok((await aLigar(secretaria)).every((l) => l.prazo === '2027-10-27'), 'o prazo novo vale para todos')
-      await db.query("update public.config_carga_inicial set prazo_ligar_igreja = '2027-04-28'")
+      await db.query("update public.config_carga_inicial set prazo_ligar_igreja = '2999-04-28'")
     })
 
     it('passado o prazo, nada automático: a lista mostra "prazo vencido" e o ministro continua associado', async () => {
@@ -192,7 +200,7 @@ describe('O ministro em regularização: aprovado com a igreja escrita (27/11/20
         [lista.map((l) => l.pessoa_id)],
       )
       assert.equal(ativos.rows[0].n, lista.length)
-      await db.query("update public.config_carga_inicial set prazo_ligar_igreja = '2027-04-28'")
+      await db.query("update public.config_carga_inicial set prazo_ligar_igreja = '2999-04-28'")
       assert.ok((await aLigar(secretaria)).every((l) => !l.prazo_vencido))
     })
   })

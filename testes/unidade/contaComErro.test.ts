@@ -153,6 +153,8 @@ describe('com o cliente do aplicativo e um servidor de mentira: a conta de quem 
       '/rest/v1/pessoas': { status: 200, corpo: [{ id: 'p-ficticia', nome: 'Irmã Fictícia', perfis_acesso: [{ perfil: 'secretaria' }] }] },
       '/rest/v1/rpc/meus_perfis': { status: 200, corpo: ['presidencia'] },
       '/rest/v1/rpc/minhas_igrejas_para_editar': { status: 200, corpo: [{ papel: 'secretario' }] },
+      // a tesouraria da igreja (rodada 43, R1): o acesso "Recibos" que quem preside deu
+      '/rest/v1/rpc/minhas_igrejas_dos_recibos': { status: 200, corpo: [{ papel: 'recibos' }] },
     }
     mock.timers.enable({ apis: ['setTimeout'] })
   })
@@ -176,7 +178,18 @@ describe('com o cliente do aplicativo e um servidor de mentira: a conta de quem 
   it('tudo chegou: os perfis à mão, os do mandato e o da igreja', async () => {
     const conta = await dados.buscarMinhaConta('u-ficticio')
     assert.equal(conta.tipo, 'ok')
+    assert.deepEqual(conta.tipo === 'ok' && [...conta.conta.perfis].sort(), ['presidencia', 'secretaria', 'secretario_igreja', 'tesouraria_igreja'])
+  })
+
+  it('quem preside a igreja não ganha o perfil da tesouraria da igreja (ele já é presidente de igreja)', async () => {
+    respostas['/rest/v1/rpc/minhas_igrejas_dos_recibos'] = { status: 200, corpo: [{ papel: 'preside' }] }
+    const conta = await dados.buscarMinhaConta('u-ficticio')
     assert.deepEqual(conta.tipo === 'ok' && [...conta.conta.perfis].sort(), ['presidencia', 'secretaria', 'secretario_igreja'])
+  })
+
+  it('as igrejas dos recibos falharam: a conta fica em erro', async () => {
+    respostas['/rest/v1/rpc/minhas_igrejas_dos_recibos'] = { status: 500, corpo: { code: 'XX000', message: 'falha de mentira' } }
+    assert.deepEqual(await dados.buscarMinhaConta('u-ficticio'), { tipo: 'erro', mensagem: MENSAGEM })
   })
 
   it('os perfis do mandato não chegaram a tempo (20 s: a função só lê): a conta fica em erro, e não "ok" com perfis a menos', async () => {
@@ -199,6 +212,7 @@ describe('com o cliente do aplicativo e um servidor de mentira: a conta de quem 
     const semFuncao = { status: 404, corpo: { code: 'PGRST202', message: 'Could not find the function' } }
     respostas['/rest/v1/rpc/meus_perfis'] = semFuncao
     respostas['/rest/v1/rpc/minhas_igrejas_para_editar'] = semFuncao
+    respostas['/rest/v1/rpc/minhas_igrejas_dos_recibos'] = semFuncao
     const conta = await dados.buscarMinhaConta('u-ficticio')
     assert.deepEqual(conta.tipo === 'ok' && conta.conta.perfis, ['secretaria'])
   })
