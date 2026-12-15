@@ -871,6 +871,50 @@ describe('O reajuste das cobranças em aberto (#136, a 10.13 da rodada 42)', () 
       assert.equal(grupoDe(await m.situacaoEm(m.tesouraria, 2027, '2027-11-07'), '2027-10-01').pendentes, 0)
     })
 
+    // o M1 do portão da #144 (15/12/2026): o reajuste e o aviso pela mesma regra da geração
+    it('com um valor mais novo ainda sem a assembleia, o reajuste aprovado leva todos os meses até março, como quem nasce agora', async () => {
+      const m = await montar()
+      await m.lancarValorNovo()
+      const pago = await m.cobranca('Um', 'mensal', '2028-02-01')
+      await m.comoQuem(m.tesouraria, () => m.db.query("select public.registrar_pagamento($1, current_date, 20, 'PIX', null)", [pago.id]))
+      const foraSemJaneiro = (await m.previa(m.tesouraria, '2027-10-01', '2027-10-01')).ficam_de_fora
+      await m.lancarValorNovo({
+        desde: '2028-01-01',
+        semAssembleia: true,
+        valores: [['presidente_igreja', 'mensal', 40], ['presidente_igreja', 'anual', 420], ['nao_presidente', 'mensal', 28], ['nao_presidente', 'anual', 300]],
+      })
+      const pendentes = async () => {
+        const s = await m.situacaoEm(m.tesouraria, 2027, '2027-11-06')
+        return ['2027-10-01', '2028-01-01'].map((desde) => [grupoDe(s, desde).sem_assembleia, grupoDe(s, desde).pendentes])
+      }
+      // outubro conta todos (menos o fevereiro pago do Um); janeiro espera a assembleia: 3 meses do Presidente, do Dois e
+      // do Tres e 2 do Um, e os dois anuais
+      const [outubro, janeiro] = await pendentes()
+      assert.deepEqual([outubro, janeiro[0]], [[false, 17], true])
+      assert.ok((janeiro[1] as number) > 0)
+      assert.deepEqual((await m.previa(m.tesouraria, '2027-10-01', '2027-10-01')).ficam_de_fora, foraSemJaneiro)
+      await m.reajustar(m.tesouraria, '2027-10-01', '2027-10-01')
+      await m.associar('Novo', { cadastro: '2027-11-05' })
+      await m.db.query("select interno.rodar_cobrancas('2027-11-06 06:00:00+00')")
+      // o mesmo mês, o mesmo valor: quem já estava e quem chegou
+      assert.deepEqual([(await m.valoresDe('Um'))['2028-03'], (await m.valoresDe('Novo'))['2028-03'], (await m.valoresDe('Presidente'))['2028-03']], [25, 25, 35])
+      assert.deepEqual([await anualDe(m, 'AnualPresidente'), await anualDe(m, 'AnualDemais')], [330, 229.17])
+      assert.deepEqual((await pendentes())[0], [false, 0])
+      // aprovado janeiro, mas só a partir de fevereiro: janeiro continua no reajuste de outubro
+      await m.comoQuem(m.tesouraria, () =>
+        m.db.query(
+          `select interno.informar_assembleia_dos_valores(
+             (select array_agg(id) from public.valores_contribuicao where vigente_desde = '2028-01-01' and arquivado_em is null),
+             '2027-12-20', '06/2027', '2027-12-21')`,
+        ),
+      )
+      await m.reajustar(m.tesouraria, '2028-01-01', '2028-02-01')
+      const presidente = await m.valoresDe('Presidente')
+      assert.deepEqual([presidente['2027-12'], presidente['2028-01'], presidente['2028-02']], [35, 35, 40])
+      // 5 x 330/12 + 4 x 385/12 + 2 x 420/12
+      assert.equal(await anualDe(m, 'AnualPresidente'), 335.83)
+    })
+
     it('o anual de um exercício sem valor novo no meio continua o de sempre (11/12 de 330,00 = 302,50)', async () => {
       const m = await montar()
       assert.equal(await anualDe(m, 'AnualPresidente'), 302.5)
