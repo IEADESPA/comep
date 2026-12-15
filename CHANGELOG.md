@@ -21,6 +21,10 @@ Em preparo para a reunião de 14/12/2026, cada um no seu ramo, com a revisão no
 - **O aviso do sino que a pessoa já leu não volta a aparecer como não lido** (issue #142): no celular, ao tocar um aviso logo depois de abrir o sino, a bolinha de não lido voltava sozinha; agora o aviso continua lido.
 - **Quando o banco de dados demora, a tela não fica mais parada no "Carregando…"** (issue #84): ela avisa e mostra o botão "Tentar de novo". Numa gravação, avisa que pode ter sido gravado, para a pessoa conferir antes de mandar de novo; no Termo de privacidade, pede para tocar de novo, e quem já tinha aceitado entra.
 
+Depois da reunião de 14/12/2026:
+
+- **A resposta do pedido de associação chega no sino e aparece no Meu pedido sem fechar e abrir de novo** (issue #154): quem pediu recebe o aviso quando o pedido é aprovado (com o número de associado), recusado (o motivo fica no Meu pedido, fora da tela do celular) ou mandado para a Assembleia Ordinária, como já recebia a pendência; e o Meu pedido, enquanto espera a resposta, se atualiza sozinho quando a pessoa volta para a tela e a cada 5 minutos.
+
 Da Onda 1, que não vai à produção na semana da reunião:
 
 - **A busca da igreja e o recibo do pagamento** (rodada 39): ao escolher a igreja (no pedido, na troca de igreja e quando a secretaria liga o ministro), uma busca só, pelo CNPJ, pela sigla, pelo nome ou por um nome pelo qual a igreja é conhecida (que não pode ser a sigla de outra igreja: a sigla oficial ganha, e o presidente da igreja que tinha o nome recebe um aviso no sino). A sigla não se repete nem escrita de outro jeito (IBFAV, I.B.F.A.V. e IBF AV são a mesma); a secretaria, ao ligar o ministro, acha a igreja também pelo que ele escreveu no pedido, com o bairro. E todo pagamento confirmado pela tesouraria ganha um recibo com número (0001/2027), com um aviso só no sino, para imprimir, baixar em PDF e conferir pelo QR, sem o nome.
