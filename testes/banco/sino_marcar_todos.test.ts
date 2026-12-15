@@ -201,8 +201,28 @@ describe('a leitura do sino, antes e depois da 20261214130000: o mesmo de antes,
       )
     ).rows[0]
 
+  /** Quantas vezes uma leitura do sino passa pela tabela dos avisos (inteira ou por um índice). */
+  const passadas = async () => {
+    const ateAqui = async () =>
+      (
+        await db.query<{ n: number }>(
+          "select (coalesce(seq_scan, 0) + coalesce(idx_scan, 0))::int as n from pg_stat_xact_all_tables where relid = 'public.notificacoes'::regclass",
+        )
+      ).rows[0].n
+    // numa transação só: as contagens do banco não são descarregadas no meio
+    await db.exec('begin')
+    try {
+      const inicio = await ateAqui()
+      await sino.ler(eu.usuario)
+      return (await ateAqui()) - inicio
+    } finally {
+      await db.exec('rollback')
+    }
+  }
+
   let antes: Minhas[]
   let atributosAntes: unknown[]
+  let passadasAntes: number
 
   before(async () => {
     db = await criarBanco({ antesDe: '20261214130000' })
@@ -219,6 +239,7 @@ describe('a leitura do sino, antes e depois da 20261214130000: o mesmo de antes,
     )
     antes = await todos()
     atributosAntes = [await atributos('interno.minhas_notificacoes(integer)'), await atributos('public.minhas_notificacoes(integer)')]
+    passadasAntes = await passadas()
     await aplicarMigracao(db, '20261214130000')
   })
 
@@ -231,6 +252,12 @@ describe('a leitura do sino, antes e depois da 20261214130000: o mesmo de antes,
       assert.equal(antes[i].ultima_chegada, undefined, 'antes não havia')
       assert.equal(new Date(ultima_chegada as string).getTime(), new Date(mais).getTime(), `limite ${limite}: a chegada do mais novo`)
     })
+  })
+
+  // toda página pede a leitura do sino: a chegada sai da mesma passada da contagem (o portão do #143, m3)
+  it('a leitura não passa mais vezes pela tabela dos avisos do que antes', async () => {
+    assert.equal(passadasAntes, 2, 'antes: a lista e a contagem')
+    assert.equal(await passadas(), passadasAntes)
   })
 
   it('a leitura continua com os mesmos atributos (quem executa, o search_path vazio, o dono e as permissões)', async () => {

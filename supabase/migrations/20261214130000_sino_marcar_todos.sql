@@ -7,8 +7,8 @@
 --   1. A leitura do sino (interno.minhas_notificacoes) diz até onde chegou: 'ultima_chegada' é quando chegou
 --      (criado_em) o aviso mais novo que ela viu, entre os da lista e os que ficam fora dela e entram na contagem
 --      ('nao_lidas'). A chegada, e não o 'quando' (a ordem do sino): o aviso dos documentos nasce na primeira leitura
---      do dia com o 'quando' no passado. O resto da função é igual ao da 20261128203000; o site de antes ignora a
---      chave nova.
+--      do dia com o 'quando' no passado. Ela sai da mesma passada da contagem: a leitura, pedida em toda página, não
+--      fica mais pesada. O resto da função é igual ao da 20261128203000; o site de antes ignora a chave nova.
 --   2. A função nova interno.marcar_todas_notificacoes_lidas(p_ate): marca os meus não lidos que chegaram até p_ate
 --      (a 'ultima_chegada' da leitura que a tela mostra). Sem a data, não marca nada. Nome novo, e não outra versão
 --      de marcar_notificacoes_lidas: o PostgREST escolhe entre as versões pelo nome dos parâmetros.
@@ -52,10 +52,13 @@ begin
         order by quando desc, criado_em desc
         limit greatest(1, least(coalesce(p_limite, 30), 100))
       ) n
-    ), '[]'::jsonb),
-    'nao_lidas', (select count(*) from public.notificacoes where pessoa_id = v_eu and arquivado_em is null and lida_em is null),
-    -- até onde o "Marcar todos" marca (#143): a chegada do aviso mais novo que esta leitura viu
-    'ultima_chegada', (select max(criado_em) from public.notificacoes where pessoa_id = v_eu and arquivado_em is null)
+    ), '[]'::jsonb)
+  ) || (
+    -- numa passada só (toda página pede esta leitura): os não lidos e até onde o "Marcar todos" marca (#143), que é a
+    -- chegada do aviso mais novo que esta leitura viu
+    select jsonb_build_object('nao_lidas', count(*) filter (where lida_em is null), 'ultima_chegada', max(criado_em))
+    from public.notificacoes
+    where pessoa_id = v_eu and arquivado_em is null
   );
 end;
 $$;
