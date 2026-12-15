@@ -22,7 +22,7 @@ import {
   sufixoUnico,
   trocarPara,
 } from './ajuda'
-import { esperarACarga } from './carga'
+import { ESPERA_DA_TELA, esperarACarga } from './carga'
 
 test.use({ storageState: arquivoDaSessao('presidencia') })
 
@@ -146,7 +146,7 @@ test('a igreja suspensa no dia: o caminho de volta com os 30 dias; o alvará do 
   await arquivarIgrejaAberta(page)
 })
 
-test('o pastor cadastra a igreja dele: o convite, os 5 passos e o acompanhamento; a secretaria confere item por item e ativa', async ({ page }, info) => {
+test('o pastor cadastra a igreja dele: os 5 passos e o acompanhamento; a secretaria confere item por item e ativa', async ({ page }, info) => {
   test.setTimeout(240_000)
   const sufixo = sufixoUnico(info.project.name)
   const pastor = `Pastor Cadastro E2E ${sufixo}`
@@ -159,16 +159,21 @@ test('o pastor cadastra a igreja dele: o convite, os 5 passos e o acompanhamento
   await comLimpeza(
     page,
     async () => {
-      // um ministro associado (ainda não é pastor presidente) entra: o convite está no Início
+      // um ministro associado (ainda não é pastor presidente), já ligado a uma igreja do COMEP
       const sessao = await criarAssociadoComLogin(page, {
         nome: pastor,
         email: `e2e.cadastro.igreja.${sufixo}@example.com`,
         senha: 'SenhaE2e123',
         igreja: 'Igreja Fictícia A (teste)',
       })
-      await expect(page.getByRole('heading', { name: 'A igreja que você preside ainda não está no COMEP?' })).toBeVisible()
-      await page.getByRole('link', { name: 'Cadastrar a minha igreja' }).click()
-      await expect(page).toHaveURL(/\/cadastrar-minha-igreja$/)
+      // no Início, depois da resposta do vínculo dele, o convite não aparece (issue #156; para quem ainda não tem igreja
+      // ligada, ele está no pedido.spec.ts); o endereço do cadastro continua abrindo
+      const vinculo = page.waitForResponse((r) => r.url().includes('/rest/v1/vinculos_igreja'), { timeout: ESPERA_DA_TELA })
+      await page.goto('painel')
+      await vinculo
+      await expect(page.getByRole('heading', { name: 'Para você' })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'A igreja que você preside ainda não está no COMEP?' })).toHaveCount(0)
+      await page.goto('cadastrar-minha-igreja')
 
       // os 5 passos, com os documentos
       const form = page.getByRole('form', { name: 'Cadastrar a minha igreja' })
