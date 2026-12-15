@@ -4,6 +4,8 @@
 // extrato com o "De onde veio" levando a essa tela (antes, ao "Sem acesso" de Credenciais) e desfaz o pagamento (a
 // entrada é cancelada). No fim, o modelo é arquivado (nada se apaga). O Conselho Fiscal vê o Caixa, mas não essa
 // subfunção. O modelo nunca fica em uso: os ministros da igreja A continuam com a credencial de sempre.
+// Rodada 43 (#141): receber o pagamento dá o recibo em nome da igreja (a faixa verde com o nº, "Imprimir o recibo" no
+// pago), e desfazer o pagamento cancela o recibo, com o motivo.
 import { expect, test, type Page } from './base'
 import { abrirFuncao, arquivoDaSessao, escolherOpcaoCom, funcoesDoModulo, mensagemNaTela, nomeDaFuncao, sufixoUnico, trocarPara } from './ajuda'
 import { emBreve } from '../../src/componentes/menu'
@@ -82,9 +84,14 @@ test('a tesouraria recebe e desfaz o pagamento do modelo exclusivo no Caixa; o "
     const receber = esperando.getByRole('form', { name: `Receber o pagamento de ${nome}` })
     await receber.getByLabel('Forma').selectOption('PIX')
     await receber.getByRole('button', { name: /^Receber o pagamento/ }).click()
-    await expect(mensagemNaTela(page, `Pagamento de ${nome} recebido`)).toBeVisible()
+    // rodada 43: saiu o recibo em nome da igreja, com o número do ano; o pago mostra o nº e o "Imprimir o recibo"
+    const faixa = mensagemNaTela(page, /^Pagamento recebido: saiu o recibo nº \d{4}\/\d{4}/)
+    await expect(faixa).toBeVisible()
+    const numero = /nº (\d{4}\/\d{4})/.exec(await faixa.innerText())?.[1] ?? ''
     const pago = page.getByRole('list', { name: 'Modelos pagos' }).getByRole('listitem', { name: nome, exact: true })
     await expect(pago).toContainText(/pago em \d{2}\/\d{2}\/\d{4}/)
+    await expect(pago).toContainText(`recibo nº ${numero}`)
+    await expect(pago.getByRole('link', { name: 'Imprimir o recibo' })).toHaveAttribute('href', /\/financeiro\/caixa\/modelos\/recibos\/[0-9a-f-]{36}$/)
 
     // 3. No extrato, a entrada mostra de onde veio, e o link leva a tesouraria aos modelos exclusivos (não ao "Sem acesso")
     await abrirFuncao(page, 'Lançamentos', 'Caixa')
@@ -98,9 +105,9 @@ test('a tesouraria recebe e desfaz o pagamento do modelo exclusivo no Caixa; o "
     const pagoDeNovo = page.getByRole('list', { name: 'Modelos pagos' }).getByRole('listitem', { name: nome, exact: true })
     await pagoDeNovo.locator('summary', { hasText: 'Desfazer o pagamento' }).click()
     const desfazer = pagoDeNovo.getByRole('form', { name: `Desfazer o pagamento de ${nome}` })
-    await desfazer.getByLabel('Motivo para desfazer (vai para o caixa) *').fill('Teste automático: desfazer o pagamento')
+    await desfazer.getByLabel('Motivo para desfazer (vai para o caixa e para o recibo) *').fill('Teste automático: desfazer o pagamento')
     await desfazer.getByRole('button', { name: 'Desfazer o pagamento' }).click()
-    await expect(mensagemNaTela(page, `Pagamento de ${nome} desfeito`)).toBeVisible()
+    await expect(mensagemNaTela(page, `Pagamento de ${nome} desfeito`)).toContainText(`o recibo nº ${numero} foi cancelado`)
     await expect(page.getByRole('list', { name: 'Modelos esperando o pagamento' }).getByRole('listitem', { name: nome, exact: true })).toBeVisible()
 
     // 5. O Conselho Fiscal vê o Caixa (só leitura), mas não a subfunção; pelo endereço, volta à prestação de contas

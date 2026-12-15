@@ -1,5 +1,6 @@
 import { defineConfig, devices } from '@playwright/test'
 import { existsSync, readFileSync } from 'node:fs'
+import { ESPERA_DA_TELA } from './testes/e2e/carga'
 
 // Testes de ponta a ponta (trava 3 — PROJETO.md, seção 14): um navegador de verdade abre o app
 // ligado ao banco de TESTE e entra com usuários FICTÍCIOS de cada perfil.
@@ -30,7 +31,9 @@ export default defineConfig({
   reporter: 'list',
   // Rede de verdade: o login no Supabase às vezes passa de 5 s (padrão do Playwright)
   timeout: 60_000,
-  expect: { timeout: 15_000 },
+  // Mais que o tempo limite da leitura do app (testes/e2e/carga.ts): com 15 s, o teste desistia da tela antes do app
+  // (o comep-teste lento, 14/12/2026)
+  expect: { timeout: ESPERA_DA_TELA },
   use: {
     baseURL: urlExterna ?? 'http://localhost:4173/comep/',
     locale: 'pt-BR',

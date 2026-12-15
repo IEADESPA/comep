@@ -1,13 +1,11 @@
 // /minhas-mensalidades/recibos/:id — o recibo na tela do ministro (rodada 39, tela 10.11, parte 2).
 // No computador: a folha à esquerda; à direita, Baixar PDF, Imprimir e "Este recibo". No celular: a folha e, embaixo,
 // Baixar PDF e Compartilhar (manda o endereço da página pública "Conferir recibo", que não mostra o nome).
-import { useState } from 'react'
-import { useParams } from 'react-router'
-import { Aviso, Mensagem, MostrarCarga } from '../../componentes/Basicos'
+import { Navigate, useParams } from 'react-router'
+import { Aviso, MostrarCarga } from '../../componentes/Basicos'
 import { Icone } from '../../componentes/Icone'
 import { ok } from '../../dados/cliente'
-import { formatarReais } from '../../dados/configuracoes'
-import { buscarRecibo, urlConferirRecibo, type Recibo } from '../../dados/recibos'
+import { buscarRecibo, type ReciboDoMinistro } from '../../dados/recibos'
 import { buscarDadosComep, type DadosComep } from '../../dados/site'
 import { useNaTrilha } from '../../estado/trilha'
 import { useCarregar } from '../../estado/useCarregar'
@@ -15,7 +13,7 @@ import { diaMes, formatarDiaEHora } from '../../utilitarios/formatos'
 import { arquivoDoRecibo, comoPagou, numeroDoRecibo, oQuePagou } from '../../utilitarios/recibo'
 import { FolhaDoRecibo } from './FolhaDoRecibo'
 import { imprimirRecibo } from './imprimirRecibo'
-import { CabecalhoDoRecibo, CartaoDeLinhas, ReciboParaImprimir } from './PecasDoRecibo'
+import { AcoesNoCelular, CabecalhoDoRecibo, CartaoDeLinhas, ReciboParaImprimir } from './PecasDoRecibo'
 
 export function ReciboDoMinistro() {
   const { id = '' } = useParams()
@@ -34,7 +32,10 @@ function Conteudo({ id }: { id: string }) {
     <div className="tela-nova recibo-tela">
       <MostrarCarga carga={carga} recarregar={recarregar}>
         {({ recibo, comep }) =>
-          recibo ? (
+          recibo?.origem === 'modelo_exclusivo' ? (
+            // o recibo da igreja mora em Minha igreja › Recibos (rodada 43)
+            <Navigate to={`/minha-igreja/recibos/${recibo.id}`} replace />
+          ) : recibo ? (
             <ReciboAberto recibo={recibo} comep={comep} />
           ) : (
             <>
@@ -50,7 +51,7 @@ function Conteudo({ id }: { id: string }) {
   )
 }
 
-function ReciboAberto({ recibo: r, comep }: { recibo: Recibo; comep: DadosComep | null }) {
+function ReciboAberto({ recibo: r, comep }: { recibo: ReciboDoMinistro; comep: DadosComep | null }) {
   const numero = numeroDoRecibo(r)
   const cancelado = r.situacao === 'cancelado'
   const baixar = () => imprimirRecibo(arquivoDoRecibo(r))
@@ -114,45 +115,5 @@ function ReciboAberto({ recibo: r, comep }: { recibo: Recibo; comep: DadosComep 
       </div>
       <ReciboParaImprimir recibo={r} comep={comep} />
     </>
-  )
-}
-
-/** No celular: Baixar PDF e Compartilhar (o endereço da página pública; sem ela, copia o texto). */
-function AcoesNoCelular({ recibo: r, aoBaixar }: { recibo: Recibo; aoBaixar: () => void }) {
-  const [aviso, setAviso] = useState<{ sucesso?: string; erro?: string }>({})
-  async function compartilhar() {
-    const titulo = `Recibo nº ${numeroDoRecibo(r)} do COMEP`
-    const texto = `${titulo}, ${formatarReais(r.valor)}. Para conferir:`
-    const url = urlConferirRecibo(r.codigo)
-    setAviso({})
-    if (navigator.share) {
-      try {
-        await navigator.share({ title: titulo, text: texto, url })
-      } catch {
-        // a pessoa fechou a janela de compartilhar: nada a fazer
-      }
-      return
-    }
-    try {
-      await navigator.clipboard.writeText(`${texto} ${url}`)
-      setAviso({ sucesso: 'O endereço para conferir o recibo foi copiado.' })
-    } catch {
-      setAviso({ erro: `Não deu para copiar. O código do recibo é ${r.codigo}.` })
-    }
-  }
-  return (
-    <div className="recibo-acoes-celular so-celular">
-      <div className="recibo-acoes-celular-botoes">
-        <button type="button" className="botao botao-com-icone" onClick={aoBaixar}>
-          <Icone nome="baixar" tamanho={19} />
-          Baixar PDF
-        </button>
-        <button type="button" className="botao botao-secundario botao-com-icone" onClick={() => void compartilhar()}>
-          <Icone nome="externo" tamanho={19} />
-          Compartilhar
-        </button>
-      </div>
-      <Mensagem sucesso={aviso.sucesso} erro={aviso.erro} />
-    </div>
   )
 }
