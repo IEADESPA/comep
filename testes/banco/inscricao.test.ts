@@ -4,7 +4,7 @@
 import type { PGlite } from '@electric-sql/pglite'
 import assert from 'node:assert/strict'
 import { before, describe, it } from 'node:test'
-import { como, criarBanco, criarUsuario, darPerfil, erroComCodigo } from './ambiente.ts'
+import { CADASTRADO_HA_TEMPO, como, criarBanco, criarUsuario, darPerfil, erroComCodigo, gerarDesdeAbril } from './ambiente.ts'
 
 const SEM_PERMISSAO = '42501'
 
@@ -107,7 +107,11 @@ describe('Taxa de inscrição', () => {
 
     it('com as mensalidades já geradas, escolher o plano não cancela a taxa em aberto', async () => {
       const pessoa = await admitir('Admitido Em Aberto', 'assembleia')
-      await como(db, tesoureiro, () => db.query('select public.gerar_cobrancas(interno.exercicio_de(current_date))'))
+      // cadastrado há tempo e gerado desde abril: há mensalidade (a do mês da admissão em diante) em qualquer dia do ano
+      await db.query('update public.associados set criado_em = $2 where pessoa_id = $1', [pessoa, CADASTRADO_HA_TEMPO])
+      await gerarDesdeAbril(db, (await db.query<{ e: number }>('select interno.exercicio_de(current_date) as e')).rows[0].e)
+      const mensalidades = await db.query("select 1 from public.cobrancas where pessoa_id = $1 and tipo = 'mensal' and situacao = 'aberta'", [pessoa])
+      assert.ok(mensalidades.rows.length >= 1, 'há mensalidades geradas')
       await como(db, tesoureiro, () =>
         db.query("select public.escolher_plano($1, interno.exercicio_de(current_date), 'mensal')", [pessoa]),
       )

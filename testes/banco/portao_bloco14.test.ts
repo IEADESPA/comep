@@ -11,7 +11,7 @@
 import type { PGlite } from '@electric-sql/pglite'
 import assert from 'node:assert/strict'
 import { before, describe, it } from 'node:test'
-import { CADASTRADO_HA_TEMPO, como, criarBanco, criarUsuario, darPerfil, erroComCodigo } from './ambiente.ts'
+import { CADASTRADO_HA_TEMPO, como, criarBanco, criarUsuario, darPerfil, erroComCodigo, gerarDesdeAbril } from './ambiente.ts'
 import { blocoDoRoteiro } from './roteiro_lancamento.ts'
 
 const BLOQUEADO_PELO_BANCO = 'P0001'
@@ -226,7 +226,7 @@ describe('Portão do bloco 14 — antes da homologação', () => {
     })
 
     it('quem escolheu o anual antes do passo recebe as mensalidades de janeiro a março de 2027, como todos', async () => {
-      await como(db, tesouraria, () => db.query('select public.gerar_cobrancas(2026)'))
+      await gerarDesdeAbril(db, 2026)
       for (const quem of [antecipado, ministro]) {
         assert.deepEqual(
           await cobrancas(quem.p, 2026),

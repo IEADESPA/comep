@@ -846,6 +846,31 @@ describe('O reajuste das cobranças em aberto (#136, a 10.13 da rodada 42)', () 
       assert.equal(g.pendentes, 0)
     })
 
+    it('M1 (#144): com o valor novo ainda sem a assembleia, quem chega nasce no aprovado; informada, o reajuste leva todos', async () => {
+      const m = await montar()
+      await m.lancarValorNovo({ semAssembleia: true })
+      await m.associar('Novo', { cadastro: '2027-11-05' })
+      await m.associar('NovoAnual', { anual: true, cadastro: '2027-11-05' })
+      await m.db.query("select interno.rodar_cobrancas('2027-11-06 06:00:00+00')")
+      const valorDe = async (nome: string, tipo?: string) => (await m.valoresDe(nome, tipo))['2027-11']
+      // novembro a março: 20,00 por mês; no anual, 5 x 220/12
+      assert.deepEqual([await valorDe('Novo'), await valorDe('NovoAnual', 'anual')], [20, 91.67])
+      // o aviso conta os dois com os outros e continua travado
+      const antes = grupoDe(await m.situacaoEm(m.tesouraria, 2027, '2027-11-06'), '2027-10-01')
+      assert.deepEqual([antes.sem_assembleia, antes.pendentes], [true, 18 + 5 + 1])
+      await m.comoQuem(m.tesouraria, () =>
+        m.db.query(
+          `select interno.informar_assembleia_dos_valores(
+             (select array_agg(id) from public.valores_contribuicao where vigente_desde = '2027-10-01' and arquivado_em is null),
+             '2027-09-28', '05/2027', '2027-11-07')`,
+        ),
+      )
+      assert.equal((await m.reajustar(m.tesouraria, '2027-10-01', '2027-10-01')).cobrancas, 18 + 5 + 1)
+      // 25,00 por mês; no anual, 5 x 275/12
+      assert.deepEqual([await valorDe('Novo'), await valorDe('NovoAnual', 'anual')], [25, 114.58])
+      assert.equal(grupoDe(await m.situacaoEm(m.tesouraria, 2027, '2027-11-07'), '2027-10-01').pendentes, 0)
+    })
+
     it('o anual de um exercício sem valor novo no meio continua o de sempre (11/12 de 330,00 = 302,50)', async () => {
       const m = await montar()
       assert.equal(await anualDe(m, 'AnualPresidente'), 302.5)
