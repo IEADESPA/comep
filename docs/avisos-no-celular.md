@@ -79,7 +79,8 @@ Cada rodada do envio também gera os avisos com data: os documentos da igreja 60
   - sem internet, ou com o banco sem responder em 3 segundos, a pessoa sai do mesmo jeito: a inscrição cancelada no navegador basta, e o envio seguinte a arquiva (404 ou 410);
   - em "Sair de todos os outros aparelhos" (Meu perfil › Segurança), os outros saem da lista na hora, e este continua recebendo. Se desligar os avisos falhar, a saída deles vale do mesmo jeito, e a tela avisa para tentar de novo;
   - a sessão encerrada em outro lugar: o navegador cancela a inscrição quando o sistema é aberto naquele aparelho, ou na hora em que o login de uma aba aberta seria renovado;
-  - ao entrar de novo, quem tinha ativado volta a receber naquele aparelho quando o Início abre. Meu perfil › Avisos mostra como está e tem o botão "Receber os avisos neste aparelho".
+  - ao entrar de novo, quem tinha ativado volta a receber naquele aparelho quando o Início abre, menos quem tinha parado de receber ali. Meu perfil › Avisos mostra como está e tem o botão "Receber os avisos neste aparelho".
+- **"Parar de receber neste aparelho" dura** (issue #159): a escolha fica guardada no aparelho, separada por pessoa. Abrir o sistema, ou sair e entrar de novo, não liga os avisos; "Receber os avisos neste aparelho" liga. Os outros aparelhos da pessoa, e quem mais usa aquele aparelho, não mudam. "Tirar" este aparelho da lista é o mesmo que parar nele. Com os dados do site apagados ou bloqueados no navegador, a escolha se perde.
 - **O que chega:**
   - os assuntos que a pessoa deixou ligados;
   - o recado da secretaria e o pedido de associação chegam sempre.

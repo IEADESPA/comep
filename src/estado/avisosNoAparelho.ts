@@ -80,6 +80,28 @@ async function inscricaoAtual(): Promise<PushSubscription | null> {
   return reg ? reg.pushManager.getSubscription() : null
 }
 
+// "Parar de receber neste aparelho" é uma escolha guardada no aparelho, separada por pessoa (quem divide o computador não
+// herda a escolha do outro), como em src/componentes/menuRecolhido.ts. Dura até a pessoa ativar de novo (#159).
+// Sem armazenamento (janela anônima, dados bloqueados), vale só até ela abrir o Início.
+const chaveParado = (pessoaId: string) => `comep-avisos-parados:${pessoaId}`
+
+function parouAqui(pessoaId: string): boolean {
+  try {
+    return localStorage.getItem(chaveParado(pessoaId)) === 'sim'
+  } catch {
+    return false
+  }
+}
+
+function guardarEscolha(pessoaId: string, parar: boolean): void {
+  try {
+    if (parar) localStorage.setItem(chaveParado(pessoaId), 'sim')
+    else localStorage.removeItem(chaveParado(pessoaId))
+  } catch {
+    // sem armazenamento: os avisos param ou ligam agora, mas a escolha não fica guardada
+  }
+}
+
 /** Como estão os avisos neste aparelho agora. */
 export async function estadoNoAparelho(): Promise<EstadoNoAparelho> {
   if (!temSuporte()) return 'sem_suporte'
@@ -102,11 +124,12 @@ async function guardar(inscricao: PushSubscription): Promise<string | null> {
  * "Sim, ativar": pede a permissão do navegador e inscreve este aparelho.
  * Devolve o estado final e, se deu errado, a mensagem.
  */
-export async function ativarNoAparelho(): Promise<{ estado: EstadoNoAparelho; erro: string | null }> {
+export async function ativarNoAparelho(pessoaId: string): Promise<{ estado: EstadoNoAparelho; erro: string | null }> {
   if (!temSuporte()) return { estado: 'sem_suporte', erro: null }
   const permissao = Notification.permission === 'default' ? await Notification.requestPermission() : Notification.permission
   if (permissao === 'denied') return { estado: 'bloqueado', erro: null }
   if (permissao !== 'granted') return { estado: 'perguntar', erro: null }
+  guardarEscolha(pessoaId, false)
   const chave = chavePublicaDoEnvio()
   if (!chave) return { estado: 'sem_envio', erro: null }
   try {
@@ -123,8 +146,8 @@ export async function ativarNoAparelho(): Promise<{ estado: EstadoNoAparelho; er
   }
 }
 
-/** "Parar de receber neste aparelho". */
-export async function desativarNoAparelho(): Promise<string | null> {
+/** Tira a inscrição deste aparelho, no banco e no navegador. */
+async function desinscrever(): Promise<string | null> {
   const inscricao = await inscricaoAtual()
   if (!inscricao) return null
   // os dois ao mesmo tempo: com o banco lento ou fora do ar, o navegador já não recebe
@@ -133,6 +156,19 @@ export async function desativarNoAparelho(): Promise<string | null> {
     inscricao.unsubscribe().catch(() => false),
   ])
   return r.erro
+}
+
+/** "Parar de receber neste aparelho": dura até a pessoa ativar de novo. */
+export function desativarNoAparelho(pessoaId: string): Promise<string | null> {
+  guardarEscolha(pessoaId, true)
+  return desinscrever()
+}
+
+/** "Tirar", na lista dos aparelhos que recebem: se é este, é o mesmo que parar de receber aqui. */
+export async function tirarAparelho(pessoaId: string, aparelho: { id: string; endpoint: string }): Promise<string | null> {
+  const este = await inscricaoAtual().catch(() => null)
+  if (aparelho.endpoint === este?.endpoint) return desativarNoAparelho(pessoaId)
+  return (await cancelarInscricaoPush({ id: aparelho.id })).erro
 }
 
 /** Quanto o "Sair" espera o aparelho se desligar dos avisos, no máximo. */
@@ -145,7 +181,7 @@ const ESPERA_AO_SAIR = 3000
  */
 export async function desligarAoSair(): Promise<void> {
   if (!temSuporte() || Notification.permission !== 'granted') return
-  await Promise.race([desativarNoAparelho().catch(() => null), new Promise((fim) => setTimeout(fim, ESPERA_AO_SAIR))])
+  await Promise.race([desinscrever().catch(() => null), new Promise((fim) => setTimeout(fim, ESPERA_AO_SAIR))])
 }
 
 /**
@@ -179,11 +215,11 @@ export async function desligarOsOutros(): Promise<boolean> {
 }
 
 /**
- * Ao abrir o sistema: se a pessoa já ativou e o navegador permite, confere que este aparelho continua inscrito
- * (a inscrição pode ter mudado, ou a chave do envio pode ter chegado depois).
+ * Ao abrir o sistema: se a pessoa já ativou, não parou de receber aqui e o navegador permite, confere que este aparelho
+ * continua inscrito (a inscrição pode ter mudado, ou a chave do envio pode ter chegado depois).
  */
-export async function conferirInscricao(ativou: boolean): Promise<void> {
-  if (!ativou || !temSuporte() || Notification.permission !== 'granted' || !chavePublicaDoEnvio()) return
+export async function conferirInscricao(pessoaId: string, ativou: boolean): Promise<void> {
+  if (!ativou || parouAqui(pessoaId) || !temSuporte() || Notification.permission !== 'granted' || !chavePublicaDoEnvio()) return
   try {
     const reg = await registro()
     if (!reg) return

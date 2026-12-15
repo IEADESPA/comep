@@ -3,10 +3,10 @@ import { Link } from 'react-router'
 import { Carregando, Mensagem, MostrarCarga } from '../../componentes/Basicos'
 import { Icone, MarcaCaixa } from '../../componentes/Icone'
 import {
-  cancelarInscricaoPush,
   minhasPreferenciasAvisos,
   NOME_DO_TIPO_AVISO,
   salvarPreferenciasAvisos,
+  type AparelhoInscrito,
   type PreferenciasAvisos,
   type TipoEscolhivel,
 } from '../../dados/notificacoes'
@@ -16,6 +16,7 @@ import {
   desativarNoAparelho,
   ehIphoneSemInstalar,
   estadoNoAparelho,
+  tirarAparelho,
   type EstadoNoAparelho,
 } from '../../estado/avisosNoAparelho'
 import { useCarregar } from '../../estado/useCarregar'
@@ -52,18 +53,18 @@ const EXEMPLOS = [
 ]
 
 /** O Início pergunta uma vez (no primeiro acesso): "Receber os avisos no celular?". */
-export function AtivarAvisos() {
+export function AtivarAvisos({ pessoaId }: { pessoaId: string }) {
   const [carga] = useCarregar(minhasPreferenciasAvisos)
   const [enviando, setEnviando] = useState(false)
   const [resposta, setResposta] = useState<{ estado: EstadoNoAparelho; erro: string | null } | null>(null)
   const [fechado, setFechado] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
 
-  // quem já ativou: confere que este aparelho continua inscrito (a chave do envio pode ter chegado depois)
+  // quem já ativou (e não parou neste aparelho): confere que ele continua inscrito (a chave do envio pode ter chegado depois)
   const ativou = carga.situacao === 'ok' && carga.dados.ativou_em !== null
   useEffect(() => {
-    if (ativou) void conferirInscricao(true)
-  }, [ativou])
+    if (ativou) void conferirInscricao(pessoaId, true)
+  }, [pessoaId, ativou])
 
   if (fechado || carga.situacao !== 'ok') return null
   const prefs = carga.dados
@@ -72,7 +73,7 @@ export function AtivarAvisos() {
   async function ativar() {
     setEnviando(true)
     setErro(null)
-    const r = await ativarNoAparelho()
+    const r = await ativarNoAparelho(pessoaId)
     if (r.estado !== 'perguntar' && r.estado !== 'ativo') {
       // a inscrição do aparelho já guarda o "ativou"; sem ela, guarda só a resposta
       const salvo = await salvarPreferenciasAvisos({ resposta: 'ativar' })
@@ -188,16 +189,26 @@ function Interruptor({
   )
 }
 
-export function PreferenciasDeAvisos({ pastor }: { pastor: boolean }) {
+export function PreferenciasDeAvisos({ pessoaId, pastor }: { pessoaId: string; pastor: boolean }) {
   const [carga, recarregar] = useCarregar(minhasPreferenciasAvisos)
   return (
     <MostrarCarga carga={carga} recarregar={recarregar}>
-      {(prefs) => <Preferencias prefs={prefs} pastor={pastor} recarregar={recarregar} />}
+      {(prefs) => <Preferencias pessoaId={pessoaId} prefs={prefs} pastor={pastor} recarregar={recarregar} />}
     </MostrarCarga>
   )
 }
 
-function Preferencias({ prefs, pastor, recarregar }: { prefs: PreferenciasAvisos; pastor: boolean; recarregar: () => void }) {
+function Preferencias({
+  pessoaId,
+  prefs,
+  pastor,
+  recarregar,
+}: {
+  pessoaId: string
+  prefs: PreferenciasAvisos
+  pastor: boolean
+  recarregar: () => void
+}) {
   const [aparelho, setAparelho] = useState<EstadoNoAparelho | null>(null)
   const [enviando, setEnviando] = useState(false)
   const [retorno, setRetorno] = useState<{ sucesso?: string; erro?: string | null }>({})
@@ -220,7 +231,7 @@ function Preferencias({ prefs, pastor, recarregar }: { prefs: PreferenciasAvisos
 
   async function ativarAqui() {
     setEnviando(true)
-    const r = await ativarNoAparelho()
+    const r = await ativarNoAparelho(pessoaId)
     if (r.estado !== 'perguntar' && r.estado !== 'ativo') await salvarPreferenciasAvisos({ resposta: 'ativar' })
     setEnviando(false)
     setAparelho(r.estado)
@@ -230,15 +241,15 @@ function Preferencias({ prefs, pastor, recarregar }: { prefs: PreferenciasAvisos
 
   async function pararAqui() {
     setEnviando(true)
-    const erro = await desativarNoAparelho()
+    const erro = await desativarNoAparelho(pessoaId)
     setEnviando(false)
     setRetorno(erro ? { erro } : { sucesso: 'Este aparelho parou de receber os avisos. Eles continuam no sino.' })
     recarregar()
   }
 
-  async function tirar(id: string) {
-    const r = await cancelarInscricaoPush({ id })
-    setRetorno(r.erro !== null ? { erro: r.erro } : { sucesso: 'O aparelho saiu da lista: ele não recebe mais os avisos.' })
+  async function tirar(a: AparelhoInscrito) {
+    const erro = await tirarAparelho(pessoaId, a)
+    setRetorno(erro ? { erro } : { sucesso: 'O aparelho saiu da lista: ele não recebe mais os avisos.' })
     recarregar()
   }
 
@@ -320,7 +331,7 @@ function Preferencias({ prefs, pastor, recarregar }: { prefs: PreferenciasAvisos
                     {a.ultimo_envio_em ? ` · último aviso em ${formatarDataDeInstante(a.ultimo_envio_em)}` : ''}
                   </span>
                 </span>
-                <button type="button" className="botao-link" onClick={() => void tirar(a.id)}>
+                <button type="button" className="botao-link" onClick={() => void tirar(a)}>
                   Tirar
                 </button>
               </li>

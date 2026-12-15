@@ -1,6 +1,8 @@
-// Sair do sistema também desliga os avisos DESTE aparelho (issue #101): quem sai no computador da sede ou num celular
+// Os avisos NESTE aparelho ao sair do sistema (issue #101) e ao parar de receber (issue #159).
+// Sair desliga os avisos deste aparelho: quem sai no computador da sede ou num celular
 // emprestado não recebe mais ali os próprios avisos; os outros aparelhos da pessoa continuam. Sair nunca fica preso:
-// sem internet, sem resposta do banco ou com o navegador dando erro, a pessoa sai do mesmo jeito. O teste roda o
+// sem internet, sem resposta do banco ou com o navegador dando erro, a pessoa sai do mesmo jeito. Parar de receber é uma
+// escolha da pessoa naquele aparelho, e dura até ela ativar de novo: abrir o sistema não a desfaz. O teste roda o
 // ProvedorSessao e o cliente do Supabase de verdade, com um servidor, um relógio e um navegador de mentira.
 // Rodar: npm test
 
@@ -15,6 +17,8 @@ import type { montarGancho } from './apoio/reactDeMentira.ts'
 type Modulo = typeof AvisosNoAparelho & {
   ProvedorSessao: (props: { children: null }) => { props: { value: ValorSessao } }
   MinhaSeguranca: (props: { trocarSenha: null }) => Elemento
+  AtivarAvisos: (props: { pessoaId: string }) => Elemento | null
+  PreferenciasDeAvisos: (props: { pessoaId: string; pastor: boolean }) => Elemento
   entrarComEmail: typeof entrarComEmail
   montarGancho: typeof montarGancho
 }
@@ -34,23 +38,24 @@ const ENDERECO = 'https://aparelho.invalid/este'
 const base64 = (valor: unknown) => Buffer.from(JSON.stringify(valor)).toString('base64url')
 
 /** A sessão que o servidor de mentira dá: o token vale por `validade` segundos, e a pessoa digitou a senha há `dias`. */
-function sessao(validade: number, dias = 0) {
+function sessao(validade: number, dias = 0, usuario = 'u-ficticio') {
   const agora = Math.floor(Date.now() / 1000)
   const exp = agora + validade
   return {
-    access_token: `${base64({ alg: 'HS256', typ: 'JWT' })}.${base64({ sub: 'u-ficticio', exp, amr: [{ method: 'password', timestamp: agora - dias * DIA }] })}.assinatura`,
+    access_token: `${base64({ alg: 'HS256', typ: 'JWT' })}.${base64({ sub: usuario, exp, amr: [{ method: 'password', timestamp: agora - dias * DIA }] })}.assinatura`,
     refresh_token: 'renova-ficticio',
     token_type: 'bearer',
     expires_in: validade,
     expires_at: exp,
-    user: { id: 'u-ficticio', email: 'ministro@exemplo.invalido', aud: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '2026-12-01T12:00:00Z' },
+    user: { id: usuario, email: 'ministro@exemplo.invalido', aud: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '2026-12-01T12:00:00Z' },
   }
 }
 
-describe('sair do sistema desliga os avisos deste aparelho (#101)', () => {
+describe('os avisos deste aparelho: ao sair do sistema (#101) e ao parar de receber (#159)', () => {
   const globais = globalThis as unknown as Record<string, unknown>
   const fetchDeVerdade = globalThis.fetch
   const navegadorDeVerdade = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+  const guardadoDeVerdade = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
   let m: Modulo
   let tela: { readonly atual: { props: { value: ValorSessao } }; desmontar: () => void } | null = null
   let pedidos: Pedido[] = []
@@ -60,6 +65,8 @@ describe('sair do sistema desliga os avisos deste aparelho (#101)', () => {
   let permissao = 'granted'
   let olhadas = 0
   let cancelarNoNavegador: () => Promise<boolean>
+  /** O que fica guardado no aparelho (o localStorage); null = bloqueado, e só olhar já dá erro. */
+  let guardado: Map<string, string> | null = new Map()
 
   const inscricao = (endpoint: string) => ({
     endpoint,
@@ -89,6 +96,14 @@ describe('sair do sistema desliga os avisos deste aparelho (#101)', () => {
         },
       },
     })
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      get: () => {
+        const g = guardado
+        if (!g) throw new DOMException('O armazenamento está bloqueado.', 'SecurityError')
+        return { getItem: (c: string) => g.get(c) ?? null, setItem: (c: string, v: string) => void g.set(c, v), removeItem: (c: string) => void g.delete(c) }
+      },
+    })
     globalThis.fetch = ((endereco: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(String(endereco))
       const tipo = url.searchParams.get('grant_type')
@@ -114,12 +129,15 @@ describe('sair do sistema desliga os avisos deste aparelho (#101)', () => {
     delete globais.Notification
     delete globais.window
     if (navegadorDeVerdade) Object.defineProperty(globalThis, 'navigator', navegadorDeVerdade)
+    if (guardadoDeVerdade) Object.defineProperty(globalThis, 'localStorage', guardadoDeVerdade)
+    else delete globais.localStorage
   })
 
   beforeEach(async () => {
     pedidos = []
     inscrito = ENDERECO
     permissao = 'granted'
+    guardado = new Map()
     cancelarNoNavegador = async () => {
       inscrito = null
       return true
@@ -130,6 +148,7 @@ describe('sair do sistema desliga os avisos deste aparelho (#101)', () => {
       [CANCELAR]: { status: 204, corpo: null },
       [REGISTRAR]: { status: 200, corpo: 'i-ficticia' },
       [SAIR]: { status: 204, corpo: null },
+      [PREFERENCIAS]: aparelhos(),
     }
     // cada teste com o seu cliente (a sessão fica na memória dele)
     m = await montar<Modulo>(
@@ -137,6 +156,7 @@ describe('sair do sistema desliga os avisos deste aparelho (#101)', () => {
       `export { ProvedorSessao } from './src/estado/ProvedorSessao'
        export * from './src/estado/avisosNoAparelho'
        export { MinhaSeguranca } from './src/telas/privacidade/Privacidade'
+       export { AtivarAvisos, PreferenciasDeAvisos } from './src/telas/avisos/AvisosNoCelular'
        export { entrarComEmail } from './src/dados/autenticacao'
        export { montarGancho } from 'react'`,
       {
@@ -194,6 +214,40 @@ describe('sair do sistema desliga os avisos deste aparelho (#101)', () => {
     status: 200,
     corpo: { ativou_em: '2026-12-01T12:00:00Z', recusou_em: null, tipos_desligados: [], silencio_noite: true, aparelhos: lista.map(([id, endpoint]) => ({ id, endpoint, aparelho: 'Celular · Chrome', criado_em: '2026-12-01T12:00:00Z', ultimo_envio_em: null })) },
   })
+  /** Abre o Início de quem ativou os avisos na conta (o AtivarAvisos dele): este aparelho foi inscrito de novo? */
+  async function abrirOInicio(pessoaId = 'p-ficticia'): Promise<boolean> {
+    pedidos = []
+    const inicio = m.montarGancho(m.AtivarAvisos, { pessoaId })
+    await andar()
+    inicio.desmontar()
+    assert.ok(nomes().includes(PREFERENCIAS))
+    return nomes().includes(REGISTRAR)
+  }
+  /** Meu perfil › Avisos: toca no botão e devolve a mensagem que a tela mostra. */
+  async function tocar(texto: string, pessoaId = 'p-ficticia') {
+    const carregada = m.montarGancho(m.PreferenciasDeAvisos, { pessoaId, pastor: false })
+    await andar()
+    const { carga, children } = carregada.atual.props as { carga: { dados: unknown }; children: (dados: unknown) => Elemento }
+    const dentro = children(carga.dados)
+    const avisos = m.montarGancho(dentro.type as (props: unknown) => Elemento, dentro.props)
+    await andar()
+    const [botao] = achar(avisos.atual, (e) => e.type === 'button' && e.props.children === texto)
+    assert.ok(botao, `a tela não mostra o botão "${texto}"`)
+    ;(botao.props.onClick as () => void)()
+    await andar()
+    const [mensagem] = achar(avisos.atual, (e) => 'sucesso' in e.props && 'erro' in e.props)
+    avisos.desmontar()
+    carregada.desmontar()
+    return { sucesso: mensagem.props.sucesso, erro: mensagem.props.erro }
+  }
+  /** Sai e entra com outro login no mesmo aparelho. */
+  async function trocarDePessoa(usuario: string) {
+    await tela?.atual.props.value.sair()
+    await andar()
+    respostas['/auth/v1/token?password'] = { status: 200, corpo: sessao(3600, 0, usuario) }
+    assert.equal((await m.entrarComEmail('outro@exemplo.invalido', 'senha-ficticia')).erro, null)
+    await andar()
+  }
   async function entrarESair() {
     await entrar()
     assert.equal(situacao(), 'logado')
@@ -289,9 +343,7 @@ describe('sair do sistema desliga os avisos deste aparelho (#101)', () => {
     await entrarESair()
     assert.equal((await m.entrarComEmail('ministro@exemplo.invalido', 'senha-ficticia')).erro, null)
     await andar()
-    pedidos = []
-    // o que o Início faz para quem ativou (AtivarAvisos)
-    await m.conferirInscricao(true)
+    assert.equal(await abrirOInicio(), true)
     assert.equal(situacao(), 'logado')
     assert.equal(pedidos.find((p) => p.caminho === REGISTRAR)?.corpo.p_endpoint, `${ENDERECO}-de-novo`)
   })
@@ -350,5 +402,75 @@ describe('sair do sistema desliga os avisos deste aparelho (#101)', () => {
     pedidos = []
     assert.equal((await sairDosOutros()).erro, 'Não foi possível sair dos outros aparelhos agora. Tente de novo em instantes.')
     assert.ok(!nomes().includes(CANCELAR))
+  })
+
+  it('"Parar de receber neste aparelho" dura: abrir o sistema não inscreve de novo; ativar volta a inscrever (#159)', async () => {
+    await entrar()
+    pedidos = []
+    assert.equal((await tocar('Parar de receber neste aparelho')).sucesso, 'Este aparelho parou de receber os avisos. Eles continuam no sino.')
+    // só este aparelho (pelo endereço dele): os outros da pessoa continuam
+    assert.deepEqual(pedidos.filter((p) => p.caminho === CANCELAR).map((p) => p.corpo), [{ p_endpoint: ENDERECO, p_id: null }])
+    assert.equal(await abrirOInicio(), false)
+    assert.equal(inscrito, null)
+    assert.equal((await tocar('Receber os avisos neste aparelho')).sucesso, 'Pronto: os avisos chegam neste aparelho, mesmo com o aplicativo fechado.')
+    assert.ok(nomes().includes(REGISTRAR))
+    // e a escolha de receber também dura: se o navegador perder a inscrição, abrir o sistema a refaz
+    inscrito = null
+    assert.equal(await abrirOInicio(), true)
+  })
+
+  it('parar sem internet: a tela mostra o erro, e a escolha vale do mesmo jeito (#159)', async () => {
+    await entrar()
+    respostas[CANCELAR] = 'sem internet'
+    const mensagem = await tocar('Parar de receber neste aparelho')
+    assert.ok(mensagem.erro && !mensagem.sucesso)
+    assert.equal(inscrito, null)
+    assert.equal(await abrirOInicio(), false)
+  })
+
+  it('quem parou e sai continua parado ao entrar de novo; outra pessoa no mesmo aparelho recebe os dela (#101 e #159)', async () => {
+    await entrar()
+    await tocar('Parar de receber neste aparelho')
+    await trocarDePessoa('u-outra')
+    assert.equal(await abrirOInicio('p-outra'), true)
+    // a outra sai sem ter parado: ao voltar, recebe; quem parou, não
+    await trocarDePessoa('u-ficticio')
+    assert.equal(inscrito, null)
+    assert.equal(await abrirOInicio(), false)
+    await trocarDePessoa('u-outra')
+    assert.equal(await abrirOInicio('p-outra'), true)
+  })
+
+  it('"Tirar" da lista: se é este aparelho, é o mesmo que parar de receber nele; se é outro, este continua (#159)', async () => {
+    const SAIU = 'O aparelho saiu da lista: ele não recebe mais os avisos.'
+    await entrar()
+    respostas[PREFERENCIAS] = aparelhos(['i-celular', 'https://aparelho.invalid/celular'])
+    assert.equal((await tocar('Tirar')).sucesso, SAIU)
+    assert.deepEqual(pedidos.filter((p) => p.caminho === CANCELAR).map((p) => p.corpo), [{ p_endpoint: null, p_id: 'i-celular' }])
+    assert.equal(inscrito, ENDERECO)
+    assert.equal(await abrirOInicio(), true)
+    // o navegador que não diz qual é este aparelho: o outro sai da lista do mesmo jeito
+    const olhar = registro.pushManager.getSubscription
+    registro.pushManager.getSubscription = () => Promise.reject(new Error('o navegador recusou'))
+    try {
+      assert.equal(await m.tirarAparelho('p-ficticia', { id: 'i-celular', endpoint: 'https://aparelho.invalid/celular' }), null)
+    } finally {
+      registro.pushManager.getSubscription = olhar
+    }
+    respostas[PREFERENCIAS] = aparelhos(['i-este', ENDERECO])
+    assert.equal((await tocar('Tirar')).sucesso, SAIU)
+    assert.equal(inscrito, null)
+    assert.equal(await abrirOInicio(), false)
+  })
+
+  it('com o armazenamento do aparelho bloqueado, parar, abrir o sistema e ativar continuam funcionando (#159)', async () => {
+    await entrar()
+    guardado = null
+    assert.ok((await tocar('Parar de receber neste aparelho')).sucesso)
+    assert.equal(inscrito, null)
+    assert.equal(await abrirOInicio(), true)
+    inscrito = null
+    assert.ok((await tocar('Receber os avisos neste aparelho')).sucesso)
+    assert.ok(inscrito)
   })
 })
