@@ -5,9 +5,9 @@
 --   1. a diretoria e o Conselho Fiscal (com o histórico), os encontros convocados e a pauta são de quem é do COMEP; os
 --      rascunhos continuam só da secretaria e da presidência. O site não muda: mostra a diretoria em exercício
 --      (diretoria_publica) e as convocações das assembleias (convocacoes_publicas) a qualquer pessoa;
---   2. o motivo do encerramento de um mandato fica com a secretaria, a presidência e a própria pessoa: a mesma regra dos
---      desligamentos. Os outros veem que o mandato acabou e quando. Na tabela, a leitura direta dá só as colunas da
---      lista (o molde de pessoas e igrejas): o motivo sai pela visão;
+--   2. o motivo do encerramento de um mandato fica com a secretaria, a presidência e a própria pessoa (decisão do
+--      presidente, 15/12/2026): a mesma regra dos desligamentos. Os outros veem que o mandato acabou e quando. Na tabela,
+--      a leitura direta dá só as colunas da lista (o molde de pessoas e igrejas): o motivo sai pela visão;
 --   3. as duas funções do esquema "interno" que não diziam quem as executa passam a dizer, como todas as outras.
 --
 -- Nenhum dado muda. As telas e o site leem as mesmas visões e funções, com os mesmos nomes e colunas.

@@ -629,6 +629,7 @@ Decisões na seção 4.6. Revisão: `docs/revisoes/fase-4.md`. **O estatuto pode
   - **o presidente convoca** as assembleias (Art. 16, §2º). O banco recusa: menos de 30 dias, AGO fora da 2ª quinzena de abril ou outubro, sem pauta, sem edital, ou AGE sem dizer quem pediu (3/5 dos associados ou o Conselho Diretor);
   - convocada, a assembleia aparece no **site**, para qualquer pessoa (edital e pauta), e se compartilha pelo WhatsApp;
   - reunião mensal: a secretaria marca e publica, sem prazo e sem votação; dá para criar as dos próximos meses de uma vez (mesma semana e dia da semana);
+  - dentro do sistema, as assembleias e as reuniões convocadas, com a pauta, são de quem é do COMEP (tem algum perfil); o que ainda está em preparo, só da secretaria e da presidência (#157, 15/12/2026);
   - cancelar pede motivo (o site mostra "cancelada"); arquivar só tira das listas.
 
 **4.2 — Presença e faltas** (versão 4.0-teste.2) — concluída em 13/11/2026
@@ -657,7 +658,7 @@ Decisões na seção 4.6. Revisão: `docs/revisoes/fase-4.md`. **O estatuto pode
 **4.4 — Diretoria e Conselho Fiscal** (versão 4.0-teste.4) — concluída em 13/11/2026
 
 - [x] Diretoria e Conselho Fiscal: eleições, mandatos e perfis automáticos pelo cargo:
-  - menu **Diretoria**: quem está em exercício e o histórico, para quem é do COMEP (tem algum perfil); o motivo do encerramento de um mandato, só para a secretaria, a presidência e a própria pessoa (#157, 15/12/2026);
+  - menu **Diretoria**: quem está em exercício e o histórico, para quem é do COMEP (tem algum perfil); o motivo do encerramento de um mandato, só para a secretaria, a presidência e a própria pessoa (decisão do presidente, 15/12/2026; #157);
   - a presidência registra a diretoria eleita (posse, fim — até 4 anos — e a assembleia que elegeu). Só associados em dia podem ser votados (Art. 11); um por cargo (3 no Conselho Fiscal); ninguém acumula cargos, nem diretoria e Conselho Fiscal;
   - *revisão geral (14/11/2026):* o primeiro registro leva a ata ou o documento da eleição; depois, só com a **AGO ou AGE instalada** no sistema. Ninguém registra a si mesmo num cargo que lhe dá poder novo. Tirar alguém de presidente, vice ou do Conselho Fiscal pede a assembleia; a renúncia é a própria pessoa que faz;
   - **o cargo dá o perfil** enquanto o mandato vale; encerrar antes (renúncia, desligamento) tira o perfil; desligado do COMEP perde o perfil do cargo;
