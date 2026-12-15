@@ -227,6 +227,11 @@ test.describe('o ministro', () => {
     const parar = aparelho.getByRole('button', { name: 'Parar de receber neste aparelho' })
     // espera a tela saber como está o aparelho (o botão de ativar, o de parar ou o texto do estado)
     await expect(aparelho.getByText(/^(Este aparelho|Os avisos|Pronto)/).first()).toBeVisible()
+    // quem já tinha ativado (numa rodada anterior) volta a receber ao entrar (#101): para, e ativa de novo
+    if (await parar.isVisible()) {
+      await parar.click()
+      await expect(ativar).toBeVisible()
+    }
     if (await ativar.isVisible()) await ativar.click()
     // sem a chave do envio no build: os avisos ficam ligados e a tela diz que o celular vem depois;
     // com a chave: este aparelho (a inscrição falsa) passa a receber
