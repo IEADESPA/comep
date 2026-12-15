@@ -19,6 +19,7 @@ Em preparo para a reunião de 14/12/2026, cada um no seu ramo, com a revisão no
 - **A versão nova do aplicativo** (issue #132) entra sozinha quando você muda de tela. No meio de um cadastro, ela espera, com um aviso no alto, e nada do que foi digitado se perde; fora dos cadastros, não aparece aviso nenhum.
 - **A licença do código** (arquivo `LICENSE.md`): todos os direitos reservados, com a autorização gratuita para entidades religiosas e sem fins lucrativos, como no repositório da IEADESPA.
 - **O aviso do sino que a pessoa já leu não volta a aparecer como não lido** (issue #142): no celular, ao tocar um aviso logo depois de abrir o sino, a bolinha de não lido voltava sozinha; agora o aviso continua lido.
+- **A diretoria, as assembleias e as reuniões, para quem é do COMEP** (issue #157): os associados e a diretoria continuam vendo os mandatos, os encontros convocados e a pauta, e o site continua mostrando a diretoria em exercício e as convocações das assembleias para qualquer pessoa. O motivo do encerramento de um mandato aparece só para a secretaria, a presidência e a própria pessoa; os outros veem a data.
 - **Quando o banco de dados demora, a tela não fica mais parada no "Carregando…"** (issue #84): ela avisa e mostra o botão "Tentar de novo". Numa gravação, avisa que pode ter sido gravado, para a pessoa conferir antes de mandar de novo; no Termo de privacidade, pede para tocar de novo, e quem já tinha aceitado entra.
 
 Da Onda 1, que não vai à produção na semana da reunião:
