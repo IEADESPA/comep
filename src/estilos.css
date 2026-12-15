@@ -3973,6 +3973,12 @@ fieldset .caixa-marcar + .caixa-marcar {
   .impressao-previa .folhas-impressao {
     zoom: 0.5;
   }
+
+  /* na metade do tamanho, a letra miúda sobe um fio e o acento encostava no corte da caixa (no papel, sai inteiro) */
+  .impressao-previa .cr-texto {
+    overflow: clip;
+    overflow-clip-margin: 0.5em;
+  }
 }
 
 .como-imprimir {
