@@ -3733,9 +3733,11 @@ fieldset .caixa-marcar + .caixa-marcar {
   object-fit: cover;
 }
 
-/* "sem foto" é aviso de tela: no papel, a caixa da foto sai em branco */
+/* "sem foto" é aviso de tela: no papel, a caixa da foto sai em branco. E a credencial inteira não sai enquanto o endereço
+   da foto não chega, nem pela impressão do próprio navegador (o botão Imprimir confere e diz de quem é) */
 @media print {
-  .cr-foto span {
+  .cr-foto span,
+  :is(.par-impressao, .credencial-dupla, .credencial-nova):has(.cr-foto > span) {
     visibility: hidden;
   }
 }

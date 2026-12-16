@@ -3,6 +3,7 @@
 import type { PGlite } from '@electric-sql/pglite'
 import assert from 'node:assert/strict'
 import { before, describe, it } from 'node:test'
+import { faltasParaImprimir } from '../../src/utilitarios/impressao.ts'
 import { como, criarBanco, criarUsuario, darPerfil, erroComCodigo } from './ambiente.ts'
 
 const SEM_PERMISSAO = '42501'
@@ -85,6 +86,19 @@ describe('Fase 3.2 — credencial digital e validação', () => {
     it('quem não é associado ativo não tem credencial', async () => {
       const p = await pessoaDe(semAssociacao)
       assert.equal((await dados(semAssociacao, [p])).credenciais.length, 0)
+    })
+
+    it('a trava da impressão (16/12/2026) lê as pendências que o banco manda: sem foto, sem CPF, e livre com os dois', async () => {
+      const faltas = async () => faltasParaImprimir((await dados(secretaria, [pessoaOutro])).credenciais[0] as { pendencias: string[] })
+      assert.deepEqual(await faltas(), ['Sem foto', 'Sem CPF'])
+      await db.query('update public.pessoas set foto_caminho = $2 where id = $1', [pessoaOutro, `pessoas/${pessoaOutro}/foto-1.jpg`])
+      assert.deepEqual(await faltas(), ['Sem CPF'])
+      await db.query("update public.pessoas set cpf = '11144477735' where id = $1", [pessoaOutro])
+      // falta ainda o nome da mãe: é pendência, e não impede
+      const c = (await dados(secretaria, [pessoaOutro])).credenciais[0] as { pendencias: string[] }
+      assert.ok(c.pendencias.length > 0)
+      assert.deepEqual(faltasParaImprimir(c), [])
+      await db.query('update public.pessoas set foto_caminho = null, cpf = null where id = $1', [pessoaOutro])
     })
   })
 

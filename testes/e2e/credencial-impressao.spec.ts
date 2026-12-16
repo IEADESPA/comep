@@ -28,6 +28,8 @@ test('imprimir 2 num pedaço já cortado: espaço, sangria e marcas de corte; co
   await page.goto('credenciais')
   const lista = page.getByRole('list', { name: 'Credenciais', exact: true })
   await expect(lista).toBeVisible()
+  // sem a foto ou o CPF a credencial não se imprime (16/12/2026): só quem está completo
+  await page.getByRole('group', { name: 'Mostrar' }).getByRole('button', { name: /^Completas/ }).click()
   const caixas = lista.getByRole('checkbox', { name: /^Marcar .+ para imprimir$/ })
   await caixas.nth(0).check()
   await caixas.nth(1).check()
