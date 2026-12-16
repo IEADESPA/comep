@@ -9,6 +9,7 @@ import { aplicarMigracao, como, criarBanco, criarUsuario, darPerfil } from './am
 
 const MIGRACAO = '20261216130000'
 const RECUSA = '42501: Ninguém registra o próprio pagamento: outra pessoa da tesouraria ou da presidência precisa fazer isso.'
+const RECUSA_AO_DESFAZER = '42501: Ninguém desfaz o próprio pagamento: outra pessoa da tesouraria ou da presidência precisa fazer isso.'
 
 /** O banco com três igrejas: a do tesoureiro, a do presidente do COMEP e a que deu o acesso "Recibos" à tesoureira. */
 async function montar(db: PGlite) {
@@ -52,12 +53,12 @@ async function montar(db: PGlite) {
     [igrejas.doAcesso],
   )
 
-  const modelo: Record<keyof typeof igrejas, string> = { doTesoureiro: '', doPresidente: '', doAcesso: '' }
-  for (const [qual, id] of Object.entries(igrejas) as [keyof typeof igrejas, string][]) {
-    modelo[qual] = await valor<string>(secretaria, 'select public.salvar_modelo(null, $1::jsonb) as v', [
-      JSON.stringify({ nome: `Modelo ${qual}`, tipo: 'exclusivo', igreja_id: id, valor: 300, pedido_por: null }),
+  const novoModelo = (nome: string, igrejaId: string) =>
+    valor<string>(secretaria, 'select public.salvar_modelo(null, $1::jsonb) as v', [
+      JSON.stringify({ nome: `Modelo ${nome}`, tipo: 'exclusivo', igreja_id: igrejaId, valor: 300, pedido_por: null }),
     ])
-  }
+  const modelo: Record<keyof typeof igrejas, string> = { doTesoureiro: '', doPresidente: '', doAcesso: '' }
+  for (const [qual, id] of Object.entries(igrejas) as [keyof typeof igrejas, string][]) modelo[qual] = await novoModelo(qual, id)
 
   const entrada = async (quem: string) =>
     valor<string>(
@@ -75,7 +76,12 @@ async function montar(db: PGlite) {
     pastor,
     secretaria,
     chamar,
+    igreja,
+    usuario,
+    novoModelo,
     entrada,
+    /** As igrejas em que a pessoa é parte no pagamento, como a tela as lê. */
+    souParte: (quem: string) => valor<string[]>(quem, 'select public.igrejas_em_que_sou_parte() as v'),
     darAcesso: () =>
       valor<string>(pastor, 'select public.dar_acesso_recibos($1, $2, null) as v', [igrejas.doAcesso, pessoa[tesoureira]]),
     receber: (quem: string, qual: string) => valor<string>(quem, "select public.receber_pagamento_exclusivo($1, current_date, 'PIX') as v", [qual]),
@@ -93,6 +99,17 @@ async function montar(db: PGlite) {
         [qual],
       ),
   }
+}
+
+/** Um CNPJ de mentira, diferente a cada número e com os dígitos certos (o banco confere). */
+function cnpjFicticio(n: number): string {
+  const digito = (base: string) => {
+    const soma = [...base].reverse().reduce((t, d, i) => t + Number(d) * ((i % 8) + 2), 0)
+    return String(soma % 11 < 2 ? 0 : 11 - (soma % 11))
+  }
+  const base = `10${String(n).padStart(6, '0')}0001`
+  const comUm = base + digito(base)
+  return comUm + digito(comUm)
 }
 
 const recusa = (p: Promise<unknown>) =>
@@ -134,8 +151,8 @@ describe('O pagamento do modelo exclusivo é registrado por outra pessoa (#173)'
       const lancamento = await m.receber(m[outra], m.modelo[qual])
       const pago = await m.gravado(m.modelo[qual])
       assert.deepEqual([pago.pago, pago.lancamento, pago.validos], [true, lancamento, 1], quem)
-      assert.equal(await recusa(m.desfazer(m[quem], m.modelo[qual])), RECUSA, quem)
-      assert.equal(await recusa(m.cancelar(m[quem], lancamento)), RECUSA, quem)
+      assert.equal(await recusa(m.desfazer(m[quem], m.modelo[qual])), RECUSA_AO_DESFAZER, quem)
+      assert.equal(await recusa(m.cancelar(m[quem], lancamento)), RECUSA_AO_DESFAZER, quem)
       assert.deepEqual(await m.gravado(m.modelo[qual]), pago, quem)
 
       await m.desfazer(m[outra], m.modelo[qual])
@@ -163,14 +180,97 @@ describe('O pagamento do modelo exclusivo é registrado por outra pessoa (#173)'
     assert.equal(await recusa(m.receber(m.tesoureira, m.modelo.doAcesso)), 'aceito')
   })
 
-  it('a função do gatilho não é chamada de fora', async () => {
-    const r = await db.query<{ papel: string; pode: boolean }>(
-      `select papel, has_function_privilege(papel, 'interno.pagamento_exclusivo_de_outra_pessoa()', 'execute') as pode
+  describe('a regra não depende da ficha de associado', () => {
+    let n = 0
+    /** Alguém da tesouraria, da igreja dada (preside ou não), e o modelo exclusivo dela, esperando o pagamento. */
+    async function cena(preside: boolean) {
+      n++
+      const igreja = await m.igreja(`Igreja Fictícia da Ficha ${n}`, cnpjFicticio(n))
+      const quem = await m.usuario(`ficha${n}`, `Pr. Fictício da Ficha ${n}`, 'tesouraria', igreja, preside)
+      return { igreja, quem, pessoa: m.pessoa[quem], modelo: await m.novoModelo(`da ficha ${n}`, igreja) }
+    }
+    const naFicha = (pessoa: string, mudanca: string) => db.query(`update public.associados set ${mudanca} where pessoa_id = $1`, [pessoa])
+    const noVinculo = (pessoa: string, mudanca: string) => db.query(`update public.vinculos_igreja set ${mudanca} where pessoa_id = $1`, [pessoa])
+
+    it('quem preside, com a ficha arquivada: não registra nem desfaz, e a tela lê a mesma conta', async () => {
+      const c = await cena(true)
+      await naFicha(c.pessoa, 'arquivado_em = now()')
+      assert.equal(await recusa(m.receber(c.quem, c.modelo)), RECUSA)
+      assert.deepEqual(await m.souParte(c.quem), [c.igreja])
+      await m.receber(m.presidente, c.modelo)
+      assert.equal(await recusa(m.desfazer(c.quem, c.modelo)), RECUSA_AO_DESFAZER)
+    })
+
+    it('com a ficha arquivada, o vínculo encerrado ou arquivado depois também conta', async () => {
+      for (const mudanca of ['fim = current_date', 'arquivado_em = now()']) {
+        const c = await cena(true)
+        await naFicha(c.pessoa, 'arquivado_em = now()')
+        await noVinculo(c.pessoa, mudanca)
+        assert.equal(await recusa(m.receber(c.quem, c.modelo)), RECUSA, mudanca)
+      }
+    })
+
+    it('quem foi desligado: a igreja continua na conta, e sem o perfil ele não registra o de nenhuma', async () => {
+      const c = await cena(true)
+      await naFicha(c.pessoa, "situacao = 'desligado'")
+      assert.deepEqual(await m.souParte(c.quem), [c.igreja])
+      assert.match(await recusa(m.receber(c.quem, c.modelo)), /^42501: Só a tesouraria ou a presidência registram/)
+    })
+
+    it('quem preside sem ter a ficha de associado', async () => {
+      const c = await cena(true)
+      const quem = await m.usuario('semficha', 'Pr. Fictício Sem Ficha', 'tesouraria', null)
+      await noVinculo(c.pessoa, 'fim = current_date')
+      await db.query("insert into public.vinculos_igreja (pessoa_id, igreja_id, pastor_presidente, inicio) values ($1, $2, true, '2020-01-01')", [m.pessoa[quem], c.igreja])
+      assert.equal(await recusa(m.receber(quem, c.modelo)), RECUSA)
+    })
+
+    it('o acesso "Recibos" conta com a ficha arquivada e com a pessoa em outra igreja, até ser tirado ou a data passar', async () => {
+      for (const mudar of [(p: string) => naFicha(p, 'arquivado_em = now()'), (p: string) => noVinculo(p, 'fim = current_date')]) {
+        const c = await cena(false)
+        await db.query("insert into public.igreja_acessos_recibos (igreja_id, pessoa_id, ate, dado_por) values ($1, $2, current_date, $3)", [c.igreja, c.pessoa, m.pessoa[m.pastor]])
+        await mudar(c.pessoa)
+        assert.equal(await recusa(m.receber(c.quem, c.modelo)), RECUSA)
+        assert.deepEqual(await m.souParte(c.quem), [c.igreja])
+      }
+      const c = await cena(false)
+      await db.query("insert into public.igreja_acessos_recibos (igreja_id, pessoa_id, ate, dado_por) values ($1, $2, current_date - 1, $3)", [c.igreja, c.pessoa, m.pessoa[m.pastor]])
+      assert.equal(await recusa(m.receber(c.quem, c.modelo)), 'aceito', 'a data passou')
+    })
+
+    it('não barra quem não é parte: o ministro da igreja, quem deixou de presidir e quem, sem a ficha, nunca foi da igreja', async () => {
+      const ministro = await cena(false)
+      assert.deepEqual(await m.souParte(ministro.quem), [])
+      assert.equal(await recusa(m.receber(ministro.quem, ministro.modelo)), 'aceito')
+
+      const antigo = await cena(true)
+      await noVinculo(antigo.pessoa, 'pastor_presidente = false')
+      assert.equal(await recusa(m.receber(antigo.quem, antigo.modelo)), 'aceito')
+
+      const outra = await cena(true)
+      await naFicha(ministro.pessoa, 'arquivado_em = now()')
+      assert.equal(await recusa(m.receber(ministro.quem, outra.modelo)), 'aceito')
+    })
+
+    it('ver os recibos continua pedindo a ficha ativa', async () => {
+      const c = await cena(true)
+      const ve = async () => (await m.chamar(c.quem, 'select igreja_id from public.minhas_igrejas_dos_recibos()')).rows.length
+      assert.equal(await ve(), 1)
+      await naFicha(c.pessoa, 'arquivado_em = now()')
+      assert.equal(await ve(), 0)
+    })
+  })
+
+  it('a função do gatilho não é chamada de fora; a conta, só por quem está logado', async () => {
+    const r = await db.query(
+      `select papel, has_function_privilege(papel, 'interno.pagamento_exclusivo_de_outra_pessoa()', 'execute') as gatilho,
+              has_function_privilege(papel, 'public.igrejas_em_que_sou_parte()', 'execute') as conta,
+              has_function_privilege(papel, 'interno.igrejas_em_que_sou_parte()', 'execute') as de_dentro
          from unnest(array['anon', 'authenticated']) as papel`,
     )
     assert.deepEqual(r.rows, [
-      { papel: 'anon', pode: false },
-      { papel: 'authenticated', pode: false },
+      { papel: 'anon', gatilho: false, conta: false, de_dentro: false },
+      { papel: 'authenticated', gatilho: false, conta: true, de_dentro: true },
     ])
   })
 })
@@ -185,7 +285,7 @@ describe('Os pagamentos já registrados não mudam (#173)', () => {
 
     await aplicarMigracao(db, MIGRACAO)
     assert.deepEqual(await m.gravado(m.modelo.doTesoureiro), antes)
-    assert.equal(await recusa(m.desfazer(m.tesoureiro, m.modelo.doTesoureiro)), RECUSA)
+    assert.equal(await recusa(m.desfazer(m.tesoureiro, m.modelo.doTesoureiro)), RECUSA_AO_DESFAZER)
     await m.desfazer(m.presidente, m.modelo.doTesoureiro)
     assert.equal((await m.gravado(m.modelo.doTesoureiro)).pago, false)
   })
