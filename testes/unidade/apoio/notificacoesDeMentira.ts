@@ -11,7 +11,10 @@ export type { MinhasNotificacoes, Notificacao }
 
 export type Leitura = { limite: number; responder: (resposta: Resultado<MinhasNotificacoes>) => void }
 export type Toque = {
+  /** o toque num aviso (null no "Marcar todos") */
   ids: string[] | null
+  /** o "Marcar todos": até onde a leitura chegou (#143; null no toque num aviso) */
+  ate: string | null
   responder: (resposta: Resultado<number>) => void
   /** o pedido que fica sem resposta do banco (a promessa rejeitada) */
   falhar: (erro: Error) => void
@@ -26,4 +29,7 @@ export const minhasNotificacoes: typeof DeVerdade.minhasNotificacoes = (limite =
 }
 
 export const marcarNotificacoesLidas: typeof DeVerdade.marcarNotificacoesLidas = (ids) =>
-  new Promise((responder, falhar) => fila.toques.push({ ids, responder, falhar }))
+  new Promise((responder, falhar) => fila.toques.push({ ids, ate: null, responder, falhar }))
+
+export const marcarTodasNotificacoesLidas: typeof DeVerdade.marcarTodasNotificacoesLidas = (ate) =>
+  new Promise((responder, falhar) => fila.toques.push({ ids: null, ate, responder, falhar }))

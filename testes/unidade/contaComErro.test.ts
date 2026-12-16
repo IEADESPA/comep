@@ -44,6 +44,7 @@ describe('as telas com o cadastro que não chegou', () => {
     const valor: ValorSessao = {
       estado: { situacao: 'logado', sessao: { usuarioId: 'u-ficticio', email: 'secretaria@exemplo.invalido' } as never, conta },
       sair: async () => {},
+      saindo: false,
       recarregarConta: () => {},
     }
     return renderToStaticMarkup(h(MemoryRouter, null, h(telas.ContextoSessao.Provider, { value: valor }, tela)))

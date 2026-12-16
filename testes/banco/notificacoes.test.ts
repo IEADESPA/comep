@@ -406,6 +406,97 @@ describe('Fase 5.5, parte 11 — as notificações', () => {
         )
       }
     })
+
+    it('quem sai do sistema num aparelho (#101): o envio não pega mais aquele, e os outros da pessoa continuam', async () => {
+      const dono = await criarUsuario(db, 'dois.aparelhos@teste.local', 'Pessoa de Dois Aparelhos')
+      const idDono = (await um<{ id: string }>('select id from public.pessoas where usuario_id = $1', [dono])).id
+      const [sede, celular] = ['sede', 'celular'].map((a) => `https://fcm.googleapis.com/fcm/send/dois-${a}`)
+      await inscrever(dono, sede)
+      await inscrever(dono, celular)
+      await chamar(dono, `select public.salvar_preferencias_avisos('{"silencio_noite": false}'::jsonb)`)
+      await db.query("select interno.notificar(array[$1]::uuid[], 'recado', 'Recado', 'Um recado.', null, 'recado:sair')", [idDono])
+      const aviso = (await comChave(idDono, 'recado:sair'))[0].id
+      const aondeVai = async () => (await pendentes()).filter((l) => l.notificacao_id === aviso).map((l) => l.endpoint).sort()
+      const sair = (quem: string | null, endereco: string) => chamar(quem, 'select public.cancelar_inscricao_push($1, null)', [endereco])
+      assert.deepEqual(await aondeVai(), [celular, sede])
+      // outra pessoa, ou alguém sem o login, não desliga o aparelho dela
+      await sair(m[0], sede)
+      await assert.rejects(sair(null, sede), erroComCodigo(SEM_PERMISSAO))
+      assert.deepEqual(await aondeVai(), [celular, sede])
+      // o "Sair" no computador da sede manda o endereço dele
+      await sair(dono, sede)
+      assert.deepEqual(await aondeVai(), [celular])
+      const linha = await um<{ motivo_arquivo: string }>('select motivo_arquivo from public.inscricoes_push where endpoint = $1', [sede])
+      assert.equal(linha.motivo_arquivo, 'saiu')
+    })
+
+    it('desligar um aparelho pelo número dele ("Tirar" e "Sair de todos os outros", #101): só quem é dono desliga, e a resposta não diz se ele existe', async () => {
+      const dono = await criarUsuario(db, 'tres.aparelhos@teste.local', 'Pessoa de Três Aparelhos')
+      for (const a of ['este', 'outro', 'tablet']) await inscrever(dono, `https://fcm.googleapis.com/fcm/send/tres-${a}`)
+      const ativos = async () => {
+        const r = await chamar(dono, 'select public.minhas_preferencias_avisos() as p')
+        return (r.rows[0] as { p: { aparelhos: { id: string; endpoint: string }[] } }).p.aparelhos
+      }
+      const nomes = async () => (await ativos()).map((a) => a.endpoint.split('tres-')[1]).sort()
+      const id = (await ativos()).find((a) => a.endpoint.endsWith('tres-outro'))?.id
+      const desligar = async (quem: string | null, numero: string | undefined) =>
+        (await chamar(quem, 'select public.cancelar_inscricao_push(null, $1) as r', [numero])).rows
+      // outra pessoa recebe a mesma resposta para o aparelho que existe e para o que não existe, e nada muda
+      assert.deepEqual(await desligar(m[0], id), await desligar(m[0], '00000000-0000-4000-8000-000000000000'))
+      await assert.rejects(desligar(null, id), erroComCodigo(SEM_PERMISSAO))
+      assert.deepEqual(await nomes(), ['este', 'outro', 'tablet'])
+      await desligar(dono, id)
+      assert.deepEqual(await nomes(), ['este', 'tablet'])
+      const linha = await um<{ motivo_arquivo: string }>('select motivo_arquivo from public.inscricoes_push where id = $1', [id])
+      assert.equal(linha.motivo_arquivo, 'saiu')
+    })
+
+    it('registrar o aparelho pede o login aberto; quem entra de novo volta a receber nele (#166)', async () => {
+      const dono = await criarUsuario(db, 'login.aberto@teste.local', 'Pessoa do Login Aberto')
+      const [este, outro] = ['este', 'outro'].map((a) => `https://fcm.googleapis.com/fcm/send/login-${a}`)
+      const abrirSessao = async () => (await um<{ id: string }>('insert into auth.sessions (user_id) values ($1) returning id', [dono])).id
+      const registrar = (endpoint: string, sessao: string | null, aparelho = 'Celular · Chrome') =>
+        como(
+          db,
+          dono,
+          () => db.query("select public.registrar_inscricao_push($1, 'chave-publica-ficticia', 'segredo-ficticio', $2)", [endpoint, aparelho]),
+          sessao,
+        )
+      const ativos = async () =>
+        (
+          await db.query<{ endpoint: string; aparelho: string }>(
+            'select i.endpoint, i.aparelho from public.inscricoes_push i join public.pessoas p on p.id = i.pessoa_id where p.usuario_id = $1 and i.arquivado_em is null order by 1',
+            [dono],
+          )
+        ).rows
+      const recusa = (erro: unknown) =>
+        erroComCodigo(SEM_PERMISSAO)(erro) && (erro as Error).message === 'Entre de novo no sistema para receber os avisos neste aparelho.'
+      const doEste = { endpoint: este, aparelho: 'Celular · Chrome' }
+      const doOutro = { endpoint: outro, aparelho: 'Celular · Chrome' }
+
+      const noOutro = await abrirSessao()
+      await registrar(este, dono)
+      await registrar(outro, noOutro)
+      assert.deepEqual(await ativos(), [doEste, doOutro])
+
+      // com a sessão encerrada, o registro é recusado e nada muda
+      await db.query('delete from auth.sessions where id = $1', [noOutro])
+      await assert.rejects(registrar(outro, noOutro, 'Nome trocado'), recusa)
+      assert.deepEqual(await ativos(), [doEste, doOutro])
+      await chamar(dono, 'select public.cancelar_inscricao_push($1, null)', [outro])
+      await assert.rejects(registrar(outro, noOutro), recusa)
+      // o login que não diz qual é a sessão também não registra
+      await assert.rejects(registrar(outro, null), recusa)
+      // nem a sessão aberta de outra pessoa
+      const outraPessoa = await criarUsuario(db, 'outro.login@teste.local', 'Outra Pessoa Fictícia')
+      await assert.rejects(registrar(outro, outraPessoa), recusa)
+      assert.deepEqual(await ativos(), [doEste])
+
+      // este aparelho continua, e quem entra de novo no outro volta a receber nele
+      await registrar(este, dono)
+      await registrar(outro, await abrirSessao())
+      assert.deepEqual(await ativos(), [doEste, doOutro])
+    })
   })
 
   describe('a secretaria fala com a pessoa', () => {

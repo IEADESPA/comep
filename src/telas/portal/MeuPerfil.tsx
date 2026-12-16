@@ -146,7 +146,7 @@ function Conteudo({ pessoaId, perfis, email, aba }: { pessoaId: string; perfis: 
             ) : aba === 'privacidade' ? (
               <MinhaPrivacidadeAba />
             ) : aba === 'avisos' ? (
-              <PreferenciasDeAvisos pastor={perfis.includes('presidente_igreja')} />
+              <PreferenciasDeAvisos pessoaId={pessoaId} pastor={perfis.includes('presidente_igreja')} />
             ) : ficha && aba === 'comep' ? (
               <NoComep ficha={ficha} valores={valores} situacao={situacao} faltas={faltas} fimMandato={fimMandato} perfis={perfis} />
             ) : ficha && aba === 'igreja' ? (

@@ -117,7 +117,7 @@ function TelaDoTermo({
   aoAceitar: () => void
   aoAdiar: () => void
 }) {
-  const { sair } = useSessao()
+  const { sair, saindo } = useSessao()
   const [li, setLi] = useState(false)
   // o opcional (S4, 07/12/2026): nasce desligado; na versão nova, mostra o que a pessoa já tinha escolhido, e o aceite
   // manda só o que ela mexeu (src/utilitarios/opcionalDoTermo.ts)
@@ -242,9 +242,9 @@ function TelaDoTermo({
                   Agora não
                 </button>
               ) : (
-                <button type="button" className="botao botao-secundario botao-com-icone" onClick={() => void sair()}>
+                <button type="button" className="botao botao-secundario botao-com-icone" disabled={saindo} onClick={() => void sair()}>
                   <Icone nome="sair" tamanho={18} />
-                  Sair do sistema
+                  {saindo ? 'Saindo…' : 'Sair do sistema'}
                 </button>
               )}
             </div>

@@ -91,7 +91,8 @@ describe('Desempenho — o sino não pega a trava dos avisos do dia quando o dia
   it('quem não tem cadastro continua sem avisos e sem trava', async () => {
     const semCadastro = '00000000-0000-4000-8000-00000000abcd'
     const r = await sino(semCadastro)
-    assert.deepEqual(r.minhas, { itens: [], nao_lidas: 0 })
+    // desde a 20261214130000 (#143), com a chegada nula: a resposta tem a mesma forma para todos
+    assert.deepEqual(r.minhas, { itens: [], nao_lidas: 0, ultima_chegada: null })
     assert.equal(r.travas, 0)
   })
 
