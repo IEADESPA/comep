@@ -68,7 +68,7 @@ function situacao(extra: Partial<SituacaoDaLiberacao> = {}, nasce: Partial<Situa
     liberada_por_papel: null,
     geradas_na_liberacao: null,
     pode_liberar: true,
-    categorias_sem_valor: [],
+    categorias_sem_mensalidade: [],
     ativos: 41,
     jubilados: 3,
     exercicio_dos_valores: 2027,
@@ -198,24 +198,37 @@ describe('antes da liberação', () => {
   })
 
   // a coordenação do projeto, em 16/12/2026 (issue #144)
-  it('a categoria que paga e está sem valor nenhum: o nome dela no porquê e na lista do que falta, junto da assembleia', () => {
-    const soPresidente = VALORES.filter((v) => v.categoria === 'presidente_igreja')
-    const falta = situacao({ pode_liberar: false, valores: soPresidente, categorias_sem_valor: ['nao_presidente'] })
+  it('a categoria que paga e está sem a mensalidade em vigor: o nome no porquê, e na lista o que falta e o caminho', () => {
+    const falta = situacao({ pode_liberar: false, categorias_sem_mensalidade: [{ categoria: 'nao_presidente', comeca_em: null }] })
     assert.equal(
       texto(porQueNaoLibera(falta)),
-      'A categoria Os demais ministros está sem nenhum valor para 2027/2028. Lance o valor em Valores e planos, com a data da assembleia que o aprovou e a ata.',
+      'Para liberar, toda categoria que paga precisa da mensalidade já em vigor. Falta a de Os demais ministros. Lance em Valores e planos, com a data da assembleia e a ata.',
     )
-    const linha = 'Os demais ministros: sem nenhum valor. Lance em Valores e planos, com a data da assembleia e a ata.'
-    assert.deepEqual(avisosDosValores(falta), [linha])
-    // e com a assembleia faltando nos outros: as duas faltas
-    const asDuas = { ...falta, valores: soPresidente.map((v) => ({ ...v, sem_assembleia: true, aprovado_em_assembleia: null, ata: null })) }
-    assert.match(texto(porQueNaoLibera(asDuas)), /e a ata\. Há valores já lançados sem a assembleia: lance também a data e a ata\.$/)
-    assert.deepEqual(avisosDosValores(asDuas), [linha, 'Sem a assembleia que os aprovou: são os valores lançados na transição.'])
+    const semMensalidade = 'Os demais ministros: sem a mensalidade. Lance em Valores e planos, com a data da assembleia e a ata.'
+    assert.deepEqual(avisosDosValores(falta), [semMensalidade])
+    // as duas categorias, uma delas com a mensalidade só para depois, e a assembleia faltando nos valores lançados
+    const tudo = situacao({
+      pode_liberar: false,
+      valores: VALORES.map((v) => ({ ...v, sem_assembleia: true, aprovado_em_assembleia: null, ata: null })),
+      categorias_sem_mensalidade: [
+        { categoria: 'presidente_igreja', comeca_em: '2027-10-01' },
+        { categoria: 'nao_presidente', comeca_em: null },
+      ],
+    })
+    assert.equal(
+      texto(porQueNaoLibera(tudo)),
+      'Para liberar, toda categoria que paga precisa da mensalidade já em vigor. Falta a de Presidente da igreja e a de Os demais ministros. Lance em Valores e planos, com a data da assembleia e a ata. Há valores já lançados sem a assembleia: lance também a data e a ata.',
+    )
+    assert.deepEqual(avisosDosValores(tudo), [
+      'Presidente da igreja: a mensalidade só começa em 01/10/2027. Lance a que vale até lá em Valores e planos, com a data da assembleia e a ata.',
+      semMensalidade,
+      'Sem a assembleia que os aprovou: são os valores lançados na transição.',
+    ])
   })
 
   it('sem falta nenhuma, a lista do que falta fica vazia (também com o banco de antes, que não manda as categorias)', () => {
     assert.deepEqual(avisosDosValores(situacao()), [])
-    assert.deepEqual(avisosDosValores(situacao({ categorias_sem_valor: undefined })), [])
+    assert.deepEqual(avisosDosValores(situacao({ categorias_sem_mensalidade: undefined })), [])
   })
 
   it('o que vai nascer: liberada até o 1º vencimento, e depois dele', () => {

@@ -36,8 +36,11 @@ export type SituacaoDaLiberacao = {
   liberada_por_papel: string | null
   geradas_na_liberacao: number | null
   pode_liberar: boolean
-  /** As categorias que pagam e estão sem valor nenhum: seguram a liberação (issue #144). O banco de antes não as manda. */
-  categorias_sem_valor?: CategoriaDaLiberacao[]
+  /**
+   * As categorias que pagam e estão sem a mensalidade em vigor quando a cobrança começa: seguram a liberação (issue #144).
+   * `comeca_em`: desde quando vale a já lançada para depois, se houver. O banco de antes não as manda.
+   */
+  categorias_sem_mensalidade?: { categoria: CategoriaDaLiberacao; comeca_em: string | null }[]
   ativos: number
   jubilados: number
   exercicio_dos_valores: number
@@ -133,15 +136,14 @@ export function porQueNaoLibera(s: SituacaoDaLiberacao): Trecho[] {
       ', com a data da assembleia que os aprovou e a ata.',
     ]
   }
-  // com algum valor lançado, só uma das duas categorias que pagam pode estar sem nenhum
-  const [semValor] = s.categorias_sem_valor ?? []
-  if (semValor) {
+  const semMensalidade = s.categorias_sem_mensalidade ?? []
+  if (semMensalidade.length > 0) {
     return [
-      'A categoria ',
-      { forte: NOME_NA_LIBERACAO[semValor] },
-      ` está sem nenhum valor para ${exercicio}. Lance o valor em `,
+      'Para liberar, toda categoria que paga precisa da mensalidade já em vigor. Falta ',
+      ...semMensalidade.flatMap((c, i): Trecho[] => [i === 0 ? 'a de ' : ' e a de ', { forte: NOME_NA_LIBERACAO[c.categoria] }]),
+      '. Lance em ',
       { forte: 'Valores e planos' },
-      `, com a data da assembleia que o aprovou e a ata.${s.valores.some((v) => v.sem_assembleia) ? ' Há valores já lançados sem a assembleia: lance também a data e a ata.' : ''}`,
+      `, com a data da assembleia e a ata.${s.valores.some((v) => v.sem_assembleia) ? ' Há valores já lançados sem a assembleia: lance também a data e a ata.' : ''}`,
     ]
   }
   return [
@@ -304,11 +306,14 @@ export function avisoSemAssembleia(valores: ValorDaLiberacao[]): string | null {
   return `Falta a assembleia em ${sem} dos ${valores.length} valores: lance a data e a ata em Valores e planos.`
 }
 
-/** O que falta para liberar, na lista dos valores: a categoria que paga e está sem valor nenhum, e a assembleia. */
+/** O que falta para liberar, na lista dos valores: a categoria que paga e está sem a mensalidade em vigor, e a assembleia. */
 export function avisosDosValores(s: SituacaoDaLiberacao): string[] {
-  const semValor = (s.categorias_sem_valor ?? []).map((c) => `${NOME_NA_LIBERACAO[c]}: sem nenhum valor. Lance em Valores e planos, com a data da assembleia e a ata.`)
+  const semMensalidade = (s.categorias_sem_mensalidade ?? []).map(
+    (c) =>
+      `${NOME_NA_LIBERACAO[c.categoria]}: ${c.comeca_em ? `a mensalidade só começa em ${formatarData(c.comeca_em)}. Lance a que vale até lá` : 'sem a mensalidade. Lance'} em Valores e planos, com a data da assembleia e a ata.`,
+  )
   const semAssembleia = avisoSemAssembleia(s.valores)
-  return semAssembleia ? [...semValor, semAssembleia] : semValor
+  return semAssembleia ? [...semMensalidade, semAssembleia] : semMensalidade
 }
 
 /** Os valores já lançados que entram em vigor depois do início do exercício (a trava também os confere). */

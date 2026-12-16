@@ -193,7 +193,7 @@ function AntesDaLiberacao({
   const location = useLocation()
   const confirmando = !somenteLeitura && s.pode_liberar && parametros.has(LIBERAR)
   const quem = somenteLeitura ? 'so-ver' : perfis.includes('tesouraria') ? 'tesouraria' : 'presidencia'
-  const porqueTravado = s.categorias_sem_valor?.length ? 'Há categoria que paga sem nenhum valor.' : 'Os valores ainda não têm a assembleia que os aprovou.'
+  const porqueTravado = s.categorias_sem_mensalidade?.length ? 'Há categoria que paga sem a mensalidade em vigor.' : 'Os valores ainda não têm a assembleia que os aprovou.'
 
   function abrir() {
     const novo = new URLSearchParams(parametros)

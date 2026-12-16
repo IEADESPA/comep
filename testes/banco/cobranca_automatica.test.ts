@@ -1160,7 +1160,7 @@ describe('A cobrança automática — a rotina diária (Onda 1, entrega 1)', () 
         'interno.valor_aprovado_linha(public.categoria_contribuicao, public.tipo_valor, date, date)',
         'interno.ja_tinha_o_mes(uuid, date)',
         'interno.vencimento_da_mensalidade(date, date)',
-        'interno.categorias_sem_valor(date)',
+        'interno.categorias_sem_mensalidade(date)',
       ]) {
         for (const papel of ['anon', 'authenticated', 'public']) assert.equal(await pode(papel, funcao), false, `${papel} ${funcao}`)
       }
