@@ -512,6 +512,20 @@ describe('os avisos deste aparelho: ao sair do sistema (#101) e ao parar de rece
     }
   })
 
+  it('outra pessoa entra por outra aba, sem o "Sair" passar por aqui: o aparelho passa a receber os avisos dela', async () => {
+    await entrar()
+    pedidos = []
+    await avisarDeOutraAba('SIGNED_IN', sessao(3600, 0, 'u-outra'))
+    assert.equal(registros().length, 1)
+  })
+
+  it('o navegador que dá erro quando a pessoa entra: nada quebra, e o Início tenta de novo', async () => {
+    await semOlhar(entrar)
+    assert.equal(situacao(), 'logado')
+    assert.equal(registros().length, 0)
+    assert.equal(await abrirOInicio(), true)
+  })
+
   it('Meu perfil › Avisos logo depois de entrar espera o aparelho voltar a receber: não diz que ele está parado nem mostra a lista sem ele', async () => {
     inscrito = null
     const { segurada, devolver } = segurarAInscricao()
@@ -603,6 +617,74 @@ describe('os avisos deste aparelho: ao sair do sistema (#101) e ao parar de rece
     assert.deepEqual([situacao(), saindo()], ['deslogado', false])
     assert.equal(await entrarDeNovo(), true)
     assert.equal(saindo(), false)
+  })
+
+  it('a resposta atrasada do "Sair" não mexe em quem já entrou de novo: nem na conta, nem no "Saindo…" da saída seguinte (#164)', async () => {
+    const nomeNaTela = () => {
+      const estado = tela?.atual.props.value.estado
+      return estado?.situacao === 'logado' && estado.conta?.tipo === 'ok' ? estado.conta.conta.pessoaId : null
+    }
+    await entrar()
+    for (const usuario of ['u-ficticia', 'u-outra']) {
+      let responder = () => {}
+      respostas[SAIR] = { status: 204, corpo: null, depoisDe: new Promise((pronto) => (responder = pronto)) }
+      const saida = tela?.atual.props.value.sair()
+      await andar()
+      assert.equal(situacao(), 'deslogado')
+      await entrarDeNovo(usuario)
+      responder()
+      await saida
+      await andar()
+      assert.equal(nomeNaTela(), usuario.replace('u-', 'p-'))
+    }
+
+    // sai de novo, com a resposta da saída de antes ainda por chegar
+    let responder = () => {}
+    respostas[SAIR] = { status: 204, corpo: null, depoisDe: new Promise((pronto) => (responder = pronto)) }
+    const primeira = tela?.atual.props.value.sair()
+    await andar()
+    await entrarDeNovo()
+    respostas[CANCELAR] = 'sem resposta'
+    mock.timers.enable({ apis: ['setTimeout'] })
+    const segunda = tela?.atual.props.value.sair()
+    await andar()
+    responder()
+    await primeira
+    await andar()
+    assert.equal(tela?.atual.props.value.saindo, true)
+    await passar(3000)
+    await segunda
+    assert.deepEqual([situacao(), tela?.atual.props.value.saindo], ['deslogado', false])
+  })
+
+  it('quem sai e entra de novo vê a conta que o banco diz agora, e não a de antes de sair', async () => {
+    await entrarESair()
+    let responder = () => {}
+    respostas[PESSOAS] = { status: 200, corpo: [{ id: 'p-ficticia', nome: 'Nome Novo', perfis_acesso: [] }], depoisDe: new Promise((pronto) => (responder = pronto)) }
+    await m.entrarComEmail('ministro@exemplo.invalido', 'senha-ficticia')
+    await andar()
+    const conta = () => {
+      const estado = tela?.atual.props.value.estado
+      return estado?.situacao === 'logado' ? estado.conta : undefined
+    }
+    assert.equal(conta(), null)
+    responder()
+    await andar()
+    assert.equal(conta()?.tipo, 'ok')
+  })
+
+  it('a saída que dá erro no aparelho: o botão volta, e a pessoa pode tentar de novo', async () => {
+    await entrar()
+    const auth = m.cliente().auth
+    const deVerdade = auth.signOut
+    auth.signOut = () => Promise.reject(new Error('o armazenamento falhou'))
+    await assert.rejects(async () => tela?.atual.props.value.sair(), /o armazenamento falhou/)
+    auth.signOut = deVerdade
+    await andar()
+    assert.deepEqual([situacao(), tela?.atual.props.value.saindo], ['logado', false])
+    await tela?.atual.props.value.sair()
+    await andar()
+    assert.equal(situacao(), 'deslogado')
   })
 
   it('"Sair de todos os outros aparelhos": o banco tira os outros da lista na hora, e este continua recebendo', async () => {

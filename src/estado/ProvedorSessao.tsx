@@ -33,16 +33,20 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
 
   const usuarioId = sessao?.usuarioId
 
-  /** Sai deste aparelho: primeiro os avisos dele param (o banco só aceita com o login), depois a sessão termina (#101). */
+  /**
+   * Sai deste aparelho: primeiro os avisos dele param (o banco só aceita com o login), depois a sessão termina (#101). A resposta
+   * do servidor pode chegar com a pessoa já de volta: depois dela, nada muda aqui (#164). Quem apaga o "Saindo…" e a conta é o
+   * fim da sessão neste aparelho, que vem antes.
+   */
   const sair = useCallback(async () => {
     setSaindo(true)
     try {
       await desligarAoSair()
       await encerrarSessao()
-    } finally {
+    } catch (erro) {
       setSaindo(false)
+      throw erro
     }
-    setConta(null)
   }, [])
 
   // A pessoa fica conectada no aparelho por 30 dias (parte 13; sem "confiar neste aparelho"): depois, entra de novo
@@ -66,7 +70,10 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
   }, [usuarioId, sair])
 
   useEffect(() => {
-    if (!usuarioId) return
+    if (!usuarioId) {
+      setConta(null)
+      return
+    }
     let ativo = true
     buscarMinhaConta(usuarioId).then((resultado) => {
       if (ativo) setConta({ usuarioId, resultado })
