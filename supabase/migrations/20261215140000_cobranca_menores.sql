@@ -7,6 +7,8 @@
 --     dia: o mês que já venceu nele não nasce, mesmo com o dia de vencimento mudado depois da liberação (M3) ou com a
 --     rotina parada no dia do vencimento (M5); e o anual inteiro de quem chega depois da AGO vence com a primeira
 --     mensalidade, como na liberação (M4; a R1 da rodada 42).
+-- A rotina parada na virada do exercício (decisão do usuário de 16/12/2026, o I2 do portão): o mês que venceu antes da
+-- primeira geração do exercício não se perde; nasce com o vencimento seguinte (parada de 1º a 10/04, abril vence em 10/05).
 -- Na troca de plano: quem escolhe o anual e volta ao mensal continua devendo os meses que já devia, e só eles (o I1 do
 -- portão de 15/12/2026); e quem tem as 12 mensalidades e escolhe o anual depois da AGO vence com a primeira delas.
 -- O reajuste e o aviso dele (a 10.13) passam a ver os valores como a geração (o M1 do mesmo portão).
@@ -396,6 +398,27 @@ comment on function interno.ja_tinha_o_mes(uuid, date) is
   'A pessoa já tinha este mês (a mensalidade dele ou um anual que o cobria), cancelado pela troca de plano ou pela '
   'jubilação? Ele não nasce: volta, mesmo já vencido.';
 
+-- O vencimento da mensalidade de um mês. O p_gerado_em é o dia da primeira geração do exercício: se o mês venceu antes dela
+-- (a rotina parada na virada), vence com a primeira mensalidade depois dela, desde que ainda no exercício
+create function interno.vencimento_da_mensalidade(p_mes date, p_gerado_em date)
+returns date
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select case when p_gerado_em > n.vencimento and interno.exercicio_de(s.mes) = interno.exercicio_de(p_mes)
+              then s.mes + (c.dia_vencimento_mensal - 1)
+              else n.vencimento end
+  from public.config_financeiro c
+  cross join lateral (select p_mes + (c.dia_vencimento_mensal - 1) as vencimento) n
+  cross join lateral (select interno.primeiro_mes_que_nasce(p_gerado_em) as mes) s
+  where c.id;
+$$;
+comment on function interno.vencimento_da_mensalidade(date, date) is
+  'O vencimento da mensalidade de um mês: o dia das configurações. Se o exercício só começou a ser gerado depois dele (a '
+  'rotina parada na virada), o vencimento seguinte ao dia da primeira geração.';
+
 drop function interno.gerar_cobrancas_pessoa(uuid, integer);
 create function interno.gerar_cobrancas_pessoa(p_pessoa_id uuid, p_exercicio integer, p_hoje date)
 returns integer
@@ -409,10 +432,11 @@ declare
   v_plano       public.tipo_valor;
   v_inicio      date := make_date(p_exercicio, 4, 1);
   v_primeiro    date;
-  -- o primeiro mês que ainda não venceu no dia em que se gera (nulo sem o dia: a volta do anual para o mensal)
-  v_de_hoje     date := interno.primeiro_mes_que_nasce(p_hoje);
+  -- o dia da primeira geração do exercício, para qualquer associado (o de hoje, se for esta)
+  v_gerado_em   date;
   v_meses       date[];
   v_competencia date;
+  v_vencimento  date;
   v_valor       numeric;
   v_criadas     integer := 0;
 begin
@@ -444,6 +468,10 @@ begin
   if v_primeiro > make_date(p_exercicio + 1, 3, 1) then
     return 0; -- admitido ou cadastrado depois do fim do exercício, ou o exercício inteiro venceu antes da liberação
   end if;
+  -- sem contar esta: o que nasce numa transação tem o criado_em igual ao now() dela
+  select coalesce((min(c.criado_em) at time zone 'America/Belem')::date, p_hoje) into v_gerado_em
+  from public.cobrancas c
+  where c.exercicio = p_exercicio and c.tipo in ('mensal', 'anual') and c.criado_em <> now();
 
   -- o anual só com valor anual em vigor no exercício; sem ele (de janeiro a março de 2027), o anual escolhido antes
   -- é cobrado como mensal (I-2 do portão do bloco 14)
@@ -455,7 +483,8 @@ begin
     -- o mês que já venceu no dia em que se gera também fica de fora (M3 e M5), menos o que a pessoa já tinha
     select array_agg(m.mes order by m.mes) into v_meses
     from unnest(interno.meses_ate_marco(v_primeiro, p_exercicio)) m (mes)
-    where coalesce(m.mes >= v_de_hoje, false) or interno.ja_tinha_o_mes(p_pessoa_id, m.mes);
+    where coalesce(interno.vencimento_da_mensalidade(m.mes, v_gerado_em) >= p_hoje, false)
+       or interno.ja_tinha_o_mes(p_pessoa_id, m.mes);
     if v_meses is null then
       return 0; -- o exercício inteiro já venceu
     end if;
@@ -472,7 +501,7 @@ begin
               -- na AGO; se ela já passou no dia em que se gera, com a primeira mensalidade (M4, como na liberação, R1)
               case when v_primeiro = v_inicio
                    then interno.vencimento_anual_liberada_em(p_exercicio, coalesce(p_hoje, v_config.cobranca_automatica_desde))
-                   else v_primeiro + (v_config.dia_vencimento_mensal - 1) end,
+                   else interno.vencimento_da_mensalidade(v_primeiro, v_gerado_em) end,
               v_assoc.categoria_contribuicao,
               interno.anual_dos_meses(v_assoc.categoria_contribuicao, v_meses),
               case when cardinality(v_meses) < 12 then 'Anual proporcional: ' || cardinality(v_meses) || ' meses (até março).' end,
@@ -495,7 +524,8 @@ begin
     continue when v_competencia < v_primeiro;
     -- nenhuma mensalidade nasce vencida, seja qual for o dia em que se gera (M3 e M5); a que a troca de plano ou a
     -- jubilação tinha cancelado não nasce: volta
-    continue when not coalesce(v_competencia >= v_de_hoje, false) and not interno.ja_tinha_o_mes(p_pessoa_id, v_competencia);
+    v_vencimento := interno.vencimento_da_mensalidade(v_competencia, v_gerado_em);
+    continue when not coalesce(v_vencimento >= p_hoje, false) and not interno.ja_tinha_o_mes(p_pessoa_id, v_competencia);
     v_valor := interno.valor_vigente(v_assoc.categoria_contribuicao, 'mensal', v_competencia);
     continue when v_valor is null;
     if not exists (
@@ -504,7 +534,7 @@ begin
         and (c.situacao <> 'cancelada' or c.cancelada_como = 'manual') and c.arquivado_em is null
     ) then
       insert into public.cobrancas (pessoa_id, exercicio, tipo, competencia, vencimento, categoria, valor)
-      values (p_pessoa_id, p_exercicio, 'mensal', v_competencia, v_competencia + (v_config.dia_vencimento_mensal - 1),
+      values (p_pessoa_id, p_exercicio, 'mensal', v_competencia, v_vencimento,
               v_assoc.categoria_contribuicao, v_valor);
       v_criadas := v_criadas + 1;
     end if;
@@ -813,4 +843,5 @@ grant execute on function interno.valor_conta(public.categoria_contribuicao, pub
 revoke all on function interno.valor_cobrado_no_instante(public.categoria_contribuicao, public.tipo_valor, date, timestamptz) from public, anon, authenticated;
 revoke all on function interno.valor_aprovado_linha(public.categoria_contribuicao, public.tipo_valor, date, date) from public, anon, authenticated;
 revoke all on function interno.ja_tinha_o_mes(uuid, date) from public, anon, authenticated;
+revoke all on function interno.vencimento_da_mensalidade(date, date) from public, anon, authenticated;
 revoke all on function interno.gerar_cobrancas_pessoa(uuid, integer, date) from public, anon, authenticated;

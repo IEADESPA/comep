@@ -171,6 +171,8 @@ export async function gerarDesdeAbril(db: PGlite, exercicio: number): Promise<nu
        from (select pessoa_id from public.associados where arquivado_em is null and situacao = 'ativo' order by numero_registro) a`,
     [exercicio],
   )
+  // o dia em que nasceram também é o de 1º de abril: dele sai o vencimento do mês que a rotina perdeu na virada
+  await db.query('update public.cobrancas set criado_em = make_date($1, 4, 1) where exercicio = $1 and criado_em > make_date($1, 4, 1)', [exercicio])
   return r.rows[0].n
 }
 
