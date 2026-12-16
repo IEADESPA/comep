@@ -225,7 +225,7 @@ describe('O pagamento do modelo exclusivo é registrado por outra pessoa (#173)'
       assert.equal(await recusa(m.receber(quem, c.modelo)), RECUSA)
     })
 
-    it('o acesso "Recibos" conta com a ficha arquivada e com a pessoa em outra igreja, até ser tirado ou a data passar', async () => {
+    it('o acesso "Recibos" conta com a ficha arquivada e com a pessoa em outra igreja, até ser tirado, arquivado ou a data passar', async () => {
       for (const mudar of [(p: string) => naFicha(p, 'arquivado_em = now()'), (p: string) => noVinculo(p, 'fim = current_date')]) {
         const c = await cena(false)
         await db.query("insert into public.igreja_acessos_recibos (igreja_id, pessoa_id, ate, dado_por) values ($1, $2, current_date, $3)", [c.igreja, c.pessoa, m.pessoa[m.pastor]])
@@ -240,9 +240,12 @@ describe('O pagamento do modelo exclusivo é registrado por outra pessoa (#173)'
       await naFicha(deFora.pessoa, 'arquivado_em = now()')
       assert.equal(await recusa(m.receber(deFora.quem, dona.modelo)), RECUSA)
 
-      const c = await cena(false)
-      await db.query("insert into public.igreja_acessos_recibos (igreja_id, pessoa_id, ate, dado_por) values ($1, $2, current_date - 1, $3)", [c.igreja, c.pessoa, m.pessoa[m.pastor]])
-      assert.equal(await recusa(m.receber(c.quem, c.modelo)), 'aceito', 'a data passou')
+      for (const fora of ['ate = current_date - 1', 'arquivado_em = now()']) {
+        const c = await cena(false)
+        await db.query("insert into public.igreja_acessos_recibos (igreja_id, pessoa_id, ate, dado_por) values ($1, $2, current_date, $3)", [c.igreja, c.pessoa, m.pessoa[m.pastor]])
+        await db.query(`update public.igreja_acessos_recibos set ${fora} where pessoa_id = $1`, [c.pessoa])
+        assert.equal(await recusa(m.receber(c.quem, c.modelo)), 'aceito', fora)
+      }
     })
 
     it('não barra quem não é parte: o ministro da igreja, quem deixou de presidir e quem, sem a ficha, nunca foi da igreja', async () => {
@@ -250,9 +253,12 @@ describe('O pagamento do modelo exclusivo é registrado por outra pessoa (#173)'
       assert.deepEqual(await m.souParte(ministro.quem), [])
       assert.equal(await recusa(m.receber(ministro.quem, ministro.modelo)), 'aceito')
 
-      const antigo = await cena(true)
-      await noVinculo(antigo.pessoa, 'pastor_presidente = false')
-      assert.equal(await recusa(m.receber(antigo.quem, antigo.modelo)), 'aceito')
+      // com a ficha ativa, a marca de quem presidiu não conta no vínculo encerrado nem no arquivado
+      for (const mudanca of ['pastor_presidente = false', 'fim = current_date', 'arquivado_em = now()']) {
+        const antigo = await cena(true)
+        await noVinculo(antigo.pessoa, mudanca)
+        assert.equal(await recusa(m.receber(antigo.quem, antigo.modelo)), 'aceito', mudanca)
+      }
 
       const outra = await cena(true)
       await naFicha(ministro.pessoa, 'arquivado_em = now()')
