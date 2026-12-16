@@ -54,8 +54,12 @@ test('o pagamento em dinheiro dá o recibo; a tesouraria imprime, o ministro bai
       await trocarPara(page, 'presidencia')
       await page.goto('financeiro')
       await abrirFuncao(page, 'Cobranças do ano', 'Contribuições')
+      // o "Gerar agora" fica só no computador (decisão de 10/12/2026): no celular, gera com a janela do computador e volta
+      const janelaDoCelular = celular ? page.viewportSize() : null
+      if (janelaDoCelular) await page.setViewportSize({ width: 1280, height: 800 })
       await page.getByRole('button', { name: 'Gerar agora' }).click()
       await expect(mensagemNaTela(page, /cobrança\(s\) gerada\(s\)/)).toBeVisible()
+      if (janelaDoCelular) await page.setViewportSize(janelaDoCelular)
 
       // 2. A tesouraria registra o pagamento recebido em dinheiro
       await trocarPara(page, 'tesouraria')

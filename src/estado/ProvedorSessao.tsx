@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { aoMudarSessao, DIAS_CONECTADO, entrouEm, sair as sairDoSistema, sessaoAtual, type Sessao } from '../dados/autenticacao'
+import { aoMudarSessao, DIAS_CONECTADO, entrouEm, sair as encerrarSessao, sessaoAtual, type Sessao } from '../dados/autenticacao'
 import { buscarMinhaConta, type ResultadoConta } from '../dados/perfis'
+import { conferirInscricao, desligarAoSair, desligarNoNavegador } from './avisosNoAparelho'
 import { ContextoSessao, type EstadoSessao, type ValorSessao } from './contexto'
 
 export function ProvedorSessao({ children }: { children: ReactNode }) {
@@ -8,13 +9,22 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
   const [sessao, setSessao] = useState<Sessao | null | undefined>(undefined)
   const [conta, setConta] = useState<{ usuarioId: string; resultado: ResultadoConta } | null>(null)
   const [versao, setVersao] = useState(0)
+  const [saindo, setSaindo] = useState(false)
 
   useEffect(() => {
     let ativo = true
     sessaoAtual().then((s) => {
       if (ativo) setSessao(s)
     })
-    const pararDeEscutar = aoMudarSessao((s) => setSessao(s))
+    const pararDeEscutar = aoMudarSessao((s, encerrou) => {
+      setSessao(s)
+      if (!encerrou) return
+      setSaindo(false)
+      // a saída em outra aba pode ser avisada com atraso, com a pessoa já de volta: aí os avisos continuam
+      void sessaoAtual().then((agora) => {
+        if (!agora) void desligarNoNavegador()
+      })
+    })
     return () => {
       ativo = false
       pararDeEscutar()
@@ -22,6 +32,22 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
   }, [])
 
   const usuarioId = sessao?.usuarioId
+
+  /**
+   * Sai deste aparelho: primeiro os avisos dele param (o banco só aceita com o login), depois a sessão termina (#101). A resposta
+   * do servidor pode chegar com a pessoa já de volta: depois dela, nada muda aqui (#164). Quem apaga o "Saindo…" e a conta é o
+   * fim da sessão neste aparelho, que vem antes.
+   */
+  const sair = useCallback(async () => {
+    setSaindo(true)
+    try {
+      await desligarAoSair()
+      await encerrarSessao()
+    } catch (erro) {
+      setSaindo(false)
+      throw erro
+    }
+  }, [])
 
   // A pessoa fica conectada no aparelho por 30 dias (parte 13; sem "confiar neste aparelho"): depois, entra de novo
   useEffect(() => {
@@ -35,14 +61,16 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
         } catch {
           // sem armazenamento: só não mostra o aviso na tela de entrar
         }
-        await sairDoSistema()
-        setConta(null)
+        await sair()
       }
     })
     return () => {
       ativo = false
     }
-  }, [usuarioId])
+  }, [usuarioId, sair])
+
+  // Mudou quem está conectado (ou a pessoa saiu): a conta de antes não fica
+  useEffect(() => () => setConta(null), [usuarioId])
 
   useEffect(() => {
     if (!usuarioId) return
@@ -61,11 +89,6 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
     setVersao((v) => v + 1)
   }, [])
 
-  const sair = useCallback(async () => {
-    await sairDoSistema()
-    setConta(null)
-  }, [])
-
   const valor = useMemo<ValorSessao>(() => {
     let estado: EstadoSessao
     if (sessao === undefined) estado = { situacao: 'carregando' }
@@ -75,8 +98,15 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
       const resultado = conta && conta.usuarioId === sessao.usuarioId ? conta.resultado : null
       estado = { situacao: 'logado', sessao, conta: resultado }
     }
-    return { estado, sair, recarregarConta }
-  }, [sessao, conta, sair, recarregarConta])
+    return { estado, sair, saindo, recarregarConta }
+  }, [sessao, conta, sair, saindo, recarregarConta])
+
+  // Entrou (ou abriu o sistema já conectada), em qualquer tela: este aparelho volta a receber os avisos de quem não parou
+  const { estado } = valor
+  const pessoaId = estado.situacao === 'logado' && estado.conta?.tipo === 'ok' ? estado.conta.conta.pessoaId : null
+  useEffect(() => {
+    if (pessoaId && !saindo) void conferirInscricao(pessoaId)
+  }, [pessoaId, saindo])
 
   return <ContextoSessao.Provider value={valor}>{children}</ContextoSessao.Provider>
 }
