@@ -7,8 +7,10 @@
 --     dia: o mês que já venceu nele não nasce, mesmo com o dia de vencimento mudado depois da liberação (M3) ou com a
 --     rotina parada no dia do vencimento (M5); e o anual inteiro de quem chega depois da AGO vence com a primeira
 --     mensalidade, como na liberação (M4; a R1 da rodada 42).
--- A rotina parada na virada do exercício (decisão do usuário de 16/12/2026, o I2 do portão): o mês que venceu antes da
--- primeira geração do exercício não se perde; nasce com o vencimento seguinte (parada de 1º a 10/04, abril vence em 10/05).
+-- A rotina parada na virada do exercício (o I2 do portão): parada de 1º a 10/04, abril não se perde, nasce vencendo em
+-- 10/05 (a coordenação do projeto, em 16/12/2026). A condição é uma só, o mês que venceu antes da primeira geração do
+-- exercício nasce com o vencimento seguinte; que ela valha também para a parada mais longa é escolha técnica, e o limite é
+-- o fim do exercício: com a rotina de volta só a partir de 11/03, ele não nasce mais.
 -- Na troca de plano: quem escolhe o anual e volta ao mensal continua devendo os meses que já devia, e só eles (o I1 do
 -- portão de 15/12/2026); e quem tem as 12 mensalidades e escolhe o anual depois da AGO vence com a primeira delas.
 -- O reajuste e o aviso dele (a 10.13) passam a ver os valores como a geração (o M1 do mesmo portão).
