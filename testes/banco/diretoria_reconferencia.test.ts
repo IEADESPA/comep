@@ -802,8 +802,7 @@ describe('A diretoria das igrejas: as correções da reconferência de 09/12/202
     // A reconferência da #147 (14/12/2026): R-B1, R-I1 e as guardas que nenhum teste segurava
     // -----------------------------------------------------------------
     /** Na dúvida, o acesso fica com quem tem, e a página e o aviso dizem isso, numa frase só. */
-    function ficaADuvida(r: Pick<Awaited<ReturnType<typeof varios>>, 'antes' | 'depois' | 'aviso'>, rotulo: string) {
-      const quem = `Presidente Fictício ${rotulo}`
+    function ficaADuvida(r: Pick<Awaited<ReturnType<typeof varios>>, 'antes' | 'depois' | 'aviso'>, rotulo: string, quem = `Presidente Fictício ${rotulo}`) {
       assert.deepEqual(r.depois, [quem], rotulo)
       assert.match(r.aviso, DUVIDA(quem), rotulo)
       assert.deepEqual(r.antes, [['duvida', quem]], rotulo)
@@ -839,7 +838,7 @@ describe('A diretoria das igrejas: as correções da reconferência de 09/12/202
         () => [
           { cargo: 'Presidente', nome: 'Presidente Fictício RBpres' },
           { cargo: 'Tesoureiro', nome: 'Tesoureiro Fictício RBpres' },
-          { cargo: 'Secretário', nome: 'Presidente Fictício Secretário' },
+          { cargo: 'Secretário', nome: 'Presidente Pereira Secretário' },
         ],
         [{ sai: 'Presidente', quem: 'Pres' }],
       )
@@ -1058,6 +1057,86 @@ describe('A diretoria das igrejas: as correções da reconferência de 09/12/202
       })
       assert.deepEqual(r.antes, [['passa', 'Ana Fictícia N3']])
       assert.deepEqual(r.depois, ['Eleito Fictício N3 Pres'])
+    })
+
+    // -----------------------------------------------------------------
+    // #161: o nome escrito à mão na ata que não é igual ao do cadastro (migração 20261216110000)
+    // -----------------------------------------------------------------
+    // [rótulo, o nome do cadastro, o nome como a ata escreve]
+    const NOMES_DIFERENTES: [string, string, string][] = [
+      ['Semultimo', 'Presidente Fictício Semultimo', 'Pr. Presidente Fictício'],
+      ['Filho', 'José Fictício dos Santos Filho', 'José dos Santos'],
+      ['Junior', 'Antônio Fictício de Souza Júnior', 'PR. ANTONIO DE SOUZA'],
+      ['Neto', 'Pedro Fictício Pereira Neto', 'Pedro Pereira'],
+      ['Primeiro', 'João Fictício da Costa', 'Pr. João'],
+    ]
+
+    it('#161: o nome na ata diferente do cadastro, e a parcial de outro cargo de quem tem o acesso: na dúvida, nada muda', async () => {
+      for (const [rotulo, cadastro, naAta] of NOMES_DIFERENTES) {
+        const r = await varios(`Nome${rotulo}`, (p) => [{ cargo: 'Pastor titular', nome: naAta }, { cargo: 'Tesoureiro', pessoa_id: p }], [{ sai: 'Tesoureiro', quem: 'Tes' }], { nome: cadastro })
+        ficaADuvida(r, rotulo, cadastro)
+      }
+    })
+
+    it('#161: o nome na ata diferente do cadastro, e a parcial do "Presidente da diretoria" de outra pessoa: na dúvida, nada muda', async () => {
+      for (const [rotulo, cadastro, naAta] of NOMES_DIFERENTES) {
+        const r = await varios(
+          `NomeDir${rotulo}`,
+          () => [{ cargo: 'Pastor titular', nome: naAta }, { cargo: 'Presidente da diretoria', nome: `Leigo Fictício ${rotulo}` }],
+          [{ sai: 'Presidente da diretoria', quem: 'Dir' }],
+          { nome: cadastro },
+        )
+        ficaADuvida(r, rotulo, cadastro)
+      }
+    })
+
+    it('#161: os parentes e quem só tem um nome em comum não são quem tem o acesso: o acesso passa ao eleito', async () => {
+      const r = await varios(
+        'NomeOutros',
+        (p) => [
+          { cargo: 'Pastor titular', pessoa_id: p },
+          { cargo: 'Tesoureiro', nome: 'Maria Batista da Silva' }, // os mesmos sobrenomes
+          { cargo: 'Secretário', nome: 'João Pereira da Costa' }, // o primeiro nome (e o "da")
+          { cargo: 'Vice-presidente', nome: 'Pr. Silva' }, // só o último
+        ],
+        [{ sai: 'Pastor titular', quem: 'Tit' }],
+        { nome: 'João Batista da Silva' },
+      )
+      assert.deepEqual(r.antes, [['passa', 'João Batista da Silva']])
+      assert.deepEqual(r.depois, ['Eleito Fictício NomeOutros Tit'])
+    })
+
+    it('#161: interno.linha_pode_ser_de, nome a nome', async () => {
+      // [o nome na ata, o nome do cadastro, pode ser a mesma pessoa?]
+      const casos: [string | null, string | null, boolean][] = [
+        ['João Batista da Silva', 'João Batista da Silva', true],
+        ['Pr. JOÃO SILVA.', 'João Batista da Silva', true],
+        ['João Batista', 'João Batista da Silva', true],
+        ['João Batista da Sliva', 'João Batista da Silva', true],
+        ['Pr. João', 'João Batista da Silva', true],
+        ['José dos Santos', 'José dos Santos Filho', true],
+        ['José dos Santos Filho', 'José dos Santos', true],
+        ['Maria Aparecida de Souza', 'Maria', true], // o cadastro com um nome só
+        ['João Pereira da Costa', 'João Batista da Silva', false], // em comum, só o primeiro nome e o "da"
+        ['Ana Costa e Lima', 'Ana Souza e Silva', false],
+        ['Ana de Lima', 'Ana de Souza', false],
+        ['Ana do Carmo', 'Ana do Nascimento', false],
+        ['Ana das Neves', 'Ana das Dores', false],
+        ['Ana dos Reis', 'Ana dos Santos', false],
+        ['Maria Batista da Silva', 'João Batista da Silva', false],
+        ['Pr. Silva', 'João Batista da Silva', false],
+        ['Joãozinho Silvano', 'João Batista da Silva', false], // pedaço de palavra não conta
+        ['João Batistela', 'João Batista da Silva', false],
+        ['Mariana Souza', 'Maria', false],
+        ['   ', 'João Batista da Silva', false],
+        [null, 'João Batista da Silva', false],
+        ['João Silva', '', false],
+        ['João Silva', null, false],
+      ]
+      for (const [naAta, cadastro, esperado] of casos) {
+        const r = await um<{ r: boolean }>('select interno.linha_pode_ser_de(null, $1, $2, $3) as r', [naAta, pessoa[secretaria], cadastro])
+        assert.equal(r.r, esperado, `${naAta} / ${cadastro}`)
+      }
     })
   })
 
