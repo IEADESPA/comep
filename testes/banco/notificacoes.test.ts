@@ -487,6 +487,9 @@ describe('Fase 5.5, parte 11 — as notificações', () => {
       await assert.rejects(registrar(outro, noOutro), recusa)
       // o login que não diz qual é a sessão também não registra
       await assert.rejects(registrar(outro, null), recusa)
+      // nem a sessão aberta de outra pessoa
+      const outraPessoa = await criarUsuario(db, 'outro.login@teste.local', 'Outra Pessoa Fictícia')
+      await assert.rejects(registrar(outro, outraPessoa), recusa)
       assert.deepEqual(await ativos(), [doEste])
 
       // este aparelho continua, e quem entra de novo no outro volta a receber nele

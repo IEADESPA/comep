@@ -26,7 +26,7 @@ begin
   -- uma inscrição por vez para a mesma pessoa (duas ao mesmo tempo não passam do limite)
   perform pg_advisory_xact_lock(hashtextextended('comep: aparelhos de ' || v_eu::text, 0));
   -- só com o login aberto: o token diz qual é a sessão, e a lista das abertas é a da Auth
-  if not exists (select 1 from auth.sessions s where s.id = (auth.jwt() ->> 'session_id')::uuid) then
+  if not exists (select 1 from auth.sessions s where s.id = (auth.jwt() ->> 'session_id')::uuid and s.user_id = auth.uid()) then
     raise exception 'Entre de novo no sistema para receber os avisos neste aparelho.' using errcode = '42501';
   end if;
 
