@@ -11,7 +11,9 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import type { DadosCredencial, PacoteCredenciais } from '../../src/dados/credencial.ts'
 import type { ContextoSessao } from '../../src/estado/contexto.ts'
 import { faltasParaImprimir, fotoCarregou } from '../../src/utilitarios/impressao.ts'
-import { DADOS_EXEMPLO } from '../../src/utilitarios/modeloCredencial.ts'
+import { DADOS_EXEMPLO, MODELO_PADRAO, valoresDaCredencial } from '../../src/utilitarios/modeloCredencial.ts'
+import type { FaceCredencial } from '../../src/componentes/CartaoCredencial.tsx'
+import type { desenhados } from './apoio/jsxDeMentira.ts'
 import { montar } from './apoio/montar.ts'
 import type { cargaPronta } from './apoio/useCarregarDeMentira.ts'
 
@@ -40,6 +42,8 @@ describe('o que impede a impressão', () => {
 type Telas = Record<'MinhaCredencial' | 'ImprimirMinhaCredencial' | 'CredencialDe' | 'ImprimirCredenciais', ComponentType> & {
   cargaPronta: typeof cargaPronta
   ContextoSessao: typeof ContextoSessao
+  FaceCredencial: typeof FaceCredencial
+  desenhados: typeof desenhados
 }
 
 const PESSOA = DADOS_EXEMPLO.pessoa_id
@@ -51,10 +55,12 @@ describe('as telas de impressão', () => {
     telas = await montar<Telas>(
       'credencial-trava-da-impressao',
       `export { MinhaCredencial, ImprimirMinhaCredencial, CredencialDe, ImprimirCredenciais } from './src/telas/credencial/Credenciais'
+       export { FaceCredencial } from './src/componentes/CartaoCredencial'
        export { ContextoSessao } from './src/estado/contexto'
+       export { desenhados } from './testes/unidade/apoio/jsxDeMentira'
        export { cargaPronta } from './testes/unidade/apoio/useCarregarDeMentira'`,
       { VITE_SUPABASE_URL: 'https://exemplo.invalido', VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_ficticia', BASE_URL: '/' },
-      { 'src/estado/useCarregar.ts': 'testes/unidade/apoio/useCarregarDeMentira.ts' },
+      { 'src/estado/useCarregar.ts': 'testes/unidade/apoio/useCarregarDeMentira.ts', 'react/jsx-runtime': 'testes/unidade/apoio/jsxDeMentira.ts' },
     )
     // o endereço do QR Code sai do navegador
     Object.assign(globalThis, { window: { location: { origin: 'https://exemplo.invalido' } } })
@@ -69,9 +75,11 @@ describe('as telas de impressão', () => {
     ...mudancas,
   })
 
-  function desenhar(tela: keyof Omit<Telas, 'cargaPronta' | 'ContextoSessao'>, credenciais: DadosCredencial[]): string {
+  type Tela = 'MinhaCredencial' | 'ImprimirMinhaCredencial' | 'CredencialDe' | 'ImprimirCredenciais'
+  function desenhar(tela: Tela, credenciais: DadosCredencial[]): string {
     const pacote: PacoteCredenciais = { fim_mandato: '2029-12-31', texto_verso: 'Credencial pessoal.', modelo: null, modelos: {}, credenciais }
     telas.cargaPronta.atual = { situacao: 'ok', dados: pacote }
+    telas.desenhados.length = 0
     const sessao = { estado: { situacao: 'logado', sessao: {}, conta: { tipo: 'ok', conta: { pessoaId: PESSOA, nome: DADOS_EXEMPLO.nome, perfis: ['ministro'] } } }, sair: async () => {}, recarregarConta: () => {} }
     return renderToStaticMarkup(
       h(
@@ -137,6 +145,67 @@ describe('as telas de impressão', () => {
       assert.deepEqual(naFolha(html), ['Ana Fictícia'], tela)
       assert.deepEqual(botoesDeImprimir(html), ['Imprimir 1 folha'], tela)
     }
+  })
+
+  it('o botão só imprime com todas as imagens das fotos inteiras na folha', () => {
+    const inteira = { complete: true, naturalWidth: 300 }
+    const casos: [string, (typeof inteira | null)[], number][] = [
+      ['todas inteiras', [inteira, inteira], 1],
+      ['uma com erro', [inteira, { complete: true, naturalWidth: 0 }], 0],
+      ['uma ainda carregando', [{ complete: false, naturalWidth: 0 }, inteira], 0],
+      ['uma sem endereço', [inteira, null], 0],
+    ]
+    for (const tela of ['ImprimirMinhaCredencial', 'ImprimirCredenciais'] as const) {
+      for (const [caso, imagens, vezes] of casos) {
+        desenhar(tela, [pessoa(1, 'Ana Fictícia'), pessoa(2, 'Bento Fictício')])
+        const botao = telas.desenhados.find((e) => e.tipo === 'button' && String(e.props.children).startsWith('Imprimir'))
+        let impressoes = 0
+        // a folha, como o navegador a teria: um par por credencial, com a caixa da foto e a imagem
+        const folha = imagens.map((img) => ({ querySelectorAll: () => [{ querySelector: () => img }], getAttribute: () => 'Credencial de Fictício para dobrar' }))
+        Object.assign(globalThis, { document: { querySelectorAll: () => folha } })
+        Object.assign(globalThis.window, { print: () => impressoes++ })
+        try {
+          ;(botao!.props.onClick as () => void)()
+        } finally {
+          Reflect.deleteProperty(globalThis, 'document')
+        }
+        assert.equal(impressoes, vezes, `${tela}: ${caso}`)
+      }
+    }
+  })
+
+  it('a caixa da foto só fica "pronta" quando a imagem chega inteira (é o que deixa o cartão ir para o papel no Ctrl+P)', () => {
+    const face = (foto: string | null) => {
+      telas.desenhados.length = 0
+      const html = renderToStaticMarkup(
+        h(telas.FaceCredencial, { lado: 'frente', modelo: MODELO_PADRAO, valores: valoresDaCredencial(DADOS_EXEMPLO, ''), nome: 'Ana Fictícia', foto, urlQr: 'https://exemplo.invalido/v' }),
+      )
+      const caixa = telas.desenhados.find((e) => String(e.props.className).split(' ').includes('cr-foto'))!
+      const imagem = telas.desenhados.find((e) => e.tipo === 'img' && e.props.alt === 'Foto de Ana Fictícia')
+      return { html, caixa, imagem }
+    }
+    // antes de a imagem chegar (ou sem o endereço dela), não está pronta
+    for (const foto of [null, 'https://exemplo.invalido/foto-1.jpg']) {
+      const { html } = face(foto)
+      assert.ok(html.includes('class="cr-el cr-foto"') && !html.includes('cr-foto-pronta'), String(foto))
+    }
+    // chegou: a caixa ganha a classe; a imagem que dá erro não chama o onLoad
+    const { imagem } = face('https://exemplo.invalido/foto-1.jpg')
+    const ganhou: string[] = []
+    ;(imagem!.props.onLoad as (e: unknown) => void)({ currentTarget: { parentElement: { classList: { add: (c: string) => ganhou.push(c) } } } })
+    assert.deepEqual(ganhou, ['cr-foto-pronta'])
+    assert.equal(imagem!.props.onError, undefined)
+  })
+
+  it('a foto trocada começa de novo: a caixa é outra, sem a classe da foto de antes', () => {
+    const chaveDaFoto = (foto: string | null) => {
+      const item = telas.desenhados
+      item.length = 0
+      renderToStaticMarkup(h(telas.FaceCredencial, { lado: 'frente', modelo: MODELO_PADRAO, valores: valoresDaCredencial(DADOS_EXEMPLO, ''), nome: 'Ana Fictícia', foto, urlQr: 'x' }))
+      return item.find((e) => String(e.props.className).split(' ').includes('cr-foto'))!.chave
+    }
+    assert.notEqual(chaveDaFoto('https://exemplo.invalido/foto-1.jpg'), chaveDaFoto('https://exemplo.invalido/foto-2.jpg'))
+    assert.notEqual(chaveDaFoto(null), chaveDaFoto('https://exemplo.invalido/foto-1.jpg'))
   })
 
   it('a credencial na tela continua aparecendo; sem a foto ou o CPF, só não vai para o papel (a impressão do navegador)', () => {

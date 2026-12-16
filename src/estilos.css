@@ -3733,11 +3733,15 @@ fieldset .caixa-marcar + .caixa-marcar {
   object-fit: cover;
 }
 
-/* "sem foto" é aviso de tela: no papel, a caixa da foto sai em branco. E a credencial inteira não sai enquanto o endereço
-   da foto não chega, nem pela impressão do próprio navegador (o botão Imprimir confere e diz de quem é) */
+/* "sem foto" é aviso de tela: não vai para o papel. E a credencial inteira não sai enquanto a imagem da foto não está
+   pronta (sem endereço, carregando ou com erro), nem pela impressão do próprio navegador (o botão Imprimir confere e diz de
+   quem é). São duas regras: o navegador que não conhece :has() ignora só a segunda */
 @media print {
-  .cr-foto span,
-  :is(.par-impressao, .credencial-dupla, .credencial-nova):has(.cr-foto > span) {
+  .cr-foto span {
+    visibility: hidden;
+  }
+
+  :is(.par-impressao, .credencial-dupla, .credencial-nova):has(.cr-foto:not(.cr-foto-pronta)) {
     visibility: hidden;
   }
 }
