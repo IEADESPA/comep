@@ -1138,6 +1138,54 @@ describe('A diretoria das igrejas: as correções da reconferência de 09/12/202
         assert.equal(r.r, esperado, `${naAta} / ${cadastro}`)
       }
     })
+
+    // -----------------------------------------------------------------
+    // #171: "ele continua presidente" só pelo nome escrito na ata também é dúvida, com o aviso (migração 20261216140000)
+    // -----------------------------------------------------------------
+    it('#171: quem tem o acesso sai do "Pastor titular", e o cargo de presidente que fica só tem o nome parecido com o dele: nada muda, e a página e o aviso dizem', async () => {
+      // [rótulo, o cargo de presidente que fica, o nome dele na ata, o "Pastor titular" que sai é ligado ao cadastro?]
+      const FICA: [string, string, string, boolean][] = [
+        ['FicaSobrenome', 'Presidente da diretoria', 'João Batista Pereira', true],
+        ['FicaPrimeiro', 'Presidente', 'Pr. Carlos João', true],
+        ['FicaUltimo', 'Presidente da diretoria', 'João Pereira Silva', true],
+        ['FicaIgual', 'Presidente', 'João Batista da Silva', true],
+        ['FicaSemLigacao', 'Presidente', 'João Batista da Silva', false],
+      ]
+      for (const [rotulo, cargo, naAta, ligado] of FICA) {
+        const r = await varios(
+          rotulo,
+          (p) => [{ cargo: 'Pastor titular', ...(ligado ? { pessoa_id: p } : { nome: 'Pr. João Batista' }) }, { cargo, nome: naAta }, { cargo: 'Tesoureiro', nome: `Leigo Fictício ${rotulo}` }],
+          [{ sai: 'Pastor titular', quem: 'Tit' }],
+          { nome: 'João Batista da Silva' },
+        )
+        ficaADuvida(r, rotulo, 'João Batista da Silva')
+      }
+    })
+
+    it('#171: lançada pela secretaria na ficha (sem a página de conferir), o aviso chega também a quem lançou', async () => {
+      const r = await varios(
+        'FicaFicha',
+        (p) => [{ cargo: 'Pastor titular', pessoa_id: p }, { cargo: 'Presidente da diretoria', nome: 'João Pereira Silva' }],
+        [{ sai: 'Pastor titular', quem: 'Tit' }],
+        { nome: 'João Batista da Silva', pelaFicha: true },
+      )
+      assert.deepEqual(r.depois, ['João Batista da Silva'])
+      assert.match(r.aviso, DUVIDA('João Batista da Silva'))
+      assert.match(await avisoDaParcial(secretaria), /^Igreja Missão Fictícia FicaFicha: .*O acesso de presidente da igreja continua com João Batista da Silva: pela ata/)
+    })
+
+    it('#171: ele continua num cargo de presidente ligado ao cadastro: nada muda, e nem a página nem o aviso falam do acesso (mesmo com outro nome parecido na ata)', async () => {
+      const r = await varios(
+        'FicaLigado',
+        (p) => [{ cargo: 'Pastor titular', pessoa_id: p }, { cargo: 'Presidente da diretoria', pessoa_id: p }, { cargo: 'Pastor presidente', nome: 'João Pereira Silva' }],
+        [{ sai: 'Pastor titular', quem: 'Tit' }],
+        { nome: 'João Batista da Silva' },
+      )
+      assert.deepEqual(r.antes, [])
+      assert.deepEqual(r.depois, ['João Batista da Silva'])
+      assert.match(r.aviso, /foi conferida/)
+      assert.doesNotMatch(r.aviso, /acesso/)
+    })
   })
 
   // -------------------------------------------------------------------
