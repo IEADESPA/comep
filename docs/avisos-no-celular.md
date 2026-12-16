@@ -74,6 +74,14 @@ Cada rodada do envio também gera os avisos com data: os documentos da igreja 60
 ## Como funciona
 
 - **Quem recebe:** só quem ativou, e só no aparelho em que ativou.
+- **Quem sai do sistema num aparelho para de receber ali** (issue #101), e os outros aparelhos da pessoa continuam:
+  - no "Sair", e quando acabam os 30 dias conectado, o aparelho sai da lista dos que recebem e o navegador cancela a inscrição;
+  - sem internet, ou com o banco sem responder em 3 segundos, a pessoa sai do mesmo jeito: a inscrição cancelada no navegador basta, e o envio seguinte a arquiva (404 ou 410);
+  - em "Sair de todos os outros aparelhos" (Meu perfil › Segurança), os outros saem da lista, e este continua recebendo. Se desligar os avisos falhar, a saída deles vale do mesmo jeito, e a tela avisa para tentar de novo;
+  - a sessão encerrada em outro lugar: o navegador cancela a inscrição quando o sistema é aberto naquele aparelho, ou na hora em que o login de uma aba aberta seria renovado;
+  - ao entrar de novo, em qualquer tela, quem tinha ativado volta a receber naquele aparelho, menos quem tinha parado de receber ali. O sistema confere isso uma vez, quando a pessoa entra ou abre o sistema já conectada, e nunca pede a permissão do navegador sem um toque dela. Se a conferência falhar (sem internet, por exemplo), o Início tenta de novo. Meu perfil › Avisos mostra como está e tem o botão "Receber os avisos neste aparelho";
+  - registrar o aparelho pede o login aberto (issue #166). Se o banco não aceitar o registro, ninguém vê erro ao entrar: Meu perfil › Avisos diz que o aparelho não está recebendo, e o botão pede para entrar de novo no sistema. A tela só diz que os avisos chegam quando o aparelho está na lista do banco.
+- **"Parar de receber neste aparelho" dura** (issue #159): a escolha fica guardada no aparelho, separada por pessoa. Abrir o sistema, ou sair e entrar de novo, não liga os avisos; "Receber os avisos neste aparelho" liga. Os outros aparelhos da pessoa, e quem mais usa aquele aparelho, não mudam. "Tirar" este aparelho da lista é o mesmo que parar nele. Com os dados do site apagados ou bloqueados no navegador, a escolha se perde.
 - **O que chega:**
   - os assuntos que a pessoa deixou ligados;
   - o recado da secretaria e o pedido de associação chegam sempre (do pedido: a pendência, o "vai para a Assembleia Ordinária", a aprovação, com o número de associado, e a recusa, sem o motivo, que fica no Meu pedido; issue #154).

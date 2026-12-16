@@ -192,7 +192,9 @@ a.botao {
   text-decoration: none;
 }
 
-.botao:disabled {
+.botao:disabled,
+.lateral-sair:disabled,
+.menu-celular-sair:disabled {
   opacity: 0.6;
   cursor: wait;
 }
@@ -686,6 +688,12 @@ fieldset + fieldset {
 .painel-avisos-cabecalho h2 {
   margin: 0;
   font-size: 17px;
+}
+
+/* o toque que o banco não gravou (#143) */
+.painel-avisos-cabecalho + .erro {
+  margin-top: 8px;
+  font-size: 13.5px;
 }
 
 .botao-link {

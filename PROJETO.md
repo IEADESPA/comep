@@ -85,7 +85,7 @@ Organizar a gestão do Conselho em um único sistema gratuito, instalável no no
 
 ### 4.2 Ministros (perfil do associado)
 
-- Dados pessoais, contato, título ministerial (Pastor(a), Evangelista, Presbítero, Apóstolo(a), Bispo(a) — decisão 9; a lista fica em Configurações), data de consagração, igreja e denominação.
+- Dados pessoais, contato, título ministerial (Pastor(a), Evangelista, Presbítero(a), Apóstolo(a), Bispo(a), Ancião, Missionário(a), Diácono / Diaconisa, Cooperador(a) — decisão 9, ampliada em 16/12/2026; a lista fica em Configurações), data de consagração, igreja e denominação.
 - Foto (comprimida automaticamente no celular antes do envio).
 - Comprovante do título. RG/CPF digitalizados **não** são exigidos pelo estatuto e não são pedidos no cadastro (LGPD).
 - **A correção com o documento** (rodada 35, aprovada em 25/11/2026). O dado que exige prova só sai com o documento anexo, e quem anexa escolhe que documento é:
@@ -310,6 +310,8 @@ Decisões de 12/11/2026 (administrador técnico, com base na credencial que já 
   - **A principal é a notificação no celular pelo navegador** (push), sem custo e mesmo com o aplicativo fechado: a convocação, os prazos, os documentos e a contribuição. **Sem e-mail e sem SMS.**
   - **O sino** mostra as notificações de cada pessoa, guardadas no banco: o "lido" vale em todos os aparelhos. Elas nascem quando as coisas acontecem: a assembleia ou a reunião convocada (todos os associados), a votação aberta (quem pode votar), o pedido de AGE (quem pode assinar), o aviso novo no mural (quem é do COMEP), a pendência no pedido de associação, o comprovante conferido e o item da igreja devolvido. Os documentos da igreja 60 e 30 dias antes de vencer e a igreja suspensa (urgente) saem uma vez por dia, para o pastor presidente.
   - **Ativar no primeiro acesso:** o Início pergunta "Receber os avisos no celular?". Em Meu perfil › Avisos, a pessoa escolhe o que chega no celular e o **silêncio à noite** (das 22h às 7h, só o urgente). O recado da secretaria e o pedido de associação chegam sempre.
+  - **Sair do sistema desliga os avisos daquele aparelho** (#101); os outros aparelhos da pessoa continuam. "Sair de todos os outros aparelhos" desliga os avisos deles. Ao entrar de novo, em qualquer tela, quem tinha ativado volta a receber ali.
+  - **"Parar de receber neste aparelho" dura até a pessoa ativar de novo** (#159): a escolha vale por pessoa e por aparelho, também depois de sair e entrar.
   - **O WhatsApp é um botão da secretaria**, nunca envio automático: na ficha do ministro, "Falar pelo WhatsApp" escolhe a mensagem pronta (contribuição, assembleia, credencial ou livre), deixa ajustar e abre o WhatsApp de quem clica com o texto. Ao lado, "Mandar pelo aplicativo" põe a mesma mensagem no sino da pessoa.
   - **"Lembrar todos"** (Financeiro › Contribuições): o lembrete vai para quem está em atraso e ainda não mandou o comprovante, uma vez por dia.
   - **O envio** é a função `enviar-avisos` do Supabase, com o par de chaves do envio (VAPID) nos *Secrets* e o agendamento a cada 5 minutos. Para ligar: `docs/avisos-no-celular.md`. Até lá, os avisos ficam no sino.
@@ -755,7 +757,7 @@ As perguntas 1 a 14 foram levadas à diretoria em 11/11/2026. As primeiras respo
 | 6. Quórum | 1ª chamada: 50% + 1 dos associados aptos. 2ª chamada: com os presentes | Quórum calculado sobre os associados em dia na data da assembleia |
 | 7. Reuniões mensais | Não têm efeito de AGO nem de AGE. A justificativa de falta vai ao 1º secretário | Reunião mensal registra presença e faltas, sem votações de assembleia; o 1º secretário aceita ou recusa a justificativa. Continua pendente: têm dia fixo? |
 | 8. Carteirinha | Validade de 4 anos, correspondente ao pleito | **Respondida em 12/11/2026** (seção 4.5): o QR Code mostra a validade de agora, sem data impressa e sem reimpressão. **Revista em 13/11/2026:** a credencial traz "Válida até" (fim do mandato); a digital passa sozinha para o mandato seguinte e a impressa é impressa de novo a cada mandato |
-| 9. Títulos aceitos *(12/11/2026)* | Pastor(a), Evangelista, Presbítero, Apóstolo(a), Bispo(a) | Lista aplicada; "Missionário" e "Líder" (provisórios) arquivados. A lista continua editável em Configurações |
+| 9. Títulos aceitos *(12/11/2026; ampliada em 16/12/2026)* | Pastor(a), Evangelista, Presbítero(a), Apóstolo(a), Bispo(a), Ancião, Missionário(a), Diácono / Diaconisa, Cooperador(a) | Lista aplicada na produção em 16/12/2026 (#168). "Missionário", arquivado em 12/11, voltou como "Missionário(a)"; "Líder" continua arquivado. Ficam de fora Reverendo (é o tratamento do pastor), Líder, Dirigente e Obreiro (são funções). A lista continua editável em Configurações |
 | 10. Diretoria atual *(12/11/2026)* | A composição completa não está disponível; só se tem o presidente | No lançamento, o presidente é cadastrado e recebe o perfil Presidência. Os demais cargos recebem os perfis em "Perfis de acesso" quando forem informados (e, na Fase 4, pelos mandatos) |
 | 14. Dados para o site *(12/11/2026)* | Ainda não há (CNPJ, sede, contatos) | O site mostra "—"; a diretoria preenche em Configurações → Dados do COMEP no site, e o site atualiza na hora |
 
@@ -858,7 +860,7 @@ Antes da Fase 5, uma entrega de ajustes (**4.5**) acerta as regras das fases 2 e
 O COMEP é o Conselho de **Ministros** Evangélicos de Parauapebas, não um conselho de pastores.
 
 1. **"Presidente da igreja", não "pastor presidente"**, em todo texto que uma pessoa lê: telas, botões, etiquetas, mensagens de erro, avisos do sino e ajuda. O item da conferência é "Presidente e diretoria". O "pastor" que quer dizer qualquer associado passa a "o ministro".
-2. **O título ministerial "Pastor(a)" fica**, com Evangelista, Presbítero, Apóstolo e Bispo.
+2. **O título ministerial "Pastor(a)" fica**, com Evangelista, Presbítero, Apóstolo e Bispo (a lista cresceu em 16/12/2026: a decisão 9).
 3. **O site público** fala em "ministros", não em "pastores e líderes".
 4. **Os nomes internos ficam** (a coluna `pastor_presidente`, a função `tornar_pastor_presidente`, as variáveis).
 5. **A função gravada pelo sistema** nos vínculos ("Pastor presidente") passa a "Presidente da igreja". As funções escritas à mão não mudam.

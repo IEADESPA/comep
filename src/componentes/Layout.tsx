@@ -63,7 +63,7 @@ function itensCurtos(caminho: string, semPerfil: boolean): ItemCurto[] {
 }
 
 export function Layout() {
-  const { estado, sair } = useSessao()
+  const { estado, sair, saindo } = useSessao()
   const { pathname, search, key: chaveDaTela } = useLocation()
   const areaConteudo = useRef<HTMLElement>(null)
   // o painel aberto (sino ou menu) vale só na tela em que foi aberto: trocou de tela, fecha
@@ -161,8 +161,8 @@ export function Layout() {
               <strong title={conta.nome}>{conta.nome}</strong>
               <span>{papelDe(conta.perfis)}</span>
             </span>
-            <button type="button" className="lateral-sair" onClick={() => void sair()}>
-              Sair
+            <button type="button" className="lateral-sair" disabled={saindo} onClick={() => void sair()}>
+              {saindo ? 'Saindo…' : 'Sair'}
             </button>
           </div>
         )}
@@ -303,9 +303,9 @@ export function Layout() {
                   </button>
                 </li>
                 <li>
-                  <button type="button" className="menu-celular-item menu-celular-sair" onClick={() => void sair()}>
+                  <button type="button" className="menu-celular-item menu-celular-sair" disabled={saindo} onClick={() => void sair()}>
                     <Icone nome="sair" />
-                    Sair
+                    {saindo ? 'Saindo…' : 'Sair'}
                   </button>
                 </li>
               </ul>

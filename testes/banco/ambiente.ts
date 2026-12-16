@@ -1,6 +1,6 @@
 // Banco PostgreSQL de teste que roda dentro do Node (PGlite), sem Docker e sem internet.
 // Aplica as mesmas migrações de supabase/migrations e imita o mínimo do Supabase
-// (papéis anon/authenticated, tabela auth.users e a função auth.uid()).
+// (papéis anon/authenticated, tabelas auth.users e auth.sessions e as funções auth.uid() e auth.jwt()).
 // Serve para testar as regras de acesso (RLS) antes de cada publicação.
 // A conferência final continua sendo no projeto Supabase de teste.
 
@@ -30,6 +30,10 @@ const IMITACAO_SUPABASE = `
     select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
   $$;
   grant execute on function auth.uid() to anon, authenticated, service_role;
+  create function auth.jwt() returns jsonb language sql stable as $$
+    select nullif(current_setting('request.jwt.claims', true), '')::jsonb
+  $$;
+  grant execute on function auth.jwt() to anon, authenticated, service_role;
   -- Sessões abertas (a troca de senha por código encerra as sessões do login)
   create table auth.sessions (id uuid primary key default gen_random_uuid(), user_id uuid not null);
   create table auth.refresh_tokens (id bigserial primary key, user_id varchar(255), token varchar(255));
@@ -183,7 +187,10 @@ export async function aplicarMigracao(db: PGlite, comecoDoNome: string): Promise
   await aplicar(db, achadas[0])
 }
 
-/** Simula alguém criando login no app (com metadados extras, ex.: código de acesso). Devolve o id do usuário. */
+/**
+ * Simula alguém criando login no app (com metadados extras, ex.: código de acesso), já com uma sessão aberta, de mesmo id
+ * do usuário (a que o `como` usa). Devolve o id do usuário.
+ */
 export async function criarUsuario(
   db: PGlite,
   email: string,
@@ -194,6 +201,7 @@ export async function criarUsuario(
     'insert into auth.users (email, raw_user_meta_data) values ($1, $2::jsonb) returning id',
     [email, JSON.stringify({ ...(nome ? { nome } : {}), ...extras })],
   )
+  await db.query('insert into auth.sessions (id, user_id) values ($1, $1)', [resultado.rows[0].id])
   return resultado.rows[0].id
 }
 
@@ -206,15 +214,21 @@ export async function darPerfil(db: PGlite, usuarioId: string, perfil: string): 
   )
 }
 
-/** Roda as consultas como um usuário logado no app (ou como visitante, se usuarioId = null). */
-export async function como<T>(db: PGlite, usuarioId: string | null, acao: () => Promise<T>): Promise<T> {
-  await db.query("select set_config('request.jwt.claim.sub', $1, false)", [usuarioId ?? ''])
+/**
+ * Roda as consultas como um usuário logado no app (ou como visitante, se usuarioId = null). `sessao`: a sessão que o token traz;
+ * sem dizer, é a que o criarUsuario abriu.
+ */
+export async function como<T>(db: PGlite, usuarioId: string | null, acao: () => Promise<T>, sessao: string | null = usuarioId): Promise<T> {
+  await db.query("select set_config('request.jwt.claim.sub', $1, false), set_config('request.jwt.claims', $2, false)", [
+    usuarioId ?? '',
+    usuarioId ? JSON.stringify({ sub: usuarioId, ...(sessao ? { session_id: sessao } : {}) }) : '',
+  ])
   await db.exec(usuarioId ? 'set role authenticated' : 'set role anon')
   try {
     return await acao()
   } finally {
     await db.exec('reset role')
-    await db.query("select set_config('request.jwt.claim.sub', '', false)")
+    await db.query("select set_config('request.jwt.claim.sub', '', false), set_config('request.jwt.claims', '', false)")
   }
 }
 

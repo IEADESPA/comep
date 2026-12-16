@@ -50,6 +50,31 @@ async function abrirSino(page: Page) {
   return lista
 }
 
+/** Carrega o Início, abre o sino (que lê os avisos de novo) e devolve o painel e os avisos da lista que o banco disse não lidos. */
+async function abrirOSinoELer(page: Page) {
+  await page.goto('painel')
+  const leitura = page.waitForResponse((r) => r.url().includes('/rpc/minhas_notificacoes') && r.ok())
+  const sino = await abrirSino(page)
+  const { itens } = (await (await leitura).json()) as { itens: { id: string; lida_em: string | null }[] }
+  return { sino, naoLidos: itens.filter((n) => n.lida_em === null).map((n) => n.id) }
+}
+
+/**
+ * A presidência manda um recado ao ministro de teste, pela ficha dele. No teto de 30 recados do dia, falha dizendo o
+ * motivo: sem o recado não há aviso não lido, e quem chama não teria o que provar.
+ */
+async function mandarRecadoAoMinistro(page: Page, texto: string) {
+  await abrirFichaDoMinistro(page, MINISTRO)
+  await page.getByRole('button', { name: 'Falar pelo WhatsApp' }).click()
+  const conversa = page.getByRole('region', { name: 'Falar com o ministro' })
+  await conversa.getByLabel('Mensagem pronta').selectOption('livre')
+  await conversa.getByLabel('A mensagem (pode mudar antes de mandar)').fill(texto)
+  await conversa.getByRole('button', { name: 'Mandar pelo aplicativo' }).click()
+  const teto = page.getByRole('alert').filter({ hasText: /recados para esta pessoa hoje/ })
+  await expect(mensagemNaTela(page, /^Mandado:/).or(teto).first()).toBeVisible()
+  expect(await teto.count(), 'o teto de 30 recados do dia chegou (não é defeito do código): rodar de novo amanhã').toBe(0)
+}
+
 test.describe('a presidência fala com o ministro', () => {
   test.use({ storageState: arquivoDaSessao('presidencia') })
 
@@ -218,6 +243,82 @@ test.describe('o ministro', () => {
     }
   })
 
+  test('o toque que falha volta o aviso a não lido, com a mensagem; o "Marcar todos" vai só até a leitura que o sino mostrou (#143)', async ({ page }) => {
+    // O sino de mentira (nada vai ao banco): dois avisos não lidos e até onde a leitura chegou (o texto do banco, com
+    // os microssegundos). O toque num aviso falha; o "Marcar todos" grava.
+    const aviso = (n: number) => ({
+      id: `00000000-0000-4000-8000-00000000143${n}`,
+      tipo: 'recado',
+      titulo: `Aviso ${n} de teste do sino`,
+      texto: 'Texto de mentira.',
+      link: null,
+      urgente: false,
+      quando: new Date().toISOString(),
+      lida_em: null,
+      enviada_por: null,
+    })
+    const chegada = '2026-12-14T10:00:00.123456-03:00'
+    await page.route('**/rest/v1/rpc/minhas_notificacoes*', (rota) =>
+      rota.fulfill({ json: { itens: [aviso(1), aviso(2)], nao_lidas: 2, ultima_chegada: chegada } }),
+    )
+    await page.route('**/rest/v1/rpc/marcar_notificacoes_lidas*', (rota) =>
+      rota.fulfill({ status: 400, json: { code: 'P0001', message: 'Falha simulada no teste.' } }),
+    )
+    const pedidos: unknown[] = []
+    await page.route('**/rest/v1/rpc/marcar_todas_notificacoes_lidas*', (rota) => {
+      pedidos.push(rota.request().postDataJSON())
+      return rota.fulfill({ json: 2 })
+    })
+    await page.goto('painel')
+    await expect(page.getByRole('button', { name: 'Avisos (2 novos)' })).toBeVisible()
+    const sino = await abrirSino(page)
+    const item = sino.getByRole('list', { name: 'Avisos para você' }).getByRole('listitem').filter({ hasText: 'Aviso 1 de teste do sino' })
+    const falhou = page.waitForResponse((r) => r.url().includes('/rpc/marcar_notificacoes_lidas'))
+    await item.getByRole('button').click()
+    await falhou
+    await expect(sino.getByRole('alert')).toHaveText('Não foi possível marcar como lido. Tente de novo.')
+    await expect(item.getByRole('img', { name: 'não lido' })).toHaveCount(1)
+    await expect(page.getByRole('button', { name: 'Avisos (2 novos)' })).toBeVisible()
+    const gravou = page.waitForResponse((r) => r.url().includes('/rpc/marcar_todas_notificacoes_lidas'))
+    await sino.getByRole('button', { name: 'Marcar todos como lidos' }).click()
+    await gravou
+    expect(pedidos).toEqual([{ p_ate: chegada }])
+    await expect(sino.getByRole('alert')).toHaveCount(0)
+    await expect(sino.getByRole('img', { name: 'não lido' })).toHaveCount(0)
+  })
+
+  test('"Marcar todos" grava no banco de verdade, e os avisos continuam lidos depois de recarregar (#143)', async ({ page, browser }, info) => {
+    // SEM rota de mentira: é o único caso em que a marcar_todas_notificacoes_lidas passa pelo PostgREST (os testes do
+    // banco rodam no PGlite, que não passa por ele). Sem a 20261214130000 no banco, ou com outro nome de parâmetro no
+    // site, o PostgREST responde 404, e o teste cai.
+    test.setTimeout(120_000)
+    let antes = await abrirOSinoELer(page)
+    if (antes.naoLidos.length === 0) {
+      // nenhum aviso novo desde a última rodada: a presidência manda um recado
+      const presidencia = await browser.newContext({ storageState: arquivoDaSessao('presidencia') })
+      try {
+        await mandarRecadoAoMinistro(await presidencia.newPage(), `Recado de teste ${sufixoUnico(info.project.name)}.`)
+      } finally {
+        await presidencia.close()
+      }
+      antes = await abrirOSinoELer(page)
+    }
+    expect(antes.naoLidos.length, 'há aviso não lido na lista').toBeGreaterThan(0)
+
+    const pedido = page.waitForResponse((r) => r.url().includes('/rpc/marcar_todas_notificacoes_lidas') && r.request().method() === 'POST')
+    await antes.sino.getByRole('button', { name: 'Marcar todos como lidos' }).click()
+    const resposta = await pedido
+    expect(resposta.status(), 'o banco tem a função, com o p_ate').toBe(200)
+    expect(await resposta.json(), 'quantos avisos o banco marcou').toBeGreaterThanOrEqual(antes.naoLidos.length)
+    await expect(antes.sino.getByRole('alert')).toHaveCount(0)
+
+    // o lido ficou no banco: recarregando, os mesmos avisos continuam lidos
+    const depois = await abrirOSinoELer(page)
+    expect(antes.naoLidos.filter((id) => depois.naoLidos.includes(id)), 'os avisos marcados que voltaram não lidos').toEqual([])
+    await expect(depois.sino.getByRole('listitem').first()).toBeVisible()
+    await expect(depois.sino.getByRole('img', { name: 'não lido' })).toHaveCount(0)
+  })
+
   test('Meu perfil › Avisos: ativar neste aparelho, o que chega e o silêncio à noite', async ({ page }) => {
     await page.addInitScript(inscricaoFalsa, ENDERECO_FALSO)
     await page.goto('meu-perfil/avisos')
@@ -227,6 +328,11 @@ test.describe('o ministro', () => {
     const parar = aparelho.getByRole('button', { name: 'Parar de receber neste aparelho' })
     // espera a tela saber como está o aparelho (o botão de ativar, o de parar ou o texto do estado)
     await expect(aparelho.getByText(/^(Este aparelho|Os avisos|Pronto)/).first()).toBeVisible()
+    // quem já tinha ativado (numa rodada anterior) volta a receber ao entrar (#101): para, e ativa de novo
+    if (await parar.isVisible()) {
+      await parar.click()
+      await expect(ativar).toBeVisible()
+    }
     if (await ativar.isVisible()) await ativar.click()
     // sem a chave do envio no build: os avisos ficam ligados e a tela diz que o celular vem depois;
     // com a chave: este aparelho (a inscrição falsa) passa a receber
