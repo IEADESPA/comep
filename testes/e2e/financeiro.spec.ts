@@ -50,14 +50,33 @@ test('a tesouraria gera as cobranças; o associado escolhe a anuidade e informa 
   await trocarPara(page, 'presidencia')
   await page.goto('financeiro')
   await abrirFuncao(page, 'Cobranças do ano', 'Contribuições')
-  // A tela diz a verdade: as cobranças esperam a liberação depois da AGO (decisão do presidente de 07/12/2026; sem data
-  // fixa e sem nascer vencida, rodada 41). No banco de teste (de_teste), a migração 20261208090000 já libera a cobrança,
-  // e o "Gerar agora" gera. A verificação do GitHub não aplica migração: as do ramo têm de estar no comep-teste antes.
-  await expect(page.getByText(/As cobranças esperam a liberação depois da AGO, que pode mudar os valores/)).toBeVisible()
-  await expect(page.getByText(/nenhuma mensalidade nasce vencida/)).toBeVisible()
-  await expect(page.getByText(/quem é cadastrado depois paga a partir do cadastro/)).toBeVisible()
-  await page.getByRole('button', { name: 'Gerar agora' }).click()
+  // A tela da liberação (a 10.12 revista, rodada 42): no banco de teste (de_teste), a migração 20261208090000 já libera
+  // a cobrança (sem quem liberou), então ela mostra a liberada, o que nasceu desde então e o "Gerar agora", que gera. A
+  // verificação do GitHub não aplica migração: as do ramo têm de estar no comep-teste antes.
+  await expect(page.getByRole('region', { name: 'Cobrança automática liberada' })).toContainText(/em \d{2}\/\d{2}\/\d{4}.* · na auditoria/)
+  await expect(page.getByRole('region', { name: 'Desde a liberação' })).toContainText('Todo dia, às 3 h')
+  await expect(page.getByRole('button', { name: 'Liberar a cobrança' })).toHaveCount(0)
+  // O selo "Liberada em" e o "Gerar agora" ficam na barra do computador: no celular, o desenho da 10.12 liberada não os
+  // tem (a rotina das 3 h gera sozinha). O associado de hoje precisa das cobranças já, então, no celular, o teste confere
+  // que não estão lá e gera com a janela do computador, voltando depois ao celular
+  const selo = page.getByText(/^Liberada em \d{2}\/\d{2}\/\d{4}$/)
+  const gerarAgora = page.getByRole('button', { name: 'Gerar agora' })
+  const janelaDoCelular = info.project.name === 'celular' ? page.viewportSize() : null
+  if (janelaDoCelular) {
+    await expect(selo).toBeHidden()
+    await expect(gerarAgora).toHaveCount(0)
+    await page.setViewportSize({ width: 1280, height: 800 })
+  }
+  await expect(selo).toBeVisible()
+  await gerarAgora.click()
   await expect(mensagemNaTela(page, /cobrança\(s\) gerada\(s\)/)).toBeVisible()
+  if (janelaDoCelular) await page.setViewportSize(janelaDoCelular)
+  // O reajuste das cobranças em aberto (a 10.13, rodada 42) abre para quem opera. A rodada não lança valor novo nem
+  // reajusta: o comep-teste é de todos, e as cobranças dos outros testes mudariam. Sem valor novo no exercício, a tela
+  // diz que não há nada a reajustar (com um, mostra a prévia, que não muda nada)
+  await page.goto('financeiro/contribuicoes/cobrancas/reajustar')
+  await expect(page.getByRole('heading', { level: 1, name: /^Reajustar( as cobranças em aberto)?$/ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /^(Nada a reajustar|3\. A prévia)$/ })).toBeVisible()
 
   // 2. O associado vê as mensalidades, escolhe a anuidade e informa o pagamento. Ele foi cadastrado hoje: só as que
   // vencem depois de hoje (a pergunta 4), e nenhuma vencida

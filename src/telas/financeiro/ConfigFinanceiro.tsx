@@ -27,6 +27,7 @@ import {
   type ValorContribuicao,
 } from '../../dados/configuracoes'
 import { buscarConfigFinanceiro, salvarConfigFinanceiro } from '../../dados/financeiro'
+import { informarAssembleiaDosValores } from '../../dados/liberacao'
 import { useCarregar } from '../../estado/useCarregar'
 import { useUmaVez } from '../../estado/useUmaVez'
 import { formatarData, hojeIso } from '../../utilitarios/formatos'
@@ -87,6 +88,7 @@ export function Valores({ podeEditar, aoMudar }: { podeEditar: boolean; aoMudar:
               ))}
             </ul>
 
+            {podeEditar && <InformarAssembleia valores={historico} aoInformar={(r, texto) => concluir(r, texto)} />}
             {podeEditar && <LancarValor aoLancar={(r, texto) => concluir(r, texto)} />}
 
             <details className="acao-recolhida">
@@ -116,6 +118,93 @@ export function Valores({ podeEditar, aoMudar }: { podeEditar: boolean; aoMudar:
       </MostrarCarga>
       <Mensagem sucesso={retorno.sucesso} erro={retorno.erro} />
     </section>
+  )
+}
+
+/** Sem a data da assembleia ou sem a ata (a ata só de espaço conta como faltando: interno.tem_assembleia). */
+const semAssembleia = (v: ValorContribuicao) => !v.aprovado_em_assembleia || !(v.ata ?? '').trim()
+
+/**
+ * O "só informar" (rodada 42, R2): quando a assembleia manteve os valores, a tesouraria informa a data e a ata nos
+ * valores já lançados, sem arquivar e lançar de novo. Só nos que ainda não têm a assembleia; fica na auditoria.
+ */
+function InformarAssembleia({ valores, aoInformar }: { valores: ValorContribuicao[]; aoInformar: (r: { erro: string | null }, texto: string) => boolean }) {
+  const pendentes = valores.filter(semAssembleia)
+  const [desmarcados, setDesmarcados] = useState<Set<string>>(new Set())
+  const [data, setData] = useState('')
+  const [ata, setAta] = useState('')
+  const [enviando, umaVez] = useUmaVez()
+  if (pendentes.length === 0) return null
+  const escolhidos = pendentes.filter((v) => !desmarcados.has(v.id))
+
+  async function informar() {
+    const r = await informarAssembleiaDosValores(
+      escolhidos.map((v) => v.id),
+      data,
+      ata,
+    )
+    const texto =
+      r.erro === null ? `Assembleia de ${formatarData(data)} informada em ${r.dados === 1 ? '1 valor' : `${r.dados} valores`} (ata ${ata.trim()}).` : ''
+    if (aoInformar(r, texto)) {
+      setData('')
+      setAta('')
+      setDesmarcados(new Set())
+    }
+  }
+
+  return (
+    <details className="acao-recolhida" open>
+      <summary>
+        Informar a assembleia ({pendentes.length === 1 ? '1 valor sem ela' : `${pendentes.length} valores sem ela`})
+      </summary>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault()
+          void umaVez(informar)
+        }}
+      >
+        <p className="detalhe">
+          Se a assembleia manteve os valores, informe a data e a ata nos que ainda não as têm: o valor não muda. Para mudar um
+          valor, lance o novo. Fica na auditoria.
+        </p>
+        <fieldset className="informar-assembleia-valores">
+          <legend>Os valores sem a assembleia</legend>
+          {pendentes.map((v) => (
+            <label key={v.id} className="caixa-marcar">
+              <input
+                type="checkbox"
+                checked={!desmarcados.has(v.id)}
+                onChange={(e) => {
+                  const novo = new Set(desmarcados)
+                  if (e.target.checked) novo.delete(v.id)
+                  else novo.add(v.id)
+                  setDesmarcados(novo)
+                }}
+              />
+              <span>
+                {NOME_DA_CATEGORIA[v.categoria]} · {NOME_DO_TIPO_VALOR[v.tipo]}: <strong>{textoDoValor(v.tipo, v.valor)}</strong> desde{' '}
+                {formatarData(v.vigente_desde)}
+              </span>
+            </label>
+          ))}
+        </fieldset>
+        <div className="grade-form">
+          <label>
+            Aprovados na assembleia de
+            <input type="date" required max={hojeIso()} value={data} onChange={(e) => setData(e.target.value)} />
+          </label>
+          <label>
+            Ata
+            <input required maxLength={200} value={ata} onChange={(e) => setAta(e.target.value)} />
+          </label>
+        </div>
+        <div className="acoes">
+          <button type="submit" className="botao" disabled={enviando || escolhidos.length === 0}>
+            Informar a assembleia
+          </button>
+        </div>
+      </form>
+    </details>
   )
 }
 
