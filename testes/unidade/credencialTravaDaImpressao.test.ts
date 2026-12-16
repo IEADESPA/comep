@@ -31,6 +31,7 @@ describe('o que impede a impressão', () => {
   it('a foto só conta como carregada quando a imagem chegou inteira', () => {
     assert.equal(fotoCarregou({ complete: true, naturalWidth: 300 }), true)
     assert.equal(fotoCarregou({ complete: false, naturalWidth: 0 }), false, 'ainda carregando')
+    assert.equal(fotoCarregou({ complete: false, naturalWidth: 300 }), false, 'chegou só um pedaço')
     assert.equal(fotoCarregou({ complete: true, naturalWidth: 0 }), false, 'deu erro ao carregar')
     assert.equal(fotoCarregou(null), false, 'o endereço da foto não chegou')
   })
@@ -97,6 +98,8 @@ describe('as telas de impressão', () => {
         assert.ok(texto(html).includes(`Ana Fictícia (${faltas.join(', ')})`), tela)
         // para o próprio ministro, o caminho para resolver
         assert.equal(html.includes('href="/meu-perfil"'), tela === 'ImprimirMinhaCredencial', tela)
+        // a secretaria não tem onde enviar a foto de outra pessoa: a tela não manda procurar na ficha
+        assert.equal(html.includes('A foto, só o próprio associado envia'), tela === 'ImprimirCredenciais', tela)
       }
     })
   }

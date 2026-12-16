@@ -820,7 +820,7 @@ function ForaDaImpressao({ fora, propria }: { fora: DadosCredencial[]; propria: 
               Preencha em <Link to="/meu-perfil">Meu perfil</Link> e volte aqui.
             </>
           ) : (
-            'O próprio associado preenche no perfil, ou a secretaria na ficha do ministro.'
+            'A foto, só o próprio associado envia, em Meu perfil. O CPF, ele ou a secretaria, na ficha do ministro.'
           )}
         </p>
       </Aviso>
