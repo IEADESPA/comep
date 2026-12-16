@@ -48,7 +48,7 @@ describe('o botão de sair enquanto a sessão termina', () => {
       estado: {
         situacao: 'logado',
         sessao: { usuarioId: 'u-ficticia', email: null },
-        conta: { tipo: 'ok', conta: { pessoaId: 'p-ficticia', nome: 'Irmã Fictícia', perfis: ['ministro'], igrejasDosRecibos: [] } },
+        conta: { tipo: 'ok', conta: { pessoaId: 'p-ficticia', nome: 'Irmã Fictícia', perfis: ['ministro'], igrejasEmQueSouParte: [] } },
       },
       sair: async () => {},
       saindo,

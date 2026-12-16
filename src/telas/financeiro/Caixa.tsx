@@ -23,7 +23,7 @@ import {
 import { ok } from '../../dados/cliente'
 import type { Perfil } from '../../dados/perfis'
 import { formatarReais } from '../../dados/configuracoes'
-import { NINGUEM_REGISTRA_O_PROPRIO, painelModelos } from '../../dados/credencial'
+import { NINGUEM_DESFAZ_O_PROPRIO, painelModelos } from '../../dados/credencial'
 import { useCarregar } from '../../estado/useCarregar'
 import { useUmaVez } from '../../estado/useUmaVez'
 import { formatarData, hojeIso } from '../../utilitarios/formatos'
@@ -140,13 +140,13 @@ function montarExtrato(
 export function ExtratoCaixa({
   pessoaId,
   perfis,
-  igrejasDosRecibos,
+  igrejasEmQueSouParte,
   concluir,
   somenteLeitura,
 }: {
   pessoaId: string
   perfis: readonly Perfil[]
-  igrejasDosRecibos: string[]
+  igrejasEmQueSouParte: string[]
   concluir: Concluir
   somenteLeitura: boolean
 }) {
@@ -171,7 +171,7 @@ export function ExtratoCaixa({
       irPara={irPara}
       pessoaId={pessoaId}
       perfis={perfis}
-      igrejasDosRecibos={igrejasDosRecibos}
+      igrejasEmQueSouParte={igrejasEmQueSouParte}
       concluir={concluir}
       somenteLeitura={somenteLeitura}
     />
@@ -184,7 +184,7 @@ function ConteudoExtrato({
   irPara,
   pessoaId,
   perfis,
-  igrejasDosRecibos,
+  igrejasEmQueSouParte,
   concluir,
   somenteLeitura,
 }: {
@@ -193,7 +193,7 @@ function ConteudoExtrato({
   irPara: (m: string) => void
   pessoaId: string
   perfis: readonly Perfil[]
-  igrejasDosRecibos: string[]
+  igrejasEmQueSouParte: string[]
   concluir: Concluir
   somenteLeitura: boolean
 }) {
@@ -213,11 +213,11 @@ function ConteudoExtrato({
     if (categorias.erro !== null) return categorias
     if (lancamentos.erro !== null) return lancamentos
     if (periodo.erro !== null) return periodo
-    // #173: o pagamento do modelo exclusivo de uma igreja minha, outra pessoa cancela. Sem os modelos, o extrato abre
+    // #173: o pagamento do modelo exclusivo de uma igreja em que sou parte, outra pessoa cancela. Sem os modelos, o extrato abre
     // assim mesmo, e o banco recusa com o mesmo texto.
-    const temModelo = !somenteLeitura && igrejasDosRecibos.length > 0 && lancamentos.dados.some((l) => l.origem === 'modelo_exclusivo')
+    const temModelo = !somenteLeitura && igrejasEmQueSouParte.length > 0 && lancamentos.dados.some((l) => l.origem === 'modelo_exclusivo')
     const modelos = temModelo ? ((await painelModelos()).dados?.modelos ?? []) : []
-    const meus = modelos.filter((m) => m.igreja_id !== null && igrejasDosRecibos.includes(m.igreja_id)).map((m) => m.lancamento_id)
+    const meus = modelos.filter((m) => m.igreja_id !== null && igrejasEmQueSouParte.includes(m.igreja_id)).map((m) => m.lancamento_id)
     return ok({ contas: contas.dados, categorias: categorias.dados, lancamentos: lancamentos.dados, periodo: periodo.dados, meus })
   })
   const concluirERecarregar: Concluir = (r, sucesso) => {
@@ -409,7 +409,7 @@ function LinhaDoExtrato({
 }: {
   l: LinhaExtrato
   perfis: readonly Perfil[]
-  /** o pagamento do modelo exclusivo de uma igreja que eu presido ou em que tenho o acesso "Recibos" */
+  /** o pagamento do modelo exclusivo de uma igreja em que sou parte */
   meu: boolean
   concluir: Concluir
   somenteLeitura: boolean
@@ -459,7 +459,7 @@ function LinhaDoExtrato({
       </span>
       <Valor tipo={l.tipo === 'saida' ? 'saida' : 'entrada'} valor={l.valor} neutro={l.tipo === 'transferencia'} />
       <span className="fin-saldo-depois">{l.saldoDepois !== undefined ? formatarReais(l.saldoDepois) : ''}</span>
-      {podeCancelar && meu && <span className="detalhe fin-linha-largura">{NINGUEM_REGISTRA_O_PROPRIO}</span>}
+      {podeCancelar && meu && <span className="detalhe fin-linha-largura">{NINGUEM_DESFAZ_O_PROPRIO}</span>}
       {podeCancelar && !meu && (
         <details className="acao-recolhida fin-linha-largura">
           <summary>Cancelar lançamento</summary>

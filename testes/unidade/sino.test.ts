@@ -26,7 +26,7 @@ type Gancho = { readonly atual: Sino; desmontar: () => void }
 /** O módulo montado: os tipos vêm dos arquivos (o `tsc -b` confere, pelo tsconfig.testes.json). */
 type Modulo = { useSino: typeof useSino; montarGancho: typeof montarGancho; fila: typeof fila }
 
-const CONTA: MinhaConta = { pessoaId: 'p-ficticia', nome: 'Pb. Fictício', perfis: ['ministro'], igrejasDosRecibos: [] }
+const CONTA: MinhaConta = { pessoaId: 'p-ficticia', nome: 'Pb. Fictício', perfis: ['ministro'], igrejasEmQueSouParte: [] }
 const QUANDO = '2026-12-09T13:00:00Z'
 /** A mensagem do toque que falhou (#143). */
 const NAO_MARCOU = 'Não foi possível marcar como lido. Tente de novo.'

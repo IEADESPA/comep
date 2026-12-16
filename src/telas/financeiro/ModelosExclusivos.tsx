@@ -7,6 +7,7 @@ import { ok } from '../../dados/cliente'
 import { formatarReais } from '../../dados/configuracoes'
 import {
   desfazerPagamentoExclusivo,
+  NINGUEM_DESFAZ_O_PROPRIO,
   NINGUEM_REGISTRA_O_PROPRIO,
   painelModelos,
   receberPagamentoExclusivo,
@@ -27,12 +28,12 @@ import type { Concluir } from './util'
 // Rodada 43 (tela 10.15, 09/12/2026): receber o pagamento emite o recibo em nome da igreja, na mesma ordem do ano dos
 // recibos dos ministros; a faixa verde diz o número, e o pago ganha o "Imprimir o recibo". "Desfazer o pagamento" é o
 // estorno: cancela o recibo, com o motivo.
-// #173: o pagamento da igreja que a própria pessoa preside (ou em que tem o acesso "Recibos"), outra pessoa registra e desfaz.
+// #173: o pagamento da igreja em que a própria pessoa é parte (a que preside, a do acesso "Recibos"), outra registra e desfaz.
 
 /** O endereço do recibo da igreja, na tesouraria (acende Caixa › Modelos exclusivos no menu). */
 const paraORecibo = (r: { id: string }) => `/financeiro/caixa/modelos/recibos/${r.id}`
 
-export function ModelosExclusivosNoCaixa({ igrejasDosRecibos, concluir }: { igrejasDosRecibos: string[]; concluir: Concluir }) {
+export function ModelosExclusivosNoCaixa({ igrejasEmQueSouParte, concluir }: { igrejasEmQueSouParte: string[]; concluir: Concluir }) {
   // o recibo que acabou de sair (a faixa verde), até a próxima ação
   const [saiu, setSaiu] = useState<ReciboDaIgreja | null>(null)
   const [carga, recarregar] = useCarregar(async () => {
@@ -54,7 +55,7 @@ export function ModelosExclusivosNoCaixa({ igrejasDosRecibos, concluir }: { igre
         const aPagar = exclusivos.filter((m) => !m.pago_em)
         const pagos = exclusivos.filter((m) => m.pago_em)
         const reciboDe = (m: ModeloGrupo) => recibos.find((r) => r.modelo_id === m.id) ?? null
-        const meu = (m: ModeloGrupo) => m.igreja_id !== null && igrejasDosRecibos.includes(m.igreja_id)
+        const meu = (m: ModeloGrupo) => m.igreja_id !== null && igrejasEmQueSouParte.includes(m.igreja_id)
         return (
           <div className="modelos-exclusivos-tela">
             {saiu && <ReciboQueSaiu recibo={saiu} />}
@@ -162,7 +163,7 @@ function ModeloEsperando({
   aoComecar,
 }: {
   m: ModeloGrupo
-  /** de uma igreja que eu presido ou em que tenho o acesso "Recibos" */
+  /** de uma igreja em que sou parte no pagamento */
   meu: boolean
   concluir: Concluir
   aoSair: (r: ReciboDaIgreja) => void
@@ -264,7 +265,7 @@ function ModeloPago({
           </Link>
         )}
         {meu ? (
-          <span className="detalhe">{NINGUEM_REGISTRA_O_PROPRIO}</span>
+          <span className="detalhe">{NINGUEM_DESFAZ_O_PROPRIO}</span>
         ) : (
           <details className="modelo-exclusivo-desfazer">
             <summary>Desfazer o pagamento</summary>

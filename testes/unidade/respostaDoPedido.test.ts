@@ -236,7 +236,7 @@ describe('o Meu pedido liga o gancho: a situação do pedido carregado, a recarg
     estado: {
       situacao: 'logado',
       sessao: { usuarioId: 'u-ficticio', email: 'candidato@exemplo.invalido' } as never,
-      conta: { tipo: 'ok', conta: { pessoaId: 'p-candidato-ficticio', nome: 'Candidato Fictício', perfis: [], igrejasDosRecibos: [] } },
+      conta: { tipo: 'ok', conta: { pessoaId: 'p-candidato-ficticio', nome: 'Candidato Fictício', perfis: [], igrejasEmQueSouParte: [] } },
     },
     sair: async () => {},
     recarregarConta: () => {},

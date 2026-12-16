@@ -307,9 +307,13 @@ export type ModeloGrupo = {
   pessoas: number
 }
 
-/** O porquê, no lugar do botão, no pagamento de uma igreja minha (#173): o texto da recusa do banco, o das contribuições. */
+/** O porquê, no lugar do botão de receber, no pagamento de uma igreja em que sou parte (#173): o texto da recusa do banco. */
 export const NINGUEM_REGISTRA_O_PROPRIO =
   'Ninguém registra o próprio pagamento: outra pessoa da tesouraria ou da presidência precisa fazer isso.'
+
+/** O mesmo, no lugar do "Desfazer" e do "Cancelar lançamento". */
+export const NINGUEM_DESFAZ_O_PROPRIO =
+  'Ninguém desfaz o próprio pagamento: outra pessoa da tesouraria ou da presidência precisa fazer isso.'
 
 export type PainelModelos = {
   fim_mandato: string | null

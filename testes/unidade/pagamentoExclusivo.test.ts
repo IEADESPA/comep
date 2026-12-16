@@ -24,6 +24,7 @@ type Telas = {
 }
 
 const PORQUE = 'Ninguém registra o próprio pagamento: outra pessoa da tesouraria ou da presidência precisa fazer isso.'
+const PORQUE_AO_DESFAZER = 'Ninguém desfaz o próprio pagamento: outra pessoa da tesouraria ou da presidência precisa fazer isso.'
 const vezes = (html: string, texto: string) => html.split(texto).length - 1
 
 const modelo = (id: string, igreja: string, pago: boolean) => ({
@@ -112,12 +113,12 @@ describe('o pagamento do modelo exclusivo de uma igreja minha, nas telas (#173)'
   })
 
   /** Abre o endereço como a tesouraria: a tela pede a busca, o servidor de mentira responde e a tela se desenha de novo. */
-  async function abrir(endereco: string, igrejasDosRecibos: string[], perfis: ('tesouraria' | 'conselho_fiscal' | 'secretaria')[] = ['tesouraria']): Promise<string> {
+  async function abrir(endereco: string, igrejasEmQueSouParte: string[], perfis: ('tesouraria' | 'conselho_fiscal' | 'secretaria')[] = ['tesouraria']): Promise<string> {
     const sessao: ValorSessao = {
       estado: {
         situacao: 'logado',
         sessao: { usuarioId: 'u-ficticio', email: 'tesouraria@exemplo.invalido' } as never,
-        conta: { tipo: 'ok', conta: { pessoaId: 'p-ficticia', nome: 'Pr. Tesoureiro Fictício', perfis, igrejasDosRecibos } },
+        conta: { tipo: 'ok', conta: { pessoaId: 'p-ficticia', nome: 'Pr. Tesoureiro Fictício', perfis, igrejasEmQueSouParte } },
       },
       sair: async () => {},
       saindo: false,
@@ -154,7 +155,7 @@ describe('o pagamento do modelo exclusivo de uma igreja minha, nas telas (#173)'
   describe('Caixa › Modelos exclusivos', () => {
     it('o da minha igreja mostra o porquê, sem o "Receber" e sem o "Desfazer"; o das outras continua igual', async () => {
       const html = await abrir('/financeiro/caixa/modelos', ['minha'])
-      assert.equal(vezes(html, PORQUE), 2, 'um no que espera o pagamento, outro no pago')
+      assert.deepEqual([vezes(html, PORQUE), vezes(html, PORQUE_AO_DESFAZER)], [1, 1], 'um no que espera o pagamento, outro no pago')
       assert.ok(html.includes('Modelo meu-a-pagar') && html.includes('Modelo meu-pago'), 'os modelos continuam na lista')
       assert.ok(!html.includes('aria-label="Receber o pagamento de Modelo meu-a-pagar"'))
       assert.ok(!html.includes('aria-label="Desfazer o pagamento de Modelo meu-pago"'))
@@ -164,7 +165,7 @@ describe('o pagamento do modelo exclusivo de uma igreja minha, nas telas (#173)'
 
     it('quem não tem igreja: tudo como antes', async () => {
       const html = await abrir('/financeiro/caixa/modelos', [])
-      assert.equal(vezes(html, PORQUE), 0)
+      assert.deepEqual([vezes(html, PORQUE), vezes(html, PORQUE_AO_DESFAZER)], [0, 0])
       assert.equal(vezes(html, 'aria-label="Receber o pagamento de'), 2)
       assert.equal(vezes(html, 'aria-label="Desfazer o pagamento de'), 2)
     })
@@ -177,10 +178,10 @@ describe('o pagamento do modelo exclusivo de uma igreja minha, nas telas (#173)'
 
     it('a entrada do modelo da minha igreja mostra o porquê no lugar do "Cancelar lançamento"', async () => {
       const html = await abrir('/financeiro/caixa', ['minha'])
-      assert.equal(vezes(html, PORQUE), 1)
+      assert.deepEqual([vezes(html, PORQUE), vezes(html, PORQUE_AO_DESFAZER)], [0, 1])
       assert.equal(vezes(html, '<summary>Cancelar lançamento</summary>'), 2)
       const meu = html.slice(html.indexOf('aria-label="Entrada lancamento-meu-pago"')).split('</li>')[0]
-      assert.ok(meu.includes(PORQUE) && !meu.includes('Cancelar lançamento'))
+      assert.ok(meu.includes(PORQUE_AO_DESFAZER) && !meu.includes('Cancelar lançamento'))
     })
 
     it('sem conseguir ler os modelos, o extrato abre assim mesmo (o banco recusa com o mesmo texto)', async () => {
@@ -191,7 +192,7 @@ describe('o pagamento do modelo exclusivo de uma igreja minha, nas telas (#173)'
 
     it('quem não tem igreja, o mês sem modelo exclusivo e o Conselho Fiscal: os modelos nem são lidos', async () => {
       assert.equal(vezes(await abrir('/financeiro/caixa', []), '<summary>Cancelar lançamento</summary>'), 3)
-      assert.equal(vezes(await abrir('/financeiro/caixa', ['minha'], ['conselho_fiscal']), PORQUE), 0)
+      assert.equal(vezes(await abrir('/financeiro/caixa', ['minha'], ['conselho_fiscal']), PORQUE_AO_DESFAZER), 0)
       lancamentos = [lancamento('avulso', 'avulso')]
       assert.equal(vezes(await abrir('/financeiro/caixa', ['minha']), '<summary>Cancelar lançamento</summary>'), 1)
       assert.ok(!pedidos.includes('rpc/painel_modelos'))
@@ -210,7 +211,7 @@ describe('o pagamento do modelo exclusivo de uma igreja minha, nas telas (#173)'
     it('o da minha igreja mostra o porquê, sem os formulários do pagamento', async () => {
       for (const id of ['meu-a-pagar', 'meu-pago']) {
         const html = await bloco(id, ['minha'])
-        assert.equal(vezes(html, PORQUE), 1, id)
+        assert.deepEqual([vezes(html, PORQUE), vezes(html, PORQUE_AO_DESFAZER)], id === 'meu-pago' ? [0, 1] : [1, 0], id)
         assert.equal(vezes(html, '<form'), 0, id)
       }
     })

@@ -43,7 +43,7 @@ const COLUNA_DO_CONSELHO = {
   },
 }
 
-type Contexto = { pessoaId: string; perfis: Perfil[]; igrejasDosRecibos: string[]; opera: boolean; concluir: Concluir }
+type Contexto = { pessoaId: string; perfis: Perfil[]; igrejasEmQueSouParte: string[]; opera: boolean; concluir: Concluir }
 
 type Tela = {
   funcao: string
@@ -103,7 +103,7 @@ const TELAS: Record<string, Tela> = {
     funcao: 'Caixa',
     titulo: 'Lançamentos',
     conteudo: (c) => (
-      <ExtratoCaixa pessoaId={c.pessoaId} perfis={c.perfis} igrejasDosRecibos={c.igrejasDosRecibos} concluir={c.concluir} somenteLeitura={!c.opera} />
+      <ExtratoCaixa pessoaId={c.pessoaId} perfis={c.perfis} igrejasEmQueSouParte={c.igrejasEmQueSouParte} concluir={c.concluir} somenteLeitura={!c.opera} />
     ),
   },
   'caixa/contas': { funcao: 'Caixa', titulo: 'Contas e saldos', conteudo: (c) => <ContasESaldos somenteLeitura={!c.opera} /> },
@@ -117,7 +117,7 @@ const TELAS: Record<string, Tela> = {
     titulo: 'Modelos exclusivos',
     // sem a linha de baixo, como no desenho da rodada 43 (tela 10.15): o cartão "De onde sai o recibo da igreja" explica
     soQuemOpera: true,
-    conteudo: (c) => <ModelosExclusivosNoCaixa igrejasDosRecibos={c.igrejasDosRecibos} concluir={c.concluir} />,
+    conteudo: (c) => <ModelosExclusivosNoCaixa igrejasEmQueSouParte={c.igrejasEmQueSouParte} concluir={c.concluir} />,
   },
   despesas: {
     funcao: 'Despesas a autorizar',
@@ -165,8 +165,8 @@ export function Financeiro() {
   // /financeiro (ou um endereço que não existe) abre o que espera alguém: os comprovantes, para quem opera;
   // a prestação de contas, para o Conselho Fiscal (os comprovantes a conferir não são dele — Art. 14: só leitura)
   if (!tela || (tela.soQuemOpera && !opera)) return <Navigate to={opera ? '/financeiro/comprovantes' : '/financeiro/prestacao'} replace />
-  const { pessoaId, igrejasDosRecibos } = estado.conta.conta
-  return <TelaDoFinanceiro key={chave} tela={tela} pessoaId={pessoaId} perfis={perfis} igrejasDosRecibos={igrejasDosRecibos} opera={opera} />
+  const { pessoaId, igrejasEmQueSouParte } = estado.conta.conta
+  return <TelaDoFinanceiro key={chave} tela={tela} pessoaId={pessoaId} perfis={perfis} igrejasEmQueSouParte={igrejasEmQueSouParte} opera={opera} />
 }
 
 function TelaDoFinanceiro({ tela, ...quem }: { tela: Tela } & Omit<Contexto, 'concluir'>) {

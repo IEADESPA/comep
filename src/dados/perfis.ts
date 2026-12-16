@@ -35,8 +35,8 @@ export type MinhaConta = {
   pessoaId: string
   nome: string
   perfis: Perfil[]
-  /** as igrejas que a pessoa preside ou em que tem o acesso "Recibos": o pagamento delas, outra pessoa registra (#173) */
-  igrejasDosRecibos: string[]
+  /** as igrejas em que a pessoa é parte no pagamento: outra pessoa registra e desfaz (#173). Vem de `igrejas_em_que_sou_parte` */
+  igrejasEmQueSouParte: string[]
 }
 
 export type ResultadoConta =
@@ -77,19 +77,19 @@ export async function buscarMinhaConta(usuarioId: string): Promise<ResultadoCont
   // Os perfis do cargo (mandato em vigor) entram também; se o banco ainda não tiver a função, ficam os dados à mão.
   // O secretário da igreja com o acesso de quem preside (rodada 36) ganha o perfil calculado `secretario_igreja`; quem
   // tem o acesso "Recibos" (rodada 43), o `tesouraria_igreja`.
-  const [doMandato, editar, recibos] = await Promise.all([
+  const [doMandato, editar, recibos, parte] = await Promise.all([
     cliente().rpc('meus_perfis'),
     cliente().rpc('minhas_igrejas_para_editar'),
     cliente().rpc('minhas_igrejas_dos_recibos'),
+    cliente().rpc('igrejas_em_que_sou_parte'),
   ])
   // Outro erro (sem internet, ou o servidor não respondeu a tempo): a conta fica em erro, com o "Tentar de novo". Com os
   // perfis a menos, o menu encolheria e o módulo aberto mostraria "Sem acesso" de engano (portão do tempo limite, I-2).
-  if ([doMandato.error, editar.error, recibos.error].some((e) => e && !ehFuncaoQueFalta(e.code))) return { tipo: 'erro', mensagem: CADASTRO_NAO_CHEGOU }
+  if ([doMandato.error, editar.error, recibos.error, parte.error].some((e) => e && !ehFuncaoQueFalta(e.code))) return { tipo: 'erro', mensagem: CADASTRO_NAO_CHEGOU }
   const perfis = new Set<Perfil>(data.perfis_acesso.map((p) => p.perfil))
   if (!doMandato.error) for (const p of (doMandato.data as string[] | null) ?? []) if ((PERFIS as readonly string[]).includes(p)) perfis.add(p as Perfil)
   if (!editar.error && ((editar.data as { papel: string }[] | null) ?? []).some((i) => i.papel === 'secretario')) perfis.add('secretario_igreja')
-  const igrejas = recibos.error ? [] : ((recibos.data as { igreja_id: string; papel: string }[] | null) ?? [])
-  if (igrejas.some((i) => i.papel === 'recibos')) perfis.add('tesouraria_igreja')
+  if (!recibos.error && ((recibos.data as { papel: string }[] | null) ?? []).some((i) => i.papel === 'recibos')) perfis.add('tesouraria_igreja')
 
   return {
     tipo: 'ok',
@@ -97,7 +97,7 @@ export async function buscarMinhaConta(usuarioId: string): Promise<ResultadoCont
       pessoaId: data.id,
       nome: data.nome,
       perfis: [...perfis],
-      igrejasDosRecibos: igrejas.map((i) => i.igreja_id),
+      igrejasEmQueSouParte: parte.error ? [] : ((parte.data as string[] | null) ?? []),
     },
   }
 }
