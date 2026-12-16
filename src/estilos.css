@@ -688,6 +688,12 @@ fieldset + fieldset {
   font-size: 17px;
 }
 
+/* o toque que o banco não gravou (#143) */
+.painel-avisos-cabecalho + .erro {
+  margin-top: 8px;
+  font-size: 13.5px;
+}
+
 .botao-link {
   padding: 4px 0;
   border: 0;
