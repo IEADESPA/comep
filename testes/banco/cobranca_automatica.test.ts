@@ -974,18 +974,19 @@ describe('A cobrança automática — a rotina diária (Onda 1, entrega 1)', () 
         assert.deepEqual([...new Set((await m.cobrancas('maio')).map((c) => c.valor))], ['99.00'])
       })
 
-      it('a categoria que ficou sem valor: sem a assembleia, nada; com ela, só os meses que ainda vão vencer', async () => {
+      // antes da liberação, a categoria sem valor segura a liberação (liberar_cobranca_tela.test.ts); aqui, ela o perde depois
+      it('a categoria que ficou sem valor depois da liberação: sem a assembleia, nada; com ela, só os meses que ainda vão vencer', async () => {
         const m = await montar()
-        await m.db.exec("update public.valores_contribuicao set arquivado_em = now() where categoria = 'presidente_igreja' and arquivado_em is null")
         await m.liberarEm(m.tesouraria, '2027-04-05')
-        assert.deepEqual(await m.cobrancas('presidente'), [])
-        const id = await lancar(m, { categoria: 'presidente_igreja', valor: 40, desde: '2027-04-01' })
+        await m.db.exec("update public.valores_contribuicao set arquivado_em = now() where categoria = 'nao_presidente' and arquivado_em is null")
+        await m.associar('chegou', { admitido: '2015-03-10', cadastrado: '2027-04-06 10:00:00-03' })
+        const id = await lancar(m, { valor: 40, desde: '2027-04-01' })
         await m.rodar(madrugada('2027-06-13'))
-        assert.deepEqual(await m.cobrancas('presidente'), [])
+        assert.deepEqual(await m.cobrancas('chegou'), [])
         await informar(m, id)
         await m.rodar(madrugada('2027-06-14'))
         // de abril a junho venceram antes do valor aprovado: não nascem
-        assert.deepEqual((await m.cobrancas('presidente')).map((c) => c.competencia), MESES_2027.slice(3))
+        assert.deepEqual((await m.cobrancas('chegou')).map((c) => c.competencia), MESES_2027.slice(3))
       })
 
       it('as telas mostram como "em vigor" o mesmo valor que a cobrança usa', async () => {
