@@ -9,6 +9,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import type { FichaAssociado } from '../../src/dados/associados.ts'
 import type { trocarFoto } from '../../src/dados/portal.ts'
+import type { ContextoSessao } from '../../src/estado/contexto.ts'
 import { DADOS_EXEMPLO } from '../../src/utilitarios/modeloCredencial.ts'
 import type { desenhados } from './apoio/jsxDeMentira.ts'
 import { montar } from './apoio/montar.ts'
@@ -92,6 +93,27 @@ describe('o alto da ficha do ministro', () => {
       // com a foto, o atalho some (o resto da lista continua)
       assert.ok(!desenhar(`pessoas/${PESSOA}/foto-1.jpg`, ['Sem CPF'], aba).includes('#foto'), `aba "${aba}"`)
     }
+  })
+})
+
+describe('o alto de Meu perfil', () => {
+  it('o botão diz que a foto é da própria pessoa (a recusa fala com ela, e não com a secretaria)', async () => {
+    const t = await montar<{ MeuPerfil: ComponentType; ContextoSessao: typeof ContextoSessao; cargaPronta: typeof cargaPronta; desenhados: typeof desenhados }>(
+      'foto-em-meu-perfil',
+      `export { MeuPerfil } from './src/telas/portal/MeuPerfil'
+       export { ContextoSessao } from './src/estado/contexto'
+       export { cargaPronta } from './testes/unidade/apoio/useCarregarDeMentira'
+       export { desenhados } from './testes/unidade/apoio/jsxDeMentira'`,
+      ENV,
+      { 'src/estado/useCarregar.ts': 'testes/unidade/apoio/useCarregarDeMentira.ts', 'react/jsx-runtime': 'testes/unidade/apoio/jsxDeMentira.ts' },
+    )
+    const dados = { id: PESSOA, nome: DADOS_EXEMPLO.nome, email: null, telefone: null, foto_caminho: null, cpf: null, nome_pai: null, nome_mae: null }
+    t.cargaPronta.atual = { situacao: 'ok', dados: { dados, ficha: null, trocas: [], igrejas: [], titulos: [], valores: [], situacao: null, faltas: null, fimMandato: null, aLigar: null } }
+    const conta = { tipo: 'ok', conta: { pessoaId: PESSOA, nome: DADOS_EXEMPLO.nome, perfis: ['ministro'] } }
+    const sessao = { estado: { situacao: 'logado', sessao: { email: null }, conta }, sair: async () => {}, recarregarConta: () => {} }
+    renderToStaticMarkup(h(t.ContextoSessao.Provider, { value: sessao as never }, h(MemoryRouter, null, h(t.MeuPerfil))))
+    const botao = t.desenhados.filter((e) => 'temFoto' in e.props)
+    assert.deepEqual(botao.map((e) => [e.props.pessoaId, e.props.propria]), [[PESSOA, true]])
   })
 })
 
