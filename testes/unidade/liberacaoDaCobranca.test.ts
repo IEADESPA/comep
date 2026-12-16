@@ -204,6 +204,16 @@ describe('a confirmação (o desenho aprovado: liberada em 26/04/2027)', () => {
       ])
     })
 
+    it('quando o exercício acaba, com uma categoria só isenta ou sem mensalidade nenhuma, o motivo é o fim do exercício', () => {
+      const umaPaga = [valor('presidente_igreja', 'mensal', 30), valor('nao_presidente', 'mensal', 0)]
+      for (const valores of [umaPaga, []]) {
+        assert.equal(
+          texto(textoDasMensalidades(situacao({ hoje: '2028-03-20', valores }, { ...nadaPorMes, vencimento_anual: null, anual: [] }))),
+          'Nada nasce em 2027/2028: as cobranças de 2028/2029 nascem em 01/04/2028, pela rotina.',
+        )
+      }
+    })
+
     it('os meses isentos do começo não nascem pelo valor, e não porque o dia passou', () => {
       const desdeOutubro = situacao({ hoje: '2027-04-05' }, { primeira_competencia: '2027-10-01', mensalidades: 6, primeiro_vencimento: '2027-10-10' })
       assert.equal(

@@ -170,7 +170,7 @@ function Conteudo({ pessoaId }: { pessoaId: string }) {
                   concluir(
                     await escolherPlano(pessoaId, exercicio, tipo),
                     isencao(tipo)
-                      ? `Plano ${tipo} escolhido: a ${isencao(tipo)} da sua categoria é de R$ 0,00, e nada é cobrado.`
+                      ? `Plano ${tipo} escolhido: a ${isencao(tipo)} da sua categoria é de R$ 0,00.`
                       : tipo === 'anual'
                         ? algumaPaga
                           ? 'Plano anual escolhido: as mensalidades deste mês até março viraram uma anuidade proporcional.'

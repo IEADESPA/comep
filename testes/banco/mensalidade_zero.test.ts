@@ -310,6 +310,11 @@ describe('A mensalidade de R$ 0,00 isenta de verdade (#172)', () => {
   describe('a tela da liberação, antes de liberar', () => {
     it('o que vai nascer só conta os valores maiores que zero, e diz quantos são isentos', async () => {
       const m = await montar({ demais: [0, 0] })
+      // o jubilado, mesmo com um valor de R$ 0,00 lançado para ele, conta só como jubilado
+      await m.db.query(
+        `insert into public.valores_contribuicao (categoria, tipo, valor, vigente_desde, aprovado_em_assembleia, ata)
+         values ('jubilado', 'mensal', 0, '2027-04-01', '2027-03-20', 'Ata 01/2027 (de mentira)')`,
+      )
       const s = await m.previa('2027-04-26')
       assert.equal(s.pode_liberar, true)
       assert.equal(s.isentos, 2)
@@ -333,6 +338,17 @@ describe('A mensalidade de R$ 0,00 isenta de verdade (#172)', () => {
       assert.deepEqual(await m.cobrancas('demaisAnual'), [['anual', '2027-05', '2027-05-10', '220.00']])
       assert.equal(await m.total(), 2)
     })
+
+    it('a anuidade que só deixa de ser zero em outubro: a tela diz o vencimento de outubro, o mesmo que nasce', async () => {
+      const m = await montar({ demais: [20, 0], presidente: [40, 0] })
+      await m.lancar('nao_presidente', 'anual', 240, '2027-10-01')
+      const s = await m.previa('2027-04-26')
+      assert.deepEqual([s.nasce.vencimento_anual, s.nasce.anual.map((a) => [a.categoria, Number(a.valor)])], ['2027-10-10', [['nao_presidente', 120]]])
+      // isento é só quem não paga em mês nenhum: o presidente que paga por ano
+      assert.equal(s.isentos, 1)
+      await m.liberarEm('2027-04-26')
+      assert.deepEqual(await m.cobrancas('demaisAnual'), [['anual', '2027-10', '2027-10-10', '120.00']])
+    })
   })
 
   it('o que a geração anota e a conta do anual não são da API', async () => {
@@ -343,6 +359,7 @@ describe('A mensalidade de R$ 0,00 isenta de verdade (#172)', () => {
         como(m.db, quem, () => m.db.query("select interno.meses_cobrados_do_anual('nao_presidente', array['2027-04-01']::date[])")),
         erroComCodigo('42501'),
       )
+      await assert.rejects(como(m.db, quem, () => m.db.query("select interno.anotar_geracao_isenta(2027, '2027-04-01')")), erroComCodigo('42501'))
     }
   })
 })
