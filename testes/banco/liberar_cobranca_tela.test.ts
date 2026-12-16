@@ -347,6 +347,17 @@ describe('A tela "Liberar a cobrança automática" (#135, a 10.12 revista da rod
       assert.deepEqual(s.categorias_sem_mensalidade.map((c) => c.comeca_em), ['2027-04-01', '2027-04-01'])
     })
 
+    it('a passagem para o mês seguinte é só a de março para abril: com as duas mensalidades só desde maio, em 05/04 não abre', async () => {
+      const m = await montar({ comAssembleia: true })
+      for (const categoria of ['presidente_igreja', 'nao_presidente']) {
+        await arquivar(m, categoria, 'mensal')
+        await lancarMensalidade(m, categoria, 30, '2027-05-01')
+      }
+      const s = await m.situacaoEm(m.tesouraria, '2027-04-05')
+      assert.equal(s.pode_liberar, false)
+      assert.deepEqual(s.categorias_sem_mensalidade.map((c) => c.comeca_em), ['2027-05-01', '2027-05-01'])
+    })
+
     it('a mensalidade de R$ 0,00, lançada com a ata, é um valor: a liberação abre (a categoria isenta)', async () => {
       const m = await montar({ comAssembleia: true })
       await arquivar(m, 'nao_presidente', 'mensal')
