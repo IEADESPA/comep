@@ -79,7 +79,8 @@ describe('Revisão do portão — segurança do banco, módulo 1', () => {
       await assert.rejects(trocar(ministro, 11), recusadoCom(/hoje/))
       // mudar o telefone não conta como troca de foto
       await chamar(ministro, "update public.pessoas set telefone = '(94) 99999-0000' where id = $1", [pessoa])
-      // a secretaria, que corrige a ficha, não tem esse teto
+      // a secretaria, que corrige a ficha, não tem esse teto (ela só envia a foto de associado ativo, desde a #170)
+      await db.query("insert into public.associados (pessoa_id, forma_admissao) values ($1, 'cadastro_inicial')", [pessoa])
       await trocar(secretaria, 12)
       const agora = await um<{ foto_caminho: string }>('select foto_caminho from public.pessoas where id = $1', [pessoa])
       assert.equal(agora.foto_caminho, `pessoas/${pessoa}/foto-12.jpg`)
