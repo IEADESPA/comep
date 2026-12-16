@@ -1,25 +1,28 @@
 -- =====================================================================
--- A DIRETORIA DAS IGREJAS: O AVISO QUANDO O NOME NA ATA DEIXA O ACESSO COMO ESTÁ (issue #171; depois da 20261214120000
--- e da 20261216110000, que já foram aplicadas no banco de teste e por isso não mudam no lugar)
+-- A DIRETORIA DAS IGREJAS: O NOME ESCRITO À MÃO NA ATA DEIXA O ACESSO COMO ESTÁ, COM O AVISO (issues #171 e #176; depois
+-- da 20261214120000 e da 20261216110000, que já foram aplicadas no banco de teste e por isso não mudam no lugar)
 --
--- Na eleição parcial, quem tem o acesso de presidente da igreja sai de um cargo de outro nome ("Pastor titular") e o
--- cargo de presidente que fica na diretoria parece dele. Se esse cargo está ligado ao cadastro dele, ele continua
--- presidente: nada muda, e não há o que avisar. Se está escrito só pelo nome, pode ser outra pessoa: agora também é a
--- dúvida. O acesso continua com quem tem, como antes, e a página de conferir e o aviso passam a dizer isso.
+-- A regra aprovada em 15/12/2026: na dúvida, o acesso de presidente da igreja continua com quem tem, com o aviso. Na
+-- eleição parcial, ela passa a valer também em dois casos em que só o nome escrito na ata diz quem é:
+--   #171. Sai um cargo de outro nome ("Pastor titular") que pode ser de quem tem o acesso, e o cargo de presidente que
+--         fica na diretoria parece dele. Ligado ao cadastro dele, ele continua presidente: nada muda, e não há o que
+--         avisar. Escrito só pelo nome, pode ser outra pessoa: é a dúvida.
+--   #176. O eleito vem escrito só pelo nome e pode ser quem já tem o acesso (o reeleito): é a dúvida. O eleito que não
+--         pode ser ele, ou que está ligado ao cadastro, continua como era.
 --
--- Só muda interno.acesso_na_parcial, com a mesma assinatura e as mesmas permissões, e só nesse ponto (v_preside_ligado);
--- o resto é o texto da 20261214120000. Quem a usa (a conferência e a página de conferir) continua igual, com os textos
--- de antes. Nenhum acesso passa a mudar: a resposta nova só troca "nada a dizer" por "dúvida". Nenhum dado, tabela ou
--- função public muda; o site de antes funciona com o banco novo.
--- O teste: testes/banco/diretoria_reconferencia.test.ts (#171). A volta: trabalho/construcao/volta-diretoria-aviso.sql,
+-- Só muda interno.acesso_na_parcial, com a mesma assinatura e as mesmas permissões, e só nesses dois pontos; o resto é o
+-- texto da 20261214120000. Quem a usa (a conferência e a página de conferir) continua igual, com os textos de antes.
+-- Ninguém passa a receber o acesso: as respostas novas são sempre a dúvida, em que ele continua com quem tem. Nenhum
+-- dado, tabela ou função public muda; o site de antes funciona com o banco novo.
+-- O teste: testes/banco/diretoria_reconferencia.test.ts (#171 e #176). A volta: trabalho/construcao/volta-diretoria-aviso.sql,
 -- na bancada.
 -- =====================================================================
 
 -- Para a eleição parcial inteira: null (o acesso não muda e o aviso não fala dele) ou
 --   {"efeito": "passa" | "sai" | "duvida", "de_id", "de" (quem tem o acesso hoje), "para_id", "para" (o eleito),
 --    "posse" (a do eleito)}. O que cada efeito quer dizer está na 20261214120000.
--- O nome escrito na ata só serve para ficar na dúvida (interno.linha_pode_ser_de): nem passa o acesso, nem diz sozinho
--- que nada mudou.
+-- O nome escrito na ata só serve para ficar na dúvida (interno.linha_pode_ser_de): nem passa o acesso, nem o tira de quem
+-- pode ter sido reeleito, nem diz sozinho que nada mudou.
 create or replace function interno.acesso_na_parcial(p_doc public.igreja_documentos)
 returns jsonb
 language plpgsql
@@ -112,7 +115,11 @@ begin
   end if;
 
   if v_efeito = 'passa' and not (v_eleito.pessoa_id is not null and interno.associado_ativo(v_eleito.pessoa_id)) then
-    v_efeito := 'sai';
+    v_efeito := case
+                  when v_eleito.pessoa_id is null and interno.linha_pode_ser_de(null, v_eleito.nome, v_atual, v_nome) then 'duvida'
+                                                                  -- #176: o eleito só pelo nome pode ser ele, reeleito
+                  else 'sai'
+                end;
   end if;
   -- nada muda: o eleito já tem o acesso, ou ninguém o tinha (nem o eleito recebe, nem há de quem tirar)
   if v_efeito is null or (v_efeito = 'passa' and v_atual = v_eleito.pessoa_id) or (v_efeito in ('sai', 'duvida') and v_atual is null) then
