@@ -3971,6 +3971,10 @@ fieldset .caixa-marcar + .caixa-marcar {
   background: var(--cor-fundo);
 }
 
+.impressao-previa > .nao-imprimir {
+  margin-bottom: 12px;
+}
+
 @media screen {
   .impressao-previa .folhas-impressao {
     zoom: 0.5;

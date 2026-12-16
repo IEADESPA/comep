@@ -617,6 +617,9 @@ export function ImprimirCredenciais() {
 
 type OQueImprimir = 'tudo' | 'pedaco' | 'folhas'
 
+/** A mensagem sai embaixo do botão, que costuma ficar no fim da janela: sem isto, quem clica não a vê. */
+const trazerParaATela = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'nearest' })
+
 function TelaImpressao({ pessoas, voltar, modulo = 'Credenciais' }: { pessoas: string[]; voltar: string; modulo?: string }) {
   const [carga, recarregar] = useCarregar(() => dadosCredenciais(pessoas))
   const [usarPedaco, setUsarPedaco] = useState(false)
@@ -780,9 +783,11 @@ function TelaImpressao({ pessoas, voltar, modulo = 'Credenciais' }: { pessoas: s
                   )}
                 </div>
                 {semImagem.length > 0 && (
-                  <Mensagem
-                    erro={`Nada foi impresso: a foto ainda não carregou (${semImagem.join('; ')}). Espere um pouco e tente de novo. Se continuar, confira a internet e abra esta página outra vez.`}
-                  />
+                  <div ref={trazerParaATela}>
+                    <Mensagem
+                      erro={`Nada foi impresso: a foto ainda não carregou (${semImagem.join('; ')}). Espere um pouco e tente de novo. Se continuar, confira a internet e abra esta página outra vez.`}
+                    />
+                  </div>
                 )}
               </aside>
             </div>
