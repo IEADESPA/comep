@@ -25,6 +25,11 @@ Em preparo para a reunião de 14/12/2026, cada um no seu ramo, com a revisão no
 Depois da reunião de 14/12/2026:
 
 - **A resposta do pedido de associação chega no sino e aparece no Meu pedido sem fechar e abrir de novo** (issue #154): quem pediu recebe o aviso quando o pedido é aprovado (com o número de associado), recusado (o motivo fica no Meu pedido, fora da tela do celular) ou mandado para a Assembleia Ordinária, como já recebia a pendência; e o Meu pedido, enquanto espera a resposta, se atualiza sozinho quando a pessoa volta para a tela e a cada 5 minutos.
+- **Mais títulos ministeriais para escolher** (issue #168): Ancião, Missionário(a), Diácono / Diaconisa e Cooperador(a) entram na lista, e "Presbítero" passa a "Presbítero(a)". Já estão na produção desde 16/12/2026.
+- **"Sair" também desliga os avisos daquele aparelho** (issue #101): quem sai do sistema no computador da sede ou num celular emprestado não recebe mais ali os próprios avisos. Os outros aparelhos da pessoa continuam. Ao entrar de novo, em qualquer tela, os avisos voltam para quem os tinha ligado. "Sair de todos os outros aparelhos", em Meu perfil › Segurança, também desliga os avisos deles, e este continua recebendo. Enquanto a saída termina, o botão diz "Saindo…".
+- **"Parar de receber neste aparelho" agora dura** (issue #159): em Meu perfil › Avisos, quem para de receber num aparelho continua sem receber nele até ligar de novo. Antes, os avisos voltavam ao abrir o Início.
+- **Sair e entrar de novo logo em seguida não deixa mais a tela parada no "Carregando…"** (issue #164), mesmo com o servidor demorando a responder.
+- **Meu perfil › Avisos confere no sistema, e não só no navegador, se este aparelho recebe os avisos** (issue #166). Quando ele não recebe, a tela diz isso e mostra o botão "Receber os avisos neste aparelho"; se for preciso entrar de novo no sistema antes, ela avisa.
 
 Da Onda 1, que não vai à produção na semana da reunião:
 
