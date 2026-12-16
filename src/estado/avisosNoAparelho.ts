@@ -16,7 +16,7 @@ export type EstadoNoAparelho =
   | 'perguntar'
   /** permitido, mas o envio ainda não foi ligado (falta a chave pública) */
   | 'sem_envio'
-  /** permitido e inscrito: os avisos chegam aqui */
+  /** permitido e inscrito, no navegador e no banco: os avisos chegam aqui */
   | 'ativo'
   /** permitido, mas este aparelho não está inscrito */
   | 'parado'
@@ -125,13 +125,14 @@ export async function meusAvisos(): Promise<Resultado<PreferenciasAvisos>> {
   return minhasPreferenciasAvisos()
 }
 
-/** Como estão os avisos neste aparelho agora. */
-export async function estadoNoAparelho(): Promise<EstadoNoAparelho> {
+/** Como estão os avisos neste aparelho agora. `aparelhos`: os que o banco diz que recebem. */
+export async function estadoNoAparelho(aparelhos: { endpoint: string }[]): Promise<EstadoNoAparelho> {
   if (!temSuporte()) return 'sem_suporte'
   if (Notification.permission === 'denied') return 'bloqueado'
   if (Notification.permission === 'default') return 'perguntar'
   if (!chavePublicaDoEnvio()) return 'sem_envio'
-  return (await inscricaoAtual()) ? 'ativo' : 'parado'
+  const este = await inscricaoAtual()
+  return aparelhos.some((a) => a.endpoint === este?.endpoint) ? 'ativo' : 'parado'
 }
 
 async function guardar(inscricao: PushSubscription): Promise<string | null> {

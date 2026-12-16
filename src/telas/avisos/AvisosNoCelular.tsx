@@ -218,7 +218,7 @@ function Preferencias({
 
   useEffect(() => {
     let ativo = true
-    void estadoNoAparelho().then((e) => ativo && setAparelho(e))
+    void estadoNoAparelho(prefs.aparelhos).then((e) => ativo && setAparelho(e))
     return () => {
       ativo = false
     }

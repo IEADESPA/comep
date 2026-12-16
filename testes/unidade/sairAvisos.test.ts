@@ -168,7 +168,7 @@ describe('os avisos deste aparelho: ao sair do sistema (#101) e ao parar de rece
       [CANCELAR]: { status: 204, corpo: null },
       [REGISTRAR]: { status: 200, corpo: 'i-ficticia' },
       [SAIR]: { status: 204, corpo: null },
-      [PREFERENCIAS]: aparelhos(),
+      [PREFERENCIAS]: aparelhos(['i-este', ENDERECO]),
     }
     m = await carregar()
   })
@@ -532,6 +532,7 @@ describe('os avisos deste aparelho: ao sair do sistema (#101) e ao parar de rece
     try {
       await entrar()
       pedidos = []
+      respostas[PREFERENCIAS] = aparelhos(['i-este', `${ENDERECO}-tardia`])
       const abrindo = abrirMeusAvisos()
       await andar()
       segurada.soltar()
@@ -554,6 +555,32 @@ describe('os avisos deste aparelho: ao sair do sistema (#101) e ao parar de rece
     } finally {
       devolver()
     }
+  })
+
+  it('o banco não aceita este aparelho: ninguém vê erro ao entrar; Meu perfil › Avisos diz que ele não recebe, e o botão diz o que fazer (#166)', async () => {
+    const ENTRE_DE_NOVO = 'Entre de novo no sistema para receber os avisos neste aparelho.'
+    const aceita = respostas[REGISTRAR]
+    // a lista do banco, sem este aparelho
+    respostas[PREFERENCIAS] = aparelhos(['i-celular', 'https://aparelho.invalid/celular'])
+    respostas[REGISTRAR] = { status: 403, corpo: { code: '42501', message: ENTRE_DE_NOVO, details: null, hint: null } }
+    await entrar()
+    assert.equal(situacao(), 'logado')
+    const avisos = await abrirMeusAvisos()
+    const [mensagem] = achar(avisos.atual, (e) => 'sucesso' in e.props && 'erro' in e.props)
+    assert.deepEqual([mensagem.props.sucesso, mensagem.props.erro], [undefined, undefined])
+    assert.deepEqual(textosDoAparelho(avisos.atual), ['Os avisos estão ligados, mas este aparelho não está recebendo.'])
+    avisos.desmontar()
+    assert.equal((await tocar('Receber os avisos neste aparelho')).erro, ENTRE_DE_NOVO)
+
+    // saiu e entrou de novo: volta a receber, e a tela mostra
+    respostas[REGISTRAR] = aceita
+    await tela?.atual.props.value.sair()
+    await andar()
+    assert.equal(await entrarDeNovo(), true)
+    respostas[PREFERENCIAS] = aparelhos(['i-este', `${ENDERECO}-de-novo`])
+    const depois = await abrirMeusAvisos()
+    assert.deepEqual(textosDoAparelho(depois.atual), ['Os avisos chegam neste aparelho, mesmo com o aplicativo fechado.'])
+    depois.desmontar()
   })
 
   it('a inscrição que o navegador demora a dar não fica com quem entrou depois', async () => {

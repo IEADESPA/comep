@@ -450,6 +450,50 @@ describe('Fase 5.5, parte 11 — as notificações', () => {
       const linha = await um<{ motivo_arquivo: string }>('select motivo_arquivo from public.inscricoes_push where id = $1', [id])
       assert.equal(linha.motivo_arquivo, 'saiu')
     })
+
+    it('registrar o aparelho pede o login aberto; quem entra de novo volta a receber nele (#166)', async () => {
+      const dono = await criarUsuario(db, 'login.aberto@teste.local', 'Pessoa do Login Aberto')
+      const [este, outro] = ['este', 'outro'].map((a) => `https://fcm.googleapis.com/fcm/send/login-${a}`)
+      const abrirSessao = async () => (await um<{ id: string }>('insert into auth.sessions (user_id) values ($1) returning id', [dono])).id
+      const registrar = (endpoint: string, sessao: string | null, aparelho = 'Celular · Chrome') =>
+        como(
+          db,
+          dono,
+          () => db.query("select public.registrar_inscricao_push($1, 'chave-publica-ficticia', 'segredo-ficticio', $2)", [endpoint, aparelho]),
+          sessao,
+        )
+      const ativos = async () =>
+        (
+          await db.query<{ endpoint: string; aparelho: string }>(
+            'select i.endpoint, i.aparelho from public.inscricoes_push i join public.pessoas p on p.id = i.pessoa_id where p.usuario_id = $1 and i.arquivado_em is null order by 1',
+            [dono],
+          )
+        ).rows
+      const recusa = (erro: unknown) =>
+        erroComCodigo(SEM_PERMISSAO)(erro) && (erro as Error).message === 'Entre de novo no sistema para receber os avisos neste aparelho.'
+      const doEste = { endpoint: este, aparelho: 'Celular · Chrome' }
+      const doOutro = { endpoint: outro, aparelho: 'Celular · Chrome' }
+
+      const noOutro = await abrirSessao()
+      await registrar(este, dono)
+      await registrar(outro, noOutro)
+      assert.deepEqual(await ativos(), [doEste, doOutro])
+
+      // com a sessão encerrada, o registro é recusado e nada muda
+      await db.query('delete from auth.sessions where id = $1', [noOutro])
+      await assert.rejects(registrar(outro, noOutro, 'Nome trocado'), recusa)
+      assert.deepEqual(await ativos(), [doEste, doOutro])
+      await chamar(dono, 'select public.cancelar_inscricao_push($1, null)', [outro])
+      await assert.rejects(registrar(outro, noOutro), recusa)
+      // o login que não diz qual é a sessão também não registra
+      await assert.rejects(registrar(outro, null), recusa)
+      assert.deepEqual(await ativos(), [doEste])
+
+      // este aparelho continua, e quem entra de novo no outro volta a receber nele
+      await registrar(este, dono)
+      await registrar(outro, await abrirSessao())
+      assert.deepEqual(await ativos(), [doEste, doOutro])
+    })
   })
 
   describe('a secretaria fala com a pessoa', () => {
