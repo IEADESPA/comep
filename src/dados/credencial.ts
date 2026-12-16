@@ -307,6 +307,10 @@ export type ModeloGrupo = {
   pessoas: number
 }
 
+/** O porquê, no lugar do botão, no pagamento de uma igreja minha (#173): o texto da recusa do banco, o das contribuições. */
+export const NINGUEM_REGISTRA_O_PROPRIO =
+  'Ninguém registra o próprio pagamento: outra pessoa da tesouraria ou da presidência precisa fazer isso.'
+
 export type PainelModelos = {
   fim_mandato: string | null
   /** os dias da igreja sem registro para se registrar (cada uma conta da ativação dela; regras de 26/11/2026) */

@@ -20,6 +20,7 @@ import {
   duplicarModelo,
   entradasParaLigar,
   ordenarModelos,
+  NINGUEM_REGISTRA_O_PROPRIO,
   painelModelos,
   porModeloEmUso,
   desfazerPagamentoExclusivo,
@@ -860,8 +861,10 @@ function Exclusivo({
   aoMudar: (r: Retorno) => void
 }) {
   const { estado } = useSessao()
-  const perfis = estado.situacao === 'logado' && estado.conta?.tipo === 'ok' ? estado.conta.conta.perfis : []
-  const registraPagamento = perfis.includes('tesouraria') || perfis.includes('presidencia')
+  const conta = estado.situacao === 'logado' && estado.conta?.tipo === 'ok' ? estado.conta.conta : null
+  const registraPagamento = Boolean(conta?.perfis.some((p) => p === 'tesouraria' || p === 'presidencia'))
+  // #173: o pagamento da igreja que eu presido (ou em que tenho o acesso "Recibos"), outra pessoa registra e desfaz
+  const meu = m.igreja_id !== null && Boolean(conta?.igrejasDosRecibos.includes(m.igreja_id))
   const [ministros] = useCarregar(async () => {
     const r = await listarAssociados()
     return r.erro !== null ? r : ok(r.dados.filter((a: Associado) => a.situacao === 'ativo'))
@@ -916,7 +919,9 @@ function Exclusivo({
         <dt>Cores e logo</dt>
         <dd>os da igreja, no desenho do modelo (Editar o desenho)</dd>
       </dl>
-      {registraPagamento && m.pago_em ? (
+      {registraPagamento && meu ? (
+        <p className="detalhe">{NINGUEM_REGISTRA_O_PROPRIO}</p>
+      ) : registraPagamento && m.pago_em ? (
         // parte 12 (a blindagem do caixa): desfazer cancela a entrada do caixa (o estorno), com o motivo
         <form
           className="form-linha"

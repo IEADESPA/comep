@@ -35,6 +35,8 @@ export type MinhaConta = {
   pessoaId: string
   nome: string
   perfis: Perfil[]
+  /** as igrejas que a pessoa preside ou em que tem o acesso "Recibos": o pagamento delas, outra pessoa registra (#173) */
+  igrejasDosRecibos: string[]
 }
 
 export type ResultadoConta =
@@ -86,7 +88,8 @@ export async function buscarMinhaConta(usuarioId: string): Promise<ResultadoCont
   const perfis = new Set<Perfil>(data.perfis_acesso.map((p) => p.perfil))
   if (!doMandato.error) for (const p of (doMandato.data as string[] | null) ?? []) if ((PERFIS as readonly string[]).includes(p)) perfis.add(p as Perfil)
   if (!editar.error && ((editar.data as { papel: string }[] | null) ?? []).some((i) => i.papel === 'secretario')) perfis.add('secretario_igreja')
-  if (!recibos.error && ((recibos.data as { papel: string }[] | null) ?? []).some((i) => i.papel === 'recibos')) perfis.add('tesouraria_igreja')
+  const igrejas = recibos.error ? [] : ((recibos.data as { igreja_id: string; papel: string }[] | null) ?? [])
+  if (igrejas.some((i) => i.papel === 'recibos')) perfis.add('tesouraria_igreja')
 
   return {
     tipo: 'ok',
@@ -94,6 +97,7 @@ export async function buscarMinhaConta(usuarioId: string): Promise<ResultadoCont
       pessoaId: data.id,
       nome: data.nome,
       perfis: [...perfis],
+      igrejasDosRecibos: igrejas.map((i) => i.igreja_id),
     },
   }
 }

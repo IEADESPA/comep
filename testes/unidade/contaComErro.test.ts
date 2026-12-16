@@ -51,8 +51,8 @@ describe('as telas com o cadastro que não chegou', () => {
   }
 
   const comErro: ResultadoConta = { tipo: 'erro', mensagem: MENSAGEM }
-  const secretaria: ResultadoConta = { tipo: 'ok', conta: { pessoaId: 'p-ficticia', nome: 'Irmã Fictícia', perfis: ['secretaria'] } }
-  const ministro: ResultadoConta = { tipo: 'ok', conta: { pessoaId: 'p-ficticia', nome: 'Pb. Fictício', perfis: ['ministro'] } }
+  const secretaria: ResultadoConta = { tipo: 'ok', conta: { pessoaId: 'p-ficticia', nome: 'Irmã Fictícia', perfis: ['secretaria'], igrejasDosRecibos: [] } }
+  const ministro: ResultadoConta = { tipo: 'ok', conta: { pessoaId: 'p-ficticia', nome: 'Pb. Fictício', perfis: ['ministro'], igrejasDosRecibos: [] } }
 
   /** O aviso com o "Tentar de novo", sem a tela, o "Sem acesso" nem o "Carregando…". */
   function mostraOErro(html: string, nome: string) {
@@ -188,6 +188,18 @@ describe('com o cliente do aplicativo e um servidor de mentira: a conta de quem 
     assert.deepEqual(conta.tipo === 'ok' && [...conta.conta.perfis].sort(), ['presidencia', 'secretaria', 'secretario_igreja'])
   })
 
+  it('as igrejas dos recibos vão na conta: a que a pessoa preside e a em que tem o acesso "Recibos" (#173)', async () => {
+    respostas['/rest/v1/rpc/minhas_igrejas_dos_recibos'] = {
+      status: 200,
+      corpo: [
+        { igreja_id: 'i-presido', papel: 'preside' },
+        { igreja_id: 'i-recibos', papel: 'recibos' },
+      ],
+    }
+    const conta = await dados.buscarMinhaConta('u-ficticio')
+    assert.deepEqual(conta.tipo === 'ok' && conta.conta.igrejasDosRecibos, ['i-presido', 'i-recibos'])
+  })
+
   it('as igrejas dos recibos falharam: a conta fica em erro', async () => {
     respostas['/rest/v1/rpc/minhas_igrejas_dos_recibos'] = { status: 500, corpo: { code: 'XX000', message: 'falha de mentira' } }
     assert.deepEqual(await dados.buscarMinhaConta('u-ficticio'), { tipo: 'erro', mensagem: MENSAGEM })
@@ -216,6 +228,7 @@ describe('com o cliente do aplicativo e um servidor de mentira: a conta de quem 
     respostas['/rest/v1/rpc/minhas_igrejas_dos_recibos'] = semFuncao
     const conta = await dados.buscarMinhaConta('u-ficticio')
     assert.deepEqual(conta.tipo === 'ok' && conta.conta.perfis, ['secretaria'])
+    assert.deepEqual(conta.tipo === 'ok' && conta.conta.igrejasDosRecibos, [])
   })
 
   it('a leitura por função do banco num botão (baixar os meus dados) desiste em 20 s com o "Tente de novo", e não com o "Pode ter sido gravado"', async () => {
