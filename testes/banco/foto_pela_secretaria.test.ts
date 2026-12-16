@@ -14,6 +14,19 @@ const SEM_PERMISSAO = '42501'
 const BLOQUEADO_PELO_BANCO = 'P0001'
 const MIGRACAO = '20261216120000'
 
+/** O pedido de associação como a tela o envia (a foto é opcional), pela própria pessoa. Devolve o id. */
+async function pedir(db: PGlite, usuario: string, pessoa: string, igreja: string, foto: string | null): Promise<string> {
+  const r = await como(db, usuario, () =>
+    db.query<{ id: string }>(
+      `insert into public.pedidos_associacao (pessoa_id, titulo_id, igreja_id, funcao, foto_caminho, comprovante_caminho,
+         declara_principios_fe, declara_estatuto, consente_lgpd)
+       values ($1, (select id from public.titulos_ministeriais where nome = 'Evangelista'), $2, 'Pastor auxiliar', $3, $4, true, true, true) returning id`,
+      [pessoa, igreja, foto === null ? null : `pessoas/${pessoa}/${foto}`, `pessoas/${pessoa}/comprovante-1.jpg`],
+    ),
+  )
+  return r.rows[0].id
+}
+
 describe('a foto do ministro enviada pela secretaria', () => {
   let db: PGlite
   let ministro: string
@@ -200,6 +213,11 @@ describe('a foto do ministro enviada pela secretaria', () => {
       `${pasta}/comprovante-1.jpg`,
       `${pasta}/comprovante-1.pdf`,
       `${pasta}/foto-1.pdf`,
+      `${pasta}/foto-1.jpeg`,
+      `${pasta}/foto-1.JPG`,
+      `${pasta}/foto-1.PNG`,
+      `${pasta}/foto-1.webp`,
+      `${pasta}/Foto-1.jpg`,
       `${pasta}/foto-.jpg`,
       `${pasta}/foto-1.jpg.html`,
       `${pasta}/foto-1.jpg\n`,
@@ -225,24 +243,38 @@ describe('a foto do ministro enviada pela secretaria', () => {
     assert.equal(await fotoDe(pessoaMinistro), antes)
   })
 
-  it('a aprovação do pedido leva a foto para o cadastro, e também só se for o arquivo da foto', async () => {
-    const titulo = (await um<{ id: string }>("select id from public.titulos_ministeriais where nome = 'Evangelista'")).id
-    const igreja = (await um<{ id: string }>("insert into public.igrejas (nome) values ('Igreja Fictícia do Pedido') returning id")).id
-    for (const [arquivo, vale] of [['foto-1700000000001.jpg', true], ['comprovante-1.jpg', false]] as const) {
-      const usuario = await criarUsuario(db, `${arquivo}@pedido.local`, 'Candidato Fictício do Pedido')
-      const id = await pessoaDe(usuario)
-      const r = await chamar(
-        usuario,
-        `insert into public.pedidos_associacao (pessoa_id, titulo_id, igreja_id, funcao, foto_caminho, comprovante_caminho,
-           declara_principios_fe, declara_estatuto, consente_lgpd)
-         values ($1, $2, $3, 'Pastor auxiliar', $4, $5, true, true, true) returning id`,
-        [id, titulo, igreja, `pessoas/${id}/${arquivo}`, `pessoas/${id}/comprovante-1.jpg`],
-      )
-      const aprovar = chamar(quem.secretaria, 'select public.aprovar_na_carga_inicial($1, null)', [(r.rows[0] as { id: string }).id])
-      if (vale) await aprovar
-      else await assert.rejects(aprovar, erroComCodigo(BLOQUEADO_PELO_BANCO))
-      assert.equal(await fotoDe(id), vale ? `pessoas/${id}/${arquivo}` : null)
+  it('sem login (o dono do banco: os dados de teste e uma restauração), a foto entra também para quem não é associado ativo', async () => {
+    for (const pessoa of [naoAssociado, arquivado]) {
+      await db.query('update public.pessoas set foto_caminho = $1 where id = $2', [`pessoas/${pessoa}/foto-semente.png`, pessoa])
+      assert.equal(await fotoDe(pessoa), `pessoas/${pessoa}/foto-semente.png`)
+      await db.query('update public.pessoas set foto_caminho = null where id = $1', [pessoa])
     }
+  })
+
+  it('o pedido de associação segue a mesma regra já no envio, e a aprovação leva a foto para o cadastro', async () => {
+    const usuario = await criarUsuario(db, 'candidato.pedido@teste.local', 'Candidato Fictício do Pedido')
+    const id = await pessoaDe(usuario)
+    const igreja = (await um<{ id: string }>("insert into public.igrejas (nome) values ('Igreja Fictícia do Pedido') returning id")).id
+    for (const arquivo of ['comprovante-1.jpg', 'pagamento-1.jpg', 'retrato.jpg', 'foto-1.jpeg', 'foto-1.pdf', 'a/foto-1.jpg']) {
+      await assert.rejects(pedir(db, usuario, id, igreja, arquivo), erroComCodigo(BLOQUEADO_PELO_BANCO), arquivo)
+    }
+    const pedido = await pedir(db, usuario, id, igreja, 'foto-1700000000001.jpg')
+    // devolvido, ele corrige: a foto trocada também passa pela regra
+    await chamar(quem.secretaria, "update public.pedidos_associacao set situacao = 'pendencia', mensagem_pendencia = 'A foto ficou escura (teste).' where id = $1", [pedido])
+    const trocar = (arquivo: string) =>
+      chamar(usuario, "update public.pedidos_associacao set foto_caminho = $2, situacao = 'enviado' where id = $1", [pedido, `pessoas/${id}/${arquivo}`])
+    await assert.rejects(trocar('comprovante-1.jpg'), erroComCodigo(BLOQUEADO_PELO_BANCO))
+    await trocar('foto-1700000000002.jpg')
+    await chamar(quem.secretaria, 'select public.aprovar_na_carga_inicial($1, null)', [pedido])
+    assert.equal(await fotoDe(id), `pessoas/${id}/foto-1700000000002.jpg`)
+  })
+
+  it('o pedido sem foto continua a ser aceito (ela vem depois, por Meu perfil)', async () => {
+    const usuario = await criarUsuario(db, 'candidato.semfoto@teste.local', 'Candidato Fictício Sem Foto')
+    const id = await pessoaDe(usuario)
+    const igreja = (await um<{ id: string }>("insert into public.igrejas (nome) values ('Igreja Fictícia Sem Foto') returning id")).id
+    await chamar(quem.secretaria, 'select public.aprovar_na_carga_inicial($1, null)', [await pedir(db, usuario, id, igreja, null)])
+    assert.equal(await fotoDe(id), null)
   })
 
   it('a política tem um nome que cabe nos 63 bytes do banco (o painel mostra inteiro)', async () => {
@@ -346,5 +378,41 @@ describe('a foto que já estava no cadastro quando a regra chegou', () => {
     // os nomes que já existem também servem para gravar de novo
     const [id] = linhas[0]
     for (const arquivo of ['foto-1763000000000.jpg', 'foto-semente.png']) assert.equal((await gravar(id, 'foto_caminho = $2', [`pessoas/${id}/${arquivo}`])).affectedRows, 1)
+  })
+
+  it('o pedido em aberto, com qualquer nome, não trava: anda como antes, e a foto vai para o cadastro quando segue a regra', async () => {
+    const db = await criarBanco({ antesDe: MIGRACAO })
+    const secretaria = await criarUsuario(db, 'secretaria.pedidos@teste.local', 'Ir. Fictícia dos Pedidos')
+    await darPerfil(db, secretaria, 'secretaria')
+    const igreja = (await db.query<{ id: string }>("insert into public.igrejas (nome) values ('Igreja Fictícia de Antes') returning id")).rows[0].id
+    const abertos: { usuario: string; pessoa: string; pedido: string; foto: string }[] = []
+    for (const foto of ['foto-1763000000000.jpg', 'retrato.jpg']) {
+      const usuario = await criarUsuario(db, `${foto}@antes.local`, 'Candidato Fictício de Antes')
+      const pessoa = (await db.query<{ id: string }>('select id from public.pessoas where usuario_id = $1', [usuario])).rows[0].id
+      abertos.push({ usuario, pessoa, pedido: await pedir(db, usuario, pessoa, igreja, foto), foto: `pessoas/${pessoa}/${foto}` })
+    }
+    await aplicarMigracao(db, MIGRACAO)
+    const chamar = (quem: string, sql: string, params: unknown[]) => como(db, quem, () => db.query(sql, params))
+    const devolver = (pedido: string) =>
+      chamar(secretaria, "update public.pedidos_associacao set situacao = 'pendencia', mensagem_pendencia = 'Confira a função e a foto (teste).' where id = $1", [pedido])
+    const reenviar = (a: (typeof abertos)[number], foto: string) =>
+      chamar(a.usuario, "update public.pedidos_associacao set funcao = 'Pastor titular', foto_caminho = $2, situacao = 'enviado' where id = $1", [a.pedido, foto])
+    const aprovar = (pedido: string) => chamar(secretaria, 'select public.aprovar_na_carga_inicial($1, null)', [pedido])
+    const noCadastro = async (pessoa: string) => (await db.query<{ f: string | null }>('select foto_caminho as f from public.pessoas where id = $1', [pessoa])).rows[0].f
+    // a secretaria devolve, e a pessoa corrige a função e manda de novo com a foto de sempre junto
+    for (const a of abertos) {
+      assert.equal((await devolver(a.pedido)).affectedRows, 1)
+      assert.equal((await reenviar(a, a.foto)).affectedRows, 1, a.foto)
+    }
+    await aprovar(abertos[0].pedido)
+    assert.equal(await noCadastro(abertos[0].pessoa), abertos[0].foto)
+    // a que não é o arquivo da foto não vai para o cadastro; devolvido, com a foto nova, é aprovado
+    await assert.rejects(aprovar(abertos[1].pedido), erroComCodigo(BLOQUEADO_PELO_BANCO))
+    assert.equal(await noCadastro(abertos[1].pessoa), null)
+    await devolver(abertos[1].pedido)
+    const nova = `pessoas/${abertos[1].pessoa}/foto-1764000000000.jpg`
+    await reenviar(abertos[1], nova)
+    await aprovar(abertos[1].pedido)
+    assert.equal(await noCadastro(abertos[1].pessoa), nova)
   })
 })

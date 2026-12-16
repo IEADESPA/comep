@@ -31,12 +31,30 @@ create policy "documentos: a secretaria e a presidência enviam a foto"
 
 
 -- ---------------------------------------------------------------------
--- 2. O caminho da foto, no cadastro (pessoas.foto_caminho)
+-- 2. O arquivo da foto da pessoa: a regra do nome, uma só para o cadastro e para o pedido de associação
+-- ---------------------------------------------------------------------
+-- Desde o começo a tela grava foto-<hora>.jpg; a dos dados de teste é foto-semente.png.
+create function interno.caminho_da_foto(p_caminho text, p_pessoa_id uuid)
+returns boolean
+language sql
+immutable
+set search_path = ''
+as $$
+  select p_caminho is null or p_caminho ~ ('^pessoas/' || p_pessoa_id || '/foto-[a-z0-9]{1,40}\.(jpg|png)$');
+$$;
+comment on function interno.caminho_da_foto(text, uuid) is
+  'O caminho é o do arquivo da foto da própria pessoa (ou vazio). Issue #170.';
+-- os gatilhos abaixo a chamam com o acesso de quem grava
+revoke all on function interno.caminho_da_foto(text, uuid) from public;
+grant execute on function interno.caminho_da_foto(text, uuid) to authenticated;
+
+
+-- ---------------------------------------------------------------------
+-- 3. O caminho da foto, no cadastro (pessoas.foto_caminho)
 -- ---------------------------------------------------------------------
 -- Quem grava continua o mesmo: a própria pessoa, a secretaria e a presidência ("pessoas: editar o próprio cadastro, ou
 -- secretaria/presidência", 20261111125148). A regra do gatilho validar_foto_pessoa:
---   - o arquivo da foto da própria pessoa, em toda gravação: a da tela, a da aprovação do pedido e a do dono do banco.
---     Desde o começo a tela grava foto-<hora>.jpg; a dos dados de teste é foto-semente.png;
+--   - o arquivo da foto da própria pessoa, em toda gravação: a da tela, a da aprovação do pedido e a do dono do banco;
 --   - de outra pessoa, só a foto de associado ativo, como no balde.
 -- Vale na gravação de uma foto nova: nenhuma linha muda aqui, e tirar a foto continua podendo.
 create or replace function interno.validar_foto_pessoa()
@@ -48,10 +66,10 @@ begin
   if new.foto_caminho is null or (tg_op = 'UPDATE' and new.foto_caminho is not distinct from old.foto_caminho) then
     return new;
   end if;
-  if new.foto_caminho !~ ('^pessoas/' || new.id || '/foto-[a-z0-9]{1,40}\.(jpg|png)$') then
+  if not interno.caminho_da_foto(new.foto_caminho, new.id) then
     raise exception 'A foto precisa ser o arquivo da foto da própria pessoa.' using errcode = 'P0001';
   end if;
-  -- sem login (o dono do banco), só a regra de cima
+  -- sem login (o dono do banco: os dados de teste, uma restauração), só a regra de cima
   if (select auth.uid()) is not null
      and new.id is distinct from (select interno.minha_pessoa_id())
      and not exists (
@@ -59,6 +77,30 @@ begin
        where a.pessoa_id = new.id and a.arquivado_em is null and a.situacao = 'ativo'
      ) then
     raise exception 'Só se envia a foto de quem é associado ativo.' using errcode = 'P0001';
+  end if;
+  return new;
+end;
+$$;
+
+
+-- ---------------------------------------------------------------------
+-- 4. A foto do pedido de associação, que a aprovação leva para o cadastro
+-- ---------------------------------------------------------------------
+-- A mesma regra já no envio: depois de ir para a assembleia, o pedido não volta para a pessoa trocar a foto. O resto é a
+-- definição de 20261125141911. Vale na gravação de uma foto nova: o pedido em aberto anda como antes.
+create or replace function interno.conferir_arquivos_do_pedido()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if not interno.caminho_seguro(new.foto_caminho, new.pessoa_id)
+     or not interno.caminho_seguro(new.comprovante_caminho, new.pessoa_id) then
+    raise exception 'Os arquivos do pedido precisam ser os enviados pelo próprio candidato.' using errcode = 'P0001';
+  end if;
+  if not interno.caminho_da_foto(new.foto_caminho, new.pessoa_id)
+     and (tg_op = 'INSERT' or new.foto_caminho is distinct from old.foto_caminho) then
+    raise exception 'A foto do pedido precisa ser o arquivo da foto da própria pessoa. Envie a foto de novo.' using errcode = 'P0001';
   end if;
   return new;
 end;
