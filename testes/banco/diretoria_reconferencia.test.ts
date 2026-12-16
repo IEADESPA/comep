@@ -1186,6 +1186,11 @@ describe('A diretoria das igrejas: as correções da reconferência de 09/12/202
       assert.match(r.aviso, /foi conferida/)
       assert.doesNotMatch(r.aviso, /acesso/)
     })
+
+    it('#171: o cargo de presidente que fica é ligado a OUTRO ministro com o mesmo nome: não é ele que continua presidente, e fica a dúvida', async () => {
+      const r = await varios('FicaOutro', (p, h) => [{ cargo: 'Pastor titular', pessoa_id: p }, { cargo: 'Presidente da diretoria', pessoa_id: h }], [{ sai: 'Pastor titular', quem: 'Tit' }], { homonimo: true })
+      ficaADuvida(r, 'FicaOutro')
+    })
   })
 
   // -------------------------------------------------------------------
