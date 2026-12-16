@@ -7,7 +7,9 @@
 --     dia: o mês que já venceu nele não nasce, mesmo com o dia de vencimento mudado depois da liberação (M3) ou com a
 --     rotina parada no dia do vencimento (M5); e o anual inteiro de quem chega depois da AGO vence com a primeira
 --     mensalidade, como na liberação (M4; a R1 da rodada 42).
--- Na troca de plano nada muda: quem escolhe o anual e volta ao mensal continua devendo os meses que já devia.
+-- Na troca de plano: quem escolhe o anual e volta ao mensal continua devendo os meses que já devia, e só eles (o I1 do
+-- portão de 15/12/2026); e quem tem as 12 mensalidades e escolhe o anual depois da AGO vence com a primeira delas.
+-- O reajuste e o aviso dele (a 10.13) passam a ver os valores como a geração (o M1 do mesmo portão).
 -- O M2 (a ata só de quebra de linha) e o texto fixo da tela (M8) já foram resolvidos na #135 e na #136.
 -- A volta (o plano de volta do PR): cada função recriada volta à versão de antes, letra por letra; saem as funções
 -- novas e a coluna.
@@ -38,6 +40,28 @@ comment on function interno.valor_conta(public.categoria_contribuicao, public.ti
   'Um valor pode ser cobrado? Depois da liberação, a mensalidade e a anuidade só com a data da assembleia e a ata '
   '(interno.tem_assembleia). A taxa de inscrição, o jubilado e tudo antes da liberação: sempre.';
 
+-- A linha inteira do valor que a cobrança usa num dia. Com o p_grupo (o valor novo que o reajuste e o aviso estão
+-- olhando), os valores desse grupo entram mesmo sem a assembleia: é o "falta a assembleia", com as cobranças que ele
+-- mudaria. Os outros, só os que podem ser cobrados, como na geração
+create function interno.valor_aprovado_linha(p_categoria public.categoria_contribuicao, p_tipo public.tipo_valor, p_data date,
+                                             p_grupo date default null)
+returns public.valores_contribuicao
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select v.*
+  from public.valores_contribuicao v
+  where v.categoria = p_categoria and v.tipo = p_tipo and v.vigente_desde <= p_data and v.arquivado_em is null
+    and (v.vigente_desde = p_grupo or interno.valor_conta(v.categoria, v.tipo, v.aprovado_em_assembleia, v.ata))
+  order by v.vigente_desde desc, v.criado_em desc
+  limit 1;
+$$;
+comment on function interno.valor_aprovado_linha(public.categoria_contribuicao, public.tipo_valor, date, date) is
+  'O valor que a cobrança usa num dia (a linha de valores_contribuicao): o de vigência mais recente entre os que podem ser '
+  'cobrados (interno.valor_conta). Com o p_grupo, também os da vigência dele, com ou sem a assembleia (o reajuste e o aviso).';
+
 create or replace function interno.valor_vigente(p_categoria public.categoria_contribuicao, p_tipo public.tipo_valor, p_data date)
 returns numeric
 language sql
@@ -45,28 +69,23 @@ stable
 security definer
 set search_path = ''
 as $$
-  select v.valor
-  from public.valores_contribuicao v
-  where v.categoria = p_categoria and v.tipo = p_tipo and v.vigente_desde <= p_data and v.arquivado_em is null
-    and interno.valor_conta(v.categoria, v.tipo, v.aprovado_em_assembleia, v.ata)
-  order by v.vigente_desde desc, v.criado_em desc
-  limit 1;
+  select (interno.valor_aprovado_linha(p_categoria, p_tipo, p_data)).valor;
 $$;
 comment on function interno.valor_vigente(public.categoria_contribuicao, public.tipo_valor, date) is
-  'O valor que a cobrança usa num dia: o de vigência mais recente entre os que podem ser cobrados (interno.valor_conta). '
-  'O lançado mais recente, com ou sem a assembleia, é o de interno.valor_vigente_linha (o aviso do reajuste).';
+  'O valor que a cobrança usa num dia (o de interno.valor_aprovado_linha). O lançado mais recente, com ou sem a assembleia, é '
+  'o de interno.valor_vigente_linha.';
 
--- O valor que a cobrança usou quando nasceu (para refazer a conta do anual pela história): o de
+-- O valor que a cobrança usou num instante (para refazer a conta do anual pela história): o de
 -- interno.valor_vigente_no_instante, só entre os que já tinham a assembleia naquele instante
 create function interno.valor_cobrado_no_instante(p_categoria public.categoria_contribuicao, p_tipo public.tipo_valor,
                                                   p_data date, p_instante timestamptz)
-returns numeric
+returns public.valores_contribuicao
 language sql
 stable
 security definer
 set search_path = ''
 as $$
-  select v.valor
+  select v.*
   from public.valores_contribuicao v
   where v.categoria = p_categoria and v.tipo = p_tipo and v.vigente_desde <= p_data
     and v.criado_em <= p_instante and (v.arquivado_em is null or v.arquivado_em > p_instante)
@@ -76,7 +95,8 @@ as $$
   limit 1;
 $$;
 comment on function interno.valor_cobrado_no_instante(public.categoria_contribuicao, public.tipo_valor, date, timestamptz) is
-  'O valor que a cobrança nascida num instante usou num mês: sem o que foi lançado, aprovado ou arquivado depois.';
+  'O valor (a linha) que a cobrança nascida ou reajustada num instante usou num mês: sem o que foi lançado, aprovado ou '
+  'arquivado depois.';
 
 -- o comep-teste já está liberado e tem os valores do começo sem a assembleia: eles ganham uma, de mentira. Na produção
 -- (a linha do ambiente sem o "de teste"), nada muda
@@ -163,7 +183,9 @@ $$;
 
 
 -- ---------------------------------------------------------------------
--- 3. O anual em aberto mês a mês: a parte da geração usa o valor que a cobrança usou (o resto igual à 20261210090000)
+-- 3. O reajuste e o aviso pela mesma regra da geração (o M1 do portão de 15/12/2026): um valor mais novo ainda sem a
+--    assembleia não tira mês nenhum do reajuste aprovado. O anual em aberto mês a mês, as cobranças a reajustar (as duas
+--    da 20261210090000) e a prévia (a da 20261209150000): só muda de onde vem o valor; o resto, letra por letra
 -- ---------------------------------------------------------------------
 create or replace function interno.anual_mes_a_mes(p_cobranca_id uuid, p_vigente_desde date, p_a_partir_de date)
 returns numeric
@@ -182,27 +204,200 @@ as $$
             join public.reajustes_cobrancas r on r.id = cr.reajuste_id and r.arquivado_em is null
             where cr.cobranca_id = c.id and cr.arquivado_em is null and cr.anual_novo is not null
               and m.mes >= r.a_partir_de
-              and (interno.valor_vigente_no_instante(c.categoria, 'anual', m.mes, r.criado_em)).vigente_desde = r.vigente_desde
+              and (interno.valor_cobrado_no_instante(c.categoria, 'anual', m.mes, r.criado_em)).vigente_desde = r.vigente_desde
             order by r.criado_em desc, r.id desc
             limit 1),
            -- (1) a geração: o anual que a cobrança usou no mês quando nasceu (o aprovado até ali, M1)
-           interno.valor_cobrado_no_instante(c.categoria, 'anual', m.mes, c.criado_em),
+           (interno.valor_cobrado_no_instante(c.categoria, 'anual', m.mes, c.criado_em)).valor,
            -- uma cobrança de antes de qualquer valor lançado: o de hoje
            agora.valor
          )) / 12.0, 2)
   from public.cobrancas c
   cross join lateral unnest(interno.meses_do_anual(c)) m (mes)
-  cross join lateral interno.valor_vigente_linha(c.categoria, 'anual', m.mes) agora
+  cross join lateral interno.valor_aprovado_linha(c.categoria, 'anual', m.mes, p_vigente_desde) agora
   where c.id = p_cobranca_id and c.tipo = 'anual';
+$$;
+
+create or replace function interno.cobrancas_a_reajustar(p_vigente_desde date, p_a_partir_de date)
+returns table (
+  cobranca_id   uuid,
+  pessoa_id     uuid,
+  tipo          public.tipo_valor,
+  categoria     public.categoria_contribuicao,
+  competencia   date,
+  valor_antes   numeric,
+  valor_depois  numeric,
+  anual_novo    numeric,
+  meses_novos   integer,
+  meses_antigos integer,
+  a_conferir    boolean
+)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  with ex as (
+    select interno.exercicio_de(p_a_partir_de) as exercicio
+  ),
+  abertas as (
+    select c.id, c.pessoa_id, c.tipo, c.categoria, c.competencia, c.valor,
+           case when c.tipo = 'anual' then interno.meses_do_anual(c) end as meses
+    from public.cobrancas c
+    cross join ex
+    where c.exercicio = ex.exercicio and c.situacao = 'aberta' and c.arquivado_em is null and c.categoria <> 'jubilado'
+      and exists (select 1 from public.associados a
+                  where a.pessoa_id = c.pessoa_id and a.arquivado_em is null and a.situacao = 'ativo')
+  ),
+  mensais as (
+    select c.id, c.pessoa_id, c.tipo, c.categoria, c.competencia, c.valor as antes, l.valor as depois,
+           null::numeric as anual_novo, null::integer as novos, null::integer as antigos
+    from abertas c
+    cross join lateral interno.valor_aprovado_linha(c.categoria, 'mensal', c.competencia, p_vigente_desde) l
+    where c.tipo = 'mensal' and c.competencia >= p_a_partir_de
+      and l.vigente_desde = p_vigente_desde and l.valor <> c.valor
+  ),
+  anuais as (
+    select c.id, c.pessoa_id, c.tipo, c.categoria, c.competencia, c.valor as antes, l.valor as anual_novo,
+           -- os meses que o anual substitui e, deles, os que o grupo governa a partir do mês escolhido
+           cardinality(c.meses) as cobertos,
+           (select count(*)::integer
+            from unnest(c.meses) m (mes)
+            where m.mes >= p_a_partir_de
+              and (interno.valor_aprovado_linha(c.categoria, 'anual', m.mes, p_vigente_desde)).vigente_desde = p_vigente_desde) as novos,
+           interno.anual_mes_a_mes(c.id, p_vigente_desde, p_a_partir_de) as depois,
+           interno.anual_mes_a_mes(c.id, null, null) as sem
+    from abertas c
+    cross join lateral interno.valor_aprovado_linha(c.categoria, 'anual', p_vigente_desde, p_vigente_desde) l
+    where c.tipo = 'anual' and l.vigente_desde = p_vigente_desde
+  ),
+  todas as (
+    select m.id, m.pessoa_id, m.tipo, m.categoria, m.competencia, m.antes, m.depois, m.anual_novo, m.novos, m.antigos
+    from mensais m
+    union all
+    select a.id, a.pessoa_id, a.tipo, a.categoria, a.competencia, a.antes, a.depois, a.anual_novo, a.novos, a.cobertos - a.novos
+    from anuais a
+    where a.novos > 0 and a.depois <> a.sem
+  )
+  select t.id, t.pessoa_id, t.tipo, t.categoria, t.competencia, t.antes, t.depois, t.anual_novo, t.novos, t.antigos,
+         exists (select 1 from public.informes_pagamento i
+                 where i.cobranca_id = t.id and i.situacao = 'pendente' and i.arquivado_em is null)
+  from todas t
+  where t.depois <> t.antes;
+$$;
+
+create or replace function interno.previa_do_reajuste(p_vigente_desde date, p_a_partir_de date)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_exercicio  integer;
+  v_linhas     jsonb;
+  v_anuais     jsonb;
+  v_cobrancas  integer;
+  v_associados integer;
+  v_diferenca  numeric;
+  v_a_conferir integer;
+  v_fora       jsonb;
+begin
+  if not (select interno.tenho_perfil('tesouraria', 'presidencia', 'conselho_fiscal')) then
+    raise exception 'Só a tesouraria, a presidência e o Conselho Fiscal veem a prévia do reajuste.' using errcode = '42501';
+  end if;
+  select g.exercicio into v_exercicio from interno.grupo_do_reajuste(p_vigente_desde, p_a_partir_de) g;
+
+  -- o mensal por categoria e de quanto para quanto; o anual numa linha só (proporcional)
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'categoria', l.categoria, 'tipo', l.tipo, 'valor_antes', l.antes, 'valor_depois', l.depois,
+           'cobrancas', l.n, 'diferenca', l.diferenca
+         ) order by l.anual, l.categoria, l.antes, l.depois), '[]'::jsonb)
+  into v_linhas
+  from (
+    select a.categoria, a.tipo, a.valor_antes as antes, a.valor_depois as depois, false as anual,
+           count(*)::integer as n, sum(a.valor_depois - a.valor_antes) as diferenca
+    from interno.cobrancas_a_reajustar(p_vigente_desde, p_a_partir_de) a
+    where not a.a_conferir and a.tipo = 'mensal'
+    group by a.categoria, a.tipo, a.valor_antes, a.valor_depois
+    union all
+    select null, 'anual', null, null, true, count(*)::integer, sum(a.valor_depois - a.valor_antes)
+    from interno.cobrancas_a_reajustar(p_vigente_desde, p_a_partir_de) a
+    where not a.a_conferir and a.tipo = 'anual'
+    having count(*) > 0
+  ) l;
+
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'valor_antes', x.valor_antes, 'valor_depois', x.valor_depois, 'meses_antigos', x.meses_antigos, 'meses_novos', x.meses_novos
+         ) order by x.valor_antes desc, x.valor_depois desc), '[]'::jsonb)
+  into v_anuais
+  from (
+    select distinct a.valor_antes, a.valor_depois, a.meses_antigos, a.meses_novos
+    from interno.cobrancas_a_reajustar(p_vigente_desde, p_a_partir_de) a
+    where not a.a_conferir and a.tipo = 'anual'
+  ) x;
+
+  -- o total (sem os a conferir, que ficam de fora)
+  select count(*) filter (where not a.a_conferir)::integer,
+         count(distinct a.pessoa_id) filter (where not a.a_conferir)::integer,
+         coalesce(sum(a.valor_depois - a.valor_antes) filter (where not a.a_conferir), 0),
+         count(*) filter (where a.a_conferir)::integer
+  into v_cobrancas, v_associados, v_diferenca, v_a_conferir
+  from interno.cobrancas_a_reajustar(p_vigente_desde, p_a_partir_de) a;
+
+  -- quem fica de fora: o anual pago (fica no valor até março), as mensalidades do mês escolhido em diante já pagas
+  -- (adiantado) e as com comprovante a conferir
+  select jsonb_build_object(
+           'anuais_pagos', count(*) filter (where c.tipo = 'anual'),
+           'mensais_pagas', count(*) filter (where c.tipo = 'mensal' and c.competencia >= p_a_partir_de),
+           'a_conferir', v_a_conferir)
+  into v_fora
+  from public.cobrancas c
+  where c.exercicio = v_exercicio and c.situacao = 'paga' and c.arquivado_em is null and c.categoria <> 'jubilado'
+    and (interno.valor_aprovado_linha(c.categoria, c.tipo, greatest(c.competencia, p_a_partir_de), p_vigente_desde)).vigente_desde = p_vigente_desde;
+
+  return jsonb_build_object(
+    'vigente_desde', p_vigente_desde,
+    'a_partir_de', p_a_partir_de,
+    'exercicio', v_exercicio,
+    'linhas', v_linhas,
+    'anuais', v_anuais,
+    'cobrancas', v_cobrancas,
+    'associados', v_associados,
+    'diferenca', v_diferenca,
+    'ficam_de_fora', v_fora
+  );
+end;
 $$;
 
 
 -- ---------------------------------------------------------------------
--- 4. A geração sabe o dia em que gera (M3, M4 e M5; o resto igual à 20261210090000). Sem o dia, como antes: é a volta do
---    anual para o mensal (interno.escolher_plano), em que os meses já vencidos continuam devidos
+-- 4. A geração sabe o dia em que gera (M3, M4 e M5; o resto igual à 20261210090000). O mês que já venceu nesse dia só
+--    volta para quem já o tinha (o I1 do portão de 15/12/2026). Com o dia nulo, é a volta do anual para o mensal
+--    (interno.escolher_plano): só os meses que a pessoa já tinha, vencidos ou não
 -- ---------------------------------------------------------------------
+create function interno.ja_tinha_o_mes(p_pessoa_id uuid, p_mes date)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.cobrancas c
+    where c.pessoa_id = p_pessoa_id and c.exercicio = interno.exercicio_de(p_mes) and c.arquivado_em is null
+      and c.situacao = 'cancelada' and c.cancelada_como in ('plano', 'jubilado')
+      and case c.tipo when 'mensal' then c.competencia = p_mes
+                      when 'anual' then p_mes = any (interno.meses_do_anual(c))
+                      else false end
+  );
+$$;
+comment on function interno.ja_tinha_o_mes(uuid, date) is
+  'A pessoa já tinha este mês (a mensalidade dele ou um anual que o cobria), cancelado pela troca de plano ou pela '
+  'jubilação? Ele não nasce: volta, mesmo já vencido.';
+
 drop function interno.gerar_cobrancas_pessoa(uuid, integer);
-create function interno.gerar_cobrancas_pessoa(p_pessoa_id uuid, p_exercicio integer, p_hoje date default null)
+create function interno.gerar_cobrancas_pessoa(p_pessoa_id uuid, p_exercicio integer, p_hoje date)
 returns integer
 language plpgsql
 security definer
@@ -257,17 +452,14 @@ begin
     -- o anual cobre do primeiro mês até março; admitido no meio (ou a liberação no meio, ou o cadastro depois dela) paga
     -- só os meses que faltam, cada um por 1/12 do anual em vigor nele (o I1 do portão do reajuste: depois de um valor
     -- novo no meio do exercício, o anual já nasce nele). A prévia da liberação faz esta mesma conta
-    -- o mês que já venceu no dia em que se gera também fica de fora (M3 e M5), menos na volta da jubilação desfeita
-    if not exists (
-      select 1 from public.cobrancas c
-      where c.pessoa_id = p_pessoa_id and c.exercicio = p_exercicio and c.cancelada_como = 'jubilado' and c.arquivado_em is null
-    ) then
-      v_primeiro := greatest(v_primeiro, v_de_hoje);
-    end if;
-    if v_primeiro > make_date(p_exercicio + 1, 3, 1) then
+    -- o mês que já venceu no dia em que se gera também fica de fora (M3 e M5), menos o que a pessoa já tinha
+    select array_agg(m.mes order by m.mes) into v_meses
+    from unnest(interno.meses_ate_marco(v_primeiro, p_exercicio)) m (mes)
+    where coalesce(m.mes >= v_de_hoje, false) or interno.ja_tinha_o_mes(p_pessoa_id, m.mes);
+    if v_meses is null then
       return 0; -- o exercício inteiro já venceu
     end if;
-    v_meses := interno.meses_ate_marco(v_primeiro, p_exercicio);
+    v_primeiro := v_meses[1];
     if not exists (
       select 1 from public.cobrancas c
       where c.pessoa_id = p_pessoa_id and c.exercicio = p_exercicio and c.tipo in ('mensal', 'anual')
@@ -301,13 +493,9 @@ begin
   for m in 0..11 loop
     v_competencia := (v_inicio + make_interval(months => m))::date;
     continue when v_competencia < v_primeiro;
-    -- nenhuma mensalidade nasce vencida, seja qual for o dia em que se gera (M3 e M5); a que a jubilação desfeita tinha
-    -- cancelado não nasce: volta
-    continue when v_competencia < v_de_hoje and not exists (
-      select 1 from public.cobrancas c
-      where c.pessoa_id = p_pessoa_id and c.tipo = 'mensal' and c.competencia = v_competencia
-        and c.cancelada_como = 'jubilado' and c.arquivado_em is null
-    );
+    -- nenhuma mensalidade nasce vencida, seja qual for o dia em que se gera (M3 e M5); a que a troca de plano ou a
+    -- jubilação tinha cancelado não nasce: volta
+    continue when not coalesce(v_competencia >= v_de_hoje, false) and not interno.ja_tinha_o_mes(p_pessoa_id, v_competencia);
     v_valor := interno.valor_vigente(v_assoc.categoria_contribuicao, 'mensal', v_competencia);
     continue when v_valor is null;
     if not exists (
@@ -326,7 +514,128 @@ end;
 $$;
 comment on function interno.gerar_cobrancas_pessoa(uuid, integer, date) is
   'Gera o que faltar no exercício para um associado ativo. O p_hoje é o dia em que se gera: nada nasce vencido nele (a '
-  'rotina, a liberação e o "Gerar agora" o passam). Nulo: os meses já vencidos também voltam (a troca do anual pelo mensal).';
+  'rotina, a liberação e o "Gerar agora" o passam), menos o mês que a pessoa já tinha (interno.ja_tinha_o_mes), que volta. '
+  'Nulo: só os meses que ela já tinha (a troca do anual pelo mensal).';
+
+-- A troca de plano (a última versão é a da 20261210090000), com duas mudanças: o vencimento do anual de quem já tem as 12
+-- mensalidades e a chamada da geração com o dia nulo
+create or replace function interno.escolher_plano(p_pessoa_id uuid, p_exercicio integer, p_tipo public.tipo_valor)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_atual public.tipo_valor;
+  v_categoria public.categoria_contribuicao;
+  v_mes date := date_trunc('month', current_date)::date;
+  v_desde date;
+  v_meses date[];
+  v_competencia date;
+  v_vencimento date;
+  v_valor numeric;
+  v_anual public.cobrancas;
+begin
+  if p_tipo not in ('mensal', 'anual') then
+    raise exception 'Escolha mensal ou anual.' using errcode = 'P0001';
+  end if;
+  if not (p_pessoa_id = (select interno.minha_pessoa_id()) or (select interno.tenho_perfil('tesouraria', 'presidencia'))) then
+    raise exception 'Só o próprio associado ou a tesouraria escolhem o plano.' using errcode = '42501';
+  end if;
+  select v.categoria_contribuicao into v_categoria
+  from public.associados a join public.vw_associados v on v.id = a.id
+  where a.pessoa_id = p_pessoa_id and a.arquivado_em is null and a.situacao = 'ativo';
+  if not found then
+    raise exception 'Só associado ativo tem plano de contribuição.' using errcode = 'P0001';
+  end if;
+  -- o anual só com valor anual em vigor no exercício: de janeiro a março de 2027, só o mensal (I-2 do portão do bloco 14)
+  if p_tipo = 'anual' and interno.valor_vigente(v_categoria, 'anual', make_date(p_exercicio, 4, 1)) is null then
+    raise exception 'Neste exercício não há valor anual em vigor: por enquanto, só o plano mensal.' using errcode = 'P0001';
+  end if;
+  -- uma troca de cada vez para a mesma pessoa
+  perform pg_advisory_xact_lock(hashtext('comep: plano ' || p_pessoa_id::text));
+  -- as cobranças do exercício ficam presas até o fim: um pagamento registrado ao mesmo tempo espera e vê a troca
+  perform 1 from public.cobrancas where pessoa_id = p_pessoa_id and exercicio = p_exercicio for update;
+
+  select tipo into v_atual from public.planos_contribuicao
+  where pessoa_id = p_pessoa_id and exercicio = p_exercicio and arquivado_em is null;
+  if v_atual = p_tipo then
+    return; -- já é este o plano
+  end if;
+
+  if exists (
+    select 1 from public.cobrancas where pessoa_id = p_pessoa_id and exercicio = p_exercicio and tipo in ('mensal', 'anual')
+  ) then
+    if p_tipo = 'anual' then
+      -- sem nenhuma mensalidade paga (ou informada) no exercício, todas viram o anual; com alguma, só deste mês em diante
+      v_desde := case when exists (
+        select 1 from public.cobrancas c
+        where c.pessoa_id = p_pessoa_id and c.exercicio = p_exercicio and c.tipo = 'mensal' and c.arquivado_em is null
+          and (c.situacao = 'paga' or exists (select 1 from public.informes_pagamento i where i.cobranca_id = c.id and i.situacao = 'pendente' and i.arquivado_em is null))
+      ) then v_mes else '-infinity'::date end;
+      select array_agg(c.competencia order by c.competencia), min(c.vencimento) into v_meses, v_vencimento
+      from public.cobrancas c
+      where c.pessoa_id = p_pessoa_id and c.exercicio = p_exercicio and c.tipo = 'mensal' and c.situacao = 'aberta'
+        and c.arquivado_em is null and c.competencia >= v_desde
+        and not exists (select 1 from public.informes_pagamento i where i.cobranca_id = c.id and i.situacao = 'pendente' and i.arquivado_em is null);
+      if coalesce(cardinality(v_meses), 0) = 0 then
+        raise exception 'Não há mensalidades em aberto deste mês até março para trocar pelo anual.' using errcode = 'P0001';
+      end if;
+      v_competencia := v_meses[1];
+      -- o exercício inteiro (desde abril): o anual cheio, que vence na AGO; senão, proporcional aos meses trocados. Cada
+      -- mês pelo anual em vigor nele (o I1 do portão do reajuste: depois de um valor novo no meio do exercício, já nasce
+      -- nele), só nos meses que ele substitui (o N3 da reconferência: o mês pago ou a conferir no meio fica de fora)
+      v_valor := interno.anual_dos_meses(v_categoria, v_meses);
+      if v_valor is null then
+        raise exception 'Não há valor anual em vigor para esta categoria.' using errcode = 'P0001';
+      end if;
+      if cardinality(v_meses) >= 12 and v_competencia = make_date(p_exercicio, 4, 1) then
+        -- se a AGO já passou, com a primeira mensalidade trocada (como o anual que nasce depois dela, M4)
+        v_vencimento := case when interno.vencimento_anual(p_exercicio) < interno.hoje_comep()
+                             then greatest(interno.vencimento_anual(p_exercicio), v_vencimento)
+                             else interno.vencimento_anual(p_exercicio) end;
+      end if;
+      update public.cobrancas c
+      set situacao = 'cancelada', cancelada_como = 'plano', observacao = 'Plano trocado para anual.'
+      where c.pessoa_id = p_pessoa_id and c.exercicio = p_exercicio and c.tipo = 'mensal' and c.situacao = 'aberta'
+        and c.arquivado_em is null and c.competencia >= v_desde
+        and not exists (select 1 from public.informes_pagamento i where i.cobranca_id = c.id and i.situacao = 'pendente' and i.arquivado_em is null);
+      insert into public.cobrancas (pessoa_id, exercicio, tipo, competencia, vencimento, categoria, valor, observacao,
+                                    meses_do_anual)
+      values (p_pessoa_id, p_exercicio, 'anual', v_competencia, v_vencimento, v_categoria, v_valor,
+              case when cardinality(v_meses) < 12 then 'Anual proporcional: ' || cardinality(v_meses) || ' meses (até março).' end,
+              v_meses);
+    else
+      select * into v_anual from public.cobrancas
+      where pessoa_id = p_pessoa_id and exercicio = p_exercicio and tipo = 'anual' and situacao <> 'cancelada'
+        and arquivado_em is null
+      order by competencia desc limit 1;
+      if found then
+        if v_anual.situacao = 'paga' then
+          raise exception 'O anual deste exercício já está pago: não há o que trocar.' using errcode = 'P0001';
+        end if;
+        if exists (select 1 from public.informes_pagamento i where i.cobranca_id = v_anual.id and i.situacao = 'pendente' and i.arquivado_em is null) then
+          raise exception 'O anual tem pagamento informado, aguardando a tesouraria.' using errcode = 'P0001';
+        end if;
+        update public.cobrancas
+        set situacao = 'cancelada', cancelada_como = 'plano', observacao = 'Plano trocado para mensal.'
+        where id = v_anual.id;
+      end if;
+    end if;
+  end if;
+
+  update public.planos_contribuicao set arquivado_em = now()
+  where pessoa_id = p_pessoa_id and exercicio = p_exercicio and arquivado_em is null;
+  insert into public.planos_contribuicao (pessoa_id, exercicio, tipo) values (p_pessoa_id, p_exercicio, p_tipo);
+
+  if p_tipo = 'mensal' and exists (
+    select 1 from public.cobrancas where pessoa_id = p_pessoa_id and exercicio = p_exercicio and tipo in ('mensal', 'anual')
+  ) then
+    -- sem o dia: voltam só os meses que a pessoa já tinha, também os vencidos (ela continua devendo o que devia)
+    perform interno.gerar_cobrancas_pessoa(p_pessoa_id, p_exercicio, null);
+  end if;
+end;
+$$;
 
 
 -- ---------------------------------------------------------------------
@@ -502,4 +811,6 @@ $$;
 revoke all on function interno.valor_conta(public.categoria_contribuicao, public.tipo_valor, date, text) from public, anon;
 grant execute on function interno.valor_conta(public.categoria_contribuicao, public.tipo_valor, date, text) to authenticated;
 revoke all on function interno.valor_cobrado_no_instante(public.categoria_contribuicao, public.tipo_valor, date, timestamptz) from public, anon, authenticated;
+revoke all on function interno.valor_aprovado_linha(public.categoria_contribuicao, public.tipo_valor, date, date) from public, anon, authenticated;
+revoke all on function interno.ja_tinha_o_mes(uuid, date) from public, anon, authenticated;
 revoke all on function interno.gerar_cobrancas_pessoa(uuid, integer, date) from public, anon, authenticated;

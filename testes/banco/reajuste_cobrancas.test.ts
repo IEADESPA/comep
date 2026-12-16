@@ -835,7 +835,7 @@ describe('O reajuste das cobranças em aberto (#136, a 10.13 da rodada 42)', () 
       assert.equal(await anualDe(m, 'Um'), 229.17)
       // o associado novo, cadastrado em 05/11/2027 com o plano anual: novembro a março no valor novo, 5 x 275/12
       await m.associar('Novo', { anual: true, cadastro: '2027-11-05' })
-      await m.db.query('select interno.gerar_cobrancas_pessoa($1, 2027)', [m.pessoa.Novo])
+      await m.db.query("select interno.gerar_cobrancas_pessoa($1, 2027, '2027-11-06')", [m.pessoa.Novo])
       const novo = await m.db.query<{ competencia: string; valor: string }>(
         "select to_char(competencia, 'YYYY-MM') as competencia, valor from public.cobrancas where pessoa_id = $1 and tipo = 'anual'",
         [m.pessoa.Novo],

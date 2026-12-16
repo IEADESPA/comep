@@ -238,7 +238,7 @@ describe('Portão do bloco 14 — antes da homologação', () => {
     it('no exercício de abril de 2027, o anual vale: escolher e gerar dão a anuidade [controle]', async () => {
       await escolher(ministro.u, ministro.p, 2027, 'anual')
       assert.deepEqual(await planos(ministro.p, 2027), ['anual'])
-      const n = await um<{ n: number }>('select interno.gerar_cobrancas_pessoa($1, 2027) as n', [ministro.p])
+      const n = await um<{ n: number }>("select interno.gerar_cobrancas_pessoa($1, 2027, '2027-04-01') as n", [ministro.p])
       assert.equal(n.n, 1)
       const anual = await um<{ valor: string }>(
         "select valor::text from public.valores_contribuicao where arquivado_em is null and tipo = 'anual' and categoria = 'nao_presidente'",

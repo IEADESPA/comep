@@ -1138,6 +1138,8 @@ describe('A cobrança automática — a rotina diária (Onda 1, entrega 1)', () 
       for (const funcao of [
         'interno.gerar_cobrancas_pessoa(uuid, integer, date)',
         'interno.valor_cobrado_no_instante(public.categoria_contribuicao, public.tipo_valor, date, timestamptz)',
+        'interno.valor_aprovado_linha(public.categoria_contribuicao, public.tipo_valor, date, date)',
+        'interno.ja_tinha_o_mes(uuid, date)',
       ]) {
         for (const papel of ['anon', 'authenticated', 'public']) assert.equal(await pode(papel, funcao), false, `${papel} ${funcao}`)
       }
