@@ -1051,6 +1051,21 @@ describe('A cobrança automática — a rotina diária (Onda 1, entrega 1)', () 
         assert.equal(await gerarAgora(m, m.tesouraria, exercicio.e - 1), 0)
       })
 
+      it('o "Gerar agora" num exercício nunca gerado é a primeira geração dele: o mês que já venceu nasce com o vencimento seguinte, uma vez só', async () => {
+        const m = await montar({ liberadaDesde: '2000-01-01' })
+        await m.db.exec("update public.valores_contribuicao set vigente_desde = '2000-01-01' where arquivado_em is null")
+        const { e, hoje } = (await m.db.query<{ e: number; hoje: string }>("select interno.exercicio_de(interno.hoje_comep()) as e, interno.hoje_comep()::text as hoje")).rows[0]
+        await m.associar('faltou', { admitido: '2015-03-10', cadastrado: CADASTRADO_HA_TEMPO })
+        await gerarAgora(m, m.tesouraria, e)
+        const vencimentos = Array.from({ length: 12 }, (_, i) => new Date(Date.UTC(e, 3 + i, 10)).toISOString().slice(0, 10))
+        // de 11 a 31/03 já não há vencimento seguinte no exercício: nada nasce
+        const seguinte = vencimentos.find((v) => v >= hoje)
+        const esperados = seguinte ? vencimentos.map((v) => (v >= hoje ? v : seguinte)) : []
+        assert.deepEqual((await m.cobrancas('faltou')).map((c) => c.vencimento), esperados)
+        // de novo: nada a mais
+        assert.equal(await gerarAgora(m, m.tesouraria, e), 0)
+      })
+
       // o que já era devido não "nasce": volta
       describe('o que já era devido volta, mesmo vencido', () => {
         let m: Montado
@@ -1144,6 +1159,7 @@ describe('A cobrança automática — a rotina diária (Onda 1, entrega 1)', () 
         'interno.valor_aprovado_linha(public.categoria_contribuicao, public.tipo_valor, date, date)',
         'interno.ja_tinha_o_mes(uuid, date)',
         'interno.vencimento_da_mensalidade(date, date)',
+        'interno.categorias_sem_valor(date)',
       ]) {
         for (const papel of ['anon', 'authenticated', 'public']) assert.equal(await pode(papel, funcao), false, `${papel} ${funcao}`)
       }

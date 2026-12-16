@@ -6,6 +6,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
   avisoSemAssembleia,
+  avisosDosValores,
   linhasDaAssembleia,
   linhasDosValores,
   mesesDoExercicio,
@@ -67,6 +68,7 @@ function situacao(extra: Partial<SituacaoDaLiberacao> = {}, nasce: Partial<Situa
     liberada_por_papel: null,
     geradas_na_liberacao: null,
     pode_liberar: true,
+    categorias_sem_valor: [],
     ativos: 41,
     jubilados: 3,
     exercicio_dos_valores: 2027,
@@ -193,6 +195,27 @@ describe('antes da liberação', () => {
       'Os valores de 2027/2028 ainda não têm a assembleia que os aprovou. Lance a data e a ata em Valores e planos; se a assembleia manteve os valores, é só informar as duas.',
     )
     assert.match(texto(porQueNaoLibera(situacao({ pode_liberar: false, valores: [] }))), /^Ainda não há valor de mensalidade e de anuidade lançado para 2027\/2028/)
+  })
+
+  // a coordenação do projeto, em 16/12/2026 (issue #144)
+  it('a categoria que paga e está sem valor nenhum: o nome dela no porquê e na lista do que falta, junto da assembleia', () => {
+    const soPresidente = VALORES.filter((v) => v.categoria === 'presidente_igreja')
+    const falta = situacao({ pode_liberar: false, valores: soPresidente, categorias_sem_valor: ['nao_presidente'] })
+    assert.equal(
+      texto(porQueNaoLibera(falta)),
+      'A categoria Os demais ministros está sem nenhum valor para 2027/2028. Lance o valor em Valores e planos, com a data da assembleia que o aprovou e a ata.',
+    )
+    const linha = 'Os demais ministros: sem nenhum valor. Lance em Valores e planos, com a data da assembleia e a ata.'
+    assert.deepEqual(avisosDosValores(falta), [linha])
+    // e com a assembleia faltando nos outros: as duas faltas
+    const asDuas = { ...falta, valores: soPresidente.map((v) => ({ ...v, sem_assembleia: true, aprovado_em_assembleia: null, ata: null })) }
+    assert.match(texto(porQueNaoLibera(asDuas)), /e a ata\. Há valores já lançados sem a assembleia: lance também a data e a ata\.$/)
+    assert.deepEqual(avisosDosValores(asDuas), [linha, 'Sem a assembleia que os aprovou: são os valores lançados na transição.'])
+  })
+
+  it('sem falta nenhuma, a lista do que falta fica vazia (também com o banco de antes, que não manda as categorias)', () => {
+    assert.deepEqual(avisosDosValores(situacao()), [])
+    assert.deepEqual(avisosDosValores(situacao({ categorias_sem_valor: undefined })), [])
   })
 
   it('o que vai nascer: liberada até o 1º vencimento, e depois dele', () => {

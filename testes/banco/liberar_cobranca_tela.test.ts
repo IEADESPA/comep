@@ -42,6 +42,7 @@ type Situacao = {
   liberada_por_papel: string | null
   geradas_na_liberacao: number | null
   pode_liberar: boolean
+  categorias_sem_valor: string[]
   ativos: number
   jubilados: number
   exercicio_dos_valores: number
@@ -254,6 +255,58 @@ describe('A tela "Liberar a cobrança automática" (#135, a 10.12 revista da rod
       const s = await m.situacaoEm(m.tesouraria, '2027-04-26')
       assert.equal(s.pode_liberar, false)
       assert.deepEqual(s.valores, [])
+      assert.deepEqual(s.categorias_sem_valor, ['presidente_igreja', 'nao_presidente'])
+      await assert.rejects(m.liberarEm(m.tesouraria, '2027-04-26'), erroComCodigo(RECUSADO))
+    })
+
+    // a coordenação do projeto, em 16/12/2026 (issue #144): a categoria que paga e está sem valor nenhum segura a liberação
+    for (const [categoria, nome] of [
+      ['presidente_igreja', 'Presidente da igreja'],
+      ['nao_presidente', 'Os demais ministros'],
+    ]) {
+      it(`a categoria que paga e está sem valor nenhum segura as duas, com o nome dela (${nome}); lançado o valor, abre`, async () => {
+        const m = await montar({ comAssembleia: true })
+        await m.db.query("update public.valores_contribuicao set arquivado_em = now() where arquivado_em is null and categoria = $1 and tipo <> 'inscricao'", [
+          categoria,
+        ])
+        const s = await m.situacaoEm(m.tesouraria, '2027-04-26')
+        assert.equal(s.pode_liberar, false)
+        assert.deepEqual(s.categorias_sem_valor, [categoria])
+        await assert.rejects(
+          m.liberarEm(m.tesouraria, '2027-04-26'),
+          (erro: unknown) => (erro as { code?: string }).code === RECUSADO && (erro as Error).message.includes(`sem nenhum valor: ${nome}.`),
+        )
+        // a recusa não libera nem gera nada
+        assert.equal((await m.situacaoEm(m.tesouraria, '2027-04-26')).liberada_em, null)
+        assert.equal((await m.db.query<{ n: number }>('select count(*)::int as n from public.cobrancas')).rows[0].n, 0)
+        // basta a mensalidade: sem a anuidade, quem escolheu o anual é cobrado por mês
+        await m.db.query(
+          `insert into public.valores_contribuicao (categoria, tipo, valor, vigente_desde, aprovado_em_assembleia, ata)
+           values ($1, 'mensal', 21, '2027-04-01', '2027-04-24', '02/2027')`,
+          [categoria],
+        )
+        const pronta = await m.situacaoEm(m.tesouraria, '2027-04-26')
+        assert.equal(pronta.pode_liberar, true)
+        assert.deepEqual(pronta.categorias_sem_valor, [])
+        assert.equal(await m.liberarEm(m.tesouraria, '2027-04-26'), '2027-04-26')
+      })
+    }
+
+    it('o jubilado não paga: sem valor nenhum dele, a liberação abre', async () => {
+      const m = await montar({ comAssembleia: true })
+      await m.db.query("update public.valores_contribuicao set arquivado_em = now() where arquivado_em is null and categoria = 'jubilado'")
+      const s = await m.situacaoEm(m.tesouraria, '2027-04-26')
+      assert.deepEqual(s.categorias_sem_valor, [])
+      assert.equal(s.pode_liberar, true)
+      assert.equal(await m.liberarEm(m.tesouraria, '2027-04-26'), '2027-04-26')
+    })
+
+    it('já liberada, nada muda: a categoria que ficou sem valor depois não desfaz nem recusa a liberação', async () => {
+      const m = await montar({ comAssembleia: true })
+      await m.liberarEm(m.tesouraria, '2027-04-26')
+      await m.db.query("update public.valores_contribuicao set arquivado_em = now() where arquivado_em is null and categoria = 'nao_presidente'")
+      assert.equal(await m.liberarEm(m.tesouraria, '2027-04-27'), '2027-04-26')
+      assert.equal((await m.situacaoEm(m.tesouraria, '2027-04-27')).liberada_em, '2027-04-26')
     })
 
     it('os associados: os ativos e, entre eles, os jubilados (que não recebem); o desligado não conta', async () => {
@@ -384,6 +437,7 @@ describe('A tela "Liberar a cobrança automática" (#135, a 10.12 revista da rod
       assert.equal(s.exercicio_dos_valores, 2026, 'liberada em 05/03, março ainda nasce: a trava olha os valores de 2026')
       assert.equal(s.nasce.mensalidades, 0)
       assert.equal(s.nasce.primeira_competencia, null)
+      assert.deepEqual(s.categorias_sem_valor, [], 'o valor já lançado para depois conta')
       assert.equal(s.pode_liberar, true)
       await m.liberarEm(m.tesouraria, '2027-03-05')
       assert.equal((await m.db.query<{ n: number }>('select count(*)::int as n from public.cobrancas')).rows[0].n, 0)

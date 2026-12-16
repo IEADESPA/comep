@@ -36,6 +36,8 @@ export type SituacaoDaLiberacao = {
   liberada_por_papel: string | null
   geradas_na_liberacao: number | null
   pode_liberar: boolean
+  /** As categorias que pagam e estão sem valor nenhum: seguram a liberação (issue #144). O banco de antes não as manda. */
+  categorias_sem_valor?: CategoriaDaLiberacao[]
   ativos: number
   jubilados: number
   exercicio_dos_valores: number
@@ -129,6 +131,17 @@ export function porQueNaoLibera(s: SituacaoDaLiberacao): Trecho[] {
       `Ainda não há valor de mensalidade e de anuidade lançado para ${exercicio}. Lance os valores em `,
       { forte: 'Valores e planos' },
       ', com a data da assembleia que os aprovou e a ata.',
+    ]
+  }
+  // com algum valor lançado, só uma das duas categorias que pagam pode estar sem nenhum
+  const [semValor] = s.categorias_sem_valor ?? []
+  if (semValor) {
+    return [
+      'A categoria ',
+      { forte: NOME_NA_LIBERACAO[semValor] },
+      ` está sem nenhum valor para ${exercicio}. Lance o valor em `,
+      { forte: 'Valores e planos' },
+      `, com a data da assembleia que o aprovou e a ata.${s.valores.some((v) => v.sem_assembleia) ? ' Há valores já lançados sem a assembleia: lance também a data e a ata.' : ''}`,
     ]
   }
   return [
@@ -289,6 +302,13 @@ export function avisoSemAssembleia(valores: ValorDaLiberacao[]): string | null {
   // a liberação é uma vez só: antes dela, os valores sem a assembleia são os lançados na transição
   if (sem === valores.length) return 'Sem a assembleia que os aprovou: são os valores lançados na transição.'
   return `Falta a assembleia em ${sem} dos ${valores.length} valores: lance a data e a ata em Valores e planos.`
+}
+
+/** O que falta para liberar, na lista dos valores: a categoria que paga e está sem valor nenhum, e a assembleia. */
+export function avisosDosValores(s: SituacaoDaLiberacao): string[] {
+  const semValor = (s.categorias_sem_valor ?? []).map((c) => `${NOME_NA_LIBERACAO[c]}: sem nenhum valor. Lance em Valores e planos, com a data da assembleia e a ata.`)
+  const semAssembleia = avisoSemAssembleia(s.valores)
+  return semAssembleia ? [...semValor, semAssembleia] : semValor
 }
 
 /** Os valores já lançados que entram em vigor depois do início do exercício (a trava também os confere). */

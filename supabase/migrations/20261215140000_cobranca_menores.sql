@@ -12,6 +12,7 @@
 -- Na troca de plano: quem escolhe o anual e volta ao mensal continua devendo os meses que já devia, e só eles (o I1 do
 -- portão de 15/12/2026); e quem tem as 12 mensalidades e escolhe o anual depois da AGO vence com a primeira delas.
 -- O reajuste e o aviso dele (a 10.13) passam a ver os valores como a geração (o M1 do mesmo portão).
+-- A categoria que paga e está sem valor nenhum segura a liberação (a coordenação do projeto, em 16/12/2026).
 -- O M2 (a ata só de quebra de linha) e o texto fixo da tela (M8) já foram resolvidos na #135 e na #136.
 -- A volta (o plano de volta do PR): cada função recriada volta à versão de antes, letra por letra; saem as funções
 -- novas e a coluna.
@@ -669,7 +670,178 @@ $$;
 
 
 -- ---------------------------------------------------------------------
--- 5. Os três que geram passam o dia: a rotina, a liberação e o botão (o resto igual, letra por letra)
+-- 5. A categoria que paga e está sem valor nenhum segura a liberação (a coordenação do projeto, em 16/12/2026): sem ele,
+--    cada mês dela que vence não seria mais cobrado. A trava (interno.liberar_cobranca_automatica, abaixo) e a tela leem a
+--    mesma função. A situação da liberação (a última versão é a da 20261210090000) só ganha as categorias, o resto igual
+-- ---------------------------------------------------------------------
+create function interno.categorias_sem_valor(p_hoje date)
+returns public.categoria_contribuicao[]
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce(array_agg(c.categoria order by c.categoria), '{}')
+  from unnest(enum_range(null::public.categoria_contribuicao)) c (categoria)
+  where c.categoria <> 'jubilado'
+    and not exists (select 1 from interno.valores_da_liberacao(p_hoje) v where v.categoria = c.categoria);
+$$;
+comment on function interno.categorias_sem_valor(date) is
+  'As categorias que pagam (todas, menos o jubilado) sem nenhum valor entre os que a cobrança vai usar, liberada no dia '
+  '(interno.valores_da_liberacao). Basta um, de mensalidade ou de anuidade; o já lançado para depois conta.';
+
+create or replace function interno.situacao_da_liberacao(p_hoje date)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_config      public.config_financeiro;
+  v_liberacao   record;
+  v_papel       text;
+  v_nome        text;
+  v_geradas     integer;
+  v_inicio_val  date;
+  v_exercicio   integer;
+  v_inicio      date;
+  v_primeiro    date;
+  v_meses       integer;
+  v_meses_do_anual date[];
+  v_primeira    date;
+  v_mensalidades integer := 0;
+  v_valores     jsonb;
+  v_pode        boolean;
+  v_sem_valor   public.categoria_contribuicao[];
+  v_anual       jsonb;
+  v_venc_anual  date;
+begin
+  if not (select interno.tenho_perfil('tesouraria', 'presidencia', 'conselho_fiscal')) then
+    raise exception 'Só a tesouraria, a presidência e o Conselho Fiscal veem a liberação da cobrança.' using errcode = '42501';
+  end if;
+  select * into v_config from public.config_financeiro where id;
+
+  -- quem liberou e quando (a auditoria da configuração: a linha em que o dia passou de nulo a preenchido, por alguém
+  -- com login). Liberada pelo dono do banco (o comep-teste, pela migração), fica só o dia
+  select a.usuario_id, a.ocorrido_em into v_liberacao
+  from public.auditoria a
+  where v_config.cobranca_automatica_desde is not null and a.usuario_id is not null
+    and a.tabela = 'config_financeiro' and a.operacao = 'UPDATE'
+    and a.dados_antes ->> 'cobranca_automatica_desde' is null
+    and a.dados_depois ->> 'cobranca_automatica_desde' is not null
+  order by a.id desc
+  limit 1;
+  if v_liberacao.ocorrido_em is not null then
+    select p.nome into v_nome from public.pessoas p where p.usuario_id = v_liberacao.usuario_id;
+    -- o papel que a pessoa tinha naquele instante (a tesouraria antes da presidência, se tinha os dois)
+    select case when bool_or(pa.perfil = 'tesouraria') then 'tesouraria'
+                when bool_or(pa.perfil = 'presidencia') then 'presidência' end
+    into v_papel
+    from public.perfis_acesso pa
+    join public.pessoas p on p.id = pa.pessoa_id
+    where p.usuario_id = v_liberacao.usuario_id
+      and pa.criado_em <= v_liberacao.ocorrido_em
+      and (pa.arquivado_em is null or pa.arquivado_em > v_liberacao.ocorrido_em);
+    -- as que nasceram na hora: as da mesma transação da liberação (o mesmo instante e a mesma pessoa)
+    select count(*)::integer into v_geradas
+    from public.cobrancas c
+    where c.criado_em = v_liberacao.ocorrido_em and c.criado_por = v_liberacao.usuario_id;
+  end if;
+
+  -- os valores que a cobrança vai usar (o mesmo conjunto da trava)
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'id', v.id,
+           'categoria', v.categoria,
+           'tipo', v.tipo,
+           'valor', v.valor,
+           'vigente_desde', v.vigente_desde,
+           'aprovado_em_assembleia', v.aprovado_em_assembleia,
+           'ata', nullif(btrim(coalesce(v.ata, ''), E' \t\r\n'), ''),
+           'assembleia', interno.assembleia_do_dia(v.aprovado_em_assembleia),
+           'lancado_por', (select p.nome from public.pessoas p where v.criado_por is not null and p.usuario_id = v.criado_por),
+           'lancado_em', v.criado_em,
+           'depois', v.depois,
+           'sem_assembleia', v.sem_assembleia
+         ) order by v.depois, v.vigente_desde, v.categoria, v.tipo), '[]'::jsonb),
+         count(*) > 0 and count(*) filter (where v.sem_assembleia) = 0
+  into v_valores, v_pode
+  from interno.valores_da_liberacao(p_hoje) v;
+  v_sem_valor := interno.categorias_sem_valor(p_hoje);
+
+  -- o que nasce se liberar hoje, pelas regras da geração (interno.gerar_cobrancas_pessoa, para quem já era associado):
+  -- o exercício do dia, a partir do primeiro mês cuja mensalidade ainda não venceu
+  v_exercicio := interno.exercicio_de(p_hoje);
+  v_inicio := make_date(v_exercicio, 4, 1);
+  v_primeiro := greatest(v_inicio, interno.primeiro_mes_que_nasce(p_hoje));
+  if v_primeiro <= make_date(v_exercicio + 1, 3, 1) then
+    v_meses_do_anual := interno.meses_ate_marco(v_primeiro, v_exercicio);
+    v_meses := cardinality(v_meses_do_anual);
+    -- as mensalidades: os meses com valor de mensalidade de quem paga
+    select min(m.competencia), count(*)::integer into v_primeira, v_mensalidades
+    from (
+      select (v_inicio + make_interval(months => n))::date as competencia
+      from generate_series(0, 11) n
+    ) m
+    where m.competencia >= v_primeiro
+      and (interno.valor_vigente('nao_presidente', 'mensal', m.competencia) is not null
+           or interno.valor_vigente('presidente_igreja', 'mensal', m.competencia) is not null);
+    -- o anual de quem o escolheu: a conta da geração (interno.gerar_cobrancas_pessoa), proporcional aos meses que nascem
+    -- (R1), cada mês pelo anual em vigor nele (o N2 da reconferência: com um valor novo já lançado no meio do exercício,
+    -- os meses têm valores diferentes, e mes_a_mes diz isso à tela)
+    select coalesce(jsonb_agg(jsonb_build_object(
+             'categoria', k.categoria,
+             'inteiro', k.inteiro,
+             'valor', interno.anual_dos_meses(k.categoria, v_meses_do_anual),
+             'mes_a_mes', (select count(distinct interno.valor_vigente(k.categoria, 'anual', m.mes)) > 1
+                           from unnest(v_meses_do_anual) m (mes))
+           ) order by k.categoria), '[]'::jsonb)
+    into v_anual
+    from (
+      select c.categoria, interno.valor_vigente(c.categoria, 'anual', v_inicio) as inteiro
+      from unnest(array['presidente_igreja', 'nao_presidente']::public.categoria_contribuicao[]) as c (categoria)
+    ) k
+    where k.inteiro is not null;
+    v_venc_anual := case when v_primeiro = v_inicio then interno.vencimento_anual_liberada_em(v_exercicio, p_hoje)
+                         else v_primeiro + (v_config.dia_vencimento_mensal - 1) end;
+  else
+    v_meses := 0;
+    v_anual := '[]'::jsonb;
+  end if;
+
+  return jsonb_build_object(
+    'hoje', p_hoje,
+    'exercicio', interno.exercicio_de(p_hoje),
+    'dia_vencimento', v_config.dia_vencimento_mensal,
+    'liberada_em', v_config.cobranca_automatica_desde,
+    'liberada_primeira_competencia', interno.primeiro_mes_que_nasce(v_config.cobranca_automatica_desde),
+    'liberada_as', v_liberacao.ocorrido_em,
+    'liberada_por', v_nome,
+    'liberada_por_papel', v_papel,
+    'geradas_na_liberacao', v_geradas,
+    'pode_liberar', v_config.cobranca_automatica_desde is null and v_pode and cardinality(v_sem_valor) = 0,
+    'categorias_sem_valor', to_jsonb(v_sem_valor),
+    'ativos', (select count(*)::integer from public.associados a where a.arquivado_em is null and a.situacao = 'ativo'),
+    'jubilados', (select count(*)::integer from public.associados a where a.arquivado_em is null and a.situacao = 'ativo' and a.jubilado),
+    'exercicio_dos_valores', interno.exercicio_de(interno.primeiro_mes_que_nasce(p_hoje)),
+    'valores', v_valores,
+    'nasce', jsonb_build_object(
+      'exercicio', v_exercicio,
+      'primeira_competencia', v_primeira,
+      'mensalidades', v_mensalidades,
+      'primeiro_vencimento', v_primeira + (v_config.dia_vencimento_mensal - 1),
+      'meses_do_anual', v_meses,
+      'vencimento_anual', case when jsonb_array_length(v_anual) > 0 then v_venc_anual end,
+      'anual', v_anual
+    )
+  );
+end;
+$$;
+
+
+-- ---------------------------------------------------------------------
+-- 6. Os três que geram passam o dia: a rotina, a liberação e o botão (o resto igual, letra por letra, menos a trava da
+--    categoria sem valor, na liberação)
 -- ---------------------------------------------------------------------
 create or replace function interno.rodar_cobrancas(p_agora timestamptz default now())
 returns integer
@@ -740,6 +912,7 @@ declare
   v_desde          date;
   v_em_vigor       integer;
   v_sem_assembleia integer;
+  v_sem_valor      text;
   v_pessoa         uuid;
 begin
   if not (select interno.tenho_perfil('tesouraria', 'presidencia')) then
@@ -759,6 +932,14 @@ begin
   from interno.valores_da_liberacao(p_hoje) v;
   if v_em_vigor = 0 or v_sem_assembleia > 0 then
     raise exception 'A cobrança só é liberada com os valores aprovados pela assembleia: cada valor de mensalidade e de anuidade, o de agora e os de depois, precisa da data da assembleia e da ata (Financeiro › Contribuições › Valores e planos).'
+      using errcode = 'P0001';
+  end if;
+  -- e nenhuma categoria que paga sem valor nenhum (16/12/2026)
+  select string_agg(case c.categoria when 'presidente_igreja' then 'Presidente da igreja' else 'Os demais ministros' end, ' e ')
+  into v_sem_valor
+  from unnest(interno.categorias_sem_valor(p_hoje)) c (categoria);
+  if v_sem_valor is not null then
+    raise exception 'A cobrança só é liberada com o valor de cada categoria que paga. Está sem nenhum valor: %. Lance em Financeiro › Contribuições › Valores e planos, com a data da assembleia e a ata.', v_sem_valor
       using errcode = 'P0001';
   end if;
   update public.config_financeiro set cobranca_automatica_desde = p_hoje where id;
@@ -809,7 +990,7 @@ $$;
 
 
 -- ---------------------------------------------------------------------
--- 6. Mexer na AGO não puxa o vencimento do anual para antes do dia em que ele nasceu (M4; o resto igual à 20261114160000)
+-- 7. Mexer na AGO não puxa o vencimento do anual para antes do dia em que ele nasceu (M4; o resto igual à 20261114160000)
 -- ---------------------------------------------------------------------
 create or replace function interno.acertar_vencimento_anual()
 returns trigger
@@ -835,7 +1016,7 @@ $$;
 
 
 -- ---------------------------------------------------------------------
--- 7. Permissões: as funções novas são internas. Só interno.valor_conta é de quem tem login: a view dos valores em vigor
+-- 8. Permissões: as funções novas são internas. Só interno.valor_conta é de quem tem login: a view dos valores em vigor
 --    a chama com o papel de quem consulta (ela só diz se um valor pode ser cobrado)
 -- ---------------------------------------------------------------------
 revoke all on function interno.valor_conta(public.categoria_contribuicao, public.tipo_valor, date, text) from public, anon;
@@ -845,3 +1026,4 @@ revoke all on function interno.valor_aprovado_linha(public.categoria_contribuica
 revoke all on function interno.ja_tinha_o_mes(uuid, date) from public, anon, authenticated;
 revoke all on function interno.vencimento_da_mensalidade(date, date) from public, anon, authenticated;
 revoke all on function interno.gerar_cobrancas_pessoa(uuid, integer, date) from public, anon, authenticated;
+revoke all on function interno.categorias_sem_valor(date) from public, anon, authenticated;
