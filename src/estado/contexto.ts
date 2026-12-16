@@ -11,6 +11,8 @@ export type EstadoSessao =
 export type ValorSessao = {
   estado: EstadoSessao
   sair: () => Promise<void>
+  /** a pessoa tocou em "Sair" e a sessão ainda não terminou (o botão diz "Saindo…") */
+  saindo: boolean
   recarregarConta: () => void
 }
 

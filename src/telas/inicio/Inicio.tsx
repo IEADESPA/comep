@@ -92,7 +92,7 @@ function InicioDaConta({ conta }: { conta: MinhaConta }) {
       {semPerfil && <InicioSemPerfil pessoaId={conta.pessoaId} />}
 
       {/* no primeiro acesso: "Receber os avisos no celular?" (parte 11), depois do pedido e das boas-vindas */}
-      <AtivarAvisos />
+      <AtivarAvisos pessoaId={conta.pessoaId} />
 
       {!semPerfil && (
         <>

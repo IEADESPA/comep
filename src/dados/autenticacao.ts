@@ -69,11 +69,14 @@ export async function sessaoAtual(): Promise<Sessao | null> {
   return paraSessao(data.session)
 }
 
-/** Avisa sempre que a pessoa entra ou sai. Devolve uma função para parar de escutar. */
-export function aoMudarSessao(callback: (sessao: Sessao | null) => void): () => void {
-  const { data } = cliente().auth.onAuthStateChange((_evento, s) => {
+/**
+ * Avisa sempre que a pessoa entra ou sai. Devolve uma função para parar de escutar. `encerrou`: a sessão acabou de
+ * verdade; a sessão nula sem isso pode ser só o aplicativo aberto sem internet, que volta sozinho com a rede.
+ */
+export function aoMudarSessao(callback: (sessao: Sessao | null, encerrou: boolean) => void): () => void {
+  const { data } = cliente().auth.onAuthStateChange((evento, s) => {
     // Não chamar o banco aqui dentro (recomendação do Supabase): só repassa a sessão.
-    callback(paraSessao(s))
+    callback(paraSessao(s), evento === 'SIGNED_OUT')
   })
   return () => data.subscription.unsubscribe()
 }

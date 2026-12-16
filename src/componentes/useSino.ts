@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { marcarNotificacoesLidas, minhasNotificacoes, type Notificacao, type TipoAviso } from '../dados/notificacoes'
+import {
+  marcarNotificacoesLidas,
+  marcarTodasNotificacoesLidas,
+  minhasNotificacoes,
+  type Notificacao,
+  type TipoAviso,
+} from '../dados/notificacoes'
 import type { MinhaConta } from '../dados/perfis'
 import type { Area, NomeIcone } from './Icone'
 
@@ -46,11 +52,16 @@ export function avisoDoSino(n: Notificacao): AvisoDoSino {
   }
 }
 
+/** O toque que o banco não gravou (#143): o aviso volta a não lido, e o painel diz que não deu. */
+export const NAO_MARCOU = 'Não foi possível marcar como lido. Tente de novo.'
+
 export type Sino = {
   itens: AvisoDoSino[]
   carregado: boolean
   lidos: ReadonlySet<string>
   naoLidos: number
+  /** a mensagem do último toque que falhou (some no toque seguinte, ou quando o banco já diz lido o que ele ia marcar) */
+  erro: string | null
   marcarLido: (chave: string) => void
   marcarTodos: () => void
   recarregar: () => void
@@ -61,7 +72,11 @@ export function useSino(conta: MinhaConta | null): Sino {
   const [itens, setItens] = useState<AvisoDoSino[]>([])
   const [lidos, setLidos] = useState<ReadonlySet<string>>(new Set())
   const [naoLidosNoBanco, setNaoLidosNoBanco] = useState(0)
+  // até onde chegou a leitura que a tela mostra: o "Marcar todos" marca só até ali (#143)
+  const [ultimaChegada, setUltimaChegada] = useState<string | null>(null)
   const [carregado, setCarregado] = useState(false)
+  // o último toque que o banco não gravou: os avisos que ele ia marcar ('todos' = o "Marcar todos"; null = nenhum falhou)
+  const [falhou, setFalhou] = useState<string[] | 'todos' | null>(null)
   const [versao, setVersao] = useState(0)
   // Os toques ("lido") e as leituras correm em paralelo. A leitura que o banco atendeu antes de gravar um toque traz o
   // aviso ainda como não lido e, chegando depois do toque, desmarcaria o que a pessoa acabou de ler (#142: abrir o sino
@@ -87,6 +102,12 @@ export function useSino(conta: MinhaConta | null): Sino {
         setItens(r.dados.itens.map(avisoDoSino))
         setLidos(new Set(r.dados.itens.filter((n) => n.lida_em !== null).map((n) => n.id)))
         setNaoLidosNoBanco(r.dados.nao_lidas)
+        setUltimaChegada(r.dados.ultima_chegada)
+        // o banco já diz lido o que o toque ia marcar (gravou depois, ou foi lido em outro aparelho): não há o que
+        // tentar de novo, e a mensagem sai (#143)
+        const naoLidos = r.dados.itens.filter((n) => n.lida_em === null).map((n) => n.id)
+        const aindaFalta = (f: string[] | 'todos') => (f === 'todos' ? r.dados.nao_lidas > 0 : f.some((c) => naoLidos.includes(c)))
+        setFalhou((f) => (f !== null && aindaFalta(f) ? f : null))
       }
       setCarregado(true)
     })
@@ -114,22 +135,44 @@ export function useSino(conta: MinhaConta | null): Sino {
       if (!pessoaId) return
       const alvo = chaves ?? itens.map((i) => i.chave)
       const novos = alvo.filter((c) => !lidos.has(c))
-      if (novos.length === 0 && chaves !== null) return
+      let gravar: () => ReturnType<typeof marcarNotificacoesLidas>
+      if (chaves !== null) {
+        if (novos.length === 0) return
+        gravar = () => marcarNotificacoesLidas(chaves)
+      } else {
+        // "Marcar todos": só os avisos que chegaram até a leitura que a tela mostra; o que chegou depois continua não
+        // lido, e a próxima leitura o mostra (#143)
+        const ate = ultimaChegada
+        if (ate === null) return
+        gravar = () => marcarTodasNotificacoesLidas(ate)
+      }
+      // o que este toque tira da contagem (e devolve, se o banco não gravar)
+      const descontados = chaves === null ? naoLidosNoBanco : Math.min(naoLidosNoBanco, novos.length)
+      setFalhou(null)
       setLidos((atuais) => new Set([...atuais, ...alvo]))
-      setNaoLidosNoBanco((n) => (chaves === null ? 0 : Math.max(0, n - novos.length)))
+      setNaoLidosNoBanco((n) => Math.max(0, n - descontados))
       const t = toques.current
       t.mandados += 1
       t.gravando += 1
-      const gravou = () => {
+      const terminou = (gravou: boolean) => {
         t.gravando -= 1
+        if (!gravou) {
+          // #143: sem leitura no ar, nada mostraria a verdade; o toque desfaz na tela o que marcou e diz que não deu
+          setLidos((atuais) => new Set([...atuais].filter((c) => !novos.includes(c))))
+          setNaoLidosNoBanco((n) => n + descontados)
+          setFalhou(chaves ?? 'todos')
+        }
         if (t.gravando === 0 && t.lerDeNovo) {
           t.lerDeNovo = false
           setVersao((v) => v + 1)
         }
       }
-      void marcarNotificacoesLidas(chaves).then(gravou, gravou)
+      void gravar().then(
+        (r) => terminou(r.erro === null),
+        () => terminou(false),
+      )
     },
-    [pessoaId, itens, lidos],
+    [pessoaId, itens, lidos, naoLidosNoBanco, ultimaChegada],
   )
 
   // os não lidos da lista mais os que ficaram de fora dela (a lista mostra os 30 mais novos)
@@ -139,6 +182,7 @@ export function useSino(conta: MinhaConta | null): Sino {
     carregado,
     lidos,
     naoLidos: Math.max(naoLidosNaLista, naoLidosNoBanco),
+    erro: falhou === null ? null : NAO_MARCOU,
     marcarLido: (chave) => marcar([chave]),
     marcarTodos: () => marcar(null),
     recarregar: () => setVersao((v) => v + 1),
