@@ -69,11 +69,11 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
     }
   }, [usuarioId, sair])
 
+  // Mudou quem está conectado (ou a pessoa saiu): a conta de antes não fica
+  useEffect(() => () => setConta(null), [usuarioId])
+
   useEffect(() => {
-    if (!usuarioId) {
-      setConta(null)
-      return
-    }
+    if (!usuarioId) return
     let ativo = true
     buscarMinhaConta(usuarioId).then((resultado) => {
       if (ativo) setConta({ usuarioId, resultado })
