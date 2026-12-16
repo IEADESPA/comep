@@ -38,9 +38,10 @@ export type SituacaoDaLiberacao = {
   pode_liberar: boolean
   /**
    * As categorias que pagam e estão sem a mensalidade em vigor quando a cobrança começa: seguram a liberação (issue #144).
-   * `comeca_em`: desde quando vale a já lançada para depois, se houver. O banco de antes não as manda.
+   * `comeca_em`: desde quando vale a já lançada para depois, se houver. As duas saídas dela (issue #175): lançar a que vale
+   * desde `lancar_desde`, ou esperar até `liberar_em`. O banco de antes não as manda.
    */
-  categorias_sem_mensalidade?: { categoria: CategoriaDaLiberacao; comeca_em: string | null }[]
+  categorias_sem_mensalidade?: { categoria: CategoriaDaLiberacao; comeca_em: string | null; lancar_desde: string; liberar_em: string | null }[]
   ativos: number
   jubilados: number
   exercicio_dos_valores: number
@@ -126,6 +127,9 @@ export function passosDaEspera(s: SituacaoDaLiberacao, quem: 'tesouraria' | 'pre
   ]
 }
 
+/** A outra saída de quem tem a mensalidade lançada só para depois. */
+const ouEspere = (dia: string) => `, ou espere para liberar a partir de ${formatarData(dia)}`
+
 /** "Por que ainda não libera" (quem opera). */
 export function porQueNaoLibera(s: SituacaoDaLiberacao): Trecho[] {
   const exercicio = nomeDoExercicio(s.exercicio_dos_valores)
@@ -138,12 +142,15 @@ export function porQueNaoLibera(s: SituacaoDaLiberacao): Trecho[] {
   }
   const semMensalidade = s.categorias_sem_mensalidade ?? []
   if (semMensalidade.length > 0) {
+    // esperar só resolve se todas já têm a mensalidade lançada para depois; vale o dia da que demora mais
+    const dias = semMensalidade.map((c) => c.liberar_em)
+    const espera = dias.includes(null) ? '' : ouEspere(dias.sort().at(-1)!)
     return [
       'Para liberar, toda categoria que paga precisa da mensalidade já em vigor. Falta ',
       ...semMensalidade.flatMap((c, i): Trecho[] => [i === 0 ? 'a de ' : ' e a de ', { forte: NOME_NA_LIBERACAO[c.categoria] }]),
       '. Lance em ',
       { forte: 'Valores e planos' },
-      `, com a data da assembleia e a ata.${s.valores.some((v) => v.sem_assembleia) ? ' Há valores já lançados sem a assembleia: lance também a data e a ata.' : ''}`,
+      `, com a data da assembleia e a ata${espera}.${s.valores.some((v) => v.sem_assembleia) ? ' Há valores já lançados sem a assembleia: lance também a data e a ata.' : ''}`,
     ]
   }
   return [
@@ -310,7 +317,7 @@ export function avisoSemAssembleia(valores: ValorDaLiberacao[]): string | null {
 export function avisosDosValores(s: SituacaoDaLiberacao): string[] {
   const semMensalidade = (s.categorias_sem_mensalidade ?? []).map(
     (c) =>
-      `${NOME_NA_LIBERACAO[c.categoria]}: ${c.comeca_em ? `a mensalidade só começa em ${formatarData(c.comeca_em)}. Lance a que vale até lá` : 'sem a mensalidade. Lance'} em Valores e planos, com a data da assembleia e a ata.`,
+      `${NOME_NA_LIBERACAO[c.categoria]}: ${c.comeca_em ? `a mensalidade só começa em ${formatarData(c.comeca_em)}. Lance a que vale desde ${formatarData(c.lancar_desde)}` : 'sem a mensalidade. Lance'} em Valores e planos, com a data da assembleia e a ata${c.liberar_em ? ouEspere(c.liberar_em) : ''}.`,
   )
   const semAssembleia = avisoSemAssembleia(s.valores)
   return semAssembleia ? [...semMensalidade, semAssembleia] : semMensalidade

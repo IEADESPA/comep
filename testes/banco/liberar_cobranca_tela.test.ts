@@ -42,7 +42,7 @@ type Situacao = {
   liberada_por_papel: string | null
   geradas_na_liberacao: number | null
   pode_liberar: boolean
-  categorias_sem_mensalidade: { categoria: string; comeca_em: string | null }[]
+  categorias_sem_mensalidade: { categoria: string; comeca_em: string | null; lancar_desde: string; liberar_em: string | null }[]
   ativos: number
   jubilados: number
   exercicio_dos_valores: number
@@ -256,8 +256,8 @@ describe('A tela "Liberar a cobrança automática" (#135, a 10.12 revista da rod
       assert.equal(s.pode_liberar, false)
       assert.deepEqual(s.valores, [])
       assert.deepEqual(s.categorias_sem_mensalidade, [
-        { categoria: 'presidente_igreja', comeca_em: null },
-        { categoria: 'nao_presidente', comeca_em: null },
+        { categoria: 'presidente_igreja', comeca_em: null, lancar_desde: '2027-05-01', liberar_em: null },
+        { categoria: 'nao_presidente', comeca_em: null, lancar_desde: '2027-05-01', liberar_em: null },
       ])
       await assert.rejects(m.liberarEm(m.tesouraria, '2027-04-26'), erroComCodigo(RECUSADO))
     })
@@ -269,12 +269,14 @@ describe('A tela "Liberar a cobrança automática" (#135, a 10.12 revista da rod
         'update public.valores_contribuicao set arquivado_em = now() where arquivado_em is null and categoria = $1::public.categoria_contribuicao and tipo = $2::public.tipo_valor',
         [categoria, tipo],
       )
-    const lancarMensalidade = (m: Awaited<ReturnType<typeof montar>>, categoria: string, valor: number, desde: string) =>
+    const lancar = (m: Awaited<ReturnType<typeof montar>>, categoria: string, tipo: string, valor: number, desde: string) =>
       m.db.query(
         `insert into public.valores_contribuicao (categoria, tipo, valor, vigente_desde, aprovado_em_assembleia, ata)
-         values ($1, 'mensal', $2, $3, '2027-04-24', '02/2027')`,
-        [categoria, valor, desde],
+         values ($1, $2, $3, $4, '2027-04-24', '02/2027')`,
+        [categoria, tipo, valor, desde],
       )
+    const lancarMensalidade = (m: Awaited<ReturnType<typeof montar>>, categoria: string, valor: number, desde: string) =>
+      lancar(m, categoria, 'mensal', valor, desde)
     /** A liberação recusa dizendo o que falta, e não libera nem gera nada. */
     const recusa = async (m: Awaited<ReturnType<typeof montar>>, dia: string, falta: string) => {
       await assert.rejects(
@@ -295,11 +297,11 @@ describe('A tela "Liberar a cobrança automática" (#135, a 10.12 revista da rod
         await arquivar(m, categoria, 'mensal')
         const s = await m.situacaoEm(m.tesouraria, '2027-04-26')
         assert.equal(s.pode_liberar, false)
-        assert.deepEqual(s.categorias_sem_mensalidade, [{ categoria, comeca_em: null }])
+        assert.deepEqual(s.categorias_sem_mensalidade, [{ categoria, comeca_em: null, lancar_desde: '2027-05-01', liberar_em: null }])
         await recusa(m, '2027-04-26', `${nome} (sem a mensalidade)`)
         // sem valor nenhum, também não
         await arquivar(m, categoria, 'anual')
-        assert.deepEqual((await m.situacaoEm(m.tesouraria, '2027-04-26')).categorias_sem_mensalidade, [{ categoria, comeca_em: null }])
+        assert.deepEqual((await m.situacaoEm(m.tesouraria, '2027-04-26')).categorias_sem_mensalidade.map((c) => [c.categoria, c.comeca_em]), [[categoria, null]])
         // basta a mensalidade: sem a anuidade, quem escolheu o anual é cobrado por mês
         await lancarMensalidade(m, categoria, 21, '2027-04-01')
         const pronta = await m.situacaoEm(m.tesouraria, '2027-04-26')
@@ -309,25 +311,30 @@ describe('A tela "Liberar a cobrança automática" (#135, a 10.12 revista da rod
       })
     }
 
-    it('a mensalidade que só começa depois não basta: diz desde quando (o valor mais próximo)', async () => {
+    it('a mensalidade que só começa depois não basta: diz desde quando (o valor mais próximo) e as duas saídas (issue #175)', async () => {
       const m = await montar({ comAssembleia: true })
       await arquivar(m, 'nao_presidente', 'mensal')
       await lancarMensalidade(m, 'nao_presidente', 30, '2028-01-01')
       await lancarMensalidade(m, 'nao_presidente', 25, '2027-10-01')
       const s = await m.situacaoEm(m.tesouraria, '2027-04-26')
       assert.equal(s.pode_liberar, false)
-      assert.deepEqual(s.categorias_sem_mensalidade, [{ categoria: 'nao_presidente', comeca_em: '2027-10-01' }])
-      await recusa(m, '2027-04-26', 'Os demais ministros (a mensalidade só começa em 01/10/2027)')
+      assert.deepEqual(s.categorias_sem_mensalidade, [
+        { categoria: 'nao_presidente', comeca_em: '2027-10-01', lancar_desde: '2027-05-01', liberar_em: '2027-09-11' },
+      ])
+      const doisCaminhos = 'Os demais ministros (a mensalidade só começa em 01/10/2027: lance a que vale desde 01/05/2027, ou libere a partir de 11/09/2027)'
+      await recusa(m, '2027-04-26', doisCaminhos)
       // nas duas categorias, as duas faltas
       await arquivar(m, 'presidente_igreja', 'mensal')
-      await recusa(m, '2027-04-26', 'Presidente da igreja (sem a mensalidade); Os demais ministros (a mensalidade só começa em 01/10/2027)')
+      await recusa(m, '2027-04-26', `Presidente da igreja (sem a mensalidade); ${doisCaminhos}`)
     })
 
     it('a cobrança começa no primeiro mês que ainda não venceu: a mensalidade de maio basta depois de 10/04, e não antes', async () => {
       const m = await montar({ comAssembleia: true })
       await arquivar(m, 'nao_presidente', 'mensal')
       await lancarMensalidade(m, 'nao_presidente', 25, '2027-05-01')
-      assert.deepEqual((await m.situacaoEm(m.tesouraria, '2027-04-10')).categorias_sem_mensalidade, [{ categoria: 'nao_presidente', comeca_em: '2027-05-01' }])
+      assert.deepEqual((await m.situacaoEm(m.tesouraria, '2027-04-10')).categorias_sem_mensalidade, [
+        { categoria: 'nao_presidente', comeca_em: '2027-05-01', lancar_desde: '2027-04-01', liberar_em: '2027-04-11' },
+      ])
       assert.equal((await m.situacaoEm(m.tesouraria, '2027-04-11')).pode_liberar, true)
       assert.equal(await m.liberarEm(m.tesouraria, '2027-04-11'), '2027-04-11')
     })
@@ -335,9 +342,66 @@ describe('A tela "Liberar a cobrança automática" (#135, a 10.12 revista da rod
     it('em março, com uma categoria já em vigor, a outra só desde abril segura até março vencer', async () => {
       const m = await montar({ comAssembleia: true })
       await lancarMensalidade(m, 'presidente_igreja', 30, '2026-04-01')
-      assert.deepEqual((await m.situacaoEm(m.tesouraria, '2027-03-05')).categorias_sem_mensalidade, [{ categoria: 'nao_presidente', comeca_em: '2027-04-01' }])
-      await recusa(m, '2027-03-05', 'Os demais ministros (a mensalidade só começa em 01/04/2027)')
+      assert.deepEqual((await m.situacaoEm(m.tesouraria, '2027-03-05')).categorias_sem_mensalidade, [
+        { categoria: 'nao_presidente', comeca_em: '2027-04-01', lancar_desde: '2027-03-01', liberar_em: '2027-03-11' },
+      ])
+      await recusa(m, '2027-03-05', 'Os demais ministros (a mensalidade só começa em 01/04/2027: lance a que vale desde 01/03/2027, ou libere a partir de 11/03/2027)')
       assert.equal((await m.situacaoEm(m.tesouraria, '2027-03-11')).pode_liberar, true)
+    })
+
+    it('em março, só com a anuidade em vigor, também segura: março nasceria só para quem paga por ano (issue #175)', async () => {
+      const m = await montar({ comAssembleia: true })
+      await lancar(m, 'nao_presidente', 'anual', 200, '2026-04-01')
+      await m.db.query("insert into public.planos_contribuicao (pessoa_id, exercicio, tipo) values ($1, 2026, 'anual')", [m.pessoa.um])
+      // de 11/02 a 10/03, o primeiro mês por vencer é março
+      for (const dia of ['2027-02-11', '2027-02-15', '2027-03-05', '2027-03-10']) {
+        const s = await m.situacaoEm(m.tesouraria, dia)
+        assert.equal(s.pode_liberar, false, dia)
+        assert.deepEqual(
+          s.categorias_sem_mensalidade.map((c) => [c.categoria, c.comeca_em, c.lancar_desde, c.liberar_em]),
+          ['presidente_igreja', 'nao_presidente'].map((c) => [c, '2027-04-01', '2027-03-01', '2027-03-11']),
+          dia,
+        )
+        const saidas = '(a mensalidade só começa em 01/04/2027: lance a que vale desde 01/03/2027, ou libere a partir de 11/03/2027)'
+        await recusa(m, dia, `Presidente da igreja ${saidas}; Os demais ministros ${saidas}`)
+      }
+      // passado o vencimento de março, libera: nada nasce no exercício que acaba, e a rotina gera os 12 meses de cada um
+      assert.equal(await m.liberarEm(m.tesouraria, '2027-03-11'), '2027-03-11')
+      assert.equal((await m.db.query<{ n: number }>('select count(*)::int as n from public.cobrancas')).rows[0].n, 0)
+      assert.equal((await m.db.query<{ n: number }>("select interno.rodar_cobrancas('2027-04-01 06:00:00+00') as n")).rows[0].n, 3 * 12)
+    })
+
+    it('o dia que a tela diz para esperar é o primeiro em que a categoria deixa de faltar, conferido dia a dia (issue #175)', async () => {
+      const m = await montar({ comAssembleia: true })
+      const P = 'presidente_igreja'
+      const D = 'nao_presidente'
+      const casos: { nome: string; dia?: number; hoje: string; valores: [string, string, string][]; esperado: [string, string][] }[] = [
+        // só desde abril: a passagem de março para abril vale assim que fevereiro vence
+        { nome: 'as duas só desde abril', hoje: '2027-01-05', valores: [[P, 'mensal', '2027-04-01'], [D, 'mensal', '2027-04-01']], esperado: [[P, '2027-02-11'], [D, '2027-02-11']] },
+        // com algum valor já em vigor em março, é março que precisa vencer
+        { nome: 'a anuidade em vigor', hoje: '2027-02-05', valores: [[D, 'anual', '2026-04-01'], [P, 'mensal', '2027-04-01'], [D, 'mensal', '2027-04-01']], esperado: [[P, '2027-03-11'], [D, '2027-03-11']] },
+        { nome: 'a outra mensalidade em vigor', hoje: '2027-03-05', valores: [[P, 'mensal', '2026-04-01'], [D, 'mensal', '2027-04-01']], esperado: [[D, '2027-03-11']] },
+        { nome: 'uma desde abril e a outra desde maio', hoje: '2027-02-05', valores: [[P, 'mensal', '2027-04-01'], [D, 'mensal', '2027-05-01']], esperado: [[P, '2027-02-11'], [D, '2027-04-11']] },
+        // lançada com a data de um dia no meio do mês: o primeiro mês inteiro dela é o seguinte
+        { nome: 'no meio do mês', hoje: '2027-06-05', valores: [[P, 'mensal', '2027-06-01'], [D, 'mensal', '2027-06-05']], esperado: [[D, '2027-06-11']] },
+        { nome: 'no fim do mês', hoje: '2027-12-05', valores: [[P, 'mensal', '2027-04-01'], [D, 'mensal', '2028-01-31']], esperado: [[D, '2028-01-11']] },
+        // com outro dia de vencimento
+        { nome: 'vencimento no dia 28', dia: 28, hoje: '2027-02-05', valores: [[P, 'mensal', '2027-04-01'], [D, 'mensal', '2027-05-01']], esperado: [[P, '2027-03-01'], [D, '2027-04-29']] },
+      ]
+      for (const caso of casos) {
+        await m.db.query('update public.config_financeiro set dia_vencimento_mensal = $1 where id', [caso.dia ?? 10])
+        await m.db.query("update public.valores_contribuicao set arquivado_em = now() where arquivado_em is null and tipo in ('mensal', 'anual')")
+        for (const [categoria, tipo, desde] of caso.valores) await lancar(m, categoria, tipo, 30, desde)
+        const r = await m.db.query<{ categoria: string; diz: string; abre: string }>(
+          `select c.categoria::text, to_char(c.liberar_em, 'YYYY-MM-DD') as diz,
+                  (select to_char(min(d), 'YYYY-MM-DD') from generate_series($1::date, $1::date + 400, '1 day') d
+                   where not exists (select 1 from interno.categorias_sem_mensalidade(d::date) x where x.categoria = c.categoria)) as abre
+           from interno.categorias_sem_mensalidade($1::date) c order by c.categoria`,
+          [caso.hoje],
+        )
+        assert.deepEqual(r.rows.map((l) => [l.categoria, l.diz]), caso.esperado, caso.nome)
+        for (const l of r.rows) assert.equal(l.abre, l.diz, caso.nome)
+      }
     })
 
     it('em fevereiro, com os valores só desde abril, ainda não: fevereiro e março ficariam sem cobrança', async () => {
@@ -518,6 +582,7 @@ describe('A tela "Liberar a cobrança automática" (#135, a 10.12 revista da rod
       assert.equal(s.pode_liberar, true)
       await m.liberarEm(m.tesouraria, '2027-03-05')
       assert.equal((await m.db.query<{ n: number }>('select count(*)::int as n from public.cobrancas')).rows[0].n, 0)
+      assert.equal((await m.db.query<{ n: number }>("select interno.rodar_cobrancas('2027-04-01 06:00:00+00') as n")).rows[0].n, 3 * 12)
     })
   })
 

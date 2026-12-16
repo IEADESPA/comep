@@ -678,35 +678,49 @@ $$;
 --    categorias, o resto igual
 -- ---------------------------------------------------------------------
 create function interno.categorias_sem_mensalidade(p_hoje date)
-returns table (categoria public.categoria_contribuicao, comeca_em date)
+returns table (categoria public.categoria_contribuicao, comeca_em date, lancar_desde date, liberar_em date)
 language sql
 stable
 security definer
 set search_path = ''
 as $$
-  with mensalidades as (
-    select v.categoria, v.vigente_desde from interno.valores_da_liberacao(p_hoje) v where v.tipo = 'mensal'
+  with valores as (
+    select v.categoria, v.tipo, v.vigente_desde from interno.valores_da_liberacao(p_hoje) v
   ),
-  -- a cobrança começa no primeiro mês que ainda não venceu. Em março, sem mensalidade nenhuma em vigor, começa em abril, com
-  -- o exercício novo: é a AGE de março com efeito em abril (rodada 41)
+  -- a cobrança começa no primeiro mês que ainda não venceu. Em março, sem valor nenhum em vigor (nem a mensalidade, nem a
+  -- anuidade), começa em abril, com o exercício novo: é a AGE de março com efeito em abril (rodada 41). Com a anuidade em
+  -- vigor, março nasce para quem paga por ano, e a mensalidade faz falta nele (issue #175)
   comeco as (
-    select case when extract(month from p.mes) = 3 and not exists (select 1 from mensalidades m where m.vigente_desde <= p.mes)
+    select case when extract(month from p.mes) = 3 and not exists (select 1 from valores v where v.vigente_desde <= p.mes)
                 then (p.mes + interval '1 month')::date else p.mes end as mes
     from (select interno.primeiro_mes_que_nasce(p_hoje) as mes) p
+  ),
+  faltam as (
+    select c.categoria, min(m.vigente_desde) as comeca_em, i.mes
+    from unnest(enum_range(null::public.categoria_contribuicao)) c (categoria)
+    cross join comeco i
+    left join valores m on m.categoria = c.categoria and m.tipo = 'mensal'
+    where c.categoria <> 'jubilado'
+    group by c.categoria, i.mes
+    having not coalesce(bool_or(m.vigente_desde <= i.mes), false)
   )
-  select c.categoria, min(m.vigente_desde)
-  from unnest(enum_range(null::public.categoria_contribuicao)) c (categoria)
-  cross join comeco i
-  left join mensalidades m on m.categoria = c.categoria
-  where c.categoria <> 'jubilado'
-  group by c.categoria
-  having not coalesce(bool_or(m.vigente_desde <= i.mes), false)
-  order by c.categoria;
+  -- a outra saída, esperar: o dia seguinte ao vencimento do último mês sem a mensalidade, o anterior ao primeiro que ela
+  -- cobre desde o dia 1º. Se esse último é março, e não há valor nenhum em vigor nele, basta o de fevereiro (a passagem acima)
+  select f.categoria, f.comeca_em, f.mes,
+         case when extract(month from u.mes) = 3 and not exists (select 1 from valores v where v.vigente_desde <= u.mes)
+              then (u.mes - interval '1 month')::date else u.mes end
+           + (select c.dia_vencimento_mensal from public.config_financeiro c where c.id)
+  from faltam f
+  cross join lateral (
+    select (date_trunc('month', f.comeca_em + interval '1 month' - interval '1 day') - interval '1 month')::date as mes
+  ) u
+  order by f.categoria;
 $$;
 comment on function interno.categorias_sem_mensalidade(date) is
   'As categorias que pagam (todas, menos o jubilado) sem a mensalidade em vigor quando a cobrança começa, liberada no dia; '
-  'comeca_em diz desde quando vale a primeira já lançada para depois (nulo: não há nenhuma). A de R$ 0,00 é um valor; a '
-  'falta da anuidade, sozinha, não entra.';
+  'comeca_em diz desde quando vale a primeira já lançada para depois (nulo: não há nenhuma). As duas saídas: lancar_desde, '
+  'o mês em que a cobrança começa, e liberar_em, o dia em que dá para liberar só com a já lançada (nulo sem ela). A de '
+  'R$ 0,00 é um valor; a falta da anuidade, sozinha, não entra.';
 
 create or replace function interno.situacao_da_liberacao(p_hoje date)
 returns jsonb
@@ -785,7 +799,8 @@ begin
          count(*) > 0 and count(*) filter (where v.sem_assembleia) = 0
   into v_valores, v_pode
   from interno.valores_da_liberacao(p_hoje) v;
-  select coalesce(jsonb_agg(jsonb_build_object('categoria', c.categoria, 'comeca_em', c.comeca_em) order by c.categoria), '[]'::jsonb)
+  select coalesce(jsonb_agg(jsonb_build_object('categoria', c.categoria, 'comeca_em', c.comeca_em, 'lancar_desde', c.lancar_desde,
+                                               'liberar_em', c.liberar_em) order by c.categoria), '[]'::jsonb)
   into v_sem_mensalidade
   from interno.categorias_sem_mensalidade(p_hoje) c;
 
@@ -954,9 +969,11 @@ begin
     raise exception 'A cobrança só é liberada com os valores aprovados pela assembleia: cada valor de mensalidade e de anuidade, o de agora e os de depois, precisa da data da assembleia e da ata (Financeiro › Contribuições › Valores e planos).'
       using errcode = 'P0001';
   end if;
-  -- e nenhuma categoria que paga sem a mensalidade já em vigor (16/12/2026)
+  -- e nenhuma categoria que paga sem a mensalidade já em vigor (16/12/2026); a que só começa depois, com as duas saídas (#175)
   select string_agg(case c.categoria when 'presidente_igreja' then 'Presidente da igreja' else 'Os demais ministros' end
-                    || coalesce(' (a mensalidade só começa em ' || to_char(c.comeca_em, 'DD/MM/YYYY') || ')', ' (sem a mensalidade)'),
+                    || coalesce(' (a mensalidade só começa em ' || to_char(c.comeca_em, 'DD/MM/YYYY') || ': lance a que vale desde '
+                                || to_char(c.lancar_desde, 'DD/MM/YYYY') || ', ou libere a partir de '
+                                || to_char(c.liberar_em, 'DD/MM/YYYY') || ')', ' (sem a mensalidade)'),
                     '; ' order by c.categoria)
   into v_falta
   from interno.categorias_sem_mensalidade(p_hoje) c;

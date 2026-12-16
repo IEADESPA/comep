@@ -199,7 +199,7 @@ describe('antes da liberação', () => {
 
   // a coordenação do projeto, em 16/12/2026 (issue #144)
   it('a categoria que paga e está sem a mensalidade em vigor: o nome no porquê, e na lista o que falta e o caminho', () => {
-    const falta = situacao({ pode_liberar: false, categorias_sem_mensalidade: [{ categoria: 'nao_presidente', comeca_em: null }] })
+    const falta = situacao({ pode_liberar: false, categorias_sem_mensalidade: [{ categoria: 'nao_presidente', comeca_em: null, lancar_desde: '2027-05-01', liberar_em: null }] })
     assert.equal(
       texto(porQueNaoLibera(falta)),
       'Para liberar, toda categoria que paga precisa da mensalidade já em vigor. Falta a de Os demais ministros. Lance em Valores e planos, com a data da assembleia e a ata.',
@@ -211,8 +211,8 @@ describe('antes da liberação', () => {
       pode_liberar: false,
       valores: VALORES.map((v) => ({ ...v, sem_assembleia: true, aprovado_em_assembleia: null, ata: null })),
       categorias_sem_mensalidade: [
-        { categoria: 'presidente_igreja', comeca_em: '2027-10-01' },
-        { categoria: 'nao_presidente', comeca_em: null },
+        { categoria: 'presidente_igreja', comeca_em: '2027-10-01', lancar_desde: '2027-05-01', liberar_em: '2027-09-11' },
+        { categoria: 'nao_presidente', comeca_em: null, lancar_desde: '2027-05-01', liberar_em: null },
       ],
     })
     assert.equal(
@@ -220,10 +220,27 @@ describe('antes da liberação', () => {
       'Para liberar, toda categoria que paga precisa da mensalidade já em vigor. Falta a de Presidente da igreja e a de Os demais ministros. Lance em Valores e planos, com a data da assembleia e a ata. Há valores já lançados sem a assembleia: lance também a data e a ata.',
     )
     assert.deepEqual(avisosDosValores(tudo), [
-      'Presidente da igreja: a mensalidade só começa em 01/10/2027. Lance a que vale até lá em Valores e planos, com a data da assembleia e a ata.',
+      'Presidente da igreja: a mensalidade só começa em 01/10/2027. Lance a que vale desde 01/05/2027 em Valores e planos, com a data da assembleia e a ata, ou espere para liberar a partir de 11/09/2027.',
       semMensalidade,
       'Sem a assembleia que os aprovou: são os valores lançados na transição.',
     ])
+  })
+
+  // issue #175: a assembleia pode não ter aprovado a mensalidade desse mês; aí, a saída é esperar
+  it('a mensalidade que só começa depois: as duas saídas, lançar a do mês ou esperar, com o dia em que dá para liberar', () => {
+    const so = (...categorias: NonNullable<SituacaoDaLiberacao['categorias_sem_mensalidade']>) =>
+      situacao({ hoje: '2027-03-05', pode_liberar: false, categorias_sem_mensalidade: categorias })
+    const demais = { categoria: 'nao_presidente', comeca_em: '2027-04-01', lancar_desde: '2027-03-01', liberar_em: '2027-03-11' } as const
+    assert.equal(
+      texto(porQueNaoLibera(so(demais))),
+      'Para liberar, toda categoria que paga precisa da mensalidade já em vigor. Falta a de Os demais ministros. Lance em Valores e planos, com a data da assembleia e a ata, ou espere para liberar a partir de 11/03/2027.',
+    )
+    assert.deepEqual(avisosDosValores(so(demais)), [
+      'Os demais ministros: a mensalidade só começa em 01/04/2027. Lance a que vale desde 01/03/2027 em Valores e planos, com a data da assembleia e a ata, ou espere para liberar a partir de 11/03/2027.',
+    ])
+    // as duas: o porquê diz o dia da que demora mais
+    const presidente = { categoria: 'presidente_igreja', comeca_em: '2027-05-01', lancar_desde: '2027-03-01', liberar_em: '2027-04-11' } as const
+    assert.match(texto(porQueNaoLibera(so(presidente, demais))), /e a ata, ou espere para liberar a partir de 11\/04\/2027\.$/)
   })
 
   it('sem falta nenhuma, a lista do que falta fica vazia (também com o banco de antes, que não manda as categorias)', () => {
