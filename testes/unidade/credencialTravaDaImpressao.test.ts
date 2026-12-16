@@ -98,8 +98,9 @@ describe('as telas de impressão', () => {
         assert.ok(texto(html).includes(`Ana Fictícia (${faltas.join(', ')})`), tela)
         // para o próprio ministro, o caminho para resolver
         assert.equal(html.includes('href="/meu-perfil"'), tela === 'ImprimirMinhaCredencial', tela)
-        // a secretaria não tem onde enviar a foto de outra pessoa: a tela não manda procurar na ficha
-        assert.equal(html.includes('A foto, só o próprio associado envia'), tela === 'ImprimirCredenciais', tela)
+        // para a secretaria, os dois caminhos: ele, no perfil, ou ela, na ficha (a foto também, desde 16/12/2026, #170)
+        assert.equal(html.includes('ou a secretaria, na ficha do ministro'), tela === 'ImprimirCredenciais', tela)
+        assert.ok(!html.includes('só o próprio associado envia'), tela)
       }
     })
   }

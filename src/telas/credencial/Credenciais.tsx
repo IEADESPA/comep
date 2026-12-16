@@ -515,7 +515,7 @@ function ConteudoDe({ pessoaId }: { pessoaId: string }) {
                 </Link>
               </div>
               <SituacaoAgora c={c} />
-              <PendenciasCredencial pendencias={c.pendencias} />
+              <PendenciasCredencial pendencias={c.pendencias} enviarFotoEm={`/ministros/${c.pessoa_id}#foto`} />
               <section className="painel nao-imprimir" aria-labelledby="titulo-nova-credencial">
                 <h2 id="titulo-nova-credencial">Perda, roubo ou dados que mudaram</h2>
                 <p className="detalhe">
@@ -820,7 +820,7 @@ function ForaDaImpressao({ fora, propria }: { fora: DadosCredencial[]; propria: 
               Preencha em <Link to="/meu-perfil">Meu perfil</Link> e volte aqui.
             </>
           ) : (
-            'A foto, só o próprio associado envia, em Meu perfil. O CPF, ele ou a secretaria, na ficha do ministro.'
+            'A foto e o CPF: o próprio associado preenche em Meu perfil, ou a secretaria, na ficha do ministro.'
           )}
         </p>
       </Aviso>

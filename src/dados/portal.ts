@@ -1,8 +1,8 @@
 // Portal do ministro: meu perfil (foto, senha), pedido de troca de igreja e painel do presidente de igreja.
 import { cliente, falha, ok, type Resultado } from './cliente'
 import { senhaForte } from './codigos'
-import { lerIdentidade, type IdentidadeGravada } from './credencial'
-import { enviarArquivo } from './pedidos'
+import { atualizarFotoPublica, lerIdentidade, type IdentidadeGravada } from './credencial'
+import { enviarArquivo, linkDoArquivo } from './pedidos'
 
 // ---------- Meu perfil ----------
 
@@ -28,12 +28,23 @@ export async function buscarMeusDados(pessoaId: string): Promise<Resultado<MeusD
   return ok({ ...data, ...identidade.dados })
 }
 
-/** Envia a foto nova para a própria pasta e passa a usá-la no cadastro. */
-export async function trocarMinhaFoto(pessoaId: string, foto: Blob, extensao: string): Promise<Resultado<string>> {
+/** O caminho da foto no cadastro (a própria, ou a de um ministro, para a secretaria e a presidência). */
+export async function fotoDoCadastro(pessoaId: string): Promise<Resultado<string | null>> {
+  const { data, error } = await cliente().from('pessoas').select('foto_caminho').eq('id', pessoaId).maybeSingle<{ foto_caminho: string | null }>()
+  return error ? falha(error) : ok(data?.foto_caminho ?? null)
+}
+
+/**
+ * Envia a foto nova para a pasta da pessoa e passa a usá-la no cadastro e na página do QR Code da credencial. A própria
+ * pessoa troca a dela; a de um ministro, também a secretaria e a presidência (o banco recusa os outros).
+ */
+export async function trocarFoto(pessoaId: string, foto: Blob, extensao: string): Promise<Resultado<string>> {
   const envio = await enviarArquivo(pessoaId, 'foto', foto, extensao)
   if (envio.erro !== null) return envio
   const { error } = await cliente().from('pessoas').update({ foto_caminho: envio.dados }).eq('id', pessoaId)
-  return error ? falha(error) : ok(envio.dados)
+  if (error) return falha(error)
+  await atualizarFotoPublica(pessoaId, envio.dados, linkDoArquivo)
+  return ok(envio.dados)
 }
 
 /**

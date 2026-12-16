@@ -4,10 +4,11 @@ import { Aviso, BotaoConfirmar, Mensagem, MostrarCarga } from '../../componentes
 import { CamposIdentidade } from '../../componentes/CamposIdentidade'
 import { GerarCodigo } from '../../componentes/GerarCodigo'
 import { Icone } from '../../componentes/Icone'
+import { BotaoFoto, FotoDaPessoa } from '../../componentes/FotoDaPessoa'
 import { emBreve } from '../../componentes/menu'
 import { NotasNaFicha } from '../../componentes/NotasDaSecretaria'
 import { PendenciasCredencial } from '../../componentes/PendenciasCredencial'
-import { AbasDaTela, Chip, FotoOuIniciais, type Aba } from '../../componentes/Telas'
+import { AbasDaTela, Chip, type Aba } from '../../componentes/Telas'
 import {
   arquivarAssociado,
   atualizarContato,
@@ -29,6 +30,7 @@ import { dadosCredenciais } from '../../dados/credencial'
 import { registrarDesligamento } from '../../dados/encontros'
 import { situacaoDe, type SituacaoContribuicao } from '../../dados/financeiro'
 import { igrejaALigarDe, type MinistroALigar } from '../../dados/ministrosALigar'
+import { fotoDoCadastro } from '../../dados/portal'
 import { useCarregar } from '../../estado/useCarregar'
 import { useUmaVez } from '../../estado/useUmaVez'
 import { formatarData, formatarDiaEHora, hojeIso, numeroDoRegistro } from '../../utilitarios/formatos'
@@ -62,6 +64,8 @@ export function DetalheMinistro() {
 
 type DadosTela = {
   ficha: FichaAssociado | null
+  /** o caminho da foto do cadastro (null = ainda não tem) */
+  foto: string | null
   titulos: Titulo[]
   igrejas: Igreja[]
   valores: ValorContribuicao[]
@@ -85,7 +89,7 @@ function Ficha({ pessoaId, aba }: { pessoaId: string; aba: string }) {
   // "Falar pelo WhatsApp" (parte 11): abre embaixo do alto da ficha, em qualquer aba
   const [falar, setFalar] = useState(false)
   const [carga, recarregar] = useCarregar(async () => {
-    const [ficha, titulos, igrejas, valores, situacao, aLigar, suspensao] = await Promise.all([
+    const [ficha, titulos, igrejas, valores, situacao, aLigar, suspensao, foto] = await Promise.all([
       buscarFicha(pessoaId),
       listarTitulos(),
       listarIgrejas(),
@@ -93,6 +97,7 @@ function Ficha({ pessoaId, aba }: { pessoaId: string; aba: string }) {
       situacaoDe(pessoaId),
       igrejaALigarDe(pessoaId),
       suspensaoDoTitulo(pessoaId),
+      fotoDoCadastro(pessoaId),
     ])
     if (ficha.erro !== null) return ficha
     if (titulos.erro !== null) return titulos
@@ -101,8 +106,10 @@ function Ficha({ pessoaId, aba }: { pessoaId: string; aba: string }) {
     // a suspensão não pode sumir da tela sem aviso: se a leitura falha, a ficha mostra o erro e o "Tentar de novo"
     // (na recarga, o aviso de que a tela não se atualizou)
     if (suspensao.erro !== null) return suspensao
+    if (foto.erro !== null) return foto
     return ok<DadosTela>({
       ficha: ficha.dados,
+      foto: foto.dados,
       titulos: titulos.dados,
       igrejas: igrejas.dados,
       valores: valores.dados.vigentes,
@@ -131,14 +138,22 @@ function Ficha({ pessoaId, aba }: { pessoaId: string; aba: string }) {
         <Link to="/ministros">← Ministros</Link>
       </p>
       <MostrarCarga carga={carga} recarregar={recarregar}>
-        {({ ficha, titulos, igrejas, valores, situacao, aLigar, suspensao }) =>
+        {({ ficha, foto, titulos, igrejas, valores, situacao, aLigar, suspensao }) =>
           !ficha ? (
             <Aviso titulo="Associado não encontrado">
               <p>O cadastro pode ter sido arquivado.</p>
             </Aviso>
           ) : (
             <>
-              <CabecalhoFicha ficha={ficha} situacao={situacao} aLigar={aLigar} falar={falar} aoFalar={() => setFalar((f) => !f)} />
+              <CabecalhoFicha
+                ficha={ficha}
+                foto={foto}
+                situacao={situacao}
+                aLigar={aLigar}
+                falar={falar}
+                aoFalar={() => setFalar((f) => !f)}
+                concluir={concluir}
+              />
               {falar && <FalarPeloWhatsApp ficha={ficha} situacao={situacao} />}
               <AbasDaTela rotulo="Partes da ficha" abas={ABAS(pessoaId)} />
               <Mensagem sucesso={mensagem.sucesso} erro={mensagem.erro} />
@@ -157,7 +172,7 @@ function Ficha({ pessoaId, aba }: { pessoaId: string; aba: string }) {
               ) : (
                 <>
                   <Dados ficha={ficha} concluir={concluir} />
-                  <PendenciasCredencial pendencias={ficha.pendencias} verEm={`/ministros/${pessoaId}/credencial`} />
+                  <PendenciasCredencial pendencias={ficha.pendencias} verEm={`/ministros/${pessoaId}/credencial`} enviarFotoEm={`/ministros/${pessoaId}#foto`} />
                 </>
               )}
             </>
@@ -177,18 +192,25 @@ type PropsConteudo = {
   concluir: (r: { erro: string | null }, sucesso: string, opcoes?: { recarregar?: boolean }) => boolean
 }
 
-/** O alto da ficha: as iniciais, o nome e as etiquetas (em dia, título, nº, pastor presidente…). */
+/** O alto da ficha: a foto (ou as iniciais) com o botão que a envia, o nome e as etiquetas (em dia, título, nº, pastor presidente…). */
 function CabecalhoFicha({
   ficha,
+  foto,
   situacao,
   aLigar,
   falar,
   aoFalar,
-}: Pick<PropsConteudo, 'ficha' | 'situacao'> & { aLigar: MinistroALigar | null; falar: boolean; aoFalar: () => void }) {
+  concluir,
+}: Pick<PropsConteudo, 'ficha' | 'situacao' | 'concluir'> & {
+  foto: string | null
+  aLigar: MinistroALigar | null
+  falar: boolean
+  aoFalar: () => void
+}) {
   const { associado } = ficha
   return (
     <section className="bloco cabecalho-ficha" aria-label="O ministro">
-      <FotoOuIniciais foto={null} nome={associado.nome} largura={64} />
+      <FotoDaPessoa caminho={foto} nome={associado.nome} largura={64} alt={`Foto de ${associado.nome}`} />
       <div className="cabecalho-ficha-texto">
         <span className="cabecalho-ficha-modulo">Ministros e inscrições › Ficha do ministro</span>
         <h1>{associado.nome}</h1>
@@ -215,6 +237,7 @@ function CabecalhoFicha({
             Ligar a uma igreja
           </Link>
         )}
+        <BotaoFoto pessoaId={associado.pessoa_id} temFoto={foto !== null} concluir={concluir} />
         <button type="button" className="botao botao-secundario" aria-expanded={falar} onClick={aoFalar}>
           <Icone nome="conversa" tamanho={18} />
           {falar ? 'Fechar a conversa' : 'Falar pelo WhatsApp'}
@@ -327,7 +350,7 @@ function AbaCredencial({ pessoaId }: { pessoaId: string }) {
               </Link>
             </div>
             <SituacaoAgora c={c} />
-            <PendenciasCredencial pendencias={c.pendencias} />
+            <PendenciasCredencial pendencias={c.pendencias} enviarFotoEm={`/ministros/${pessoaId}#foto`} />
           </div>
         )
       }}

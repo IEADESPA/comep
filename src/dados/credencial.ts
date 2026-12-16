@@ -165,7 +165,10 @@ export function urlFotoPublica(caminho: string): string {
  * Publica a cópia da foto para a página de validação, se ainda não estiver publicada
  * (ou se a foto mudou). Nada se sobrescreve: cada foto nova vira um arquivo novo na pasta do código.
  */
-export async function publicarFoto(c: DadosCredencial, linkPrivado: (caminho: string) => Promise<string | null>) {
+export async function publicarFoto(
+  c: Pick<DadosCredencial, 'codigo' | 'foto_caminho' | 'foto_publica'>,
+  linkPrivado: (caminho: string) => Promise<string | null>,
+) {
   if (!c.foto_caminho) return null
   const destino = `${c.codigo}/${c.foto_caminho.split('/').pop()}`
   if (c.foto_publica === destino) return destino
@@ -178,6 +181,26 @@ export async function publicarFoto(c: DadosCredencial, linkPrivado: (caminho: st
   if (envio.error && !/exists|duplicate/i.test(envio.error.message)) return null
   const { error } = await cliente().rpc('registrar_foto_publica', { p_codigo: c.codigo, p_caminho: destino })
   return error ? null : destino
+}
+
+/**
+ * Logo depois da troca da foto: se a pessoa já tem credencial, a página do QR Code passa a mostrar a foto nova. Não cria
+ * credencial. Se não der certo, a troca continua valendo, e a cópia vai na próxima vez em que a credencial for aberta.
+ */
+export async function atualizarFotoPublica(
+  pessoaId: string,
+  fotoCaminho: string,
+  linkPrivado: (caminho: string) => Promise<string | null>,
+): Promise<void> {
+  const { data } = await cliente()
+    .from('credenciais')
+    .select('codigo, foto_publica')
+    .eq('pessoa_id', pessoaId)
+    .is('substituida_em', null)
+    .is('renovada_em', null)
+    .is('arquivado_em', null)
+    .maybeSingle<Pick<DadosCredencial, 'codigo' | 'foto_publica'>>()
+  if (data) await publicarFoto({ ...data, foto_caminho: fotoCaminho }, linkPrivado).catch(() => null)
 }
 
 export type ConfigCredencial = { fim_mandato: string | null; texto_verso: string }
