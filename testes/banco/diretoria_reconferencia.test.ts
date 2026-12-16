@@ -626,14 +626,14 @@ describe('A diretoria das igrejas: as correções da reconferência de 09/12/202
      * não é o que sai. `pelaFicha`: a secretaria lança a parcial já conferida, sem a página de conferir.
      * `semAcesso`: ninguém tem o acesso quando a página abre (tirado depois de quem preside mandar a parcial).
      * `nome`: o nome do cadastro de quem tem o acesso. `homonimo`: outro ministro da igreja com esse mesmo nome, sem o
-     * acesso, que entra em `linhas` como `h`.
+     * acesso, que entra em `linhas` como `h`. `posseEm`: a posse do eleito, em dias a contar de hoje (senão, anteontem).
      * Devolve o que a página mostrou antes ([efeito, de] de cada frase), quem tem o acesso depois e o aviso.
      */
     async function varios(
       rotulo: string,
       linhas: (p: string, h: string) => Omit<Membro, 'inicio' | 'fim'>[],
       trocas: Troca[],
-      opcoes: { pelaFicha?: boolean; semAcesso?: boolean; nome?: string; homonimo?: boolean } = {},
+      opcoes: { pelaFicha?: boolean; semAcesso?: boolean; nome?: string; homonimo?: boolean; posseEm?: number } = {},
     ) {
       const ig = await igreja(`Igreja Missão Fictícia ${rotulo}`)
       const chave = rotulo.toLowerCase()
@@ -650,7 +650,7 @@ describe('A diretoria das igrejas: as correções da reconferência de 09/12/202
               ? { nome: t.escrito ?? `Eleito Fictício ${rotulo} ${t.quem}` }
               : { pessoa_id: pessoa[await ministro(`${t.quem.toLowerCase()}.${chave}@portao.local`, `Eleito Fictício ${rotulo} ${t.quem}`, ig)] }
         }
-        membros.push({ cargo: t.como ?? t.sai, ...eleitos[t.quem], inicio: somar(hoje, -2), fim, substitui_id: await linhaDoCargo(ata, t.sai) })
+        membros.push({ cargo: t.como ?? t.sai, ...eleitos[t.quem], inicio: somar(hoje, opcoes.posseEm ?? -2), fim, substitui_id: await linhaDoCargo(ata, t.sai) })
       }
       let antes: [string, string | null][] | string = 'lançada pela ficha'
       if (opcoes.pelaFicha) {
@@ -1231,6 +1231,22 @@ describe('A diretoria das igrejas: as correções da reconferência de 09/12/202
       assert.deepEqual(r.depois, [CADASTRO])
       assert.match(r.aviso, DUVIDA(CADASTRO))
       assert.match(await avisoDaParcial(secretaria), /^Igreja Missão Fictícia ReFicha: .*O acesso de presidente da igreja continua com João Batista da Silva: pela ata/)
+    })
+
+    it('#176: o sucessor de nome parecido (o filho com o nome do pai), escrito à mão: também é a dúvida, e o acesso espera a secretaria', async () => {
+      for (const [rotulo, sai, escrito] of [
+        ['ReFilho', 'Presidente', `${CADASTRO} Filho`],
+        ['ReFilhoTit', 'Pastor titular', `${CADASTRO} Filho`],
+        ['RePrimo', 'Presidente', 'João Gomes Silva'],
+      ] as const) {
+        const r = await varios(rotulo, (p) => [{ cargo: sai, pessoa_id: p }], [{ sai, quem: 'Novo', escrito }], { nome: CADASTRO })
+        ficaADuvida(r, rotulo, CADASTRO)
+      }
+    })
+
+    it('#176: na dúvida, a conferência não espera o dia da posse: nenhum acesso muda', async () => {
+      const r = await varios('RePosse', (p) => [{ cargo: 'Presidente', pessoa_id: p }], [{ sai: 'Presidente', quem: 'Re', escrito: CADASTRO }], { nome: CADASTRO, posseEm: 5 })
+      ficaADuvida(r, 'RePosse', CADASTRO)
     })
 
     it('#176: o eleito escrito à mão que não pode ser quem tem o acesso: continua como era (quem presidia deixa o acesso)', async () => {
