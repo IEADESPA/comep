@@ -6,10 +6,16 @@
 // (apoio/notificacoesDeMentira.ts), e escolhe a ordem em que as respostas chegam. Os casos contam as leituras, porque
 // cada uma vai ao banco (e gasta a cota de logs do Supabase): nem uma a menos (o sino ficaria parado, e o toque que
 // falhou, escondido), nem uma a mais (um laço de leituras enquanto o toque grava).
+// Desde o #143 (14/12/2026): o toque que o banco não grava volta o aviso a não lido, com a mensagem no painel (o painel
+// desenhado com o React de verdade, no fim do arquivo), e o "Marcar todos" vai só até a leitura que a tela mostra.
 // Rodar: npm test
 
 import assert from 'node:assert/strict'
 import { after, afterEach, before, beforeEach, describe, it } from 'node:test'
+import { createElement as h } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { MemoryRouter } from 'react-router'
+import type { PainelAvisos } from '../../src/componentes/Sino.tsx'
 import type { Sino, useSino } from '../../src/componentes/useSino.ts'
 import type { MinhaConta } from '../../src/dados/perfis.ts'
 import type { fila, Leitura, Notificacao, Toque } from './apoio/notificacoesDeMentira.ts'
@@ -22,16 +28,24 @@ type Modulo = { useSino: typeof useSino; montarGancho: typeof montarGancho; fila
 
 const CONTA: MinhaConta = { pessoaId: 'p-ficticia', nome: 'Pb. Fictício', perfis: ['ministro'] }
 const QUANDO = '2026-12-09T13:00:00Z'
+/** A mensagem do toque que falhou (#143). */
+const NAO_MARCOU = 'Não foi possível marcar como lido. Tente de novo.'
 type Resposta = Parameters<Leitura['responder']>[0]
 
 function aviso(id: string, lido: boolean): Notificacao {
   return { id, tipo: 'recado', titulo: `Aviso ${id}`, texto: 'Texto de mentira.', link: null, urgente: false, quando: QUANDO, lida_em: lido ? QUANDO : null, enviada_por: null }
 }
 
-/** O que o banco responde: os avisos da lista (o id e se está lido) e quantos não lidos ficam fora dela (a lista traz os 30 mais novos). */
-function banco(avisos: Record<string, boolean>, foraDaLista = 0): Resposta {
+/** A chegada do aviso mais novo que a leitura viu (#143): o texto do banco, com os microssegundos. */
+const CHEGADA = '2026-12-09T10:00:00.123456-03:00'
+
+/**
+ * O que o banco responde: os avisos da lista (o id e se está lido), quantos não lidos ficam fora dela (a lista traz os
+ * 30 mais novos) e até onde a leitura chegou.
+ */
+function banco(avisos: Record<string, boolean>, foraDaLista = 0, ultimaChegada: string | null = CHEGADA): Resposta {
   const itens = Object.entries(avisos).map(([id, lido]) => aviso(id, lido))
-  return { dados: { itens, nao_lidas: itens.filter((n) => n.lida_em === null).length + foraDaLista }, erro: null }
+  return { dados: { itens, nao_lidas: itens.filter((n) => n.lida_em === null).length + foraDaLista, ultima_chegada: ultimaChegada }, erro: null }
 }
 
 const andar = async () => {
@@ -112,10 +126,10 @@ describe('o sino: o aviso tocado continua lido quando a leitura chega depois do 
   }
 
   /** Monta o sino com a primeira leitura respondida. */
-  async function abrir(avisos: Record<string, boolean>, foraDaLista = 0): Promise<Gancho> {
+  async function abrir(avisos: Record<string, boolean>, foraDaLista = 0, ultimaChegada: string | null = CHEGADA): Promise<Gancho> {
     sino = m.montarGancho(m.useSino, CONTA)
     await andar()
-    await responderLeitura(banco(avisos, foraDaLista))
+    await responderLeitura(banco(avisos, foraDaLista, ultimaChegada))
     assert.equal(sino.atual.carregado, true)
     return sino
   }
@@ -188,7 +202,7 @@ describe('o sino: o aviso tocado continua lido quando a leitura chega depois do 
     await abrirOSino(s)
     s.atual.marcarTodos()
     await andar()
-    assert.deepEqual(m.fila.toques.map((t) => t.ids), [null])
+    assert.deepEqual(m.fila.toques.map((t) => [t.ids, t.ate]), [[null, CHEGADA]], 'até onde a leitura chegou (#143)')
     assert.equal(s.atual.naoLidos, 0)
     await responderLeitura(banco({ A: false, B: false }, 5))
     continuaLido(s, 'A', 'depois da leitura atrasada')
@@ -224,6 +238,7 @@ describe('o sino: o aviso tocado continua lido quando a leitura chega depois do 
     await responderAReleitura(banco({ A: false, B: true }))
     assert.ok(!s.atual.lidos.has('A'))
     assert.equal(s.atual.naoLidos, 1)
+    assert.equal(s.atual.erro, NAO_MARCOU, 'com a mensagem (#143)')
   })
 
   it('o toque falha DEPOIS de a leitura atrasada chegar: o sino lê de novo e mostra o aviso não lido, que é a verdade', async () => {
@@ -238,6 +253,7 @@ describe('o sino: o aviso tocado continua lido quando a leitura chega depois do 
     await responderAReleitura(banco({ A: false, B: true }))
     assert.ok(!s.atual.lidos.has('A'), 'o aviso volta a não lido')
     assert.equal(s.atual.naoLidos, 1)
+    assert.equal(s.atual.erro, NAO_MARCOU, 'com a mensagem (#143)')
   })
 
   it('o toque fica sem resposta do banco (a promessa rejeitada): o sino lê de novo, mostra a verdade e não fica parado', async () => {
@@ -251,6 +267,7 @@ describe('o sino: o aviso tocado continua lido quando a leitura chega depois do 
     await responderAReleitura(banco({ A: false, B: true }))
     assert.ok(!s.atual.lidos.has('A'), 'o aviso volta a não lido')
     assert.equal(s.atual.naoLidos, 1)
+    assert.equal(s.atual.erro, NAO_MARCOU, 'com a mensagem (#143)')
     // o toque que falhou não conta mais como "gravando": a leitura seguinte vale, e o aviso novo aparece
     await abrirOSino(s)
     await responderLeitura(banco({ N: false, A: false, B: true }))
@@ -418,5 +435,210 @@ describe('o sino: o aviso tocado continua lido quando a leitura chega depois do 
     assert.equal(s.atual.naoLidos, 6, 'depois da leitura atrasada')
     await responderAReleitura(banco({ A: true, B: false }, 5))
     assert.equal(s.atual.naoLidos, 6, 'no fim')
+  })
+
+  // #143, m1: sem leitura no ar, nada mostrava a verdade depois do toque que falhou; o aviso ficava como lido até a
+  // próxima leitura (5 minutos, voltar à aba ou abrir o sino), sem mensagem. Agora o toque que falha desfaz na tela o
+  // que marcou e diz que não deu, sem ir ao banco de novo.
+  it('o toque falha (o banco diz que não) sem leitura no ar: o aviso volta a não lido, a contagem volta e a mensagem aparece, sem leitura a mais (#143)', async () => {
+    const s = await abrir({ A: false, B: true })
+    assert.equal(s.atual.erro, null, 'sem mensagem ao abrir')
+    s.atual.marcarLido('A')
+    await andar()
+    continuaLido(s, 'A', 'logo depois do toque')
+    await responderToque({ dados: null, erro: 'Não foi possível concluir. Tente de novo.' })
+    assert.ok(!s.atual.lidos.has('A'), 'o aviso volta a não lido')
+    assert.equal(s.atual.naoLidos, 1, 'a bolinha do sino volta')
+    assert.equal(s.atual.erro, NAO_MARCOU)
+    semLeituraNoAr('depois do toque que falhou')
+    assert.equal(m.fila.leiturasPedidas, 1, 'só a de entrar')
+  })
+
+  it('o toque fica sem resposta do banco (a promessa rejeitada) sem leitura no ar: o aviso volta a não lido, com a mensagem (#143)', async () => {
+    const s = await abrir({ A: false, B: true }, 3)
+    assert.equal(s.atual.naoLidos, 4)
+    s.atual.marcarLido('A')
+    await andar()
+    assert.equal(s.atual.naoLidos, 3)
+    await falharToque()
+    assert.ok(!s.atual.lidos.has('A'), 'o aviso volta a não lido')
+    assert.equal(s.atual.naoLidos, 4, 'a contagem volta, com os de fora da lista')
+    assert.equal(s.atual.erro, NAO_MARCOU)
+    semLeituraNoAr('depois do toque que falhou')
+  })
+
+  it('"Marcar todos" falha sem leitura no ar: todos voltam a não lidos, a contagem volta (com os de fora da lista) e a mensagem aparece (#143)', async () => {
+    const s = await abrir({ A: false, B: false, C: true }, 5)
+    assert.equal(s.atual.naoLidos, 7)
+    s.atual.marcarTodos()
+    await andar()
+    assert.equal(s.atual.naoLidos, 0)
+    await responderToque({ dados: null, erro: 'Não foi possível concluir. Tente de novo.' })
+    assert.ok(!s.atual.lidos.has('A') && !s.atual.lidos.has('B'), 'os dois voltam a não lidos')
+    assert.ok(s.atual.lidos.has('C'), 'o que já era lido continua lido')
+    assert.equal(s.atual.naoLidos, 7)
+    assert.equal(s.atual.erro, NAO_MARCOU)
+    semLeituraNoAr('depois do toque que falhou')
+  })
+
+  it('dois toques, o primeiro falha e o segundo grava: só o do primeiro volta a não lido; a mensagem some no toque seguinte (#143)', async () => {
+    const s = await abrir({ A: false, B: false, C: false })
+    s.atual.marcarLido('A')
+    await andar()
+    s.atual.marcarLido('B')
+    await andar()
+    assert.equal(s.atual.naoLidos, 1)
+    await responderToque({ dados: null, erro: 'Não foi possível concluir. Tente de novo.' }) // o A
+    await responderToque({ dados: 1, erro: null }) // o B
+    assert.ok(!s.atual.lidos.has('A'), 'o A volta a não lido')
+    assert.ok(s.atual.lidos.has('B'), 'o B continua lido')
+    assert.equal(s.atual.naoLidos, 2)
+    assert.equal(s.atual.erro, NAO_MARCOU)
+    // tocar de novo tira a mensagem; agora grava
+    s.atual.marcarLido('A')
+    await andar()
+    assert.equal(s.atual.erro, null, 'a mensagem some no toque seguinte')
+    await responderToque({ dados: 1, erro: null })
+    assert.ok(s.atual.lidos.has('A'), 'depois de tocar de novo, o A fica lido')
+    assert.equal(s.atual.naoLidos, 1, 'só o C')
+    assert.equal(s.atual.erro, null)
+    semLeituraNoAr('no fim')
+    assert.equal(m.fila.leiturasPedidas, 1, 'só a de entrar')
+  })
+
+  // O portão do #143 (14/12/2026, m1): a mensagem mandava tentar de novo sem haver o que tentar, até recarregar a página.
+  it('o toque fica sem resposta, mas a leitura seguinte traz o aviso lido (o banco gravou depois, ou foi lido em outro aparelho): a mensagem sai e não volta (#143)', async () => {
+    const s = await abrir({ A: false, B: true })
+    s.atual.marcarLido('A')
+    await andar()
+    await falharToque()
+    assert.equal(s.atual.erro, NAO_MARCOU)
+    await passarCincoMinutos()
+    await responderLeitura(banco({ A: true, B: true }))
+    continuaLido(s, 'A', 'depois da leitura que vale')
+    assert.equal(s.atual.erro, null, 'a mensagem sai: não há o que tentar de novo')
+    // um aviso novo, não lido, não traz de volta a mensagem do toque de antes
+    await passarCincoMinutos()
+    await responderLeitura(banco({ N: false, A: true, B: true }))
+    assert.equal(s.atual.naoLidos, 1)
+    assert.equal(s.atual.erro, null, 'e não volta com o aviso novo')
+  })
+
+  it('o aviso do toque que falhou continua não lido no banco: a leitura seguinte (abrir o sino de novo) deixa a mensagem (#143)', async () => {
+    const s = await abrir({ A: false, B: false })
+    s.atual.marcarLido('A')
+    await andar()
+    await responderToque({ dados: null, erro: 'Não foi possível concluir. Tente de novo.' })
+    await abrirOSino(s)
+    await responderLeitura(banco({ A: false, B: true }))
+    assert.equal(s.atual.naoLidos, 1)
+    assert.equal(s.atual.erro, NAO_MARCOU, 'o A ainda espera o toque')
+    // a leitura que também falha (sem internet) não diz nada do A: a mensagem fica
+    await abrirOSino(s)
+    await responderLeitura({ dados: null, erro: 'Não foi possível concluir. Tente de novo.' })
+    assert.equal(s.atual.naoLidos, 1)
+    assert.equal(s.atual.erro, NAO_MARCOU, 'a leitura com erro não tira a mensagem')
+    // o B não lido não segura a mensagem do A
+    await abrirOSino(s)
+    await responderLeitura(banco({ A: true, B: false }))
+    assert.equal(s.atual.naoLidos, 1)
+    assert.equal(s.atual.erro, null)
+  })
+
+  it('"Marcar todos" falha com os não lidos só fora da lista: a mensagem fica enquanto houver não lido, e sai quando a leitura diz que não há (#143)', async () => {
+    const s = await abrir({ A: true }, 5)
+    s.atual.marcarTodos()
+    await andar()
+    await falharToque()
+    assert.equal(s.atual.naoLidos, 5)
+    assert.equal(s.atual.erro, NAO_MARCOU)
+    await abrirOSino(s)
+    await responderLeitura(banco({ A: true }, 5))
+    assert.equal(s.atual.erro, NAO_MARCOU, 'ainda há 5 para marcar')
+    await abrirOSino(s)
+    await responderLeitura(banco({ A: true }))
+    assert.equal(s.atual.naoLidos, 0)
+    assert.equal(s.atual.erro, null)
+  })
+
+  // #143, m5: o "Marcar todos" mandava null, e o banco marcava também o aviso que chegou depois da última leitura.
+  // Agora ele manda até onde chegou a leitura que a tela mostra (a ultima_chegada), e o banco marca só até ali.
+  it('"Marcar todos" manda até onde chegou a leitura que a tela mostra, e não null (#143)', async () => {
+    const s = await abrir({ A: false, B: false }, 5, '2026-12-09T10:05:00.654321-03:00')
+    s.atual.marcarTodos()
+    await andar()
+    assert.deepEqual(m.fila.toques.map((t) => [t.ids, t.ate]), [[null, '2026-12-09T10:05:00.654321-03:00']])
+    assert.equal(s.atual.naoLidos, 0)
+    await responderToque({ dados: 7, erro: null })
+    semLeituraNoAr('no fim')
+  })
+
+  it('"Marcar todos" sem saber até onde a leitura chegou (a chegada nula): nada vai ao banco e nada muda na tela (#143)', async () => {
+    const s = await abrir({ A: false }, 2, null)
+    s.atual.marcarTodos()
+    await andar()
+    assert.deepEqual(m.fila.toques, [], 'nenhum toque vai ao banco')
+    assert.ok(!s.atual.lidos.has('A'), 'o aviso continua não lido na tela')
+    assert.equal(s.atual.naoLidos, 3)
+    assert.equal(s.atual.erro, null)
+    semLeituraNoAr('no fim')
+  })
+
+  it('a leitura descartada (com um toque gravando) não muda até onde o "Marcar todos" marca; a que vale muda (#143)', async () => {
+    const T1 = '2026-12-09T10:00:00.111111-03:00'
+    const T2 = '2026-12-09T10:07:00.222222-03:00'
+    const s = await abrir({ A: false, B: false }, 0, T1)
+    s.atual.marcarLido('A')
+    await andar()
+    await abrirOSino(s)
+    // o banco atendeu antes de gravar o A, e o aviso novo N já tinha chegado: a leitura não vale, e a tela não mostra o N
+    await responderLeitura(banco({ N: false, A: false, B: false }, 0, T2))
+    assert.deepEqual(chaves(s), ['A', 'B'])
+    s.atual.marcarTodos()
+    await andar()
+    assert.deepEqual(m.fila.toques.map((t) => [t.ids, t.ate]), [[['A'], null], [null, T1]], 'o "Marcar todos" vai só até o que a tela mostra')
+    await responderToque({ dados: 1, erro: null })
+    await responderToque({ dados: 1, erro: null })
+    await responderAReleitura(banco({ N: false, A: true, B: true }, 0, T2))
+    assert.ok(!s.atual.lidos.has('N'), 'o N chega não lido')
+    assert.equal(s.atual.naoLidos, 1)
+    s.atual.marcarTodos()
+    await andar()
+    assert.deepEqual(m.fila.toques.map((t) => [t.ids, t.ate]), [[null, T2]], 'depois da leitura que valeu, até o N')
+  })
+})
+
+describe('o painel do sino: o toque que falhou aparece numa mensagem curta (#143)', () => {
+  type Painel = { PainelAvisos: typeof PainelAvisos }
+  let painel: Painel
+
+  before(async () => {
+    // o painel de verdade, com o React de verdade (sem trocas)
+    painel = await montar<Painel>('sino-painel', `export { PainelAvisos } from './src/componentes/Sino'`)
+  })
+
+  function desenhar(erro: string | null): string {
+    const sino: Sino = {
+      itens: [{ chave: 'A', area: 'pessoas', icone: 'aviso', titulo: 'Aviso A', texto: 'Texto de mentira.', quando: QUANDO, para: null, urgente: false, de: null }],
+      carregado: true,
+      lidos: new Set(),
+      naoLidos: 1,
+      erro,
+      marcarLido: () => {},
+      marcarTodos: () => {},
+      recarregar: () => {},
+    }
+    return renderToStaticMarkup(h(MemoryRouter, null, h(painel.PainelAvisos, { sino, veMural: false, fechar: () => {} })))
+  }
+
+  it('com o toque que falhou, a mensagem aparece como alerta, logo abaixo do título', () => {
+    const html = desenhar(NAO_MARCOU)
+    assert.ok(html.includes(`</div><p class="erro" role="alert">${NAO_MARCOU}</p>`), html)
+  })
+
+  it('sem erro, nenhuma mensagem', () => {
+    const html = desenhar(null)
+    assert.ok(!html.includes('role="alert"'), html)
+    assert.ok(!html.includes(NAO_MARCOU))
   })
 })
