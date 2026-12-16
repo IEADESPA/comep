@@ -204,9 +204,10 @@ describe('antes da liberação', () => {
       texto(porQueNaoLibera(falta)),
       'Para liberar, toda categoria que paga precisa da mensalidade já em vigor. Falta a de Os demais ministros. Lance em Valores e planos, com a data da assembleia e a ata.',
     )
-    const semMensalidade = 'Os demais ministros: sem a mensalidade. Lance em Valores e planos, com a data da assembleia e a ata.'
+    const semMensalidade = 'Os demais ministros: sem a mensalidade. Lance a que vale desde 01/05/2027 em Valores e planos, com a data da assembleia e a ata.'
     assert.deepEqual(avisosDosValores(falta), [semMensalidade])
-    // as duas categorias, uma delas com a mensalidade só para depois, e a assembleia faltando nos valores lançados
+    // as duas categorias, uma delas com a mensalidade só para depois (esperar não resolve a outra: só se fala em lançar), e a
+    // assembleia faltando nos valores lançados
     const tudo = situacao({
       pode_liberar: false,
       valores: VALORES.map((v) => ({ ...v, sem_assembleia: true, aprovado_em_assembleia: null, ata: null })),
@@ -220,7 +221,7 @@ describe('antes da liberação', () => {
       'Para liberar, toda categoria que paga precisa da mensalidade já em vigor. Falta a de Presidente da igreja e a de Os demais ministros. Lance em Valores e planos, com a data da assembleia e a ata. Há valores já lançados sem a assembleia: lance também a data e a ata.',
     )
     assert.deepEqual(avisosDosValores(tudo), [
-      'Presidente da igreja: a mensalidade só começa em 01/10/2027. Lance a que vale desde 01/05/2027 em Valores e planos, com a data da assembleia e a ata, ou espere para liberar a partir de 11/09/2027.',
+      'Presidente da igreja: a mensalidade só começa em 01/10/2027. Lance a que vale desde 01/05/2027 em Valores e planos, com a data da assembleia e a ata.',
       semMensalidade,
       'Sem a assembleia que os aprovou: são os valores lançados na transição.',
     ])
@@ -236,11 +237,17 @@ describe('antes da liberação', () => {
       'Para liberar, toda categoria que paga precisa da mensalidade já em vigor. Falta a de Os demais ministros. Lance em Valores e planos, com a data da assembleia e a ata, ou espere para liberar a partir de 11/03/2027.',
     )
     assert.deepEqual(avisosDosValores(so(demais)), [
-      'Os demais ministros: a mensalidade só começa em 01/04/2027. Lance a que vale desde 01/03/2027 em Valores e planos, com a data da assembleia e a ata, ou espere para liberar a partir de 11/03/2027.',
+      'Os demais ministros: a mensalidade só começa em 01/04/2027. Lance a que vale desde 01/03/2027 em Valores e planos, com a data da assembleia e a ata.',
+      'Ou espere para liberar a partir de 11/03/2027.',
     ])
-    // as duas: o porquê diz o dia da que demora mais
+    // as duas: o dia é um só, o da que demora mais, dito uma vez
     const presidente = { categoria: 'presidente_igreja', comeca_em: '2027-05-01', lancar_desde: '2027-03-01', liberar_em: '2027-04-11' } as const
     assert.match(texto(porQueNaoLibera(so(presidente, demais))), /e a ata, ou espere para liberar a partir de 11\/04\/2027\.$/)
+    assert.deepEqual(avisosDosValores(so(presidente, demais)), [
+      'Presidente da igreja: a mensalidade só começa em 01/05/2027. Lance a que vale desde 01/03/2027 em Valores e planos, com a data da assembleia e a ata.',
+      'Os demais ministros: a mensalidade só começa em 01/04/2027. Lance a que vale desde 01/03/2027 em Valores e planos, com a data da assembleia e a ata.',
+      'Ou espere para liberar a partir de 11/04/2027.',
+    ])
   })
 
   it('sem falta nenhuma, a lista do que falta fica vazia (também com o banco de antes, que não manda as categorias)', () => {

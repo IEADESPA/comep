@@ -948,6 +948,8 @@ declare
   v_em_vigor       integer;
   v_sem_assembleia integer;
   v_falta          text;
+  v_lancar         text;
+  v_espera         text;
   v_pessoa         uuid;
 begin
   if not (select interno.tenho_perfil('tesouraria', 'presidencia')) then
@@ -969,16 +971,18 @@ begin
     raise exception 'A cobrança só é liberada com os valores aprovados pela assembleia: cada valor de mensalidade e de anuidade, o de agora e os de depois, precisa da data da assembleia e da ata (Financeiro › Contribuições › Valores e planos).'
       using errcode = 'P0001';
   end if;
-  -- e nenhuma categoria que paga sem a mensalidade já em vigor (16/12/2026); a que só começa depois, com as duas saídas (#175)
+  -- e nenhuma categoria que paga sem a mensalidade já em vigor (16/12/2026). As saídas (#175): lançar desde o mês em que a
+  -- cobrança começa, o mesmo para todas; ou esperar, só se todas já a têm lançada para depois, o dia da que demora mais
   select string_agg(case c.categoria when 'presidente_igreja' then 'Presidente da igreja' else 'Os demais ministros' end
-                    || coalesce(' (a mensalidade só começa em ' || to_char(c.comeca_em, 'DD/MM/YYYY') || ': lance a que vale desde '
-                                || to_char(c.lancar_desde, 'DD/MM/YYYY') || ', ou libere a partir de '
-                                || to_char(c.liberar_em, 'DD/MM/YYYY') || ')', ' (sem a mensalidade)'),
-                    '; ' order by c.categoria)
-  into v_falta
+                    || coalesce(' (a mensalidade só começa em ' || to_char(c.comeca_em, 'DD/MM/YYYY') || ')', ' (sem a mensalidade)'),
+                    '; ' order by c.categoria),
+         to_char(max(c.lancar_desde), 'DD/MM/YYYY'),
+         case when bool_and(c.liberar_em is not null)
+              then ', ou espere para liberar a partir de ' || to_char(max(c.liberar_em), 'DD/MM/YYYY') else '' end
+  into v_falta, v_lancar, v_espera
   from interno.categorias_sem_mensalidade(p_hoje) c;
   if v_falta is not null then
-    raise exception 'A cobrança só é liberada com a mensalidade de cada categoria que paga já em vigor. Falta: %. Lance em Financeiro › Contribuições › Valores e planos, com a data da assembleia e a ata.', v_falta
+    raise exception 'A cobrança só é liberada com a mensalidade de cada categoria que paga já em vigor. Falta: %. Lance a que vale desde % em Financeiro › Contribuições › Valores e planos, com a data da assembleia e a ata%.', v_falta, v_lancar, v_espera
       using errcode = 'P0001';
   end if;
   update public.config_financeiro set cobranca_automatica_desde = p_hoje where id;
