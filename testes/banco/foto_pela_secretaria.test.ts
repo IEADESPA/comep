@@ -326,7 +326,7 @@ describe('a foto que já estava no cadastro quando a regra chegou', () => {
     const secretaria = await criarUsuario(db, 'secretaria.antes@teste.local', 'Ir. Fictícia de Antes')
     await darPerfil(db, secretaria, 'secretaria')
     const linhas: [string, string][] = []
-    // a que o site grava desde o começo (foto-<hora>.jpg), a dos dados de teste e um nome que o site nunca gravou
+    // a que o site grava desde o começo (foto-<hora>.jpg), a dos dados de teste e um nome qualquer
     for (const arquivo of ['foto-1763000000000.jpg', 'foto-semente.png', 'retrato.jpg']) {
       const { id } = (await db.query<{ id: string }>("insert into public.pessoas (nome) values ('Pr. Fictício Antigo') returning id")).rows[0]
       await db.query("insert into public.associados (pessoa_id, forma_admissao, admitido_em) values ($1, 'cadastro_inicial', '2021-06-01')", [id])

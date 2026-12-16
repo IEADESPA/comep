@@ -34,12 +34,11 @@ create policy "documentos: a secretaria e a presidência enviam a foto"
 -- 2. O caminho da foto, no cadastro (pessoas.foto_caminho)
 -- ---------------------------------------------------------------------
 -- Quem grava continua o mesmo: a própria pessoa, a secretaria e a presidência ("pessoas: editar o próprio cadastro, ou
--- secretaria/presidência", 20261111125148). O gatilho (o mesmo de 20261112140648) passa a exigir:
+-- secretaria/presidência", 20261111125148). A regra do gatilho validar_foto_pessoa:
 --   - o arquivo da foto da própria pessoa, em toda gravação: a da tela, a da aprovação do pedido e a do dono do banco.
 --     Desde o começo a tela grava foto-<hora>.jpg; a dos dados de teste é foto-semente.png;
 --   - de outra pessoa, só a foto de associado ativo, como no balde.
--- O que já está gravado não é conferido de novo: nenhuma linha muda aqui, e o cadastro antigo continua a ser editado.
--- Tirar a foto também não passa pela regra.
+-- Vale na gravação de uma foto nova: nenhuma linha muda aqui, e tirar a foto continua podendo.
 create or replace function interno.validar_foto_pessoa()
 returns trigger
 language plpgsql
