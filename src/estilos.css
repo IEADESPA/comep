@@ -12684,15 +12684,1033 @@ p.nota-com-icone:not(.bloco) > svg {
 
 .fin-numeros-cobranca {
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.fin-numeros-cobranca li {
+  padding: 10px 13px;
+}
+
+.fin-numeros-cobranca strong {
+  font-size: 18px;
+  white-space: nowrap;
+}
+
+/* o "330 mensais e 8 anuais" embaixo do número: só no computador (o celular do desenho não o tem) */
+.fin-numeros-cobranca small {
+  display: none;
 }
 
 @media (min-width: 900px) {
   .fin-numeros-cobranca {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .fin-numeros-cobranca li {
+    padding: 11px 15px;
   }
 
   .fin-numeros-cobranca strong {
     font-size: 22px;
+  }
+
+  .fin-numeros-cobranca small {
+    display: block;
+    font-size: 12.5px;
+    color: var(--cor-texto-suave);
+  }
+}
+
+/* ---------- Cobranças do ano: a liberação da cobrança automática (#135, a 10.12 revista da rodada 42) ---------- */
+
+/* Valores e planos: o "só informar" a assembleia que manteve os valores (R2) */
+.informar-assembleia-valores {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.informar-assembleia-valores legend {
+  margin-bottom: 4px;
+  padding: 0;
+  font-weight: 600;
+}
+
+.cobrancas-barra {
+  align-items: center;
+}
+
+.cobrancas-barra-exercicio {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.cobrancas-hoje,
+.cobrancas-so-ver {
+  font-size: 13px;
+  color: var(--cor-texto-suave);
+}
+
+/* o exercício numa caixa só, como no desenho: "Exercício 2027/2028 ▾" */
+.cobrancas-barra-exercicio .campo-curto {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  height: 40px;
+  padding: 0 0 0 12px;
+  border: 1px solid var(--cor-campo-borda);
+  border-radius: 10px;
+  background: var(--cor-campo);
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--cor-texto);
+}
+
+.cobrancas-barra-exercicio .campo-curto:focus-within {
+  outline: 3px solid var(--cor-marca-texto);
+  outline-offset: 2px;
+}
+
+.cobrancas-barra-exercicio .campo-curto select {
+  width: auto;
+  height: 38px;
+  padding: 0 8px 0 4px;
+  border: 0;
+  background: transparent;
+  font-weight: 700;
+  color: var(--cor-titulo);
+}
+
+.cobrancas-barra-exercicio .campo-curto select:focus-visible {
+  outline: 0;
+}
+
+.cobrancas-barra-exercicio {
+  align-items: center;
+}
+
+.cobrancas-botoes {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1 1 100%;
+}
+
+/* o botão que ainda não pode: tracejado, com o cadeado (o porquê está no cartão ao lado) */
+.botao-travado {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 46px;
+  padding: 0 8px;
+  border: 1px dashed var(--cor-campo-borda);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--cor-texto-suave);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: not-allowed;
+}
+
+.cobrancas-botoes > .botao-travado,
+.cobrancas-botoes > .botao {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.liberar-colunas,
+.liberar-coluna {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* no celular, a ordem do desenho: por que não libera, os valores, o que vai nascer */
+.liberar-coluna {
+  display: contents;
+}
+
+.liberar-porque {
+  order: 1;
+}
+
+.liberar-vigor {
+  order: 2;
+}
+
+.liberar-nasce {
+  order: 3;
+}
+
+.liberar-cartao {
+  gap: 6px;
+  padding: 12px 14px;
+}
+
+.liberar-cartao h2 {
+  font-size: 15px;
+}
+
+.liberar-cartao p {
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.liberar-cartao .detalhe,
+.liberar-cartao .liberar-nota {
+  font-size: 12.5px;
+}
+
+.liberar-link {
+  font-weight: 700;
+  color: inherit;
+}
+
+.liberar-espera {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 20px;
+  border: 1px solid var(--area-eventos);
+  border-radius: 16px;
+  background: var(--area-eventos-fundo);
+}
+
+.liberar-espera-alto {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.liberar-espera-alto > span:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.liberar-espera-alto strong {
+  font-family: var(--letra-titulo);
+  font-size: 19px;
+  line-height: 1.2;
+  color: var(--cor-titulo);
+}
+
+.liberar-espera-alto > span:last-child > span {
+  font-size: 13px;
+}
+
+.liberar-tabela {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.liberar-tabela th,
+.liberar-tabela td {
+  padding: 6px 0;
+  text-align: right;
+  font-weight: 400;
+  color: var(--cor-texto);
+}
+
+.liberar-tabela th:first-child {
+  text-align: left;
+  font-weight: 600;
+  color: var(--cor-titulo);
+}
+
+.liberar-tabela thead th,
+.liberar-tabela thead th:first-child {
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--cor-texto-suave);
+}
+
+.liberar-tabela tbody tr {
+  border-top: 1px solid var(--cor-borda);
+}
+
+.liberar-nota {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--cor-texto-suave);
+}
+
+.liberar-nota svg {
+  flex: none;
+  position: relative;
+  top: 2px;
+}
+
+.liberar-nota strong {
+  color: var(--cor-texto);
+}
+
+.liberar-nota-ok svg {
+  color: var(--area-financas);
+}
+
+.liberar-nota-falta {
+  font-weight: 600;
+  color: var(--area-eventos);
+}
+
+/* a confirmação: no computador, a janela; no celular, a tela própria */
+.liberar-confirmar {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+
+.janela-perfil.janela-liberar {
+  width: min(700px, calc(100% - 28px));
+}
+
+.janela-liberar > .liberar-confirmar {
+  padding: 20px 24px;
+}
+
+.liberar-confirmar-alto {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.liberar-confirmar-alto h2 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 800;
+}
+
+.liberar-confirmar-alto span {
+  font-size: 13.5px;
+  color: var(--cor-texto-suave);
+}
+
+.liberar-quando {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.liberar-quando p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.liberar-rotulo {
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--cor-texto-suave);
+}
+
+.liberar-meses {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.liberar-mes {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  height: 40px;
+  border-radius: 8px;
+  background: var(--area-financas-fundo);
+  color: var(--area-financas);
+}
+
+.liberar-mes strong {
+  font-size: 12px;
+}
+
+.liberar-mes span {
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.liberar-mes-nao-nasce {
+  border: 1px dashed var(--cor-campo-borda);
+  background: transparent;
+  color: var(--cor-texto-suave);
+}
+
+.liberar-mes-nao-nasce strong {
+  text-decoration: line-through;
+}
+
+.liberar-efeitos {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.liberar-efeitos li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+.liberar-efeitos svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--cor-marca-texto);
+}
+
+.liberar-efeitos strong {
+  color: var(--cor-titulo);
+}
+
+.liberar-cartao-justo {
+  gap: 4px;
+  padding: 8px 14px 10px;
+}
+
+.liberar-conferi {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--cor-titulo);
+  cursor: pointer;
+}
+
+.liberar-conferi input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--cor-marca);
+}
+
+.liberar-botoes {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.liberar-botoes > .botao-secundario {
+  padding: 0.65rem 1.1rem;
+  color: var(--cor-texto);
+}
+
+.liberar-botoes-celular > .botao {
+  width: 100%;
+  min-height: 52px;
+  font-size: 16px;
+}
+
+/* depois de liberada */
+.liberar-feito {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 14px;
+  border: 1px solid var(--area-financas);
+  border-radius: 14px;
+  background: var(--area-financas-fundo);
+}
+
+.liberar-feito > span:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.liberar-feito strong:first-child {
+  font-size: 15px;
+  color: var(--cor-titulo);
+}
+
+.liberar-feito > span:last-child > span {
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.liberar-feito-bola {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  color: var(--area-financas);
+}
+
+.liberar-desde {
+  gap: 8px;
+}
+
+/* no celular, o desenho só tem o título (o exercício e o "Financeiro ›" ficam no computador) */
+@media (max-width: 899px) {
+  .fin-tela-exercicio .cabecalho-funcao-modulo {
+    display: none;
+  }
+}
+
+@media (min-width: 900px) {
+  .cobrancas-botoes,
+  .cobrancas-so-ver {
+    flex: 0 1 auto;
+    margin-left: auto;
+  }
+
+  .botao-travado {
+    min-height: 40px;
+    padding: 0 14px;
+    font-size: 14px;
+  }
+
+  .cobrancas-botoes > .botao-travado,
+  .cobrancas-botoes > .botao {
+    flex: none;
+  }
+
+  .liberar-colunas {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    gap: 16px;
+    align-items: start;
+  }
+
+  .liberar-coluna {
+    display: flex;
+  }
+
+  .liberar-cartao {
+    padding: 14px 18px;
+  }
+
+  .liberar-cartao h2 {
+    font-size: 16px;
+  }
+
+  .liberar-cartao p {
+    font-size: 13.5px;
+  }
+
+  .liberar-tabela {
+    font-size: 14px;
+  }
+
+  .liberar-tabela th,
+  .liberar-tabela td {
+    padding: 7px 0;
+  }
+
+  .liberar-meses {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  .liberar-mes {
+    height: 42px;
+  }
+
+  .liberar-quando p {
+    font-size: 13px;
+  }
+
+  .liberar-feito {
+    padding: 14px 18px;
+  }
+
+  .liberar-feito strong:first-child {
+    font-size: 16px;
+  }
+
+  .liberar-feito-bola {
+    width: 40px;
+    height: 40px;
+  }
+}
+
+/* ---------- Cobranças do ano: o reajuste das cobranças em aberto (#136, a 10.13 da rodada 42) ---------- */
+
+.cobrancas-reajustar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  color: var(--cor-titulo);
+}
+
+/* o aviso amarelo: há um valor novo; o botão vai para o reajuste */
+.reajuste-aviso {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 10px 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--area-eventos);
+  border-radius: 14px;
+  background: var(--area-eventos-fundo);
+}
+
+.reajuste-aviso-icone {
+  flex: none;
+  display: inline-flex;
+  padding-top: 1px;
+  color: var(--area-eventos);
+}
+
+.reajuste-aviso-texto {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.reajuste-aviso-texto strong:first-child {
+  font-size: 15px;
+  color: var(--cor-titulo);
+}
+
+.reajuste-aviso-texto > span {
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.reajuste-aviso-texto > span strong {
+  color: var(--cor-titulo);
+}
+
+.reajuste-aviso-botao {
+  flex: 1 1 100%;
+  min-height: 46px;
+}
+
+.reajuste-linha-fora th {
+  font-weight: 400 !important;
+  color: var(--cor-texto-suave) !important;
+}
+
+.reajuste-como-lista li {
+  font-size: 13px;
+}
+
+.reajuste-feitos .detalhe,
+.reajuste-ficou p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--cor-texto-suave);
+}
+
+.reajuste-ficou p {
+  color: var(--cor-texto);
+}
+
+.reajuste-assembleia,
+.reajuste-mes {
+  text-align: left !important;
+}
+
+/* Os reajustes deste exercício: a assembleia à esquerda, com folga; as cobranças e a diferença à direita, numa linha */
+.reajuste-feitos .liberar-tabela.so-computador th:nth-child(2) {
+  text-align: left;
+}
+
+.reajuste-feitos .liberar-tabela th + th,
+.reajuste-feitos .liberar-tabela th + td,
+.reajuste-feitos .liberar-tabela td + td {
+  padding-left: 14px;
+}
+
+.reajuste-feitos .liberar-tabela td:last-child {
+  white-space: nowrap;
+}
+
+.reajuste-algumas .liberar-tabela thead th:nth-child(2) {
+  text-align: left;
+}
+
+.liberar-tabela s,
+.reajustar-linhas s {
+  color: var(--cor-texto-suave);
+}
+
+.liberar-tabela td strong,
+.reajustar-linhas strong {
+  color: var(--cor-titulo);
+}
+
+.reajuste-ver-todas {
+  align-self: flex-start;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--cor-marca-texto);
+  cursor: pointer;
+}
+
+/* Minhas mensalidades: a faixa do reajuste e o aviso que chegou no sino */
+.reajuste-faixa {
+  align-items: flex-start;
+  margin: 0 0 14px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.reajuste-faixa .reajuste-aviso-icone {
+  padding-top: 0;
+}
+
+.reajuste-faixa-texto {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.reajuste-faixa-texto strong {
+  color: var(--cor-titulo);
+}
+
+/* o ícone à esquerda, o título e o aviso ao lado (o .bloco é em coluna) */
+.reajuste-sino {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.reajuste-sino > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.reajuste-sino h2 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.reajuste-sino q {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--cor-texto);
+}
+
+.reajuste-sino .detalhe {
+  font-size: 12px;
+}
+
+/* o reajuste: escolher o valor novo e o mês, a prévia e quem fica de fora */
+.reajustar {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.reajustar-cartao-alto {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.reajustar-opcoes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.reajustar-opcoes legend {
+  margin-bottom: 4px;
+  padding: 0;
+}
+
+.reajustar-passo {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--cor-titulo);
+}
+
+.reajustar-explica {
+  margin: 0;
+  font-size: 12.5px !important;
+  line-height: 1.45;
+  color: var(--cor-texto-suave);
+}
+
+.reajustar-opcao {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 11px 14px;
+  border: 1px solid var(--cor-campo-borda);
+  border-radius: 12px;
+  background: var(--cor-campo);
+  font-weight: 400;
+  cursor: pointer;
+}
+
+.reajustar-opcao input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 1px 0 0;
+  padding: 0;
+  accent-color: var(--cor-marca);
+}
+
+.reajustar-opcao > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.reajustar-opcao strong {
+  font-size: 14px;
+  color: var(--cor-titulo);
+}
+
+.reajustar-opcao > span > span {
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--cor-texto-suave);
+}
+
+.reajustar-opcao-escolhida {
+  border: 2px solid var(--cor-marca);
+  background: var(--cor-marca-suave);
+}
+
+.reajustar-opcao-travada {
+  background: var(--cor-fundo);
+  cursor: not-allowed;
+}
+
+.reajustar-opcao-travada strong {
+  color: var(--cor-texto-suave);
+}
+
+.reajustar-vigencia {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.reajustar-rotulo-mes {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--cor-titulo);
+}
+
+.reajustar-vigencia select {
+  min-height: 46px;
+}
+
+/* o "de → para" e a diferença numa linha só (como no desenho); quem quebra é o nome da cobrança */
+.reajustar-tabela td:nth-child(3),
+.reajustar-tabela td:last-child {
+  white-space: nowrap;
+}
+
+.reajustar-tabela th[scope='row'] {
+  padding-right: 10px;
+}
+
+.reajustar-tabela td + td {
+  padding-left: 14px;
+}
+
+.reajustar-diferenca,
+.liberar-tabela td.reajustar-diferenca {
+  color: var(--area-financas) !important;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.reajustar-total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 2px solid var(--cor-borda);
+  font-size: 14px;
+  color: var(--cor-titulo);
+}
+
+.reajustar-total .reajustar-diferenca {
+  font-size: 19px;
+}
+
+.reajustar-linhas {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.reajustar-linhas li {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 0;
+  border-top: 1px solid var(--cor-borda);
+  font-size: 13px;
+}
+
+.reajustar-linhas li:first-child {
+  border-top: 0;
+}
+
+.reajustar-linhas li > span {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.reajustar-linhas small {
+  font-size: 12px;
+  color: var(--cor-texto-suave);
+}
+
+.reajustar-linha-direita {
+  flex: none;
+  align-items: flex-end;
+  text-align: right;
+}
+
+.reajustar-fora-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.reajustar-fora-lista li {
+  position: relative;
+  padding-left: 16px;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.reajustar-fora-lista li::before {
+  content: '';
+  position: absolute;
+  top: 0.45em;
+  left: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--cor-texto);
+}
+
+.reajustar-fora-lista strong {
+  color: var(--cor-titulo);
+}
+
+.reajustar-fora-verde::before {
+  background: var(--area-financas) !important;
+}
+
+.reajustar-fora-ambar::before {
+  background: var(--area-eventos) !important;
+}
+
+.reajustar-subtitulo {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+.reajustar-subtitulo strong {
+  color: var(--cor-titulo);
+}
+
+@media (min-width: 900px) {
+  .reajuste-aviso {
+    align-items: center;
+    padding: 14px 18px;
+  }
+
+  .reajuste-aviso-texto strong:first-child {
+    font-size: 16px;
+  }
+
+  .reajuste-aviso-texto > span {
+    font-size: 13.5px;
+  }
+
+  .reajuste-aviso-botao {
+    flex: none;
+    min-height: 40px;
+  }
+
+  .reajuste-colunas {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  /* depois do reajuste, a tabela dos reajustes (4 colunas) fica com mais espaço, como no desenho */
+  .reajuste-colunas.reajuste-depois {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  }
+
+  .reajustar-colunas {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  }
+
+  .reajustar-passo {
+    font-size: 17px;
+  }
+
+  .reajustar-total {
+    font-size: 15px;
+  }
+
+  .reajustar-total .reajustar-diferenca {
+    font-size: 21px;
   }
 }
 

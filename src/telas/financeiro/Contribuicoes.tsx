@@ -9,14 +9,12 @@ import {
   cobrancasEmAbertoDe,
   exercicioDe,
   FORMAS_PAGAMENTO,
-  gerarCobrancas,
   informesPendentes,
   nomeDaCobranca,
   nomeDoExercicio,
   numerosDoFinanceiro,
   planosDoExercicio,
   registrarPagamento,
-  resumoDoExercicio,
   situacaoDeTodos,
   type SituacaoContribuicao,
 } from '../../dados/financeiro'
@@ -27,12 +25,12 @@ import { useUmaVez } from '../../estado/useUmaVez'
 import { contemTexto, hojeIso, iniciaisDe } from '../../utilitarios/formatos'
 import { TaxaInscricao, Valores, Vencimentos } from './ConfigFinanceiro'
 import { abrirOReciboQueSaiu } from './depoisDoPagamento'
-import { Medidor } from './comum'
+import { EscolherExercicio, Medidor } from './comum'
 import { contarPlanos } from './planos'
 import { plural, porcento, useExercicio, type Concluir } from './util'
 
 // Financeiro › Contribuições (rodada 11, opção 3: o painel e quem precisa de atenção), com as subfunções
-// Por igreja, Cobranças do ano e Valores e planos.
+// Por igreja e Valores e planos (Cobranças do ano: CobrancasDoAno.tsx).
 
 const SEM_IGREJA = 'Sem igreja informada'
 
@@ -438,21 +436,6 @@ function RegistrarPagamento({ pessoaId, nome, concluir }: { pessoaId: string; no
 
 // ---------------------------------------------------------------------
 
-function EscolherExercicio({ exercicio, aoEscolher, anos }: { exercicio: number; aoEscolher: (e: number) => void; anos: number[] }) {
-  return (
-    <label className="campo-curto">
-      Exercício
-      <select value={exercicio} onChange={(e) => aoEscolher(Number(e.target.value))}>
-        {anos.map((a) => (
-          <option key={a} value={a}>
-            {nomeDoExercicio(a)}
-          </option>
-        ))}
-      </select>
-    </label>
-  )
-}
-
 /** /financeiro/contribuicoes/igrejas — as contribuições do exercício por igreja. */
 export function ContribuicoesPorIgreja() {
   const atual = exercicioDe(hojeIso())
@@ -522,92 +505,6 @@ function TabelaPorIgreja({ exercicio, atual, aoEscolher }: { exercicio: number; 
       </MostrarCarga>
       <p className="detalhe">Pela igreja de hoje de cada ministro. Em dia: nada vencido e não pago (Art. 11).</p>
     </>
-  )
-}
-
-/**
- * /financeiro/contribuicoes/cobrancas — o resumo do exercício e o "Gerar agora". As cobranças esperam a liberação depois da
- * AGO (decisão do presidente de 07/12/2026; a AGO não tem data fixa, rodada 41). A liberação gera na hora as do exercício
- * (a pergunta 3, 09/12/2026); depois, a rotina das 3 h gera sozinha o que faltar, sem nascer vencida (quem é cadastrado
- * depois paga a partir do cadastro: a pergunta 4).
- */
-export function CobrancasDoAno({ concluir, somenteLeitura }: { concluir: Concluir; somenteLeitura: boolean }) {
-  const hoje = hojeIso()
-  const atual = exercicioDe(hoje)
-  const [exercicio, escolher] = useExercicio()
-  const [enviando, umaVez] = useUmaVez()
-  const [versao, setVersao] = useState(0)
-
-  return (
-    <>
-      <div className="fin-barra-acoes">
-        <EscolherExercicio exercicio={exercicio} aoEscolher={escolher} anos={[atual + 1, atual, atual - 1]} />
-        {!somenteLeitura && (
-          <button
-            type="button"
-            className="botao"
-            disabled={enviando}
-            onClick={() =>
-              void umaVez(async () => {
-                const r = await gerarCobrancas(exercicio)
-                const certo = concluir(
-                  r,
-                  r.erro === null
-                    ? r.dados === 0
-                      ? `Nenhuma cobrança nova: o exercício ${nomeDoExercicio(exercicio)} já estava gerado para todos.`
-                      : `${r.dados} cobrança(s) gerada(s) para o exercício ${nomeDoExercicio(exercicio)}.`
-                    : '',
-                )
-                if (certo) setVersao((v) => v + 1)
-              })
-            }
-          >
-            Gerar agora
-          </button>
-        )}
-      </div>
-      <p className="detalhe">
-        As cobranças esperam a liberação depois da AGO, que pode mudar os valores: até lá, nada é gerado, nem sozinho nem pelo
-        &quot;Gerar agora&quot;. A liberação gera na hora as do exercício, e nenhuma mensalidade nasce vencida: a que já venceu
-        não é gerada, e quem é cadastrado depois paga a partir do cadastro. Depois, o sistema gera sozinho, todo dia às 3 h,
-        as cobranças que faltam para cada associado ativo: as mensalidades (ou a anuidade,
-        para quem escolheu) pelo valor da categoria. Jubilado não recebe cobrança. &quot;Gerar agora&quot; faz o mesmo na hora, para o
-        exercício escolhido: nada se repete.
-      </p>
-      <ResumoCobrancas key={`${exercicio}-${versao}`} exercicio={exercicio} hoje={hoje} />
-    </>
-  )
-}
-
-function ResumoCobrancas({ exercicio, hoje }: { exercicio: number; hoje: string }) {
-  const [carga, recarregar] = useCarregar(() => resumoDoExercicio(exercicio, hoje))
-  return (
-    <MostrarCarga carga={carga} recarregar={recarregar}>
-      {(r) => (
-        <ul className="numeros-grandes fin-numeros-cobranca" aria-label="Resumo do exercício">
-          <li className="area-assembleias">
-            <span>Cobranças</span>
-            <strong>{r.cobrancas}</strong>
-          </li>
-          <li className="area-assembleias">
-            <span>Previsto</span>
-            <strong>{formatarReais(r.previsto)}</strong>
-          </li>
-          <li className="area-financas">
-            <span>Recebido</span>
-            <strong>{formatarReais(r.recebido)}</strong>
-          </li>
-          <li className="area-eventos">
-            <span>Em aberto</span>
-            <strong>{formatarReais(r.emAberto)}</strong>
-          </li>
-          <li className="area-pessoas">
-            <span>Vencido</span>
-            <strong>{formatarReais(r.vencido)}</strong>
-          </li>
-        </ul>
-      )}
-    </MostrarCarga>
   )
 }
 
