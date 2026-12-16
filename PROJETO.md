@@ -264,7 +264,11 @@ Decisões de 12/11/2026 (administrador técnico, com base na credencial que já 
   - As outras pendências (a sigla e o CNPJ da igreja, o nome da mãe, o título, a função) continuam só com aviso.
   - A conta é a das pendências que o banco já faz, pelo cadastro. Se a foto existe e só não carregou na hora, o botão não imprime e diz de quem é, em vez de sair sem ela.
   - A credencial na tela e a conferência pelo QR Code não mudam.
-- **A troca da própria foto muda a credencial na hora**, sem aprovação da secretaria *(decisão da coordenação do projeto, 16/12/2026; já era assim)*. Na página do QR Code, a foto nova entra na primeira vez em que a credencial é aberta depois da troca. A impressa fica com a foto antiga até ser impressa de novo.
+- **A troca da própria foto muda a credencial na hora**, sem aprovação da secretaria *(decisão da coordenação do projeto, 16/12/2026; já era assim)*. Na página do QR Code, a foto nova entra logo depois da troca; se a cópia falhar na hora, entra na primeira vez em que a credencial for aberta. A impressa fica com a foto antiga até ser impressa de novo.
+- **A secretaria e a presidência também enviam e trocam a foto do ministro**, pela ficha dele *(decisão da coordenação do projeto, 16/12/2026, issue #170)*, com o mesmo botão e os mesmos limites de "Meu perfil". Antes, só o próprio ministro enviava, e quem não usa o sistema ficaria sem a impressa.
+  - Ninguém mais troca a foto de outra pessoa: nem a tesouraria, nem o Conselho Fiscal, nem o administrador técnico, nem quem preside a igreja, nem outro ministro. A regra vale no banco e no armazenamento.
+  - Na pasta de outra pessoa, a secretaria só põe a foto, e só de ministro associado, com ou sem conta no sistema.
+  - O ministro vê em "Quem mexeu nos meus dados" que a foto foi trocada, e por quem.
 - **Símbolos** (rodadas 10 e 11): uma biblioteca de **desenhos próprios em SVG** (nunca emojis), os gerais da fé e os de cada tradição (não só 6: as denominações grandes também). Os **logotipos oficiais não são copiados da internet**: a secretaria envia o arquivo que a denominação fornecer. Na frente, há o que é **obrigatório** (não sai: nome, nº de registro, validade, QR Code, foto e o nome e o símbolo do COMEP), o **padrão** (vem pronto e muda de lugar e de cor) e o **opcional**; o **verso** é onde se personaliza à vontade. A biblioteca e os logotipos ficam em Credenciais › Símbolos; no modelo, o item "logotipo da denominação" mostra, em cada credencial, o da denominação da igreja da pessoa.
 
 ### 4.6 Assembleias e reuniões

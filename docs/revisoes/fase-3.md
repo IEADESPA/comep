@@ -368,7 +368,7 @@ Pedido do administrador técnico (13/11/2026): revisar a Fase 3 como um todo, "p
 - **Posse com data errada:** se a posse for registrada com o fim do mandato atual errado, não há tela para corrigir a data guardada nas credenciais renovadas. É raro; corrige-se por uma migração.
 - **O modelo em uso** (só o desenho, sem dados pessoais) é lido por qualquer pessoa com login.
 - **A auditoria guarda os códigos das credenciais**, e quem a lê (presidência e administrador técnico) consegue abrir a validação pública. Ela mostra só o que já é público.
-- **A foto** é do próprio associado, como no perfil; a secretaria confere. *(16/12/2026: a troca vale na hora, sem aprovação da secretaria; e, sem a foto ou o CPF no cadastro, a credencial não se imprime. PROJETO.md, 4.5.)*
+- **A foto** é do próprio associado, como no perfil; a secretaria confere. *(16/12/2026: a troca vale na hora, sem aprovação da secretaria; e, sem a foto ou o CPF no cadastro, a credencial não se imprime; a secretaria e a presidência também enviam a foto, pela ficha. PROJETO.md, 4.5.)*
 - **Não deu para testar** a impressão no Firefox e no Safari/iPhone, nem numa impressora de verdade. Fica para a aceitação.
 
 **Migração:** `20261113190000_revisao_fase3.sql`, aplicada no `comep-teste` em 13/11/2026. Verificador do Supabase: só o aviso já conhecido (proteção contra senhas vazadas, do plano pago).
