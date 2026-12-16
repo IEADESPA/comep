@@ -240,7 +240,7 @@ test('o pastor presidente vê os ministros da igreja dele e atualiza o contato d
         .click()
       const tituloForm = page.getByRole('form', { name: `O título ministerial de ${auxiliar}` })
       // o rótulo tem as duas formas ("Novo título" no computador, "Como deve ficar" no celular): o nome visível decide
-      await tituloForm.getByRole('combobox', { name: /^(Novo título|Como deve ficar)$/ }).selectOption({ label: 'Presbítero' })
+      await tituloForm.getByRole('combobox', { name: /^(Novo título|Como deve ficar)$/ }).selectOption({ label: 'Presbítero(a)' })
       await tituloForm.getByLabel('Data da consagração').fill('2026-11-22')
       await page.getByRole('button', { name: /^Salvar( o título)?$/ }).click()
       await expect(mensagemNaTela(page, `${auxiliar}: título mudado. Ele recebe no sino.`)).toBeVisible()
@@ -277,7 +277,7 @@ test('o pastor presidente vê os ministros da igreja dele e atualiza o contato d
       await page.getByLabel('Buscar ministro ou igreja').fill(auxiliar)
       const mudanca = page.getByRole('table', { name: 'Mudanças feitas pelas igrejas' }).getByRole('row', { name: `${auxiliar}: Título` })
       await expect(mudanca).toContainText('Evangelista')
-      await expect(mudanca).toContainText('Presbítero')
+      await expect(mudanca).toContainText('Presbítero(a)')
       await expect(mudanca.getByRole('button', { name: `Desfazer a mudança de ${auxiliar}` })).toBeVisible()
       // o telefone pedido: a secretaria aceita na fila (sem documento, não precisa da página de conferir)
       await page.goto('ministros/correcoes')
@@ -287,7 +287,7 @@ test('o pastor presidente vê os ministros da igreja dele e atualiza o contato d
       await expect(mensagemNaTela(page, `Correção de ${auxiliar}: aceita e já no cadastro.`)).toBeVisible()
       // o título mudado pela igreja já está no cadastro
       await abrirFichaDoMinistro(page, auxiliar)
-      await expect(page.getByRole('region', { name: 'O ministro' })).toContainText('Presbítero')
+      await expect(page.getByRole('region', { name: 'O ministro' })).toContainText('Presbítero(a)')
 
       // o contato que ele mudou ficou na ficha da igreja
       await page.goto(enderecoIgreja)

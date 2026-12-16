@@ -85,7 +85,7 @@ Organizar a gestão do Conselho em um único sistema gratuito, instalável no no
 
 ### 4.2 Ministros (perfil do associado)
 
-- Dados pessoais, contato, título ministerial (Pastor(a), Evangelista, Presbítero, Apóstolo(a), Bispo(a) — decisão 9; a lista fica em Configurações), data de consagração, igreja e denominação.
+- Dados pessoais, contato, título ministerial (Pastor(a), Evangelista, Presbítero(a), Apóstolo(a), Bispo(a), Ancião, Missionário(a), Diácono / Diaconisa, Cooperador(a) — decisão 9, ampliada em 16/12/2026; a lista fica em Configurações), data de consagração, igreja e denominação.
 - Foto (comprimida automaticamente no celular antes do envio).
 - Comprovante do título. RG/CPF digitalizados **não** são exigidos pelo estatuto e não são pedidos no cadastro (LGPD).
 - **A correção com o documento** (rodada 35, aprovada em 25/11/2026). O dado que exige prova só sai com o documento anexo, e quem anexa escolhe que documento é:
@@ -757,7 +757,7 @@ As perguntas 1 a 14 foram levadas à diretoria em 11/11/2026. As primeiras respo
 | 6. Quórum | 1ª chamada: 50% + 1 dos associados aptos. 2ª chamada: com os presentes | Quórum calculado sobre os associados em dia na data da assembleia |
 | 7. Reuniões mensais | Não têm efeito de AGO nem de AGE. A justificativa de falta vai ao 1º secretário | Reunião mensal registra presença e faltas, sem votações de assembleia; o 1º secretário aceita ou recusa a justificativa. Continua pendente: têm dia fixo? |
 | 8. Carteirinha | Validade de 4 anos, correspondente ao pleito | **Respondida em 12/11/2026** (seção 4.5): o QR Code mostra a validade de agora, sem data impressa e sem reimpressão. **Revista em 13/11/2026:** a credencial traz "Válida até" (fim do mandato); a digital passa sozinha para o mandato seguinte e a impressa é impressa de novo a cada mandato |
-| 9. Títulos aceitos *(12/11/2026)* | Pastor(a), Evangelista, Presbítero, Apóstolo(a), Bispo(a) | Lista aplicada; "Missionário" e "Líder" (provisórios) arquivados. A lista continua editável em Configurações |
+| 9. Títulos aceitos *(12/11/2026; ampliada em 16/12/2026)* | Pastor(a), Evangelista, Presbítero(a), Apóstolo(a), Bispo(a), Ancião, Missionário(a), Diácono / Diaconisa, Cooperador(a) | Lista aplicada na produção em 16/12/2026 (#168). "Missionário", arquivado em 12/11, voltou como "Missionário(a)"; "Líder" continua arquivado. Ficam de fora Reverendo (é o tratamento do pastor), Líder, Dirigente e Obreiro (são funções). A lista continua editável em Configurações |
 | 10. Diretoria atual *(12/11/2026)* | A composição completa não está disponível; só se tem o presidente | No lançamento, o presidente é cadastrado e recebe o perfil Presidência. Os demais cargos recebem os perfis em "Perfis de acesso" quando forem informados (e, na Fase 4, pelos mandatos) |
 | 14. Dados para o site *(12/11/2026)* | Ainda não há (CNPJ, sede, contatos) | O site mostra "—"; a diretoria preenche em Configurações → Dados do COMEP no site, e o site atualiza na hora |
 
@@ -860,7 +860,7 @@ Antes da Fase 5, uma entrega de ajustes (**4.5**) acerta as regras das fases 2 e
 O COMEP é o Conselho de **Ministros** Evangélicos de Parauapebas, não um conselho de pastores.
 
 1. **"Presidente da igreja", não "pastor presidente"**, em todo texto que uma pessoa lê: telas, botões, etiquetas, mensagens de erro, avisos do sino e ajuda. O item da conferência é "Presidente e diretoria". O "pastor" que quer dizer qualquer associado passa a "o ministro".
-2. **O título ministerial "Pastor(a)" fica**, com Evangelista, Presbítero, Apóstolo e Bispo.
+2. **O título ministerial "Pastor(a)" fica**, com Evangelista, Presbítero, Apóstolo e Bispo (a lista cresceu em 16/12/2026: a decisão 9).
 3. **O site público** fala em "ministros", não em "pastores e líderes".
 4. **Os nomes internos ficam** (a coluna `pastor_presidente`, a função `tornar_pastor_presidente`, as variáveis).
 5. **A função gravada pelo sistema** nos vínculos ("Pastor presidente") passa a "Presidente da igreja". As funções escritas à mão não mudam.
