@@ -233,6 +233,13 @@ describe('O pagamento do modelo exclusivo é registrado por outra pessoa (#173)'
         assert.equal(await recusa(m.receber(c.quem, c.modelo)), RECUSA)
         assert.deepEqual(await m.souParte(c.quem), [c.igreja])
       }
+      // a ficha arquivada e o acesso de uma igreja a que ela nunca foi ligada: conta só pelo acesso
+      const dona = await cena(true)
+      const deFora = await cena(false)
+      await db.query("insert into public.igreja_acessos_recibos (igreja_id, pessoa_id, ate, dado_por) values ($1, $2, current_date, $3)", [dona.igreja, deFora.pessoa, dona.pessoa])
+      await naFicha(deFora.pessoa, 'arquivado_em = now()')
+      assert.equal(await recusa(m.receber(deFora.quem, dona.modelo)), RECUSA)
+
       const c = await cena(false)
       await db.query("insert into public.igreja_acessos_recibos (igreja_id, pessoa_id, ate, dado_por) values ($1, $2, current_date - 1, $3)", [c.igreja, c.pessoa, m.pessoa[m.pastor]])
       assert.equal(await recusa(m.receber(c.quem, c.modelo)), 'aceito', 'a data passou')
