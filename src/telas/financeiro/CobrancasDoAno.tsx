@@ -565,7 +565,7 @@ function ComOsReajustes({
             g,
             g.erro === null
               ? g.dados === 0
-                ? `Nenhuma cobrança nova: o exercício ${nomeDoExercicio(exercicio)} já estava gerado para todos.`
+                ? `Nenhuma cobrança nova: no exercício ${nomeDoExercicio(exercicio)} não faltava nenhuma.`
                 : `${g.dados} cobrança(s) gerada(s) para o exercício ${nomeDoExercicio(exercicio)}.`
               : '',
           )

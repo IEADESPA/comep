@@ -7,6 +7,20 @@
 export type PlanoGuardado = { pessoa_id: string; tipo: 'mensal' | 'anual' }
 export type QuemPaga = { pessoa_id: string; jubilado: boolean }
 
+/**
+ * A isenção pelo valor do plano da pessoa (R$ 0,00, issue #172): qual dos dois valores a isenta, ou nulo se ela paga. Como
+ * nas cobranças, quem escolheu o ano e não tem valor anual em vigor é cobrado por mês.
+ */
+export function isencaoDoPlano(
+  plano: 'mensal' | 'anual',
+  mensal: number | undefined,
+  anual: number | undefined,
+): 'mensalidade' | 'anuidade' | null {
+  const porAno = plano === 'anual' && anual !== undefined
+  if (Number(porAno ? anual : mensal) !== 0) return null
+  return porAno ? 'anuidade' : 'mensalidade'
+}
+
 /** Dos associados ativos, quantos pagam, quantos escolheram o ano inteiro e quantos pagam por mês. */
 export function contarPlanos(
   planos: readonly PlanoGuardado[],

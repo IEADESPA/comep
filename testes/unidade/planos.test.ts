@@ -2,7 +2,7 @@
 // Rodar: npm test
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { contarPlanos } from '../../src/telas/financeiro/planos.ts'
+import { contarPlanos, isencaoDoPlano } from '../../src/telas/financeiro/planos.ts'
 
 // Pessoas fictícias (só os ids importam aqui)
 const ANA = 'a0000000-0000-4000-8000-000000000001'
@@ -65,5 +65,20 @@ describe('Os planos em "Valores e planos" (D-16)', () => {
 
   it('sem associados, tudo zero', () => {
     assert.deepEqual(contarPlanos([{ pessoa_id: QUEM_SAIU, tipo: 'anual' }], []), { anual: 0, mensal: 0, pagantes: 0 })
+  })
+})
+
+describe('A isenção pelo valor do plano (R$ 0,00, issue #172)', () => {
+  it('a isenção é do valor do plano da pessoa', () => {
+    assert.equal(isencaoDoPlano('mensal', 0, 240), 'mensalidade')
+    assert.equal(isencaoDoPlano('anual', 0, 240), null)
+    assert.equal(isencaoDoPlano('mensal', 20, 0), null)
+    assert.equal(isencaoDoPlano('anual', 20, 0), 'anuidade')
+  })
+
+  it('sem valor anual em vigor, quem escolheu o ano é cobrado por mês; sem valor nenhum, não é isenção', () => {
+    assert.equal(isencaoDoPlano('anual', 0, undefined), 'mensalidade')
+    assert.equal(isencaoDoPlano('anual', 20, undefined), null)
+    assert.equal(isencaoDoPlano('mensal', undefined, undefined), null)
   })
 })

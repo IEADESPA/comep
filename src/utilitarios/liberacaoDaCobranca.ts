@@ -44,6 +44,8 @@ export type SituacaoDaLiberacao = {
   categorias_sem_mensalidade?: { categoria: CategoriaDaLiberacao; comeca_em: string | null; lancar_desde: string; liberar_em: string | null }[]
   ativos: number
   jubilados: number
+  /** Quem paga, mas tem o valor do seu plano em R$ 0,00 (issue #172): não recebe cobrança. O banco de antes não manda. */
+  isentos?: number
   exercicio_dos_valores: number
   valores: ValorDaLiberacao[]
   nasce: {
@@ -167,9 +169,21 @@ export function porQueNaoLibera(s: SituacaoDaLiberacao): Trecho[] {
   ]
 }
 
+/** Nenhuma mensalidade nasce porque todas são de R$ 0,00 (issue #172), e não porque o exercício acaba. Nulo fora disso. */
+function semMensalidadePeloValor(s: SituacaoDaLiberacao): Trecho[] | null {
+  const mensais = s.valores.filter((v) => v.tipo === 'mensal')
+  if (s.nasce.mensalidades > 0 || mensais.length === 0 || mensais.some((v) => Number(v.valor) !== 0)) return null
+  return ['Nenhuma mensalidade nasce: ela é de ', { forte: 'R$ 0,00' }, ' em todas as categorias (isentas).']
+}
+
 /** "O que vai nascer", antes da liberação: liberada até o vencimento do primeiro mês, e depois dele. */
 export function oQueVaiNascer(s: SituacaoDaLiberacao): Trecho[][] {
   const n = s.nasce
+  const isentas = semMensalidadePeloValor(s)
+  if (isentas) {
+    const anual = textoDoAnual(s, true)
+    return anual ? [isentas, anual] : [isentas]
+  }
   if (n.mensalidades === 0 || !n.primeira_competencia || !n.primeiro_vencimento) {
     return [
       [
@@ -219,6 +233,8 @@ export function mesesDoExercicio(s: SituacaoDaLiberacao): { sigla: string; rotul
 /** "11 mensalidades, de maio de 2027 a março de 2028; a 1ª vence em 10/05/2027. Abril não nasce: o dia 10/04 já passou." */
 export function textoDasMensalidades(s: SituacaoDaLiberacao): Trecho[] {
   const n = s.nasce
+  const isentas = semMensalidadePeloValor(s)
+  if (isentas) return isentas
   if (n.mensalidades === 0 || !n.primeira_competencia || !n.primeiro_vencimento) {
     return [`Nada nasce em ${nomeDoExercicio(n.exercicio)}: as cobranças de ${nomeDoExercicio(n.exercicio + 1)} nascem em 01/04/${n.exercicio + 1}, pela rotina.`]
   }
@@ -236,7 +252,9 @@ export function textoDasMensalidades(s: SituacaoDaLiberacao): Trecho[] {
   if (pulados > 0) {
     const ultimoPulado = somarMeses(n.primeira_competencia, -1)
     const verbo = pulados === 1 ? 'não nasce' : 'não nascem'
-    trechos.push(` ${maiuscula(mesesEmTexto(`${n.exercicio}-04-01`, pulados))} ${verbo}: o dia ${diaEMes(vencimentoDe(ultimoPulado, s.dia_vencimento))} já passou.`)
+    const vencimento = vencimentoDe(ultimoPulado, s.dia_vencimento)
+    const porque = vencimento < s.hoje ? `o dia ${diaEMes(vencimento)} já passou` : 'a mensalidade é de R$ 0,00 até lá'
+    trechos.push(` ${maiuscula(mesesEmTexto(`${n.exercicio}-04-01`, pulados))} ${verbo}: ${porque}.`)
   }
   return trechos
 }
@@ -247,13 +265,15 @@ export function textoDasMensalidades(s: SituacaoDaLiberacao): Trecho[] {
  */
 export function textoDoAnual(s: SituacaoDaLiberacao, curto: boolean): Trecho[] | null {
   const n = s.nasce
-  if (n.anual.length === 0 || !n.vencimento_anual || !n.primeira_competencia) return null
+  if (n.anual.length === 0 || !n.vencimento_anual) return null
+  // o primeiro dos meses que o anual cobre, que vão até março
+  const primeiro = nomeDoMes(somarMeses(`${n.exercicio + 1}-03-01`, 1 - n.meses_do_anual))
   const vence = formatarData(n.vencimento_anual)
   const valores = n.anual.map((a) => reais(a.valor)).join(' e ')
   if (n.anual.some((a) => a.mes_a_mes)) {
     return curto
       ? [{ forte: 'Plano anual:' }, ` cada mês pelo valor em vigor nele, vence em ${vence}.`]
-      : [{ forte: 'Plano anual:' }, ` cobre de ${nomeDoMes(n.primeira_competencia)} a março, cada mês pelo valor em vigor nele (${valores}), e vence em ${vence}.`]
+      : [{ forte: 'Plano anual:' }, ` cobre de ${primeiro} a março, cada mês pelo valor em vigor nele (${valores}), e vence em ${vence}.`]
   }
   if (n.meses_do_anual === 12) {
     return curto
@@ -262,17 +282,22 @@ export function textoDoAnual(s: SituacaoDaLiberacao, curto: boolean): Trecho[] |
   }
   return curto
     ? [{ forte: 'Plano anual:' }, ` ${n.meses_do_anual}/12 do valor, vence em ${vence}.`]
-    : [{ forte: 'Plano anual:' }, ` cobre de ${nomeDoMes(n.primeira_competencia)} a março, ${n.meses_do_anual}/12 do valor (${valores}), e vence em ${vence}.`]
+    : [{ forte: 'Plano anual:' }, ` cobre de ${primeiro} a março, ${n.meses_do_anual}/12 do valor (${valores}), e vence em ${vence}.`]
 }
 
-/** Quem recebe a cobrança: os ativos, menos os jubilados. */
+/** Quem recebe a cobrança: os ativos, menos os jubilados e os isentos pelo valor. */
 export function textoDosAssociados(s: SituacaoDaLiberacao, curto: boolean): Trecho[] {
-  const recebem = s.ativos - s.jubilados
-  const jubilados = s.jubilados === 0 ? '' : s.jubilados === 1 ? '; o jubilado, não' : `; os ${s.jubilados} jubilados, não`
-  if (curto) return [{ forte: `${recebem} ${recebem === 1 ? 'associado' : 'associados'}` }, ` ${recebem === 1 ? 'recebe' : 'recebem'}${jubilados}. Gera na hora.`]
+  const isentos = s.isentos ?? 0
+  const recebem = s.ativos - s.jubilados - isentos
+  const fora = [
+    s.jubilados === 0 ? null : s.jubilados === 1 ? 'o jubilado' : `os ${s.jubilados} jubilados`,
+    isentos === 0 ? null : isentos === 1 ? 'o isento (R$ 0,00)' : `os ${isentos} isentos (R$ 0,00)`,
+  ].filter(Boolean)
+  const naoRecebem = fora.length > 0 ? `; ${fora.join(' e ')}, não` : ''
+  if (curto) return [{ forte: `${recebem} ${recebem === 1 ? 'associado' : 'associados'}` }, ` ${recebem === 1 ? 'recebe' : 'recebem'}${naoRecebem}. Gera na hora.`]
   return [
     { forte: `${s.ativos} ${s.ativos === 1 ? 'associado ativo' : 'associados ativos'}` },
-    `: ${recebem} ${recebem === 1 ? 'recebe' : 'recebem'} a cobrança${jubilados}. Gera na hora, ao liberar.`,
+    `: ${recebem} ${recebem === 1 ? 'recebe' : 'recebem'} a cobrança${naoRecebem}. Gera na hora, ao liberar.`,
   ]
 }
 

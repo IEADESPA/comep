@@ -29,6 +29,7 @@ import { eraDaCobranca, faixaDoAssociado, type MeusReajustes } from '../../utili
 import { diaMes, formatarData, formatarDataDeInstante, hojeIso } from '../../utilitarios/formatos'
 import { numeroDoRecibo } from '../../utilitarios/recibo'
 import { prepararComprovante } from '../../utilitarios/imagens'
+import { isencaoDoPlano } from './planos'
 
 const ROTULO_ESTADO = {
   paga: 'Paga',
@@ -129,6 +130,8 @@ function Conteudo({ pessoaId }: { pessoaId: string }) {
           }
           const valor = (tipo: 'mensal' | 'anual') =>
             valores.find((v: ValorContribuicao) => v.categoria === situacao.categoria_contribuicao && v.tipo === tipo)
+          const isencao = (doPlano: 'mensal' | 'anual') => isencaoDoPlano(doPlano, valor('mensal')?.valor, valor('anual')?.valor)
+          const isento = isencao(plano)
           const visiveis = cobrancas.filter((c) => c.situacao !== 'cancelada')
           // troca no meio do exercício (14/11/2026): o banco confere; aqui só se esconde o que não tem como trocar
           const doExercicio = cobrancas.filter((c) => c.exercicio === exercicio && (c.tipo === 'mensal' || c.tipo === 'anual'))
@@ -166,11 +169,13 @@ function Conteudo({ pessoaId }: { pessoaId: string }) {
                 aoTrocar={async (tipo) =>
                   concluir(
                     await escolherPlano(pessoaId, exercicio, tipo),
-                    tipo === 'anual'
-                      ? algumaPaga
-                        ? 'Plano anual escolhido: as mensalidades deste mês até março viraram uma anuidade proporcional.'
-                        : 'Plano anual escolhido: uma anuidade, que vence na data da AGO de abril.'
-                      : 'Plano mensal escolhido.',
+                    isencao(tipo)
+                      ? `Plano ${tipo} escolhido: a ${isencao(tipo)} da sua categoria é de R$ 0,00, e nada é cobrado.`
+                      : tipo === 'anual'
+                        ? algumaPaga
+                          ? 'Plano anual escolhido: as mensalidades deste mês até março viraram uma anuidade proporcional.'
+                          : 'Plano anual escolhido: uma anuidade, que vence na data da AGO de abril.'
+                        : 'Plano mensal escolhido.',
                   )
                 }
               />
@@ -243,7 +248,11 @@ function Conteudo({ pessoaId }: { pessoaId: string }) {
                 <section className="bloco mensalidades-lista" aria-labelledby="titulo-contribuicoes">
                   <h2 id="titulo-contribuicoes">Contribuições do exercício</h2>
                   {visiveis.length === 0 ? (
-                    <p className="vazio">As cobranças deste exercício ainda não foram geradas pela tesouraria.</p>
+                    <p className="vazio">
+                      {isento
+                        ? `Nada a pagar: a ${isento} da sua categoria é de R$ 0,00.`
+                        : 'As cobranças deste exercício ainda não foram geradas pela tesouraria.'}
+                    </p>
                   ) : (
                     <ul className="lista-meses" aria-label="Contribuições do exercício">
                       {visiveis.map((c) => (

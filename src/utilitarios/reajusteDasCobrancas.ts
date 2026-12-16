@@ -374,13 +374,15 @@ export function subtituloDaConfirmacao(g: GrupoDoReajuste, aPartirDe: string, ex
 /** O que acontece ao reajustar (os avisos no sino, não se desfaz, quem fica de fora). */
 export function efeitosDoReajuste(p: PreviaDoReajuste): Trecho[][] {
   const aConferir = p.ficam_de_fora.a_conferir
+  // o reajuste para R$ 0,00 (issue #172): quem é isento não fica com cobrança em aberto
+  const isenta = p.linhas.some((l) => l.valor_depois !== null && Number(l.valor_depois) === 0) || p.anuais.some((a) => Number(a.valor_depois) === 0)
   return [
     [{ forte: plural(p.associados, 'associado', 'associados') }, ` ${p.associados === 1 ? 'recebe' : 'recebem'} um aviso no sino com o valor novo, desde quando e a assembleia.`],
     [{ forte: 'Não se desfaz por aqui.' }, ' O valor antigo fica no histórico de cada cobrança, e o reajuste fica na auditoria com o seu nome.'],
     [
-      aConferir > 0
+      (aConferir > 0
         ? `Os pagos e ${aConferir === 1 ? 'o comprovante a conferir' : `os ${aConferir} comprovantes a conferir`} não mudam.`
-        : 'Os pagos não mudam.',
+        : 'Os pagos não mudam.') + (isenta ? ' As que passam a R$ 0,00 são canceladas: quem é isento não fica com nada em aberto.' : ''),
     ],
   ]
 }

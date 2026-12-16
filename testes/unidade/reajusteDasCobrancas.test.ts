@@ -243,6 +243,11 @@ describe('Os textos do reajuste (#136, a 10.13 da rodada 42)', () => {
       'Não se desfaz por aqui. O valor antigo fica no histórico de cada cobrança, e o reajuste fica na auditoria com o seu nome.',
       'Os pagos e os 2 comprovantes a conferir não mudam.',
     ])
+    // o reajuste para R$ 0,00 (issue #172): a mensalidade ou a anuidade inteira
+    const aviso = 'Os pagos e os 2 comprovantes a conferir não mudam. As que passam a R$ 0,00 são canceladas: quem é isento não fica com nada em aberto.'
+    const [linha, ...outras] = previa.linhas
+    assert.equal(efeitosDoReajuste({ ...previa, linhas: [{ ...linha, valor_depois: 0 }, ...outras] }).map(texto)[2], aviso)
+    assert.equal(efeitosDoReajuste({ ...previa, anuais: [{ valor_antes: 220, valor_depois: 0, meses_antigos: 0, meses_novos: 12 }] }).map(texto)[2], aviso)
   })
 
   it('depois: a faixa verde, quem fez e o que ainda ficou no valor antigo', () => {
