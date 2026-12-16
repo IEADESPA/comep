@@ -143,8 +143,8 @@ export function porQueNaoLibera(s: SituacaoDaLiberacao): Trecho[] {
   const semMensalidade = s.categorias_sem_mensalidade ?? []
   if (semMensalidade.length > 0) {
     // esperar só resolve se todas já têm a mensalidade lançada para depois; vale o dia da que demora mais
-    const dias = semMensalidade.map((c) => c.liberar_em)
-    const espera = dias.includes(null) ? '' : ouEspere(dias.sort().at(-1)!)
+    const dias = semMensalidade.flatMap((c) => c.liberar_em ?? [])
+    const espera = dias.length === semMensalidade.length ? ouEspere(dias.sort().at(-1)!) : ''
     return [
       'Para liberar, toda categoria que paga precisa da mensalidade já em vigor. Falta ',
       ...semMensalidade.flatMap((c, i): Trecho[] => [i === 0 ? 'a de ' : ' e a de ', { forte: NOME_NA_LIBERACAO[c.categoria] }]),
