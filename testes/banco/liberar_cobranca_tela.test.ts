@@ -381,6 +381,7 @@ describe('A tela "Liberar a cobrança automática" (#135, a 10.12 revista da rod
         // com algum valor já em vigor em março, é março que precisa vencer
         { nome: 'a anuidade em vigor', hoje: '2027-02-05', valores: [[D, 'anual', '2026-04-01'], [P, 'mensal', '2027-04-01'], [D, 'mensal', '2027-04-01']], esperado: [[P, '2027-03-11'], [D, '2027-03-11']] },
         { nome: 'a outra mensalidade em vigor', hoje: '2027-03-05', valores: [[P, 'mensal', '2026-04-01'], [D, 'mensal', '2027-04-01']], esperado: [[D, '2027-03-11']] },
+        { nome: 'a outra só desde março', hoje: '2027-02-05', valores: [[P, 'mensal', '2027-03-01'], [D, 'mensal', '2027-04-01']], esperado: [[P, '2027-02-11'], [D, '2027-03-11']] },
         { nome: 'uma desde abril e a outra desde maio', hoje: '2027-02-05', valores: [[P, 'mensal', '2027-04-01'], [D, 'mensal', '2027-05-01']], esperado: [[P, '2027-02-11'], [D, '2027-04-11']] },
         // lançada com a data de um dia no meio do mês: o primeiro mês inteiro dela é o seguinte
         { nome: 'no meio do mês', hoje: '2027-06-05', valores: [[P, 'mensal', '2027-06-01'], [D, 'mensal', '2027-06-05']], esperado: [[D, '2027-06-11']] },
