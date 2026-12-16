@@ -200,25 +200,56 @@ export async function situacaoDeTodos(): Promise<Resultado<SituacaoContribuicao[
   return error ? falha(error) : ok(data)
 }
 
-export type ResumoExercicio = { previsto: number; recebido: number; emAberto: number; vencido: number; cobrancas: number }
+/**
+ * O resumo das cobranças do exercício (Cobranças do ano): quantas (as mensais e as anuais), o previsto, o recebido, o
+ * em aberto e o vencido, e o primeiro e o último mês cobrados. A cancelada não entra.
+ */
+export type ResumoExercicio = {
+  previsto: number
+  recebido: number
+  emAberto: number
+  vencido: number
+  cobrancas: number
+  mensais: number
+  anuais: number
+  /** As competências (AAAA-MM-DD) da primeira e da última cobrança; nulas sem cobrança. */
+  primeiraCompetencia: string | null
+  ultimaCompetencia: string | null
+}
 
 export async function resumoDoExercicio(exercicio: number, hoje: string): Promise<Resultado<ResumoExercicio>> {
   const todas = await todasAsLinhas((de, ate) =>
     cliente()
       .from('cobrancas')
-      .select('valor, situacao, vencimento, valor_pago')
+      .select('valor, situacao, vencimento, valor_pago, tipo, competencia')
       .eq('exercicio', exercicio)
       .is('arquivado_em', null)
       .neq('situacao', 'cancelada')
       .order('id')
       .range(de, ate)
-      .returns<{ valor: number; situacao: SituacaoCobranca; vencimento: string; valor_pago: number | null }[]>(),
+      .returns<
+        { valor: number; situacao: SituacaoCobranca; vencimento: string; valor_pago: number | null; tipo: string; competencia: string }[]
+      >(),
   )
   if (todas.erro !== null) return todas
   const data = todas.dados
-  const resumo: ResumoExercicio = { previsto: 0, recebido: 0, emAberto: 0, vencido: 0, cobrancas: data.length }
+  const resumo: ResumoExercicio = {
+    previsto: 0,
+    recebido: 0,
+    emAberto: 0,
+    vencido: 0,
+    cobrancas: data.length,
+    mensais: 0,
+    anuais: 0,
+    primeiraCompetencia: null,
+    ultimaCompetencia: null,
+  }
   for (const c of data) {
     resumo.previsto += Number(c.valor)
+    if (c.tipo === 'mensal') resumo.mensais++
+    if (c.tipo === 'anual') resumo.anuais++
+    if (resumo.primeiraCompetencia === null || c.competencia < resumo.primeiraCompetencia) resumo.primeiraCompetencia = c.competencia
+    if (resumo.ultimaCompetencia === null || c.competencia > resumo.ultimaCompetencia) resumo.ultimaCompetencia = c.competencia
     if (c.situacao === 'paga') resumo.recebido += Number(c.valor_pago ?? c.valor)
     else {
       resumo.emAberto += Number(c.valor)

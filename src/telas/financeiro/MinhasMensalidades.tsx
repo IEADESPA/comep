@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { Aviso, Carregando, Mensagem, MostrarCarga } from '../../componentes/Basicos'
-import { Icone, type Area } from '../../componentes/Icone'
+import { Icone, Ladrilho, type Area } from '../../componentes/Icone'
 import { CabecalhoTela, Chip } from '../../componentes/Telas'
 import { ok } from '../../dados/cliente'
 import { formatarReais, listarValores, NOME_DA_CATEGORIA, type ValorContribuicao } from '../../dados/configuracoes'
@@ -19,12 +19,14 @@ import {
   type Cobranca,
 } from '../../dados/financeiro'
 import { recibosDe, type ReciboDoMinistro } from '../../dados/recibos'
+import { meusReajustes } from '../../dados/reajuste'
 import { useSessao } from '../../estado/contexto'
 import { useCarregar } from '../../estado/useCarregar'
 import { useTelaLarga } from '../../estado/useTelaLarga'
 import { useUmaVez } from '../../estado/useUmaVez'
 import { avisosDaMensalidade } from '../../utilitarios/avisosDaMensalidade'
-import { diaMes, formatarData, hojeIso } from '../../utilitarios/formatos'
+import { eraDaCobranca, faixaDoAssociado, type MeusReajustes } from '../../utilitarios/reajusteDasCobrancas'
+import { diaMes, formatarData, formatarDataDeInstante, hojeIso } from '../../utilitarios/formatos'
 import { numeroDoRecibo } from '../../utilitarios/recibo'
 import { prepararComprovante } from '../../utilitarios/imagens'
 
@@ -74,24 +76,27 @@ function Conteudo({ pessoaId }: { pessoaId: string }) {
     document.getElementById('informar')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
   const [carga, recarregar] = useCarregar(async () => {
-    const [cobrancas, situacao, plano, valores, recibos] = await Promise.all([
+    const [cobrancas, situacao, plano, valores, recibos, reajustes] = await Promise.all([
       minhasCobrancas(pessoaId, exercicio),
       situacaoDe(pessoaId),
       planoDe(pessoaId, exercicio),
       listarValores(),
       recibosDe(pessoaId),
+      meusReajustes(exercicio),
     ])
     if (cobrancas.erro !== null) return cobrancas
     if (situacao.erro !== null) return situacao
     if (plano.erro !== null) return plano
     if (valores.erro !== null) return valores
     if (recibos.erro !== null) return recibos
+    if (reajustes.erro !== null) return reajustes
     return ok({
       cobrancas: cobrancas.dados,
       situacao: situacao.dados,
       plano: plano.dados,
       valores: valores.dados.vigentes,
       recibos: recibos.dados,
+      reajustes: reajustes.dados,
     })
   })
 
@@ -107,7 +112,7 @@ function Conteudo({ pessoaId }: { pessoaId: string }) {
       <CabecalhoTela titulo="Minhas mensalidades" sub={larga ? `Exercício de ${nomeDoExercicio(exercicio)} · hoje, ${formatarData(hoje)}` : undefined} />
       <Mensagem sucesso={retorno.sucesso} erro={retorno.erro} />
       <MostrarCarga carga={carga} recarregar={recarregar}>
-        {({ cobrancas, situacao, plano, valores, recibos }) => {
+        {({ cobrancas, situacao, plano, valores, recibos, reajustes }) => {
           if (!situacao) {
             return (
               <Aviso titulo="Você ainda não é associado">
@@ -177,8 +182,20 @@ function Conteudo({ pessoaId }: { pessoaId: string }) {
             </section>
           )
 
+          // o reajuste da assembleia no meio do exercício (#136, a 10.13 da rodada 42): a faixa e o aviso do sino
+          const ultimoReajuste = reajustes.ultimo
           return (
             <>
+              {ultimoReajuste && (
+                <p className="reajuste-aviso reajuste-faixa">
+                  <span className="reajuste-aviso-icone" aria-hidden="true">
+                    <Icone nome="mensalidade" tamanho={18} />
+                  </span>
+                  <span className="reajuste-faixa-texto">
+                    {faixaDoAssociado(ultimoReajuste).map((t, i) => (typeof t === 'string' ? <span key={i}>{t}</span> : <strong key={i}>{t.forte}</strong>))}
+                  </span>
+                </p>
+              )}
               <div className="resumo-mensalidades">
                 <section className="bloco" aria-labelledby="titulo-situacao-fin">
                   <h2 id="titulo-situacao-fin" className="rotulo">
@@ -237,6 +254,7 @@ function Conteudo({ pessoaId }: { pessoaId: string }) {
                           hoje={hoje}
                           pagar={estadoDaCobranca(c, hoje) === 'vencida' || c.id === proxima?.id}
                           aoPagar={() => marcarParaPagar(c.id)}
+                          era={eraDaCobranca(reajustes, c.id)}
                         />
                       ))}
                     </ul>
@@ -244,6 +262,7 @@ function Conteudo({ pessoaId }: { pessoaId: string }) {
                 </section>
 
                 <div className="mensalidades-lado">
+                  {ultimoReajuste?.aviso && <AvisoNoSino reajuste={ultimoReajuste} />}
                   <section className="bloco so-computador recibo-cartao-lado" aria-labelledby="titulo-os-seus-recibos">
                     <h2 id="titulo-os-seus-recibos">Os seus recibos</h2>
                     <ul className="linhas-com-icone">
@@ -289,6 +308,28 @@ function Conteudo({ pessoaId }: { pessoaId: string }) {
   )
 }
 
+/** O aviso que chegou no sino com o reajuste (o mesmo texto, com o dia e a hora), ao lado da lista no computador. */
+function AvisoNoSino({ reajuste }: { reajuste: NonNullable<MeusReajustes['ultimo']> }) {
+  const quando = reajuste.avisado_em
+  const hora = quando
+    ? new Date(quando).toLocaleTimeString('pt-BR', { timeZone: 'America/Belem', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).replace(':', 'h')
+    : null
+  return (
+    <section className="bloco so-computador reajuste-sino" aria-labelledby="titulo-aviso-no-sino">
+      <Ladrilho area="eventos" icone="sino" tamanho={34} />
+      <span>
+        <h2 id="titulo-aviso-no-sino">O aviso no sino</h2>
+        <q>{reajuste.aviso}</q>
+        {quando && (
+          <span className="detalhe">
+            {formatarDataDeInstante(quando)}, {hora}
+          </span>
+        )}
+      </span>
+    </section>
+  )
+}
+
 /** "Junho ainda não tem recibo: o PIX foi informado e espera a tesouraria conferir." */
 function notaDoQueEspera(esperando: Cobranca[]): string {
   const nomes = esperando.map((c) => nomeDaCobranca(c))
@@ -326,6 +367,7 @@ function LinhaCobranca({
   hoje,
   pagar,
   aoPagar,
+  era = null,
 }: {
   cobranca: Cobranca
   recibo: ReciboDoMinistro | null
@@ -333,6 +375,8 @@ function LinhaCobranca({
   /** a vencida ou a próxima a vencer: "Pagar" leva ao "Informar pagamento" */
   pagar: boolean
   aoPagar: () => void
+  /** "era R$ 20,00": o valor antes do reajuste da assembleia (#136), na que está em aberto */
+  era?: string | null
 }) {
   const estado = estadoDaCobranca(c, hoje)
   const aberta = estado === 'vencida' || estado === 'a_vencer'
@@ -347,6 +391,7 @@ function LinhaCobranca({
       </span>
       <span className="linha-mes-detalhe">
         <span className="so-celular">{formatarReais(c.valor)} · </span>
+        {aberta && era && `${era} · `}
         {detalheDaLinha(c, estado, recibo)}
       </span>
       <span className="linha-mes-acao">
