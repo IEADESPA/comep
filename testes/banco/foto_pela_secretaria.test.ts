@@ -71,6 +71,19 @@ describe('a foto do ministro enviada pela secretaria', () => {
     })
   }
 
+  /**
+   * Hoje, quem não é da secretaria nem da presidência também não lê o cadastro dos outros associados, e isso sozinho já
+   * barraria o envio. Com a leitura aberta, sobra só a regra da foto: ela tem de recusar do mesmo jeito.
+   */
+  async function comALeituraDosAssociadosAberta(acao: () => Promise<void>) {
+    await db.exec('create policy "teste: todos leem" on public.associados for select to authenticated using (true)')
+    try {
+      await acao()
+    } finally {
+      await db.exec('drop policy "teste: todos leem" on public.associados')
+    }
+  }
+
   for (const perfil of ['tesouraria', 'conselho_fiscal', 'admin_tecnico', 'presidente_igreja', 'outro_ministro']) {
     it(`${perfil}: não envia nem troca a foto de outra pessoa`, async () => {
       for (const pessoa of [semConta, pessoaMinistro]) {
@@ -78,6 +91,7 @@ describe('a foto do ministro enviada pela secretaria', () => {
         await assert.rejects(enviar(quem[perfil], caminho), erroComCodigo(SEM_PERMISSAO))
         // na tabela, a linha de outra pessoa nem é encontrada: nada muda (nem para tirar a foto)
         for (const novo of [caminho, null]) assert.equal((await gravar(quem[perfil], pessoa, novo)).affectedRows, 0)
+        await comALeituraDosAssociadosAberta(() => assert.rejects(enviar(quem[perfil], caminho), erroComCodigo(SEM_PERMISSAO)))
         assert.equal(await fotoDe(pessoa), antes)
         assert.equal(await arquivos(caminho), 0)
       }
@@ -111,6 +125,7 @@ describe('a foto do ministro enviada pela secretaria', () => {
       `${pasta}/../${pessoaMinistro}/foto-1.jpg`,
       `${pasta}//foto-1.jpg`,
       `/${pasta}/foto-1.jpg`,
+      `outra/${semConta}/${pasta}/foto-1.jpg`,
       `igrejas/${semConta}/foto-1.jpg`,
       'pessoas/nao-e-uma-pessoa/foto-1.jpg',
       'pessoas/00000000-0000-4000-8000-000000000000/foto-1.jpg',
