@@ -20,17 +20,20 @@ export function CabecalhoFinanceiro({
   sub,
   versao = 0,
   acoes,
+  semNumeros = false,
 }: {
   funcao: string
   titulo: string
   sub?: ReactNode
   versao?: number
   acoes?: ReactNode
+  /** Sem os três números (o desenho da tela não os tem: Cobranças do ano, rodada 42). */
+  semNumeros?: boolean
 }) {
   return (
     <div className="fin-cabecalho">
       <CabecalhoFuncao modulo={`Financeiro › ${funcao}`} titulo={titulo} sub={sub} acoes={acoes} />
-      <NumerosDoAlto key={versao} />
+      {!semNumeros && <NumerosDoAlto key={versao} />}
     </div>
   )
 }
@@ -54,6 +57,22 @@ function NumerosDoAlto() {
         <dd>{formatarReais(n.contribuicoes.em_aberto)}</dd>
       </div>
     </dl>
+  )
+}
+
+/** O exercício escolhido (abril a março), entre os anos dados. */
+export function EscolherExercicio({ exercicio, aoEscolher, anos }: { exercicio: number; aoEscolher: (e: number) => void; anos: number[] }) {
+  return (
+    <label className="campo-curto">
+      Exercício
+      <select value={exercicio} onChange={(e) => aoEscolher(Number(e.target.value))}>
+        {anos.map((a) => (
+          <option key={a} value={a}>
+            {nomeDoExercicio(a)}
+          </option>
+        ))}
+      </select>
+    </label>
   )
 }
 

@@ -1,5 +1,6 @@
 import { Link } from 'react-router'
 import { quandoFoi } from '../utilitarios/formatos'
+import { Mensagem } from './Basicos'
 import { Ladrilho } from './Icone'
 import type { Sino } from './useSino'
 
@@ -18,6 +19,7 @@ export function PainelAvisos({ sino, veMural, fechar }: { sino: Sino; veMural: b
           </button>
         )}
       </div>
+      <Mensagem erro={sino.erro} />
       {!sino.carregado ? (
         <p className="painel-avisos-vazio">Carregando…</p>
       ) : sino.itens.length === 0 ? (
