@@ -36,10 +36,13 @@ export async function fotoDoCadastro(pessoaId: string): Promise<Resultado<string
 
 /**
  * Envia a foto nova para a pasta da pessoa e passa a usá-la no cadastro e na página do QR Code da credencial. A própria
- * pessoa troca a dela; a de um ministro, também a secretaria e a presidência (o banco recusa os outros).
+ * pessoa troca a dela (`propria`); a de um associado ativo, também a secretaria e a presidência (o banco recusa o resto).
  */
-export async function trocarFoto(pessoaId: string, foto: Blob, extensao: string): Promise<Resultado<string>> {
-  const envio = await enviarArquivo(pessoaId, 'foto', foto, extensao)
+export async function trocarFoto(pessoaId: string, foto: Blob, extensao: string, propria: boolean): Promise<Resultado<string>> {
+  const recusa = propria
+    ? undefined
+    : 'só a secretaria e a presidência enviam a foto de um ministro, e só de associado ativo. Confira a situação dele na ficha e o seu acesso.'
+  const envio = await enviarArquivo(pessoaId, 'foto', foto, extensao, recusa)
   if (envio.erro !== null) return envio
   const { error } = await cliente().from('pessoas').update({ foto_caminho: envio.dados }).eq('id', pessoaId)
   if (error) return falha(error)

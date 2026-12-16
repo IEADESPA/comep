@@ -237,7 +237,10 @@ function CabecalhoFicha({
             Ligar a uma igreja
           </Link>
         )}
-        <BotaoFoto pessoaId={associado.pessoa_id} temFoto={foto !== null} concluir={concluir} />
+        {/* a foto é para a credencial: só de associado ativo (o banco também recusa a do desligado e a do falecido) */}
+        {associado.situacao === 'ativo' && (
+          <BotaoFoto pessoaId={associado.pessoa_id} propria={false} temFoto={foto !== null} concluir={concluir} />
+        )}
         <button type="button" className="botao botao-secundario" aria-expanded={falar} onClick={aoFalar}>
           <Icone nome="conversa" tamanho={18} />
           {falar ? 'Fechar a conversa' : 'Falar pelo WhatsApp'}

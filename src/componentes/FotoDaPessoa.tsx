@@ -27,10 +27,13 @@ export function FotoDaPessoa({ caminho, nome, largura, alt }: { caminho: string 
 /** "Enviar foto" ou "Trocar foto". O endereço da tela com #foto (o aviso do que falta para a credencial) põe o foco aqui. */
 export function BotaoFoto({
   pessoaId,
+  propria,
   temFoto,
   concluir,
 }: {
   pessoaId: string
+  /** a foto é de quem está usando o sistema (Meu perfil), ou a de um ministro (a ficha) */
+  propria: boolean
   temFoto: boolean
   concluir: (r: { erro: string | null }, sucesso: string, opcoes?: { recarregar?: boolean }) => unknown
 }) {
@@ -47,7 +50,7 @@ export function BotaoFoto({
     setEnviando(true)
     const pronto = await prepararFoto(arquivo)
     if ('erro' in pronto) concluir({ erro: pronto.erro }, '', { recarregar: false })
-    else concluir(await trocarFoto(pessoaId, pronto.blob, pronto.extensao), 'Foto atualizada.')
+    else concluir(await trocarFoto(pessoaId, pronto.blob, pronto.extensao, propria), 'Foto atualizada.')
     setEnviando(false)
   }
 

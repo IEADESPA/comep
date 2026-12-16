@@ -224,7 +224,7 @@ function CabecalhoPerfil({
           </span>
         )}
       </div>
-      <BotaoFoto pessoaId={dados.id} temFoto={dados.foto_caminho !== null} concluir={concluir} />
+      <BotaoFoto pessoaId={dados.id} propria temFoto={dados.foto_caminho !== null} concluir={concluir} />
     </section>
   )
 }

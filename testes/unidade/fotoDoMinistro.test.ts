@@ -10,6 +10,7 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import type { FichaAssociado } from '../../src/dados/associados.ts'
 import type { trocarFoto } from '../../src/dados/portal.ts'
 import { DADOS_EXEMPLO } from '../../src/utilitarios/modeloCredencial.ts'
+import type { desenhados } from './apoio/jsxDeMentira.ts'
 import { montar } from './apoio/montar.ts'
 import type { cargaPronta } from './apoio/useCarregarDeMentira.ts'
 
@@ -18,24 +19,25 @@ const BANCO = 'https://exemplo.invalido'
 const ENV = { VITE_SUPABASE_URL: BANCO, VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_ficticia', BASE_URL: '/' }
 
 describe('o alto da ficha do ministro', () => {
-  let telas: { DetalheMinistro: ComponentType; ITENS_MENU: { caminho: string; pronto: boolean }[]; cargaPronta: typeof cargaPronta }
+  let telas: { DetalheMinistro: ComponentType; ITENS_MENU: { caminho: string; pronto: boolean }[]; cargaPronta: typeof cargaPronta; desenhados: typeof desenhados }
 
   before(async () => {
     telas = await montar(
       'foto-na-ficha',
       `export { DetalheMinistro } from './src/telas/ministros/DetalheMinistro'
        export { ITENS_MENU } from './src/componentes/menu'
-       export { cargaPronta } from './testes/unidade/apoio/useCarregarDeMentira'`,
+       export { cargaPronta } from './testes/unidade/apoio/useCarregarDeMentira'
+       export { desenhados } from './testes/unidade/apoio/jsxDeMentira'`,
       ENV,
-      { 'src/estado/useCarregar.ts': 'testes/unidade/apoio/useCarregarDeMentira.ts' },
+      { 'src/estado/useCarregar.ts': 'testes/unidade/apoio/useCarregarDeMentira.ts', 'react/jsx-runtime': 'testes/unidade/apoio/jsxDeMentira.ts' },
     )
     Object.assign(globalThis, { window: { location: { origin: BANCO } } })
   })
 
-  function desenhar(foto: string | null, pendencias: string[], aba = ''): string {
+  function desenhar(foto: string | null, pendencias: string[], aba = '', situacao: FichaAssociado['associado']['situacao'] = 'ativo'): string {
     const ficha: FichaAssociado = {
       associado: {
-        id: 'a1', pessoa_id: PESSOA, numero_registro: 1234, situacao: 'ativo', forma_admissao: 'cadastro_inicial', admitido_em: '2021-06-01', assembleia_data: null,
+        id: 'a1', pessoa_id: PESSOA, numero_registro: 1234, situacao, forma_admissao: 'cadastro_inicial', admitido_em: '2021-06-01', assembleia_data: null,
         assembleia_ata: null, observacoes: null, nome: DADOS_EXEMPLO.nome, email: null, telefone: null, tem_login: false, titulo_id: null, titulo: 'Evangelista',
         igreja_id: null, igreja: null, funcao: null, jubilado: false, pastor_presidente: false, categoria_contribuicao: 'nao_presidente',
       },
@@ -45,6 +47,7 @@ describe('o alto da ficha do ministro', () => {
       pendencias,
     }
     const pacote = { fim_mandato: null, texto_verso: '', modelo: null, modelos: {}, credenciais: [{ ...DADOS_EXEMPLO, pendencias }] }
+    telas.desenhados.length = 0
     telas.cargaPronta.atual = { situacao: 'ok', dados: { ficha, foto, titulos: [], igrejas: [], valores: [], situacao: null, aLigar: null, suspensao: null, ...pacote } }
     return renderToStaticMarkup(
       h(
@@ -68,6 +71,20 @@ describe('o alto da ficha do ministro', () => {
     }
   })
 
+  it('só o associado ativo tem o botão: na ficha do desligado e na do falecido, ele não aparece, com ou sem foto', () => {
+    for (const situacao of ['desligado', 'falecido'] as const) {
+      for (const foto of [null, `pessoas/${PESSOA}/foto-1.jpg`]) {
+        for (const aba of ['', '/igreja', '/acesso']) assert.deepEqual(botoes(desenhar(foto, [], aba, situacao)), [], `${situacao}, ${foto}, ${aba}`)
+      }
+    }
+  })
+
+  it('o botão da ficha diz que a foto é de outra pessoa (a recusa fala com a secretaria, e não com o candidato)', () => {
+    desenhar(null, [])
+    const achados = telas.desenhados.filter((e) => 'temFoto' in e.props)
+    assert.deepEqual(achados.map((e) => e.props.propria), [false])
+  })
+
   it('o aviso do que falta para a credencial leva ao botão, na aba Dados e na aba Credencial', () => {
     telas.ITENS_MENU.find((i) => i.caminho === '/credenciais')!.pronto = true
     for (const aba of ['', '/credencial']) {
@@ -84,6 +101,8 @@ describe('a troca da foto', () => {
   /** O que o Supabase de mentira responde: a credencial atual da pessoa e o que falha. */
   let credencial: { codigo: string; foto_publica: string | null } | null
   let falha: RegExp | null
+  /** a resposta do armazenamento quando a política recusa */
+  let recusado: boolean
   let pedidos: string[]
   let gravado: unknown
 
@@ -95,6 +114,7 @@ describe('a troca da foto', () => {
       if (url.origin !== BANCO) return original(entrada, opcoes)
       const linha = `${pedido.method} ${decodeURIComponent(url.pathname)}`.replace(/foto-\d+/, 'foto-N')
       pedidos.push(linha)
+      if (recusado && linha.includes('/object/documentos/')) return Response.json({ statusCode: '403', error: 'Unauthorized', message: 'new row violates row-level security policy' }, { status: 400 })
       if (falha?.test(linha)) return Response.json({ message: 'falhou de propósito', error: 'x', statusCode: '500' }, { status: 500 })
       if (url.pathname === '/rest/v1/pessoas') gravado = await pedido.json()
       if (url.pathname === '/rest/v1/credenciais') {
@@ -113,6 +133,7 @@ describe('a troca da foto', () => {
   beforeEach(() => {
     credencial = { codigo: CODIGO, foto_publica: `${CODIGO}/foto-velha.jpg` }
     falha = null
+    recusado = false
     pedidos = []
     gravado = null
   })
@@ -122,7 +143,7 @@ describe('a troca da foto', () => {
   const COPIA = `POST /storage/v1/object/credenciais/${CODIGO}/foto-N.jpg`
 
   it('envia para a pasta do ministro, grava no cadastro e põe a foto nova na página do QR Code', async () => {
-    const r = await trocar(PESSOA, foto, 'jpg')
+    const r = await trocar(PESSOA, foto, 'jpg', false)
     assert.equal(r.erro, null)
     assert.deepEqual(gravado, { foto_caminho: r.dados })
     assert.match(r.dados!, new RegExp(`^pessoas/${PESSOA}/foto-\\d+\\.jpg$`))
@@ -132,22 +153,32 @@ describe('a troca da foto', () => {
 
   it('quem ainda não tem credencial: a troca não cria uma', async () => {
     credencial = null
-    assert.equal((await trocar(PESSOA, foto, 'jpg')).erro, null)
+    assert.equal((await trocar(PESSOA, foto, 'jpg', false)).erro, null)
     assert.deepEqual(pedidos, [ENVIO, 'PATCH /rest/v1/pessoas', 'GET /rest/v1/credenciais'])
   })
 
   it('se a cópia do QR Code falhar, a troca continua valendo (a cópia vai quando a credencial abrir)', async () => {
     for (const onde of [/GET \/rest\/v1\/credenciais/, /object\/sign/, /object\/credenciais/, /registrar_foto_publica/]) {
       falha = onde
-      assert.equal((await trocar(PESSOA, foto, 'jpg')).erro, null, String(onde))
+      assert.equal((await trocar(PESSOA, foto, 'jpg', false)).erro, null, String(onde))
     }
+  })
+
+  it('o armazenamento recusou: a secretaria lê o motivo dela; o próprio, o de sempre', async () => {
+    recusado = true
+    const daSecretaria = await trocar(PESSOA, foto, 'jpg', false)
+    assert.match(daSecretaria.erro!, /só a secretaria e a presidência enviam a foto de um ministro, e só de associado ativo/)
+    assert.doesNotMatch(daSecretaria.erro!, /Procure a secretaria|ainda não é associado/)
+    const doProprio = await trocar(PESSOA, foto, 'jpg', true)
+    assert.equal(doProprio.erro, 'O envio foi recusado: limite de arquivos atingido para quem ainda não é associado. Procure a secretaria.')
+    assert.deepEqual(pedidos, [ENVIO, ENVIO], 'sem o arquivo, o cadastro não muda')
   })
 
   it('se o envio ou o cadastro falharem, diz o erro e não mexe na foto do QR Code', async () => {
     for (const onde of [/object\/documentos/, /PATCH/]) {
       falha = onde
       pedidos = []
-      assert.notEqual((await trocar(PESSOA, foto, 'jpg')).erro, null, String(onde))
+      assert.notEqual((await trocar(PESSOA, foto, 'jpg', false)).erro, null, String(onde))
       assert.ok(!pedidos.some((p) => p.includes('credenciais') || p.includes('registrar_foto_publica')), String(onde))
     }
   })
