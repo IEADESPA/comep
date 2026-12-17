@@ -23,6 +23,7 @@ import {
 import { ok } from '../../dados/cliente'
 import type { Perfil } from '../../dados/perfis'
 import { formatarReais } from '../../dados/configuracoes'
+import { NINGUEM_DESFAZ_O_PROPRIO, painelModelos } from '../../dados/credencial'
 import { useCarregar } from '../../estado/useCarregar'
 import { useUmaVez } from '../../estado/useUmaVez'
 import { formatarData, hojeIso } from '../../utilitarios/formatos'
@@ -139,11 +140,13 @@ function montarExtrato(
 export function ExtratoCaixa({
   pessoaId,
   perfis,
+  igrejasEmQueSouParte,
   concluir,
   somenteLeitura,
 }: {
   pessoaId: string
   perfis: readonly Perfil[]
+  igrejasEmQueSouParte: string[]
   concluir: Concluir
   somenteLeitura: boolean
 }) {
@@ -168,6 +171,7 @@ export function ExtratoCaixa({
       irPara={irPara}
       pessoaId={pessoaId}
       perfis={perfis}
+      igrejasEmQueSouParte={igrejasEmQueSouParte}
       concluir={concluir}
       somenteLeitura={somenteLeitura}
     />
@@ -180,6 +184,7 @@ function ConteudoExtrato({
   irPara,
   pessoaId,
   perfis,
+  igrejasEmQueSouParte,
   concluir,
   somenteLeitura,
 }: {
@@ -188,6 +193,7 @@ function ConteudoExtrato({
   irPara: (m: string) => void
   pessoaId: string
   perfis: readonly Perfil[]
+  igrejasEmQueSouParte: string[]
   concluir: Concluir
   somenteLeitura: boolean
 }) {
@@ -207,7 +213,12 @@ function ConteudoExtrato({
     if (categorias.erro !== null) return categorias
     if (lancamentos.erro !== null) return lancamentos
     if (periodo.erro !== null) return periodo
-    return ok({ contas: contas.dados, categorias: categorias.dados, lancamentos: lancamentos.dados, periodo: periodo.dados })
+    // #173: o pagamento do modelo exclusivo de uma igreja em que sou parte, outra pessoa cancela. Sem os modelos, o extrato abre
+    // assim mesmo, e o banco recusa com o mesmo texto.
+    const temModelo = !somenteLeitura && igrejasEmQueSouParte.length > 0 && lancamentos.dados.some((l) => l.origem === 'modelo_exclusivo')
+    const modelos = temModelo ? ((await painelModelos()).dados?.modelos ?? []) : []
+    const meus = modelos.filter((m) => m.igreja_id !== null && igrejasEmQueSouParte.includes(m.igreja_id)).map((m) => m.lancamento_id)
+    return ok({ contas: contas.dados, categorias: categorias.dados, lancamentos: lancamentos.dados, periodo: periodo.dados, meus })
   })
   const concluirERecarregar: Concluir = (r, sucesso) => {
     const certo = concluir(r, sucesso)
@@ -217,7 +228,7 @@ function ConteudoExtrato({
 
   return (
     <MostrarCarga carga={carga} recarregar={recarregar}>
-      {({ contas, categorias, lancamentos, periodo }) => {
+      {({ contas, categorias, lancamentos, periodo, meus }) => {
         const dias = montarExtrato(lancamentos, periodo.aberturas, periodo.saldo_inicio, verDesfeitos, origem)
         const origensDoMes = [...new Set(lancamentos.map((l) => l.origem ?? 'avulso'))]
         const total = contas.reduce((t, c) => t + Number(c.saldo), 0)
@@ -344,7 +355,14 @@ function ConteudoExtrato({
                       <h3>{diaPorExtenso(dia)}</h3>
                       <ul aria-label={`Lançamentos de ${diaPorExtenso(dia)}`}>
                         {linhas.map((l) => (
-                          <LinhaDoExtrato key={l.chave} l={l} perfis={perfis} concluir={concluirERecarregar} somenteLeitura={somenteLeitura} />
+                          <LinhaDoExtrato
+                            key={l.chave}
+                            l={l}
+                            perfis={perfis}
+                            meu={l.linha !== null && meus.includes(l.linha.id)}
+                            concluir={concluirERecarregar}
+                            somenteLeitura={somenteLeitura}
+                          />
                         ))}
                       </ul>
                     </div>
@@ -385,11 +403,14 @@ function ConteudoExtrato({
 function LinhaDoExtrato({
   l,
   perfis,
+  meu,
   concluir,
   somenteLeitura,
 }: {
   l: LinhaExtrato
   perfis: readonly Perfil[]
+  /** o pagamento do modelo exclusivo de uma igreja em que sou parte */
+  meu: boolean
   concluir: Concluir
   somenteLeitura: boolean
 }) {
@@ -438,7 +459,8 @@ function LinhaDoExtrato({
       </span>
       <Valor tipo={l.tipo === 'saida' ? 'saida' : 'entrada'} valor={l.valor} neutro={l.tipo === 'transferencia'} />
       <span className="fin-saldo-depois">{l.saldoDepois !== undefined ? formatarReais(l.saldoDepois) : ''}</span>
-      {podeCancelar && (
+      {podeCancelar && meu && <span className="detalhe fin-linha-largura">{NINGUEM_DESFAZ_O_PROPRIO}</span>}
+      {podeCancelar && !meu && (
         <details className="acao-recolhida fin-linha-largura">
           <summary>Cancelar lançamento</summary>
           <form

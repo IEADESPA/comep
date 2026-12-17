@@ -30,6 +30,7 @@ Depois da reunião de 14/12/2026:
 - **"Parar de receber neste aparelho" agora dura** (issue #159): em Meu perfil › Avisos, quem para de receber num aparelho continua sem receber nele até ligar de novo. Antes, os avisos voltavam ao abrir o Início.
 - **Sair e entrar de novo logo em seguida não deixa mais a tela parada no "Carregando…"** (issue #164), mesmo com o servidor demorando a responder.
 - **Meu perfil › Avisos confere no sistema, e não só no navegador, se este aparelho recebe os avisos** (issue #166). Quando ele não recebe, a tela diz isso e mostra o botão "Receber os avisos neste aparelho"; se for preciso entrar de novo no sistema antes, ela avisa.
+- **O pagamento do modelo exclusivo da credencial é registrado por outra pessoa** (issue #173): quem é da tesouraria ou da presidência e preside a igreja que paga, ou tem o acesso "Recibos" dela, não registra nem desfaz esse pagamento; outra pessoa da tesouraria ou da presidência faz, como já era nas contribuições. Também espera outra pessoa quem está sem a ficha de associado ativa e tem ou teve ligação com a igreja. A tela diz isso no lugar do botão. Os pagamentos já registrados não mudam.
 
 Da Onda 1, que não vai à produção na semana da reunião:
 

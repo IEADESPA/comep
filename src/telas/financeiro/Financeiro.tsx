@@ -43,7 +43,7 @@ const COLUNA_DO_CONSELHO = {
   },
 }
 
-type Contexto = { pessoaId: string; perfis: Perfil[]; opera: boolean; concluir: Concluir }
+type Contexto = { pessoaId: string; perfis: Perfil[]; igrejasEmQueSouParte: string[]; opera: boolean; concluir: Concluir }
 
 type Tela = {
   funcao: string
@@ -102,7 +102,9 @@ const TELAS: Record<string, Tela> = {
   caixa: {
     funcao: 'Caixa',
     titulo: 'Lançamentos',
-    conteudo: (c) => <ExtratoCaixa pessoaId={c.pessoaId} perfis={c.perfis} concluir={c.concluir} somenteLeitura={!c.opera} />,
+    conteudo: (c) => (
+      <ExtratoCaixa pessoaId={c.pessoaId} perfis={c.perfis} igrejasEmQueSouParte={c.igrejasEmQueSouParte} concluir={c.concluir} somenteLeitura={!c.opera} />
+    ),
   },
   'caixa/contas': { funcao: 'Caixa', titulo: 'Contas e saldos', conteudo: (c) => <ContasESaldos somenteLeitura={!c.opera} /> },
   'caixa/transferencias': {
@@ -115,7 +117,7 @@ const TELAS: Record<string, Tela> = {
     titulo: 'Modelos exclusivos',
     // sem a linha de baixo, como no desenho da rodada 43 (tela 10.15): o cartão "De onde sai o recibo da igreja" explica
     soQuemOpera: true,
-    conteudo: (c) => <ModelosExclusivosNoCaixa concluir={c.concluir} />,
+    conteudo: (c) => <ModelosExclusivosNoCaixa igrejasEmQueSouParte={c.igrejasEmQueSouParte} concluir={c.concluir} />,
   },
   despesas: {
     funcao: 'Despesas a autorizar',
@@ -163,10 +165,12 @@ export function Financeiro() {
   // /financeiro (ou um endereço que não existe) abre o que espera alguém: os comprovantes, para quem opera;
   // a prestação de contas, para o Conselho Fiscal (os comprovantes a conferir não são dele — Art. 14: só leitura)
   if (!tela || (tela.soQuemOpera && !opera)) return <Navigate to={opera ? '/financeiro/comprovantes' : '/financeiro/prestacao'} replace />
-  return <TelaDoFinanceiro key={chave} tela={tela} pessoaId={estado.conta.conta.pessoaId} perfis={perfis} opera={opera} />
+  const { pessoaId, igrejasEmQueSouParte } = estado.conta.conta
+  return <TelaDoFinanceiro key={chave} tela={tela} pessoaId={pessoaId} perfis={perfis} igrejasEmQueSouParte={igrejasEmQueSouParte} opera={opera} />
 }
 
-function TelaDoFinanceiro({ tela, pessoaId, perfis, opera }: { tela: Tela; pessoaId: string; perfis: Perfil[]; opera: boolean }) {
+function TelaDoFinanceiro({ tela, ...quem }: { tela: Tela } & Omit<Contexto, 'concluir'>) {
+  const { opera } = quem
   const [retorno, setRetorno] = useState<{ sucesso?: string; erro?: string }>({})
   const [versao, setVersao] = useState(0)
   const [exercicio] = useExercicio()
@@ -177,7 +181,7 @@ function TelaDoFinanceiro({ tela, pessoaId, perfis, opera }: { tela: Tela; pesso
     if (r.erro === null) setVersao((v) => v + 1)
     return r.erro === null
   }
-  const conteudo = tela.conteudo({ pessoaId, perfis, opera, concluir })
+  const conteudo = tela.conteudo({ ...quem, concluir })
   if (!larga && (tela.cheiaNoCelular === true || (tela.cheiaNoCelular && parametros.has(tela.cheiaNoCelular))))
     return <div className="tela-nova fin-tela">{conteudo}</div>
   const avisoDoConselho =
