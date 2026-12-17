@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import type { Resultado } from '../dados/cliente'
 
-export type Parte<T> = { itens: T[]; temMais: boolean }
+/** `aviso`: o que a pessoa precisa saber da lista toda (por exemplo, que a busca não trouxe tudo) */
+export type Parte<T> = { itens: T[]; temMais: boolean; aviso?: string | null }
 
 export type EmPartes<T> = {
   itens: T[]
@@ -10,6 +11,7 @@ export type EmPartes<T> = {
   carregando: boolean
   /** a última busca falhou: `carregarMais` pede a mesma parte de novo */
   erro: string | null
+  aviso: string | null
   carregarMais: () => void
 }
 
@@ -23,6 +25,7 @@ export function useEmPartes<T>(buscar: (ultimo: T | null) => Promise<Resultado<P
   const [temMais, setTemMais] = useState(false)
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState<string | null>(null)
+  const [aviso, setAviso] = useState<string | null>(null)
   const [pedido, setPedido] = useState(0)
 
   useEffect(() => {
@@ -34,6 +37,7 @@ export function useEmPartes<T>(buscar: (ultimo: T | null) => Promise<Resultado<P
       if (r.erro !== null) return
       setItens((antes) => [...antes, ...r.dados.itens])
       setTemMais(r.dados.temMais)
+      setAviso(r.dados.aviso ?? null)
     })
     return () => {
       ativo = false
@@ -47,5 +51,5 @@ export function useEmPartes<T>(buscar: (ultimo: T | null) => Promise<Resultado<P
     setCarregando(true)
     setPedido((p) => p + 1)
   }
-  return { itens, temMais, carregando, erro, carregarMais }
+  return { itens, temMais, carregando, erro, aviso, carregarMais }
 }

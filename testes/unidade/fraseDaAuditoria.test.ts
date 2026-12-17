@@ -60,6 +60,12 @@ test('o motivo de dar e de tirar um perfil aparece à parte', () => {
   assert.deepEqual(m.antesEDepois(tirou, NOMES), { pares: [{ campo: null, antes: 'Em uso', depois: 'Arquivado' }], motivos: [{ campo: 'Motivo da retirada', valor: 'Voltou a secretária' }] })
 })
 
+test('devolver um perfil é "a" alguém, como dar; tirar é "de" alguém', () => {
+  const volta = mudou('perfis_acesso', { perfil: 'secretaria', pessoa_id: LUCAS }, { arquivado_em: '2026-12-01T12:00:00Z' }, { arquivado_em: null })
+  assert.equal(frase(volta), 'Devolveu o perfil Secretaria a Lucas Moraes')
+  assert.equal(frase(volta, {}), 'Devolveu o perfil Secretaria')
+})
+
 test('arquivar e desarquivar são coisas diferentes', () => {
   const ida = mudou('igrejas', { nome: 'Igreja Vida Nova' }, { arquivado_em: null }, { arquivado_em: '2026-12-01T12:00:00Z' })
   const volta = mudou('igrejas', { nome: 'Igreja Vida Nova' }, { arquivado_em: '2026-12-01T12:00:00Z' }, { arquivado_em: null })
@@ -72,6 +78,11 @@ test('o que o registro guarda protegido continua protegido, na frase e no painel
   const r = mudou('pessoas', { nome: 'Lucas Moraes' }, { cpf: '(protegido)' }, { cpf: '(protegido — alterado)' })
   assert.equal(frase(r), 'Mudou o CPF do cadastro de Lucas Moraes')
   assert.deepEqual(m.antesEDepois(r, NOMES).pares, [{ campo: 'CPF', antes: 'Protegido: não aparece aqui', depois: 'Protegido: não aparece aqui' }])
+})
+
+test('o motivo protegido também só diz que existe', () => {
+  const r = criou('perfis_acesso', { perfil: 'secretaria', pessoa_id: LUCAS, motivo: '(protegido)' })
+  assert.deepEqual(m.antesEDepois(r, {}).motivos, [{ campo: 'Motivo', valor: 'Protegido: não aparece aqui' }])
 })
 
 test('texto, data, dinheiro, sim e não, ligação, mês e código: cada um como se escreve', () => {

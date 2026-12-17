@@ -7,6 +7,8 @@ import { useSessao } from '../../estado/contexto'
 export const EDITAM_LISTAS: readonly Perfil[] = ['secretaria', 'presidencia', 'admin_tecnico']
 /** Os valores, os vencimentos e o caixa: a tesouraria e a presidência. */
 export const EDITAM_VALORES: readonly Perfil[] = ['tesouraria', 'presidencia']
+/** Quem lê o cadastro das pessoas (o nome, o telefone, o e-mail). Na Auditoria, quem não lê vê que o dado existe, e não o valor. */
+export const LEEM_PESSOAS: readonly Perfil[] = ['secretaria', 'presidencia']
 
 export function usePerfisDaConta(): readonly Perfil[] {
   const { estado } = useSessao()

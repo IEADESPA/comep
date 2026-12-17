@@ -1,6 +1,6 @@
 // Os nomes em português de tudo o que a auditoria registra: as áreas (as tabelas), os campos (as colunas) e os códigos. É o
 // que deixa a tela Auditoria sem nada técnico (#180). Os códigos que as outras telas já traduzem vêm dos dicionários delas.
-// Tabela, coluna ou código novo sem nome aqui faz o testes/banco/auditoria.test.ts falhar.
+// Tabela, coluna ou código novo sem nome aqui faz o testes/banco/auditoria_nomes.test.ts falhar.
 import { NOME_DA_FORMA_ADMISSAO, NOME_DA_SITUACAO } from './associados'
 import { NOME_DA_TRADICAO } from './cadastros'
 import { NOME_DA_SITUACAO_LANCAMENTO } from './caixa'
@@ -292,7 +292,7 @@ export const AREAS: Record<string, AreaDaAuditoria> = {
     nome: 'Perfis de acesso',
     coisa: `o perfil[ {perfil}]${daPessoa}`,
     criar: 'Deu o perfil[ {perfil}][ a {pessoa_id}]',
-    quando: { arquivado_em: 'Tirou {}', 'arquivado_em=': 'Devolveu {}' },
+    quando: { arquivado_em: 'Tirou {}', 'arquivado_em=': 'Devolveu o perfil[ {perfil}][ a {pessoa_id}]' },
   },
   dados_comep: { onde: 'Configurações', nome: 'Dados do COMEP', coisa: 'o COMEP' },
   valores_contribuicao: { onde: 'Configurações', nome: 'Valores da contribuição', coisa: 'o valor da contribuição[ ({categoria}, {tipo})]', criar: 'Lançou {}[: {valor}]', quando: { assembleia_informada_em: 'Informou a assembleia que aprovou {}' } },
@@ -556,3 +556,41 @@ export const LIGACOES: Record<string, string> = {
   encontro_id: 'encontros', orcamento_encontro_id: 'encontros', evento_id: 'eventos', votacao_id: 'votacoes', associado_id: 'associados', 'pedidos_associacao_itens.pedido_id': 'pedidos_associacao',
 }
 export const ligacaoDe = (tabela: string, coluna: string): string | null => (escondido(tabela, coluna) ? null : (LIGACOES[`${tabela}.${coluna}`] ?? LIGACOES[coluna] ?? null))
+
+/** Os campos em que alguém escreve um nome, sem ligar ao cadastro, e os títulos: a busca olha dentro deles. */
+export const NOMES_ESCRITOS = [
+  'nome', 'titulo', 'descricao', 'presidente_nome', 'nomes_conhecidos', 'recebido_por_nome', 'cancelado_por_nome', 'retirado_por_nome', 'responsavel', 'igreja', 'igreja_informada',
+]
+
+/** As áreas das ligações e dos nomes escritos que só poucas têm: a busca nem abre o registro das outras, e fica rápida. */
+export const SO_NAS_AREAS: Record<string, string[]> = {
+  autor_id: ['avisos', 'comissao_registros', 'pedidos_age'], responsavel_id: ['eventos', 'igreja_filiais'], solicitante_id: ['emprestimos'], associado_id: ['desligamentos'],
+  desligamento_pessoa_id: ['deliberacoes', 'encontro_pauta'], jubilacao_pessoa_id: ['encontro_pauta'], pedido_id: ['pedidos_associacao_itens'], igreja_pedida_id: ['pedidos_correcao'],
+  exclusivo_igreja_id: ['credencial_modelos'], presidente_nome: ['igrejas'], nomes_conhecidos: ['igrejas'], recebido_por_nome: ['recibos'], cancelado_por_nome: ['recibos'],
+  retirado_por_nome: ['emprestimos'], responsavel: ['plano_atividades'], igreja: ['evento_inscricoes'], igreja_informada: ['ministros_a_ligar', 'pedidos_associacao', 'pedidos_troca_igreja'],
+}
+
+/**
+ * Os textos que falam da entidade, e não de uma pessoa: a área inteira, ou só 'tabela.coluna'. Todo outro texto que alguém
+ * escreveu (nome, telefone, e-mail, endereço, observação, motivo, recado…) é dado de pessoa, e o campo novo também.
+ */
+export const SEM_DADO_DE_PESSOA = new Set([
+  'bairros', 'categorias_financeiras', 'config_credencial', 'config_patrimonio', 'contas_financeiras', 'credencial_modelos', 'dados_comep', 'denominacoes', 'modelos_credencial', 'orcamentos',
+  'reajustes_cobrancas', 'termos_uso', 'titulos_ministeriais', 'valores_contribuicao', 'comissoes.nome', 'comissoes.area', 'comissoes.finalidade', 'encontros.titulo', 'encontros.local',
+  'eventos.titulo', 'eventos.descricao', 'eventos.local', 'igrejas.nome', 'igrejas.sigla', 'patrimonio_itens.nome', 'patrimonio_itens.categoria',
+])
+/** Os números que também apontam uma pessoa: o de registro, e a localização do ponto de encontro, que pode ser a casa dela. */
+const NUMERO_DE_PESSOA = new Set(['numero_registro', 'latitude', 'longitude'])
+
+const ehTextoDePessoa = (tabela: string, coluna: string) => !SEM_DADO_DE_PESSOA.has(tabela) && !SEM_DADO_DE_PESSOA.has(`${tabela}.${coluna}`)
+
+/** O valor que quem não lê o cadastro das pessoas não vê. A data, o código, o sim e não, o dinheiro e o arquivo, que já não aparece, ficam de fora. */
+export function ehDadoDePessoa(tabela: string, coluna: string, valor: unknown): boolean {
+  if (NUMERO_DE_PESSOA.has(coluna)) return valor !== null && valor !== undefined
+  if (typeof valor !== 'string' || /^\d{4}-\d\d-\d\d(T|$)/.test(valor)) return false
+  if (escondido(tabela, coluna) || ligacaoDe(tabela, coluna) || ARQUIVOS.has(coluna) || codigosDe(tabela, coluna)?.[valor]) return false
+  return ehTextoDePessoa(tabela, coluna)
+}
+
+/** As áreas em que o texto da coluna fica à vista de todos os que leem a auditoria */
+export const areasSemDadoDePessoa = (coluna: string): string[] => Object.keys(AREAS).filter((tabela) => !ehTextoDePessoa(tabela, coluna))

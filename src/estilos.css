@@ -3160,7 +3160,8 @@ a.lista-item:hover {
 }
 
 /* ---------- Administração › Auditoria (28.1, aprovada em 21/11/2026) ----------
-   Computador: a busca com o período, a tabela (Quando, Quem, Onde, O que fez) e o painel "O antes e o depois" ao lado.
+   Computador: a busca com o período, a tabela (Quando, Quem, Onde, O que fez) e o painel "O antes e o depois" ao lado. Na
+   janela estreita (o tablet deitado, o notebook com zoom), a lista fica em cartões, com o painel ainda ao lado.
    Celular: a busca, o período de largura inteira, a lista em cartões e o painel numa tela própria. */
 .auditoria-filtros {
   display: flex;
@@ -3194,10 +3195,17 @@ a.lista-item:hover {
 }
 
 .auditoria-lista {
+  container-type: inline-size;
   min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 14px;
+}
+
+.auditoria-aviso {
+  margin: 0;
+  font-size: 13px;
+  color: var(--cor-texto-suave);
 }
 
 .tabela-auditoria {
@@ -3254,6 +3262,24 @@ a.lista-item:hover {
   font-size: 12.5px;
   font-variant-numeric: tabular-nums;
   color: var(--cor-texto-suave);
+}
+
+/* o cartão: o quando e o onde em cima; embaixo, quem e o que fez */
+.linha-auditoria > strong,
+.linha-auditoria-fez {
+  grid-column: 1 / -1;
+}
+
+.linha-auditoria > strong {
+  order: 1;
+}
+
+.linha-auditoria-fez {
+  order: 2;
+}
+
+.tabela-auditoria-cabecalho {
+  display: none;
 }
 
 /* o nome comprido de um módulo quebra a linha dentro da etiqueta */
@@ -3331,20 +3357,6 @@ a.lista-item:hover {
   .auditoria-filtros .segmentado > button {
     min-height: 44px;
   }
-
-  /* o cartão: o quando e o onde em cima; embaixo, quem e o que fez */
-  .linha-auditoria > strong,
-  .linha-auditoria-fez {
-    grid-column: 1 / -1;
-  }
-
-  .linha-auditoria > strong {
-    order: 1;
-  }
-
-  .linha-auditoria-fez {
-    order: 2;
-  }
 }
 
 @media (min-width: 900px) {
@@ -3352,28 +3364,37 @@ a.lista-item:hover {
     grid-template-columns: minmax(0, 1fr) 290px;
   }
 
-  .tabela-auditoria-cabecalho,
-  .linha-auditoria {
-    display: grid;
-    grid-template-columns: 110px minmax(0, 1fr) 150px minmax(0, 1.6fr);
-    gap: 12px;
-    align-items: center;
-    padding: 4px 18px;
-  }
+  /* a tabela, quando as quatro colunas cabem (a janela de uns 1.220 px para cima) */
+  @container (min-width: 600px) {
+    .tabela-auditoria-cabecalho,
+    .linha-auditoria {
+      display: grid;
+      grid-template-columns: 110px minmax(0, 1fr) 150px minmax(0, 1.6fr);
+      gap: 12px;
+      align-items: center;
+      padding: 4px 18px;
+    }
 
-  .tabela-auditoria-cabecalho {
-    padding-top: 10px;
-    padding-bottom: 10px;
-    background: var(--cor-fundo);
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-    color: var(--cor-texto-suave);
-  }
+    .tabela-auditoria-cabecalho {
+      padding-top: 10px;
+      padding-bottom: 10px;
+      background: var(--cor-fundo);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--cor-texto-suave);
+    }
 
-  .linha-auditoria {
-    min-height: 46px;
+    .linha-auditoria {
+      min-height: 46px;
+    }
+
+    .linha-auditoria > strong,
+    .linha-auditoria-fez {
+      grid-column: auto;
+      order: 0;
+    }
   }
 }
 

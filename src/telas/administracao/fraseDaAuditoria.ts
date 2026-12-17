@@ -186,5 +186,5 @@ export function antesEDepois(r: Registro, nomes: Nomes): { pares: Par[]; motivos
       pares.push(oQue ? { campo: nome(c), antes: `${oQue} anterior`, depois: `${oQue} novo` } : { campo: nome(c), antes: a, depois: b })
     }
   }
-  return { pares, motivos: motivos.map((c) => ({ campo: nome(c), valor: String(depois[c]) })) }
+  return { pares, motivos: motivos.map((c) => ({ campo: nome(c), valor: ler(r.tabela, c, depois[c], nomes)!.painel })) }
 }

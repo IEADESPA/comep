@@ -4,12 +4,13 @@ import { Carregando } from '../../componentes/Basicos'
 import { Icone } from '../../componentes/Icone'
 import { CabecalhoFuncao } from '../../componentes/MenuDoModulo'
 import { Chip } from '../../componentes/Telas'
-import { comecoDoPeriodo, listarAuditoria, type PeriodoDaAuditoria, type RegistroLido } from '../../dados/auditoria'
+import { comecoDoPeriodo, listarAuditoria, MAIOR_BUSCA, type PeriodoDaAuditoria, type RegistroLido } from '../../dados/auditoria'
 import { AREAS, MODULOS_DA_AUDITORIA } from '../../dados/nomesDaAuditoria'
 import { useEmPartes } from '../../estado/useEmPartes'
 import { useTelaLarga } from '../../estado/useTelaLarga'
 import { diaMes, formatarDataDeInstante, hojeIso } from '../../utilitarios/formatos'
 import { antesEDepois, diaEHoraPorExtenso, fraseDoRegistro, ondeFoi, type Campo } from './fraseDaAuditoria'
+import { algumDe, LEEM_PESSOAS, usePerfisDaConta } from './quemMuda'
 
 // Administração › Auditoria (28.1, aprovada em 21/11/2026; construída na #180).
 // A busca por pessoa ou assunto, o período, a tabela (Quando, Quem, Onde, O que fez) e "O antes e o depois". No computador,
@@ -43,7 +44,10 @@ export function Auditoria() {
   const [texto, setTexto] = useState('')
   const [procurado, setProcurado] = useState('')
   const [periodo, setPeriodo] = useState<PeriodoDaAuditoria>('semana')
+  // cada toque no período é uma lista nova: o "Hoje" vira com a meia-noite, e tocar de novo traz o que acabou de acontecer
+  const [toques, setToques] = useState(0)
   const [escolhido, setEscolhido] = useState<RegistroLido | null>(null)
+  const vePessoas = algumDe(usePerfisDaConta(), LEEM_PESSOAS)
 
   useEffect(() => {
     const espera = window.setTimeout(() => setProcurado(texto.trim()), ESPERA_MS)
@@ -58,6 +62,11 @@ export function Auditoria() {
     // quem rola é a área do conteúdo (o <main> do Layout)
     corpo.current?.closest('main')?.scrollTo(0, naTelaDele ? 0 : rolagem.current)
   }, [naTelaDele])
+
+  // o endereço de um registro sem registro aberto (a página recarregada) vira o da lista: o próximo "voltar" não cai nele
+  useEffect(() => {
+    if (escolhido === null && parametros.has('registro')) navigate({ search: '' }, { replace: true })
+  }, [escolhido, parametros, navigate])
 
   function abrir(r: RegistroLido) {
     setEscolhido(r)
@@ -85,6 +94,7 @@ export function Auditoria() {
                 list="auditoria-assuntos"
                 aria-label="Buscar por pessoa ou assunto"
                 placeholder="Buscar por pessoa ou assunto"
+                maxLength={MAIOR_BUSCA}
                 value={texto}
                 onChange={(e) => mudarFiltro(() => setTexto(e.target.value))}
               />
@@ -96,7 +106,17 @@ export function Auditoria() {
             </label>
             <div className="segmentado" role="group" aria-label="Período">
               {PERIODOS.map((p) => (
-                <button key={p.periodo} type="button" aria-pressed={p.periodo === periodo} onClick={() => mudarFiltro(() => setPeriodo(p.periodo))}>
+                <button
+                  key={p.periodo}
+                  type="button"
+                  aria-pressed={p.periodo === periodo}
+                  onClick={() =>
+                    mudarFiltro(() => {
+                      setPeriodo(p.periodo)
+                      setToques((n) => n + 1)
+                    })
+                  }
+                >
                   {p.nome}
                 </button>
               ))}
@@ -106,7 +126,7 @@ export function Auditoria() {
           {texto.trim() !== procurado ? (
             <Carregando />
           ) : (
-            <ListaDaAuditoria key={`${periodo} ${procurado}`} texto={procurado} periodo={periodo} escolhido={escolhido} larga={larga} aoAbrir={abrir} />
+            <ListaDaAuditoria key={`${toques} ${procurado}`} texto={procurado} periodo={periodo} vePessoas={vePessoas} escolhido={escolhido} larga={larga} aoAbrir={abrir} />
           )}
         </div>
       </div>
@@ -117,30 +137,37 @@ export function Auditoria() {
 function ListaDaAuditoria({
   texto,
   periodo,
+  vePessoas,
   escolhido,
   larga,
   aoAbrir,
 }: {
   texto: string
   periodo: PeriodoDaAuditoria
+  vePessoas: boolean
   escolhido: RegistroLido | null
   larga: boolean
   aoAbrir: (r: RegistroLido) => void
 }) {
-  const [doPeriodo] = useState(() => listarAuditoria({ texto, desde: comecoDoPeriodo(periodo) }))
-  const [deSempre] = useState(() => listarAuditoria({ texto, desde: null }))
+  const [doPeriodo] = useState(() => listarAuditoria({ texto, desde: comecoDoPeriodo(periodo), vePessoas }))
+  const [deSempre] = useState(() => listarAuditoria({ texto, desde: null, vePessoas }))
   // "Ver os mais antigos": a mesma lista continua, do último registro para trás, sem o começo do período
   const [antigos, setAntigos] = useState(false)
-  const { itens, temMais, carregando, erro, carregarMais } = useEmPartes<RegistroLido>(antigos ? deSempre : doPeriodo)
+  const { itens, temMais, carregando, erro, aviso, carregarMais } = useEmPartes<RegistroLido>(antigos ? deSempre : doPeriodo)
   const aberto = escolhido ?? itens.at(0)
   const quando = antigos ? '' : ` ${PERIODOS.find((p) => p.periodo === periodo)?.vazio}`
 
   return (
     <div className={itens.length > 0 ? 'auditoria-corpo' : undefined}>
       <div className="auditoria-lista">
+        {aviso !== null && (
+          <p className="auditoria-aviso" role="status">
+            {aviso}
+          </p>
+        )}
         {itens.length > 0 && (
           <div className="tabela-auditoria">
-            <div className="tabela-auditoria-cabecalho so-computador" aria-hidden="true">
+            <div className="tabela-auditoria-cabecalho" aria-hidden="true">
               <span>Quando</span>
               <span>Quem</span>
               <span>Onde</span>
