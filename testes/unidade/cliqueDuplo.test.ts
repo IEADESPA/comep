@@ -85,11 +85,26 @@ describe('o clique duplo não responde à pergunta (#186)', () => {
     })
   }
 
-  it('nenhuma tela monta a linha da pergunta à mão: ela vem da peça Respostas, que barra o clique duplo', () => {
+  /** Os .tsx de src/ cujo código serve. */
+  const telas = (serve: (codigo: string) => boolean) => {
     const src = new URL('../../src/', import.meta.url)
-    const aMao = readdirSync(src, { recursive: true, encoding: 'utf8' })
-      .filter((arquivo) => arquivo.endsWith('.tsx') && readFileSync(new URL(arquivo.replaceAll('\\', '/'), src), 'utf8').includes('"confirmar-linha"'))
+    return readdirSync(src, { recursive: true, encoding: 'utf8' })
       .map((arquivo) => arquivo.replaceAll('\\', '/'))
-    assert.deepEqual(aMao, ['componentes/Basicos.tsx'])
+      .filter((arquivo) => arquivo.endsWith('.tsx') && serve(readFileSync(new URL(arquivo, src), 'utf8')))
+      .sort()
+  }
+
+  it('nenhuma tela monta a linha da pergunta à mão: ela vem da peça Respostas, que barra o clique duplo', () => {
+    assert.deepEqual(telas((codigo) => codigo.includes('"confirmar-linha"')), ['componentes/Basicos.tsx'])
+  })
+
+  // O limite: a tela é achada pelo nome do estado (`perguntando` ou `confirmando`, os que o sistema usa). Uma pergunta
+  // guardada com outro nome não aparece aqui.
+  it('a tela que pergunta sem a peça Respostas é uma das conferidas: nelas, o "Confirmar" não fica no lugar de quem abriu', () => {
+    assert.deepEqual(telas((codigo) => /\[(perguntando|confirmando), /.test(codigo) && !codigo.includes('<Respostas')), [
+      'telas/inscricoes/Inscricoes.tsx',
+      'telas/ministros/DetalheMinistro.tsx',
+      'telas/votacoes/Votacoes.tsx',
+    ])
   })
 })
