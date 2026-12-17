@@ -85,6 +85,19 @@ describe('a folha dos meus dados', () => {
     assert.match(texto, /Abril de 2027 · exercício 2027\/2028 · [^\n]+ \(só no histórico desde 01\/05\/2027, 09h00\)\n10\/04\/2027\nR\$ 1\.234,50\nPaga\n09\/04\/2027 · R\$ 1\.234,50 · PIX/)
   })
 
+  it('avisa, para todos e com as mesmas palavras, que a secretaria pode ter anotações que não vêm aqui, e como pedir por elas', () => {
+    const frase =
+      'A secretaria pode ter anotações internas, de trabalho, que não vêm neste arquivo. Quer saber se há alguma sobre você? Peça à secretaria, ou em Meu perfil › Privacidade, no botão "Pedir correção".'
+    for (const dados of [DADOS, { ...DADOS, contribuicoes: [] }]) assert.ok(folha(dados).includes(frase))
+  })
+
+  it('a nota dos avisos vale também para os antigos, que o sino não mostra mais', () => {
+    const aviso = { titulo: 'O seu pagamento foi confirmado', texto: null, quando: '2025-01-10T12:00:00Z', lida_em: null, arquivado_em: null }
+    const texto = folha({ ...DADOS, avisos: [aviso] })
+    assert.match(texto, /Dos avisos automáticos, vem só o título, porque o texto pode citar outra pessoa\. O sino mostra o texto dos mais novos\./)
+    assert.doesNotMatch(texto, /Você o lê no sino/)
+  })
+
   it('o que está vazio não vira linha em branco, e a folha diz onde não há registro', () => {
     const texto = folha(DADOS)
     assert.doesNotMatch(texto, /Telefone|Nome da mãe|undefined|null/)

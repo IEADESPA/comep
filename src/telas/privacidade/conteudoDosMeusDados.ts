@@ -535,7 +535,7 @@ function todasAsSecoes(d: MeusDados): Secao[] {
     },
     {
       titulo: 'Os avisos que você recebeu no sino',
-      nota: 'O texto dos avisos automáticos não vem aqui, porque pode citar outra pessoa. Você o lê no sino.',
+      nota: 'Dos avisos automáticos, vem só o título, porque o texto pode citar outra pessoa. O sino mostra o texto dos mais novos.',
       tabela: {
         colunas: ['Aviso', 'Chegou em', 'Lido em'],
         linhas: d.avisos.map((a) => [comHistorico([a.titulo, a.texto].filter(Boolean).join(': '), a), hora(a.quando), hora(a.lida_em)]),
