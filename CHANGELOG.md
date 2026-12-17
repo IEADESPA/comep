@@ -30,6 +30,7 @@ Depois da reunião de 14/12/2026:
 - **"Parar de receber neste aparelho" agora dura** (issue #159): em Meu perfil › Avisos, quem para de receber num aparelho continua sem receber nele até ligar de novo. Antes, os avisos voltavam ao abrir o Início.
 - **Sair e entrar de novo logo em seguida não deixa mais a tela parada no "Carregando…"** (issue #164), mesmo com o servidor demorando a responder.
 - **Meu perfil › Avisos confere no sistema, e não só no navegador, se este aparelho recebe os avisos** (issue #166). Quando ele não recebe, a tela diz isso e mostra o botão "Receber os avisos neste aparelho"; se for preciso entrar de novo no sistema antes, ela avisa.
+- **"Baixar os meus dados (PDF)"** (issue #98), em Meu perfil › Privacidade: o arquivo agora é um PDF em português simples, com tudo o que o COMEP guarda sobre você: o cadastro, o pedido, os títulos, as igrejas, os cargos, as contribuições, os recibos, a credencial, as assembleias, os votos abertos, os eventos, os pedidos, os avisos, os acessos e quem mexeu nos seus dados desde o começo. O nome de outras pessoas não aparece, só o papel delas. Ao tocar no botão, abre a janela de imprimir: escolha "Salvar como PDF".
 
 Da Onda 1, que não vai à produção na semana da reunião:
 
