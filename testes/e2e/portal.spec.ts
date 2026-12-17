@@ -52,6 +52,22 @@ test.describe('presidência', () => {
   })
 })
 
+test.describe('presidência, com uma busca que falha', () => {
+  test.use({ storageState: arquivoDaSessao('presidencia') })
+
+  test('o Início diz o que não carregou e mostra o resto; o "Tentar de novo" completa (#179)', async ({ page }) => {
+    const trocas = '**/rest/v1/pedidos_troca_igreja*'
+    await page.route(trocas, (rota) => rota.fulfill({ status: 400, json: { code: 'P0001', message: 'Falha simulada no teste.' } }))
+    await page.goto('painel')
+    const bloco = page.getByRole('region', { name: 'Precisa de você' })
+    await expect(bloco.getByRole('alert')).toContainText('Não carregou: os pedidos de troca de igreja. Falha simulada no teste.')
+    await expect(bloco).not.toContainText('Nada esperando por você agora.')
+    await page.unroute(trocas)
+    await bloco.getByRole('button', { name: 'Tentar de novo' }).click()
+    await expect(bloco.getByRole('alert')).toHaveCount(0)
+  })
+})
+
 test.describe('ministro', () => {
   test.use({ storageState: arquivoDaSessao('ministro') })
 
