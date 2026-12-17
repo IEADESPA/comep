@@ -193,7 +193,7 @@ export function BotaoConfirmar({
   )
 }
 
-/** Ação sem volta, na própria linha: o primeiro clique só pergunta ("Confirmar — …" ou "Não"). */
+/** Ação sem volta, na própria linha: o primeiro clique só pergunta ("Confirmar — …" ou "Não"). O foco, como no `BotaoArquivar`. */
 export function BotaoConfirmarNaLinha({
   texto,
   confirmar,
@@ -205,10 +205,10 @@ export function BotaoConfirmarNaLinha({
   aoConfirmar: () => void
   desabilitado?: boolean
 }) {
-  const [perguntando, setPerguntando] = useState(false)
+  const [perguntando, setPerguntando] = useState<boolean | null>(null)
   if (!perguntando) {
     return (
-      <button type="button" className="botao-texto" disabled={desabilitado} onClick={() => setPerguntando(true)}>
+      <button type="button" className="botao-texto" disabled={desabilitado} autoFocus={perguntando === false} onClick={() => setPerguntando(true)}>
         {texto}
       </button>
     )
@@ -226,7 +226,7 @@ export function BotaoConfirmarNaLinha({
       >
         {confirmar}
       </button>
-      <button type="button" className="botao-texto" onClick={() => setPerguntando(false)}>
+      <button type="button" className="botao-texto" autoFocus onClick={() => setPerguntando(false)}>
         Não
       </button>
     </span>

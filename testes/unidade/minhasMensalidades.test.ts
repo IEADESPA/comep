@@ -28,6 +28,7 @@ describe('Minhas mensalidades (#182)', () => {
   const fetchDeVerdade = globalThis.fetch
   let cobrancas: CobrancaFicticia[]
   let situacao: Record<string, unknown>
+  let plano: string
   let chamadas: { nome: string; corpo: Record<string, unknown> }[]
   let leituraFalha: boolean
   const janela = { location: { hash: '' }, matchMedia: () => ({ matches: true, addEventListener() {}, removeEventListener() {} }) }
@@ -45,6 +46,7 @@ describe('Minhas mensalidades (#182)', () => {
       if (caminho.endsWith('/rpc/escolher_plano')) {
         chamadas.push({ nome: 'escolher_plano', corpo })
         cobrancas = [cobranca('anual', 'anual', '2099-04-01', '2099-04-30')]
+        plano = String(corpo.p_tipo)
         return json(null)
       }
       if (caminho.endsWith('/rpc/informar_pagamento')) {
@@ -55,6 +57,7 @@ describe('Minhas mensalidades (#182)', () => {
       }
       if (caminho === COBRANCAS) return leituraFalha ? json({ code: 'XX000', message: 'falha de mentira' }, 500) : json(cobrancas)
       if (caminho === SITUACAO) return json([situacao])
+      if (caminho === '/rest/v1/planos_contribuicao') return json([{ tipo: plano }])
       if (caminho.endsWith('/rpc/meus_reajustes')) return json({ ultimo: null, cobrancas: [] })
       return json([])
     }) as typeof fetch
@@ -84,6 +87,7 @@ describe('Minhas mensalidades (#182)', () => {
     janela.location.hash = ''
     chamadas = []
     leituraFalha = false
+    plano = 'mensal'
     situacao = { pessoa_id: 'p-ficticia', categoria_contribuicao: 'nao_presidente', em_dia: true, jubilado: false, cobrancas_vencidas: 0, valor_vencido: 0 }
     cobrancas = [cobranca('mes-1', 'mensal', '2099-01-01', '2099-01-10'), cobranca('mes-2', 'mensal', '2099-02-01', '2099-02-10')]
   })
@@ -108,7 +112,7 @@ describe('Minhas mensalidades (#182)', () => {
   async function informarEmDinheiro() {
     ;(tela.achar((n) => n.tipo === 'select')[0].props.onChange as (e: object) => void)({ target: { value: 'Dinheiro' } })
     await andar()
-    tela.enviar()
+    tela.tocar(tela.achar((n) => n.tipo === 'button' && n.props.type === 'submit')[0])
     await andar()
   }
   const PARA_O_ANUAL = 'Prefiro pagar o ano inteiro (anuidade)'
@@ -179,6 +183,27 @@ describe('Minhas mensalidades (#182)', () => {
       await tocar('Pagar')
       assert.equal(tela.foco, 'Informar pagamento')
       assert.equal(tela.campo('Janeiro de 2099').props.checked, true)
+    })
+
+    it('a pergunta da troca de plano: o foco vai para o "Não", volta para o botão e não se perde ao confirmar', async () => {
+      await abrir()
+      await tocar(PARA_O_ANUAL)
+      assert.equal(tela.foco, 'Não')
+      await tocar('Não')
+      assert.equal(tela.foco, PARA_O_ANUAL)
+      await tocar(PARA_O_ANUAL)
+      await tocar(CONFIRMAR)
+      assert.equal(tela.foco, 'Prefiro pagar por mês')
+    })
+
+    it('depois de informar, com outras em aberto ou com a última: o foco fica no título do formulário', async () => {
+      await abrir()
+      for (const sobra of [1, 0]) {
+        await tocar('Pagar')
+        await informarEmDinheiro()
+        assert.equal(tela.achar((n) => n.tipo === 'form').length, sobra)
+        assert.equal(tela.foco, 'Informar pagamento')
+      }
     })
 
     it('quem vem do "Como pagar" (#informar) já abre no formulário', async () => {

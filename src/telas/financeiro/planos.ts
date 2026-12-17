@@ -64,7 +64,7 @@ export function avisoDaTroca(plano: 'mensal' | 'anual', isencao: 'mensalidade' |
   if (plano === 'mensal') return 'Plano mensal escolhido.'
   return proporcional
     ? 'Plano anual escolhido: as mensalidades deste mês até março viraram uma anuidade proporcional.'
-    : 'Plano anual escolhido: uma anuidade, que vence na data da AGO de abril.'
+    : 'Plano anual escolhido: uma anuidade só, no lugar das mensalidades.'
 }
 
 /** Dos associados ativos, quantos pagam, quantos escolheram o ano inteiro e quantos pagam por mês. */

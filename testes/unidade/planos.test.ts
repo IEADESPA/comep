@@ -118,7 +118,8 @@ describe('A troca para a anuidade de R$ 0,00 não apaga o que já venceu (#172)'
     assert.equal(avisoDaTroca('anual', 'anuidade', false), 'Plano anual escolhido: ficam isentos os meses por vencer em que a anuidade é de R$ 0,00.')
     assert.equal(avisoDaTroca('mensal', 'mensalidade', true), 'Plano mensal escolhido: ficam isentos os meses por vencer em que a mensalidade é de R$ 0,00.')
     assert.equal(avisoDaTroca('mensal', null, false), 'Plano mensal escolhido.')
-    assert.equal(avisoDaTroca('anual', null, false), 'Plano anual escolhido: uma anuidade, que vence na data da AGO de abril.')
+    // sem data: com menos de 12 meses em aberto, a anuidade é proporcional e vence antes da AGO
+    assert.equal(avisoDaTroca('anual', null, false), 'Plano anual escolhido: uma anuidade só, no lugar das mensalidades.')
     assert.equal(avisoDaTroca('anual', null, true), 'Plano anual escolhido: as mensalidades deste mês até março viraram uma anuidade proporcional.')
   })
 

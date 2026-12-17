@@ -50,6 +50,8 @@ test('a tesouraria cadastra a chave e a conta; o ministro vê em Como pagar; a p
     await expect(pix.getByRole('button', { name: 'Copiado A chave (CNPJ)' })).toBeVisible()
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('11222333000181')
     await expect(page.getByRole('region', { name: 'Depósito ou transferência' })).toContainText('Banco Exemplo (000)')
+    // com contribuição em aberto, o caminho do formulário; sem nenhuma, a página diz que não há nada a pagar
+    await expect(page.getByRole('link', { name: 'Informar pagamento' }).or(page.getByText('Nada a pagar agora.'))).toBeVisible()
 
     // a presidência: o aviso no sino, sem a chave nem a conta
     await trocarPara(page, 'presidencia')

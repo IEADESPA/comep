@@ -475,7 +475,7 @@ function Plano({
   explicacao: (tipo: 'mensal' | 'anual') => string
   aoTrocar: (tipo: 'mensal' | 'anual') => Promise<boolean>
 }) {
-  const [enviando, umaVez] = useUmaVez()
+  const [, umaVez] = useUmaVez()
   const outro = plano === 'mensal' ? 'anual' : 'mensal'
   return (
     <>
@@ -489,8 +489,8 @@ function Plano({
       {podeTrocar ? (
         <div className="plano-troca">
           <p className="detalhe">{explicacao(outro)}</p>
+          {/* sem desligar enquanto envia: o botão desligado perde o foco, e o `umaVez` já não deixa repetir */}
           <BotaoConfirmarNaLinha
-            key={outro}
             texto={
               outro === 'anual'
                 ? proporcional
@@ -499,7 +499,6 @@ function Plano({
                 : 'Prefiro pagar por mês'
             }
             confirmar={`Confirmar — mudar para o plano ${outro}`}
-            desabilitado={enviando}
             aoConfirmar={() => void umaVez(() => aoTrocar(outro))}
           />
         </div>
@@ -564,6 +563,8 @@ function InformarPagamento({
     setVersaoArquivo((v) => v + 1)
     setObservacao('')
     setInformado(true)
+    // o botão de enviar fica desligado, ou sai junto com o formulário: o foco vai para o título, perto da mensagem
+    titulo.current?.focus({ preventScroll: true })
     aoInformar()
   }
 
