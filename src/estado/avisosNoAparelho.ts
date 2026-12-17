@@ -38,9 +38,21 @@ export function ehIphoneSemInstalar(): boolean {
   return ios && !instalado
 }
 
+/**
+ * O tipo do aparelho, pelo que o navegador diz dele (a largura da tela engana: a janela estreita, o tablet). O Android só diz
+ * "Mobile" no celular. O iPad se apresenta como um Mac, e só a tela de toque, que o Mac não tem, mostra que é ele.
+ */
+function tipoDoAparelho(ua: string, toques = 0): 'Celular' | 'Tablet' | 'Computador' {
+  if (/iPad|Tablet/i.test(ua) || (/Android/i.test(ua) && !/Mobile/i.test(ua)) || (/Macintosh/i.test(ua) && toques > 1)) return 'Tablet'
+  return /Android|iPhone|iPod|Mobile/i.test(ua) ? 'Celular' : 'Computador'
+}
+
+export const tipoDesteAparelho = () => tipoDoAparelho(navigator.userAgent, navigator.maxTouchPoints)
+
 /** "Celular · Chrome", "Computador · Edge": só para a pessoa reconhecer o aparelho (este, ou o do navegador dado). */
-export function nomeDoAparelho(ua: string = navigator.userAgent): string {
-  const tipo = /iPad|Tablet/i.test(ua) ? 'Tablet' : /Android|iPhone|iPod|Mobile/i.test(ua) ? 'Celular' : 'Computador'
+export function nomeDoAparelho(navegadorDado?: string): string {
+  const ua = navegadorDado ?? navigator.userAgent
+  const tipo = navegadorDado === undefined ? tipoDesteAparelho() : tipoDoAparelho(ua)
   const navegador = /Edg\//.test(ua)
     ? 'Edge'
     : /SamsungBrowser/.test(ua)

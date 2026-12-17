@@ -146,14 +146,36 @@ describe('Meu perfil › Avisos: o interruptor e o que está gravado (P1)', () =
     await tocar(SILENCIO)
     await tocar(MURAL)
     await gravacao().responder(500)
-    // a recarga saiu com o segundo toque ainda a caminho
-    const recarga = fila.pop() as Parado
     await gravacao().responder()
     assert.deepEqual(banco, { tipos_desligados: ['mural'], silencio_noite: true })
     confere()
-    // e a leitura de antes do segundo toque, que chega atrasada, não desfaz o que ele gravou
+    // a conferência sai uma vez só, depois do último toque, e o aviso da falha continua
+    await proximo(LER).responder()
+    assert.deepEqual(fila, [])
+    confere()
+    assert.ok(tela.texto().includes('A sua escolha não mudou.'), tela.texto())
+  })
+
+  it('a conferência da falha que chega atrasada não desfaz o toque gravado depois dela', async () => {
+    await tocar(SILENCIO)
+    await gravacao().responder(500)
+    const recarga = proximo(LER)
+    await tocar(MURAL)
+    await gravacao().responder()
     assert.deepEqual(recarga.lido.tipos_desligados, [])
     await recarga.responder()
+    assert.deepEqual(banco.tipos_desligados, ['mural'])
+    confere()
+  })
+
+  it('dois toques rápidos no mesmo interruptor: uma gravação por vez, e o banco fica com o último toque (#181)', async () => {
+    await tocar(SILENCIO)
+    await tocar(SILENCIO)
+    assert.equal(fila.length, 1, 'duas gravações ao mesmo tempo podem chegar trocadas ao banco')
+    await gravacao().responder()
+    assert.equal(ligado(SILENCIO), true, 'a resposta do primeiro toque não desfaz o segundo')
+    await gravacao().responder()
+    assert.equal(banco.silencio_noite, true)
     confere()
   })
 
@@ -167,5 +189,7 @@ describe('Meu perfil › Avisos: o interruptor e o que está gravado (P1)', () =
     await proximo(LER).responder()
     assert.deepEqual(banco.tipos_desligados, ['mural', 'votacoes'])
     confere()
+    assert.ok(tela.texto().includes('Preferência guardada.'), tela.texto())
+    assert.ok(!tela.texto().includes('não mudou'), tela.texto())
   })
 })

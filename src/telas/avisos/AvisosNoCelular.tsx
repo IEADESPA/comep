@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { Carregando, Mensagem, MostrarCarga } from '../../componentes/Basicos'
 import { Icone, MarcaCaixa } from '../../componentes/Icone'
+import { Interruptor } from '../../componentes/Interruptor'
 import {
   minhasPreferenciasAvisos,
   NOME_DO_TIPO_AVISO,
@@ -21,6 +22,7 @@ import {
   type EstadoNoAparelho,
 } from '../../estado/avisosNoAparelho'
 import { useCarregar } from '../../estado/useCarregar'
+import { useEscolhas } from '../../estado/useEscolhas'
 import { formatarDataDeInstante } from '../../utilitarios/formatos'
 
 // Os avisos no celular (rodada 15, a proposta "notificacoes", aprovada em 18/11/2026; parte 11):
@@ -156,40 +158,6 @@ export function AtivarAvisos({ pessoaId }: { pessoaId: string }) {
 
 const TIPOS: readonly TipoEscolhivel[] = ['assembleias', 'votacoes', 'mensalidade', 'documentos', 'mural']
 
-function Interruptor({
-  ligado,
-  rotulo,
-  detalhe,
-  aoMudar,
-  desabilitado,
-}: {
-  ligado: boolean
-  rotulo: string
-  detalhe?: string
-  aoMudar: (v: boolean) => void
-  desabilitado?: boolean
-}) {
-  return (
-    <div className="linha-interruptor">
-      <span className="linha-interruptor-texto">
-        <span>{rotulo}</span>
-        {detalhe && <span className="detalhe">{detalhe}</span>}
-      </span>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={ligado}
-        aria-label={rotulo}
-        className="interruptor"
-        disabled={desabilitado}
-        onClick={() => aoMudar(!ligado)}
-      >
-        <span aria-hidden="true" />
-      </button>
-    </div>
-  )
-}
-
 export function PreferenciasDeAvisos({ pessoaId, pastor }: { pessoaId: string; pastor: boolean }) {
   const [carga, recarregar] = useCarregar(meusAvisos, { manterNaFalhaDaRecarga: true })
   return (
@@ -200,41 +168,7 @@ export function PreferenciasDeAvisos({ pessoaId, pastor }: { pessoaId: string; p
 }
 
 type Escolhas = Pick<PreferenciasAvisos, 'tipos_desligados' | 'silencio_noite'>
-
-/**
- * Os interruptores: mudam na hora do toque e, quando o banco responde, mostram o que está gravado (issue #179). Se a
- * gravação falhou, voltam, e a recarga confere (a gravação sem resposta a tempo pode ter chegado).
- */
-function useEscolhas(prefs: PreferenciasAvisos, recarregar: () => void) {
-  const [escolhas, setEscolhas] = useState<Escolhas>(prefs)
-  const gravadas = useRef<Escolhas>(prefs)
-  /** O que foi gravado depois de pedir a recarga: a resposta dela pode ser de antes. */
-  const depoisDaRecarga = useRef<Partial<Escolhas>>({})
-  /** Os toques que ainda esperam a resposta: no meio deles, a tela fica como a pessoa tocou. */
-  const aCaminho = useRef(0)
-
-  useEffect(() => {
-    gravadas.current = { ...prefs, ...depoisDaRecarga.current }
-    if (aCaminho.current === 0) setEscolhas(gravadas.current)
-  }, [prefs])
-
-  async function escolher(mudanca: Partial<Escolhas>): Promise<string | null> {
-    setEscolhas((antes) => ({ ...antes, ...mudanca }))
-    aCaminho.current += 1
-    const { erro } = await salvarPreferenciasAvisos(mudanca)
-    aCaminho.current -= 1
-    if (erro === null) {
-      gravadas.current = { ...gravadas.current, ...mudanca }
-      depoisDaRecarga.current = { ...depoisDaRecarga.current, ...mudanca }
-    } else {
-      depoisDaRecarga.current = {}
-      recarregar()
-    }
-    if (aCaminho.current === 0) setEscolhas(gravadas.current)
-    return erro
-  }
-  return [escolhas, escolher] as const
-}
+type Retorno = { sucesso?: string; erro?: string | null }
 
 function Preferencias({
   pessoaId,
@@ -249,8 +183,14 @@ function Preferencias({
 }) {
   const [aparelho, setAparelho] = useState<EstadoNoAparelho | null>(null)
   const [enviando, setEnviando] = useState(false)
-  const [retorno, setRetorno] = useState<{ sucesso?: string; erro?: string | null }>({})
-  const [escolhas, escolher] = useEscolhas(prefs, recarregar)
+  // cada mensagem no cartão do botão tocado (issue #181)
+  const [retorno, setRetorno] = useState<Retorno>({})
+  const [daLista, setDaLista] = useState<Retorno>({})
+  const { escolhas, escolher, retorno: dasEscolhas } = useEscolhas<Escolhas>(prefs, {
+    gravar: salvarPreferenciasAvisos,
+    recarregar,
+    guardou: 'Preferência guardada.',
+  })
   const desligados = escolhas.tipos_desligados
 
   useEffect(() => {
@@ -260,11 +200,6 @@ function Preferencias({
       ativo = false
     }
   }, [prefs])
-
-  async function salvar(mudanca: Partial<Escolhas>) {
-    const erro = await escolher(mudanca)
-    setRetorno(erro !== null ? { erro } : { sucesso: 'Preferência guardada.' })
-  }
 
   async function ativarAqui() {
     setEnviando(true)
@@ -286,14 +221,13 @@ function Preferencias({
 
   async function tirar(a: AparelhoInscrito) {
     const erro = await tirarAparelho(pessoaId, a)
-    setRetorno(erro ? { erro } : { sucesso: 'O aparelho saiu da lista dos que recebem os avisos.' })
+    setDaLista(erro ? { erro } : { sucesso: 'O aparelho saiu da lista dos que recebem os avisos.' })
     recarregar()
   }
 
   const tipos = TIPOS.filter((t) => t !== 'documentos' || pastor)
   return (
     <div className="preferencias-avisos">
-      <Mensagem sucesso={retorno.sucesso} erro={retorno.erro} />
       <section className="bloco" aria-labelledby="titulo-este-aparelho">
         <h2 id="titulo-este-aparelho">Neste aparelho</h2>
         {aparelho === null ? (
@@ -324,6 +258,7 @@ function Preferencias({
             )}
           </>
         )}
+        <Mensagem sucesso={retorno.sucesso} erro={retorno.erro} />
       </section>
 
       <section className="bloco" aria-labelledby="titulo-o-que-chega">
@@ -334,15 +269,16 @@ function Preferencias({
             key={t}
             rotulo={NOME_DO_TIPO_AVISO[t]}
             ligado={!desligados.includes(t)}
-            aoMudar={(ligar) => void salvar({ tipos_desligados: ligar ? desligados.filter((d) => d !== t) : [...desligados, t] })}
+            aoMudar={(ligar) => void escolher({ tipos_desligados: ligar ? desligados.filter((d) => d !== t) : [...desligados, t] })}
           />
         ))}
         <Interruptor
           rotulo="Silêncio à noite"
           detalhe="das 22h às 7h, só o que for urgente"
           ligado={escolhas.silencio_noite}
-          aoMudar={(v) => void salvar({ silencio_noite: v })}
+          aoMudar={(v) => void escolher({ silencio_noite: v })}
         />
+        <Mensagem {...dasEscolhas} noCartao />
       </section>
 
       <section className="bloco" aria-labelledby="titulo-meus-aparelhos">
@@ -368,6 +304,7 @@ function Preferencias({
             ))}
           </ul>
         )}
+        <Mensagem {...daLista} noCartao />
       </section>
     </div>
   )

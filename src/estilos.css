@@ -2304,6 +2304,13 @@ h3 {
   margin: 0;
 }
 
+/* A resposta de um botão no fim do cartão dele (#181): não empurra os outros botões e, com o fim do cartão fora da tela
+   (o celular), fica à vista embaixo enquanto o cartão aparece */
+.mensagem-no-cartao {
+  position: sticky;
+  bottom: calc(8px + env(safe-area-inset-bottom));
+}
+
 /* O limite de erro (07/12/2026): a tela que não conseguiu se desenhar mostra o aviso, nunca a página branca */
 .limite-de-erro {
   display: grid;

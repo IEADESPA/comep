@@ -146,19 +146,21 @@ export function MostrarResumo<T>({
 
 /**
  * Mensagem de resultado de uma ação: sucesso (status) ou erro (alert). O `id` vai no erro, para o campo com problema
- * apontar para ele (aria-describedby).
+ * apontar para ele (aria-describedby). `noCartao`: no fim do cartão do botão tocado, sem empurrar os outros botões; se o
+ * fim está fora da tela (o celular), ela fica à vista embaixo enquanto o cartão aparece (.mensagem-no-cartao).
  */
-export function Mensagem({ sucesso, erro, id }: { sucesso?: string | null; erro?: string | null; id?: string }) {
+export function Mensagem({ sucesso, erro, id, noCartao }: { sucesso?: string | null; erro?: string | null; id?: string; noCartao?: boolean }) {
+  const classe = noCartao ? ' mensagem-no-cartao' : ''
   if (erro) {
     return (
-      <p className="erro" role="alert" id={id}>
+      <p className={`erro${classe}`} role="alert" id={id}>
         {erro}
       </p>
     )
   }
   if (sucesso) {
     return (
-      <p className="sucesso" role="status">
+      <p className={`sucesso${classe}`} role="status">
         {sucesso}
       </p>
     )
