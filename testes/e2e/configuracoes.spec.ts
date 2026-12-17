@@ -166,6 +166,7 @@ test('pastor presidente paga como presidente de igreja; a jubilação é da asse
 test('no computador, o menu não rola junto com o conteúdo', async ({ page }, info) => {
   test.skip(info.project.name === 'celular', 'no celular o menu abre pelo botão "Menu"')
   await page.goto('auditoria')
+  await page.getByRole('button', { name: 'Este mês' }).click()
   await expect(page.getByRole('list', { name: 'Registros da auditoria' })).toBeVisible()
 
   const conteudo = page.locator('main.area-conteudo')
