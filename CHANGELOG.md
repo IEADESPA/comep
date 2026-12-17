@@ -45,7 +45,8 @@ Depois da reunião de 14/12/2026:
 - **Em Configurações › As listas, o número de igrejas não fica mais por cima do nome** (issue #190): com a pergunta de "Arquivar" aberta, ou numa janela mais estreita, o que não cabe na linha desce.
 - **Meu perfil responde junto do botão** (issue #181):
   - A resposta de "Salvar meus dados", "Enviar pedido de troca", "Tirar" e das outras ações aparece logo depois do botão tocado, também no celular. Antes, ficava no alto da tela.
-  - Em **Privacidade** e em **Avisos**, cada escolha mostra sempre o que está gravado. Se não foi gravada, ela volta, e a tela diz "A sua escolha não mudou."
+  - Em **Privacidade** e em **Avisos**, cada escolha mostra o que está gravado, também para quem sai da aba e volta. Se não foi gravada, ela volta, e a tela diz "A sua escolha não mudou."
+  - Em **Meus dados**, depois de salvar, a tela mostra o que foi salvo, mesmo com a internet falhando, e o "Salvar" grava só o que você mudou.
   - Quando uma parte não carrega, o aviso com o "Tentar de novo" fica só nela, e as outras abas continuam abrindo.
   - O **CPF, o nome da mãe e o do pai** já preenchidos têm o "Pedir correção", como o nome.
   - Em **Segurança**, o tablet é chamado de tablet, e a troca da senha tem título. "Como funciona a digital" começa dizendo que ela ainda vai chegar.
