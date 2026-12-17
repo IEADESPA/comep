@@ -97,7 +97,8 @@ async function montar(o: { demais: Valores; presidente?: Valores; soMensais?: bo
         where pessoa_id = $1 and tipo = 'mensal' and situacao = 'aberta' and to_char(competencia, 'YYYY-MM') = $2`,
       [pessoa[nome], mes],
     )
-  const arquivarOsZeros = () => db.query("update public.valores_contribuicao set arquivado_em = now() where valor = 0 and tipo in ('mensal', 'anual') and arquivado_em is null")
+  const arquivarOZero = (tipo: 'mensal' | 'anual') =>
+    db.query('update public.valores_contribuicao set arquivado_em = now() where valor = 0 and tipo = $1::public.tipo_valor and arquivado_em is null', [tipo])
   const trocar = (nome: string, plano: 'mensal' | 'anual') =>
     daTesouraria(() => db.query('select interno.escolher_plano($1, 2027, $2::public.tipo_valor)', [pessoa[nome], plano]))
   const reajustar = (desde: string, aPartirDe: string) =>
@@ -143,7 +144,7 @@ async function montar(o: { demais: Valores; presidente?: Valores; soMensais?: bo
     )
     return r.rows[0].em_dia && vota.rows[0].v
   }
-  return { db, pessoa, tesouraria, lancar, associar, liberarEm, rodar, hojeE, pagar, cancelar, arquivarOsZeros, trocar, reajustar, previa, cobrancas, total, emAbertoDeZero, emDiaEVota }
+  return { db, pessoa, tesouraria, lancar, associar, liberarEm, rodar, hojeE, pagar, cancelar, arquivarOZero, trocar, reajustar, previa, cobrancas, total, emAbertoDeZero, emDiaEVota }
 }
 
 const mensais = (meses: string[], valor: string) => meses.map((mes) => ['mensal', mes, `${mes}-10`, valor])
@@ -276,6 +277,16 @@ describe('A mensalidade de R$ 0,00 isenta de verdade (#172)', () => {
       await m.hojeE('2027-04-30')
       await m.trocar('demaisAnual', 'mensal')
       assert.deepEqual(await m.cobrancas('demaisAnual'), [])
+
+      // com os dois valores em R$ 0,00 nos mesmos meses, a troca não apaga nada: os outros meses voltam a ser devidos
+      const osDois = await montar({ demais: [20, 240] })
+      await osDois.lancar('nao_presidente', 'mensal', 0, '2027-10-01')
+      await osDois.lancar('nao_presidente', 'anual', 0, '2027-10-01')
+      await osDois.liberarEm('2027-04-05')
+      await osDois.hojeE('2027-11-15')
+      assert.deepEqual(await osDois.cobrancas('demaisAnual'), [['anual', '2027-04', '2027-04-30', '120.00']])
+      await osDois.trocar('demaisAnual', 'mensal')
+      assert.deepEqual(await osDois.cobrancas('demaisAnual'), mensais(MESES.slice(0, 6), '20.00'))
     })
 
     it('a anuidade que deixa de ser zero alcança quem trocou por ela depois de pagar algum mês, sem cobrar o mês pago', async () => {
@@ -309,6 +320,23 @@ describe('A mensalidade de R$ 0,00 isenta de verdade (#172)', () => {
       const anuidade = [['anual', '2027-12', '2027-12-10', '80.00']]
       assert.deepEqual(await m.cobrancas('demaisAnual'), anuidade)
       assert.deepEqual(await m.cobrancas('demais'), anuidade)
+    })
+
+    // o mesmo trecho da geração (só o anual de pé impede o anual): o PROJETO.md diz que ele volta, e o mês pago impedia
+    it('a jubilação desfeita devolve o anual também a quem tinha pago um mês antes da troca', async () => {
+      const m = await montar({ demais: [20, 240], soMensais: true })
+      await m.liberarEm('2027-04-05')
+      await m.hojeE('2027-04-12')
+      await m.pagar('demais', '2027-04')
+      await m.trocar('demais', 'anual')
+      const antes = await m.cobrancas('demais')
+      assert.deepEqual(antes, [...mensais(['2027-04'], '20.00'), ['anual', '2027-05', '2027-05-10', '220.00']])
+      await m.db.query('update public.associados set jubilado = true where pessoa_id = $1', [m.pessoa.demais])
+      await m.db.query("update public.cobrancas set situacao = 'cancelada', cancelada_como = 'jubilado' where pessoa_id = $1 and situacao = 'aberta'", [m.pessoa.demais])
+      assert.equal(await m.rodar('2027-07-20'), 0)
+      await m.db.query('update public.associados set jubilado = false where pessoa_id = $1', [m.pessoa.demais])
+      assert.equal(await m.rodar('2027-07-21'), 1)
+      assert.deepEqual(await m.cobrancas('demais'), antes)
     })
 
     it('do mensal para a anuidade que só passa a valer em outubro: ela nasce de outubro em diante, e vence nele', async () => {
@@ -427,19 +455,21 @@ describe('A mensalidade de R$ 0,00 isenta de verdade (#172)', () => {
       assert.equal(await m.rodar('2027-06-20'), 0)
 
       // a tesouraria percebe em agosto e arquiva o valor: junho, julho e agosto já venceram
-      await m.arquivarOsZeros()
+      await m.arquivarOZero('mensal')
       assert.equal(await m.rodar('2027-08-15'), 18)
       assert.deepEqual(await m.cobrancas('demais'), todas)
       assert.deepEqual(await m.cobrancas('outro'), todas.filter((c) => c[1] !== '2027-07'))
       assert.equal(await m.rodar('2027-08-16'), 0)
       // a anuidade não tinha sido cancelada, só caiu: volta pelo reajuste, como todo valor corrigido
       assert.deepEqual(await m.cobrancas('demaisAnual'), [['anual', '2027-04', '2027-04-30', '40.00']])
+      await m.arquivarOZero('anual')
       assert.equal((await m.reajustar('2027-04-01', '2027-06-01')).cobrancas, 1)
       assert.deepEqual(await m.cobrancas('demaisAnual'), [['anual', '2027-04', '2027-04-30', '240.00']])
     })
 
     it('também com a anuidade inteira, e com outro valor lançado no lugar do engano', async () => {
-      const m = await montar({ demais: [20, 240] })
+      // a do presidente é de R$ 0,00 na mesma data, e de verdade: não segura a volta da outra categoria
+      const m = await montar({ demais: [20, 240], presidente: [40, 0] })
       await m.liberarEm('2027-04-05')
       await m.hojeE('2027-04-12')
       // quem pagou abril por mês e passou ao anual
@@ -465,6 +495,9 @@ describe('A mensalidade de R$ 0,00 isenta de verdade (#172)', () => {
     it('a isenção que valeu de verdade não vira dívida: o valor que volta em janeiro, lançado no dia 20, não cobra janeiro', async () => {
       const m = await montar({ demais: [20, 240], soMensais: true })
       await m.liberarEm('2027-04-05')
+      // um reajuste de sempre antes: só o que levou a R$ 0,00 conta
+      await m.lancar('nao_presidente', 'mensal', 22, '2027-06-01')
+      await m.reajustar('2027-06-01', '2027-06-01')
       await m.lancar('nao_presidente', 'mensal', 0, '2027-10-01')
       await m.reajustar('2027-10-01', '2027-10-01')
       await m.lancar('nao_presidente', 'mensal', 25, '2028-01-01')
