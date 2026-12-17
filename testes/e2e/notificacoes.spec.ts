@@ -319,6 +319,19 @@ test.describe('o ministro', () => {
     await expect(depois.sino.getByRole('img', { name: 'não lido' })).toHaveCount(0)
   })
 
+  test('Meu perfil › Avisos: a escolha que não foi gravada volta, com o erro (#179)', async ({ page }) => {
+    await page.route('**/rest/v1/rpc/salvar_preferencias_avisos*', (rota) =>
+      rota.fulfill({ status: 400, json: { code: 'P0001', message: 'Falha simulada no teste.' } }),
+    )
+    await page.goto('meu-perfil/avisos')
+    const silencio = page.getByRole('switch', { name: 'Silêncio à noite' })
+    await expect(silencio).toBeVisible()
+    const gravado = String(await silencio.getAttribute('aria-checked'))
+    await silencio.click()
+    await expect(page.getByRole('alert')).toContainText('Falha simulada no teste.')
+    await expect(silencio).toHaveAttribute('aria-checked', gravado)
+  })
+
   test('Meu perfil › Avisos: ativar neste aparelho, o que chega e o silêncio à noite', async ({ page }) => {
     await page.addInitScript(inscricaoFalsa, ENDERECO_FALSO)
     await page.goto('meu-perfil/avisos')
