@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { Aviso, BotaoConfirmar, Carregando, ErroDaConta, Mensagem, MostrarCarga, ParteQueFaltou } from '../../componentes/Basicos'
+import { Aviso, BotaoConfirmar, Carregando, ErroDaConta, Mensagem, MensagemNoCartao, MostrarCarga, ParteQueFaltou } from '../../componentes/Basicos'
 import { CampoDaPessoa, CamposIdentidade } from '../../componentes/CamposIdentidade'
 import { Icone, Ladrilho } from '../../componentes/Icone'
 import { PendenciasCredencial } from '../../componentes/PendenciasCredencial'
@@ -365,12 +365,12 @@ function MeusDados({
             </>
           )}
         </p>
-        <Mensagem sucesso={retorno.sucesso} erro={retorno.erro} />
         <div className="acoes">
           <button type="submit" className="botao" disabled={enviando}>
             Salvar meus dados
           </button>
         </div>
+        <MensagemNoCartao sucesso={retorno.sucesso} erro={retorno.erro} />
       </form>
     </section>
   )
@@ -543,7 +543,6 @@ function MinhaIgrejaEHistorico({ ficha }: { ficha: FichaAssociado }) {
   const [foraDaLista, setForaDaLista] = useState(false)
   const [nomeEscrito, setNomeEscrito] = useState<string | null>(null)
   const [troca, setTroca] = useState({ funcao: '', pastorPresidente: false, aPartirDe: hojeIso() })
-  const [erro, setErro] = useState<string | null>(null)
   const [retorno, setRetorno] = useState<Retorno>({})
   const [enviando, setEnviando] = useState(false)
   const anteriores = [...ficha.vinculos].filter((v) => v !== atual).sort((a, b) => (b.inicio ?? '').localeCompare(a.inicio ?? ''))
@@ -552,16 +551,16 @@ function MinhaIgrejaEHistorico({ ficha }: { ficha: FichaAssociado }) {
   const nome = (nomeEscrito ?? busca.texto).trim()
 
   async function pedir() {
-    setErro(null)
     setRetorno({})
     if (!escolhida && !segueComONome) {
-      return setErro(
-        busca.estado.tipo === 'pronto'
-          ? 'Escolha a igreja nova na lista. Se ela não estiver, toque em "A igreja não está na lista".'
-          : 'Procure a igreja nova: o nome, a sigla ou o CNPJ.',
-      )
+      return setRetorno({
+        erro:
+          busca.estado.tipo === 'pronto'
+            ? 'Escolha a igreja nova na lista. Se ela não estiver, toque em "A igreja não está na lista".'
+            : 'Procure a igreja nova: o nome, a sigla ou o CNPJ.',
+      })
     }
-    if (segueComONome && !nome) return setErro('Escreva o nome da igreja nova.')
+    if (segueComONome && !nome) return setRetorno({ erro: 'Escreva o nome da igreja nova.' })
     setEnviando(true)
     const r = await pedirTrocaDeIgreja(pessoaId, {
       ...troca,
@@ -570,7 +569,7 @@ function MinhaIgrejaEHistorico({ ficha }: { ficha: FichaAssociado }) {
       observacao: '',
     })
     setEnviando(false)
-    if (r.erro !== null) return setErro(r.erro)
+    if (r.erro !== null) return setRetorno({ erro: r.erro })
     setRetorno({ sucesso: 'Pedido de troca de igreja enviado à secretaria.' })
     recarregarTrocas()
     busca.setTexto('')
@@ -727,7 +726,6 @@ function MinhaIgrejaEHistorico({ ficha }: { ficha: FichaAssociado }) {
                     />
                     Serei o presidente da igreja nova
                   </label>
-                  <Mensagem erro={erro} />
                   <div className="troca-de-igreja-rodape">
                     <span className="so-computador">A secretaria aprova a troca.</span>
                     <button type="submit" className="botao botao-largo-celular" disabled={enviando}>
@@ -739,7 +737,7 @@ function MinhaIgrejaEHistorico({ ficha }: { ficha: FichaAssociado }) {
             )
           }}
         </MostrarCarga>
-        <Mensagem sucesso={retorno.sucesso} erro={retorno.erro} noCartao />
+        <MensagemNoCartao sucesso={retorno.sucesso} erro={retorno.erro} />
       </section>
     </div>
   )
@@ -804,12 +802,12 @@ function TrocarSenha({ email }: { email: string | null }) {
           />
         </label>
         <p className="detalhe">Use pelo menos 8 caracteres, com letras e números.</p>
-        <Mensagem sucesso={retorno.sucesso} erro={retorno.erro} />
         <div className="acoes">
           <button type="submit" className="botao" disabled={enviando}>
             Trocar a senha
           </button>
         </div>
+        <MensagemNoCartao sucesso={retorno.sucesso} erro={retorno.erro} />
       </form>
     </section>
   )

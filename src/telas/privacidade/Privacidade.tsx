@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { Aviso, Mensagem, MostrarCarga } from '../../componentes/Basicos'
+import { Aviso, MensagemNoCartao, MostrarCarga } from '../../componentes/Basicos'
 import { Icone, Ladrilho } from '../../componentes/Icone'
 import { Interruptor } from '../../componentes/Interruptor'
 import { MioloEmBreve } from '../Simples'
@@ -100,7 +100,7 @@ function ConteudoPrivacidade({ p, recarregar }: { p: MinhaPrivacidade; recarrega
                 Retirar o consentimento
               </Link>
             </div>
-            <Mensagem sucesso={retorno.sucesso} erro={retorno.erro} />
+            <MensagemNoCartao sucesso={retorno.sucesso} erro={retorno.erro} />
             <p className="privacidade-retirar-nota">
               {/* portão de 28/11/2026: o termo promete "pedir a exclusão" em Privacidade; a frase diz que a retirada também a pede */}
               <strong>Retirar o consentimento</strong> é pedir para sair do COMEP e, junto, pedir a exclusão dos seus dados: o que a lei
@@ -143,7 +143,7 @@ function ConteudoPrivacidade({ p, recarregar }: { p: MinhaPrivacidade; recarrega
               ligado={escolhas.aparecer_aniversariantes}
               aoMudar={(v) => void escolher({ aparecer_aniversariantes: v })}
             />
-            <Mensagem {...dasEscolhas} noCartao />
+            <MensagemNoCartao {...dasEscolhas} />
             <span className="detalhe">
               Sem e-mail: os avisos chegam no sino e no celular (Meu perfil › Avisos). A lista de aniversariantes ainda vai ser feita; a sua
               escolha já fica guardada para ela.
@@ -264,7 +264,7 @@ export function MinhaSeguranca({ trocarSenha }: { trocarSenha: ReactNode }) {
             <Icone nome="sair" tamanho={17} />
             Sair de todos os outros aparelhos
           </button>
-          <Mensagem sucesso={retorno.sucesso} erro={retorno.erro} />
+          <MensagemNoCartao sucesso={retorno.sucesso} erro={retorno.erro} />
         </section>
 
         {trocarSenha}

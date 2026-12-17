@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { Carregando, Mensagem, MostrarCarga } from '../../componentes/Basicos'
+import { Carregando, Mensagem, MensagemNoCartao, MostrarCarga } from '../../componentes/Basicos'
 import { Icone, MarcaCaixa } from '../../componentes/Icone'
 import { Interruptor } from '../../componentes/Interruptor'
 import {
@@ -278,7 +278,7 @@ function Preferencias({
           ligado={escolhas.silencio_noite}
           aoMudar={(v) => void escolher({ silencio_noite: v })}
         />
-        <Mensagem {...dasEscolhas} noCartao />
+        <MensagemNoCartao {...dasEscolhas} />
       </section>
 
       <section className="bloco" aria-labelledby="titulo-meus-aparelhos">
@@ -304,7 +304,7 @@ function Preferencias({
             ))}
           </ul>
         )}
-        <Mensagem {...daLista} noCartao />
+        <MensagemNoCartao {...daLista} />
       </section>
     </div>
   )
