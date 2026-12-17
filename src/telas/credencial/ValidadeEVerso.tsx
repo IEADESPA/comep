@@ -17,6 +17,7 @@ import { useCarregar } from '../../estado/useCarregar'
 import { useUmaVez } from '../../estado/useUmaVez'
 import { formatarData, hojeIso } from '../../utilitarios/formatos'
 import { DADOS_EXEMPLO, MODELO_PADRAO, valoresDaCredencial } from '../../utilitarios/modeloCredencial'
+import { semEnterSegurado } from '../../utilitarios/teclado'
 
 type Retorno = { sucesso?: string; erro?: string }
 
@@ -134,6 +135,7 @@ function NovoMandato({
       <form
         className="form-linha"
         aria-label="Novo mandato"
+        onKeyDown={semEnterSegurado}
         onSubmit={(e) => {
           e.preventDefault()
           if (!perguntando) {
@@ -166,7 +168,7 @@ function NovoMandato({
         </label>
         {perguntando ? (
           <Respostas>
-            <button type="submit" className="botao botao-perigo-cheio" disabled={enviando}>
+            <button type="submit" className="botao botao-perigo-cheio" autoFocus disabled={enviando}>
               Confirmar — renovar todas as credenciais
             </button>
             <button type="button" className="botao-texto" onClick={() => setPerguntando(false)}>

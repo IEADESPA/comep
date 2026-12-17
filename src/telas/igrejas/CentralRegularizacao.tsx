@@ -17,6 +17,7 @@ import { esquecerRegrasDasIgrejas } from '../../estado/useRegrasDasIgrejas'
 import { useUmaVez } from '../../estado/useUmaVez'
 import { formatarData, hojeIso } from '../../utilitarios/formatos'
 import { diasEntre, fimDaTolerancia, oQueSuspendeu, textoDoPrazo, textoDosDiasParaMandar } from '../../utilitarios/regularizacao'
+import { semEnterSegurado } from '../../utilitarios/teclado'
 import { NumerosGrandes, SeloNivel } from './componentes'
 import { carregarIgrejasComSituacao, descreverSituacao, type LinhaIgreja } from './regras'
 
@@ -216,6 +217,7 @@ function Regras({ regras, podeMudar, aoSalvar }: { regras: RegrasIgrejas; podeMu
       </p>
       {podeMudar ? (
         <form
+          onKeyDown={semEnterSegurado}
           onSubmit={(e) => {
             e.preventDefault()
             void umaVez(async () => {
@@ -259,7 +261,7 @@ function Regras({ regras, podeMudar, aoSalvar }: { regras: RegrasIgrejas; podeMu
           <div className="acoes">
             {efeito ? (
               <Respostas>
-                <button type="submit" className={efeito.mudam.length > 0 ? 'botao botao-perigo-cheio' : 'botao'} disabled={enviando}>
+                <button type="submit" className={efeito.mudam.length > 0 ? 'botao botao-perigo-cheio' : 'botao'} autoFocus disabled={enviando}>
                   Confirmar e salvar as regras
                 </button>
                 <button type="button" className="botao-texto" onClick={() => setEfeito(null)}>

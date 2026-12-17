@@ -29,6 +29,7 @@ import { contemTexto, formatarData, formatarDataDeInstante, hojeIso, iniciaisDe,
 import { imprimir } from '../../utilitarios/exportar'
 import { ESPACO_MM, montarFolhas, papelDoPedaco, POR_FOLHA_A4, resumoDasFolhas, SANGRIA_MM } from '../../utilitarios/impressao'
 import { cartaoDe, modeloDaCredencial, valoresDaCredencial, type ModeloCredencial } from '../../utilitarios/modeloCredencial'
+import { semEnterSegurado } from '../../utilitarios/teclado'
 
 /** Foto para mostrar (link temporário da pasta privada) e, de quebra, publica a cópia para o QR Code. */
 function useFoto(c: DadosCredencial | undefined, publicar: boolean): string | null {
@@ -492,6 +493,7 @@ function ConteudoDe({ pessoaId }: { pessoaId: string }) {
                 </p>
                 <form
                   className="form-linha"
+                  onKeyDown={semEnterSegurado}
                   onSubmit={(e) => {
                     e.preventDefault()
                     if (!perguntando) {
@@ -523,7 +525,7 @@ function ConteudoDe({ pessoaId }: { pessoaId: string }) {
                   </label>
                   {perguntando ? (
                     <Respostas>
-                      <button type="submit" className="botao botao-perigo-cheio" disabled={enviando}>
+                      <button type="submit" className="botao botao-perigo-cheio" autoFocus disabled={enviando}>
                         Confirmar — as antigas deixam de valer
                       </button>
                       <button type="button" className="botao-texto" onClick={() => setPerguntando(false)}>
