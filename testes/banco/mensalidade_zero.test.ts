@@ -289,6 +289,30 @@ describe('A mensalidade de R$ 0,00 isenta de verdade (#172)', () => {
       assert.deepEqual(await osDois.cobrancas('demaisAnual'), mensais(MESES.slice(0, 6), '20.00'))
     })
 
+    it('quem deve a anuidade e passa a uma categoria isenta continua devendo: vale o que ela cobra, não a categoria de hoje', async () => {
+      const m = await montar({ demais: [0, 0] })
+      await m.liberarEm('2027-04-05')
+      const anuidade = [['anual', '2027-04', '2027-04-30', '480.00']]
+      await m.db.query("update public.vinculos_igreja set pastor_presidente = false, funcao = 'Pastor auxiliar' where pessoa_id = $1", [m.pessoa.presidenteAnual])
+      await m.hojeE('2027-08-15')
+      assert.equal(await m.rodar('2027-08-15'), 0)
+      await assert.rejects(m.trocar('presidenteAnual', 'mensal'), /a anuidade já venceu e continua devida/i)
+      assert.deepEqual(await m.cobrancas('presidenteAnual'), anuidade)
+      assert.equal(await m.emDiaEVota('presidenteAnual'), false)
+      // por vencer, a troca isenta, como na categoria de sempre
+      await m.hojeE('2027-04-30')
+      await m.trocar('presidenteAnual', 'mensal')
+      assert.deepEqual(await m.cobrancas('presidenteAnual'), [])
+
+      // a categoria nova que se paga: a troca refaz a dívida pela mensalidade dela, como sempre
+      const paga = await montar({ demais: [20, 240] })
+      await paga.liberarEm('2027-04-05')
+      await paga.db.query("update public.vinculos_igreja set pastor_presidente = false, funcao = 'Pastor auxiliar' where pessoa_id = $1", [paga.pessoa.presidenteAnual])
+      await paga.hojeE('2027-08-15')
+      await paga.trocar('presidenteAnual', 'mensal')
+      assert.deepEqual(await paga.cobrancas('presidenteAnual'), mensais(MESES, '20.00'))
+    })
+
     it('a anuidade que deixa de ser zero alcança quem trocou por ela depois de pagar algum mês, sem cobrar o mês pago', async () => {
       const m = await montar({ demais: [20, 0] })
       await m.associar('adiantado')

@@ -371,10 +371,11 @@ begin
         if exists (select 1 from public.informes_pagamento i where i.cobranca_id = v_anual.id and i.situacao = 'pendente' and i.arquivado_em is null) then
           raise exception 'O anual tem pagamento informado, aguardando a tesouraria.' using errcode = 'P0001';
         end if;
-        -- a anuidade que já venceu continua devida (#172): a mensalidade de R$ 0,00 não a apaga
+        -- a anuidade que já venceu continua devida (#172): a mensalidade de R$ 0,00 não a apaga. O que a anuidade cobra sai da
+        -- categoria dela (a pessoa pode ter mudado de categoria depois); a mensalidade que a trocaria, da categoria de hoje
         if v_anual.vencimento < interno.hoje_comep() and exists (
           select 1 from unnest(interno.meses_do_anual(v_anual)) m (mes)
-          where interno.valor_vigente(v_categoria, 'anual', m.mes) > 0 and interno.valor_vigente(v_categoria, 'mensal', m.mes) = 0
+          where interno.valor_vigente(v_anual.categoria, 'anual', m.mes) > 0 and interno.valor_vigente(v_categoria, 'mensal', m.mes) = 0
         ) then
           raise exception 'A anuidade já venceu e continua devida: a mensalidade de R$ 0,00 não a apaga.' using errcode = 'P0001';
         end if;
