@@ -5321,6 +5321,87 @@ fieldset .caixa-marcar + .caixa-marcar {
   }
 }
 
+/* Como pagar (issue #182, tela 10.9 da rodada 38): o PIX | o depósito e o dinheiro | como informar. No celular, um embaixo do
+   outro, na mesma ordem */
+.como-pagar {
+  display: grid;
+  gap: 14px;
+  align-items: start;
+}
+
+.como-pagar-coluna {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.como-pagar .bloco {
+  gap: 8px;
+}
+
+.como-pagar .bloco h2 {
+  font-size: 17px;
+}
+
+.como-pagar .bloco p {
+  font-size: 13.5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.como-pagar-titulo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.como-pagar-qr {
+  width: 136px;
+  height: auto;
+  margin: 4px auto;
+  border-radius: 8px;
+}
+
+.como-pagar-linha {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--cor-borda);
+}
+
+.como-pagar-dado {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 12.5px;
+  color: var(--cor-texto-suave);
+  overflow-wrap: anywhere;
+}
+
+.como-pagar-dado strong {
+  font-size: 15px;
+  color: var(--cor-titulo);
+}
+
+.como-pagar-copiar {
+  flex: none;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+}
+
+@media (min-width: 900px) {
+  .como-pagar {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 /* Minha igreja: o alto */
 .topo-igreja {
   flex-direction: row;
