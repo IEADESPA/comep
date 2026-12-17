@@ -1,11 +1,12 @@
 // Os achados IMPORTANTES do Financeiro nas telas (S4-02 e S4-07, 29/11/2026):
 // - a ficha do evento só oferece para ligar o que foi lançado no Caixa (avulso), efetivado ou esperando a autorização;
-// - "Minhas mensalidades" mostra o estorno da tesouraria, com o motivo, na linha da mensalidade.
+// - "Minhas mensalidades" mostra o estorno da tesouraria, com o motivo, na linha da mensalidade;
+// - M-6 (menor do portão): o campo "Motivo" do cancelamento no Caixa avisa quando o motivo vai para quem pagou.
 // Dados fictícios. Rodar: npm test
 
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { avisosDaMensalidade } from '../../src/utilitarios/avisosDaMensalidade.ts'
+import { avisoDoMotivo, avisosDaMensalidade } from '../../src/utilitarios/avisosDaMensalidade.ts'
 import { podeLigarAoEvento } from '../../src/utilitarios/ligarAoEvento.ts'
 
 describe('S4-02: o que a ficha do evento oferece para ligar', () => {
@@ -60,5 +61,19 @@ describe('S4-07: o aviso na linha da mensalidade', () => {
 
   it('outra observação (a do pagamento) não vira aviso', () => {
     assert.deepEqual(avisosDaMensalidade({ observacao: 'Pago no culto de domingo', informes: [] }), [])
+  })
+})
+
+describe('M-6: o aviso do campo "Motivo" ao cancelar o lançamento no Caixa', () => {
+  it('a contribuição e a taxa de inscrição avisam que o motivo vai para quem pagou', () => {
+    for (const origem of ['contribuicao', 'taxa_inscricao']) {
+      assert.match(avisoDoMotivo(origem) ?? '', /vai para o associado .*no sino e em "Minhas mensalidades"/, origem)
+    }
+  })
+
+  it('o resto não avisa ninguém: o motivo fica na tesouraria', () => {
+    for (const origem of [null, 'avulso', 'transferencia', 'inscricao_evento', 'modelo_exclusivo', 'patrimonio']) {
+      assert.equal(avisoDoMotivo(origem), null, String(origem))
+    }
   })
 })
