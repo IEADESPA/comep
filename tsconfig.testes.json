@@ -31,6 +31,7 @@
     "testes/unidade/recibosDaIgrejaSuspensa.test.ts",
     "testes/unidade/conviteIgreja.test.ts",
     "testes/unidade/auditoriaEmPartes.test.ts",
+    "testes/unidade/fraseDaAuditoria.test.ts",
     "testes/unidade/apoio"
   ]
 }
