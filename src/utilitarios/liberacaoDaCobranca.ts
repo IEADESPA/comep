@@ -55,8 +55,12 @@ export type SituacaoDaLiberacao = {
     primeiro_vencimento: string | null
     meses_do_anual: number
     vencimento_anual: string | null
-    /** O anual que nasce, por categoria: `mes_a_mes` diz que os meses têm valores diferentes (um valor novo já lançado). */
-    anual: { categoria: CategoriaDaLiberacao; inteiro: number; valor: number; mes_a_mes: boolean }[]
+    /**
+     * O anual que nasce, por categoria: `mes_a_mes` diz que os meses têm valores diferentes (um valor novo já lançado). O
+     * `vencimento` de cada um é outro quando a anuidade só deixa de ser R$ 0,00 no meio do exercício (issue #172); o banco
+     * de antes não o manda, e vale o `vencimento_anual`.
+     */
+    anual: { categoria: CategoriaDaLiberacao; inteiro: number; valor: number; mes_a_mes: boolean; vencimento?: string }[]
   }
 }
 
@@ -173,7 +177,7 @@ export function porQueNaoLibera(s: SituacaoDaLiberacao): Trecho[] {
 function semMensalidadePeloValor(s: SituacaoDaLiberacao): Trecho[] | null {
   const mensais = s.valores.filter((v) => v.tipo === 'mensal')
   if (s.nasce.mensalidades > 0 || mensais.length === 0 || mensais.some((v) => Number(v.valor) !== 0)) return null
-  return ['Nenhuma mensalidade nasce: ela é de ', { forte: 'R$ 0,00' }, ' em todas as categorias (isentas).']
+  return ['Nenhuma mensalidade nasce: as lançadas são de ', { forte: 'R$ 0,00' }, ' (isentas).']
 }
 
 /** "O que vai nascer", antes da liberação: liberada até o vencimento do primeiro mês, e depois dele. */
@@ -253,7 +257,7 @@ export function textoDasMensalidades(s: SituacaoDaLiberacao): Trecho[] {
     const ultimoPulado = somarMeses(n.primeira_competencia, -1)
     const verbo = pulados === 1 ? 'não nasce' : 'não nascem'
     const vencimento = vencimentoDe(ultimoPulado, s.dia_vencimento)
-    const porque = vencimento < s.hoje ? `o dia ${diaEMes(vencimento)} já passou` : 'a mensalidade é de R$ 0,00 até lá'
+    const porque = vencimento < s.hoje ? `o dia ${diaEMes(vencimento)} já passou` : 'nenhuma categoria tem mensalidade a cobrar até lá'
     trechos.push(` ${maiuscula(mesesEmTexto(`${n.exercicio}-04-01`, pulados))} ${verbo}: ${porque}.`)
   }
   return trechos
@@ -268,7 +272,8 @@ export function textoDoAnual(s: SituacaoDaLiberacao, curto: boolean): Trecho[] |
   if (n.anual.length === 0 || !n.vencimento_anual) return null
   // o primeiro dos meses que o anual cobre, que vão até março
   const primeiro = nomeDoMes(somarMeses(`${n.exercicio + 1}-03-01`, 1 - n.meses_do_anual))
-  const vence = formatarData(n.vencimento_anual)
+  const dias = [...new Set(n.anual.map((a) => a.vencimento ?? n.vencimento_anual))].map((d) => formatarData(d))
+  const vence = dias.length === 1 ? dias[0] : `${dias.join(' ou ')}, conforme a categoria`
   const valores = n.anual.map((a) => reais(a.valor)).join(' e ')
   if (n.anual.some((a) => a.mes_a_mes)) {
     return curto

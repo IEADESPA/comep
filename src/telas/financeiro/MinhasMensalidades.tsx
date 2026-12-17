@@ -29,7 +29,8 @@ import { eraDaCobranca, faixaDoAssociado, type MeusReajustes } from '../../utili
 import { diaMes, formatarData, formatarDataDeInstante, hojeIso } from '../../utilitarios/formatos'
 import { numeroDoRecibo } from '../../utilitarios/recibo'
 import { prepararComprovante } from '../../utilitarios/imagens'
-import { isencaoDoPlano } from './planos'
+import { avisoDaTroca, isencaoDoPlano, vencidasQueFicam } from './planos'
+import { plural } from './util'
 
 const ROTULO_ESTADO = {
   paga: 'Paga',
@@ -95,7 +96,7 @@ function Conteudo({ pessoaId }: { pessoaId: string }) {
       cobrancas: cobrancas.dados,
       situacao: situacao.dados,
       plano: plano.dados,
-      valores: valores.dados.vigentes,
+      valores: valores.dados,
       recibos: recibos.dados,
       reajustes: reajustes.dados,
     })
@@ -129,7 +130,7 @@ function Conteudo({ pessoaId }: { pessoaId: string }) {
             )
           }
           const valor = (tipo: 'mensal' | 'anual') =>
-            valores.find((v: ValorContribuicao) => v.categoria === situacao.categoria_contribuicao && v.tipo === tipo)
+            valores.vigentes.find((v: ValorContribuicao) => v.categoria === situacao.categoria_contribuicao && v.tipo === tipo)
           const isencao = (doPlano: 'mensal' | 'anual') => isencaoDoPlano(doPlano, valor('mensal')?.valor, valor('anual')?.valor)
           const isento = isencao(plano)
           const visiveis = cobrancas.filter((c) => c.situacao !== 'cancelada')
@@ -138,11 +139,17 @@ function Conteudo({ pessoaId }: { pessoaId: string }) {
           const informada = (c: (typeof cobrancas)[number]) => c.informes.some((i) => i.situacao === 'pendente')
           const algumaPaga = doExercicio.some((c) => c.situacao === 'paga' || informada(c))
           const mesAtual = `${hoje.slice(0, 7)}-01`
+          // a troca para a anuidade de R$ 0,00 não apaga o que já venceu (issue #172)
+          const ficam = vencidasQueFicam(
+            doExercicio.filter((c) => c.tipo === 'mensal' && c.situacao === 'aberta' && !informada(c)),
+            valores.historico.filter((v) => v.categoria === situacao.categoria_contribuicao && v.tipo === 'anual' && v.aprovado_em_assembleia && v.ata?.trim()),
+            hoje,
+          )
           const podeTrocar =
             doExercicio.length === 0 ||
             (plano === 'mensal'
               ? doExercicio.some(
-                  (c) => c.tipo === 'mensal' && c.situacao === 'aberta' && !informada(c) && (!algumaPaga || c.competencia >= mesAtual),
+                  (c) => c.tipo === 'mensal' && c.situacao === 'aberta' && !informada(c) && !ficam.includes(c) && (!algumaPaga || c.competencia >= mesAtual),
                 )
               : !doExercicio.some((c) => c.tipo === 'anual' && (c.situacao === 'paga' || informada(c))))
 
@@ -166,17 +173,9 @@ function Conteudo({ pessoaId }: { pessoaId: string }) {
                 plano={plano}
                 podeTrocar={podeTrocar}
                 proporcional={algumaPaga}
+                ficam={ficam}
                 aoTrocar={async (tipo) =>
-                  concluir(
-                    await escolherPlano(pessoaId, exercicio, tipo),
-                    isencao(tipo)
-                      ? `Plano ${tipo} escolhido: a ${isencao(tipo)} da sua categoria é de R$ 0,00.`
-                      : tipo === 'anual'
-                        ? algumaPaga
-                          ? 'Plano anual escolhido: as mensalidades deste mês até março viraram uma anuidade proporcional.'
-                          : 'Plano anual escolhido: uma anuidade, que vence na data da AGO de abril.'
-                        : 'Plano mensal escolhido.',
-                  )
+                  concluir(await escolherPlano(pessoaId, exercicio, tipo), avisoDaTroca(tipo, isencao(tipo), algumaPaga))
                 }
               />
               <p className="detalhe">
@@ -437,12 +436,15 @@ function Plano({
   plano,
   podeTrocar,
   proporcional,
+  ficam,
   aoTrocar,
 }: {
   plano: 'mensal' | 'anual'
   podeTrocar: boolean
   /** já há pagamento no exercício: o anual vale deste mês até março */
   proporcional: boolean
+  /** as mensalidades vencidas que a troca para a anuidade de R$ 0,00 deixa em aberto (issue #172) */
+  ficam: Cobranca[]
   aoTrocar: (tipo: 'mensal' | 'anual') => Promise<boolean>
 }) {
   const [enviando, umaVez] = useUmaVez()
@@ -450,6 +452,12 @@ function Plano({
   return (
     <>
       <strong className="plano-nome">{plano === 'mensal' ? 'Mensal' : 'Anual (anuidade)'}</strong>
+      {podeTrocar && plano === 'mensal' && ficam.length > 0 && (
+        <p className="detalhe">
+          A troca não apaga o que já venceu: {plural(ficam.length, 'mensalidade', 'mensalidades')} (
+          {formatarReais(ficam.reduce((t, c) => t + Number(c.valor), 0))}) {ficam.length === 1 ? 'continua' : 'continuam'} em aberto.
+        </p>
+      )}
       {podeTrocar ? (
         <button
           type="button"

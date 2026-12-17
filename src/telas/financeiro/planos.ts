@@ -21,6 +21,43 @@ export function isencaoDoPlano(
   return porAno ? 'anuidade' : 'mensalidade'
 }
 
+/** Quem é isento hoje pelo valor do seu plano (R$ 0,00, issue #172). O jubilado é isento pela marca da ficha. */
+export function isentosPeloValor(
+  pessoas: readonly { pessoa_id: string; categoria_contribuicao: string }[],
+  planos: readonly PlanoGuardado[],
+  vigentes: readonly { categoria: string; tipo: string; valor: number }[],
+): Set<string> {
+  const planoDe = new Map(planos.map((p) => [p.pessoa_id, p.tipo]))
+  const valor = (categoria: string, tipo: string) => vigentes.find((v) => v.categoria === categoria && v.tipo === tipo)?.valor
+  return new Set(
+    pessoas
+      .filter((p) => isencaoDoPlano(planoDe.get(p.pessoa_id) ?? 'mensal', valor(p.categoria_contribuicao, 'mensal'), valor(p.categoria_contribuicao, 'anual')))
+      .map((p) => p.pessoa_id),
+  )
+}
+
+/**
+ * Das mensalidades em aberto, as que continuam depois da troca para o anual (issue #172): as vencidas dos meses em que a
+ * anuidade é de R$ 0,00. A mesma conta do banco (interno.escolher_plano), com as anuidades da categoria da pessoa.
+ */
+export function vencidasQueFicam<C extends { competencia: string; vencimento: string }>(
+  mensalidades: readonly C[],
+  anuidades: readonly { vigente_desde: string; valor: number }[],
+  hoje: string,
+): C[] {
+  const daMaisNova = [...anuidades].sort((a, b) => b.vigente_desde.localeCompare(a.vigente_desde))
+  return mensalidades.filter((c) => c.vencimento < hoje && Number(daMaisNova.find((v) => v.vigente_desde <= c.competencia)?.valor) === 0)
+}
+
+/** O aviso depois da troca de plano. O isento (issue #172) pode ainda ter os meses em que o valor deixa de ser zero. */
+export function avisoDaTroca(plano: 'mensal' | 'anual', isencao: 'mensalidade' | 'anuidade' | null, proporcional: boolean): string {
+  if (isencao) return `Plano ${plano} escolhido: ficam isentos os meses por vencer em que a ${isencao} é de R$ 0,00.`
+  if (plano === 'mensal') return 'Plano mensal escolhido.'
+  return proporcional
+    ? 'Plano anual escolhido: as mensalidades deste mês até março viraram uma anuidade proporcional.'
+    : 'Plano anual escolhido: uma anuidade, que vence na data da AGO de abril.'
+}
+
 /** Dos associados ativos, quantos pagam, quantos escolheram o ano inteiro e quantos pagam por mês. */
 export function contarPlanos(
   planos: readonly PlanoGuardado[],
