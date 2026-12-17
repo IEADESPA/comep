@@ -26,6 +26,7 @@ export {
   ehParcial,
   faixaDoMandato,
   faltaNaDiretoria,
+  frasesDoAcesso,
   historicoDaDiretoria,
   linhaNaFila,
   membrosDaDiretoria,

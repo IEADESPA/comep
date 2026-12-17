@@ -24,6 +24,7 @@ import {
   faixaDoAcrescimo,
   faixaDoMandato,
   faltaNaDiretoria,
+  frasesDoAcesso,
   historicoDaDiretoria,
   membrosDaDiretoria,
   mudancasEsperando,
@@ -232,6 +233,13 @@ describe('a diretoria em vigor com os acrescentados e a eleição parcial', () =
     }
     // N1: o presidente de um grupo da igreja não é o da igreja
     for (const c of ['Presidente da associação de jovens', 'Presidente da diretoria do círculo de oração', 'Presidente da mocidade']) {
+      assert.equal(ehCargoDePresidente(c), false, c)
+    }
+    // N13 da #147: a forma feminina; N10: o espaço que não quebra e a letra decomposta (a mesma regra do banco)
+    for (const c of ['Presidenta', 'Pastora presidenta', 'Pra. Presidenta', 'Presidente\u00a0da igreja', 'Presidente da associac\u0327a\u0303o']) {
+      assert.equal(ehCargoDePresidente(c), true, c)
+    }
+    for (const c of ['Vice-presidenta', 'Presidenta executiva', 'Presidente\u200bgeral']) {
       assert.equal(ehCargoDePresidente(c), false, c)
     }
     assert.equal(pesoDoCargo('Presidente da associação de jovens'), 4)
@@ -475,5 +483,23 @@ describe('a eleição parcial no celular: "+ N cargos que continuam" (9.28)', ()
     assert.deepEqual(recolhidosNoCelular([true, false, true, true]), [])
     assert.deepEqual(recolhidosNoCelular([true, true]), [])
     assert.deepEqual(recolhidosNoCelular([]), [])
+  })
+})
+
+describe('o acesso de presidente da igreja ao aceitar a eleição parcial (N16 da #147)', () => {
+  it('a página diz o que a conferência vai fazer com o acesso: passa, sai ou fica na dúvida', () => {
+    assert.deepEqual(frasesDoAcesso([{ efeito: 'passa', de: 'Pessoa Fictícia Antiga', para: 'Pessoa Fictícia Eleita' }]), [
+      'O acesso de presidente da igreja passa de Pessoa Fictícia Antiga para Pessoa Fictícia Eleita.',
+    ])
+    assert.deepEqual(frasesDoAcesso([{ efeito: 'passa', de: null, para: 'Pessoa Fictícia Eleita' }]), ['O acesso de presidente da igreja passa para Pessoa Fictícia Eleita.'])
+    assert.deepEqual(frasesDoAcesso([{ efeito: 'sai', de: 'Pessoa Fictícia Antiga', para: 'Pessoa Fictícia Eleita' }]), [
+      'Pessoa Fictícia Antiga deixa o acesso de presidente da igreja, e a igreja fica sem esse acesso até Pessoa Fictícia Eleita se associar ao COMEP.',
+    ])
+    assert.deepEqual(frasesDoAcesso([{ efeito: 'duvida', de: 'Pessoa Fictícia Antiga', para: 'Pessoa Fictícia Eleita' }]), [
+      'O acesso de presidente da igreja continua com Pessoa Fictícia Antiga: pela ata, não dá para saber se quem preside a igreja mudou. Se mudou, marque o novo presidente na ficha do ministro.',
+    ])
+  })
+  it('a parcial de outro cargo: nada sobre o acesso', () => {
+    assert.deepEqual(frasesDoAcesso([]), [])
   })
 })
