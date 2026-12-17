@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useState, type ComponentProps, type ReactNode, type SyntheticEvent } from 'react'
 import type { Resumo } from '../estado/resumos'
 import type { Carga } from '../estado/useCarregar'
 import { juntarComE } from '../utilitarios/configuracoes'
@@ -193,6 +193,33 @@ export function BotaoConfirmar({
   )
 }
 
+/** O toque duplo do sistema do celular: 300 ms entre um toque e o outro, mais o tempo do dedo na tela. */
+const TOQUE_DUPLO = 400
+
+/**
+ * As respostas ("Confirmar — …" e "Não") de uma pergunta aberta no lugar do botão tocado: o segundo clique do clique duplo
+ * cai nelas e não vale como resposta (#186); a pergunta fica, com o foco onde estava. Quem conta os cliques é o navegador
+ * (`detail`: 1 no clique sozinho, 0 no teclado). No toque, nem todo navegador conta (o WebKit, do iPhone, não):
+ * ali vale o tempo desde que a pergunta apareceu.
+ */
+export function Respostas(props: ComponentProps<'span'>) {
+  const [apareceu] = useState(() => performance.now())
+  const barrar = (evento: SyntheticEvent, repetido: boolean) => {
+    if (!repetido) return
+    evento.preventDefault()
+    evento.stopPropagation()
+  }
+  return (
+    <span
+      className="confirmar-linha"
+      {...props}
+      onMouseDownCapture={(e) => barrar(e, e.detail > 1)}
+      onClickCapture={(e) => barrar(e, e.detail > 1)}
+      onTouchEndCapture={(e) => barrar(e, performance.now() - apareceu < TOQUE_DUPLO)}
+    />
+  )
+}
+
 /** Ação sem volta, na própria linha: o primeiro clique só pergunta ("Confirmar — …" ou "Não"). */
 export function BotaoConfirmarNaLinha({
   texto,
@@ -214,7 +241,7 @@ export function BotaoConfirmarNaLinha({
     )
   }
   return (
-    <span className="confirmar-linha">
+    <Respostas>
       <button
         type="button"
         className="botao-texto texto-perigo"
@@ -229,7 +256,7 @@ export function BotaoConfirmarNaLinha({
       <button type="button" className="botao-texto" onClick={() => setPerguntando(false)}>
         Não
       </button>
-    </span>
+    </Respostas>
   )
 }
 
@@ -248,7 +275,7 @@ export function BotaoArquivar({ rotulo, aoConfirmar }: { rotulo: string; aoConfi
     )
   }
   return (
-    <span className="confirmar-linha" role="group" aria-label={`${rotulo}?`}>
+    <Respostas role="group" aria-label={`${rotulo}?`}>
       <button
         type="button"
         className="botao-texto texto-perigo"
@@ -263,6 +290,6 @@ export function BotaoArquivar({ rotulo, aoConfirmar }: { rotulo: string; aoConfi
       <button type="button" className="botao-texto" autoFocus onClick={() => setPerguntando(false)}>
         Não
       </button>
-    </span>
+    </Respostas>
   )
 }

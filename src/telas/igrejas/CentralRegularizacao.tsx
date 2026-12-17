@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { Mensagem, MostrarCarga } from '../../componentes/Basicos'
+import { Mensagem, MostrarCarga, Respostas } from '../../componentes/Basicos'
 import { CabecalhoFuncao } from '../../componentes/MenuDoModulo'
 import { ok } from '../../dados/cliente'
 import {
@@ -258,14 +258,14 @@ function Regras({ regras, podeMudar, aoSalvar }: { regras: RegrasIgrejas; podeMu
           <Mensagem sucesso={retorno.sucesso} erro={retorno.erro} />
           <div className="acoes">
             {efeito ? (
-              <span className="confirmar-linha">
+              <Respostas>
                 <button type="submit" className={efeito.mudam.length > 0 ? 'botao botao-perigo-cheio' : 'botao'} disabled={enviando}>
                   Confirmar e salvar as regras
                 </button>
                 <button type="button" className="botao-texto" onClick={() => setEfeito(null)}>
                   Voltar
                 </button>
-              </span>
+              </Respostas>
             ) : (
               <button type="submit" className="botao" disabled={enviando}>
                 Salvar as regras

@@ -244,6 +244,25 @@ export function montarTela(raiz: unknown) {
       if (n.props.onClick) disparar(n, 'onClick')
       else this.enviar()
     },
+    /**
+     * Clica com o mouse (`vez`, a conta do navegador: 2 no segundo clique do clique duplo) ou toca com o dedo (`toque`; a
+     * conta fica em 1, como no iPhone). Quem está em volta recebe antes (`…Capture`) e pode parar o evento, como no navegador.
+     */
+    clicar(n: No, { vez = 1, toque = false } = {}) {
+      const emVolta = achar((x) => todos(x.filhos).includes(n))
+      /** Diz se o navegador segue adiante (ninguém chamou o `preventDefault`). */
+      const chegou = (evento: string): boolean => {
+        let parado = false
+        let impedido = false
+        const e = { detail: vez, preventDefault: () => void (impedido = true), stopPropagation: () => void (parado = true) }
+        for (const x of emVolta) if (!parado && x.props[`${evento}Capture`]) disparar(x, `${evento}Capture`, e)
+        if (!parado && n.props[evento]) disparar(n, evento, e)
+        return !impedido
+      }
+      if (toque && !chegou('onTouchEnd')) return
+      if (chegou('onMouseDown')) foco = n.lugar
+      if (chegou('onClick') && n.props.type === 'submit') this.enviar()
+    },
     escrever: (n: No, valor: string) => disparar(n, 'onChange', { target: { value: valor } }),
     /** Envia o formulário (o `required` do navegador fica por conta do teste). */
     enviar: () => disparar(um('o formulário', achar((n) => n.tipo === 'form')), 'onSubmit'),

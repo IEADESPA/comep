@@ -2,7 +2,7 @@
 // À esquerda, a validade: todas valem até o fim do mandato da diretoria; corrigir a data e, à parte, registrar a posse
 // da nova diretoria (com confirmação). À direita, o texto do verso, com a prévia do verso.
 import { useMemo, useState } from 'react'
-import { Mensagem, MostrarCarga } from '../../componentes/Basicos'
+import { Mensagem, MostrarCarga, Respostas } from '../../componentes/Basicos'
 import { FaceCredencial } from '../../componentes/CartaoCredencial'
 import { CabecalhoFuncao } from '../../componentes/MenuDoModulo'
 import {
@@ -165,14 +165,14 @@ function NovoMandato({
           />
         </label>
         {perguntando ? (
-          <span className="confirmar-linha">
+          <Respostas>
             <button type="submit" className="botao botao-perigo-cheio" disabled={enviando}>
               Confirmar — renovar todas as credenciais
             </button>
             <button type="button" className="botao-texto" onClick={() => setPerguntando(false)}>
               Não
             </button>
-          </span>
+          </Respostas>
         ) : (
           <button type="submit" className="botao" disabled={enviando}>
             Registrar o novo mandato

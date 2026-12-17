@@ -4,7 +4,7 @@
 // sem registro); a lista do módulo é a tabela aprovada (rodada 7), com a caixinha para marcar quem vai para a impressão.
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
-import { Aviso, Carregando, Mensagem, MostrarCarga } from '../../componentes/Basicos'
+import { Aviso, Carregando, Mensagem, MostrarCarga, Respostas } from '../../componentes/Basicos'
 import { FaceCredencial } from '../../componentes/CartaoCredencial'
 import { Icone } from '../../componentes/Icone'
 import { CabecalhoFuncao } from '../../componentes/MenuDoModulo'
@@ -522,14 +522,14 @@ function ConteudoDe({ pessoaId }: { pessoaId: string }) {
                     />
                   </label>
                   {perguntando ? (
-                    <span className="confirmar-linha">
+                    <Respostas>
                       <button type="submit" className="botao botao-perigo-cheio" disabled={enviando}>
                         Confirmar — as antigas deixam de valer
                       </button>
                       <button type="button" className="botao-texto" onClick={() => setPerguntando(false)}>
                         Não
                       </button>
-                    </span>
+                    </Respostas>
                   ) : (
                     <button type="submit" className="botao botao-perigo-cheio" disabled={enviando}>
                       Emitir nova credencial

@@ -7,7 +7,7 @@
 //   3. a secretaria marca pelo nome (quem chegou atrasado ou está sem a credencial).
 import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router'
-import { Aviso, Mensagem, MostrarCarga } from '../../componentes/Basicos'
+import { Aviso, Mensagem, MostrarCarga, Respostas } from '../../componentes/Basicos'
 import { CabecalhoFuncao } from '../../componentes/MenuDoModulo'
 import { Icone, MarcaCaixa } from '../../componentes/Icone'
 import { QrCode } from '../../componentes/QrCode'
@@ -228,7 +228,7 @@ function ConteudoPresenca({ id }: { id: string }) {
                 {podeEncerrar && (
                   <div className="acoes">
                     {perguntando ? (
-                      <span className="confirmar-linha">
+                      <Respostas>
                         <button
                           type="button"
                           className="botao botao-perigo-cheio"
@@ -245,7 +245,7 @@ function ConteudoPresenca({ id }: { id: string }) {
                         <button type="button" className="botao-texto" onClick={() => setPerguntando(false)}>
                           Não
                         </button>
-                      </span>
+                      </Respostas>
                     ) : (
                       <button type="button" className="botao botao-secundario" onClick={() => setPerguntando(true)}>
                         Encerrar a lista de presença
