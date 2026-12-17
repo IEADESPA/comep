@@ -25,7 +25,7 @@ export type Ficha = { nome: string; linhas: [string, string][] }
 export type Secao = { titulo: string; nota?: string; fichas?: Ficha[]; tabela?: { colunas: string[]; linhas: string[][] } }
 export type Folha = { nome: string; geradoEm: string; secoes: Secao[]; semRegistro: string[] }
 
-type Linha = [string, string | number | null | undefined]
+type Linha = [string, string | number | null]
 
 const dia = formatarData
 /**
@@ -49,14 +49,17 @@ const historico = (r: { arquivado_em: string | null }): Linha => ['Só no histó
 const comHistorico = (texto: string, r: { arquivado_em: string | null }) =>
   r.arquivado_em ? `${texto} (só no histórico desde ${hora(r.arquivado_em)})` : texto
 /** O que existe, separado por ponto: "Paga · pelo PIX". */
-const junto = (...partes: (string | null | undefined | false)[]) => partes.filter(Boolean).join(' · ')
+const junto = (...partes: (string | null | false)[]) => partes.filter((p) => p !== null && p !== false && p !== '').join(' · ')
 
 /** "Abril de 2027 · exercício 2027/2028", "Anuidade 2027/2028" */
 const oQueE = (x: Parameters<typeof oQuePagou>[0]) => junto(oQuePagou(x), x.tipo === 'mensal' && `exercício ${x.exercicio}/${x.exercicio + 1}`)
 
-/** A ficha só com as linhas preenchidas (o que está vazio não foi guardado). */
+/**
+ * A ficha só com as linhas preenchidas (o que está vazio não foi guardado). Um código do banco sem nome nos dicionários não
+ * some calado: sairia escrito "undefined", e o teste, que passa por todos os códigos, falha.
+ */
 function ficha(nome: string, ...linhas: Linha[]): Ficha {
-  return { nome, linhas: linhas.filter((l) => l[1] !== null && l[1] !== undefined && l[1] !== '').map(([r, v]) => [r, String(v)]) }
+  return { nome, linhas: linhas.filter((l) => l[1] !== null && l[1] !== '').map(([r, v]) => [r, String(v)]) }
 }
 
 const FINALIDADE_DO_CODIGO = { primeiro_acesso: 'Primeiro acesso', nova_senha: 'Nova senha' } as const
