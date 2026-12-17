@@ -587,9 +587,9 @@ const ehTextoDePessoa = (tabela: string, coluna: string) => !SEM_DADO_DE_PESSOA.
 /** O valor que quem não lê o cadastro das pessoas não vê. A data, o código, o sim e não, o dinheiro e o arquivo, que já não aparece, ficam de fora. */
 export function ehDadoDePessoa(tabela: string, coluna: string, valor: unknown): boolean {
   if (NUMERO_DE_PESSOA.has(coluna)) return valor !== null && valor !== undefined
-  if (typeof valor !== 'string' || /^\d{4}-\d\d-\d\d(T|$)/.test(valor)) return false
-  if (escondido(tabela, coluna) || ligacaoDe(tabela, coluna) || ARQUIVOS.has(coluna) || codigosDe(tabela, coluna)?.[valor]) return false
-  return ehTextoDePessoa(tabela, coluna)
+  if (escondido(tabela, coluna) || ligacaoDe(tabela, coluna) || ARQUIVOS.has(coluna) || !ehTextoDePessoa(tabela, coluna)) return false
+  // o texto, ou a lista de textos, que não é data nem código
+  return [valor].flat().some((v) => typeof v === 'string' && v !== '' && !/^\d{4}-\d\d-\d\d(T|$)/.test(v) && !codigosDe(tabela, coluna)?.[v])
 }
 
 /** As áreas em que o texto da coluna fica à vista de todos os que leem a auditoria */

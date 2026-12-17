@@ -190,7 +190,7 @@ function semDadosDePessoa(r: RegistroAuditoria): RegistroAuditoria {
   return {
     ...r,
     dados_antes: esconder(r.dados_antes, () => '(protegido)'),
-    dados_depois: esconder(r.dados_depois, (c) => (r.dados_antes && r.dados_antes[c] !== r.dados_depois?.[c] ? '(protegido — alterado)' : '(protegido)')),
+    dados_depois: esconder(r.dados_depois, (c) => (r.dados_antes && JSON.stringify(r.dados_antes[c]) !== JSON.stringify(r.dados_depois?.[c]) ? '(protegido — alterado)' : '(protegido)')),
   }
 }
 

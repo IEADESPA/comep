@@ -338,7 +338,7 @@ test('quem não lê o cadastro das pessoas vê que o dado existe, e não o valor
     select c.relname::text as tabela, a.attname::text as coluna, format_type(a.atttypid, null) as tipo
       from pg_trigger g join pg_class c on c.oid = g.tgrelid join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
      where g.tgname = 'registrar_auditoria' order by 1, a.attnum`)
-  const textos = rows.filter((c) => c.tipo === 'text' && !m.escondido(c.tabela, c.coluna) && !m.codigosDe(c.tabela, c.coluna) && !m.ARQUIVOS.has(c.coluna))
+  const textos = rows.filter((c) => ['text', 'text[]'].includes(c.tipo) && !m.escondido(c.tabela, c.coluna) && !m.codigosDe(c.tabela, c.coluna) && !m.ARQUIVOS.has(c.coluna))
   const livre = (c: { tabela: string; coluna: string }) => m.SEM_DADO_DE_PESSOA.has(c.tabela) || m.SEM_DADO_DE_PESSOA.has(`${c.tabela}.${c.coluna}`)
   assert.ok(textos.filter((c) => !livre(c)).length > 80, 'o texto novo nasce protegido: só fica à vista o que está na lista')
   assert.deepEqual(
@@ -348,9 +348,11 @@ test('quem não lê o cadastro das pessoas vê que o dado existe, e não o valor
   )
   const deQuem = new Map<number, { tabela: string; coluna: string }>()
   for (const c of textos) {
-    deQuem.set(await registro(c.tabela, { [c.coluna]: 'Segredo Um' }), c)
-    deQuem.set(await registro(c.tabela, { [c.coluna]: 'Segredo Dois' }, { [c.coluna]: 'Segredo Um' }), c)
+    const [um, dois] = ['Segredo Um', 'Segredo Dois'].map((v) => (c.tipo === 'text[]' ? [v] : v))
+    deQuem.set(await registro(c.tabela, { [c.coluna]: um }), c)
+    deQuem.set(await registro(c.tabela, { [c.coluna]: dois }, { [c.coluna]: um }), c)
   }
+  const semMudar = await registro('igrejas', { nomes_conhecidos: ['Segredo'], telefone: '94999990000', membros: 2 }, { nomes_conhecidos: ['Segredo'], telefone: '94999990000', membros: 1 })
   const numero = await registro('associados', { numero_registro: 4321, jubilado: true }, { numero_registro: 4320, jubilado: false })
 
   const vistos = await tudo('', 'administrador')
@@ -361,12 +363,14 @@ test('quem não lê o cadastro das pessoas vê que o dado existe, e não o valor
     if (livre(c)) continue
     assert.deepEqual([r.dados_antes?.[c.coluna], r.dados_depois?.[c.coluna]], r.operacao === 'INSERT' ? [undefined, '(protegido)'] : ['(protegido)', '(protegido — alterado)'])
   }
+  const igual = vistos.find((r) => r.id === semMudar)!
+  assert.deepEqual([igual.dados_antes, igual.dados_depois], [1, 2].map((membros) => ({ nomes_conhecidos: '(protegido)', telefone: '(protegido)', membros })), 'o que não mudou não aparece como mudado')
   const doNumero = vistos.find((r) => r.id === numero)!
   assert.deepEqual([doNumero.dados_antes, doNumero.dados_depois], [{ numero_registro: '(protegido)', jubilado: false }, { numero_registro: '(protegido — alterado)', jubilado: true }])
 
   const achados = (await tudo('segredo', 'administrador')).map((r) => deQuem.get(r.id)!)
   assert.ok(achados.length > 0 && achados.every(livre), 'a busca não confirma o que a tela esconde')
-  assert.equal((await tudo('segredo', 'presidencia')).length, textos.filter((c) => m.NOMES_ESCRITOS.includes(c.coluna)).length * 2, 'quem lê o cadastro acha e vê tudo')
+  assert.equal((await tudo('segredo', 'presidencia')).length, textos.filter((c) => m.NOMES_ESCRITOS.includes(c.coluna)).length * 2 + 1, 'quem lê o cadastro acha e vê tudo')
 })
 
 test('muitos nomes com o mesmo pedaço: a busca por assunto continua, com o aviso de que falta parte', async () => {
