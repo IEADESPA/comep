@@ -25,7 +25,7 @@ import { useCarregar } from '../../estado/useCarregar'
 import { useTelaLarga } from '../../estado/useTelaLarga'
 import { useUmaVez } from '../../estado/useUmaVez'
 import { avisosDaMensalidade } from '../../utilitarios/avisosDaMensalidade'
-import { eraDaCobranca, faixaDoAssociado, type MeusReajustes } from '../../utilitarios/reajusteDasCobrancas'
+import { eraDaCobranca, faixaDoAssociado, reajusteQueVale, type MeusReajustes } from '../../utilitarios/reajusteDasCobrancas'
 import { diaMes, formatarData, formatarDataDeInstante, hojeIso } from '../../utilitarios/formatos'
 import { numeroDoRecibo } from '../../utilitarios/recibo'
 import { prepararComprovante } from '../../utilitarios/imagens'
@@ -131,6 +131,11 @@ function Conteudo({ pessoaId }: { pessoaId: string }) {
           }
           const valor = (tipo: 'mensal' | 'anual') =>
             valores.vigentes.find((v: ValorContribuicao) => v.categoria === situacao.categoria_contribuicao && v.tipo === tipo)
+          // os valores aprovados da categoria (os que se cobram), também os de antes
+          const aprovados = (tipo?: string) =>
+            valores.historico.filter(
+              (v) => v.categoria === situacao.categoria_contribuicao && v.tipo === tipo && v.aprovado_em_assembleia && v.ata?.trim(),
+            )
           const isencao = (doPlano: 'mensal' | 'anual') => isencaoDoPlano(doPlano, valor('mensal')?.valor, valor('anual')?.valor)
           const isento = isencao(plano)
           const visiveis = cobrancas.filter((c) => c.situacao !== 'cancelada')
@@ -142,7 +147,7 @@ function Conteudo({ pessoaId }: { pessoaId: string }) {
           // a troca para a anuidade de R$ 0,00 não apaga o que já venceu (issue #172)
           const ficam = vencidasQueFicam(
             doExercicio.filter((c) => c.tipo === 'mensal' && c.situacao === 'aberta' && !informada(c)),
-            valores.historico.filter((v) => v.categoria === situacao.categoria_contribuicao && v.tipo === 'anual' && v.aprovado_em_assembleia && v.ata?.trim()),
+            aprovados('anual'),
             hoje,
           )
           const podeTrocar =
@@ -187,7 +192,7 @@ function Conteudo({ pessoaId }: { pessoaId: string }) {
           )
 
           // o reajuste da assembleia no meio do exercício (#136, a 10.13 da rodada 42): a faixa e o aviso do sino
-          const ultimoReajuste = reajustes.ultimo
+          const ultimoReajuste = reajusteQueVale(reajustes.ultimo, aprovados(reajustes.ultimo?.tipo))
           return (
             <>
               {ultimoReajuste && (

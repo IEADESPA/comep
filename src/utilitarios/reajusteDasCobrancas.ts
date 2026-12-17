@@ -463,6 +463,20 @@ export function faixaDoAssociado(u: NonNullable<MeusReajustes['ultimo']>): Trech
   return [{ forte: quem }, resto]
 }
 
+/**
+ * O último reajuste, para o associado. O de R$ 0,00 só aparece enquanto esse valor está lançado: arquivado o engano, as
+ * cobranças voltam na geração seguinte e a faixa diria que não há o que pagar (issue #172). Os valores são os da categoria
+ * da pessoa, do tipo do reajuste.
+ */
+export function reajusteQueVale(
+  ultimo: MeusReajustes['ultimo'],
+  valores: readonly { vigente_desde: string; valor: number }[],
+): MeusReajustes['ultimo'] {
+  if (!ultimo || Number(ultimo.valor) !== 0) return ultimo
+  const daMaisNova = [...valores].sort((a, b) => b.vigente_desde.localeCompare(a.vigente_desde))
+  return Number(daMaisNova.find((v) => v.vigente_desde <= ultimo.a_partir_de)?.valor) === 0 ? ultimo : null
+}
+
 /** "era R$ 20,00" na cobrança em aberto reajustada (nulo nas outras). */
 export function eraDaCobranca(m: MeusReajustes | null, cobrancaId: string): string | null {
   const antes = m?.cobrancas[cobrancaId]

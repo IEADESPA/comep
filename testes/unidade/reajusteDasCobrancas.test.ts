@@ -25,6 +25,7 @@ import {
   opcoesDoValorNovo,
   primeiroMes,
   quemFez,
+  reajusteQueVale,
   subtituloDaConfirmacao,
   textoDoAviso,
   textoDoFeito,
@@ -324,5 +325,31 @@ describe('Os textos do reajuste (#136, a 10.13 da rodada 42)', () => {
     assert.equal(sem(eraDaCobranca(meus, 'c1') ?? ''), 'era R$ 20,00')
     assert.equal(eraDaCobranca(meus, 'outra'), null)
     assert.equal(eraDaCobranca(null, 'c1'), null)
+  })
+
+  it('o reajuste para R$ 0,00 desfeito (o valor arquivado) some da tela do associado; os outros ficam (#172)', () => {
+    const ultimo = {
+      tipo: 'mensal' as const,
+      valor: 0,
+      a_partir_de: '2027-10-01',
+      aprovado_em_assembleia: '2027-09-28',
+      assembleia: 'AGE',
+      aviso: null,
+      avisado_em: null,
+    }
+    const antigo = { vigente_desde: '2026-04-01', valor: 20 }
+    const zero = { vigente_desde: '2027-09-01', valor: 0 }
+    assert.equal(reajusteQueVale(ultimo, [antigo, zero]), ultimo)
+    // arquivado o zero, o valor antigo volta a valer: a faixa não pode dizer que a mensalidade é de R$ 0,00
+    assert.equal(reajusteQueVale(ultimo, [antigo]), null)
+    assert.equal(reajusteQueVale(ultimo, []), null)
+    // o valor certo lançado no lugar, na mesma vigência
+    assert.equal(reajusteQueVale(ultimo, [{ vigente_desde: '2027-09-01', valor: 25 }, antigo]), null)
+    // a isenção de verdade que acaba depois continua contando a do mês em que o reajuste começou
+    assert.equal(reajusteQueVale(ultimo, [{ vigente_desde: '2028-01-01', valor: 30 }, zero, antigo]), ultimo)
+    // o reajuste para um valor que se cobra não muda de regra
+    const paraVinte = { ...ultimo, valor: 20 }
+    assert.equal(reajusteQueVale(paraVinte, []), paraVinte)
+    assert.equal(reajusteQueVale(null, [zero]), null)
   })
 })
