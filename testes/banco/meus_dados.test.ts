@@ -318,6 +318,8 @@ describe('Baixar os meus dados (#98): tudo da pessoa, nada de outra', () => {
       await db.exec('rollback')
     }
   }
+  /** A linha arquivada continua na folha: com a data em que saiu de uso, ou com "(só no histórico)". */
+  const ARQUIVADA = /22\/11\/2026|só no histórico/
   const trocar = (tabela: string, coluna: string, valor: unknown, id: string) =>
     db.query(`update ${completo(tabela)} set ${coluna} = $1 where id = $2`, [valor, id])
   const sql = (texto: string, ...params: unknown[]) => () => db.query(texto, params)
@@ -503,6 +505,7 @@ describe('Baixar os meus dados (#98): tudo da pessoa, nada de outra', () => {
         const folha = await seFosse(() => trocar(c.tabela, c.coluna, valor, linhas.get(`${c.tabela}:A`)!), papel)
         conferirTexto(folha, `${nome} = ${String(valor)}`)
         mudou ||= folha !== partida
+        if (c.coluna === 'arquivado_em' && folha !== partida) assert.match(folha, ARQUIVADA, `${nome}: a linha arquivada some da folha`)
       }
       if (c.coluna === 'criado_em') {
         if (mudou) quandoFoiGravada.push(c.tabela)
@@ -525,6 +528,7 @@ describe('Baixar os meus dados (#98): tudo da pessoa, nada de outra', () => {
           const folha = await seFosse(() => trocar(tabela, c.coluna, valor, id), papel)
           conferirTexto(folha, `${tabela}.${c.coluna} = ${String(valor)}`)
           if (folha !== partida) mudaram.add(c.coluna)
+          if (c.coluna === 'arquivado_em' && folha !== partida) assert.match(folha, ARQUIVADA, `${onde}: a linha arquivada some da folha`)
         }
       }
       assert.deepEqual([...mudaram].sort(), esperadas, onde)
