@@ -17,6 +17,7 @@ type Modulo = {
   ConfigAssembleias: ComponentType
   ConfigRegras: ComponentType
   ConfigListas: ComponentType
+  Vencimentos: ComponentType<{ podeEditar: boolean }>
   ContextoSessao: { valor: ValorSessao | null }
   montarTela: typeof montarTela
 }
@@ -84,6 +85,7 @@ describe('as Configurações quando a busca falha, e o teclado', () => {
       'configuracoes-com-falha',
       `export { Configuracoes, ConfigAssembleias, ConfigRegras } from './src/telas/administracao/Configuracoes'
        export { ConfigListas } from './src/telas/administracao/ConfigListas'
+       export { Vencimentos } from './src/telas/financeiro/ConfigFinanceiro'
        export { ContextoSessao } from './src/estado/contexto'
        export { montarTela } from 'react'`,
       { VITE_SUPABASE_URL: 'https://exemplo.invalido', VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_ficticia' },
@@ -322,5 +324,14 @@ describe('as Configurações quando a busca falha, e o teclado', () => {
       assert.ok(tela.texto().includes('Alteração salva.') && tela.texto().includes('A tela não se atualizou.'), tela.texto())
       assert.equal(tela.foco, 'Mudar Centro')
     })
+  })
+
+  it('os Vencimentos dizem o que a diretoria decidiu, e não "padrão provisório" (C6)', async () => {
+    tela = m.montarTela(h(m.Vencimentos, { podeEditar: true }))
+    await andar()
+    const texto = tela.texto().replace(/\s+/g, ' ')
+    assert.ok(texto.includes('A diretoria decidiu: a mensalidade vence no dia 10, e a anuidade, na data da AGO que abre o exercício.'), texto)
+    assert.ok(texto.includes('Convocada a AGO de abril, a anuidade vence na data dela: o associado tem os dias do edital para pagar.'), texto)
+    assert.doesNotMatch(texto, /provisório|pergunta 18|14\/11/)
   })
 })
