@@ -44,8 +44,8 @@ export function comecoDoPeriodo(periodo: PeriodoDaAuditoria, hoje: string = hoje
 const POR_PARTE = 30
 /** de quantas pessoas, ou igrejas, com o mesmo pedaço de nome a busca ainda vai atrás */
 const MAIS_NOMES = 50
-/** quantos campos o assunto escrito ainda escolhe: "motivo" está em 11; "data", em mais de 90 */
-const MAIS_CAMPOS = 15
+/** quantos campos o assunto escrito ainda escolhe: "prazo" e "motivo" estão em 14; "data", em 67 */
+const MAIS_CAMPOS = 30
 /** as letras que a busca aceita: cada vogal ocupa dezenas de caracteres no endereço do pedido */
 export const MAIOR_BUSCA = 60
 /** o tamanho de cada filtro, já como vai no endereço, que ao todo não deve passar de 8.000 caracteres (o limite do cliente do Supabase) */
