@@ -30,6 +30,7 @@
     "testes/unidade/conferido.test.ts",
     "testes/unidade/recibosDaIgrejaSuspensa.test.ts",
     "testes/unidade/conviteIgreja.test.ts",
+    "testes/unidade/auditoriaEmPartes.test.ts",
     "testes/unidade/apoio"
   ]
 }

@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
-import { Carregando, Mensagem } from '../../componentes/Basicos'
-import { listarAuditoria, type PaginaAuditoria, type RegistroAuditoria } from '../../dados/acessos'
+import { useState } from 'react'
+import { Carregando } from '../../componentes/Basicos'
+import { listarAuditoria, type RegistroLido } from '../../dados/auditoria'
 import {
   formatarReais,
   NOME_DA_CATEGORIA,
@@ -9,6 +9,7 @@ import {
   type TipoValor,
 } from '../../dados/configuracoes'
 import { NOME_DO_PERFIL, type Perfil } from '../../dados/perfis'
+import { useEmPartes } from '../../estado/useEmPartes'
 import { formatarDataHora } from '../../utilitarios/formatos'
 
 const NOME_DA_TABELA: Record<string, string> = {
@@ -41,17 +42,18 @@ const NOME_DA_TABELA: Record<string, string> = {
 
 const CAMPOS_IGNORADOS = new Set(['atualizado_em', 'criado_em', 'criado_por', 'id'])
 
-function descreverOperacao(r: RegistroAuditoria): string {
+function descreverOperacao(r: RegistroLido): string {
   if (r.operacao === 'INSERT') return 'Criação'
   if (r.operacao === 'DELETE') return 'Exclusão'
   if (!r.dados_antes?.arquivado_em && r.dados_depois?.arquivado_em) return 'Arquivamento'
+  if (r.dados_antes?.arquivado_em && !r.dados_depois?.arquivado_em) return 'Desarquivamento'
   return 'Alteração'
 }
 
 /** Nome legível do registro alterado: o nome (pessoa, igreja), o perfil e de quem é, o nº de registro… */
-function descreverRegistro(r: RegistroAuditoria, pessoas: PaginaAuditoria['pessoas']): string {
+function descreverRegistro(r: RegistroLido): string {
   const dados = r.dados_depois ?? r.dados_antes ?? {}
-  const pessoa = typeof dados.pessoa_id === 'string' ? pessoas[dados.pessoa_id] : undefined
+  const pessoa = typeof dados.pessoa_id === 'string' ? r.nomes[dados.pessoa_id] : undefined
   const partes: string[] = []
   if (typeof dados.nome === 'string') partes.push(dados.nome)
   if (typeof dados.perfil === 'string') partes.push(NOME_DO_PERFIL[dados.perfil as Perfil] ?? dados.perfil)
@@ -72,7 +74,7 @@ function valorLegivel(valor: unknown): string {
   return typeof valor === 'object' ? JSON.stringify(valor) : String(valor)
 }
 
-function camposAlterados(r: RegistroAuditoria): { campo: string; antes: string; depois: string }[] {
+function camposAlterados(r: RegistroLido): { campo: string; antes: string; depois: string }[] {
   const antes = r.dados_antes ?? {}
   const depois = r.dados_depois ?? {}
   const campos = new Set([...Object.keys(antes), ...Object.keys(depois)])
@@ -84,34 +86,6 @@ function camposAlterados(r: RegistroAuditoria): { campo: string; antes: string; 
 
 export function Auditoria() {
   const [tabela, setTabela] = useState('')
-  const [pagina, setPagina] = useState(0)
-  const [registros, setRegistros] = useState<RegistroAuditoria[]>([])
-  const [nomes, setNomes] = useState<PaginaAuditoria['nomes']>({})
-  const [pessoas, setPessoas] = useState<PaginaAuditoria['pessoas']>({})
-  const [temMais, setTemMais] = useState(false)
-  const [carregando, setCarregando] = useState(true)
-  const [erro, setErro] = useState<string | null>(null)
-
-  useEffect(() => {
-    let ativo = true
-    listarAuditoria(tabela, pagina).then((r) => {
-      if (!ativo) return
-      setCarregando(false)
-      if (r.erro !== null) {
-        setErro(r.erro)
-        return
-      }
-      setErro(null)
-      setRegistros((anteriores) => (pagina === 0 ? r.dados.registros : [...anteriores, ...r.dados.registros]))
-      setNomes((anteriores) => ({ ...anteriores, ...r.dados.nomes }))
-      setPessoas((anteriores) => ({ ...anteriores, ...r.dados.pessoas }))
-      setTemMais(r.dados.temMais)
-    })
-    return () => {
-      ativo = false
-    }
-  }, [tabela, pagina])
-
   return (
     <>
       <h1>Auditoria</h1>
@@ -122,14 +96,7 @@ export function Auditoria() {
 
       <label className="busca">
         Mostrar
-        <select
-          value={tabela}
-          onChange={(e) => {
-            setCarregando(true)
-            setTabela(e.target.value)
-            setPagina(0)
-          }}
-        >
+        <select value={tabela} onChange={(e) => setTabela(e.target.value)}>
           <option value="">Todas as áreas</option>
           {Object.entries(NOME_DA_TABELA).map(([valor, nome]) => (
             <option key={valor} value={valor}>
@@ -139,16 +106,21 @@ export function Auditoria() {
         </select>
       </label>
 
-      <Mensagem erro={erro} />
-      {carregando && registros.length === 0 ? (
-        <Carregando />
-      ) : registros.length === 0 ? (
-        <p className="vazio">Nenhum registro.</p>
-      ) : (
+      {/* outra área é outra lista: com a key, a antiga sai da tela na hora */}
+      <ListaDaAuditoria key={tabela} tabela={tabela} />
+    </>
+  )
+}
+
+function ListaDaAuditoria({ tabela }: { tabela: string }) {
+  const { itens, temMais, carregando, erro, carregarMais } = useEmPartes<RegistroLido>((ultimo) => listarAuditoria(tabela, ultimo?.id ?? null))
+  return (
+    <>
+      {itens.length > 0 && (
         <ol className="lista" aria-label="Registros da auditoria">
-          {registros.map((r) => {
-            const alterados = r.operacao === 'UPDATE' ? camposAlterados(r) : []
-            const registro = descreverRegistro(r, pessoas)
+          {itens.map((r) => {
+            const alterados = camposAlterados(r)
+            const registro = descreverRegistro(r)
             return (
               <li key={r.id} className="lista-item lista-item-estatico">
                 <strong>
@@ -156,7 +128,7 @@ export function Auditoria() {
                   {registro && ` · ${registro}`}
                 </strong>
                 <span>
-                  {formatarDataHora(r.ocorrido_em)} — {r.usuario_id ? (nomes[r.usuario_id] ?? 'usuário sem cadastro') : 'sistema'}
+                  {formatarDataHora(r.ocorrido_em)} — {r.usuario_id ? (r.quem ?? 'usuário sem cadastro') : 'sistema'}
                 </span>
                 {alterados.length > 0 && (
                   <details>
@@ -176,20 +148,25 @@ export function Auditoria() {
         </ol>
       )}
 
-      {temMais && (
-        <div className="acoes">
-          <button
-            type="button"
-            className="botao botao-secundario"
-            disabled={carregando}
-            onClick={() => {
-              setCarregando(true)
-              setPagina((p) => p + 1)
-            }}
-          >
-            {carregando ? 'Carregando…' : 'Carregar mais'}
+      {carregando ? (
+        <Carregando />
+      ) : erro !== null ? (
+        <div className="erro-carga" role="alert">
+          <p>{erro}</p>
+          <button type="button" className="botao botao-secundario" onClick={carregarMais}>
+            Tentar de novo
           </button>
         </div>
+      ) : itens.length === 0 ? (
+        <p className="vazio">Nenhum registro.</p>
+      ) : (
+        temMais && (
+          <div className="acoes">
+            <button type="button" className="botao botao-secundario" onClick={carregarMais}>
+              Carregar mais
+            </button>
+          </div>
+        )
       )}
     </>
   )
