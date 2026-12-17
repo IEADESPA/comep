@@ -159,20 +159,23 @@ export async function desistirDoPedido(pedidoId: string): Promise<Resultado<null
 /**
  * Nome, telefone, CPF e filiação ficam no cadastro da pessoa (o próprio candidato ou associado atualiza).
  * CPF e filiação: só o que ainda estava vazio (depois, só a secretaria corrige — o banco garante).
+ * O nome ou o telefone que não veio (undefined) fica como está.
  */
 export async function atualizarMeusDados(
   pessoaId: string,
-  nome: string,
-  telefone: string,
+  nome: string | undefined,
+  telefone: string | null | undefined,
   identidade: Partial<IdentidadeGravada> = {},
 ): Promise<Resultado<null>> {
   // primeiro CPF e filiação (se o CPF já é de outra pessoa, nada se grava)
   const gravada = await gravarIdentidade(pessoaId, identidade)
   if (gravada.erro !== null) return gravada
-  const { error } = await cliente()
-    .from('pessoas')
-    .update({ nome: semInvisiveis(nome), telefone: semInvisiveis(telefone) || null })
-    .eq('id', pessoaId)
+  const mudou = {
+    ...(nome !== undefined && { nome: semInvisiveis(nome) }),
+    ...(telefone !== undefined && { telefone: semInvisiveis(telefone ?? '') || null }),
+  }
+  if (Object.keys(mudou).length === 0) return ok(null)
+  const { error } = await cliente().from('pessoas').update(mudou).eq('id', pessoaId)
   return error ? falha(error) : ok(null)
 }
 

@@ -17,5 +17,5 @@ export const buscaPedida: { atual: () => Promise<Resultado<unknown>> } = { atual
 
 export const useCarregar: typeof DeVerdade.useCarregar = <T>(buscar: () => Promise<Resultado<T>>) => {
   buscaPedida.atual = buscar
-  return [cargaPronta.atual as Carga<T>, () => {}]
+  return [cargaPronta.atual as Carga<T>, () => {}, () => {}]
 }

@@ -15,7 +15,7 @@ import {
 import { igrejasParaEscolher, listarTitulos } from '../../dados/cadastros'
 import { ok } from '../../dados/cliente'
 import { formatarReais, listarValores, NOME_DA_CATEGORIA, type ValorContribuicao } from '../../dados/configuracoes'
-import { buscarConfigCredencial } from '../../dados/credencial'
+import { buscarConfigCredencial, type IdentidadeGravada } from '../../dados/credencial'
 import { minhasFaltas, type MinhasFaltas } from '../../dados/encontros'
 import { situacaoDe, type SituacaoContribuicao } from '../../dados/financeiro'
 import { listarPedidosCorrecao } from '../../dados/igrejas'
@@ -48,11 +48,11 @@ import { CampoBuscaDeIgreja } from '../igrejas/BuscaDeIgreja'
 import { useBuscaDeIgreja } from '../igrejas/useBuscaDeIgreja'
 import { formatarData, formatarDataDeInstante, hojeIso } from '../../utilitarios/formatos'
 import { O_DADO } from '../../utilitarios/correcao'
-import { erroDaIdentidade, identidadeInicial, identidadeParaGravar } from '../../utilitarios/identidade'
+import { erroDaIdentidade, identidadeInicial, identidadeParaGravar, type Identidade } from '../../utilitarios/identidade'
 import { prepararFoto } from '../../utilitarios/imagens'
 import { formatarDesde } from '../../utilitarios/desdeDoTitulo'
 import { prazoDoSelo, regularizacaoNoPerfil } from '../../utilitarios/ministroEmRegularizacao'
-import { TAMANHO_DO_NOME, TAMANHO_DO_TELEFONE } from '../../utilitarios/textoLimpo'
+import { semInvisiveis, TAMANHO_DO_NOME, TAMANHO_DO_TELEFONE } from '../../utilitarios/textoLimpo'
 import { funcaoSemRepetir } from '../../utilitarios/funcaoNoVinculo'
 
 // /meu-perfil — telas novas (Fase 5.5): a ficha com abas (aprovada: "a ficha com todas as abas").
@@ -87,7 +87,7 @@ export function MeuPerfil() {
 function Conteudo({ pessoaId, perfis, email, aba }: { pessoaId: string; perfis: Perfil[]; email: string | null; aba: string }) {
   const { recarregarConta } = useSessao()
   const [retorno, setRetorno] = useState<Retorno>({})
-  const [carga, recarregar] = useCarregar(
+  const [carga, recarregar, ajustar] = useCarregar(
     async () => {
       const { buscar, falta } = buscasDoBloco()
       const [dados, ficha, situacao, aLigar] = await Promise.all([
@@ -103,6 +103,14 @@ function Conteudo({ pessoaId, perfis, email, aba }: { pessoaId: string; perfis: 
     },
     { manterNaFalhaDaRecarga: true },
   )
+
+  const formulario = useFormularioDosDados(pessoaId, (gravado) => {
+    if (gravado) {
+      ajustar((c) => ({ ...c, dados: { ...c.dados, ...gravado } }))
+      recarregarConta({ manterNaFalha: true })
+    }
+    recarregar()
+  })
 
   // a mensagem da foto, junto dela no alto; trocou de aba, não vale mais
   const [abaDaMensagem, setAbaDaMensagem] = useState(aba)
@@ -149,16 +157,7 @@ function Conteudo({ pessoaId, perfis, email, aba }: { pessoaId: string; perfis: 
             )
           ) : (
             carga.situacao === 'ok' && (
-              <AbaDoCadastro
-                {...carga.dados}
-                aba={aba}
-                perfis={perfis}
-                email={email}
-                aoSalvar={() => {
-                  recarregar()
-                  recarregarConta({ manterNaFalha: true })
-                }}
-              />
+              <AbaDoCadastro {...carga.dados} aba={aba} perfis={perfis} email={email} formulario={formulario} />
             )
           )}
         </>
@@ -175,7 +174,7 @@ function AbaDoCadastro({
   situacao,
   perfis,
   email,
-  aoSalvar,
+  formulario,
 }: {
   aba: string
   dados: MeusDadosCompletos
@@ -183,7 +182,7 @@ function AbaDoCadastro({
   situacao: SituacaoContribuicao | null
   perfis: Perfil[]
   email: string | null
-  aoSalvar: () => void
+  formulario: FormularioDosDados
 }) {
   if (ficha && aba === 'comep') return <NoComep ficha={ficha} situacao={situacao} perfis={perfis} />
   if (ficha && aba === 'igreja') return <MinhaIgrejaEHistorico ficha={ficha} />
@@ -195,7 +194,7 @@ function AbaDoCadastro({
         email={email}
         nomeTravado={ficha?.associado.situacao === 'ativo'}
         temCorrecoes={ficha !== null}
-        aoSalvar={aoSalvar}
+        formulario={formulario}
       />
       {ficha ? (
         <PendenciasCredencial pendencias={ficha.pendencias} propria verEm="/minha-credencial" />
@@ -292,12 +291,58 @@ function CabecalhoPerfil({
 // Aba "Meus dados"
 // ---------------------------------------------------------------------
 
+type Digitado = Partial<Identidade & { nome: string; telefone: string }>
+type DadosQueMudam = Partial<Pick<MeusDadosCompletos, 'nome' | 'telefone'> & IdentidadeGravada>
+type EstadoDoFormulario = { digitado: Digitado; enviando: boolean; retorno: Retorno }
+type FormularioDosDados = ReturnType<typeof useFormularioDosDados>
+
+const EM_BRANCO: EstadoDoFormulario = { digitado: {}, enviando: false, retorno: {} }
+
+/**
+ * O formulário de "Meus dados" mora fora da aba: quem sai dela com a gravação a caminho volta e acha o que está indo, e a
+ * resposta. Guarda só o que a pessoa escreveu; o resto mostra o dado de agora (portão da #181, I-1). Depois de gravar, com
+ * acerto (o que foi gravado) ou com erro (null), o `aoResponder` confere no banco.
+ */
+function useFormularioDosDados(pessoaId: string, aoResponder: (gravado: DadosQueMudam | null) => void) {
+  const [estado, mudar] = useState(EM_BRANCO)
+
+  async function salvar(mudou: DadosQueMudam) {
+    const enviado = estado.digitado
+    mudar((antes) => ({ ...antes, enviando: true, retorno: {} }))
+    const { nome, telefone, ...identidade } = mudou
+    const { erro } = await atualizarMeusDados(pessoaId, nome, telefone, identidade)
+    mudar(({ digitado }) =>
+      erro !== null
+        ? { digitado, enviando: false, retorno: { erro } }
+        : {
+            // o que ela escreveu enquanto gravava continua
+            digitado: Object.fromEntries(Object.entries(digitado).filter(([campo, valor]) => enviado[campo as keyof Digitado] !== valor)),
+            enviando: false,
+            retorno: { sucesso: 'Seus dados foram salvos.' },
+          },
+    )
+    aoResponder(erro === null ? mudou : null)
+  }
+  return { ...estado, mudar, salvar }
+}
+
+/** O que vai ao banco: só o que a pessoa mudou (o que está na tela pode não ser mais o gravado). */
+function oQueMudou(digitado: Digitado, dados: MeusDadosCompletos): DadosQueMudam {
+  const nome = digitado.nome === undefined ? dados.nome : semInvisiveis(digitado.nome)
+  const telefone = digitado.telefone === undefined ? dados.telefone : semInvisiveis(digitado.telefone) || null
+  return {
+    ...(nome !== dados.nome && { nome }),
+    ...(telefone !== dados.telefone && { telefone }),
+    ...identidadeParaGravar({ ...identidadeInicial(dados), ...digitado }, dados, false),
+  }
+}
+
 function MeusDados({
   dados,
   email,
   nomeTravado,
   temCorrecoes,
-  aoSalvar,
+  formulario,
 }: {
   dados: MeusDadosCompletos
   email: string | null
@@ -305,24 +350,26 @@ function MeusDados({
   nomeTravado: boolean
   /** quem tem cadastro de ministro tem a aba Correções (sem cadastro, nada está na credencial) */
   temCorrecoes: boolean
-  aoSalvar: () => void
+  formulario: FormularioDosDados
 }) {
-  const [nome, setNome] = useState(dados.nome)
-  const [telefone, setTelefone] = useState(dados.telefone ?? '')
-  const [identidade, setIdentidade] = useState(identidadeInicial(dados))
-  const [retorno, setRetorno] = useState<Retorno>({})
-  const [enviando, setEnviando] = useState(false)
+  const { digitado, enviando, retorno, mudar, salvar } = formulario
   const corrigirEm = temCorrecoes ? CORRECOES : undefined
+  // o CPF e a filiação já gravados ficam travados: ali vale o banco, e não o que foi escrito
+  const identidade = identidadeInicial(dados)
+  for (const campo of ['cpf', 'nome_pai', 'nome_mae'] as const) if (dados[campo] === null) identidade[campo] = digitado[campo] ?? ''
 
-  async function salvar() {
+  // saiu da aba: o que não foi salvo se perde, e a mensagem não vale mais (a gravação a caminho continua)
+  useEffect(() => () => mudar((antes) => (antes.enviando ? antes : EM_BRANCO)), [mudar])
+
+  const escrever = (novo: Digitado) => mudar((antes) => ({ ...antes, digitado: { ...antes.digitado, ...novo } }))
+  const responder = (retorno: Retorno) => mudar((antes) => ({ ...antes, retorno }))
+
+  function enviar() {
     const invalido = erroDaIdentidade(identidade, false)
-    setRetorno(invalido ? { erro: invalido } : {})
-    if (invalido) return
-    setEnviando(true)
-    const { erro } = await atualizarMeusDados(dados.id, nome, telefone, identidadeParaGravar(identidade, dados, false))
-    setEnviando(false)
-    setRetorno(erro !== null ? { erro } : { sucesso: 'Seus dados foram salvos.' })
-    if (erro === null) aoSalvar()
+    if (invalido) return responder({ erro: invalido })
+    const mudou = oQueMudou(digitado, dados)
+    if (Object.keys(mudou).length === 0) return responder({ sucesso: 'Você não mudou nada: não há o que salvar.' })
+    void salvar(mudou)
   }
 
   return (
@@ -333,7 +380,7 @@ function MeusDados({
       <form
         onSubmit={(e) => {
           e.preventDefault()
-          void salvar()
+          enviar()
         }}
       >
         <div className="grade-form">
@@ -342,9 +389,9 @@ function MeusDados({
             corrigirEm={corrigirEm}
             required
             maxLength={TAMANHO_DO_NOME}
-            value={nome}
+            value={digitado.nome ?? dados.nome}
             disabled={nomeTravado}
-            onChange={(e) => setNome(e.target.value)}
+            onChange={(e) => escrever({ nome: e.target.value })}
           />
           <label>
             E-mail de login
@@ -352,9 +399,14 @@ function MeusDados({
           </label>
           <label>
             Telefone (WhatsApp)
-            <input type="tel" maxLength={TAMANHO_DO_TELEFONE} value={telefone} onChange={(e) => setTelefone(e.target.value)} />
+            <input
+              type="tel"
+              maxLength={TAMANHO_DO_TELEFONE}
+              value={digitado.telefone ?? dados.telefone ?? ''}
+              onChange={(e) => escrever({ telefone: e.target.value })}
+            />
           </label>
-          <CamposIdentidade valor={identidade} gravada={dados} aoMudar={setIdentidade} corrigirEm={corrigirEm} />
+          <CamposIdentidade valor={identidade} gravada={dados} aoMudar={escrever} corrigirEm={corrigirEm} />
         </div>
         <p className="detalhe">
           Pela LGPD, você pode ver e corrigir os seus dados aqui.

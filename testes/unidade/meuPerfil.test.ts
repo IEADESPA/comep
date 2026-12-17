@@ -33,6 +33,7 @@ const VALIDADE = `${REST}/config_credencial`
 const IGREJAS = `${REST}/rpc/igrejas_para_escolher`
 const FALTAS = `${REST}/rpc/minhas_faltas`
 const IDENTIDADE = `${REST}/rpc/identidade_pessoa`
+const GRAVAR_IDENTIDADE = `${REST}/rpc/gravar_identidade`
 const PRIVACIDADE = `${REST}/rpc/minha_privacidade`
 const ESCOLHER = `${REST}/rpc/salvar_privacidade`
 const AVISOS = `${REST}/rpc/minhas_preferencias_avisos`
@@ -44,6 +45,8 @@ const WHATSAPP = 'Receber avisos pelo WhatsApp'
 const ANIVERSARIO = 'Aparecer na lista de aniversariantes'
 const NAO_MUDOU = 'A sua escolha não mudou.'
 const SALVOU = 'Seus dados foram salvos.'
+const VELHO = '(94) 90000-0000'
+const NOVO = '(94) 91111-1111'
 
 const andar = async () => {
   for (let i = 0; i < 30; i++) await new Promise<void>((pronto) => setImmediate(pronto))
@@ -64,11 +67,17 @@ describe('Meu perfil (#181)', () => {
   let parados: (() => void)[]
   let chegaram: string[]
   let contaRecarregada: number
+  /** O que foi ao banco pelo "Salvar meus dados". */
+  let salvos: Record<string, unknown>[]
 
   function responder(metodo: string, caminho: string, corpo: Record<string, unknown>, umSo: boolean): Response {
     const falha = falhas.get(`${metodo} ${caminho}`) ?? falhas.get(caminho)
     if (caminho === ESCOLHER && (!falha || falha === 'gravou sem responder')) escolhas = { ...escolhas, ...(corpo.p_dados as object) }
-    if (caminho === PREFERIR && !falha) Object.assign(banco[AVISOS] as object, corpo.p_dados)
+    const grava = !falha || falha === 'gravou sem responder'
+    if (caminho === PREFERIR && grava) Object.assign(banco[AVISOS] as object, corpo.p_dados)
+    if (caminho === GRAVAR_IDENTIDADE || metodo === 'PATCH') salvos.push((corpo.p_dados as Record<string, unknown>) ?? corpo)
+    if (caminho === GRAVAR_IDENTIDADE && grava) banco[IDENTIDADE] = { ...(banco[IDENTIDADE] as object), ...(corpo.p_dados as object) }
+    if (caminho === PESSOAS && metodo === 'PATCH' && grava) banco[PESSOAS] = [{ ...(banco[PESSOAS] as object[])[0], ...corpo }]
     if (falha === 'sem resposta' || falha === 'gravou sem responder') throw new DOMException('[tempo esgotado: gravação]', 'AbortError')
     const json = (dados: unknown, status = 200) => new Response(JSON.stringify(dados), { status, headers: { 'content-type': 'application/json' } })
     if (falha) return json({ code: 'XX000', message: 'falha de mentira' }, 500)
@@ -108,6 +117,7 @@ describe('Meu perfil (#181)', () => {
     parados = []
     chegaram = []
     contaRecarregada = 0
+    salvos = []
     escolhas = { receber_whatsapp: true, aparecer_aniversariantes: false }
     banco = {
       [PESSOAS]: [{ id: 'p-ficticia', nome: 'Pb. Fictício da Silva', email: 'ministro@exemplo.invalido', telefone: '(94) 90000-0000', foto_caminho: null }],
@@ -169,6 +179,23 @@ describe('Meu perfil (#181)', () => {
     tela = m.montarTela(h(m.MeuPerfil))
     await andar()
   }
+  /** Vai a outra aba de Meu perfil (undefined: "Meus dados"), sem sair dele. */
+  async function irPara(aba?: string) {
+    m.endereco.aba = aba
+    aTela().redesenhar()
+    await andar()
+  }
+  /** O banco responde o pedido parado há mais tempo. */
+  const soltar = async () => {
+    parados.shift()?.()
+    await andar()
+  }
+  const campoDoCpf = () => aTela().achar((n) => n.props.placeholder === '000.000.000-00')[0]
+  const campoDoTelefone = () => aTela().achar((n) => n.props.type === 'tel')[0]
+  async function escrever(campo: No, valor: string) {
+    aTela().escrever(campo, valor)
+    await andar()
+  }
   async function tocar(botao: string) {
     aTela().tocar(aTela().botao(botao))
     await andar()
@@ -198,11 +225,6 @@ describe('Meu perfil (#181)', () => {
   describe('P1: os interruptores da Privacidade', () => {
     const confere = () =>
       assert.deepEqual({ receber_whatsapp: ligado(WHATSAPP), aparecer_aniversariantes: ligado(ANIVERSARIO) }, escolhas, 'a tela e o banco não dizem a mesma coisa')
-    /** O banco responde o pedido parado há mais tempo. */
-    const soltar = async () => {
-      parados.shift()?.()
-      await andar()
-    }
 
     it('a gravação deu certo: fica como a pessoa tocou, e a mensagem sai junto', async () => {
       await abrir('privacidade')
@@ -289,9 +311,11 @@ describe('Meu perfil (#181)', () => {
   describe('P2: o resultado junto do botão', () => {
     it('"Salvar meus dados": o acerto e o erro, no formulário', async () => {
       await abrir()
+      await escrever(campoDoTelefone(), NOVO)
       await tocar('Salvar meus dados')
       juntoDo('Salvar meus dados', SALVOU)
       falhas.set(`PATCH ${PESSOAS}`, 'erro')
+      await escrever(campoDoTelefone(), VELHO)
       await tocar('Salvar meus dados')
       juntoDo('Salvar meus dados', NAO_FOI_POSSIVEL)
       naoMostra(SALVOU)
@@ -299,8 +323,7 @@ describe('Meu perfil (#181)', () => {
 
     it('o CPF errado também é dito junto do botão', async () => {
       await abrir()
-      aTela().escrever(aTela().achar((n) => n.props.placeholder === '000.000.000-00')[0], '123.456.789-00')
-      await andar()
+      await escrever(campoDoCpf(), '123.456.789-00')
       await tocar('Salvar meus dados')
       juntoDo('Salvar meus dados', 'CPF inválido.')
     })
@@ -471,6 +494,7 @@ describe('Meu perfil (#181)', () => {
     it('salvou, e a recarga falhou: o "salvos" continua, com o aviso de que a tela não se atualizou', async () => {
       await abrir()
       falhas.set(`GET ${PESSOAS}`, 'erro')
+      await escrever(campoDoTelefone(), NOVO)
       await tocar('Salvar meus dados')
       assert.equal(contaRecarregada, 1)
       juntoDo('Salvar meus dados', SALVOU)
@@ -482,6 +506,114 @@ describe('Meu perfil (#181)', () => {
       await abrir(undefined, [])
       mostra('Você ainda não é associado', 'Salvar meus dados')
       naoMostra('Correções', 'No COMEP')
+    })
+  })
+
+  describe('I-1 do portão: sair de "Meus dados" e voltar não traz de volta o dado velho', () => {
+    const CPF = '529.982.247-25'
+    const desligado = () => aTela().botao('Salvar meus dados').props.disabled
+
+    it('salvou, e a recarga falhou: ao voltar, o que foi salvo; depois do "Tentar de novo" também, e o velho não vai mais ao banco', async () => {
+      await abrir()
+      falhas.set(`GET ${PESSOAS}`, 'erro')
+      await escrever(campoDoTelefone(), NOVO)
+      await escrever(campoDoCpf(), CPF)
+      await tocar('Salvar meus dados')
+      for (const depois of ['de voltar', 'do "Tentar de novo"']) {
+        if (depois === 'de voltar') {
+          await irPara('comep')
+          await irPara()
+        } else {
+          falhas.clear()
+          await tocar('Tentar de novo')
+          naoMostra('A tela não se atualizou.')
+        }
+        assert.equal(campoDoTelefone().props.value, NOVO, `depois ${depois}`)
+        assert.deepEqual([campoDoCpf().props.value, campoDoCpf().props.disabled], [CPF, true], `depois ${depois}`)
+      }
+      salvos = []
+      await tocar('Salvar meus dados')
+      assert.deepEqual(salvos, [])
+      naoMostra(SALVOU)
+      mostra('Você não mudou nada')
+    })
+
+    it('salvou, e voltou antes de a recarga chegar: o que foi salvo', async () => {
+      await abrir()
+      await escrever(campoDoTelefone(), NOVO)
+      segurar = FICHA
+      await tocar('Salvar meus dados')
+      await irPara('comep')
+      await irPara()
+      assert.equal(campoDoTelefone().props.value, NOVO)
+      segurar = null
+      await soltar()
+      assert.equal(campoDoTelefone().props.value, NOVO)
+    })
+
+    it('voltou com a gravação a caminho: o que está indo, sem salvar de novo, e a resposta aparece', async () => {
+      for (const falhou of [false, true]) {
+        await abrir()
+        await escrever(campoDoTelefone(), falhou ? VELHO : NOVO)
+        if (falhou) falhas.set(`PATCH ${PESSOAS}`, 'erro')
+        segurar = PESSOAS
+        await tocar('Salvar meus dados')
+        await irPara('avisos')
+        await irPara()
+        assert.deepEqual([campoDoTelefone().props.value, desligado()], [falhou ? VELHO : NOVO, true])
+        segurar = null
+        await soltar()
+        assert.equal(desligado(), false)
+        juntoDo('Salvar meus dados', falhou ? NAO_FOI_POSSIVEL : SALVOU)
+      }
+      // vista a falha, sair da aba deixa o que está gravado
+      await irPara('avisos')
+      await irPara()
+      assert.equal(campoDoTelefone().props.value, NOVO)
+      assert.deepEqual(alertas(), [])
+    })
+
+    it('a gravação que chegou depois de sair da aba: a falha espera a pessoa voltar', async () => {
+      await abrir()
+      await escrever(campoDoTelefone(), NOVO)
+      falhas.set(`PATCH ${PESSOAS}`, 'erro')
+      segurar = PESSOAS
+      await tocar('Salvar meus dados')
+      await irPara('avisos')
+      segurar = null
+      await soltar()
+      await irPara()
+      juntoDo('Salvar meus dados', NAO_FOI_POSSIVEL)
+      assert.equal(campoDoTelefone().props.value, NOVO, 'o que a pessoa escreveu não se perde')
+    })
+
+    it('sem resposta a tempo, e o banco gravou: a tela confere; sem conseguir, avisa, e o velho não vai por cima', async () => {
+      await abrir()
+      falhas.set(`PATCH ${PESSOAS}`, 'gravou sem responder')
+      falhas.set(`GET ${PESSOAS}`, 'erro')
+      await escrever(campoDoTelefone(), NOVO)
+      await tocar('Salvar meus dados')
+      await irPara('comep')
+      await irPara()
+      mostra('A tela não se atualizou.')
+      falhas.clear()
+      salvos = []
+      await tocar('Salvar meus dados')
+      assert.deepEqual(salvos, [])
+      await tocar('Tentar de novo')
+      assert.equal(campoDoTelefone().props.value, NOVO)
+    })
+
+    it('só o que a pessoa mudou vai ao banco, e a recarga não apaga o que ela está escrevendo', async () => {
+      await abrir()
+      await escrever(campoDoTelefone(), NOVO)
+      segurar = FICHA
+      await tocar('Salvar meus dados')
+      assert.deepEqual(salvos, [{ telefone: NOVO }])
+      await escrever(campoDoCpf(), CPF)
+      segurar = null
+      await soltar()
+      assert.deepEqual([campoDoTelefone().props.value, campoDoCpf().props.value, campoDoCpf().props.disabled], [NOVO, CPF, false])
     })
   })
 

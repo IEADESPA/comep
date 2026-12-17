@@ -289,6 +289,8 @@ export function montarTela(raiz: unknown) {
       const etiqueta = achar((x) => x.tipo === 'label' && (todos(x.filhos).includes(n) || (x.props.htmlFor !== undefined && x.props.htmlFor === n.props.id)))[0]
       return etiqueta ? texto(etiqueta).trim() : nome(n)
     },
+    /** Desenha de novo: mudou algo de fora do React (o endereço da página, por exemplo). */
+    redesenhar: pedirDesenho,
     desmontar() {
       montada = false
       for (const instancia of instancias.values()) for (const celula of instancia.celulas) if (typeof celula.limpar === 'function') celula.limpar()
