@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
-import { Aviso, Carregando, Mensagem, MostrarCarga } from '../../componentes/Basicos'
+import { Aviso, Carregando, Mensagem, MostrarCarga, MostrarResumo } from '../../componentes/Basicos'
 import { Icone, Ladrilho } from '../../componentes/Icone'
 import { AbasDaTela, CabecalhoTela, Chip, Selo, type Aba, type TipoSelo } from '../../componentes/Telas'
 import { buscarIgreja, type Igreja } from '../../dados/cadastros'
@@ -698,7 +698,7 @@ function AgendaDaIgreja({ igreja }: { igreja: Igreja }) {
   const { estado } = useSessao()
   const perfis = estado.situacao === 'logado' && estado.conta?.tipo === 'ok' ? estado.conta.conta.perfis : []
   const [emprestimos] = useCarregar(listarEmprestimos)
-  const [agenda] = useCarregar(async () => ok(await agendaProxima(perfis)))
+  const [agenda, recarregarAgenda] = useCarregar(() => agendaProxima(perfis), { manterNaFalhaDaRecarga: true })
   const limite = diaHaTrintaDias()
 
   return (
@@ -746,32 +746,30 @@ function AgendaDaIgreja({ igreja }: { igreja: Igreja }) {
       </section>
       <section className="bloco" aria-labelledby="titulo-agenda-comep">
         <h3 id="titulo-agenda-comep">Agenda do COMEP</h3>
-        {agenda.situacao !== 'ok' ? (
-          <Carregando />
-        ) : agenda.dados.length === 0 ? (
-          <p className="vazio">Nada marcado para os próximos dias.</p>
-        ) : (
-          <ul className="agenda-lista" aria-label="Agenda do COMEP">
-            {agenda.dados.map((a) => {
-              const { dia, mes } = diaEMes(a.inicio)
-              return (
-                <li key={a.chave}>
-                  <Link to={a.para} className="agenda-item">
-                    <span className={`data-caixa area-${a.area}`} aria-hidden="true">
-                      <strong>{dia}</strong>
-                      <span>{mes}</span>
-                    </span>
-                    <span className="agenda-corpo">
-                      <span className="somente-leitor">{`${dia}/${mes}: `}</span>
-                      <strong>{a.titulo}</strong>
-                      {a.detalhe && <span>{a.detalhe}</span>}
-                    </span>
-                  </Link>
-                </li>
-              )
-            })}
-          </ul>
-        )}
+        <MostrarResumo carga={agenda} recarregar={recarregarAgenda} vazio={<p className="vazio">Nada marcado para os próximos dias.</p>}>
+          {(itens) => (
+            <ul className="agenda-lista" aria-label="Agenda do COMEP">
+              {itens.map((a) => {
+                const { dia, mes } = diaEMes(a.inicio)
+                return (
+                  <li key={a.chave}>
+                    <Link to={a.para} className="agenda-item">
+                      <span className={`data-caixa area-${a.area}`} aria-hidden="true">
+                        <strong>{dia}</strong>
+                        <span>{mes}</span>
+                      </span>
+                      <span className="agenda-corpo">
+                        <span className="somente-leitor">{`${dia}/${mes}: `}</span>
+                        <strong>{a.titulo}</strong>
+                        {a.detalhe && <span>{a.detalhe}</span>}
+                      </span>
+                    </Link>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </MostrarResumo>
       </section>
     </div>
   )

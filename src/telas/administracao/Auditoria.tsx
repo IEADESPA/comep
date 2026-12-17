@@ -1,196 +1,297 @@
-import { useEffect, useState } from 'react'
-import { Carregando, Mensagem } from '../../componentes/Basicos'
-import { listarAuditoria, type PaginaAuditoria, type RegistroAuditoria } from '../../dados/acessos'
-import {
-  formatarReais,
-  NOME_DA_CATEGORIA,
-  NOME_DO_TIPO_VALOR,
-  type CategoriaContribuicao,
-  type TipoValor,
-} from '../../dados/configuracoes'
-import { NOME_DO_PERFIL, type Perfil } from '../../dados/perfis'
-import { formatarDataHora } from '../../utilitarios/formatos'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router'
+import { Carregando } from '../../componentes/Basicos'
+import { Icone } from '../../componentes/Icone'
+import { CabecalhoFuncao } from '../../componentes/MenuDoModulo'
+import { Chip } from '../../componentes/Telas'
+import { comecoDoPeriodo, listarAuditoria, MAIOR_BUSCA, type PeriodoDaAuditoria, type RegistroLido } from '../../dados/auditoria'
+import { AREAS, MODULOS_DA_AUDITORIA } from '../../dados/nomesDaAuditoria'
+import { useEmPartes } from '../../estado/useEmPartes'
+import { useTelaLarga } from '../../estado/useTelaLarga'
+import { diaMes, formatarDataDeInstante, hojeIso } from '../../utilitarios/formatos'
+import { antesEDepois, diaEHoraPorExtenso, fraseDoRegistro, ondeFoi, type Campo } from './fraseDaAuditoria'
+import { algumDe, LEEM_PESSOAS, usePerfisDaConta } from './quemMuda'
 
-const NOME_DA_TABELA: Record<string, string> = {
-  pessoas: 'Pessoas',
-  perfis_acesso: 'Perfis de acesso',
-  associados: 'Associados',
-  titulos_pessoa: 'Títulos dos ministros',
-  vinculos_igreja: 'Vínculos com igreja',
-  igrejas: 'Igrejas',
-  denominacoes: 'Denominações',
-  titulos_ministeriais: 'Lista de títulos',
-  bairros: 'Bairros',
-  valores_contribuicao: 'Valores da contribuição',
-  dados_comep: 'Dados do COMEP',
-  pedidos_associacao: 'Pedidos de associação',
-  pedidos_troca_igreja: 'Pedidos de troca de igreja',
-  codigos_acesso: 'Códigos de acesso',
-  cobrancas: 'Cobranças',
-  informes_pagamento: 'Pagamentos informados',
-  planos_contribuicao: 'Planos de contribuição',
-  config_financeiro: 'Vencimentos',
-  lancamentos: 'Lançamentos do caixa',
-  contas_financeiras: 'Contas do caixa',
-  categorias_financeiras: 'Categorias do caixa',
-  balancos: 'Balanços anuais',
-  balanco_eventos: 'Histórico dos balanços',
-  orcamentos: 'Orçamentos',
-  orcamento_itens: 'Itens do orçamento',
-}
+// Administração › Auditoria (28.1, aprovada em 21/11/2026; construída na #180).
+// A busca por pessoa ou assunto, o período, a tabela (Quando, Quem, Onde, O que fez) e "O antes e o depois". No computador,
+// o painel fica ao lado da tabela; no celular, é uma tela própria (?registro=1: o "voltar" do telefone fecha).
+// Os nomes em português estão em src/dados/nomesDaAuditoria.ts.
 
-const CAMPOS_IGNORADOS = new Set(['atualizado_em', 'criado_em', 'criado_por', 'id'])
+const PERIODOS: { periodo: PeriodoDaAuditoria; nome: string; vazio: string }[] = [
+  { periodo: 'hoje', nome: 'Hoje', vazio: 'hoje' },
+  { periodo: 'semana', nome: 'Esta semana', vazio: 'esta semana' },
+  { periodo: 'mes', nome: 'Este mês', vazio: 'este mês' },
+]
 
-function descreverOperacao(r: RegistroAuditoria): string {
-  if (r.operacao === 'INSERT') return 'Criação'
-  if (r.operacao === 'DELETE') return 'Exclusão'
-  if (!r.dados_antes?.arquivado_em && r.dados_depois?.arquivado_em) return 'Arquivamento'
-  return 'Alteração'
-}
+/** A espera depois da última letra, como na busca das igrejas. */
+const ESPERA_MS = 300
 
-/** Nome legível do registro alterado: o nome (pessoa, igreja), o perfil e de quem é, o nº de registro… */
-function descreverRegistro(r: RegistroAuditoria, pessoas: PaginaAuditoria['pessoas']): string {
-  const dados = r.dados_depois ?? r.dados_antes ?? {}
-  const pessoa = typeof dados.pessoa_id === 'string' ? pessoas[dados.pessoa_id] : undefined
-  const partes: string[] = []
-  if (typeof dados.nome === 'string') partes.push(dados.nome)
-  if (typeof dados.perfil === 'string') partes.push(NOME_DO_PERFIL[dados.perfil as Perfil] ?? dados.perfil)
-  if (typeof dados.numero_registro === 'number') partes.push(`Nº ${dados.numero_registro}`)
-  if (typeof dados.categoria === 'string' && typeof dados.tipo === 'string') {
-    partes.push(
-      `${NOME_DA_CATEGORIA[dados.categoria as CategoriaContribuicao]} · ${NOME_DO_TIPO_VALOR[dados.tipo as TipoValor]}: ${formatarReais(Number(dados.valor))}`,
-    )
-  }
-  if (pessoa) partes.push(r.tabela === 'perfis_acesso' ? `de ${pessoa}` : pessoa)
-  if (partes.length === 0 && r.registro_id) partes.push(`registro ${r.registro_id.slice(0, 8)}`)
-  return partes.join(' ')
-}
+const ASSUNTOS = [...new Set([...MODULOS_DA_AUDITORIA, ...Object.values(AREAS).map((a) => a.nome)])]
 
-function valorLegivel(valor: unknown): string {
-  if (valor === null || valor === undefined || valor === '') return '(vazio)'
-  if (typeof valor === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(valor)) return formatarDataHora(valor)
-  return typeof valor === 'object' ? JSON.stringify(valor) : String(valor)
-}
+const quemFez = (r: RegistroLido) => r.quem ?? (r.usuario_id ? 'Nome não disponível' : 'O sistema')
 
-function camposAlterados(r: RegistroAuditoria): { campo: string; antes: string; depois: string }[] {
-  const antes = r.dados_antes ?? {}
-  const depois = r.dados_depois ?? {}
-  const campos = new Set([...Object.keys(antes), ...Object.keys(depois)])
-  return [...campos]
-    .filter((c) => !CAMPOS_IGNORADOS.has(c))
-    .filter((c) => JSON.stringify(antes[c] ?? null) !== JSON.stringify(depois[c] ?? null))
-    .map((c) => ({ campo: c.replaceAll('_', ' '), antes: valorLegivel(antes[c]), depois: valorLegivel(depois[c]) }))
+/** "18/11 · 10:42"; de outro ano, "18/11/2025 · 10:42". */
+function quandoFez(instante: string): string {
+  const dia = formatarDataDeInstante(instante)
+  const hora = diaEHoraPorExtenso(instante).slice(-5)
+  return `${dia.endsWith(hojeIso().slice(0, 4)) ? diaMes(instante) : dia} · ${hora}`
 }
 
 export function Auditoria() {
-  const [tabela, setTabela] = useState('')
-  const [pagina, setPagina] = useState(0)
-  const [registros, setRegistros] = useState<RegistroAuditoria[]>([])
-  const [nomes, setNomes] = useState<PaginaAuditoria['nomes']>({})
-  const [pessoas, setPessoas] = useState<PaginaAuditoria['pessoas']>({})
-  const [temMais, setTemMais] = useState(false)
-  const [carregando, setCarregando] = useState(true)
-  const [erro, setErro] = useState<string | null>(null)
+  const larga = useTelaLarga()
+  const [parametros] = useSearchParams()
+  const navigate = useNavigate()
+  const [texto, setTexto] = useState('')
+  const [procurado, setProcurado] = useState('')
+  const [periodo, setPeriodo] = useState<PeriodoDaAuditoria>('semana')
+  // cada toque no período é uma lista nova: o "Hoje" vira com a meia-noite, e tocar de novo traz o que acabou de acontecer
+  const [toques, setToques] = useState(0)
+  const [escolhido, setEscolhido] = useState<RegistroLido | null>(null)
+  const vePessoas = algumDe(usePerfisDaConta(), LEEM_PESSOAS)
 
   useEffect(() => {
-    let ativo = true
-    listarAuditoria(tabela, pagina).then((r) => {
-      if (!ativo) return
-      setCarregando(false)
-      if (r.erro !== null) {
-        setErro(r.erro)
-        return
-      }
-      setErro(null)
-      setRegistros((anteriores) => (pagina === 0 ? r.dados.registros : [...anteriores, ...r.dados.registros]))
-      setNomes((anteriores) => ({ ...anteriores, ...r.dados.nomes }))
-      setPessoas((anteriores) => ({ ...anteriores, ...r.dados.pessoas }))
-      setTemMais(r.dados.temMais)
-    })
-    return () => {
-      ativo = false
-    }
-  }, [tabela, pagina])
+    const espera = window.setTimeout(() => setProcurado(texto.trim()), ESPERA_MS)
+    return () => window.clearTimeout(espera)
+  }, [texto])
+
+  // celular: o registro toma a tela, e a lista continua montada por baixo, para o "voltar" achar tudo no lugar
+  const naTelaDele = !larga && escolhido !== null && parametros.has('registro')
+  const corpo = useRef<HTMLDivElement>(null)
+  const rolagem = useRef(0)
+  useLayoutEffect(() => {
+    // quem rola é a área do conteúdo (o <main> do Layout)
+    corpo.current?.closest('main')?.scrollTo(0, naTelaDele ? 0 : rolagem.current)
+  }, [naTelaDele])
+
+  // o endereço de um registro sem registro aberto (a página recarregada) vira o da lista: o próximo "voltar" não cai nele
+  useEffect(() => {
+    if (escolhido === null && parametros.has('registro')) navigate({ search: '' }, { replace: true })
+  }, [escolhido, parametros, navigate])
+
+  function abrir(r: RegistroLido) {
+    setEscolhido(r)
+    if (larga) return
+    rolagem.current = corpo.current?.closest('main')?.scrollTop ?? 0
+    navigate({ search: '?registro=1' })
+  }
+
+  function mudarFiltro(mudar: () => void) {
+    setEscolhido(null)
+    mudar()
+  }
 
   return (
     <>
-      <h1>Auditoria</h1>
-      <p className="detalhe">
-        Toda criação, alteração e arquivamento fica registrado aqui automaticamente pelo banco de dados. Este histórico
-        não pode ser alterado nem apagado.
-      </p>
-
-      <label className="busca">
-        Mostrar
-        <select
-          value={tabela}
-          onChange={(e) => {
-            setCarregando(true)
-            setTabela(e.target.value)
-            setPagina(0)
-          }}
-        >
-          <option value="">Todas as áreas</option>
-          {Object.entries(NOME_DA_TABELA).map(([valor, nome]) => (
-            <option key={valor} value={valor}>
-              {nome}
-            </option>
-          ))}
-        </select>
-      </label>
-
-      <Mensagem erro={erro} />
-      {carregando && registros.length === 0 ? (
-        <Carregando />
-      ) : registros.length === 0 ? (
-        <p className="vazio">Nenhum registro.</p>
-      ) : (
-        <ol className="lista" aria-label="Registros da auditoria">
-          {registros.map((r) => {
-            const alterados = r.operacao === 'UPDATE' ? camposAlterados(r) : []
-            const registro = descreverRegistro(r, pessoas)
-            return (
-              <li key={r.id} className="lista-item lista-item-estatico">
-                <strong>
-                  {descreverOperacao(r)} · {NOME_DA_TABELA[r.tabela] ?? r.tabela}
-                  {registro && ` · ${registro}`}
-                </strong>
-                <span>
-                  {formatarDataHora(r.ocorrido_em)} — {r.usuario_id ? (nomes[r.usuario_id] ?? 'usuário sem cadastro') : 'sistema'}
-                </span>
-                {alterados.length > 0 && (
-                  <details>
-                    <summary>O que mudou ({alterados.length})</summary>
-                    <ul className="mudancas">
-                      {alterados.map((m) => (
-                        <li key={m.campo}>
-                          <strong>{m.campo}:</strong> {m.antes} → {m.depois}
-                        </li>
-                      ))}
-                    </ul>
-                  </details>
-                )}
-              </li>
-            )
-          })}
-        </ol>
-      )}
-
-      {temMais && (
-        <div className="acoes">
-          <button
-            type="button"
-            className="botao botao-secundario"
-            disabled={carregando}
-            onClick={() => {
-              setCarregando(true)
-              setPagina((p) => p + 1)
-            }}
-          >
-            {carregando ? 'Carregando…' : 'Carregar mais'}
-          </button>
+      {naTelaDele && <TelaDoRegistro r={escolhido} aoVoltar={() => navigate(-1)} />}
+      <div ref={corpo} hidden={naTelaDele}>
+        <div className="tela-nova">
+          <CabecalhoFuncao modulo="Administração" titulo="Auditoria" />
+          <div className="auditoria-filtros">
+            <label className="campo-busca">
+              <Icone nome="busca" tamanho={18} />
+              <input
+                type="search"
+                list="auditoria-assuntos"
+                aria-label="Buscar por pessoa ou assunto"
+                placeholder="Buscar por pessoa ou assunto"
+                maxLength={MAIOR_BUSCA}
+                value={texto}
+                onChange={(e) => mudarFiltro(() => setTexto(e.target.value))}
+              />
+              <datalist id="auditoria-assuntos">
+                {ASSUNTOS.map((a) => (
+                  <option key={a} value={a} />
+                ))}
+              </datalist>
+            </label>
+            <div className="segmentado" role="group" aria-label="Período">
+              {PERIODOS.map((p) => (
+                <button
+                  key={p.periodo}
+                  type="button"
+                  aria-pressed={p.periodo === periodo}
+                  onClick={() =>
+                    mudarFiltro(() => {
+                      setPeriodo(p.periodo)
+                      setToques((n) => n + 1)
+                    })
+                  }
+                >
+                  {p.nome}
+                </button>
+              ))}
+            </div>
+          </div>
+          {/* outro filtro é outra lista: com a key, a antiga sai da tela na hora */}
+          {texto.trim() !== procurado ? (
+            <Carregando />
+          ) : (
+            <ListaDaAuditoria key={`${toques} ${procurado}`} texto={procurado} periodo={periodo} vePessoas={vePessoas} escolhido={escolhido} larga={larga} aoAbrir={abrir} />
+          )}
         </div>
-      )}
+      </div>
     </>
+  )
+}
+
+function ListaDaAuditoria({
+  texto,
+  periodo,
+  vePessoas,
+  escolhido,
+  larga,
+  aoAbrir,
+}: {
+  texto: string
+  periodo: PeriodoDaAuditoria
+  vePessoas: boolean
+  escolhido: RegistroLido | null
+  larga: boolean
+  aoAbrir: (r: RegistroLido) => void
+}) {
+  const [doPeriodo] = useState(() => listarAuditoria({ texto, desde: comecoDoPeriodo(periodo), vePessoas }))
+  const [deSempre] = useState(() => listarAuditoria({ texto, desde: null, vePessoas }))
+  // "Ver os mais antigos": a mesma lista continua, do último registro para trás, sem o começo do período
+  const [antigos, setAntigos] = useState(false)
+  const { itens, temMais, carregando, erro, aviso, carregarMais } = useEmPartes<RegistroLido>(antigos ? deSempre : doPeriodo)
+  const aberto = escolhido ?? itens.at(0)
+  const quando = antigos ? '' : ` ${PERIODOS.find((p) => p.periodo === periodo)?.vazio}`
+
+  return (
+    <div className={itens.length > 0 ? 'auditoria-corpo' : undefined}>
+      <div className="auditoria-lista">
+        {aviso !== null && (
+          <p className="auditoria-aviso" role="status">
+            {aviso}
+          </p>
+        )}
+        {itens.length > 0 && (
+          <div className="tabela-auditoria">
+            <div className="tabela-auditoria-cabecalho" aria-hidden="true">
+              <span>Quando</span>
+              <span>Quem</span>
+              <span>Onde</span>
+              <span>O que fez</span>
+            </div>
+            <ol aria-label="Registros da auditoria">
+              {itens.map((r) => (
+                <li key={r.id}>
+                  <button type="button" className={r === escolhido ? 'linha-auditoria escolhida' : 'linha-auditoria'} aria-current={larga && r === aberto ? 'true' : undefined} onClick={() => aoAbrir(r)}>
+                    <span className="linha-auditoria-quando">{quandoFez(r.ocorrido_em)}</span>
+                    <strong>{quemFez(r)}</strong>
+                    <span>
+                      <Chip area="assembleias">{ondeFoi(r.tabela)}</Chip>
+                    </span>
+                    <span className="linha-auditoria-fez">{fraseDoRegistro(r, r.nomes)}</span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+          </div>
+        )}
+
+        {carregando ? (
+          <Carregando />
+        ) : erro !== null ? (
+          <div className="erro-carga" role="alert">
+            <p>{erro}</p>
+            <button type="button" className="botao botao-secundario" onClick={carregarMais}>
+              Tentar de novo
+            </button>
+          </div>
+        ) : (
+          <>
+            {itens.length === 0 && <p className="vazio">{texto ? `Nada encontrado com “${texto}”${quando}.` : `Nenhum registro${quando}.`}</p>}
+            {(temMais || !antigos) && (
+              <div className="acoes">
+                <button
+                  type="button"
+                  className="botao botao-secundario"
+                  onClick={() => {
+                    if (!temMais) setAntigos(true)
+                    carregarMais()
+                  }}
+                >
+                  {temMais ? 'Carregar mais' : 'Ver os mais antigos'}
+                </button>
+              </div>
+            )}
+          </>
+        )}
+      </div>
+      {larga && aberto && <AntesEDepois r={aberto} />}
+    </div>
+  )
+}
+
+/** Celular: o registro numa tela própria, com a seta para voltar à lista. */
+function TelaDoRegistro({ r, aoVoltar }: { r: RegistroLido; aoVoltar: () => void }) {
+  const titulo = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    titulo.current?.focus({ preventScroll: true })
+  }, [])
+  return (
+    <div className="tela-nova">
+      <div className="titulo-com-voltar">
+        <button type="button" className="voltar-celular perfis-voltar" aria-label="Voltar para a lista" onClick={aoVoltar}>
+          <Icone nome="voltar" tamanho={24} traco={2.4} />
+        </button>
+        <h1 ref={titulo} tabIndex={-1}>
+          Auditoria
+        </h1>
+      </div>
+      <AntesEDepois r={r} comAFrase />
+    </div>
+  )
+}
+
+/** O painel "O antes e o depois". `comAFrase`: no celular a tabela não está ao lado, e a frase abre o painel. */
+function AntesEDepois({ r, comAFrase = false }: { r: RegistroLido; comAFrase?: boolean }) {
+  const { pares, motivos } = antesEDepois(r, r.nomes)
+  return (
+    <section className="bloco auditoria-painel" aria-labelledby="antes-e-depois" aria-live="polite">
+      <h2 id="antes-e-depois">O antes e o depois</h2>
+      {comAFrase && <strong>{fraseDoRegistro(r, r.nomes)}</strong>}
+      <p>
+        {quemFez(r)}, em {diaEHoraPorExtenso(r.ocorrido_em)}
+      </p>
+      {pares.map((p) => (
+        <div key={p.campo ?? ''}>
+          {/* uma mudança só: a frase já diz qual é, como no desenho */}
+          {pares.length > 1 && p.campo && <h3>{p.campo}</h3>}
+          <div className={[p.antes, p.depois].some((lado) => typeof lado !== 'string' || lado.length > 60) ? 'auditoria-par comprido' : 'auditoria-par'}>
+            <Lado titulo="Antes" area="pessoas" valor={p.antes} />
+            <Lado titulo="Depois" area="financas" valor={p.depois} />
+          </div>
+        </div>
+      ))}
+      {motivos.map((m) => (
+        <p key={m.campo} className="auditoria-motivo">
+          <strong>{m.campo}:</strong> {m.valor}
+        </p>
+      ))}
+      {pares.length === 0 && motivos.length === 0 && <p>Só mudou um controle interno do sistema: não há dado para comparar.</p>}
+      <p className="auditoria-nota">A auditoria só se lê: ninguém muda nem apaga.</p>
+    </section>
+  )
+}
+
+function Lado({ titulo, area, valor }: { titulo: string; area: 'pessoas' | 'financas'; valor: string | Campo[] }) {
+  return (
+    <div className={`auditoria-lado area-${area}`}>
+      <strong>{titulo}</strong>
+      {typeof valor === 'string' ? (
+        <span>{valor}</span>
+      ) : (
+        <dl>
+          {valor.map((c) => (
+            <div key={c.campo}>
+              <dt>{c.campo}</dt>
+              <dd>{c.valor}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+    </div>
   )
 }

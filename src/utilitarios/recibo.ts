@@ -79,7 +79,7 @@ export function valorPorExtenso(valor: number | string): string {
 
 type Referencia = { tipo: 'mensal' | 'anual' | 'inscricao'; competencia: string; exercicio: number }
 
-function mesEAno(dataIso: string): string {
+export function mesEAno(dataIso: string): string {
   const [ano, mes] = dataIso.split('-').map(Number)
   return `${MESES[mes - 1]} de ${ano}`
 }
