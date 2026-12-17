@@ -10,10 +10,12 @@ import { createElement as h, type ComponentType, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router'
 import type { ValorSessao } from '../../src/estado/contexto.ts'
+import type { entrarComEmail } from '../../src/dados/autenticacao.ts'
 import type { ResultadoConta } from '../../src/dados/perfis.ts'
 import { mensagemDeErro, NAO_FOI_POSSIVEL } from '../../src/utilitarios/mensagemDeErro.ts'
 import { tempoEsgotadoEm } from '../../src/utilitarios/tempoLimite.ts'
 import { montar } from './apoio/montar.ts'
+import type { montarGancho } from './apoio/reactDeMentira.ts'
 
 const MENSAGEM = 'Não foi possível carregar o seu cadastro. Tente de novo em instantes.'
 
@@ -99,6 +101,72 @@ describe('as telas com o cadastro que não chegou', () => {
     assert.equal(html, desenhar(h(telas.Inicio), semCadastro))
     // enquanto a conta não chega, o "Carregando…" continua
     assert.match(desenhar(h(telas.Modulos), null), /Carregando/)
+  })
+})
+
+describe('o cadastro de novo, com a pessoa já na tela: a busca que falha (issue #181)', () => {
+  const fetchDeVerdade = globalThis.fetch
+  after(() => {
+    globalThis.fetch = fetchDeVerdade
+  })
+
+  it('depois de salvar em Meu perfil, a tela fica como estava; no pedido aprovado, vira o erro com o "Tentar de novo"', async () => {
+    const m = await montar<{
+      ProvedorSessao: (props: { children: null }) => { props: { value: ValorSessao } }
+      entrarComEmail: typeof entrarComEmail
+      montarGancho: typeof montarGancho
+    }>(
+      'conta-de-novo',
+      `export { ProvedorSessao } from './src/estado/ProvedorSessao'
+       export { entrarComEmail } from './src/dados/autenticacao'
+       export { montarGancho } from 'react'`,
+      { VITE_SUPABASE_URL: 'https://exemplo.invalido', VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_ficticia' },
+      { react: 'testes/unidade/apoio/reactDeMentira.ts' },
+    )
+    const user = { id: 'u-ficticio', email: 'ministro@exemplo.invalido', aud: 'authenticated', app_metadata: {}, user_metadata: {} }
+    const login = { access_token: 'a.e30.a', refresh_token: 'r', token_type: 'bearer', expires_in: 3600, user }
+    let nome = 'Pb. Fictício'
+    let falhando = false
+    let falhas = 0
+    globalThis.fetch = (async (endereco: RequestInfo | URL) => {
+      const caminho = new URL(String(endereco)).pathname
+      if (caminho === '/auth/v1/token') return Response.json(login)
+      if (falhando) {
+        falhas += 1
+        return Response.json({ code: 'XX000', message: 'falha de mentira' }, { status: 500 })
+      }
+      return Response.json(caminho === '/rest/v1/pessoas' ? [{ id: 'p-ficticia', nome, perfis_acesso: [] }] : [])
+    }) as typeof fetch
+    const andar = async () => {
+      for (let i = 0; i < 30; i++) await new Promise<void>((pronto) => setImmediate(pronto))
+    }
+
+    const tela = m.montarGancho(m.ProvedorSessao, { children: null })
+    const naTela = () => tela.atual.props.value
+    const conta = () => {
+      const { estado } = naTela()
+      const resultado = estado.situacao === 'logado' ? estado.conta : null
+      return resultado?.tipo === 'ok' ? resultado.conta.nome : resultado?.tipo
+    }
+    await m.entrarComEmail('ministro@exemplo.invalido', 'senha-ficticia')
+    await andar()
+    assert.equal(conta(), 'Pb. Fictício')
+
+    falhando = true
+    naTela().recarregarConta({ manterNaFalha: true })
+    await andar()
+    assert.ok(falhas > 0, 'a busca de novo saiu, e falhou')
+    assert.equal(conta(), 'Pb. Fictício', 'a mensagem de "salvo" sumiria com a tela')
+    naTela().recarregarConta()
+    await andar()
+    assert.equal(conta(), 'erro', 'quem acabou de ser aprovado precisa do "Tentar de novo"')
+
+    falhando = false
+    nome = 'Pr. Fictício'
+    naTela().recarregarConta({ manterNaFalha: true })
+    await andar()
+    assert.equal(conta(), 'Pr. Fictício')
+    tela.desmontar()
   })
 })
 
