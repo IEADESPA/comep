@@ -223,11 +223,27 @@ const FORA_DO_ARQUIVO: Record<string, string> = {
 
   // identificadores soltos e nomes escritos à mão
   'auditoria.usuario_id': 'entra como "Você", "O COMEP" ou "Outra pessoa com acesso" (tem teste próprio)',
+  'encontro_convidados.nome': SO_NOME,
   'encontro_convidados.quem_e': SO_NOME,
   'igrejas.presidente_nome': SO_NOME,
   'lancamentos.transferencia_id': 'liga os dois lados de uma transferência entre contas do COMEP',
   'plano_atividades.responsavel': SO_NOME,
 }
+
+/** Aqui, o nome, o telefone e o e-mail são de uma coisa (a igreja, o bairro, a conta, o COMEP), não de uma pessoa. */
+const NOME_DE_COISA = new Set([
+  'bairros',
+  'categorias_financeiras',
+  'comissoes',
+  'contas_financeiras',
+  'credencial_modelos',
+  'dados_comep',
+  'denominacoes',
+  'igreja_filiais',
+  'igrejas',
+  'patrimonio_itens',
+  'titulos_ministeriais',
+])
 
 /** O que toda tabela tem e não é dado da pessoa: quem gravou a linha e quando (o histórico conta o que mudou). */
 const DE_SERVICO = new Set(['id', 'criado_por', 'atualizado_em', 'updated_at'])
@@ -468,9 +484,14 @@ describe('Baixar os meus dados (#98): tudo da pessoa, nada de outra', () => {
       if (ehPessoa(c)) return c.tabela !== 'pessoas'
       // a tabela nova pendurada numa tabela da pessoa
       if (daPessoa(c.alvo)) return !daPessoa(c.tabela) && !(c.tabela in FORA_DO_ARQUIVO)
-      if (c.alvo || daPessoa(c.tabela) || c.tabela in FORA_DO_ARQUIVO || DE_SERVICO.has(c.coluna)) return false
-      // o identificador sem ligação declarada, e o nome, o telefone ou o e-mail escritos à mão
-      return c.tipo.startsWith('uuid') || /_nome$|^(responsavel|quem_e)$|cpf/.test(c.coluna)
+      if (c.alvo || c.tabela in FORA_DO_ARQUIVO || DE_SERVICO.has(c.coluna)) return false
+      // o identificador sem ligação declarada
+      if (c.tipo === 'uuid') return true
+      // nas tabelas da pessoa, o teste de baixo troca cada coluna. Nas outras, o nome, o telefone ou o e-mail escritos à mão.
+      // atalho: a coluna nova de texto livre, sem um nome destes, numa tabela que não é da pessoa (a pauta, um aviso) passa
+      // sem falhar; quem criar uma assim confere aqui
+      if (daPessoa(c.tabela)) return false
+      return c.tipo === 'uuid[]' || /_nome$|^(responsavel|quem_e)$|cpf/.test(c.coluna) || (!NOME_DE_COISA.has(c.tabela) && /^nome$|telefone|celular|whatsapp|e_?mail/.test(c.coluna))
     })
     assert.deepEqual(
       semLugar.map((c) => `${c.tabela}.${c.coluna}`),
