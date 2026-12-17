@@ -1,5 +1,7 @@
 import { useState, type ReactNode } from 'react'
+import type { Resumo } from '../estado/resumos'
 import type { Carga } from '../estado/useCarregar'
+import { juntarComE } from '../utilitarios/configuracoes'
 
 export function Carregando({ texto = 'Carregando…' }: { texto?: string }) {
   return (
@@ -45,6 +47,17 @@ export function ErroDaConta({ mensagem, tentarDeNovo }: { mensagem: string; tent
   )
 }
 
+/** O login de quem entrou não está ligado a um cadastro (o Início e a aba Módulos). */
+export function SemCadastro({ email }: { email?: string | null }) {
+  return (
+    <Aviso titulo="Cadastro não encontrado">
+      <p>
+        O seu login ({email ?? 'sem e-mail'}) ainda não está ligado a um cadastro no Conselho. Procure a secretaria.
+      </p>
+    </Aviso>
+  )
+}
+
 /**
  * Mostra "Carregando…", o erro (com "Tentar de novo") ou o conteúdo. Se a recarga falhou e a tela ficou com os dados
  * de antes (`erroDaRecarga`), o erro vem num aviso em cima do conteúdo, que continua na tela.
@@ -83,6 +96,51 @@ export function MostrarCarga<T>({
       )}
       {children(carga.dados)}
     </>
+  )
+}
+
+/**
+ * Uma parte da tela não chegou, e o resto está nela: diz o que faltou, com o "Tentar de novo" (o mesmo aviso da recarga
+ * que falhou). Nada faltou: não aparece.
+ */
+export function ParteQueFaltou({ faltou, erro, recarregar }: { faltou: readonly string[]; erro: string; recarregar: () => void }) {
+  if (faltou.length === 0) return null
+  return (
+    <div className="erro-carga erro-recarga" role="alert">
+      <p>
+        <strong>Não carregou: {juntarComE(faltou)}.</strong> {erro}
+      </p>
+      <button type="button" className="botao botao-secundario" onClick={recarregar}>
+        Tentar de novo
+      </button>
+    </div>
+  )
+}
+
+/**
+ * Um bloco montado com várias buscas (src/estado/resumos.ts): o que chegou, com o aviso do que faltou. O `vazio` ("Nada
+ * esperando por você agora.") só aparece quando tudo chegou e não há nada mesmo.
+ */
+export function MostrarResumo<T>({
+  carga,
+  recarregar,
+  vazio,
+  children,
+}: {
+  carga: Carga<Resumo<T>>
+  recarregar: () => void
+  vazio: ReactNode
+  children: (itens: T[]) => ReactNode
+}) {
+  return (
+    <MostrarCarga carga={carga} recarregar={recarregar}>
+      {({ itens, faltou, erro }) => (
+        <>
+          <ParteQueFaltou faltou={faltou} erro={erro} recarregar={recarregar} />
+          {itens.length > 0 ? children(itens) : faltou.length === 0 && vazio}
+        </>
+      )}
+    </MostrarCarga>
   )
 }
 
@@ -175,18 +233,22 @@ export function BotaoConfirmarNaLinha({
   )
 }
 
-/** "Arquivar" que pergunta antes, na própria linha: o primeiro clique só pede a confirmação. */
+/**
+ * "Arquivar" que pergunta antes, na própria linha: o primeiro clique só pede a confirmação. Um botão toma o lugar do outro,
+ * e o foco do teclado acompanha: na pergunta, começa no "Não" (a tecla Enter segurada não confirma sozinha).
+ */
 export function BotaoArquivar({ rotulo, aoConfirmar }: { rotulo: string; aoConfirmar: () => void }) {
-  const [perguntando, setPerguntando] = useState(false)
+  const [perguntando, setPerguntando] = useState<boolean | null>(null)
   if (!perguntando) {
     return (
-      <button type="button" className="botao-texto" aria-label={rotulo} onClick={() => setPerguntando(true)}>
+      // `false` é a volta da pergunta; `null`, a primeira vez na tela, que não mexe no foco
+      <button type="button" className="botao-texto" aria-label={rotulo} autoFocus={perguntando === false} onClick={() => setPerguntando(true)}>
         Arquivar
       </button>
     )
   }
   return (
-    <span className="confirmar-linha">
+    <span className="confirmar-linha" role="group" aria-label={`${rotulo}?`}>
       <button
         type="button"
         className="botao-texto texto-perigo"
@@ -198,7 +260,7 @@ export function BotaoArquivar({ rotulo, aoConfirmar }: { rotulo: string; aoConfi
       >
         Confirmar arquivamento
       </button>
-      <button type="button" className="botao-texto" onClick={() => setPerguntando(false)}>
+      <button type="button" className="botao-texto" autoFocus onClick={() => setPerguntando(false)}>
         Não
       </button>
     </span>

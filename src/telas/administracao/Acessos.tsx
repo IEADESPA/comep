@@ -291,7 +291,7 @@ function CampoMotivo({ valor, mudar, erroId }: { valor: string; mudar: (v: strin
   )
 }
 
-function FormularioDar({
+export function FormularioDar({
   eu,
   larga,
   aoFechar,
@@ -302,7 +302,7 @@ function FormularioDar({
   aoFechar: () => void
   aoDar: (mensagem: string) => void
 }) {
-  const [candidatos] = useCarregar(listarQuemPodeReceber)
+  const [candidatos, recarregar] = useCarregar(listarQuemPodeReceber)
   const [termo, setTermo] = useState('')
   const [escolhido, setEscolhido] = useState<Candidato | null>(null)
   const [focarBusca, setFocarBusca] = useState(false)
@@ -313,6 +313,7 @@ function FormularioDar({
   const idParaQuem = useId()
   const idErro = useId()
   const tituloCelular = useRef<HTMLHeadingElement>(null)
+  const campoBusca = useRef<HTMLInputElement>(null)
 
   // celular: a tela nova começa do alto, com o foco no título (o leitor de tela anuncia a tela nova)
   useEffect(() => {
@@ -373,9 +374,11 @@ function FormularioDar({
             <span className="perfis-escolhido-nome">
               {escolhido.nome} · tem acesso ao sistema
             </span>
+            {/* a pessoa tocada na lista saiu da tela: o foco vem para cá, e o leitor de tela diz quem foi escolhido */}
             <button
               type="button"
               className="perfis-trocar"
+              autoFocus
               aria-label={`Trocar a pessoa (agora: ${escolhido.nome})`}
               onClick={() => {
                 setEscolhido(null)
@@ -390,6 +393,7 @@ function FormularioDar({
             <div className="perfis-busca">
               <input
                 id={idParaQuem}
+                ref={campoBusca}
                 type="search"
                 autoComplete="off"
                 autoFocus={focarBusca}
@@ -401,6 +405,11 @@ function FormularioDar({
             </div>
             <Achados
               carga={candidatos}
+              recarregar={() => {
+                recarregar()
+                // quando as pessoas chegam, o botão tocado sai da tela: o foco volta para a busca, com o que foi escrito
+                campoBusca.current?.focus()
+              }}
               termo={termo}
               eu={eu}
               escolher={(c) => {
@@ -454,18 +463,20 @@ function FormularioDar({
 /** O que aparece embaixo do "Para quem" enquanto se escreve. */
 function Achados({
   carga,
+  recarregar,
   termo,
   eu,
   escolher,
 }: {
   carga: Carga<Candidato[]>
+  recarregar: () => void
   termo: string
   eu: string | null
   escolher: (c: Candidato) => void
 }) {
   if (!termo.trim()) return null
   if (carga.situacao === 'carregando') return <p className="perfis-achados-aviso">Buscando…</p>
-  if (carga.situacao === 'erro') return <p className="erro">{carga.erro}</p>
+  if (carga.situacao === 'erro') return <MostrarCarga carga={carga} recarregar={recarregar}>{() => null}</MostrarCarga>
   // a presidência não se dá perfil (o banco também não deixa)
   const { mostrados, total } = buscarCandidatos(
     carga.dados.filter((c) => c.id !== eu),

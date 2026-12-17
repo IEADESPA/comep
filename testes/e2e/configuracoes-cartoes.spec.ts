@@ -125,6 +125,40 @@ test.describe('a presidência', () => {
     )
   })
 
+  test('os dados do COMEP não chegam: o início e a reunião mensal avisam, com o "Tentar de novo" (#179)', async ({ page }) => {
+    const dados = '**/rest/v1/dados_comep*'
+    const main = page.getByRole('main')
+    for (const [caminho, aviso] of [
+      ['configuracoes', 'Não carregou: os dados do COMEP. Falha simulada no teste.'],
+      ['configuracoes/assembleias', 'Falha simulada no teste.'],
+    ]) {
+      await page.route(dados, (rota) => rota.fulfill({ status: 400, json: { code: 'P0001', message: 'Falha simulada no teste.' } }))
+      await page.goto(caminho)
+      await expect(main.getByRole('alert')).toContainText(aviso)
+      if (caminho === 'configuracoes') await expect(cartoes(page).getByRole('link')).toHaveCount(CARTOES.length)
+      else await expect(main).not.toContainText('Ainda não escrita.')
+      await page.unroute(dados)
+      await main.getByRole('button', { name: 'Tentar de novo' }).click()
+      await expect(main.getByRole('alert')).toHaveCount(0)
+    }
+    await expect(main).toContainText('O dia e o horário aparecem no site')
+  })
+
+  test('Regras do estatuto: o número apagado fica vazio e não é gravado (#179)', async ({ page }) => {
+    const gravacoes: string[] = []
+    page.on('request', (r) => {
+      if (r.url().includes('/rest/v1/config_assembleias') && r.method() !== 'GET') gravacoes.push(r.method())
+    })
+    await page.goto('configuracoes/regras')
+    const mandato = page.getByLabel(/^Mandato da diretoria/)
+    await mandato.fill('')
+    await expect(mandato).toHaveValue('')
+    await page.getByRole('button', { name: 'Salvar as regras' }).click()
+    // o navegador pede para preencher, no próprio campo
+    await expect(mandato).toBeFocused()
+    expect(gravacoes).toEqual([])
+  })
+
   test('no celular, nenhuma página das Configurações passa da largura da tela', async ({ page }) => {
     test.skip(!noCelular(page), 'só no celular')
     for (const caminho of ['/configuracoes', ...CARTOES.map((c) => c.caminho)]) {

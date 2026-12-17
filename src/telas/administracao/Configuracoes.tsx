@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { Mensagem, MostrarCarga } from '../../componentes/Basicos'
+import { Mensagem, MostrarCarga, ParteQueFaltou } from '../../componentes/Basicos'
 import { Icone, Ladrilho, type NomeIcone } from '../../componentes/Icone'
 import { MioloEmBreve } from '../Simples'
 import { CabecalhoFuncao } from '../../componentes/MenuDoModulo'
@@ -13,6 +13,7 @@ import { buscarConfigFinanceiro } from '../../dados/financeiro'
 import { buscarDadosComep } from '../../dados/site'
 import { useCarregar } from '../../estado/useCarregar'
 import { useUmaVez } from '../../estado/useUmaVez'
+import { erroDaLeitura } from '../../utilitarios/carga'
 import { cargaInicialAberta } from '../../utilitarios/cargaInicial'
 import {
   faltasDosDados,
@@ -43,9 +44,10 @@ type Cartao = {
   situacao?: { texto: string; tipo: 'falta' | 'aberta' }
 }
 
-type Resumo = { cartoes: Cartao[]; faltam: string[] }
+/** `faltam`: o que falta preencher. `faltou`: o que não carregou (com o erro, para o aviso e o "Tentar de novo"). */
+type Resumo = { cartoes: Cartao[]; faltam: string[]; faltou: string[]; erro: string }
 
-/** O resumo de cada cartão. Uma parte que não carregou fica com o texto geral, sem derrubar o início. */
+/** O resumo de cada cartão. Uma parte que não carregou fica com o texto geral, sem derrubar o início, e a tela avisa. */
 async function carregarResumo(veCaixa: boolean): Promise<{ dados: Resumo; erro: null }> {
   const hoje = hojeIso()
   const [dados, carga, titulos, bairros, valores, financeiro] = await Promise.all([
@@ -56,6 +58,12 @@ async function carregarResumo(veCaixa: boolean): Promise<{ dados: Resumo; erro: 
     listarValores(),
     buscarConfigFinanceiro(),
   ])
+  const partes = [
+    { oQue: 'os dados do COMEP', erro: dados.erro },
+    { oQue: 'a data da carga inicial', erro: carga.erro },
+    { oQue: 'as listas', erro: titulos.erro ?? bairros.erro },
+    { oQue: 'a mensalidade', erro: valores.erro ?? financeiro.erro },
+  ].filter((p) => p.erro !== null)
   const faltasDados = dados.erro === null ? faltasDosDados(dados.dados) : []
   const resumoCarga = carga.erro === null ? resumoDaCarga(carga.dados, hoje) : null
   const cartoes: Cartao[] = [
@@ -100,7 +108,15 @@ async function carregarResumo(veCaixa: boolean): Promise<{ dados: Resumo; erro: 
   if (veCaixa) {
     cartoes.push({ para: '/configuracoes/caixa', icone: 'texto', titulo: 'Contas e categorias do caixa', resumo: 'Dinheiro com a tesouraria e o banco' })
   }
-  return { dados: { cartoes, faltam: faltasDados.length > 0 ? ['os dados do COMEP (a secretaria preenche)'] : [] }, erro: null }
+  return {
+    dados: {
+      cartoes,
+      faltam: faltasDados.length > 0 ? ['os dados do COMEP (a secretaria preenche)'] : [],
+      faltou: partes.map((p) => p.oQue),
+      erro: erroDaLeitura(partes[0]?.erro ?? ''),
+    },
+    erro: null,
+  }
 }
 
 export function Configuracoes() {
@@ -112,10 +128,11 @@ export function Configuracoes() {
     <div className="config-inicio">
       <CabecalhoFuncao modulo="Administração › Configurações" titulo="Configurações" />
       <MostrarCarga carga={carga} recarregar={recarregar}>
-        {({ cartoes, faltam }) => {
+        {({ cartoes, faltam, faltou, erro }) => {
           const aviso = textoDoAviso(faltam)
           return (
             <>
+              <ParteQueFaltou faltou={faltou} erro={erro} recarregar={recarregar} />
               {aviso && (
                 <div className="config-aviso so-computador" role="note">
                   <Icone nome="alerta" tamanho={20} />
@@ -349,8 +366,7 @@ export function ConfigRegras() {
 }
 
 export function ConfigAssembleias() {
-  const [dados] = useCarregar(buscarDadosComep)
-  const reuniao = dados.situacao === 'ok' ? dados.dados.reunioes_mensais : null
+  const [dados, recarregar] = useCarregar(buscarDadosComep)
   return (
     <div className="config-pagina">
       <CabecalhoConfig titulo="Assembleias e reuniões" />
@@ -362,10 +378,14 @@ export function ConfigAssembleias() {
       />
       <section className="painel" aria-labelledby="titulo-reuniao-mensal-config">
         <h2 id="titulo-reuniao-mensal-config">A reunião mensal</h2>
-        <p className="detalhe">
-          {reuniao ? <strong>{reuniao}</strong> : 'Ainda não escrita.'} O dia e o horário aparecem no site e se mudam em{' '}
-          <Link to="/configuracoes/dados">Dados do COMEP</Link>.
-        </p>
+        <MostrarCarga carga={dados} recarregar={recarregar}>
+          {({ reunioes_mensais: reuniao }) => (
+            <p className="detalhe">
+              {reuniao ? <strong>{reuniao}</strong> : 'Ainda não escrita.'} O dia e o horário aparecem no site e se mudam em{' '}
+              <Link to="/configuracoes/dados">Dados do COMEP</Link>.
+            </p>
+          )}
+        </MostrarCarga>
       </section>
     </div>
   )
@@ -435,6 +455,9 @@ function FormRegrasAssembleias({
   aoSalvar: (config: ConfigAssembleias) => void
 }) {
   const [c, setC] = useState(config)
+  // o número apagado fica vazio na tela (antes virava 0, que a antecedência e a 2ª chamada aceitam): o navegador pede
+  // para preencher, e o vazio não é gravado. O 0 escrito pela presidência continua valendo onde a regra aceita
+  const [vazios, setVazios] = useState<readonly CampoNumero[]>([])
   // avisar vem antes de levar à pauta (o banco também confere)
   const faltasInvertidas = campos.includes('faltas_aviso') && c.faltas_aviso > c.faltas_pauta
   return (
@@ -442,7 +465,7 @@ function FormRegrasAssembleias({
       aria-label={rotulo}
       onSubmit={(e) => {
         e.preventDefault()
-        aoSalvar(c)
+        if (vazios.length === 0) aoSalvar(c)
       }}
     >
       <div className="grade-form">
@@ -454,9 +477,13 @@ function FormRegrasAssembleias({
               min={NUMEROS[campo].min}
               max={NUMEROS[campo].max}
               required
-              value={c[campo]}
+              value={vazios.includes(campo) ? '' : c[campo]}
               disabled={!podeEditar}
-              onChange={(e) => setC({ ...c, [campo]: Number(e.target.value) })}
+              onChange={(e) => {
+                const { value } = e.target
+                setVazios(value === '' ? [...vazios, campo] : vazios.filter((v) => v !== campo))
+                if (value !== '') setC({ ...c, [campo]: Number(value) })
+              }}
             />
           </label>
         ))}
