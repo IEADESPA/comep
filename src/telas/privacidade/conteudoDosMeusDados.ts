@@ -409,7 +409,7 @@ function todasAsSecoes(d: MeusDados): Secao[] {
       titulo: 'Inscrições em eventos',
       fichas: d.inscricoes.map((i) =>
         i.de_outra
-          ? ficha(junto(i.evento, hora(i.inicio)), ['Inscrição', `feita em ${hora(i.inscrito_em)}, com o nome e o telefone de outra pessoa, que não vêm aqui`])
+          ? ficha(junto(i.evento, hora(i.inicio)), ['Inscrição', `feita em ${hora(i.inscrito_em)}, com nome e telefone diferentes dos do seu cadastro, que não vêm aqui. Se a inscrição é sua, peça os detalhes à secretaria`])
           : ficha(
               junto(i.evento, hora(i.inicio)),
               ['Inscrição', `nº ${i.numero}, feita em ${hora(i.inscrito_em)}`],

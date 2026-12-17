@@ -38,8 +38,7 @@ export function PapelDosMeusDados({ dados, comep }: { dados: MeusDados; comep: D
       </p>
       {/* igual para todos: não diz se há ou não anotação sobre esta pessoa */}
       <p>
-        A secretaria pode ter anotações internas, de trabalho, que não vêm neste arquivo. Quer saber se há alguma sobre você? Peça à secretaria,
-        ou em Meu perfil › Privacidade, no botão &quot;Pedir correção&quot;.
+        A secretaria pode ter anotações internas, de trabalho, que não vêm neste arquivo. Quer saber se há alguma sobre você? Peça à secretaria.
       </p>
       {secoes.map((s) => (
         <section key={s.titulo}>

@@ -102,7 +102,7 @@ describe('a folha dos meus dados', () => {
 
   it('avisa, para todos e com as mesmas palavras, que a secretaria pode ter anotações que não vêm aqui, e como pedir por elas', () => {
     const frase =
-      'A secretaria pode ter anotações internas, de trabalho, que não vêm neste arquivo. Quer saber se há alguma sobre você? Peça à secretaria, ou em Meu perfil › Privacidade, no botão "Pedir correção".'
+      'A secretaria pode ter anotações internas, de trabalho, que não vêm neste arquivo. Quer saber se há alguma sobre você? Peça à secretaria.'
     for (const dados of [DADOS, { ...DADOS, contribuicoes: [] }]) assert.ok(folha(dados).includes(frase))
   })
 

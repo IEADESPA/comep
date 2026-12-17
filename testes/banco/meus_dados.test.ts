@@ -683,7 +683,7 @@ describe('Baixar os meus dados (#98): tudo da pessoa, nada de outra', () => {
       }, baixar)
     const deOutra = await inscrita('Dona Terceira', '94900000077')
     assert.deepEqual(Object.keys(deOutra.inscricoes[0]).sort(), ['de_outra', 'evento', 'inicio', 'inscrito_em'])
-    assert.match(textoDa(deOutra), /«eventos\.titulo:1»[^\n]*\nInscrição: feita em 11\/03\/2026, 10h00, com o nome e o telefone de outra pessoa, que não vêm aqui\n/)
+    assert.match(textoDa(deOutra), /«eventos\.titulo:1»[^\n]*\nInscrição: feita em 11\/03\/2026, 10h00, com nome e telefone diferentes dos do seu cadastro, que não vêm aqui\. Se a inscrição é sua, peça os detalhes à secretaria\n/)
     conferirTexto(textoDa(deOutra), 'a inscrição de outra pessoa')
     const comOMeuTelefone = textoDa(await inscrita('Dona Terceira', '94900000001'))
     assert.match(comOMeuTelefone, /Nome: outro, diferente do seu cadastro\nTelefone: \(94\) 90000-0001\n/)
