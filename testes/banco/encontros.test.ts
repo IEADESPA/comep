@@ -129,7 +129,7 @@ describe('Fase 4.1 — assembleias e reuniões', () => {
       await assert.rejects(convocar(presidencia, semEdital), erroComCodigo(BLOQUEADO_PELO_BANCO))
     })
 
-    it('convocada: todos com login veem, o site mostra o edital e a pauta, e não muda mais', async () => {
+    it('convocada: quem é do COMEP vê, o site mostra o edital e a pauta, e não muda mais', async () => {
       await convocar(presidencia, ago)
       const visto = await chamar(ministro, 'select id, situacao from public.encontros')
       assert.deepEqual(visto.rows, [{ id: ago, situacao: 'convocado' }])

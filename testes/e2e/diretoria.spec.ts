@@ -1,4 +1,4 @@
-// Fase 4.4: Diretoria e Conselho Fiscal. Todos com login veem quem é de cada cargo; a presidência registra a
+// Fase 4.4: Diretoria e Conselho Fiscal. Quem é do COMEP vê quem é de cada cargo; a presidência registra a
 // diretoria eleita, com a assembleia (instalada) que elegeu — a AGO fictícia de semente-eleicao-teste.sql. Quem está
 // em atraso não pode ser votado (Art. 11): o ministro fictício está em atraso, então a tentativa é recusada e nada se
 // grava no banco de teste.
