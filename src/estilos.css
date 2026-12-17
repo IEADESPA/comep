@@ -18455,17 +18455,19 @@ button.busca-igreja-linha:hover {
   border-top: 1px solid var(--cor-borda);
 }
 
+/* o que não cabe na linha (a pergunta do "Arquivar", a coluna estreita) desce: um texto não cobre o outro (#190) */
 .config-item {
   min-height: 44px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 0 10px;
   padding: 6px 0;
 }
 
 .config-item-nome {
   flex: 1;
-  min-width: 0;
+  min-width: min-content;
   padding: 0;
   border: 0;
   background: none;
@@ -18493,6 +18495,7 @@ button.config-item-nome:hover {
 
 .config-item-arquivar {
   min-width: 70px;
+  margin-left: auto;
   display: flex;
   justify-content: flex-end;
 }

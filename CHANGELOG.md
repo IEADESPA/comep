@@ -42,6 +42,7 @@ Depois da reunião de 14/12/2026:
 - **Configurações › Vencimentos** (issue #179) diz o que a diretoria decidiu: a mensalidade vence no dia 10, e a anuidade, na data da AGO que abre o exercício. Nenhum vencimento muda.
 - **O clique duplo não confirma mais nada sozinho** (issue #186): em "Arquivar" e nos outros botões que perguntam antes, no mesmo lugar, o clique duplo (ou dois toques seguidos no celular) só abre a pergunta. Confirmar continua com um clique, um toque ou o teclado.
 - **A tecla Enter segurada não confirma mais sozinha** (issue #191): em "Votar", "Registrar o novo mandato", "Emitir nova credencial" e "Salvar as regras" das igrejas, ela só abre a pergunta. Para confirmar, é soltar e apertar de novo.
+- **Em Configurações › As listas, o número de igrejas não fica mais por cima do nome** (issue #190): com a pergunta de "Arquivar" aberta, ou numa janela mais estreita, o que não cabe na linha desce.
 - **O pagamento do modelo exclusivo da credencial é registrado por outra pessoa** (issue #173): quem é da tesouraria ou da presidência e preside a igreja que paga, ou tem o acesso "Recibos" dela, não registra nem desfaz esse pagamento; outra pessoa da tesouraria ou da presidência faz, como já era nas contribuições. Também espera outra pessoa quem está sem a ficha de associado ativa e tem ou teve ligação com a igreja. A tela diz isso no lugar do botão. Os pagamentos já registrados não mudam.
 
 Da Onda 1, que não vai à produção na semana da reunião:

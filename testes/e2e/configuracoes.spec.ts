@@ -42,6 +42,13 @@ test('a presidência adiciona, muda e arquiva um bairro (Configurações › As 
   await expect(bairros.getByRole('button', { name: 'Novo em Bairros' })).toBeFocused()
   await verTodos()
   await expect(lista.getByRole('listitem').filter({ hasText: nome })).toContainText('nenhuma igreja')
+  // no computador, o "Arquivar" fica na linha: com a pergunta aberta, o nome cabe inteiro no lugar dele, sem "nenhuma igreja" por cima (#190)
+  if (!noCelular(page)) {
+    await bairros.getByRole('button', { name: `Arquivar ${nome}` }).click()
+    await expect(bairros.getByRole('button', { name: `Confirmar — Arquivar ${nome}` })).toBeVisible()
+    expect(await bairros.getByRole('button', { name: `Mudar ${nome}` }).evaluate((b) => b.scrollWidth - b.clientWidth)).toBe(0)
+    await bairros.getByRole('button', { name: 'Não', exact: true }).click()
+  }
 
   // Nome repetido é recusado
   await bairros.getByRole('button', { name: 'Novo em Bairros' }).click()
