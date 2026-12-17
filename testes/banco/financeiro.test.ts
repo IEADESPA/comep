@@ -5,7 +5,7 @@
 import type { PGlite } from '@electric-sql/pglite'
 import assert from 'node:assert/strict'
 import { before, describe, it } from 'node:test'
-import { CADASTRADO_HA_TEMPO, como, criarBanco, criarUsuario, darPerfil, erroComCodigo } from './ambiente.ts'
+import { CADASTRADO_HA_TEMPO, como, criarBanco, criarUsuario, darPerfil, erroComCodigo, gerarDesdeAbril } from './ambiente.ts'
 
 const SEM_PERMISSAO = '42501'
 const BLOQUEADO_PELO_BANCO = 'P0001'
@@ -92,10 +92,7 @@ describe('Fase 2.1 — contribuições', () => {
     })
 
     it('mensal por categoria: R$ 20 (não presidente), R$ 40 (presidente), jubilado isento, novo a partir da admissão', async () => {
-      const r = await como(db, tesoureiro, () =>
-        db.query<{ n: number }>('select public.gerar_cobrancas($1) as n', [exercicio]),
-      )
-      assert.equal(r.rows[0].n, 12 + 12 + 8)
+      assert.equal(await gerarDesdeAbril(db, exercicio), 12 + 12 + 8)
       const a = await cobrancas(ministroA)
       assert.equal(a.length, 12)
       assert.ok(a.every((c) => c.tipo === 'mensal' && c.valor === '20.00'))
