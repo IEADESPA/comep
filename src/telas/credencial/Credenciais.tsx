@@ -29,7 +29,7 @@ import { contemTexto, formatarData, formatarDataDeInstante, hojeIso, iniciaisDe,
 import { imprimir } from '../../utilitarios/exportar'
 import { ESPACO_MM, montarFolhas, papelDoPedaco, POR_FOLHA_A4, resumoDasFolhas, SANGRIA_MM } from '../../utilitarios/impressao'
 import { cartaoDe, modeloDaCredencial, valoresDaCredencial, type ModeloCredencial } from '../../utilitarios/modeloCredencial'
-import { semEnterSegurado } from '../../utilitarios/teclado'
+import { foiDoTeclado, semEnterSegurado } from '../../utilitarios/teclado'
 
 /** Foto para mostrar (link temporário da pasta privada) e, de quebra, publica a cópia para o QR Code. */
 function useFoto(c: DadosCredencial | undefined, publicar: boolean): string | null {
@@ -455,6 +455,7 @@ function ConteudoDe({ pessoaId }: { pessoaId: string }) {
   const [motivo, setMotivo] = useState('')
   const [retorno, setRetorno] = useState<{ sucesso?: string; erro?: string }>({})
   const [perguntando, setPerguntando] = useState(false)
+  const [peloTeclado, setPeloTeclado] = useState(false)
   const [enviando, umaVez] = useUmaVez()
   return (
     <>
@@ -525,7 +526,7 @@ function ConteudoDe({ pessoaId }: { pessoaId: string }) {
                   </label>
                   {perguntando ? (
                     <Respostas>
-                      <button type="submit" className="botao botao-perigo-cheio" autoFocus disabled={enviando}>
+                      <button type="submit" className="botao botao-perigo-cheio" autoFocus={peloTeclado} disabled={enviando}>
                         Confirmar — as antigas deixam de valer
                       </button>
                       <button type="button" className="botao-texto" onClick={() => setPerguntando(false)}>
@@ -533,7 +534,7 @@ function ConteudoDe({ pessoaId }: { pessoaId: string }) {
                       </button>
                     </Respostas>
                   ) : (
-                    <button type="submit" className="botao botao-perigo-cheio" disabled={enviando}>
+                    <button type="submit" className="botao botao-perigo-cheio" disabled={enviando} onClick={(e) => setPeloTeclado(foiDoTeclado(e))}>
                       Emitir nova credencial
                     </button>
                   )}

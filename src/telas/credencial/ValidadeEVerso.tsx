@@ -17,7 +17,7 @@ import { useCarregar } from '../../estado/useCarregar'
 import { useUmaVez } from '../../estado/useUmaVez'
 import { formatarData, hojeIso } from '../../utilitarios/formatos'
 import { DADOS_EXEMPLO, MODELO_PADRAO, valoresDaCredencial } from '../../utilitarios/modeloCredencial'
-import { semEnterSegurado } from '../../utilitarios/teclado'
+import { foiDoTeclado, semEnterSegurado } from '../../utilitarios/teclado'
 
 type Retorno = { sucesso?: string; erro?: string }
 
@@ -123,6 +123,7 @@ function NovoMandato({
 }) {
   const [fim, setFim] = useState('')
   const [perguntando, setPerguntando] = useState(false)
+  const [peloTeclado, setPeloTeclado] = useState(false)
   const [enviando, umaVez] = useUmaVez()
   return (
     <details className="acao-recolhida">
@@ -168,7 +169,7 @@ function NovoMandato({
         </label>
         {perguntando ? (
           <Respostas>
-            <button type="submit" className="botao botao-perigo-cheio" autoFocus disabled={enviando}>
+            <button type="submit" className="botao botao-perigo-cheio" autoFocus={peloTeclado} disabled={enviando}>
               Confirmar — renovar todas as credenciais
             </button>
             <button type="button" className="botao-texto" onClick={() => setPerguntando(false)}>
@@ -176,7 +177,7 @@ function NovoMandato({
             </button>
           </Respostas>
         ) : (
-          <button type="submit" className="botao" disabled={enviando}>
+          <button type="submit" className="botao" disabled={enviando} onClick={(e) => setPeloTeclado(foiDoTeclado(e))}>
             Registrar o novo mandato
           </button>
         )}

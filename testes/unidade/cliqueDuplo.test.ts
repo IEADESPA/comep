@@ -98,8 +98,8 @@ describe('o clique duplo não responde à pergunta (#186)', () => {
     assert.deepEqual(telas((codigo) => codigo.includes('"confirmar-linha"')), ['componentes/Basicos.tsx'])
   })
 
-  // O limite: a tela é achada pelo nome do estado (`perguntando` ou `confirmando`, os que o sistema usa). Uma pergunta
-  // guardada com outro nome não aparece aqui.
+  // Os limites: a tela é achada pelo nome do estado (`perguntando` ou `confirmando`, os que o sistema usa). Não aparecem aqui
+  // a pergunta guardada com outro nome nem a segunda pergunta, feita à mão, numa tela que já usa a peça.
   it('a tela que pergunta sem a peça Respostas é uma das conferidas: nelas, o "Confirmar" não fica no lugar de quem abriu', () => {
     assert.deepEqual(telas((codigo) => /\[(perguntando|confirmando), /.test(codigo) && !codigo.includes('<Respostas')), [
       'telas/inscricoes/Inscricoes.tsx',

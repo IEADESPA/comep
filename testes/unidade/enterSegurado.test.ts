@@ -1,7 +1,8 @@
 // A tecla Enter segurada abre a pergunta e não a confirma sozinha (issue #191, 17/12/2026): nos formulários que perguntam
-// antes de gravar, a repetição da tecla enviava de novo. O teste monta Validade e verso e a Central de regularização de
-// verdade, com um servidor e um React de mentira (apoio/reactDeMentira.ts); "Votar" e "Emitir nova credencial", que
-// dependem do endereço da tela, ficam na conferência do código. Dados fictícios. Rodar: npm test
+// antes de gravar, a repetição da tecla enviava de novo. O foco só vai para o "Confirmar" quando a pergunta foi aberta com
+// o teclado: aberta com o mouse ou o toque, um Espaço para rolar a tela gravava. O teste monta os três formulários que
+// trocam de botão, com um servidor e um React de mentira (apoio/reactDeMentira.ts); o "Votar", que não troca, fica na
+// conferência do código. Dados fictícios. Rodar: npm test
 
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
@@ -14,10 +15,12 @@ import type { montarTela } from './apoio/reactDeMentira.ts'
 type Modulo = {
   ValidadeEVerso: ComponentType
   CentralRegularizacao: ComponentType
+  CredencialDe: ComponentType
   ContextoSessao: { valor: ValorSessao | null }
   montarTela: typeof montarTela
 }
 
+const CREDENCIAL = { pessoa_id: 'p-ficticia', codigo: 'ABC123', nome: 'Pr. Fictício', valida_ate: '2027-04-28', emitida_em: '2026-12-01', em_dia: true, pendencias: [] }
 const REGRAS = { dias_para_mandar: 30, dias_tolerancia_alvara: 31, dias_apos_recusa: 7, dias_natureza: 120, dias_readequacao: 120 }
 
 describe('a tecla Enter segurada não confirma sozinha (#191)', () => {
@@ -31,10 +34,11 @@ describe('a tecla Enter segurada não confirma sozinha (#191)', () => {
       'enter-segurado',
       `export { ValidadeEVerso } from './src/telas/credencial/ValidadeEVerso'
        export { CentralRegularizacao } from './src/telas/igrejas/CentralRegularizacao'
+       export { CredencialDe } from './src/telas/credencial/Credenciais'
        export { ContextoSessao } from './src/estado/contexto'
        export { montarTela } from 'react'`,
       { VITE_SUPABASE_URL: 'https://exemplo.invalido', VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_ficticia' },
-      { react: 'testes/unidade/apoio/reactDeMentira.ts', 'src/componentes/CartaoCredencial.tsx': 'testes/unidade/apoio/semCartaoCredencial.ts' },
+      { react: 'testes/unidade/apoio/reactDeMentira.ts', 'react-router': 'testes/unidade/apoio/semEndereco.ts', 'src/componentes/CartaoCredencial.tsx': 'testes/unidade/apoio/semCartaoCredencial.ts' },
     )
     m.ContextoSessao.valor = {
       estado: { situacao: 'logado', sessao: { usuarioId: 'u-ficticio', email: 'presidencia@exemplo.invalido' } as never, conta: { tipo: 'ok', conta: { pessoaId: 'p-ficticia', nome: 'Irmã Fictícia', perfis: ['presidencia'] } } },
@@ -46,12 +50,13 @@ describe('a tecla Enter segurada não confirma sozinha (#191)', () => {
     Object.assign(globalThis, { window: { location: { origin: 'https://exemplo.invalido' } } })
     globalThis.fetch = (async (endereco: RequestInfo | URL, init?: RequestInit) => {
       const caminho = new URL(String(endereco)).pathname.replace('/rest/v1/', '')
-      if (init?.method === 'PATCH' || caminho === 'rpc/registrar_novo_mandato') gravou.push(caminho)
+      if (init?.method === 'PATCH' || ['rpc/registrar_novo_mandato', 'rpc/substituir_credencial'].includes(caminho)) gravou.push(caminho)
       const respostas: Record<string, unknown> = {
         config_credencial: { fim_mandato: '2027-04-28', texto_verso: 'Texto fictício' },
         config_igrejas: init?.method === 'PATCH' ? [{ id: true }] : [REGRAS],
         'rpc/efeito_das_regras': { igrejas: 3, mudam: [] },
         'rpc/registrar_novo_mandato': 2,
+        'rpc/dados_credenciais': { fim_mandato: '2027-04-28', texto_verso: 'Texto fictício', credenciais: [CREDENCIAL] },
       }
       return new Response(JSON.stringify(respostas[caminho] ?? []), { status: 200, headers: { 'content-type': 'application/json' } })
     }) as typeof fetch
@@ -88,6 +93,13 @@ describe('a tecla Enter segurada não confirma sozinha (#191)', () => {
       },
     },
     { nome: 'Salvar as regras', confirma: 'Confirmar e salvar as regras', campo: 'Dias para mandar o documento que falta', grava: 'config_igrejas', pagina: () => m.CentralRegularizacao, antes: async () => {} },
+    {
+      nome: 'Emitir nova credencial', confirma: 'Confirmar — as antigas deixam de valer', campo: 'Motivo', grava: 'rpc/substituir_credencial', pagina: () => m.CredencialDe,
+      antes: async () => {
+        tela.escrever(tela.campo('Motivo'), 'perda')
+        await andar()
+      },
+    },
   ]
   for (const { nome, confirma, campo, grava, pagina, antes } of perguntas) {
     it(`${nome}: segurado no campo ou no botão, abre a pergunta e não grava; apertado de novo, grava uma vez`, async () => {
@@ -101,6 +113,29 @@ describe('a tecla Enter segurada não confirma sozinha (#191)', () => {
         assert.equal(tela.botoes(confirma).length, 1, 'a pergunta está aberta')
         assert.equal(tela.foco, confirma, 'o foco vai para quem confirma: basta apertar de novo')
         tela.enter(tela.botao(confirma))
+        await andar()
+        assert.deepEqual(gravou, [grava])
+        tela.desmontar()
+      }
+    })
+
+    it(`${nome}: aberta com o mouse ou o toque, o foco não vai para quem confirma, nem depois de aberta com o teclado`, async () => {
+      for (const toque of [false, true]) {
+        gravou = []
+        tela = m.montarTela(h(pagina()))
+        await andar()
+        await antes()
+        tela.enter(tela.botao(nome))
+        await andar()
+        assert.equal(tela.foco, confirma)
+        tela.clicar(tela.botoes('Não')[0] ?? tela.botao('Voltar'))
+        await andar()
+        tela.clicar(tela.botao(nome), { toque })
+        await andar()
+        assert.equal(tela.botoes(confirma).length, 1, 'a pergunta está aberta')
+        assert.equal(tela.foco, null, 'uma tecla solta não tem em quem cair')
+        assert.deepEqual(gravou, [])
+        tela.clicar(tela.botao(confirma))
         await andar()
         assert.deepEqual(gravou, [grava])
         tela.desmontar()
