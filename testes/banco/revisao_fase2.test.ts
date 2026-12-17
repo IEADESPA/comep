@@ -4,7 +4,7 @@
 import type { PGlite } from '@electric-sql/pglite'
 import assert from 'node:assert/strict'
 import { before, describe, it } from 'node:test'
-import { CADASTRADO_HA_TEMPO, como, criarBanco, criarUsuario, darPerfil, erroComCodigo } from './ambiente.ts'
+import { CADASTRADO_HA_TEMPO, como, criarBanco, criarUsuario, darPerfil, erroComCodigo, gerarDesdeAbril } from './ambiente.ts'
 
 const SEM_PERMISSAO = '42501'
 const BLOQUEADO_PELO_BANCO = 'P0001'
@@ -142,7 +142,7 @@ describe('Revisão geral da Fase 2', () => {
     before(async () => {
       tesoureiroPessoa = await pessoaDe(tesoureiro)
       membro = await novoAssociado('Membro de Teste')
-      await chamar(tesoureiro, 'select public.gerar_cobrancas($1)', [exercicio])
+      await gerarDesdeAbril(db, exercicio)
     })
 
     it('ninguém cancela a própria cobrança', async () => {
@@ -182,13 +182,12 @@ describe('Revisão geral da Fase 2', () => {
         [membro],
       )
       await chamar(tesoureiro, "select public.cancelar_cobranca($1, 'Isenção dada pela diretoria')", [c.rows[0].id])
-      const r = await chamar(tesoureiro, 'select public.gerar_cobrancas($1) as n', [exercicio])
-      assert.equal((r.rows[0] as { n: number }).n, 0)
+      assert.equal(await gerarDesdeAbril(db, exercicio), 0)
     })
 
     it('jubilado: as cobranças em aberto do mês em diante são canceladas sozinhas', async () => {
       const jubilado = await novoAssociado('Futuro Jubilado')
-      await chamar(tesoureiro, 'select public.gerar_cobrancas($1)', [exercicio])
+      await gerarDesdeAbril(db, exercicio)
       // a jubilação é aprovada pela assembleia (registrar_votacao grava como o sistema)
       await db.query('update public.associados set jubilado = true where pessoa_id = $1', [jubilado])
       const r = await db.query<{ abertas_futuras: number; canceladas: number }>(
@@ -210,7 +209,7 @@ describe('Revisão geral da Fase 2', () => {
     it('com plano anual, a taxa não impede a anuidade de ser gerada', async () => {
       const pessoa = await novoAssociado('Admitido em Abril', 'assembleia', `${exercicio}-04-15`)
       await chamar(tesoureiro, "select public.escolher_plano($1, $2, 'anual')", [pessoa, exercicio])
-      await chamar(tesoureiro, 'select public.gerar_cobrancas($1)', [exercicio])
+      await gerarDesdeAbril(db, exercicio)
       const r = await db.query<{ tipo: string }>(
         "select tipo::text from public.cobrancas where pessoa_id = $1 and situacao <> 'cancelada' order by tipo",
         [pessoa],

@@ -11,7 +11,7 @@
 import type { PGlite } from '@electric-sql/pglite'
 import assert from 'node:assert/strict'
 import { before, describe, it } from 'node:test'
-import { CADASTRADO_HA_TEMPO, como, criarBanco, criarUsuario, darPerfil, erroComCodigo } from './ambiente.ts'
+import { CADASTRADO_HA_TEMPO, como, criarBanco, criarUsuario, darPerfil, erroComCodigo, gerarDesdeAbril } from './ambiente.ts'
 import { blocoDoRoteiro } from './roteiro_lancamento.ts'
 
 const BLOQUEADO_PELO_BANCO = 'P0001'
@@ -226,7 +226,7 @@ describe('Portão do bloco 14 — antes da homologação', () => {
     })
 
     it('quem escolheu o anual antes do passo recebe as mensalidades de janeiro a março de 2027, como todos', async () => {
-      await como(db, tesouraria, () => db.query('select public.gerar_cobrancas(2026)'))
+      await gerarDesdeAbril(db, 2026)
       for (const quem of [antecipado, ministro]) {
         assert.deepEqual(
           await cobrancas(quem.p, 2026),
@@ -238,7 +238,7 @@ describe('Portão do bloco 14 — antes da homologação', () => {
     it('no exercício de abril de 2027, o anual vale: escolher e gerar dão a anuidade [controle]', async () => {
       await escolher(ministro.u, ministro.p, 2027, 'anual')
       assert.deepEqual(await planos(ministro.p, 2027), ['anual'])
-      const n = await um<{ n: number }>('select interno.gerar_cobrancas_pessoa($1, 2027) as n', [ministro.p])
+      const n = await um<{ n: number }>("select interno.gerar_cobrancas_pessoa($1, 2027, '2027-04-01') as n", [ministro.p])
       assert.equal(n.n, 1)
       const anual = await um<{ valor: string }>(
         "select valor::text from public.valores_contribuicao where arquivado_em is null and tipo = 'anual' and categoria = 'nao_presidente'",

@@ -138,8 +138,9 @@ describe('Fase 1.2 — configurações e categorias', () => {
     it('a tesouraria lança um valor novo; o vigente passa a ser o mais recente já em vigor', async () => {
       await como(db, tesoureiro, () =>
         db.query(
-          `insert into public.valores_contribuicao (categoria, tipo, valor, vigente_desde)
-           values ('nao_presidente', 'mensal', 25, current_date), ('nao_presidente', 'mensal', 30, current_date + 30)`,
+          `insert into public.valores_contribuicao (categoria, tipo, valor, vigente_desde, aprovado_em_assembleia, ata)
+           values ('nao_presidente', 'mensal', 25, current_date, current_date, 'Ata de teste'),
+                  ('nao_presidente', 'mensal', 30, current_date + 30, current_date, 'Ata de teste')`,
         ),
       )
       const r = await como(db, ministro, () =>
