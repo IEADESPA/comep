@@ -1,0 +1,94 @@
+// A folha do "Baixar os meus dados (PDF)" (#98), a de verdade (FolhaDosMeusDados.tsx), com dados de mentira: o alto com o
+// COMEP, as datas e o dinheiro no jeito brasileiro, o registro arquivado com a data e o que não tem registro. Se ela traz
+// tudo o que o banco guarda, e nada de outra pessoa, quem confere é testes/banco/meus_dados.test.ts.
+import assert from 'node:assert/strict'
+import { before, describe, it } from 'node:test'
+import { createElement, type ComponentType } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import type { MeusDados } from '../../src/dados/privacidade.ts'
+import type { DadosComep } from '../../src/dados/site.ts'
+import { montar } from './apoio/montar.ts'
+
+type Papel = ComponentType<{ dados: MeusDados; comep: DadosComep | null }>
+
+const SEM_NADA = Object.fromEntries(
+  [
+    'sessoes', 'codigos', 'tentativas_cpf', 'perfis', 'associacao', 'pedidos_associacao', 'recados', 'titulos', 'igrejas', 'igrejas_a_ligar',
+    'trocas_de_igreja', 'diretorias', 'acessos_da_igreja', 'pontos_de_encontro', 'igrejas_cadastradas', 'mandatos', 'comissoes',
+    'eventos_responsavel', 'assinaturas', 'planos', 'contribuicoes', 'pagamentos_informados', 'recibos', 'credenciais', 'presencas',
+    'justificativas', 'pauta_sobre_mim', 'deliberacoes_sobre_mim', 'votos', 'pedidos_age', 'assinaturas_age', 'inscricoes', 'emprestimos',
+    'correcoes', 'pedidos_titular', 'termos', 'termos_adiados', 'escolhas', 'preferencias', 'aparelhos', 'avisos', 'arquivos', 'historico',
+  ].map((lista) => [lista, []]),
+) as unknown as MeusDados
+
+const DADOS: MeusDados = {
+  ...SEM_NADA,
+  gerado_em: '2026-12-18T02:30:00Z', // 23h30 do dia 17 em Parauapebas
+  cadastro: {
+    nome: 'Mateus Fictício',
+    email: 'mateus@exemplo.invalid',
+    telefone: null,
+    cpf: null,
+    nome_mae: null,
+    nome_pai: null,
+    tem_foto: false,
+    criado_em: '2026-11-30T12:40:00Z',
+  },
+  conta: null,
+  contribuicoes: [
+    {
+      tipo: 'mensal',
+      competencia: '2027-04-01',
+      exercicio: 2027,
+      categoria: 'nao_presidente',
+      vencimento: '2027-04-10',
+      valor: 1234.5,
+      situacao: 'paga',
+      cancelada_como: null,
+      pago_em: '2027-04-09',
+      valor_pago: 1234.5,
+      forma_pagamento: 'PIX',
+      confirmado_em: null,
+      meses_do_anual: null,
+      estorno: null,
+      reajustes: [],
+      arquivado_em: '2027-05-01T12:00:00Z',
+    },
+  ],
+}
+
+describe('a folha dos meus dados', () => {
+  let Papel: Papel
+  const folha = (dados: MeusDados, comep: DadosComep | null = null) =>
+    renderToStaticMarkup(createElement(Papel, { dados, comep }))
+      .replace(/<[^>]+>/g, '\n')
+      .replaceAll('&quot;', '"')
+      .replace(/\n+/g, '\n')
+
+  before(async () => {
+    ;({ PapelDosMeusDados: Papel } = await montar<{ PapelDosMeusDados: Papel }>(
+      'papel-dos-meus-dados',
+      `export { PapelDosMeusDados } from './src/telas/privacidade/FolhaDosMeusDados.tsx'`,
+    ))
+  })
+
+  it('o alto: o COMEP, o nome da pessoa e a hora de Parauapebas em que o arquivo foi tirado', () => {
+    const texto = folha(DADOS)
+    assert.match(texto, /COMEP\nConselho de Ministros Evangélicos de Parauapebas\nOs meus dados no COMEP\nMateus Fictício\n\. Tirado do sistema em \n?17\/12\/2026, 23h30/)
+    // com os dados da entidade, o CNPJ e a sede
+    const comep = { nome: 'Conselho de Exemplo', sigla: 'CE', cnpj: '00000000000000', endereco_sede: 'Rua Exemplo, 100' } as DadosComep
+    assert.match(folha(DADOS, comep), /CE\nConselho de Exemplo\nCNPJ 00\.000\.000\/0000-00 · Rua Exemplo, 100/)
+  })
+
+  it('a data em dd/mm/aaaa, o dinheiro em reais com vírgula, e o que saiu de uso diz desde quando', () => {
+    const texto = folha(DADOS).replaceAll(' ', ' ')
+    assert.match(texto, /Abril de 2027 · exercício 2027\/2028 · [^\n]+ \(só no histórico desde 01\/05\/2027, 09h00\)\n10\/04\/2027\nR\$ 1\.234,50\nPaga\n09\/04\/2027 · R\$ 1\.234,50 · PIX/)
+  })
+
+  it('o que está vazio não vira linha em branco, e a folha diz onde não há registro', () => {
+    const texto = folha(DADOS)
+    assert.doesNotMatch(texto, /Telefone|Nome da mãe|undefined|null/)
+    assert.match(texto, /Sem nada guardado\nO sistema não tem registro seu em: A sua associação; .*Quem mexeu nos seus dados\./)
+    assert.doesNotMatch(texto.slice(texto.indexOf('Sem nada guardado')), /As suas contribuições/)
+  })
+})
