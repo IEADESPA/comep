@@ -5,7 +5,14 @@ import { Icone } from '../../componentes/Icone'
 import { Chip } from '../../componentes/Telas'
 import { ok } from '../../dados/cliente'
 import { formatarReais } from '../../dados/configuracoes'
-import { desfazerPagamentoExclusivo, painelModelos, receberPagamentoExclusivo, type ModeloGrupo } from '../../dados/credencial'
+import {
+  desfazerPagamentoExclusivo,
+  NINGUEM_DESFAZ_O_PROPRIO,
+  NINGUEM_REGISTRA_O_PROPRIO,
+  painelModelos,
+  receberPagamentoExclusivo,
+  type ModeloGrupo,
+} from '../../dados/credencial'
 import { reciboDoModelo, recibosDosModelos, type ReciboDaIgreja } from '../../dados/recibos'
 import { useCarregar } from '../../estado/useCarregar'
 import { useUmaVez } from '../../estado/useUmaVez'
@@ -21,11 +28,12 @@ import type { Concluir } from './util'
 // Rodada 43 (tela 10.15, 09/12/2026): receber o pagamento emite o recibo em nome da igreja, na mesma ordem do ano dos
 // recibos dos ministros; a faixa verde diz o número, e o pago ganha o "Imprimir o recibo". "Desfazer o pagamento" é o
 // estorno: cancela o recibo, com o motivo.
+// #173: o pagamento da igreja em que a própria pessoa é parte (a que preside, a do acesso "Recibos"), outra registra e desfaz.
 
 /** O endereço do recibo da igreja, na tesouraria (acende Caixa › Modelos exclusivos no menu). */
 const paraORecibo = (r: { id: string }) => `/financeiro/caixa/modelos/recibos/${r.id}`
 
-export function ModelosExclusivosNoCaixa({ concluir }: { concluir: Concluir }) {
+export function ModelosExclusivosNoCaixa({ igrejasEmQueSouParte, concluir }: { igrejasEmQueSouParte: string[]; concluir: Concluir }) {
   // o recibo que acabou de sair (a faixa verde), até a próxima ação
   const [saiu, setSaiu] = useState<ReciboDaIgreja | null>(null)
   const [carga, recarregar] = useCarregar(async () => {
@@ -47,6 +55,7 @@ export function ModelosExclusivosNoCaixa({ concluir }: { concluir: Concluir }) {
         const aPagar = exclusivos.filter((m) => !m.pago_em)
         const pagos = exclusivos.filter((m) => m.pago_em)
         const reciboDe = (m: ModeloGrupo) => recibos.find((r) => r.modelo_id === m.id) ?? null
+        const meu = (m: ModeloGrupo) => m.igreja_id !== null && igrejasEmQueSouParte.includes(m.igreja_id)
         return (
           <div className="modelos-exclusivos-tela">
             {saiu && <ReciboQueSaiu recibo={saiu} />}
@@ -62,6 +71,7 @@ export function ModelosExclusivosNoCaixa({ concluir }: { concluir: Concluir }) {
                         <ModeloEsperando
                           key={m.id}
                           m={m}
+                          meu={meu(m)}
                           concluir={concluirERecarregar}
                           aoSair={(r) => {
                             setSaiu(r)
@@ -80,7 +90,7 @@ export function ModelosExclusivosNoCaixa({ concluir }: { concluir: Concluir }) {
                   ) : (
                     <ul className="modelos-exclusivos-lista" aria-label="Modelos pagos">
                       {pagos.map((m) => (
-                        <ModeloPago key={m.id} m={m} recibo={reciboDe(m)} concluir={concluirERecarregar} aoComecar={() => setSaiu(null)} />
+                        <ModeloPago key={m.id} m={m} meu={meu(m)} recibo={reciboDe(m)} concluir={concluirERecarregar} aoComecar={() => setSaiu(null)} />
                       ))}
                     </ul>
                   )}
@@ -147,11 +157,14 @@ function CabecaDoModelo({ m }: { m: ModeloGrupo }) {
 
 function ModeloEsperando({
   m,
+  meu,
   concluir,
   aoSair,
   aoComecar,
 }: {
   m: ModeloGrupo
+  /** de uma igreja em que sou parte no pagamento */
+  meu: boolean
   concluir: Concluir
   aoSair: (r: ReciboDaIgreja) => void
   aoComecar: () => void
@@ -167,54 +180,60 @@ function ModeloEsperando({
         {m.igreja_nome ?? 'igreja não informada'} · {valor}
         {m.pedido_por_nome && ` · pedido por ${m.pedido_por_nome}`}
       </span>
-      <form
-        className="modelo-exclusivo-receber"
-        aria-label={`Receber o pagamento de ${m.nome}`}
-        onSubmit={(e) => {
-          e.preventDefault()
-          aoComecar()
-          void umaVez(async () => {
-            const r = await receberPagamentoExclusivo(m.id, pagoEm, forma)
-            if (r.erro !== null) return concluir(r, '')
-            // o banco já deu o recibo da igreja (rodada 43): a faixa verde diz o número
-            const recibo = await reciboDoModelo(m.id)
-            if (recibo.erro === null && recibo.dados) {
-              aoSair(recibo.dados)
-              return concluir(r, '')
-            }
-            return concluir(r, `Pagamento de ${m.nome} recebido: a entrada está no caixa e o modelo vale para os ministros da igreja.`)
-          })
-        }}
-      >
-        <label>
-          Pago em
-          <input type="date" required max={hojeIso()} value={pagoEm} onChange={(e) => setPagoEm(e.target.value)} />
-        </label>
-        <label>
-          Forma
-          <select value={forma} onChange={(e) => setForma(e.target.value)}>
-            <option>PIX</option>
-            <option>Dinheiro</option>
-            <option>Depósito</option>
-          </select>
-        </label>
-        <span className="modelo-exclusivo-botao">
-          <button type="submit" className="botao" disabled={enviando}>
-            Receber o pagamento ({valor})
-          </button>
-        </span>
-      </form>
+      {meu ? (
+        <span className="detalhe">{NINGUEM_REGISTRA_O_PROPRIO}</span>
+      ) : (
+        <form
+          className="modelo-exclusivo-receber"
+          aria-label={`Receber o pagamento de ${m.nome}`}
+          onSubmit={(e) => {
+            e.preventDefault()
+            aoComecar()
+            void umaVez(async () => {
+              const r = await receberPagamentoExclusivo(m.id, pagoEm, forma)
+              if (r.erro !== null) return concluir(r, '')
+              // o banco já deu o recibo da igreja (rodada 43): a faixa verde diz o número
+              const recibo = await reciboDoModelo(m.id)
+              if (recibo.erro === null && recibo.dados) {
+                aoSair(recibo.dados)
+                return concluir(r, '')
+              }
+              return concluir(r, `Pagamento de ${m.nome} recebido: a entrada está no caixa e o modelo vale para os ministros da igreja.`)
+            })
+          }}
+        >
+          <label>
+            Pago em
+            <input type="date" required max={hojeIso()} value={pagoEm} onChange={(e) => setPagoEm(e.target.value)} />
+          </label>
+          <label>
+            Forma
+            <select value={forma} onChange={(e) => setForma(e.target.value)}>
+              <option>PIX</option>
+              <option>Dinheiro</option>
+              <option>Depósito</option>
+            </select>
+          </label>
+          <span className="modelo-exclusivo-botao">
+            <button type="submit" className="botao" disabled={enviando}>
+              Receber o pagamento ({valor})
+            </button>
+          </span>
+        </form>
+      )}
     </li>
   )
 }
 
 function ModeloPago({
   m,
+  meu,
   recibo,
   concluir,
   aoComecar,
 }: {
   m: ModeloGrupo
+  meu: boolean
   recibo: ReciboDaIgreja | null
   concluir: Concluir
   aoComecar: () => void
@@ -245,30 +264,34 @@ function ModeloPago({
             Imprimir o recibo
           </Link>
         )}
-        <details className="modelo-exclusivo-desfazer">
-          <summary>Desfazer o pagamento</summary>
-          <form
-            className="form-linha"
-            aria-label={`Desfazer o pagamento de ${m.nome}`}
-            onSubmit={(e) => {
-              e.preventDefault()
-              aoComecar()
-              void umaVez(async () => {
-                const r = await desfazerPagamentoExclusivo(m.id, motivo)
-                const doRecibo = recibo ? `, o recibo nº ${numeroDoRecibo(recibo)} foi cancelado` : ''
-                concluir(r, `Pagamento de ${m.nome} desfeito: a entrada do caixa foi cancelada${doRecibo} e o modelo deixou de valer.`)
-              })
-            }}
-          >
-            <label>
-              Motivo para desfazer (vai para o caixa e para o recibo) *
-              <input required value={motivo} onChange={(e) => setMotivo(e.target.value)} />
-            </label>
-            <button type="submit" className="botao botao-perigo" disabled={enviando}>
-              Desfazer o pagamento
-            </button>
-          </form>
-        </details>
+        {meu ? (
+          <span className="detalhe">{NINGUEM_DESFAZ_O_PROPRIO}</span>
+        ) : (
+          <details className="modelo-exclusivo-desfazer">
+            <summary>Desfazer o pagamento</summary>
+            <form
+              className="form-linha"
+              aria-label={`Desfazer o pagamento de ${m.nome}`}
+              onSubmit={(e) => {
+                e.preventDefault()
+                aoComecar()
+                void umaVez(async () => {
+                  const r = await desfazerPagamentoExclusivo(m.id, motivo)
+                  const doRecibo = recibo ? `, o recibo nº ${numeroDoRecibo(recibo)} foi cancelado` : ''
+                  concluir(r, `Pagamento de ${m.nome} desfeito: a entrada do caixa foi cancelada${doRecibo} e o modelo deixou de valer.`)
+                })
+              }}
+            >
+              <label>
+                Motivo para desfazer (vai para o caixa e para o recibo) *
+                <input required value={motivo} onChange={(e) => setMotivo(e.target.value)} />
+              </label>
+              <button type="submit" className="botao botao-perigo" disabled={enviando}>
+                Desfazer o pagamento
+              </button>
+            </form>
+          </details>
+        )}
       </div>
     </li>
   )

@@ -10,6 +10,7 @@
 // sair daqui.
 
 export const FUNCOES_DE_LEITURA: ReadonlySet<string> = new Set([
+  'acesso_ao_aceitar_parcial',
   'agenda_patrimonio',
   'avisos_das_correcoes_da_igreja',
   'avisos_publicos',
@@ -34,6 +35,7 @@ export const FUNCOES_DE_LEITURA: ReadonlySet<string> = new Set([
   'historico_dos_meus_dados',
   'identidade_pessoa',
   'igrejas_do_pedido',
+  'igrejas_em_que_sou_parte',
   'igrejas_para_escolher',
   'igrejas_publicas',
   'lista_credenciais',

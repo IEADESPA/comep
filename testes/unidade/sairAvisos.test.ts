@@ -165,6 +165,7 @@ describe('os avisos deste aparelho: ao sair do sistema (#101) e ao parar de rece
       '/rest/v1/rpc/meus_perfis': { status: 200, corpo: [] },
       '/rest/v1/rpc/minhas_igrejas_para_editar': { status: 200, corpo: [] },
       '/rest/v1/rpc/minhas_igrejas_dos_recibos': { status: 200, corpo: [] },
+      '/rest/v1/rpc/igrejas_em_que_sou_parte': { status: 200, corpo: [] },
       [CANCELAR]: { status: 204, corpo: null },
       [REGISTRAR]: { status: 200, corpo: 'i-ficticia' },
       [SAIR]: { status: 204, corpo: null },
