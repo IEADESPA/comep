@@ -102,8 +102,7 @@ function Conteudo({ pessoaId }: { pessoaId: string }) {
       recibos: recibos.dados,
       reajustes: reajustes.dados,
     })
-    // a recarga que falha não leva embora a tela, com o "Pagamento informado"
-  }, { manterNaFalhaDaRecarga: true })
+  }, { manterNaFalhaDaRecarga: true }) // a recarga que falha não leva embora a tela, com o "Pagamento informado"
 
   function concluir(r: { erro: string | null }, sucesso: string) {
     setRetorno(r.erro !== null ? { erro: r.erro } : { sucesso })
@@ -179,9 +178,9 @@ function Conteudo({ pessoaId }: { pessoaId: string }) {
               <Plano
                 plano={plano}
                 podeTrocar={podeTrocar}
+                proporcional={algumaPaga}
                 ficam={ficam}
                 explicacao={(tipo) => explicacaoDaTroca(tipo, isencao(tipo), algumaPaga)}
-                proporcional={algumaPaga}
                 aoTrocar={async (tipo) =>
                   concluir(await escolherPlano(pessoaId, exercicio, tipo), avisoDaTroca(tipo, isencao(tipo), algumaPaga))
                 }
@@ -460,19 +459,19 @@ function LinhaCobranca({
 function Plano({
   plano,
   podeTrocar,
-  explicacao,
   proporcional,
   ficam,
+  explicacao,
   aoTrocar,
 }: {
   plano: 'mensal' | 'anual'
   podeTrocar: boolean
-  /** o que a troca faz, à vista antes de confirmar */
-  explicacao: (tipo: 'mensal' | 'anual') => string
   /** já há pagamento no exercício: o anual vale deste mês até março */
   proporcional: boolean
   /** as mensalidades vencidas que a troca para a anuidade de R$ 0,00 deixa em aberto (issue #172) */
   ficam: Cobranca[]
+  /** o que a troca faz, à vista antes de confirmar */
+  explicacao: (tipo: 'mensal' | 'anual') => string
   aoTrocar: (tipo: 'mensal' | 'anual') => Promise<boolean>
 }) {
   const [enviando, umaVez] = useUmaVez()

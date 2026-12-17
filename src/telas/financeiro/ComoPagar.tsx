@@ -57,17 +57,16 @@ async function carregar(pessoaId: string) {
 
 function Conteudo({ pessoaId }: { pessoaId: string }) {
   const [carga, recarregar] = useCarregar(() => carregar(pessoaId))
-  const [copiado, setCopiado] = useState<string | null>(null)
-  const [erroDaCopia, setErroDaCopia] = useState(false)
+  /** a última linha que a pessoa mandou copiar, e se deu certo */
+  const [copia, setCopia] = useState<{ linha: string; deu: boolean } | null>(null)
+  const copiado = copia?.deu ? copia.linha : null
 
-  async function copiar(oQue: string, texto: string) {
+  async function copiar(linha: string, texto: string) {
     try {
       await navigator.clipboard.writeText(texto)
-      setErroDaCopia(false)
-      setCopiado(oQue)
+      setCopia({ linha, deu: true })
     } catch {
-      setErroDaCopia(true)
-      setCopiado(null)
+      setCopia({ linha, deu: false })
     }
   }
 
@@ -76,6 +75,7 @@ function Conteudo({ pessoaId }: { pessoaId: string }) {
       <span className="como-pagar-dado">
         <span>{rotulo}</span>
         <strong>{valor}</strong>
+        {copia?.linha === rotulo && !copia.deu && <Mensagem erro="Não deu para copiar. Selecione o que está escrito e copie." />}
       </span>
       <button type="button" className="botao-link como-pagar-copiar" onClick={() => void copiar(rotulo, texto)}>
         <Icone nome={copiado === rotulo ? 'check' : 'camadas'} tamanho={16} />
@@ -114,7 +114,6 @@ function Conteudo({ pessoaId }: { pessoaId: string }) {
           return (
             <>
               <ParteQueFaltou faltou={dados.erro === null ? [] : ['o valor da mensalidade']} erro={erroDaLeitura(dados.erro ?? '')} recarregar={recarregar} />
-              <Mensagem erro={erroDaCopia ? 'Não deu para copiar. Segure o dedo no número (ou selecione com o mouse) e copie.' : null} />
               <div className="como-pagar">
                 {pix_tipo && pix_chave && pix_nome && (
                   <section className="bloco" aria-labelledby="titulo-pix">

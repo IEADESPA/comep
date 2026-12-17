@@ -127,7 +127,7 @@ describe('Como pagar (#182)', () => {
     await abrir()
     tela.tocar(copias()[0])
     await andar()
-    assert.ok(tela.texto().includes('Não deu para copiar.'), tela.texto())
+    assert.ok(tela.texto().includes('11.222.333/0001-81Não deu para copiar.'), 'o erro fica na linha: ' + tela.texto())
     assert.ok(!tela.texto().includes('Copiado'), tela.texto())
   })
 
