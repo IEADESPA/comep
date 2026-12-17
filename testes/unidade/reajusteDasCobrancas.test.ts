@@ -340,6 +340,8 @@ describe('Os textos do reajuste (#136, a 10.13 da rodada 42)', () => {
     const antigo = { vigente_desde: '2026-04-01', valor: 20 }
     const zero = { vigente_desde: '2027-09-01', valor: 0 }
     assert.equal(reajusteQueVale(ultimo, [antigo, zero]), ultimo)
+    const desdeAVigencia = { ...ultimo, a_partir_de: zero.vigente_desde }
+    assert.equal(reajusteQueVale(desdeAVigencia, [zero, antigo]), desdeAVigencia)
     // arquivado o zero, o valor antigo volta a valer: a faixa não pode dizer que a mensalidade é de R$ 0,00
     assert.equal(reajusteQueVale(ultimo, [antigo]), null)
     assert.equal(reajusteQueVale(ultimo, []), null)
