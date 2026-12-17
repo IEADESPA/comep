@@ -43,6 +43,12 @@ Depois da reunião de 14/12/2026:
 - **O clique duplo não confirma mais nada sozinho** (issue #186): em "Arquivar" e nos outros botões que perguntam antes, no mesmo lugar, o clique duplo (ou dois toques seguidos no celular) só abre a pergunta. Confirmar continua com um clique, um toque ou o teclado.
 - **A tecla Enter segurada não confirma mais sozinha** (issue #191): em "Votar", "Registrar o novo mandato", "Emitir nova credencial" e "Salvar as regras" das igrejas, ela só abre a pergunta. Para confirmar, é soltar e apertar de novo.
 - **Em Configurações › As listas, o número de igrejas não fica mais por cima do nome** (issue #190): com a pergunta de "Arquivar" aberta, ou numa janela mais estreita, o que não cabe na linha desce.
+- **Meu perfil responde junto do botão** (issue #181):
+  - A resposta de "Salvar meus dados", "Enviar pedido de troca", "Tirar" e das outras ações aparece logo depois do botão tocado, também no celular. Antes, ficava no alto da tela.
+  - Em **Privacidade** e em **Avisos**, cada escolha mostra sempre o que está gravado. Se não foi gravada, ela volta, e a tela diz "A sua escolha não mudou."
+  - Quando uma parte não carrega, o aviso com o "Tentar de novo" fica só nela, e as outras abas continuam abrindo.
+  - O **CPF, o nome da mãe e o do pai** já preenchidos têm o "Pedir correção", como o nome.
+  - Em **Segurança**, o tablet é chamado de tablet, e a troca da senha tem título. "Como funciona a digital" começa dizendo que ela ainda vai chegar.
 - **O pagamento do modelo exclusivo da credencial é registrado por outra pessoa** (issue #173): quem é da tesouraria ou da presidência e preside a igreja que paga, ou tem o acesso "Recibos" dela, não registra nem desfaz esse pagamento; outra pessoa da tesouraria ou da presidência faz, como já era nas contribuições. Também espera outra pessoa quem está sem a ficha de associado ativa e tem ou teve ligação com a igreja. A tela diz isso no lugar do botão. Os pagamentos já registrados não mudam.
 - **"Baixar os meus dados (PDF)"** (issue #98), em Meu perfil › Privacidade: o arquivo agora é um PDF em português simples, com tudo o que o COMEP guarda sobre você: o cadastro, o pedido, os títulos, as igrejas, os cargos, as contribuições, os recibos, a credencial, as assembleias, os votos abertos, os eventos, os pedidos, os avisos, os acessos e quem mexeu nos seus dados desde o começo. O nome de outras pessoas não aparece, só o papel delas. Ao tocar no botão, abre a janela de imprimir: escolha "Salvar como PDF".
 

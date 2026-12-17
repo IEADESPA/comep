@@ -21,6 +21,7 @@ import { situacaoDe, type SituacaoContribuicao } from '../../dados/financeiro'
 import { listarPedidosCorrecao } from '../../dados/igrejas'
 import { igrejaALigarDe, type MinistroALigar } from '../../dados/ministrosALigar'
 import { PreferenciasDeAvisos } from '../avisos/AvisosNoCelular'
+import { plural } from '../financeiro/util'
 import { FaixaDeAviso } from '../pedido/PecasDoPedido'
 import { MinhaPrivacidadeAba, MinhaSeguranca } from '../privacidade/Privacidade'
 import { FormCorrecao, QueDadoPedeDocumento, type DadoCorrigivel } from './FormCorrecao'
@@ -501,7 +502,7 @@ function SituacaoNoComep({
                 ? 'Ver as contribuições'
                 : situacao.em_dia
                   ? 'Em dia'
-                  : `Em atraso: ${situacao.cobrancas_vencidas} ${situacao.cobrancas_vencidas === 1 ? 'contribuição vencida' : 'contribuições vencidas'}`}
+                  : `Em atraso: ${plural(situacao.cobrancas_vencidas, 'contribuição vencida', 'contribuições vencidas')}`}
             </span>
           </span>
           <Icone nome="seta" />
