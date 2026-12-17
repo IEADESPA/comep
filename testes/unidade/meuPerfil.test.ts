@@ -509,6 +509,87 @@ describe('Meu perfil (#181)', () => {
     })
   })
 
+  describe('I-2 do portão: sair da aba com a escolha a caminho e voltar', () => {
+    const SILENCIO = 'Silêncio à noite'
+    const naTela = () => [ligado(WHATSAPP), ligado(ANIVERSARIO)]
+    const noBanco = () => [escolhas.receber_whatsapp, escolhas.aparecer_aniversariantes]
+
+    it('um toque, ou dois seguidos: ao voltar, a tela espera as gravações e mostra o que ficou no banco', async () => {
+      for (const toques of [[WHATSAPP], [WHATSAPP, ANIVERSARIO], [WHATSAPP, WHATSAPP]]) {
+        escolhas = { receber_whatsapp: true, aparecer_aniversariantes: false }
+        await abrir('privacidade')
+        segurar = ESCOLHER
+        for (const rotulo of toques) await tocar(rotulo)
+        await irPara('avisos')
+        await irPara('privacidade')
+        for (const _ of toques) {
+          mostra('Carregando…')
+          await soltar()
+        }
+        assert.deepEqual(noBanco(), [toques.length === 2 && toques[1] === WHATSAPP, toques[1] === ANIVERSARIO])
+        assert.deepEqual(naTela(), noBanco(), toques.join(' e '))
+        segurar = null
+      }
+    })
+
+    it('a falha com a pessoa fora da aba aparece quando ela volta, uma vez', async () => {
+      await abrir('privacidade')
+      segurar = ESCOLHER
+      falhas.set(ESCOLHER, 'erro')
+      await tocar(WHATSAPP)
+      await irPara('avisos')
+      await soltar()
+      await irPara('privacidade')
+      assert.deepEqual(naTela(), noBanco())
+      juntoDo(WHATSAPP, `${NAO_FOI_POSSIVEL} ${NAO_MUDOU}`)
+      await irPara('avisos')
+      await irPara('privacidade')
+      assert.deepEqual(alertas(), [])
+    })
+
+    it('em Avisos também: a escolha a caminho e a falha', async () => {
+      const gravado = () => (banco[AVISOS] as { silencio_noite: boolean }).silencio_noite
+      await abrir('avisos')
+      segurar = PREFERIR
+      await tocar(SILENCIO)
+      await irPara('privacidade')
+      await irPara('avisos')
+      await soltar()
+      assert.deepEqual([ligado(SILENCIO), gravado()], [false, false])
+      falhas.set(PREFERIR, 'erro')
+      await tocar(SILENCIO)
+      await irPara('privacidade')
+      await soltar()
+      await irPara('avisos')
+      assert.deepEqual([ligado(SILENCIO), gravado()], [false, false])
+      juntoDo(SILENCIO, NAO_MUDOU)
+    })
+
+    it('a outra aba do navegador mudou a escolha: a recarga mostra o que está no banco (M-1)', async () => {
+      await abrir('avisos')
+      await tocar(SILENCIO)
+      Object.assign(banco[AVISOS] as object, { silencio_noite: true })
+      await tocar('Tirar')
+      assert.equal(ligado(SILENCIO), true)
+    })
+
+    it('a leitura que cruza com um toque novo não desfaz o que ele gravou', async () => {
+      await abrir('avisos')
+      segurar = AVISOS
+      await tocar('Tirar')
+      await tocar(SILENCIO)
+      // a resposta que saiu do banco antes do toque
+      const gravado = banco[AVISOS] as { silencio_noite: boolean }
+      assert.equal(gravado.silencio_noite, false)
+      banco[AVISOS] = { ...gravado, silencio_noite: true }
+      await soltar()
+      assert.equal(ligado(SILENCIO), false)
+      banco[AVISOS] = gravado
+      await soltar()
+      assert.equal(ligado(SILENCIO), false)
+    })
+  })
+
   describe('I-1 do portão: sair de "Meus dados" e voltar não traz de volta o dado velho', () => {
     const CPF = '529.982.247-25'
     const desligado = () => aTela().botao('Salvar meus dados').props.disabled

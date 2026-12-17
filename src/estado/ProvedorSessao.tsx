@@ -3,6 +3,7 @@ import { aoMudarSessao, DIAS_CONECTADO, entrouEm, sair as encerrarSessao, sessao
 import { buscarMinhaConta, type ResultadoConta } from '../dados/perfis'
 import { conferirInscricao, desligarAoSair, desligarNoNavegador } from './avisosNoAparelho'
 import { ContextoSessao, type EstadoSessao, type ValorSessao } from './contexto'
+import { esquecerEscolhas } from './useEscolhas'
 
 export function ProvedorSessao({ children }: { children: ReactNode }) {
   // undefined = ainda verificando se há alguém logado neste aparelho
@@ -69,8 +70,14 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
     }
   }, [usuarioId, sair])
 
-  // Mudou quem está conectado (ou a pessoa saiu): a conta de antes não fica
-  useEffect(() => () => setConta(null), [usuarioId])
+  // Mudou quem está conectado (ou a pessoa saiu): a conta de antes não fica, nem as escolhas que esperavam a vez de gravar
+  useEffect(
+    () => () => {
+      setConta(null)
+      esquecerEscolhas()
+    },
+    [usuarioId],
+  )
 
   useEffect(() => {
     if (!usuarioId) return

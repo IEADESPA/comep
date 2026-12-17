@@ -18,7 +18,7 @@ import { historicoDosMeusDados } from '../../dados/igrejaEdita'
 import { buscarDadosComep, type DadosComep } from '../../dados/site'
 import { desligarOsOutros, tipoDesteAparelho } from '../../estado/avisosNoAparelho'
 import { useCarregar } from '../../estado/useCarregar'
-import { useEscolhas } from '../../estado/useEscolhas'
+import { lerEscolhas, useEscolhas } from '../../estado/useEscolhas'
 import { formatarData, formatarDataDeInstante, formatarDiaEHora, hojeIso, horaCurta } from '../../utilitarios/formatos'
 import { historicoParaMostrar } from '../../utilitarios/historicoDosDados'
 import { imprimirRecibo } from '../financeiro/imprimirRecibo'
@@ -28,7 +28,7 @@ import { FolhaDosMeusDados } from './FolhaDosMeusDados'
 
 /** Meu perfil › Privacidade: o termo aceito, os meus dados, quem mexeu nos dados e as escolhas (rodada 19, "meus-dados"). */
 export function MinhaPrivacidadeAba() {
-  const [carga, recarregar] = useCarregar(minhaPrivacidade, { manterNaFalhaDaRecarga: true })
+  const [carga, recarregar] = useCarregar(() => lerEscolhas('privacidade', minhaPrivacidade), { manterNaFalhaDaRecarga: true })
   return <MostrarCarga carga={carga} recarregar={recarregar}>{(p) => <ConteudoPrivacidade p={p} recarregar={recarregar} />}</MostrarCarga>
 }
 
@@ -36,7 +36,11 @@ type Escolhas = Pick<MinhaPrivacidade, 'receber_whatsapp' | 'aparecer_aniversari
 
 function ConteudoPrivacidade({ p, recarregar }: { p: MinhaPrivacidade; recarregar: () => void }) {
   const [retorno, setRetorno] = useState<{ sucesso?: string; erro?: string | null }>({})
-  const { escolhas, escolher, retorno: dasEscolhas } = useEscolhas<Escolhas>(p, { gravar: salvarPrivacidade, recarregar, guardou: 'Escolha guardada.' })
+  const { escolhas, escolher, retorno: dasEscolhas } = useEscolhas<Escolhas>('privacidade', p, {
+    gravar: salvarPrivacidade,
+    recarregar,
+    guardou: 'Escolha guardada.',
+  })
   const [enviando, setEnviando] = useState(false)
   const [papel, setPapel] = useState<{ dados: MeusDados; comep: DadosComep | null } | null>(null)
   const [atual, ...antes] = p.aceites

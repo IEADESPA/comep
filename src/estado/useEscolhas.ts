@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Resultado } from '../dados/cliente'
-import { GRAVACAO_SEM_RESPOSTA } from '../utilitarios/mensagemDeErro'
+import { GRAVACAO_SEM_RESPOSTA, NAO_FOI_POSSIVEL } from '../utilitarios/mensagemDeErro'
 
 const NAO_MUDOU = 'A sua escolha não mudou.'
 
@@ -8,60 +8,94 @@ const NAO_MUDOU = 'A sua escolha não mudou.'
 const emOrdem = (valor: unknown) => String(Array.isArray(valor) ? [...valor].sort() : valor)
 
 /**
+ * As gravações de cada assunto ("privacidade", "avisos"), uma por vez e na ordem dos toques: duas ao mesmo tempo podem
+ * chegar trocadas ao banco. Ficam fora da tela, porque seguem depois que a pessoa sai da aba (portão da #181, I-2).
+ */
+type Fila = {
+  ultima: Promise<unknown>
+  /** O que não foi gravado, até a tela dizer: o acerto de outro interruptor não apaga o aviso da falha. */
+  falhou: { mudanca: object; motivo: string } | null
+}
+const filas = new Map<string, Fila>()
+
+function filaDe(assunto: string): Fila {
+  const fila = filas.get(assunto) ?? { ultima: Promise.resolve(), falhou: null }
+  filas.set(assunto, fila)
+  return fila
+}
+
+/** Mudou quem está conectado: a escolha que esperava a vez não vai com o login da outra pessoa, e o aviso não é dela. */
+export const esquecerEscolhas = () => filas.clear()
+
+/** Lê as escolhas do banco depois das gravações a caminho; se entrou outra enquanto lia, lê de novo. */
+export async function lerEscolhas<T>(assunto: string, ler: () => Promise<T>): Promise<T> {
+  for (;;) {
+    const { ultima } = filaDe(assunto)
+    await ultima
+    const lido = await ler()
+    if (filaDe(assunto).ultima === ultima) return lido
+  }
+}
+
+/**
  * Os interruptores que gravam no toque (Meu perfil › Avisos, #179, e Privacidade, #181): mudam na hora e, quando o banco
  * responde, mostram o que está gravado. Se a gravação falhou, voltam, a mensagem diz que a escolha não mudou, e a recarga
- * confere (a gravação sem resposta a tempo pode ter chegado). Devolve as escolhas, o `escolher` e a mensagem.
+ * confere (a gravação sem resposta a tempo pode ter chegado). O `gravado` vem do `lerEscolhas`, com o mesmo assunto.
+ * Devolve as escolhas, o `escolher` e a mensagem.
  */
 export function useEscolhas<E extends object>(
+  assunto: string,
   gravado: E,
   { gravar, recarregar, guardou }: { gravar: (mudanca: Partial<E>) => Promise<Resultado<null>>; recarregar: () => void; guardou: string },
 ) {
   const [escolhas, setEscolhas] = useState<E>(gravado)
   const [retorno, setRetorno] = useState<{ sucesso?: string; erro?: string }>({})
   const gravadas = useRef<E>(gravado)
-  /** O que foi gravado depois de pedir a recarga: a resposta dela pode ser de antes. */
-  const depoisDaRecarga = useRef<Partial<E>>({})
   /** Os toques que ainda esperam a resposta: no meio deles, a tela fica como a pessoa tocou. */
   const aCaminho = useRef(0)
-  /** Uma gravação por vez, na ordem dos toques: duas ao mesmo tempo podem chegar trocadas ao banco. */
-  const fila = useRef<Promise<unknown>>(Promise.resolve())
-  /** O que não foi gravado nos toques seguidos: o acerto de outro interruptor não apaga o aviso da falha. */
-  const falhou = useRef<{ mudanca: Partial<E>; motivo: string } | null>(null)
 
   useEffect(() => {
-    gravadas.current = { ...gravado, ...depoisDaRecarga.current }
+    gravadas.current = gravado
     if (aCaminho.current > 0) return
     setEscolhas(gravadas.current)
-    if (!falhou.current) return
-    const { mudanca, motivo } = falhou.current
-    const gravou = (Object.keys(mudanca) as (keyof E)[]).every((c) => emOrdem(mudanca[c]) === emOrdem(gravadas.current[c]))
+    const fila = filaDe(assunto)
+    if (!fila.falhou) return
+    const { mudanca, motivo } = fila.falhou
+    fila.falhou = null
+    const gravou = Object.entries(mudanca).every(([campo, valor]) => emOrdem(valor) === emOrdem(gravadas.current[campo as keyof E]))
     setRetorno(gravou ? { sucesso: guardou } : { erro: `${motivo} ${NAO_MUDOU}` })
-  }, [gravado, guardou])
+  }, [assunto, gravado, guardou])
 
   async function escolher(mudanca: Partial<E>) {
-    if (aCaminho.current === 0) falhou.current = null
+    const fila = filaDe(assunto)
+    if (aCaminho.current === 0) fila.falhou = null
     aCaminho.current += 1
     setEscolhas((antes) => ({ ...antes, ...mudanca }))
-    const gravacao = fila.current.then(() => gravar(mudanca))
-    fila.current = gravacao
-    const { erro } = await gravacao
+    const gravacao = fila.ultima.then(async () => {
+      if (filas.get(assunto) !== fila) return NAO_FOI_POSSIVEL
+      const { erro } = await gravar(mudanca)
+      if (erro !== null) {
+        fila.falhou = { mudanca: { ...fila.falhou?.mudanca, ...mudanca }, motivo: erro === GRAVACAO_SEM_RESPOSTA ? 'Não tivemos resposta a tempo.' : erro }
+      } else if (fila.falhou && Object.keys(fila.falhou.mudanca).every((campo) => campo in mudanca)) {
+        // o mesmo interruptor, tocado de novo: o que vale é este toque
+        fila.falhou = null
+      }
+      return erro
+    })
+    fila.ultima = gravacao
+    const erro = await gravacao
     aCaminho.current -= 1
     if (erro === null) {
       gravadas.current = { ...gravadas.current, ...mudanca }
-      depoisDaRecarga.current = { ...depoisDaRecarga.current, ...mudanca }
-      // o mesmo interruptor, tocado de novo: o que vale é este toque
-      if (falhou.current && Object.keys(falhou.current.mudanca).every((c) => c in mudanca)) falhou.current = null
-      if (!falhou.current) setRetorno({ sucesso: guardou })
+      if (!fila.falhou) setRetorno({ sucesso: guardou })
+    } else if (erro === GRAVACAO_SEM_RESPOSTA) {
+      setRetorno({ erro: 'Não tivemos resposta a tempo: a sua escolha pode ter sido gravada ou não.' })
     } else {
-      const semResposta = erro === GRAVACAO_SEM_RESPOSTA
-      falhou.current = { mudanca: { ...falhou.current?.mudanca, ...mudanca }, motivo: semResposta ? 'Não tivemos resposta a tempo.' : erro }
-      setRetorno({ erro: semResposta ? 'Não tivemos resposta a tempo: a sua escolha pode ter sido gravada ou não.' : `${erro} ${NAO_MUDOU}` })
+      setRetorno({ erro: `${erro} ${NAO_MUDOU}` })
     }
     if (aCaminho.current > 0) return
     setEscolhas(gravadas.current)
-    if (!falhou.current) return
-    depoisDaRecarga.current = {}
-    recarregar()
+    if (fila.falhou) recarregar()
   }
   return { escolhas, escolher, retorno }
 }

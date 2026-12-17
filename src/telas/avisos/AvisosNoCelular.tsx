@@ -22,7 +22,7 @@ import {
   type EstadoNoAparelho,
 } from '../../estado/avisosNoAparelho'
 import { useCarregar } from '../../estado/useCarregar'
-import { useEscolhas } from '../../estado/useEscolhas'
+import { lerEscolhas, useEscolhas } from '../../estado/useEscolhas'
 import { formatarDataDeInstante } from '../../utilitarios/formatos'
 
 // Os avisos no celular (rodada 15, a proposta "notificacoes", aprovada em 18/11/2026; parte 11):
@@ -159,7 +159,7 @@ export function AtivarAvisos({ pessoaId }: { pessoaId: string }) {
 const TIPOS: readonly TipoEscolhivel[] = ['assembleias', 'votacoes', 'mensalidade', 'documentos', 'mural']
 
 export function PreferenciasDeAvisos({ pessoaId, pastor }: { pessoaId: string; pastor: boolean }) {
-  const [carga, recarregar] = useCarregar(meusAvisos, { manterNaFalhaDaRecarga: true })
+  const [carga, recarregar] = useCarregar(() => lerEscolhas('avisos', meusAvisos), { manterNaFalhaDaRecarga: true })
   return (
     <MostrarCarga carga={carga} recarregar={recarregar}>
       {(prefs) => <Preferencias pessoaId={pessoaId} prefs={prefs} pastor={pastor} recarregar={recarregar} />}
@@ -186,7 +186,7 @@ function Preferencias({
   // cada mensagem no cartão do botão tocado (issue #181)
   const [retorno, setRetorno] = useState<Retorno>({})
   const [daLista, setDaLista] = useState<Retorno>({})
-  const { escolhas, escolher, retorno: dasEscolhas } = useEscolhas<Escolhas>(prefs, {
+  const { escolhas, escolher, retorno: dasEscolhas } = useEscolhas<Escolhas>('avisos', prefs, {
     gravar: salvarPreferenciasAvisos,
     recarregar,
     guardou: 'Preferência guardada.',

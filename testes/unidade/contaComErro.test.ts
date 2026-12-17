@@ -12,6 +12,7 @@ import { MemoryRouter } from 'react-router'
 import type { ValorSessao } from '../../src/estado/contexto.ts'
 import type { entrarComEmail } from '../../src/dados/autenticacao.ts'
 import type { ResultadoConta } from '../../src/dados/perfis.ts'
+import type { useEscolhas } from '../../src/estado/useEscolhas.ts'
 import { mensagemDeErro, NAO_FOI_POSSIVEL } from '../../src/utilitarios/mensagemDeErro.ts'
 import { tempoEsgotadoEm } from '../../src/utilitarios/tempoLimite.ts'
 import { montar } from './apoio/montar.ts'
@@ -110,36 +111,75 @@ describe('o cadastro de novo, com a pessoa já na tela: a busca que falha (issue
     globalThis.fetch = fetchDeVerdade
   })
 
-  it('depois de salvar em Meu perfil, a tela fica como estava; no pedido aprovado, vira o erro com o "Tentar de novo"', async () => {
-    const m = await montar<{
+  const montarASessao = () =>
+    montar<{
       ProvedorSessao: (props: { children: null }) => { props: { value: ValorSessao } }
       entrarComEmail: typeof entrarComEmail
+      useEscolhas: typeof useEscolhas
       montarGancho: typeof montarGancho
     }>(
       'conta-de-novo',
       `export { ProvedorSessao } from './src/estado/ProvedorSessao'
        export { entrarComEmail } from './src/dados/autenticacao'
+       export { useEscolhas } from './src/estado/useEscolhas'
        export { montarGancho } from 'react'`,
       { VITE_SUPABASE_URL: 'https://exemplo.invalido', VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_ficticia' },
       { react: 'testes/unidade/apoio/reactDeMentira.ts' },
     )
-    const user = { id: 'u-ficticio', email: 'ministro@exemplo.invalido', aud: 'authenticated', app_metadata: {}, user_metadata: {} }
-    const login = { access_token: 'a.e30.a', refresh_token: 'r', token_type: 'bearer', expires_in: 3600, user }
+  const loginDe = (id: string) => ({
+    access_token: 'a.e30.a',
+    refresh_token: 'r',
+    token_type: 'bearer',
+    expires_in: 3600,
+    user: { id, email: 'ministro@exemplo.invalido', aud: 'authenticated', app_metadata: {}, user_metadata: {} },
+  })
+  const andar = async () => {
+    for (let i = 0; i < 30; i++) await new Promise<void>((pronto) => setImmediate(pronto))
+  }
+
+  it('entrou outra pessoa no mesmo aparelho: a escolha que esperava a vez não vai com o login dela (#181)', async () => {
+    const m = await montarASessao()
+    let quem = 'u-ficticio'
+    globalThis.fetch = (async (endereco: RequestInfo | URL) =>
+      Response.json(new URL(String(endereco)).pathname === '/auth/v1/token' ? loginDe(quem) : [])) as typeof fetch
+    const tela = m.montarGancho(m.ProvedorSessao, { children: null })
+    await m.entrarComEmail('ministro@exemplo.invalido', 'senha-ficticia')
+    await andar()
+    const enviadas: object[] = []
+    const responder: (() => void)[] = []
+    const gravar = (mudanca: object) => {
+      enviadas.push(mudanca)
+      return new Promise<{ dados: null; erro: null }>((chegou) => responder.push(() => chegou({ dados: null, erro: null })))
+    }
+    const escolhas = m.montarGancho(m.useEscolhas, 'privacidade', { whatsapp: true, aniversario: true }, { gravar, recarregar: () => {}, guardou: 'Escolha guardada.' })
+    void escolhas.atual.escolher({ whatsapp: false })
+    void escolhas.atual.escolher({ aniversario: false })
+    await andar()
+    assert.deepEqual(enviadas, [{ whatsapp: false }], 'uma por vez')
+    escolhas.desmontar()
+    quem = 'u-outra'
+    await m.entrarComEmail('outra@exemplo.invalido', 'senha-ficticia')
+    await andar()
+    responder[0]()
+    await andar()
+    assert.deepEqual(enviadas, [{ whatsapp: false }])
+    tela.desmontar()
+  })
+
+  it('depois de salvar em Meu perfil, a tela fica como estava; no pedido aprovado, vira o erro com o "Tentar de novo"', async () => {
+    const m = await montarASessao()
     let nome = 'Pb. Fictício'
     let falhando = false
     let falhas = 0
     globalThis.fetch = (async (endereco: RequestInfo | URL) => {
       const caminho = new URL(String(endereco)).pathname
-      if (caminho === '/auth/v1/token') return Response.json(login)
+      if (caminho === '/auth/v1/token') return Response.json(loginDe('u-ficticio'))
       if (falhando) {
         falhas += 1
         return Response.json({ code: 'XX000', message: 'falha de mentira' }, { status: 500 })
       }
       return Response.json(caminho === '/rest/v1/pessoas' ? [{ id: 'p-ficticia', nome, perfis_acesso: [] }] : [])
     }) as typeof fetch
-    const andar = async () => {
-      for (let i = 0; i < 30; i++) await new Promise<void>((pronto) => setImmediate(pronto))
-    }
 
     const tela = m.montarGancho(m.ProvedorSessao, { children: null })
     const naTela = () => tela.atual.props.value
