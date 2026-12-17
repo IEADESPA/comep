@@ -19405,6 +19405,13 @@ button.config-item-nome:hover {
 }
 
 @media print {
+  /* com o aparelho no escuro, a margem da página sairia preta */
+  :root:has(> body > .folha-dados) {
+    color-scheme: light;
+  }
+
+  /* o #root pelo nome: a regra geral da impressão o mostra com !important e mais peso */
+  body:has(> .folha-dados) > #root,
   body:has(> .folha-dados) > :not(.folha-dados) {
     display: none !important;
   }
@@ -19430,6 +19437,7 @@ button.config-item-nome:hover {
   }
 
   .folha-dados h1 {
+    display: block;
     margin: 5mm 0 1mm;
     font-size: 17pt;
   }
@@ -19467,7 +19475,7 @@ button.config-item-nome:hover {
 
   .folha-dados dl > div {
     display: grid;
-    grid-template-columns: 52mm minmax(0, 1fr);
+    grid-template-columns: 64mm minmax(0, 1fr);
     gap: 3mm;
   }
 
@@ -19484,6 +19492,11 @@ button.config-item-nome:hover {
     width: 100%;
     border-collapse: collapse;
     font-size: 8.5pt;
+    overflow-wrap: normal;
+  }
+
+  .folha-dados-longa {
+    overflow-wrap: anywhere;
   }
 
   .folha-dados th,

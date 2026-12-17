@@ -102,7 +102,7 @@ function ConteudoPrivacidade({ p }: { p: MinhaPrivacidade }) {
           <section className="bloco" aria-labelledby="titulo-seus-dados">
             <h2 id="titulo-seus-dados">Os seus dados</h2>
             <div className="acoes-privacidade">
-              <button type="button" className="botao botao-secundario" disabled={enviando} onClick={() => void baixar()}>
+              <button type="button" className="botao botao-secundario botao-com-icone" disabled={enviando} onClick={() => void baixar()}>
                 <Icone nome="baixar" tamanho={18} />
                 Baixar os meus dados (PDF)
               </button>

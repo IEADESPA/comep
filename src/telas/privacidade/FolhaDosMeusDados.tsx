@@ -68,7 +68,10 @@ export function PapelDosMeusDados({ dados, comep }: { dados: MeusDados; comep: D
                 {s.tabela.linhas.map((l, i) => (
                   <tr key={i}>
                     {l.map((celula, j) => (
-                      <td key={j}>{celula || '—'}</td>
+                      // só o endereço comprido (um link num recado) quebra no meio; data, valor e palavra, nunca
+                      <td key={j} className={/\S{30}/.test(celula) ? 'folha-dados-longa' : undefined}>
+                        {celula || '—'}
+                      </td>
                     ))}
                   </tr>
                 ))}
