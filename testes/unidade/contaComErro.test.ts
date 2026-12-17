@@ -53,8 +53,8 @@ describe('as telas com o cadastro que não chegou', () => {
   }
 
   const comErro: ResultadoConta = { tipo: 'erro', mensagem: MENSAGEM }
-  const secretaria: ResultadoConta = { tipo: 'ok', conta: { pessoaId: 'p-ficticia', nome: 'Irmã Fictícia', perfis: ['secretaria'] } }
-  const ministro: ResultadoConta = { tipo: 'ok', conta: { pessoaId: 'p-ficticia', nome: 'Pb. Fictício', perfis: ['ministro'] } }
+  const secretaria: ResultadoConta = { tipo: 'ok', conta: { pessoaId: 'p-ficticia', nome: 'Irmã Fictícia', perfis: ['secretaria'], igrejasEmQueSouParte: [] } }
+  const ministro: ResultadoConta = { tipo: 'ok', conta: { pessoaId: 'p-ficticia', nome: 'Pb. Fictício', perfis: ['ministro'], igrejasEmQueSouParte: [] } }
 
   /** O aviso com o "Tentar de novo", sem a tela, o "Sem acesso" nem o "Carregando…". */
   function mostraOErro(html: string, nome: string) {
@@ -168,6 +168,7 @@ describe('com o cliente do aplicativo e um servidor de mentira: a conta de quem 
       '/rest/v1/rpc/minhas_igrejas_para_editar': { status: 200, corpo: [{ papel: 'secretario' }] },
       // a tesouraria da igreja (rodada 43, R1): o acesso "Recibos" que quem preside deu
       '/rest/v1/rpc/minhas_igrejas_dos_recibos': { status: 200, corpo: [{ papel: 'recibos' }] },
+      '/rest/v1/rpc/igrejas_em_que_sou_parte': { status: 200, corpo: [] },
     }
     mock.timers.enable({ apis: ['setTimeout'] })
   })
@@ -200,6 +201,14 @@ describe('com o cliente do aplicativo e um servidor de mentira: a conta de quem 
     assert.deepEqual(conta.tipo === 'ok' && [...conta.conta.perfis].sort(), ['presidencia', 'secretaria', 'secretario_igreja'])
   })
 
+  it('as igrejas em que a pessoa é parte no pagamento vão na conta (#173); se a busca falha, a conta fica em erro', async () => {
+    respostas['/rest/v1/rpc/igrejas_em_que_sou_parte'] = { status: 200, corpo: ['i-presido', 'i-recibos'] }
+    const conta = await dados.buscarMinhaConta('u-ficticio')
+    assert.deepEqual(conta.tipo === 'ok' && conta.conta.igrejasEmQueSouParte, ['i-presido', 'i-recibos'])
+    respostas['/rest/v1/rpc/igrejas_em_que_sou_parte'] = { status: 500, corpo: { code: 'XX000', message: 'falha de mentira' } }
+    assert.deepEqual(await dados.buscarMinhaConta('u-ficticio'), { tipo: 'erro', mensagem: MENSAGEM })
+  })
+
   it('as igrejas dos recibos falharam: a conta fica em erro', async () => {
     respostas['/rest/v1/rpc/minhas_igrejas_dos_recibos'] = { status: 500, corpo: { code: 'XX000', message: 'falha de mentira' } }
     assert.deepEqual(await dados.buscarMinhaConta('u-ficticio'), { tipo: 'erro', mensagem: MENSAGEM })
@@ -226,8 +235,10 @@ describe('com o cliente do aplicativo e um servidor de mentira: a conta de quem 
     respostas['/rest/v1/rpc/meus_perfis'] = semFuncao
     respostas['/rest/v1/rpc/minhas_igrejas_para_editar'] = semFuncao
     respostas['/rest/v1/rpc/minhas_igrejas_dos_recibos'] = semFuncao
+    respostas['/rest/v1/rpc/igrejas_em_que_sou_parte'] = semFuncao
     const conta = await dados.buscarMinhaConta('u-ficticio')
     assert.deepEqual(conta.tipo === 'ok' && conta.conta.perfis, ['secretaria'])
+    assert.deepEqual(conta.tipo === 'ok' && conta.conta.igrejasEmQueSouParte, [])
   })
 
   it('a leitura por função do banco num botão (baixar os meus dados) desiste em 20 s com o "Tente de novo", e não com o "Pode ter sido gravado"', async () => {

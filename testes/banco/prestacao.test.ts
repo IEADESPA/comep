@@ -4,7 +4,7 @@
 import type { PGlite } from '@electric-sql/pglite'
 import assert from 'node:assert/strict'
 import { before, describe, it } from 'node:test'
-import { CADASTRADO_HA_TEMPO, como, criarBanco, criarUsuario, darPerfil, erroComCodigo } from './ambiente.ts'
+import { CADASTRADO_HA_TEMPO, como, criarBanco, criarUsuario, darPerfil, erroComCodigo, gerarDesdeAbril } from './ambiente.ts'
 
 const SEM_PERMISSAO = '42501'
 const BLOQUEADO_PELO_BANCO = 'P0001'
@@ -316,7 +316,7 @@ describe('Fase 2.3 — prestação de contas', () => {
         [pessoa, CADASTRADO_HA_TEMPO],
       )
       await db.query('insert into public.vinculos_igreja (pessoa_id, igreja_id) values ($1, $2)', [pessoa, i.rows[0].id])
-      await chamar(tesoureiro, 'select public.gerar_cobrancas(2025)')
+      await gerarDesdeAbril(db, 2025)
       const c = await db.query<{ id: string }>(
         'select id from public.cobrancas where pessoa_id = $1 and exercicio = 2025 order by competencia limit 1',
         [pessoa],

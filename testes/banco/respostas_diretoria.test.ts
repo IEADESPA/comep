@@ -204,7 +204,7 @@ describe('Entrega 4.5 — respostas de 14/11/2026', () => {
       const pessoa = p[6]
       // cadastrado há tempo: a cobrança aqui vem liberada "desde sempre" (o p[6] não entra na conta das faltas)
       await db.query('update public.associados set criado_em = $2 where pessoa_id = $1', [pessoa, CADASTRADO_HA_TEMPO])
-      await db.query('select interno.gerar_cobrancas_pessoa($1, $2)', [pessoa, exercicio])
+      await db.query('select interno.gerar_cobrancas_pessoa($1, $2, make_date($2, 4, 1))', [pessoa, exercicio])
       // a de abril já foi informada (há pagamento no exercício): a troca vale deste mês em diante
       const abril = await um<{ id: string }>("select id from public.cobrancas where pessoa_id = $1 and competencia = make_date($2, 4, 1)", [pessoa, exercicio])
       await db.query("insert into public.informes_pagamento (cobranca_id, pessoa_id, data_pagamento, valor, forma) values ($1, $2, current_date, 20, 'PIX')", [
@@ -302,7 +302,7 @@ describe('Entrega 4.5 — respostas de 14/11/2026', () => {
       const alvo = p[9]
       // cadastrado há tempo, para ter as cobranças do mês em diante em qualquer dia (o p[9] não entra na conta das faltas)
       await db.query('update public.associados set criado_em = $2 where pessoa_id = $1', [alvo, CADASTRADO_HA_TEMPO])
-      await db.query('select interno.gerar_cobrancas_pessoa($1, $2)', [alvo, exercicio])
+      await db.query('select interno.gerar_cobrancas_pessoa($1, $2, make_date($2, 4, 1))', [alvo, exercicio])
       const age = await assembleia('age', 70) // passada a hora da 2ª chamada
       const item = (
         await um<{ id: string }>(
