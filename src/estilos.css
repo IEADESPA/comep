@@ -5363,6 +5363,15 @@ fieldset .caixa-marcar + .caixa-marcar {
   overflow-wrap: anywhere;
 }
 
+.config-aviso.como-pagar-nada {
+  border-color: var(--area-financas);
+  background: var(--area-financas-fundo);
+}
+
+.config-aviso.como-pagar-nada > svg {
+  color: var(--area-financas);
+}
+
 .como-pagar-titulo {
   display: flex;
   align-items: center;

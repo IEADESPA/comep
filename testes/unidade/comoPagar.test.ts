@@ -1,6 +1,7 @@
 // "Como pagar" (issue #182, tela 10.9 da rodada 38, aprovada em 27/11/2026): o ministro vê a chave PIX com o QR, a conta e o
 // pagamento em dinheiro. Copiar leva a chave como o PIX a guarda; sem chave e sem conta, a página diz que ainda não foram
-// informadas e a quem perguntar; e a busca que falhou não vira "não informada". O teste monta a tela e o cliente de verdade,
+// informadas e a quem perguntar; sem contribuição em aberto, ela não manda a um formulário que não existe; ao voltar à tela, a
+// chave é lida de novo; e a busca que falhou não vira "não informada". O teste monta a tela e o cliente de verdade,
 // com um servidor e um React de mentira (apoio/reactDeMentira.ts). Dados fictícios. Rodar: npm test
 
 import assert from 'node:assert/strict'
@@ -17,12 +18,16 @@ type Modulo = { ComoPagar: ComponentType; ContextoSessao: { valor: ValorSessao |
 
 const PAGAMENTO = '/rest/v1/dados_pagamento'
 const VALORES = '/rest/v1/vw_valores_vigentes'
+const COBRANCAS = '/rest/v1/cobrancas'
+const SITUACAO = '/rest/v1/vw_situacao_contribuicao'
 const PIX = { pix_tipo: 'cnpj', pix_chave: '11222333000181', pix_nome: 'COMEP fictício' }
 const CONTA = { banco: 'Banco Exemplo (000)', agencia: '0000', conta: '00000-0' }
 const SEM_PIX = { pix_tipo: null, pix_chave: null, pix_nome: null }
 const SEM_CONTA = { banco: null, agencia: null, conta: null }
 const associado = { pessoa_id: 'p-ficticia', categoria_contribuicao: 'nao_presidente', em_dia: true, jubilado: false, cobrancas_vencidas: 0, valor_vencido: 0 }
 const valor = (tipo: string, quanto: number) => ({ id: `v-${tipo}`, categoria: 'nao_presidente', tipo, valor: quanto, vigente_desde: '2026-12-03' })
+
+const cobranca = (muda: object = {}) => ({ id: 'c-1', tipo: 'mensal', competencia: '2099-01-01', vencimento: '2099-01-10', situacao: 'aberta', informes: [], ...muda })
 
 describe('Como pagar (#182)', () => {
   let m: Modulo
@@ -73,7 +78,8 @@ describe('Como pagar (#182)', () => {
     copiaFalha = false
     respostas = {
       [PAGAMENTO]: [{ ...PIX, ...CONTA }],
-      '/rest/v1/vw_situacao_contribuicao': [associado],
+      [SITUACAO]: [associado],
+      [COBRANCAS]: [cobranca()],
       [VALORES]: [valor('mensal', 20), valor('anual', 200)],
       '/rest/v1/config_financeiro': { dia_vencimento_mensal: 10, dia_vencimento_anual: 30 },
     }
@@ -163,10 +169,79 @@ describe('Como pagar (#182)', () => {
   })
 
   it('quem ainda não é associado: o mesmo aviso de Minhas mensalidades', async () => {
-    respostas['/rest/v1/vw_situacao_contribuicao'] = []
+    respostas[SITUACAO] = []
     respostas[PAGAMENTO] = [] // o banco não mostra a linha
     await abrir()
     assert.ok(tela.texto().includes('Você ainda não é associado'), tela.texto())
+  })
+
+  describe('como informar o pagamento', () => {
+    const link = () => tela.achar((n) => n.props.to === '/minhas-mensalidades#informar')
+    const NADA = 'Nada a pagar agora. O pagamento se informa em Minhas mensalidades, quando houver uma contribuição em aberto.'
+
+    it('com uma contribuição em aberto (a vencer ou vencida): o link do formulário', async () => {
+      for (const vencimento of ['2099-01-10', '2026-01-10']) {
+        respostas[COBRANCAS] = [cobranca({ situacao: 'paga' }), cobranca({ vencimento })]
+        await abrir()
+        assert.equal(link().length, 1)
+        assert.ok(tela.texto().includes('Mande o comprovante em Informar pagamento. Em dinheiro, não precisa de comprovante.'), tela.texto())
+        assert.ok(!tela.texto().includes('Nada a pagar agora'), tela.texto())
+        tela.desmontar()
+      }
+    })
+
+    it('sem nenhuma em aberto: diz que não há nada a pagar agora, sem o link; a chave continua', async () => {
+      const informada = cobranca({ informes: [{ situacao: 'pendente' }] })
+      for (const lista of [[], [cobranca({ situacao: 'paga' }), cobranca({ situacao: 'cancelada' }), informada]]) {
+        respostas[COBRANCAS] = lista
+        await abrir()
+        assert.ok(tela.texto().includes(NADA), tela.texto())
+        assert.equal(link().length, 0)
+        assert.ok(!tela.texto().includes('Mande o comprovante'), tela.texto())
+        assert.ok(tela.texto().includes('11.222.333/0001-81'), tela.texto())
+        tela.desmontar()
+      }
+    })
+
+    it('o jubilado em dia não tem o formulário: também sem o link', async () => {
+      respostas[SITUACAO] = [{ ...associado, jubilado: true }]
+      await abrir()
+      assert.ok(tela.texto().includes(NADA), tela.texto())
+      assert.equal(link().length, 0)
+    })
+
+    it('não deu para saber o que está em aberto: avisa, e não diz que não há nada a pagar', async () => {
+      comErro = [COBRANCAS]
+      await abrir()
+      assert.ok(tela.texto().includes('Não carregou: as suas contribuições.'), tela.texto())
+      assert.ok(!tela.texto().includes('Nada a pagar agora'), tela.texto())
+      assert.equal(link().length, 0)
+      assert.ok(tela.texto().includes('11.222.333/0001-81'), tela.texto())
+    })
+  })
+
+  describe('a tela que ficou aberta', () => {
+    const voltar = async () => {
+      document.dispatchEvent(new Event('visibilitychange'))
+      await andar()
+    }
+
+    it('ao voltar a ela, mostra a chave de agora, e o "Copiado" da velha sai', async () => {
+      await abrir()
+      tela.tocar(copias()[0])
+      await andar()
+      respostas[PAGAMENTO] = [{ ...PIX, pix_chave: '00000000000191', ...CONTA }]
+      await voltar()
+      assert.ok(tela.texto().includes('00.000.000/0001-91') && !tela.texto().includes('11.222.333/0001-81'), tela.texto())
+      assert.equal(copias().length, 4)
+    })
+
+    it('voltou sem internet: a chave fica, com o aviso', async () => {
+      await abrir()
+      comErro = [PAGAMENTO]
+      await voltar()
+      assert.ok(tela.texto().includes('11.222.333/0001-81') && tela.texto().includes('A tela não se atualizou.'), tela.texto())
+    })
   })
 
   describe('quanto a pessoa paga, embaixo do título', () => {
@@ -179,7 +254,7 @@ describe('Como pagar (#182)', () => {
     })
 
     it('o isento (R$ 0,00, jubilado) e a categoria sem valor: nada', async () => {
-      for (const muda of [{ [VALORES]: [valor('mensal', 0)] }, { [VALORES]: [] }, { '/rest/v1/vw_situacao_contribuicao': [{ ...associado, jubilado: true }] }]) {
+      for (const muda of [{ [VALORES]: [valor('mensal', 0)] }, { [VALORES]: [] }, { [SITUACAO]: [{ ...associado, jubilado: true }] }]) {
         Object.assign(respostas, muda)
         await abrir()
         assert.equal(sub(), '')

@@ -146,7 +146,7 @@ type Elemento = { type: unknown; key?: string | null; props: Record<string, unkn
  * Monta uma tela: cada componente do projeto guarda o seu estado no lugar dele (a chave, ou a posição), como no React, e
  * sai quando some da tela. O foco do teclado segue as regras do navegador: vai para quem é tocado, para quem aparece com
  * `autoFocus` e para quem recebe o `focus()` de um ref; perde-se quando o elemento sai da tela ou fica desligado. O
- * `document` de mentira só tem o `activeElement` e o `body`.
+ * `document` de mentira só tem o `activeElement`, o `body` e os eventos (a aba fica sempre à vista).
  */
 export function montarTela(raiz: unknown) {
   const instancias = new Map<string, Instancia>()
@@ -217,7 +217,12 @@ export function montarTela(raiz: unknown) {
 
   const corpo = {}
   const documentoDeAntes = Object.getOwnPropertyDescriptor(globalThis, 'document')
-  Object.defineProperty(globalThis, 'document', { configurable: true, value: { body: corpo, get activeElement() { return foco === null ? corpo : { lugar: foco } } } })
+  const documento = Object.defineProperties(new EventTarget(), {
+    body: { value: corpo },
+    visibilityState: { value: 'visible' },
+    activeElement: { get: () => (foco === null ? corpo : { lugar: foco }) },
+  })
+  Object.defineProperty(globalThis, 'document', { configurable: true, value: documento })
   desenhar()
 
   const nome = (n: No) => String(n.props['aria-label'] ?? texto(n)).trim()
@@ -255,6 +260,7 @@ export function montarTela(raiz: unknown) {
       return etiqueta ? texto(etiqueta).trim() : nome(n)
     },
     desmontar() {
+      if (!montada) return
       montada = false
       for (const instancia of instancias.values()) for (const celula of instancia.celulas) if (typeof celula.limpar === 'function') celula.limpar()
       if (documentoDeAntes) Object.defineProperty(globalThis, 'document', documentoDeAntes)

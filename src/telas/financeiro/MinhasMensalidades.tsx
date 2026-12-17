@@ -8,6 +8,7 @@ import { formatarReais, listarValores, NOME_DA_CATEGORIA, type ValorContribuicao
 import {
   escolherPlano,
   estadoDaCobranca,
+  estaEmAberto,
   exercicioDe,
   FORMAS_PAGAMENTO,
   informarPagamento,
@@ -160,7 +161,7 @@ function Conteudo({ pessoaId }: { pessoaId: string }) {
               : !doExercicio.some((c) => c.tipo === 'anual' && (c.situacao === 'paga' || informada(c))))
 
           const abertas = visiveis
-            .filter((c) => ['vencida', 'a_vencer'].includes(estadoDaCobranca(c, hoje)))
+            .filter((c) => estaEmAberto(c, hoje))
             .sort((a, b) => a.vencimento.localeCompare(b.vencimento))
           const proxima = abertas[0]
           const proximaVencida = proxima !== undefined && estadoDaCobranca(proxima, hoje) === 'vencida'
