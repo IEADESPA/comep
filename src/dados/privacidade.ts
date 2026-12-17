@@ -285,8 +285,8 @@ export type MeusDados = {
     motivo_decisao: string | null
   } & NoHistorico)[]
   /** os itens de pauta, de encontro já convocado, sobre o meu desligamento ou a minha jubilação */
-  pauta_sobre_mim: ({ encontro: string; inicio: string; sobre: 'desligamento' | 'jubilacao'; item: string; descricao: string | null } & NoHistorico)[]
-  deliberacoes_sobre_mim: ({
+  pauta_sobre_mim: { encontro: string; inicio: string; sobre: 'desligamento' | 'jubilacao'; item: string; descricao: string | null }[]
+  deliberacoes_sobre_mim: {
     encontro: string
     inicio: string
     inciso: IncisoDesligamento | null
@@ -296,7 +296,7 @@ export type MeusDados = {
     contra: number
     abstencoes: number
     aprovada: boolean
-  } & NoHistorico)[]
+  }[]
   /** `escolhas`: só no voto aberto; no secreto, o sistema não guarda em quem a pessoa votou */
   votos: ({ votacao: string; votou_em: string; secreta: boolean; escolhas: string[] } & NoHistorico)[]
   pedidos_age: ({

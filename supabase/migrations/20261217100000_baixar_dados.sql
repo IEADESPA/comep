@@ -112,11 +112,17 @@ begin
         from public.pedidos_troca_igreja t left join public.igrejas g on g.id = t.igreja_id
         where t.pessoa_id = v_eu order by t.criado_em desc
       ) x),
+    -- a ata que a igreja mandou de novo antes da conferência (interno.enviar_documento_igreja) foi trocada pela nova: os
+    -- cargos dela não entram. A que espera a conferência, ou não foi aceita, entra dizendo isso
     'diretorias', (
       select coalesce(jsonb_agg(x), '[]'::jsonb) from (
-        select g.nome as igreja, d.cargo, d.nome, d.inicio, d.fim, d.encerrado_em, d.conferencia, d.arquivado_em
-        from public.igreja_diretoria d join public.igrejas g on g.id = d.igreja_id
-        where d.pessoa_id = v_eu order by d.inicio desc nulls last, d.criado_em desc
+        select g.nome as igreja, d.cargo, d.nome, d.inicio, d.fim, d.encerrado_em,
+               coalesce(nullif(a.situacao::text, 'conferido'), d.conferencia) as conferencia, d.arquivado_em
+        from public.igreja_diretoria d
+        join public.igrejas g on g.id = d.igreja_id
+        left join public.igreja_documentos a on a.id = d.documento_id
+        where d.pessoa_id = v_eu and (a.arquivado_em is null or a.situacao = 'conferido')
+        order by d.inicio desc nulls last, d.criado_em desc
       ) x),
     'acessos_da_igreja', (
       select coalesce(jsonb_agg(x order by x.desde desc), '[]'::jsonb) from (
@@ -221,23 +227,26 @@ begin
         from public.justificativas_falta j join public.encontros e on e.id = j.encontro_id
         where j.pessoa_id = v_eu order by e.inicio desc
       ) x),
-    -- a pauta de um encontro em preparo ainda é rascunho: entra depois da convocação, como na tela
+    -- a pauta de um encontro em preparo ainda é rascunho: entra depois da convocação, como na tela. O item arquivado é o
+    -- rascunho que a secretaria trocou ou tirou antes de convocar (interno.salvar_encontro regrava a pauta): não entra
     'pauta_sobre_mim', (
       select coalesce(jsonb_agg(x), '[]'::jsonb) from (
         select e.titulo as encontro, e.inicio, case when i.desligamento_pessoa_id = v_eu then 'desligamento' else 'jubilacao' end as sobre,
-               i.titulo as item, i.descricao, i.arquivado_em
+               i.titulo as item, i.descricao
         from public.encontro_pauta i join public.encontros e on e.id = i.encontro_id
         where v_eu in (i.desligamento_pessoa_id, i.jubilacao_pessoa_id)
+          and i.arquivado_em is null
           and e.convocado_em is not null and e.situacao <> 'agendado' and e.arquivado_em is null
         order by e.inicio desc
       ) x),
-    -- a votação, só para quem já pode ler os documentos daquela assembleia (a mesma regra da tela)
+    -- a votação, só para quem já pode ler os documentos daquela assembleia (a mesma regra da tela). A arquivada é o placar
+    -- errado, que interno.registrar_votacao trocou pelo certo: não entra
     'deliberacoes_sobre_mim', (
       select coalesce(jsonb_agg(x), '[]'::jsonb) from (
         select e.titulo as encontro, e.inicio, d.desligamento_inciso as inciso, d.maioria, d.votantes, d.a_favor, d.contra, d.abstencoes,
-               d.aprovada, d.arquivado_em
+               d.aprovada
         from public.deliberacoes d join public.encontros e on e.id = d.encontro_id
-        where d.desligamento_pessoa_id = v_eu and interno.leio_documentos_da_assembleia(d.encontro_id)
+        where d.desligamento_pessoa_id = v_eu and d.arquivado_em is null and interno.leio_documentos_da_assembleia(d.encontro_id)
         order by e.inicio desc
       ) x),
     -- no voto secreto, o banco não guarda em quem a pessoa votou

@@ -87,6 +87,8 @@ const CITA_A_PESSOA: Record<string, string[]> = {
   'igreja_filiais.responsavel_id': ['arquivado_em', 'igreja_id', 'nome', 'tipo'],
   'igrejas.cadastrada_por': ['criado_em', 'nome'],
 }
+/** Aqui, a linha arquivada é o rascunho ou a versão errada que outra substituiu: sai da folha (nas outras, continua, com a data). */
+const REGRAVADA = new Set(['deliberacoes', 'encontro_pauta'])
 
 const SO_A_SECRETARIA = 'anotação de quem cuida do cadastro: a tela também não mostra à pessoa'
 const CHAVE_TECNICA = 'chave ou endereço técnico, sem uso para a pessoa'
@@ -262,6 +264,7 @@ const VALOR_DE_PARTIDA: Record<string, unknown> = {
   'associados.situacao': 'ativo',
   'cobrancas.tipo': 'mensal',
   'encontros.situacao': 'convocado',
+  'igreja_documentos.situacao': 'conferido',
   'notas_da_secretaria.tipo': 'recado',
   'notificacoes.chave': null,
   'pedidos_correcao.campo': 'nome',
@@ -521,6 +524,8 @@ describe('Baixar os meus dados (#98): tudo da pessoa, nada de outra', () => {
     for (const [onde, esperadas] of Object.entries(CITA_A_PESSOA)) {
       const [tabela, ligacao] = onde.split('.')
       const id = linhas.get(`${onde}:A`)!
+      const semLigacao = await seFosse(() => trocar(tabela, ligacao, linhas.get('pessoas:2'), id), papel)
+      assert.notEqual(semLigacao, partida, `${onde}: sem a ligação, sai da folha`)
       const mudaram = new Set<string>()
       for (const c of colunasDe(tabela)) {
         if (DE_SERVICO.has(c.coluna) || c.gerada || ehPessoa(c) || daPessoa(c.alvo) || (c.tipo === 'uuid' && !c.alvo)) continue
@@ -528,12 +533,12 @@ describe('Baixar os meus dados (#98): tudo da pessoa, nada de outra', () => {
           const folha = await seFosse(() => trocar(tabela, c.coluna, valor, id), papel)
           conferirTexto(folha, `${tabela}.${c.coluna} = ${String(valor)}`)
           if (folha !== partida) mudaram.add(c.coluna)
-          if (c.coluna === 'arquivado_em' && folha !== partida) assert.match(folha, ARQUIVADA, `${onde}: a linha arquivada some da folha`)
+          if (c.coluna !== 'arquivado_em' || folha === partida) continue
+          if (REGRAVADA.has(tabela)) assert.equal(folha, semLigacao, `${onde}: a versão substituída ainda sai na folha`)
+          else assert.match(folha, ARQUIVADA, `${onde}: a linha arquivada some da folha`)
         }
       }
       assert.deepEqual([...mudaram].sort(), esperadas, onde)
-      const semLigacao = await seFosse(() => trocar(tabela, ligacao, linhas.get('pessoas:2'), id), papel)
-      assert.notEqual(semLigacao, partida, `${onde}: sem a ligação, sai da folha`)
     }
   })
 
@@ -630,6 +635,21 @@ describe('Baixar os meus dados (#98): tudo da pessoa, nada de outra', () => {
     assert.deepEqual(await seFosse(() => trocar('encontros', 'convocado_em', null, encontro), olhar), [0, 1])
     assert.deepEqual(await seFosse(() => trocar('encontros', 'situacao', 'agendado', encontro), olhar), [0, 1])
     assert.deepEqual(await seFosse(sql('update public.atas set assinada_presidente_em = null'), olhar), [2, 0])
+  })
+
+  it('a diretoria da igreja: a ata que outra trocou antes da conferência não sai; a que não foi aceita sai dizendo isso', async () => {
+    const olhar = (situacao: string, arquivado: string | null) =>
+      seFosse(
+        sql('update public.igreja_documentos set situacao = $1, arquivado_em = $2 where id = $3', situacao, arquivado, linhas.get('igreja_documentos:1')),
+        async () => (await baixar()).diretorias.map((d) => d.conferencia),
+      )
+    assert.deepEqual(await olhar('pendente', '2026-11-22 15:00-03'), [])
+    assert.deepEqual(await olhar('conferido', '2026-11-22 15:00-03'), ['pendente'], 'a ata aceita e depois trocada é história: continua')
+    assert.deepEqual(await olhar('recusado', null), ['recusado'])
+    await trocar('igreja_diretoria', 'conferencia', null, linhas.get('igreja_diretoria:A')!)
+    assert.deepEqual(await olhar('pendente', null), ['pendente'])
+    assert.deepEqual(await olhar('conferido', null), [null])
+    await trocar('igreja_diretoria', 'conferencia', 'pendente', linhas.get('igreja_diretoria:A')!)
   })
 
   it('o pedido de correção que ela fez por outra pessoa: só o dado pedido e a situação, nunca o valor nem o nome', async () => {

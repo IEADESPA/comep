@@ -356,7 +356,6 @@ function todasAsSecoes(d: MeusDados): Secao[] {
             ['Assunto', p.sobre === 'desligamento' ? 'O seu desligamento' : 'A sua jubilação'],
             ['Item', p.item],
             ['Descrição', p.descricao],
-            historico(p),
           ),
         ),
         d.deliberacoes_sobre_mim.map((x) =>
@@ -366,7 +365,6 @@ function todasAsSecoes(d: MeusDados): Secao[] {
             ['Maioria pedida', NOME_DA_MAIORIA[x.maioria]],
             ['Votos', `${x.a_favor} a favor, ${x.contra} contra e ${x.abstencoes} abstenções, de ${x.votantes} votantes`],
             ['Resultado', x.aprovada ? 'Aprovado' : 'Não aprovado'],
-            historico(x),
           ),
         ),
       ),
