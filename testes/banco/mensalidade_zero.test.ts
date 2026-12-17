@@ -4,7 +4,9 @@
 //     paga por ano;
 //   * o valor que deixa de ser zero no meio do exercício: as cobranças voltam a nascer do mês em que ele vale, sem os meses
 //     isentos;
-//   * o reajuste para R$ 0,00: a cobrança em aberto é cancelada, com o motivo (antes, ficava em aberto, valendo zero).
+//   * o reajuste para R$ 0,00: a cobrança em aberto é cancelada, com o motivo (antes, ficava em aberto, valendo zero). Se o
+//     R$ 0,00 foi engano e é arquivado, as canceladas por ele voltam, também as vencidas;
+//   * a troca de plano nunca apaga o que já venceu (PROJETO.md: o que a pessoa já devia continua).
 // Os valores valem desde 01/04/2027, como na produção. O "hoje" vem do parâmetro de cada função. Dados de mentira.
 // Rodar: npm test
 
@@ -78,6 +80,24 @@ async function montar(o: { demais: Valores; presidente?: Valores; soMensais?: bo
   const liberarEm = (dia: string) => daTesouraria(() => db.query('select interno.liberar_cobranca_automatica($1::date)', [dia]))
   /** A rotina das 3 h de Parauapebas do dia. Devolve quantas nasceram. */
   const rodar = async (dia: string) => (await db.query<{ n: number }>('select interno.rodar_cobrancas($1::timestamptz) as n', [`${dia} 06:00:00+00`])).rows[0].n
+  /** O dia de hoje da troca de plano (interno.hoje_comep sem o instante). A rotina segue com o dia que recebe. */
+  const hojeE = (dia: string) =>
+    db.exec(`create or replace function interno.hoje_comep(p_agora timestamptz default now()) returns date language sql stable set search_path = ''
+             as $$ select case when p_agora = now() then '${dia}'::date else (p_agora at time zone 'America/Belem')::date end $$`)
+  /** A mensalidade de um mês: paga, ou cancelada pela tesouraria. */
+  const pagar = (nome: string, mes: string) =>
+    db.query(
+      `update public.cobrancas set situacao = 'paga', pago_em = vencimento, valor_pago = valor, forma_pagamento = 'PIX'
+        where pessoa_id = $1 and tipo = 'mensal' and situacao = 'aberta' and to_char(competencia, 'YYYY-MM') = $2`,
+      [pessoa[nome], mes],
+    )
+  const cancelar = (nome: string, mes: string) =>
+    db.query(
+      `update public.cobrancas set situacao = 'cancelada', cancelada_como = 'manual'
+        where pessoa_id = $1 and tipo = 'mensal' and situacao = 'aberta' and to_char(competencia, 'YYYY-MM') = $2`,
+      [pessoa[nome], mes],
+    )
+  const arquivarOsZeros = () => db.query("update public.valores_contribuicao set arquivado_em = now() where valor = 0 and tipo in ('mensal', 'anual') and arquivado_em is null")
   const trocar = (nome: string, plano: 'mensal' | 'anual') =>
     daTesouraria(() => db.query('select interno.escolher_plano($1, 2027, $2::public.tipo_valor)', [pessoa[nome], plano]))
   const reajustar = (desde: string, aPartirDe: string) =>
@@ -90,7 +110,7 @@ async function montar(o: { demais: Valores; presidente?: Valores; soMensais?: bo
             s: {
               pode_liberar: boolean
               isentos: number
-              nasce: { mensalidades: number; primeira_competencia: string | null; vencimento_anual: string | null; anual: { categoria: string; valor: number }[] }
+              nasce: { mensalidades: number; primeira_competencia: string | null; vencimento_anual: string | null; anual: { categoria: string; valor: number; vencimento: string }[] }
             }
           }>('select interno.situacao_da_liberacao($1::date) as s', [dia])
         ).rows[0].s,
@@ -123,7 +143,7 @@ async function montar(o: { demais: Valores; presidente?: Valores; soMensais?: bo
     )
     return r.rows[0].em_dia && vota.rows[0].v
   }
-  return { db, pessoa, tesouraria, lancar, associar, liberarEm, rodar, trocar, reajustar, previa, cobrancas, total, emAbertoDeZero, emDiaEVota }
+  return { db, pessoa, tesouraria, lancar, associar, liberarEm, rodar, hojeE, pagar, cancelar, arquivarOsZeros, trocar, reajustar, previa, cobrancas, total, emAbertoDeZero, emDiaEVota }
 }
 
 const mensais = (meses: string[], valor: string) => meses.map((mes) => ['mensal', mes, `${mes}-10`, valor])
@@ -184,6 +204,7 @@ describe('A mensalidade de R$ 0,00 isenta de verdade (#172)', () => {
     it('do mensal para a anuidade de R$ 0,00: as mensalidades saem e nenhuma anuidade nasce; a volta devolve as mesmas', async () => {
       const m = await montar({ demais: [20, 0] })
       await m.liberarEm('2027-04-05')
+      await m.hojeE('2027-04-05')
       const antes = await m.cobrancas('demais')
       assert.equal(antes.length, 12)
       await m.trocar('demais', 'anual')
@@ -194,10 +215,107 @@ describe('A mensalidade de R$ 0,00 isenta de verdade (#172)', () => {
       assert.deepEqual(await m.cobrancas('demais'), antes)
     })
 
+    it('o que já venceu continua em aberto: só saem as mensalidades que ainda vão vencer, e a volta não repete nada', async () => {
+      const m = await montar({ demais: [20, 0], soMensais: true })
+      await m.associar('noDia')
+      await m.liberarEm('2027-04-05')
+      const todas = mensais(MESES, '20.00')
+      await m.hojeE('2027-09-15')
+      await m.trocar('demais', 'anual')
+      assert.deepEqual(await m.cobrancas('demais'), todas.slice(0, 6))
+      assert.equal(await m.rodar('2027-09-16'), 0)
+      // continua em atraso e sem voto, até pagar
+      assert.equal(await m.emDiaEVota('demais'), false)
+      await m.trocar('demais', 'mensal')
+      assert.deepEqual(await m.cobrancas('demais'), todas)
+      for (const mes of MESES.slice(0, 6)) await m.pagar('demais', mes)
+      await m.trocar('demais', 'anual')
+      assert.equal(await m.emDiaEVota('demais'), true)
+
+      // a que vence hoje ainda não venceu
+      await m.hojeE('2027-09-10')
+      await m.trocar('noDia', 'anual')
+      assert.deepEqual(await m.cobrancas('noDia'), todas.slice(0, 5))
+      // só com o que já venceu, não há o que trocar
+      await m.hojeE('2028-03-11')
+      await m.associar('tudoVencido')
+      await m.db.query("select interno.gerar_cobrancas_pessoa($1, 2027, '2027-04-05')", [m.pessoa.tudoVencido])
+      assert.equal((await m.cobrancas('tudoVencido')).length, 12)
+      await assert.rejects(m.trocar('tudoVencido', 'anual'), /Não há mensalidades em aberto/)
+      assert.equal((await m.cobrancas('tudoVencido')).length, 12)
+    })
+
+    it('com a anuidade de R$ 0,00 só numa parte do exercício: fica o que já venceu nessa parte; o resto vai para a anuidade', async () => {
+      const noComeco = await montar({ demais: [20, 0], soMensais: true })
+      await noComeco.lancar('nao_presidente', 'anual', 240, '2027-10-01')
+      await noComeco.liberarEm('2027-04-05')
+      await noComeco.hojeE('2027-07-15')
+      await noComeco.trocar('demais', 'anual')
+      assert.deepEqual(await noComeco.cobrancas('demais'), [...mensais(MESES.slice(0, 4), '20.00'), ['anual', '2027-10', '2027-10-10', '120.00']])
+
+      const noFim = await montar({ demais: [20, 240], soMensais: true })
+      await noFim.lancar('nao_presidente', 'anual', 0, '2027-10-01')
+      await noFim.liberarEm('2027-04-05')
+      await noFim.hojeE('2027-12-15')
+      await noFim.trocar('demais', 'anual')
+      // abril a setembro na anuidade (6/12 de R$ 240,00); outubro a dezembro, isentos nela, já tinham vencido
+      assert.deepEqual(await noFim.cobrancas('demais'), [['anual', '2027-04', '2027-04-10', '120.00'], ...mensais(MESES.slice(6, 9), '20.00')])
+    })
+
+    it('do anual para a mensalidade de R$ 0,00: a anuidade que já venceu continua devida', async () => {
+      const m = await montar({ demais: [0, 240] })
+      await m.liberarEm('2027-04-05')
+      const anuidade = [['anual', '2027-04', '2027-04-30', '240.00']]
+      await m.hojeE('2027-05-01')
+      await assert.rejects(m.trocar('demaisAnual', 'mensal'), /a anuidade já venceu e continua devida/i)
+      assert.deepEqual(await m.cobrancas('demaisAnual'), anuidade)
+      // quem paga por mês a troca como sempre: os meses voltam, com o que já venceu
+      await m.trocar('presidenteAnual', 'mensal')
+      assert.deepEqual(await m.cobrancas('presidenteAnual'), mensais(MESES, '40.00'))
+      // ainda por vencer, a troca isenta
+      await m.hojeE('2027-04-30')
+      await m.trocar('demaisAnual', 'mensal')
+      assert.deepEqual(await m.cobrancas('demaisAnual'), [])
+    })
+
+    it('a anuidade que deixa de ser zero alcança quem trocou por ela depois de pagar algum mês, sem cobrar o mês pago', async () => {
+      const m = await montar({ demais: [20, 0] })
+      await m.associar('adiantado')
+      await m.liberarEm('2027-04-05')
+      await m.hojeE('2027-04-12')
+      await m.pagar('demais', '2027-04')
+      await m.pagar('adiantado', '2027-04')
+      await m.pagar('adiantado', '2027-11')
+      await m.cancelar('adiantado', '2027-12')
+      await m.trocar('demais', 'anual')
+      await m.trocar('adiantado', 'anual')
+      await m.lancar('nao_presidente', 'anual', 240, '2027-10-01')
+      assert.equal(await m.rodar('2027-09-12'), 3)
+      const anuidade = ['anual', '2027-10', '2027-10-10', '120.00']
+      assert.deepEqual(await m.cobrancas('demaisAnual'), [anuidade])
+      assert.deepEqual((await m.cobrancas('demais')).filter((c) => c[0] === 'anual'), [anuidade])
+      // novembro, pago, e dezembro, cancelado pela tesouraria, ficam fora: 4/12 de R$ 240,00
+      assert.deepEqual((await m.cobrancas('adiantado')).filter((c) => c[0] === 'anual'), [['anual', '2027-10', '2027-10-10', '80.00']])
+      assert.equal(await m.rodar('2027-09-13'), 0)
+    })
+
+    it('lançada depois do vencimento, ela cobra dele o mesmo que de quem já estava no anual: nada nasce vencido', async () => {
+      const m = await montar({ demais: [20, 0] })
+      await m.liberarEm('2027-04-05')
+      await m.hojeE('2027-04-05')
+      await m.trocar('demais', 'anual')
+      await m.lancar('nao_presidente', 'anual', 240, '2027-10-01')
+      assert.equal(await m.rodar('2027-11-20'), 2)
+      const anuidade = [['anual', '2027-12', '2027-12-10', '80.00']]
+      assert.deepEqual(await m.cobrancas('demaisAnual'), anuidade)
+      assert.deepEqual(await m.cobrancas('demais'), anuidade)
+    })
+
     it('do mensal para a anuidade que só passa a valer em outubro: ela nasce de outubro em diante, e vence nele', async () => {
       const m = await montar({ demais: [20, 0] })
       await m.lancar('nao_presidente', 'anual', 240, '2027-10-01')
       await m.liberarEm('2027-04-05')
+      await m.hojeE('2027-04-05')
       await m.trocar('demais', 'anual')
       const esperado = [['anual', '2027-10', '2027-10-10', '120.00']]
       assert.deepEqual(await m.cobrancas('demais'), esperado)
@@ -294,6 +412,66 @@ describe('A mensalidade de R$ 0,00 isenta de verdade (#172)', () => {
       assert.deepEqual((await m.cobrancas('demais')).slice(6), mensais(MESES.slice(9), '25.00'))
     })
 
+    it('o R$ 0,00 lançado por engano tem volta: arquivado, as canceladas por ele voltam, também as vencidas', async () => {
+      const m = await montar({ demais: [20, 240] })
+      await m.associar('outro')
+      await m.liberarEm('2027-04-05')
+      const todas = await m.cobrancas('demais')
+      await m.pagar('outro', '2027-06')
+      await m.cancelar('outro', '2027-07')
+      await m.lancar('nao_presidente', 'mensal', 0, '2027-06-01')
+      await m.lancar('nao_presidente', 'anual', 0, '2027-06-01')
+      // 10 do demais, 8 do outro (junho pago e julho cancelado pela tesouraria não mudam) e a anuidade, que cai
+      assert.equal((await m.reajustar('2027-06-01', '2027-06-01')).cobrancas, 19)
+      assert.deepEqual(await m.cobrancas('demais'), todas.slice(0, 2))
+      assert.equal(await m.rodar('2027-06-20'), 0)
+
+      // a tesouraria percebe em agosto e arquiva o valor: junho, julho e agosto já venceram
+      await m.arquivarOsZeros()
+      assert.equal(await m.rodar('2027-08-15'), 18)
+      assert.deepEqual(await m.cobrancas('demais'), todas)
+      assert.deepEqual(await m.cobrancas('outro'), todas.filter((c) => c[1] !== '2027-07'))
+      assert.equal(await m.rodar('2027-08-16'), 0)
+      // a anuidade não tinha sido cancelada, só caiu: volta pelo reajuste, como todo valor corrigido
+      assert.deepEqual(await m.cobrancas('demaisAnual'), [['anual', '2027-04', '2027-04-30', '40.00']])
+      assert.equal((await m.reajustar('2027-04-01', '2027-06-01')).cobrancas, 1)
+      assert.deepEqual(await m.cobrancas('demaisAnual'), [['anual', '2027-04', '2027-04-30', '240.00']])
+    })
+
+    it('também com a anuidade inteira, e com outro valor lançado no lugar do engano', async () => {
+      const m = await montar({ demais: [20, 240] })
+      await m.liberarEm('2027-04-05')
+      await m.hojeE('2027-04-12')
+      // quem pagou abril por mês e passou ao anual
+      await m.pagar('demais', '2027-04')
+      await m.trocar('demais', 'anual')
+      const doAno = ['anual', '2027-05', '2027-05-10', '220.00']
+      assert.deepEqual((await m.cobrancas('demais')).slice(1), [doAno])
+      const corrigir = async (valor: number) => {
+        await m.db.query("update public.valores_contribuicao set arquivado_em = now() where arquivado_em is null and categoria = 'nao_presidente' and tipo = 'anual'")
+        await m.lancar('nao_presidente', 'anual', valor, '2027-04-01')
+      }
+      await corrigir(0)
+      assert.equal((await m.reajustar('2027-04-01', '2027-04-01')).cobrancas, 2)
+      assert.equal((await m.cobrancas('demais')).length, 1)
+      await corrigir(360)
+      assert.equal(await m.rodar('2027-08-15'), 2)
+      // o anual inteiro, com a AGO já passada, vence com a primeira mensalidade por vencer (como na volta de sempre)
+      assert.deepEqual(await m.cobrancas('demaisAnual'), [['anual', '2027-04', '2027-09-10', '360.00']])
+      assert.deepEqual((await m.cobrancas('demais')).slice(1), [['anual', '2027-05', '2027-05-10', '330.00']])
+      assert.equal(await m.rodar('2027-08-16'), 0)
+    })
+
+    it('a isenção que valeu de verdade não vira dívida: o valor que volta em janeiro, lançado no dia 20, não cobra janeiro', async () => {
+      const m = await montar({ demais: [20, 240], soMensais: true })
+      await m.liberarEm('2027-04-05')
+      await m.lancar('nao_presidente', 'mensal', 0, '2027-10-01')
+      await m.reajustar('2027-10-01', '2027-10-01')
+      await m.lancar('nao_presidente', 'mensal', 25, '2028-01-01')
+      assert.equal(await m.rodar('2028-01-20'), 2)
+      assert.deepEqual((await m.cobrancas('demais')).slice(6), mensais(MESES.slice(10), '25.00'))
+    })
+
     it('a anuidade inteira que passa a R$ 0,00 é cancelada', async () => {
       const m = await montar({ demais: [20, 240] })
       await m.liberarEm('2027-04-05')
@@ -347,6 +525,20 @@ describe('A mensalidade de R$ 0,00 isenta de verdade (#172)', () => {
       // isento é só quem não paga em mês nenhum: o presidente que paga por ano
       assert.equal(s.isentos, 1)
       await m.liberarEm('2027-04-26')
+      assert.deepEqual(await m.cobrancas('demaisAnual'), [['anual', '2027-10', '2027-10-10', '120.00']])
+    })
+
+    it('a anuidade de uma categoria já vale e a da outra só em outubro: cada uma com o seu vencimento, o mesmo que nasce', async () => {
+      const m = await montar({ demais: [20, 0], presidente: [40, 480] })
+      await m.lancar('nao_presidente', 'anual', 240, '2027-10-01')
+      const s = await m.previa('2027-04-26')
+      assert.deepEqual(s.nasce.anual.map((a) => [a.categoria, Number(a.valor), a.vencimento]), [
+        ['presidente_igreja', 440, '2027-05-10'],
+        ['nao_presidente', 120, '2027-10-10'],
+      ])
+      assert.equal(s.nasce.vencimento_anual, '2027-05-10')
+      await m.liberarEm('2027-04-26')
+      assert.deepEqual(await m.cobrancas('presidenteAnual'), [['anual', '2027-05', '2027-05-10', '440.00']])
       assert.deepEqual(await m.cobrancas('demaisAnual'), [['anual', '2027-10', '2027-10-10', '120.00']])
     })
   })

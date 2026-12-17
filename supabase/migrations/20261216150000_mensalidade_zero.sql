@@ -6,10 +6,12 @@
 --   * o valor que deixa de ser zero no meio do exercício volta a ser cobrado do mês em que ele vale: o anual conta do
 --     primeiro mês com a anuidade maior que zero e vence com ele;
 --   * o reajuste para R$ 0,00 cancela a cobrança em aberto (antes, ela ficava em aberto, valendo zero). O valor antigo fica
---     no histórico do reajuste; nada se apaga;
+--     no histórico do reajuste; nada se apaga. Se o R$ 0,00 foi engano e é arquivado, as que ele cancelou voltam na geração
+--     seguinte, também as vencidas;
+--   * o que a pessoa já devia continua: a troca de plano não apaga a mensalidade nem a anuidade que já venceu;
 --   * a tela da liberação não conta os valores de R$ 0,00 no que vai nascer e diz quantos são isentos.
 -- A liberação continua aceitando a mensalidade de R$ 0,00 lançada com a data e a ata (a 20261215140000).
--- As cobranças que já existem não mudam. A volta (o plano de volta do PR): as quatro funções voltam à versão de antes.
+-- As cobranças que já existem não mudam. A volta (o plano de volta do PR): as cinco funções voltam à versão de antes.
 
 
 -- ---------------------------------------------------------------------
@@ -66,7 +68,51 @@ comment on function interno.anotar_geracao_isenta(integer, date) is
 
 
 -- ---------------------------------------------------------------------
--- 3. A geração (a última versão é a da 20261215140000; o resto igual, letra por letra)
+-- 3. O mês que a pessoa já tinha e que volta, mesmo vencido (a última versão é a da 20261215140000). Duas diferenças:
+--    * a que o reajuste para R$ 0,00 cancelou volta se ele foi engano, isto é, se o valor foi arquivado. Enquanto ele está
+--      lançado, o mês foi isento de verdade, e não vira dívida se a assembleia voltar a cobrar;
+--    * no plano anual, a mensalidade que a troca tirou não conta: o mês dela ou está no anual, que conta, ou ficou isento
+-- ---------------------------------------------------------------------
+drop function interno.ja_tinha_o_mes(uuid, date);
+create function interno.ja_tinha_o_mes(p_pessoa_id uuid, p_mes date, p_no_anual boolean)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.cobrancas c
+    where c.pessoa_id = p_pessoa_id and c.exercicio = interno.exercicio_de(p_mes) and c.arquivado_em is null
+      and c.situacao = 'cancelada'
+      and case c.tipo when 'mensal' then c.competencia = p_mes
+                      when 'anual' then p_mes = any (interno.meses_do_anual(c))
+                      else false end
+      and case c.cancelada_como
+            when 'jubilado' then true
+            when 'plano' then c.tipo = 'anual' or not p_no_anual
+            when 'isenta' then exists (
+              select 1
+              from public.cobrancas_reajustadas h
+              join public.reajustes_cobrancas r on r.id = h.reajuste_id
+              where h.cobranca_id = c.id and h.valor_depois = 0
+                and not exists (
+                  select 1 from public.valores_contribuicao v
+                  where v.categoria = c.categoria and v.tipo = c.tipo and v.vigente_desde = r.vigente_desde
+                    and v.valor = 0 and v.arquivado_em is null
+                )
+            )
+            else false end
+  );
+$$;
+comment on function interno.ja_tinha_o_mes(uuid, date, boolean) is
+  'A pessoa já tinha este mês (a mensalidade dele ou um anual que o cobria), cancelado pela troca de plano, pela jubilação ou '
+  'pelo reajuste para um R$ 0,00 que depois foi arquivado? Ele não nasce: volta, mesmo já vencido. No plano anual, sem '
+  'contar a mensalidade que a troca tirou.';
+
+
+-- ---------------------------------------------------------------------
+-- 4. A geração (a última versão é a da 20261215140000; o resto igual, letra por letra)
 -- ---------------------------------------------------------------------
 create or replace function interno.gerar_cobrancas_pessoa(p_pessoa_id uuid, p_exercicio integer, p_hoje date)
 returns integer
@@ -135,10 +181,16 @@ begin
     -- o mês que já venceu no dia em que se gera também fica de fora (M3 e M5), menos o que a pessoa já tinha
     select array_agg(m.mes order by m.mes) into v_meses
     from unnest(interno.meses_ate_marco(v_primeiro, p_exercicio)) m (mes)
-    where coalesce(interno.vencimento_da_mensalidade(m.mes, v_gerado_em) >= p_hoje, false)
-       or interno.ja_tinha_o_mes(p_pessoa_id, m.mes);
+    where (coalesce(interno.vencimento_da_mensalidade(m.mes, v_gerado_em) >= p_hoje, false)
+           or interno.ja_tinha_o_mes(p_pessoa_id, m.mes, true))
+      -- nem o mês que já tem a sua mensalidade (a paga e a vencida, que a troca deixou) ou a teve cancelada pela tesouraria
+      and not exists (
+        select 1 from public.cobrancas c
+        where c.pessoa_id = p_pessoa_id and c.tipo = 'mensal' and c.competencia = m.mes
+          and (c.situacao <> 'cancelada' or c.cancelada_como = 'manual') and c.arquivado_em is null
+      );
     if v_meses is null then
-      return 0; -- o exercício inteiro já venceu
+      return 0; -- não sobra mês: o exercício inteiro já venceu, ou já tem as mensalidades
     end if;
     -- a anuidade de R$ 0,00 isenta (#172): o anual começa no primeiro mês em que ela é maior que zero; sem nenhum, não nasce
     v_meses := interno.meses_cobrados_do_anual(v_assoc.categoria_contribuicao, v_meses);
@@ -149,9 +201,8 @@ begin
     v_primeiro := v_meses[1];
     if not exists (
       select 1 from public.cobrancas c
-      where c.pessoa_id = p_pessoa_id and c.exercicio = p_exercicio and c.tipo in ('mensal', 'anual')
-        and (c.situacao <> 'cancelada' or (c.tipo = 'anual' and c.cancelada_como = 'manual'))
-        and c.arquivado_em is null
+      where c.pessoa_id = p_pessoa_id and c.exercicio = p_exercicio and c.tipo = 'anual'
+        and (c.situacao <> 'cancelada' or c.cancelada_como = 'manual') and c.arquivado_em is null
     ) then
       insert into public.cobrancas (pessoa_id, exercicio, tipo, competencia, vencimento, categoria, valor, observacao,
                                     meses_do_anual)
@@ -180,10 +231,10 @@ begin
   for m in 0..11 loop
     v_competencia := (v_inicio + make_interval(months => m))::date;
     continue when v_competencia < v_primeiro;
-    -- nenhuma mensalidade nasce vencida, seja qual for o dia em que se gera (M3 e M5); a que a troca de plano ou a
-    -- jubilação tinha cancelado não nasce: volta
+    -- nenhuma mensalidade nasce vencida, seja qual for o dia em que se gera (M3 e M5); a que a troca de plano, a
+    -- jubilação ou o R$ 0,00 lançado por engano tinha cancelado não nasce: volta
     v_vencimento := interno.vencimento_da_mensalidade(v_competencia, v_gerado_em);
-    continue when not coalesce(v_vencimento >= p_hoje, false) and not interno.ja_tinha_o_mes(p_pessoa_id, v_competencia);
+    continue when not coalesce(v_vencimento >= p_hoje, false) and not interno.ja_tinha_o_mes(p_pessoa_id, v_competencia, false);
     v_valor := interno.valor_vigente(v_assoc.categoria_contribuicao, 'mensal', v_competencia);
     v_isento := v_isento or coalesce(v_valor = 0, false);
     -- a mensalidade de R$ 0,00 isenta o mês (#172)
@@ -208,7 +259,7 @@ $$;
 
 
 -- ---------------------------------------------------------------------
--- 4. A troca de plano (a última versão é a da 20261215140000; o resto igual, letra por letra)
+-- 5. A troca de plano (a última versão é a da 20261215140000; o resto igual, letra por letra)
 -- ---------------------------------------------------------------------
 create or replace function interno.escolher_plano(p_pessoa_id uuid, p_exercicio integer, p_tipo public.tipo_valor)
 returns void
@@ -221,8 +272,8 @@ declare
   v_categoria public.categoria_contribuicao;
   v_mes date := date_trunc('month', current_date)::date;
   v_desde date;
+  v_trocadas date[];
   v_meses date[];
-  v_cobrados date[];
   v_competencia date;
   v_vencimento date;
   v_valor numeric;
@@ -265,24 +316,24 @@ begin
         where c.pessoa_id = p_pessoa_id and c.exercicio = p_exercicio and c.tipo = 'mensal' and c.arquivado_em is null
           and (c.situacao = 'paga' or exists (select 1 from public.informes_pagamento i where i.cobranca_id = c.id and i.situacao = 'pendente' and i.arquivado_em is null))
       ) then v_mes else '-infinity'::date end;
-      select array_agg(c.competencia order by c.competencia), min(c.vencimento) into v_meses, v_vencimento
+      -- a anuidade de R$ 0,00 isenta (#172), mas não apaga o que a pessoa já devia: a mensalidade vencida de um mês em que
+      -- ela é zero continua em aberto
+      select array_agg(c.competencia order by c.competencia) into v_trocadas
       from public.cobrancas c
       where c.pessoa_id = p_pessoa_id and c.exercicio = p_exercicio and c.tipo = 'mensal' and c.situacao = 'aberta'
         and c.arquivado_em is null and c.competencia >= v_desde
-        and not exists (select 1 from public.informes_pagamento i where i.cobranca_id = c.id and i.situacao = 'pendente' and i.arquivado_em is null);
-      if coalesce(cardinality(v_meses), 0) = 0 then
+        and not exists (select 1 from public.informes_pagamento i where i.cobranca_id = c.id and i.situacao = 'pendente' and i.arquivado_em is null)
+        and (c.vencimento >= interno.hoje_comep() or interno.valor_vigente(v_categoria, 'anual', c.competencia) is distinct from 0);
+      if coalesce(cardinality(v_trocadas), 0) = 0 then
         raise exception 'Não há mensalidades em aberto deste mês até março para trocar pelo anual.' using errcode = 'P0001';
       end if;
-      -- a anuidade de R$ 0,00 isenta (#172): o anual começa no primeiro mês em que ela é maior que zero e vence com a
-      -- mensalidade dele; sem nenhum, as mensalidades saem e nenhum anual nasce
-      v_cobrados := interno.meses_cobrados_do_anual(v_categoria, v_meses);
-      if v_cobrados is distinct from v_meses then
-        v_meses := v_cobrados;
-        select min(c.vencimento) into v_vencimento
-        from public.cobrancas c
-        where c.pessoa_id = p_pessoa_id and c.exercicio = p_exercicio and c.tipo = 'mensal' and c.situacao = 'aberta'
-          and c.arquivado_em is null and c.competencia = any (v_meses);
-      end if;
+      -- o anual começa no primeiro mês em que a anuidade é maior que zero e vence com a mensalidade dele; sem nenhum, as
+      -- mensalidades saem e nenhum anual nasce
+      v_meses := interno.meses_cobrados_do_anual(v_categoria, v_trocadas);
+      select min(c.vencimento) into v_vencimento
+      from public.cobrancas c
+      where c.pessoa_id = p_pessoa_id and c.exercicio = p_exercicio and c.tipo = 'mensal' and c.situacao = 'aberta'
+        and c.arquivado_em is null and c.competencia = any (v_meses);
       v_competencia := v_meses[1];
       -- o exercício inteiro (desde abril): o anual cheio, que vence na AGO; senão, proporcional aos meses trocados. Cada
       -- mês pelo anual em vigor nele (o I1 do portão do reajuste: depois de um valor novo no meio do exercício, já nasce
@@ -300,8 +351,7 @@ begin
       update public.cobrancas c
       set situacao = 'cancelada', cancelada_como = 'plano', observacao = 'Plano trocado para anual.'
       where c.pessoa_id = p_pessoa_id and c.exercicio = p_exercicio and c.tipo = 'mensal' and c.situacao = 'aberta'
-        and c.arquivado_em is null and c.competencia >= v_desde
-        and not exists (select 1 from public.informes_pagamento i where i.cobranca_id = c.id and i.situacao = 'pendente' and i.arquivado_em is null);
+        and c.arquivado_em is null and c.competencia = any (v_trocadas);
       if v_meses is not null then
         insert into public.cobrancas (pessoa_id, exercicio, tipo, competencia, vencimento, categoria, valor, observacao,
                                       meses_do_anual)
@@ -320,6 +370,13 @@ begin
         end if;
         if exists (select 1 from public.informes_pagamento i where i.cobranca_id = v_anual.id and i.situacao = 'pendente' and i.arquivado_em is null) then
           raise exception 'O anual tem pagamento informado, aguardando a tesouraria.' using errcode = 'P0001';
+        end if;
+        -- a anuidade que já venceu continua devida (#172): a mensalidade de R$ 0,00 não a apaga
+        if v_anual.vencimento < interno.hoje_comep() and exists (
+          select 1 from unnest(interno.meses_do_anual(v_anual)) m (mes)
+          where interno.valor_vigente(v_categoria, 'anual', m.mes) > 0 and interno.valor_vigente(v_categoria, 'mensal', m.mes) = 0
+        ) then
+          raise exception 'A anuidade já venceu e continua devida: a mensalidade de R$ 0,00 não a apaga.' using errcode = 'P0001';
         end if;
         update public.cobrancas
         set situacao = 'cancelada', cancelada_como = 'plano', observacao = 'Plano trocado para mensal.'
@@ -343,14 +400,14 @@ $$;
 
 
 -- ---------------------------------------------------------------------
--- 5. O reajuste para R$ 0,00 (a última versão é a da 20261209150000; o resto igual, letra por letra)
+-- 6. O reajuste para R$ 0,00 (a última versão é a da 20261209150000; o resto igual, letra por letra)
 -- ---------------------------------------------------------------------
 alter table public.cobrancas drop constraint cobrancas_cancelada_como_check;
 alter table public.cobrancas add constraint cobrancas_cancelada_como_check
   check (cancelada_como in ('manual', 'plano', 'jubilado', 'isenta'));
 comment on column public.cobrancas.cancelada_como is
   'manual = pela tesouraria (não volta ao gerar de novo); plano = troca de plano; jubilado = isenção do jubilado; '
-  'isenta = o reajuste a levou a R$ 0,00.';
+  'isenta = o reajuste a levou a R$ 0,00 (volta se esse valor for arquivado).';
 
 create or replace function interno.reajustar_cobrancas(p_vigente_desde date, p_a_partir_de date)
 returns jsonb
@@ -405,7 +462,8 @@ begin
     returning cobranca_id, valor_depois
   ),
   novo_valor as (
-    -- a que passa a R$ 0,00 é isenta (#172): não fica em aberto. Se o valor voltar, a geração a refaz
+    -- a que passa a R$ 0,00 é isenta (#172): não fica em aberto. Se ele foi engano e é arquivado, a geração seguinte a traz
+    -- de volta, mesmo vencida (interno.ja_tinha_o_mes)
     update public.cobrancas c
     set valor = h.valor_depois,
         situacao = case when h.valor_depois = 0 then 'cancelada' else c.situacao end,
@@ -464,7 +522,7 @@ $$;
 
 
 -- ---------------------------------------------------------------------
--- 6. A tela da liberação (a última versão é a da 20261215140000; o resto igual, letra por letra)
+-- 7. A tela da liberação (a última versão é a da 20261215140000; o resto igual, letra por letra)
 -- ---------------------------------------------------------------------
 create or replace function interno.situacao_da_liberacao(p_hoje date)
 returns jsonb
@@ -574,19 +632,19 @@ begin
              'inteiro', k.inteiro,
              'valor', interno.anual_dos_meses(k.categoria, v_meses_do_anual),
              'mes_a_mes', (select count(distinct interno.valor_vigente(k.categoria, 'anual', m.mes)) > 1
-                           from unnest(v_meses_do_anual) m (mes))
+                           from unnest(v_meses_do_anual) m (mes)),
+             -- com o primeiro mês que ele cobra: com a anuidade de R$ 0,00 no começo, o primeiro em que ela é maior (#172)
+             'vencimento', case when k.primeiro = v_inicio then interno.vencimento_anual_liberada_em(v_exercicio, p_hoje)
+                                else k.primeiro + (v_config.dia_vencimento_mensal - 1) end
            ) order by k.categoria), '[]'::jsonb)
     into v_anual
     from (
-      select c.categoria, interno.valor_vigente(c.categoria, 'anual', v_inicio) as inteiro
+      select c.categoria, interno.valor_vigente(c.categoria, 'anual', v_inicio) as inteiro,
+             (interno.meses_cobrados_do_anual(c.categoria, v_meses_do_anual))[1] as primeiro
       from unnest(array['presidente_igreja', 'nao_presidente']::public.categoria_contribuicao[]) as c (categoria)
     ) k
-    where k.inteiro is not null and interno.meses_cobrados_do_anual(k.categoria, v_meses_do_anual) is not null;
-    -- o primeiro mês que o anual cobra: com a anuidade de R$ 0,00 no começo, é o primeiro em que ela é maior (#172)
-    select min((interno.meses_cobrados_do_anual(c.categoria, v_meses_do_anual))[1]) into v_primeiro
-    from unnest(array['presidente_igreja', 'nao_presidente']::public.categoria_contribuicao[]) as c (categoria);
-    v_venc_anual := case when v_primeiro = v_inicio then interno.vencimento_anual_liberada_em(v_exercicio, p_hoje)
-                         else v_primeiro + (v_config.dia_vencimento_mensal - 1) end;
+    where k.inteiro is not null and k.primeiro is not null;
+    select min((a ->> 'vencimento')::date) into v_venc_anual from jsonb_array_elements(v_anual) a;
     -- quem paga, mas é isento pelo valor do seu plano em todos os meses que nascem (R$ 0,00, #172). O anual sem valor
     -- anual em vigor é cobrado por mês, como na geração
     select count(*)::integer into v_isentos
@@ -631,7 +689,7 @@ begin
       'mensalidades', v_mensalidades,
       'primeiro_vencimento', v_primeira + (v_config.dia_vencimento_mensal - 1),
       'meses_do_anual', v_meses,
-      'vencimento_anual', case when jsonb_array_length(v_anual) > 0 then v_venc_anual end,
+      'vencimento_anual', v_venc_anual, -- o primeiro entre as categorias (o de cada uma está no anual dela)
       'anual', v_anual
     )
   );
@@ -640,7 +698,8 @@ $$;
 
 
 -- ---------------------------------------------------------------------
--- 7. Permissões: as funções novas são só do sistema
+-- 8. Permissões: as funções novas são só do sistema
 -- ---------------------------------------------------------------------
 revoke all on function interno.meses_cobrados_do_anual(public.categoria_contribuicao, date[]) from public, anon, authenticated;
 revoke all on function interno.anotar_geracao_isenta(integer, date) from public, anon, authenticated;
+revoke all on function interno.ja_tinha_o_mes(uuid, date, boolean) from public, anon, authenticated;
