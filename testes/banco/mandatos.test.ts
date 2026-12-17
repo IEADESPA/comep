@@ -147,7 +147,7 @@ describe('Fase 4.4 — mandatos e perfis automáticos', () => {
       await assert.rejects(registrar(presidencia, [{ cargo: 'conselheiro_fiscal', pessoa: p[2] }], 'current_date + 1', 'current_date + 1450'), erroComCodigo(BLOQUEADO_PELO_BANCO))
     })
 
-    it('todos com login veem a diretoria (o que vale agora e o histórico), até o associado sem cargo', async () => {
+    it('quem é do COMEP vê a diretoria (o que vale agora e o histórico), até o associado sem cargo', async () => {
       // o 5º associado não tem cargo nem perfil: não lê o cadastro dos outros, mas vê o nome de quem tem cargo
       const r = await chamar(u[4], "select nome, cargo, vigente from public.vw_mandatos where cargo = 'presidente'")
       assert.deepEqual(r.rows, [{ nome: 'Associado 1', cargo: 'presidente', vigente: true }])
