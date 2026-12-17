@@ -116,9 +116,9 @@ describe('Fase 5.5, parte 13 — o termo de uso de dados e a privacidade', () =>
   })
 
   it('Meu perfil › Privacidade: os meus dados, o pedido de exclusão (a secretaria responde) e quem mexeu nos dados', async () => {
-    const dados = ((await chamar(ministro, 'select public.meus_dados() as d')).rows[0] as { d: { cadastro: { nome: string }; termos_aceitos: unknown[] } }).d
+    const dados = ((await chamar(ministro, 'select public.meus_dados() as d')).rows[0] as { d: { cadastro: { nome: string }; termos: unknown[] } }).d
     assert.equal(dados.cadastro.nome, 'Ministro de Teste')
-    assert.equal(dados.termos_aceitos.length, 2)
+    assert.equal(dados.termos.length, 2)
     await assert.rejects(chamar(ministro, "select public.pedir_exclusao('')"), erroComCodigo(BLOQUEADO_PELO_BANCO))
     const pedido = ((await chamar(ministro, "select public.pedir_exclusao('Quero que apaguem o meu telefone antigo.') as id")).rows[0] as { id: string }).id
     await assert.rejects(chamar(ministro, "select public.pedir_exclusao('De novo.')"), erroComCodigo(BLOQUEADO_PELO_BANCO))
@@ -133,6 +133,10 @@ describe('Fase 5.5, parte 13 — o termo de uso de dados e a privacidade', () =>
     }).p
     assert.equal(p.pedidos[0].situacao, 'atendido')
     assert.ok(p.quem_mexeu.some((x) => x.quem === 'Secretaria de Teste' && x.o_que === 'o seu cadastro'))
+    // no arquivo baixado, a mesma mudança vem sem o nome de quem mexeu (o resto do arquivo: meus_dados.test.ts)
+    const baixado = ((await chamar(ministro, 'select public.meus_dados() as d')).rows[0] as { d: { historico: { tipo: string; quem: string; campos?: string[] }[] } }).d
+    assert.ok(baixado.historico.some((x) => x.tipo === 'cadastro' && x.quem === 'O COMEP' && x.campos?.includes('telefone')))
+    assert.doesNotMatch(JSON.stringify(baixado), /Secretaria de Teste/)
     // a ficha: a secretaria vê se ele quer receber pelo WhatsApp; o ministro não vê a de outro
     const w = ((await chamar(secretaria, 'select public.privacidade_de($1) as w', [pessoaMinistro])).rows[0] as { w: { receber_whatsapp: boolean } }).w
     assert.equal(w.receber_whatsapp, false)
