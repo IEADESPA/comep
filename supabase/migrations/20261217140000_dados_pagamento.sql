@@ -5,10 +5,14 @@
 -- A chave PIX, em nome de quem ela está, o banco, a agência e a conta do COMEP, numa tabela própria de uma linha:
 --   * lê quem é do COMEP (interno.sou_do_comep, a mesma regra da diretoria e das assembleias). O visitante do site não: por
 --     isso ela não fica na dados_comep, que é pública;
---   * só a tesouraria e a presidência mudam. Toda mudança fica na auditoria, com o antes e o depois, e avisa a presidência no
---     sino, inclusive quem mudou. O aviso diz o que mudou, nunca a chave nem a conta;
+--   * só a tesouraria e a presidência mudam, e só por salvar_dados_pagamento, que recusa quando os dados mudaram depois de a
+--     tela abrir. Toda mudança fica na auditoria, com o antes e o depois, e avisa a presidência no sino, inclusive quem mudou.
+--     O aviso diz o que mudou, nunca a chave nem a conta;
 --   * a chave é da conta do COMEP: o CNPJ, um e-mail, um telefone ou a aleatória. A do CPF de uma pessoa não entra. Cada tipo
 --     tem o formato do PIX (o manual do Banco Central), que o código "copia e cola" leva igual (src/utilitarios/pix.ts).
+--
+-- Quem é a presidência de hoje, com o perfil dado à mão ou o do mandato, já estava em quem_responde_ao_titular: a regra sai dele
+-- para uma função que recebe os perfis (interno.pessoas_com_perfil_ou_cargo), e ele passa a chamá-la, com o mesmo resultado.
 --
 -- A linha nasce vazia: quem informa a chave e a conta é a tesouraria, pela tela. Nenhum outro dado muda, e o site de antes
 -- funciona com o banco novo. A volta está no plano de volta do PR. O teste: testes/banco/dados_pagamento.test.ts.
@@ -35,7 +39,9 @@ create table public.dados_pagamento (
     case pix_tipo
       when 'cnpj' then pix_chave ~ '^[0-9A-Z]{14}$' and interno.cnpj_valido(pix_chave)
       when 'email' then char_length(pix_chave) <= 77 and pix_chave ~ '^[a-z0-9.!#$%&''*+/=?^_`{|}~-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$'
-      when 'telefone' then pix_chave ~ '^\+55[1-9][0-9]{9,10}$'
+      -- o DDD que existe; depois, o celular (o 9 e mais 8 números) ou o fixo (8 números, de 2 a 5 no começo)
+      when 'telefone' then pix_chave ~ ('^\+55(1[1-9]|2[12478]|3[1-578]|4[1-9]|5[1345]|6[1-9]|7[134579]|8[1-9]|9[1-9])'
+                                        || '(9[0-9]{8}|[2-5][0-9]{7})$')
       when 'aleatoria' then pix_chave ~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
       else true
     end
@@ -76,7 +82,90 @@ create trigger limpar_dados_pagamento
 
 
 -- ---------------------------------------------------------------------
--- 3. Toda mudança avisa a presidência
+-- 3. Salvar: só por aqui. A tela manda o instante da última mudança que ela viu (atualizado_em); se os dados mudaram depois,
+--    recusa, para a tela aberta antes não devolver a chave velha (como interno.corrigir_fim_mandato)
+-- ---------------------------------------------------------------------
+create function interno.salvar_dados_pagamento(
+  p_visto timestamptz, p_pix_tipo text, p_pix_chave text, p_pix_nome text, p_banco text, p_agencia text, p_conta text
+)
+returns public.dados_pagamento
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_linha public.dados_pagamento;
+begin
+  if not (select interno.tenho_perfil('tesouraria', 'presidencia')) then
+    raise exception 'Só a tesouraria e a presidência mudam os dados para pagar.' using errcode = '42501';
+  end if;
+  select * into v_linha from public.dados_pagamento where id for update;
+  if v_linha.atualizado_em is distinct from p_visto then
+    raise exception 'Estes dados mudaram enquanto a tela estava aberta. Confira e salve de novo.' using errcode = 'P0001';
+  end if;
+  update public.dados_pagamento
+  set pix_tipo = p_pix_tipo, pix_chave = p_pix_chave, pix_nome = p_pix_nome, banco = p_banco, agencia = p_agencia, conta = p_conta
+  where id
+  returning * into v_linha;
+  return v_linha;
+end;
+$$;
+comment on function interno.salvar_dados_pagamento(timestamptz, text, text, text, text, text, text) is
+  'Muda os dados para pagar (só a tesouraria e a presidência) e devolve o que ficou gravado. Recusa quando eles mudaram depois de p_visto.';
+
+create function public.salvar_dados_pagamento(
+  p_visto timestamptz, p_pix_tipo text, p_pix_chave text, p_pix_nome text, p_banco text, p_agencia text, p_conta text
+)
+returns public.dados_pagamento
+language sql
+security invoker
+set search_path = ''
+as $$
+  select * from interno.salvar_dados_pagamento(p_visto, p_pix_tipo, p_pix_chave, p_pix_nome, p_banco, p_agencia, p_conta);
+$$;
+
+
+-- ---------------------------------------------------------------------
+-- 4. Quem tem um perfil hoje: o dado à mão ou o do cargo do mandato (a regra que era só de quem_responde_ao_titular)
+-- ---------------------------------------------------------------------
+create function interno.pessoas_com_perfil_ou_cargo(p_perfis public.perfil_acesso[])
+returns uuid[]
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce(array_agg(distinct x.pessoa_id), '{}')
+  from (
+    select pa.pessoa_id
+    from public.perfis_acesso pa
+    join public.pessoas p on p.id = pa.pessoa_id and p.arquivado_em is null
+    where pa.arquivado_em is null and pa.perfil = any (p_perfis) and not interno.saiu_do_comep(pa.pessoa_id)
+    union all
+    select m.pessoa_id
+    from public.mandatos m
+    join public.pessoas p on p.id = m.pessoa_id and p.arquivado_em is null
+    join public.associados a on a.pessoa_id = m.pessoa_id and a.arquivado_em is null and a.situacao = 'ativo'
+    where m.arquivado_em is null and current_date between m.inicio and interno.fim_efetivo(m)
+      and interno.perfis_do_cargo(m.cargo) && p_perfis
+  ) x;
+$$;
+comment on function interno.pessoas_com_perfil_ou_cargo(public.perfil_acesso[]) is
+  'As pessoas com um dos perfis da diretoria hoje, dado à mão ou vindo do cargo do mandato vigente, sem quem saiu do COMEP.';
+
+create or replace function interno.quem_responde_ao_titular()
+returns uuid[]
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select interno.pessoas_com_perfil_ou_cargo(array['secretaria', 'presidencia']::public.perfil_acesso[]);
+$$;
+
+
+-- ---------------------------------------------------------------------
+-- 5. Toda mudança avisa a presidência
 -- ---------------------------------------------------------------------
 create function interno.avisar_dados_pagamento()
 returns trigger
@@ -95,7 +184,7 @@ begin
   select p.nome into v_nome from public.pessoas p where p.usuario_id = auth.uid();
   -- sem a chave do aviso (o null): cada mudança é um aviso novo
   perform interno.notificar(
-    interno.pessoas_com_perfil(array['presidencia']::public.perfil_acesso[]), 'recado', 'Os dados para pagar mudaram',
+    interno.pessoas_com_perfil_ou_cargo(array['presidencia']::public.perfil_acesso[]), 'recado', 'Os dados para pagar mudaram',
     coalesce(v_nome || ' mudou ', 'Mudou ')
       || case when v_pix and v_conta then 'a chave PIX e a conta' when v_pix then 'a chave PIX' else 'a conta' end
       || ', em Configurações › Pagamentos. Confira se '
@@ -112,18 +201,18 @@ create trigger avisar_dados_pagamento
 
 
 -- ---------------------------------------------------------------------
--- 4. Quem lê e quem muda
+-- 6. Quem lê e quem muda: a tabela só se lê; mudar é pela função, que confere o perfil
 -- ---------------------------------------------------------------------
-revoke all on function interno.limpar_dados_pagamento(), interno.avisar_dados_pagamento() from public, anon, authenticated;
+revoke all on function interno.limpar_dados_pagamento(), interno.avisar_dados_pagamento(),
+  interno.pessoas_com_perfil_ou_cargo(public.perfil_acesso[]) from public, anon, authenticated;
+revoke all on function interno.salvar_dados_pagamento(timestamptz, text, text, text, text, text, text),
+  public.salvar_dados_pagamento(timestamptz, text, text, text, text, text, text) from public, anon;
+grant execute on function interno.salvar_dados_pagamento(timestamptz, text, text, text, text, text, text),
+  public.salvar_dados_pagamento(timestamptz, text, text, text, text, text, text) to authenticated;
 
 revoke all on public.dados_pagamento from anon, authenticated;
 grant select on public.dados_pagamento to authenticated;
-grant update (pix_tipo, pix_chave, pix_nome, banco, agencia, conta) on public.dados_pagamento to authenticated;
 alter table public.dados_pagamento enable row level security;
 
 create policy "dados para pagar: quem é do COMEP vê"
   on public.dados_pagamento for select to authenticated using ((select interno.sou_do_comep()));
-create policy "dados para pagar: tesouraria e presidência mudam"
-  on public.dados_pagamento for update to authenticated
-  using ((select interno.tenho_perfil('tesouraria', 'presidencia')))
-  with check ((select interno.tenho_perfil('tesouraria', 'presidencia')));
