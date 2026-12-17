@@ -17,5 +17,7 @@ tirado dos diários; não conta a espera da verificação no GitHub. As tarefas 
 | 16/12/2026 | #164 | Sair e entrar com o servidor lento | 1 | 0,25 | -75% |
 | 17/12/2026 | #147 | Diretoria das igrejas: os menores da reconferência | 4 | 4,8 | +20% |
 | 17/12/2026 | #161 | Diretoria das igrejas: o limite do nome | 2 | 0,6 | -70% |
+| 17/12/2026 | #171 | Diretoria das igrejas: avisar quando o acesso fica como está | 2 | 0,7 | -65% |
+| 17/12/2026 | #176 | Diretoria das igrejas: o presidente reeleito | 2 | 0,9 | -55% |
 
-**Soma até 17/12/2026:** 35 h estimadas e 19,65 h reais (-44%).
+**Soma até 17/12/2026:** 39 h estimadas e 21,25 h reais (-46%).

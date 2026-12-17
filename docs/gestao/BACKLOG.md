@@ -1,6 +1,6 @@
 # Backlog
 
-> Gerado do GitHub (issues e milestones) em 17/12/2026 09:23 por `C:/MCP/bancada/gestao/sincronizar-backlog.mjs`.
+> Gerado do GitHub (issues e milestones) em 17/12/2026 10:11 por `C:/MCP/bancada/gestao/sincronizar-backlog.mjs`.
 > Não edite à mão: mude a issue no GitHub e rode o script de novo. Regras: `C:/MCP/bancada/gestao/`.
 
 ## Iniciação e planejamento — 14/11/2026
@@ -70,7 +70,7 @@ Situação: 1 de 7 tarefas feitas. Estimado: 12,5 h; real: 0 h.
 
 ## Onda 1 — Financeiro automático e prazos — 31/12/2026
 
-Situação: 9 de 20 tarefas feitas. Estimado: 84,5 h; real: 11,7 h.
+Situação: 11 de 20 tarefas feitas. Estimado: 84,5 h; real: 11,7 h.
 
 | # | Tarefa | Prioridade | Estimativa | Real | Situação |
 | --- | --- | --- | --- | --- | --- |
@@ -81,8 +81,6 @@ Situação: 9 de 20 tarefas feitas. Estimado: 84,5 h; real: 11,7 h.
 | [#132](https://github.com/IEADESPA/comep/issues/132) | O aplicativo instalado: guardar as telas e avisar a versão nova sem perder o que foi digitado | Should | 4 h | — | aberta |
 | [#144](https://github.com/IEADESPA/comep/issues/144) | Cobrança: os menores do portão (a trava R2 depois da liberação, o dia de vencimento mudado e os limites sem teste) | Should | 5 h | — | aberta |
 | [#160](https://github.com/IEADESPA/comep/issues/160) | Diretoria das igrejas: a dúvida sobre quem preside vira pendência da secretaria, com prazo de 7 dias | Should | 4 h | — | aberta |
-| [#171](https://github.com/IEADESPA/comep/issues/171) | Diretoria das igrejas: avisar a secretaria quando o nome na ata deixa o acesso como está | Should | 2 h | 0,7 h | aberta |
-| [#176](https://github.com/IEADESPA/comep/issues/176) | Diretoria das igrejas: o presidente reeleito com o nome escrito à mão continua com o acesso | Should | 2 h | 0,9 h | aberta |
 | [#177](https://github.com/IEADESPA/comep/issues/177) | Diretoria das igrejas: conferir a eleição parcial pela aba Documentos mostra o que acontece com o acesso | Should | 1,5 h | — | aberta |
 | [#149](https://github.com/IEADESPA/comep/issues/149) | Recibo da igreja: o acesso acompanha o mandato e o CNPJ do COMEP fica guardado no recibo | Could | 3 h | — | aberta |
 | [#127](https://github.com/IEADESPA/comep/issues/127) | Onda 1: as telas do recibo numerado e da busca da igreja (rodada 39) | Must | 10 h | — | feita |
@@ -92,6 +90,8 @@ Situação: 9 de 20 tarefas feitas. Estimado: 84,5 h; real: 11,7 h.
 | [#142](https://github.com/IEADESPA/comep/issues/142) | O sino desmarca o aviso já lido quando a leitura chega depois do toque | Should | 1,5 h | 2,1 h | feita |
 | [#147](https://github.com/IEADESPA/comep/issues/147) | Diretoria: os menores da reconferência 2 (o nome do cargo de presidente, o acesso na parcial e os testes que faltam) | Should | 4 h | 4,8 h | feita |
 | [#161](https://github.com/IEADESPA/comep/issues/161) | Diretoria das igrejas: o limite do nome que sobrou da #147 (bancada privada) | Should | 2 h | 0,6 h | feita |
+| [#171](https://github.com/IEADESPA/comep/issues/171) | Diretoria das igrejas: avisar a secretaria quando o nome na ata deixa o acesso como está | Should | 2 h | 0,7 h | feita |
+| [#176](https://github.com/IEADESPA/comep/issues/176) | Diretoria das igrejas: o presidente reeleito com o nome escrito à mão continua com o acesso | Should | 2 h | 0,9 h | feita |
 | [#143](https://github.com/IEADESPA/comep/issues/143) | O sino: o toque que falha fica como lido sem aviso, e o "Marcar todos" marca o aviso que chegou depois | Could | 2 h | 1,1 h | feita |
 | [#154](https://github.com/IEADESPA/comep/issues/154) | A aprovação do pedido não avisa o ministro no sino, e o Meu pedido não se atualiza | SEM PRIORIDADE | 3 h | — | feita |
 
