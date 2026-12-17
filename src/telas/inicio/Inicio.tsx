@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { Aviso, Carregando, ErroDaConta } from '../../componentes/Basicos'
+import { Aviso, Carregando, ErroDaConta, MostrarCarga, MostrarResumo, SemCadastro } from '../../componentes/Basicos'
 import { Icone, Ladrilho } from '../../componentes/Icone'
 import { ehDaDiretoria, perfisEfetivos } from '../../componentes/menu'
 import { ok } from '../../dados/cliente'
@@ -44,14 +44,7 @@ export function Inicio() {
         </Aviso>
       )
     case 'sem_cadastro':
-      return (
-        <Aviso titulo="Cadastro não encontrado">
-          <p>
-            O seu login ({estado.sessao.email ?? 'sem e-mail'}) ainda não está ligado a um cadastro no Conselho. Procure a
-            secretaria.
-          </p>
-        </Aviso>
-      )
+      return <SemCadastro email={estado.sessao.email} />
     case 'erro':
       return <ErroDaConta mensagem={resultado.mensagem} tentarDeNovo={recarregarConta} />
     case 'ok':
@@ -159,24 +152,22 @@ export function ConviteIgreja({ pessoaId }: { pessoaId: string }) {
 
 // ---------------------------------------------------------------------
 
-function ParaVoce({ conta, titulo }: { conta: MinhaConta; titulo: string }) {
-  const [carga] = useCarregar(async () => ok(await paraVoce(conta)))
+export function ParaVoce({ conta, titulo }: { conta: MinhaConta; titulo: string }) {
+  const [carga, recarregar] = useCarregar(() => paraVoce(conta), { manterNaFalhaDaRecarga: true })
   return (
     <section className="bloco bloco-pv" aria-labelledby="titulo-para-voce">
       <h2 id="titulo-para-voce">{titulo}</h2>
-      {carga.situacao !== 'ok' ? (
-        <Carregando />
-      ) : carga.dados.length === 0 ? (
-        <p className="pv-vazio">Nada esperando por você agora.</p>
-      ) : (
-        <ul className="pv-lista" aria-labelledby="titulo-para-voce">
-          {carga.dados.map((item) => (
-            <li key={item.chave}>
-              <LinhaParaVoce item={item} />
-            </li>
-          ))}
-        </ul>
-      )}
+      <MostrarResumo carga={carga} recarregar={recarregar} vazio={<p className="pv-vazio">Nada esperando por você agora.</p>}>
+        {(itens) => (
+          <ul className="pv-lista" aria-labelledby="titulo-para-voce">
+            {itens.map((item) => (
+              <li key={item.chave}>
+                <LinhaParaVoce item={item} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </MostrarResumo>
     </section>
   )
 }
@@ -201,37 +192,35 @@ function LinhaParaVoce({ item }: { item: ItemParaVoce }) {
   )
 }
 
-function Agenda({ conta }: { conta: MinhaConta }) {
-  const [carga] = useCarregar(async () => ok(await agendaProxima(conta.perfis)))
+export function Agenda({ conta }: { conta: MinhaConta }) {
+  const [carga, recarregar] = useCarregar(() => agendaProxima(conta.perfis), { manterNaFalhaDaRecarga: true })
   return (
     <section className="bloco" aria-labelledby="titulo-agenda">
       <h2 id="titulo-agenda">Hoje e próximos dias</h2>
-      {carga.situacao !== 'ok' ? (
-        <Carregando />
-      ) : carga.dados.length === 0 ? (
-        <p className="pv-vazio">Nada marcado para os próximos dias.</p>
-      ) : (
-        <ul className="agenda-lista" aria-labelledby="titulo-agenda">
-          {carga.dados.map((a) => {
-            const { dia, mes } = diaEMes(a.inicio)
-            return (
-              <li key={a.chave}>
-                <Link to={a.para} className="agenda-item">
-                  <span className={`data-caixa area-${a.area}`} aria-hidden="true">
-                    <strong>{dia}</strong>
-                    <span>{mes}</span>
-                  </span>
-                  <span className="agenda-corpo">
-                    <span className="somente-leitor">{`${dia}/${mes}: `}</span>
-                    <strong>{a.titulo}</strong>
-                    {a.detalhe && <span>{a.detalhe}</span>}
-                  </span>
-                </Link>
-              </li>
-            )
-          })}
-        </ul>
-      )}
+      <MostrarResumo carga={carga} recarregar={recarregar} vazio={<p className="pv-vazio">Nada marcado para os próximos dias.</p>}>
+        {(itens) => (
+          <ul className="agenda-lista" aria-labelledby="titulo-agenda">
+            {itens.map((a) => {
+              const { dia, mes } = diaEMes(a.inicio)
+              return (
+                <li key={a.chave}>
+                  <Link to={a.para} className="agenda-item">
+                    <span className={`data-caixa area-${a.area}`} aria-hidden="true">
+                      <strong>{dia}</strong>
+                      <span>{mes}</span>
+                    </span>
+                    <span className="agenda-corpo">
+                      <span className="somente-leitor">{`${dia}/${mes}: `}</span>
+                      <strong>{a.titulo}</strong>
+                      {a.detalhe && <span>{a.detalhe}</span>}
+                    </span>
+                  </Link>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </MostrarResumo>
     </section>
   )
 }
@@ -267,9 +256,9 @@ function CredencialNoInicio({ conta }: { conta: MinhaConta }) {
 // Quem ainda não tem perfil (candidato à associação)
 // ---------------------------------------------------------------------
 
-function InicioSemPerfil({ pessoaId }: { pessoaId: string }) {
+export function InicioSemPerfil({ pessoaId }: { pessoaId: string }) {
   const { recarregarConta } = useSessao()
-  const [carga] = useCarregar(() => meuPedido(pessoaId))
+  const [carga, recarregar] = useCarregar(() => meuPedido(pessoaId))
   const { aberta: cargaAberta, ate: fimDaCarga, carregando } = useCargaInicial()
   const pedido = carga.situacao === 'ok' ? carga.dados : null
   // aprovado: a conta ganha o perfil de ministro, e o Início vira o do ministro (com as boas-vindas, nos 7 dias)
@@ -295,10 +284,17 @@ function InicioSemPerfil({ pessoaId }: { pessoaId: string }) {
           <h2 id="titulo-pedido-inicio">O seu pedido de associação</h2>
           {selo && <span className="so-computador">{selo}</span>}
         </div>
-        <PassosDoPedido pedido={pedido} cargaAberta={cargaAberta} />
-        <Link to="/meu-pedido" className="link-forte">
-          {semPedido ? 'Fazer o meu pedido →' : 'Ver o meu pedido →'}
-        </Link>
+        {/* sem a resposta do pedido, nem os passos nem o "Fazer o meu pedido": a pessoa pode já ter pedido */}
+        <MostrarCarga carga={carga} recarregar={recarregar}>
+          {() => (
+            <>
+              <PassosDoPedido pedido={pedido} cargaAberta={cargaAberta} />
+              <Link to="/meu-pedido" className="link-forte">
+                {semPedido ? 'Fazer o meu pedido →' : 'Ver o meu pedido →'}
+              </Link>
+            </>
+          )}
+        </MostrarCarga>
       </section>
       <div className="inicio-pedido-lado">
         {cargaAberta && fimDaCarga && <FaixaDaFundacao ate={fimDaCarga} />}

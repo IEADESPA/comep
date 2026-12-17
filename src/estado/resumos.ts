@@ -1,47 +1,61 @@
 // Resumos das telas novas (Fase 5.5): o "Precisa de você" do Início e a agenda dos próximos dias. Tudo vem das
 // funções do sistema (src/dados). Os avisos do sino vêm da tabela de notificações (parte 11: useSino.ts).
-// Cada parte que falhar (ou que o perfil não pode ver) só fica de fora; o resto aparece.
+// A parte que falha não derruba as outras: o resto aparece, e a tela diz o que não chegou (issue #179). O módulo que
+// ainda está "Em breve" não é consultado: quem decide é o `pronto` do menu, e a consulta volta quando ele abrir.
 import type { Area, NomeIcone } from '../componentes/Icone'
-import { ITENS_MENU, perfisEfetivos, podeVer } from '../componentes/menu'
+import { emBreve, ITENS_MENU, perfisEfetivos, podeVer } from '../componentes/menu'
 import { despesasAguardando } from '../dados/caixa'
-import type { Resultado } from '../dados/cliente'
+import { falha, ok, type Resultado } from '../dados/cliente'
 import { listarEsclarecimentos, mesesDoConselho } from '../dados/conselhoFiscal'
 import { listarEncontros, minhaParticipacao, minhasFaltas, SIGLA_DO_TIPO, listarJustificativas } from '../dados/encontros'
 import { listarEventos } from '../dados/eventos'
 import { cobrancasEmAbertoDe, exercicioDe, informesPendentes, situacaoDe } from '../dados/financeiro'
-import { listarPedidosCorrecao, minhaIgreja, type MinhaIgrejaResumo } from '../dados/igrejas'
+import { listarPedidosCorrecao, minhaIgreja } from '../dados/igrejas'
 import { listarEmprestimos } from '../dados/patrimonio'
 import { contarPedidosParaAnalisar } from '../dados/pedidos'
 import { listarPedidosAge } from '../dados/pedidosAge'
 import type { MinhaConta, Perfil } from '../dados/perfis'
 import { trocasPendentes } from '../dados/portal'
 import { listarVotacoes } from '../dados/votacoes'
+import { erroDaLeitura } from '../utilitarios/carga'
 import { diaMes, formatarData, horaCurta, hojeIso } from '../utilitarios/formatos'
 import { diasEntre, documentoDoItem, fraseParaMandar, listaCurta, NOME_DO_ITEM, pendenciaDaAtivacao, vencimentoMaisProximo } from '../utilitarios/regularizacao'
 
-/** Busca e devolve só os dados (ou null, se deu erro): uma parte que falha não derruba as outras. */
-async function seguro<T>(busca: () => Promise<Resultado<T>>): Promise<T | null> {
-  try {
-    const r = await busca()
-    return r.erro === null ? r.dados : null
-  } catch {
-    return null
+/** O que um bloco do Início mostra: o que chegou e, se uma parte falhou, o nome do que não chegou e o erro. */
+export type Resumo<T> = { itens: T[]; faltou: string[]; erro: string }
+
+/** As buscas de um bloco: a que falha não derruba as outras, e o nome do que ela traria vai para o `faltou`. */
+function buscasDoBloco() {
+  const nomes: (string | null)[] = []
+  let erro = ''
+  return {
+    /** Os dados; null se a busca falhou ou se não é para esta pessoa (`quando` falso: o banco nem é consultado). */
+    async buscar<T>(quando: boolean, oQue: string, busca: () => Promise<Resultado<T>>): Promise<T | null> {
+      if (!quando) return null
+      const posicao = nomes.push(null) - 1
+      const r = await busca().catch(() => falha<T>(null))
+      if (r.erro === null) return r.dados
+      nomes[posicao] = oQue
+      erro = erroDaLeitura(r.erro)
+      return null
+    },
+    /** O bloco, com o que faltou na ordem das buscas. Se nada chegou, é o erro: não há o que mostrar. */
+    resumo<T>(itens: T[]): Resultado<Resumo<T>> {
+      const faltou = nomes.filter((n) => n !== null)
+      return nomes.length > 0 && faltou.length === nomes.length ? { dados: null, erro } : ok({ itens, faltou, erro })
+    },
   }
 }
 
+/** O perfil vê o módulo, e ele já entrou no sistema. */
 const vejo = (caminho: string, perfis: readonly Perfil[]) => {
   const item = ITENS_MENU.find((i) => i.caminho === caminho)
-  return item ? podeVer(item, perfis) : false
+  return item ? podeVer(item, perfis) && !emBreve(caminho) : false
 }
 
 const tem = (perfis: readonly Perfil[], ...quais: Perfil[]) => quais.some((p) => perfis.includes(p))
 
 const plural = (n: number, um: string, varios: string) => (n === 1 ? `1 ${um}` : `${n} ${varios}`)
-
-/** A igreja do pastor (a que ele preside, mesmo suspensa, ou a que cadastrou e está em análise): só para o ministro. */
-async function igrejaDoPastor(perfis: readonly Perfil[]): Promise<MinhaIgrejaResumo | null> {
-  return perfisEfetivos(perfis).has('ministro') ? seguro(minhaIgreja) : null
-}
 
 const diasPara = (hoje: string, ate: string) => {
   const n = diasEntre(hoje, ate)
@@ -58,8 +72,8 @@ export type ItemParaVoce = {
   icone: NomeIcone
   /** a parte em negrito */
   forte: string
-  /** o resto (na linha de baixo, no notebook) */
-  texto: string
+  /** o resto (na linha de baixo, no notebook); null quando não dá para saber */
+  texto: string | null
   /** o botão à direita */
   acao: string
   para: string
@@ -69,13 +83,14 @@ export type ItemParaVoce = {
   contagem?: boolean
 }
 
-export async function paraVoce(conta: MinhaConta): Promise<ItemParaVoce[]> {
+export async function paraVoce(conta: MinhaConta): Promise<Resultado<Resumo<ItemParaVoce>>> {
   const { perfis, pessoaId } = conta
   const ministro = perfisEfetivos(perfis).has('ministro')
   const cadastro = tem(perfis, 'secretaria', 'presidencia')
   const financas = tem(perfis, 'tesouraria', 'presidencia')
   const agora = new Date().toISOString()
   const hoje = hojeIso()
+  const { buscar, resumo } = buscasDoBloco()
 
   const [
     votacoes,
@@ -95,22 +110,22 @@ export async function paraVoce(conta: MinhaConta): Promise<ItemParaVoce[]> {
     mesesConselho,
     perguntasConselho,
   ] = await Promise.all([
-    vejo('/votacoes', perfis) ? seguro(listarVotacoes) : null,
-    vejo('/assembleias', perfis) ? seguro(listarPedidosAge) : null,
-    ministro ? seguro(minhasFaltas) : null,
-    ministro ? seguro(listarEncontros) : null,
-    ministro ? seguro(() => situacaoDe(pessoaId)) : null,
-    ministro ? seguro(() => cobrancasEmAbertoDe(pessoaId)) : null,
-    ministro ? seguro(listarEventos) : null,
-    cadastro ? seguro(contarPedidosParaAnalisar) : null,
-    cadastro ? seguro(trocasPendentes) : null,
-    cadastro ? seguro(() => listarPedidosCorrecao({ pendentes: true })) : null,
-    cadastro ? seguro(listarJustificativas) : null,
-    cadastro ? seguro(listarEmprestimos) : null,
-    tem(perfis, 'presidencia') ? seguro(despesasAguardando) : null,
-    financas ? seguro(informesPendentes) : null,
-    tem(perfis, 'conselho_fiscal') ? seguro(() => mesesDoConselho(exercicioDe(hoje))) : null,
-    financas ? seguro(() => listarEsclarecimentos()) : null,
+    buscar(vejo('/votacoes', perfis), 'as votações', listarVotacoes),
+    buscar(vejo('/assembleias', perfis), 'os pedidos de AGE', listarPedidosAge),
+    buscar(ministro && vejo('/assembleias', perfis), 'as suas faltas nas assembleias', minhasFaltas),
+    buscar(ministro && vejo('/assembleias', perfis), 'as próximas assembleias', listarEncontros),
+    buscar(ministro, 'a situação da sua contribuição', () => situacaoDe(pessoaId)),
+    buscar(ministro, 'a sua próxima contribuição', () => cobrancasEmAbertoDe(pessoaId)),
+    buscar(ministro && vejo('/eventos', perfis), 'os eventos', listarEventos),
+    buscar(cadastro, 'os pedidos de associação', contarPedidosParaAnalisar),
+    buscar(cadastro, 'os pedidos de troca de igreja', trocasPendentes),
+    buscar(cadastro, 'os pedidos de correção no cadastro', () => listarPedidosCorrecao({ pendentes: true })),
+    buscar(cadastro && vejo('/assembleias', perfis), 'as justificativas de falta', listarJustificativas),
+    buscar(cadastro && vejo('/patrimonio', perfis), 'os empréstimos do patrimônio', listarEmprestimos),
+    buscar(tem(perfis, 'presidencia'), 'as despesas para autorizar', despesasAguardando),
+    buscar(financas, 'os comprovantes de pagamento', informesPendentes),
+    buscar(tem(perfis, 'conselho_fiscal'), 'os meses para o Conselho Fiscal analisar', () => mesesDoConselho(exercicioDe(hoje))),
+    buscar(financas, 'as perguntas do Conselho Fiscal', () => listarEsclarecimentos()),
   ])
 
   const itens: ItemParaVoce[] = []
@@ -210,10 +225,10 @@ export async function paraVoce(conta: MinhaConta): Promise<ItemParaVoce[]> {
   const proxima = (encontros ?? [])
     .filter((e) => e.situacao === 'convocado' && e.inicio >= agora)
     .sort((a, b) => a.inicio.localeCompare(b.inicio))[0]
-  if (proxima) {
-    const participacao = await seguro(() => minhaParticipacao(proxima.id, pessoaId))
+  const participacao = proxima && (await buscar(true, 'a sua presença na assembleia', () => minhaParticipacao(proxima.id, pessoaId)))
+  if (proxima && participacao) {
     const qual = proxima.tipo === 'reuniao_mensal' ? 'na reunião mensal' : `na ${SIGLA_DO_TIPO[proxima.tipo]}`
-    const confirmou = Boolean(participacao?.confirmou_em)
+    const confirmou = Boolean(participacao.confirmou_em)
     itens.push({
       chave: `encontro-${proxima.id}`,
       area: 'assembleias',
@@ -239,7 +254,7 @@ export async function paraVoce(conta: MinhaConta): Promise<ItemParaVoce[]> {
     })
   }
   // A regularização da igreja (Fase 5.5): suspensa, nos dias depois da ativação, vencendo nos próximos 60 dias ou em análise
-  const igreja = await igrejaDoPastor(perfis)
+  const igreja = await buscar(ministro, 'a situação da sua igreja', minhaIgreja)
   // os dias depois da ativação (a regra 1, confirmada em 27/11/2026): a igreja ainda não está suspensa
   const emRegularizacao = igreja ? pendenciaDaAtivacao(igreja.situacao) : null
   if (igreja?.cadastro === 'em_analise') {
@@ -285,13 +300,15 @@ export async function paraVoce(conta: MinhaConta): Promise<ItemParaVoce[]> {
   }
   if (situacao && !situacao.jubilado) {
     if (situacao.em_dia) {
-      const proximaCobranca = (abertas ?? []).find((c) => c.vencimento >= hoje)
+      const proximaCobranca = abertas?.find((c) => c.vencimento >= hoje)
+      // as cobranças que não chegaram: a linha não afirma que não há nenhuma
+      const semProxima = abertas ? 'Nenhuma contribuição em aberto' : null
       itens.push({
         chave: 'contribuicao',
         area: 'financas',
         icone: 'mensalidade',
         forte: 'Você está em dia.',
-        texto: proximaCobranca ? `Próxima contribuição em ${formatarData(proximaCobranca.vencimento).slice(0, 5)}` : 'Nenhuma contribuição em aberto',
+        texto: proximaCobranca ? `Próxima contribuição em ${formatarData(proximaCobranca.vencimento).slice(0, 5)}` : semProxima,
         acao: 'Ver',
         para: '/minhas-mensalidades',
       })
@@ -307,7 +324,7 @@ export async function paraVoce(conta: MinhaConta): Promise<ItemParaVoce[]> {
       })
     }
   }
-  return itens
+  return resumo(itens)
 }
 
 // ---------------------------------------------------------------------
@@ -316,12 +333,13 @@ export async function paraVoce(conta: MinhaConta): Promise<ItemParaVoce[]> {
 
 export type ItemAgenda = { chave: string; area: Area; inicio: string; titulo: string; detalhe: string; para: string }
 
-export async function agendaProxima(perfis: readonly Perfil[]): Promise<ItemAgenda[]> {
+export async function agendaProxima(perfis: readonly Perfil[]): Promise<Resultado<Resumo<ItemAgenda>>> {
   const agora = new Date()
   const inicioDoDia = new Date(agora.getTime() - 6 * 3_600_000).toISOString() // o que começou hoje ainda aparece
+  const { buscar, resumo } = buscasDoBloco()
   const [encontros, eventos] = await Promise.all([
-    vejo('/assembleias', perfis) ? seguro(listarEncontros) : null,
-    vejo('/eventos', perfis) ? seguro(listarEventos) : null,
+    buscar(vejo('/assembleias', perfis), 'as assembleias', listarEncontros),
+    buscar(vejo('/eventos', perfis), 'os eventos', listarEventos),
   ])
   const itens: ItemAgenda[] = [
     ...(encontros ?? [])
@@ -345,5 +363,5 @@ export async function agendaProxima(perfis: readonly Perfil[]): Promise<ItemAgen
         para: `/eventos/${e.id}`,
       })),
   ]
-  return itens.sort((a, b) => a.inicio.localeCompare(b.inicio)).slice(0, 4)
+  return resumo(itens.sort((a, b) => a.inicio.localeCompare(b.inicio)).slice(0, 4))
 }
