@@ -2,7 +2,8 @@
 // rodar um gancho de verdade de src/ sem navegador: o gancho é chamado como numa tela; depois de cada desenho, rodam os
 // efeitos cujas dependências mudaram (com a limpeza do anterior antes); cada setState que muda o valor pede outro
 // desenho, que acontece na fila de promessas, como no React. O teste liga este arquivo no lugar do 'react' ao montar o
-// gancho (montar.ts, `trocas`) e pega o `montarGancho` do mesmo módulo montado.
+// gancho (montar.ts, `trocas`) e pega o `montarGancho` do mesmo módulo montado. Para uma tela inteira, com os componentes
+// de dentro, os toques e o foco do teclado, o `montarTela` (no fim).
 
 type Celula = {
   iniciada: boolean
@@ -80,6 +81,14 @@ export function useRef<T>(inicial: T): { current: T } {
   return guardado(() => ({ current: inicial }), [])
 }
 
+export const useLayoutEffect = useEffect
+
+/** Só o valor de agora: nenhum teste muda o que está de fora (ex.: a largura da tela) com a tela montada. */
+export const useSyncExternalStore = <T>(_assinar: unknown, agora: () => T): T => agora()
+
+let ids = 0
+export const useId = (): string => guardado(() => `id-${(ids += 1)}`, [])
+
 /** O contexto, só com o que um provedor de src/estado usa: o teste lê o valor no elemento que o provedor devolve. */
 export const createContext = <T>(valor: T) => ({ Provider: 'provedor' as const, valor })
 export const useContext = <T>(contexto: { valor: T }): T => contexto.valor
@@ -124,6 +133,132 @@ export function montarGancho<A extends unknown[], R>(gancho: (...args: A) => R, 
     desmontar() {
       montado = false
       for (const celula of instancia.celulas) if (typeof celula.limpar === 'function') celula.limpar()
+    },
+  }
+}
+
+/** Um elemento de HTML na tela (ou um componente de fora, como o Link), com o que tem dentro. */
+export type No = { lugar: string; tipo: unknown; props: Record<string, unknown>; filhos: (No | string)[] }
+
+type Elemento = { type: unknown; key?: string | null; props: Record<string, unknown> & { children?: unknown } }
+
+/**
+ * Monta uma tela: cada componente do projeto guarda o seu estado no lugar dele (a chave, ou a posição), como no React, e
+ * sai quando some da tela. O foco do teclado segue as regras do navegador: vai para quem é tocado, para quem aparece com
+ * `autoFocus` e para quem recebe o `focus()` de um ref; perde-se quando o elemento sai da tela ou fica desligado. O
+ * `document` de mentira só tem o `activeElement` e o `body`.
+ */
+export function montarTela(raiz: unknown) {
+  const instancias = new Map<string, Instancia>()
+  let tela: (No | string)[] = []
+  let lugares = new Set<string>()
+  let foco: string | null = null
+  let pedido = true
+  let montada = true
+
+  const pedirDesenho = () => {
+    if (pedido || !montada) return
+    pedido = true
+    queueMicrotask(desenhar)
+  }
+
+  /** Desenha o que vem embaixo de um lugar; `ordem` junta os componentes, os de dentro antes dos de fora. */
+  function descer(no: unknown, lugar: string, ordem: Map<string, Instancia>): (No | string)[] {
+    if (no === null || no === undefined || typeof no === 'boolean') return []
+    if (Array.isArray(no)) return no.flatMap((n, i) => descer(n, `${lugar}/${(n as Elemento | null)?.key ?? i}`, ordem))
+    if (typeof no !== 'object') return [String(no)]
+    const { type, props } = no as Elemento
+    if (typeof type === 'function') {
+      const aqui = `${lugar}<${type.name}>`
+      const instancia = instancias.get(aqui) ?? { celulas: [], posicao: 0, efeitos: [], pedirDesenho }
+      instancias.set(aqui, instancia)
+      instancia.posicao = 0
+      desenhando = instancia
+      let dentro: unknown
+      try {
+        dentro = (type as (p: unknown) => unknown)(props)
+      } finally {
+        desenhando = null
+      }
+      const filhos = descer(dentro, aqui, ordem)
+      ordem.set(aqui, instancia)
+      return filhos
+    }
+    const aqui = `${lugar}<${typeof type === 'string' ? type : '_'}>`
+    const filhos = descer(props.children, aqui, ordem)
+    return typeof type === 'symbol' ? filhos : [{ lugar: aqui, tipo: type, props, filhos }]
+  }
+
+  const todos = (nos: (No | string)[]): No[] => nos.flatMap((n) => (typeof n === 'string' ? [] : [n, ...todos(n.filhos)]))
+  const texto = (n: No | string): string => (typeof n === 'string' ? n : n.filhos.map(texto).join(''))
+
+  function desenhar() {
+    for (let voltas = 0; pedido && montada; voltas++) {
+      if (voltas > 50) throw new Error('A tela não para de pedir desenho.')
+      pedido = false
+      const ordem = new Map<string, Instancia>()
+      tela = descer(raiz, '', ordem)
+      for (const [lugar, instancia] of instancias) {
+        if (ordem.has(lugar)) continue
+        instancias.delete(lugar)
+        for (const celula of instancia.celulas) if (typeof celula.limpar === 'function') celula.limpar()
+      }
+      const antes = lugares
+      const agora = todos(tela)
+      lugares = new Set(agora.map((n) => n.lugar))
+      if (!agora.some((n) => n.lugar === foco && !n.props.disabled)) foco = null
+      for (const n of agora) {
+        if (n.props.ref) (n.props.ref as { current: unknown }).current = { focus: () => void (foco = n.lugar) }
+        if (n.props.autoFocus && !antes.has(n.lugar)) foco = n.lugar
+      }
+      for (const instancia of ordem.values()) for (const efeito of instancia.efeitos.splice(0)) efeito()
+    }
+  }
+
+  const corpo = {}
+  const documentoDeAntes = Object.getOwnPropertyDescriptor(globalThis, 'document')
+  Object.defineProperty(globalThis, 'document', { configurable: true, value: { body: corpo, get activeElement() { return foco === null ? corpo : { lugar: foco } } } })
+  desenhar()
+
+  const nome = (n: No) => String(n.props['aria-label'] ?? texto(n)).trim()
+  const achar = (serve: (n: No) => boolean) => todos(tela).filter(serve)
+  function um(oQue: string, nos: No[]): No {
+    if (nos.length !== 1) throw new Error(`${oQue}: ${nos.length} na tela (${todos(tela).filter((n) => n.tipo === 'button').map(nome).join(' | ')})`)
+    return nos[0]
+  }
+  const disparar = (n: No, evento: string, dados: object = {}) => (n.props[evento] as (e: object) => void)({ preventDefault() {}, ...dados })
+  return {
+    achar,
+    texto: () => tela.map(texto).join(' ').replaceAll('\u00a0', ' '),
+    botoes: (qual: string) => achar((n) => n.tipo === 'button' && nome(n) === qual),
+    botao: (qual: string) => um(`o botão "${qual}"`, achar((n) => n.tipo === 'button' && nome(n) === qual)),
+    /** O campo dentro do <label> que começa com este texto. */
+    campo: (rotulo: string) => {
+      const [etiqueta] = achar((n) => n.tipo === 'label' && texto(n).trim().startsWith(rotulo))
+      return um(`o campo "${rotulo}"`, etiqueta ? todos(etiqueta.filhos).filter((n) => n.tipo === 'input') : [])
+    },
+    /** Toca com o teclado: o foco vai para o botão e ele dispara (o de enviar, sem `onClick`, envia o formulário). */
+    tocar(n: No) {
+      if (n.props.disabled) throw new Error(`"${nome(n)}" está desligado.`)
+      foco = n.lugar
+      if (n.props.onClick) disparar(n, 'onClick')
+      else this.enviar()
+    },
+    escrever: (n: No, valor: string) => disparar(n, 'onChange', { target: { value: valor } }),
+    /** Envia o formulário (o `required` do navegador fica por conta do teste). */
+    enviar: () => disparar(um('o formulário', achar((n) => n.tipo === 'form')), 'onSubmit'),
+    /** O nome de quem está com o foco; null quando ele se perdeu (no navegador, volta ao começo da página). */
+    get foco(): string | null {
+      const n = todos(tela).find((x) => x.lugar === foco)
+      if (!n) return null
+      const etiqueta = achar((x) => x.tipo === 'label' && (todos(x.filhos).includes(n) || (x.props.htmlFor !== undefined && x.props.htmlFor === n.props.id)))[0]
+      return etiqueta ? texto(etiqueta).trim() : nome(n)
+    },
+    desmontar() {
+      montada = false
+      for (const instancia of instancias.values()) for (const celula of instancia.celulas) if (typeof celula.limpar === 'function') celula.limpar()
+      if (documentoDeAntes) Object.defineProperty(globalThis, 'document', documentoDeAntes)
+      else Reflect.deleteProperty(globalThis, 'document')
     },
   }
 }

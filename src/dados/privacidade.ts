@@ -2,7 +2,21 @@
 // Meu perfil › Privacidade (o termo aceito, os meus dados, retirar o consentimento e quem mexeu nos dados);
 // a secretaria (as versões, o rascunho, publicar, o lembrete e os pedidos).
 import { erroDoAceite, erroDoAdiamento } from '../utilitarios/aceiteDoTermo'
+import type { DocumentoDaProva } from '../utilitarios/correcao'
+import type { FormaAdmissao, SituacaoAssociado } from './associados'
 import { cliente, falha, ok, type Resultado } from './cliente'
+import type { CategoriaContribuicao, TipoValor } from './configuracoes'
+import type { Cargo } from './diretoria'
+import type { FormaDaPresenca, IncisoDesligamento, Maioria } from './encontros'
+import type { SituacaoInscricao, TipoEvento } from './eventos'
+import type { ItemDoHistorico } from './igrejaEdita'
+import type { CampoCorrecao, CampoCorrecaoIgreja, SituacaoPedidoCorrecao, TipoFilial } from './igrejas'
+import type { TipoEscolhivel } from './notificacoes'
+import type { SituacaoEmprestimo } from './patrimonio'
+import type { ItemPedido, SituacaoItem, SituacaoPedido } from './pedidos'
+import type { SituacaoPedidoAge } from './pedidosAge'
+import type { Perfil } from './perfis'
+import type { SituacaoTroca } from './portal'
 
 export type PontoDoResumo = { icone: string; titulo: string; texto: string }
 export type ParteDoTermo = { titulo: string; texto: string }
@@ -75,6 +89,17 @@ export type TipoDoPedido = 'exclusao' | 'retirada'
 /** "desistiu" é só da retirada: a pessoa desistiu do pedido (decisão de 28/11/2026) */
 export type SituacaoDoPedido = 'pendente' | 'atendido' | 'recusado' | 'desistiu'
 
+export const NOME_DA_SITUACAO_DO_TITULAR: Record<SituacaoDoPedido, string> = {
+  pendente: 'Esperando a secretaria',
+  atendido: 'Atendido',
+  recusado: 'Não atendido',
+  desistiu: 'Você desistiu do pedido',
+}
+export const NOME_DO_PEDIDO_DO_TITULAR: Record<TipoDoPedido, string> = {
+  exclusao: 'Pedido de exclusão',
+  retirada: 'Retirar o consentimento: o desligamento e a exclusão',
+}
+
 export type MinhaPrivacidade = {
   receber_whatsapp: boolean
   aparecer_aniversariantes: boolean
@@ -104,10 +129,262 @@ export async function salvarPrivacidade(mudanca: { receber_whatsapp?: boolean; a
   return error ? falha(error) : ok(null)
 }
 
-/** Tudo o que o COMEP guarda sobre mim (para baixar num arquivo). */
-export async function meusDados(): Promise<Resultado<Record<string, unknown>>> {
+/** A data em que o registro saiu de uso e ficou só no histórico (nada se apaga). */
+type NoHistorico = { arquivado_em: string | null }
+type Contribuicao = { tipo: TipoValor; competencia: string; exercicio: number }
+
+/**
+ * Tudo o que o COMEP guarda sobre mim (#98), para o "Baixar os meus dados (PDF)": a folha que sai no papel é a de
+ * src/telas/privacidade/conteudoDosMeusDados.ts. Sem id, sem caminho de arquivo e sem o nome de outra pessoa; o que fica
+ * de fora, e por quê, está em testes/banco/meus_dados.test.ts.
+ */
+export type MeusDados = {
+  gerado_em: string
+  cadastro: {
+    nome: string
+    email: string | null
+    telefone: string | null
+    cpf: string | null
+    nome_mae: string | null
+    nome_pai: string | null
+    tem_foto: boolean
+    criado_em: string
+  }
+  conta: { email: string | null; criada_em: string | null; ultimo_acesso: string | null } | null
+  sessoes: { entrou_em: string | null; usada_em: string | null; navegador: string | null; ip: string | null }[]
+  codigos: ({ finalidade: 'primeiro_acesso' | 'nova_senha'; criado_em: string; expira_em: string; usado_em: string | null } & NoHistorico)[]
+  tentativas_cpf: string[]
+  perfis: ({ perfil: Perfil; desde: string } & NoHistorico)[]
+  associacao: ({
+    numero: number
+    situacao: SituacaoAssociado
+    forma_admissao: FormaAdmissao
+    admitido_em: string | null
+    assembleia_data: string | null
+    assembleia_ata: string | null
+    jubilado: boolean
+    desligamentos: ({ inciso: IncisoDesligamento; data: string } & NoHistorico)[]
+  } & NoHistorico)[]
+  pedidos_associacao: ({
+    situacao: SituacaoPedido
+    enviado_em: string | null
+    titulo: string | null
+    titulo_desde: string | null
+    igreja: string | null
+    igreja_informada: string | null
+    igreja_bairro: string | null
+    denominacao_informada: string | null
+    funcao: string | null
+    preside: boolean
+    observacoes: string | null
+    tem_foto: boolean
+    tem_comprovante: boolean
+    declara_principios_fe: boolean
+    declara_estatuto: boolean
+    consente_lgpd: boolean
+    declaracoes_em: string | null
+    mensagem_pendencia: string | null
+    aceite_em: string | null
+    assembleia_data: string | null
+    assembleia_ata: string | null
+    motivo_recusa: string | null
+    decisao_em: string | null
+    itens: ({ item: ItemPedido; situacao: SituacaoItem; motivo: string | null; conferido_em: string | null } & NoHistorico)[]
+  } & NoHistorico)[]
+  recados: ({ texto: string; criado_em: string } & NoHistorico)[]
+  titulos: ({ titulo: string; desde: string | null; registrado_em: string; suspenso_em: string | null } & NoHistorico)[]
+  igrejas: ({ igreja: string; funcao: string | null; inicio: string | null; fim: string | null; preside: boolean; ponto: string | null } & NoHistorico)[]
+  igrejas_a_ligar: ({ igreja_informada: string; funcao: string | null; preside: boolean; igreja: string | null; ligado_em: string | null } & NoHistorico)[]
+  trocas_de_igreja: ({
+    igreja: string | null
+    igreja_informada: string | null
+    funcao: string | null
+    preside: boolean
+    a_partir_de: string | null
+    observacao: string | null
+    situacao: SituacaoTroca
+    motivo_recusa: string | null
+    pedido_em: string
+    decidido_em: string | null
+  } & NoHistorico)[]
+  diretorias: ({
+    igreja: string
+    cargo: string
+    nome: string
+    inicio: string | null
+    fim: string | null
+    encerrado_em: string | null
+    conferencia: 'pendente' | 'conferido' | 'recusado' | null
+  } & NoHistorico)[]
+  acessos_da_igreja: ({ igreja: string; acesso: 'ministros' | 'recibos'; cargo: string | null; desde: string; ate: string; retirado_em: string | null } & NoHistorico)[]
+  pontos_de_encontro: ({ igreja: string; tipo: TipoFilial; nome: string } & NoHistorico)[]
+  igrejas_cadastradas: { igreja: string; em: string }[]
+  mandatos: ({
+    cargo: Cargo
+    inicio: string
+    fim: string
+    encontro: string | null
+    documento: string | null
+    encerrado_em: string | null
+    motivo_encerramento: string | null
+  } & NoHistorico)[]
+  comissoes: ({ comissao: string; coordenador: boolean; desde: string; ate: string | null } & NoHistorico)[]
+  eventos_responsavel: { titulo: string; tipo: TipoEvento; inicio: string | null }[]
+  /** o que assinei: a ata (como secretário ou presidente), as contas de um mês ou o parecer de um ano */
+  assinaturas: ({ em: string; ata: string | null; como: string | null; mes: string | null; exercicio: number | null } & NoHistorico)[]
+  planos: ({ exercicio: number; tipo: TipoValor } & NoHistorico)[]
+  contribuicoes: (Contribuicao & {
+    categoria: CategoriaContribuicao
+    vencimento: string
+    valor: number
+    situacao: 'aberta' | 'paga' | 'cancelada'
+    cancelada_como: 'manual' | 'plano' | 'jubilado' | null
+    pago_em: string | null
+    valor_pago: number | null
+    forma_pagamento: string | null
+    confirmado_em: string | null
+    meses_do_anual: string[] | null
+    estorno: string | null
+    reajustes: ({ em: string; antes: number; depois: number } & NoHistorico)[]
+  } & NoHistorico)[]
+  pagamentos_informados: (Contribuicao & {
+    enviado_em: string
+    data_pagamento: string
+    valor: number
+    forma: string
+    tem_comprovante: boolean
+    observacao: string | null
+    situacao: 'pendente' | 'confirmado' | 'recusado' | 'cancelado'
+    motivo_recusa: string | null
+    analisado_em: string | null
+  } & NoHistorico)[]
+  recibos: (Contribuicao & {
+    ano: number
+    numero: number
+    codigo: string
+    nome: string
+    numero_registro: number | null
+    valor: number
+    forma: string
+    pago_em: string
+    confirmado_em: string
+    recebido_por: string | null
+    situacao: 'valido' | 'cancelado'
+    motivo_cancelamento: string | null
+    cancelado_em: string | null
+  })[]
+  credenciais: ({ codigo: string; foto_publica: boolean; emitida_em: string; valida_ate: string | null; renovada_em: string | null; substituida_em: string | null } & NoHistorico)[]
+  presencas: ({ encontro: string; inicio: string; confirmou_em: string | null; presente_em: string | null; forma: FormaDaPresenca | null } & NoHistorico)[]
+  justificativas: ({
+    encontro: string
+    inicio: string
+    texto: string
+    enviada_em: string
+    situacao: 'pendente' | 'aceita' | 'recusada'
+    decidida_em: string | null
+    motivo_decisao: string | null
+  } & NoHistorico)[]
+  /** os itens de pauta, de encontro já convocado, sobre o meu desligamento ou a minha jubilação */
+  pauta_sobre_mim: { encontro: string; inicio: string; sobre: 'desligamento' | 'jubilacao'; item: string; descricao: string | null }[]
+  deliberacoes_sobre_mim: {
+    encontro: string
+    inicio: string
+    inciso: IncisoDesligamento | null
+    maioria: Maioria
+    votantes: number
+    a_favor: number
+    contra: number
+    abstencoes: number
+    aprovada: boolean
+  }[]
+  /** `escolhas`: só no voto aberto; no secreto, o sistema não guarda em quem a pessoa votou */
+  votos: ({ votacao: string; votou_em: string; secreta: boolean; escolhas: string[] } & NoHistorico)[]
+  pedidos_age: ({
+    titulo: string
+    justificativa: string
+    pauta: { titulo: string; descricao?: string | null }[]
+    prazo: string
+    situacao: SituacaoPedidoAge
+    criado_em: string
+    atingido_em: string | null
+    cancelado_em: string | null
+    motivo_cancelamento: string | null
+  } & NoHistorico)[]
+  assinaturas_age: ({ pedido: string; assinado_em: string; retirada_em: string | null } & NoHistorico)[]
+  /** `de_outra`: a que eu fiz, com a minha conta, para outra pessoa; `nome` vazio: escrito diferente do meu cadastro */
+  inscricoes: (
+    | { de_outra: true; evento: string; inicio: string | null; inscrito_em: string }
+    | ({
+        de_outra: false
+        evento: string
+        inicio: string | null
+        numero: number
+        nome: string | null
+        telefone: string | null
+        igreja: string | null
+        situacao: SituacaoInscricao
+        valor: number | null
+        pago_em: string | null
+        cancelada_em: string | null
+        aceite_em: string | null
+        inscrito_em: string
+      } & NoHistorico)
+  )[]
+  emprestimos: ({
+    igreja: string | null
+    evento: string | null
+    finalidade: string | null
+    retirada: string
+    devolucao: string
+    situacao: SituacaoEmprestimo
+    motivo: string | null
+    termo_aceito_em: string | null
+    pedido_em: string
+    decidido_em: string | null
+    retirado_em: string | null
+    devolvido_em: string | null
+    observacao_devolucao: string | null
+    itens: ({ nome: string; quantidade: number; devolvida: number | null } & NoHistorico)[]
+  } & NoHistorico)[]
+  correcoes: ({
+    /** o meu cadastro, o da igreja ou o de outra pessoa (aí só vêm o dado e a situação) */
+    de: 'mim' | 'igreja' | 'outra_pessoa'
+    pedi_eu: boolean
+    campo: CampoCorrecao | CampoCorrecaoIgreja | null
+    valor_atual: string | null
+    valor_pedido: string | null
+    texto: string | null
+    igreja: string | null
+    situacao: SituacaoPedidoCorrecao
+    resposta: string | null
+    pedido_em: string
+    respondido_em: string | null
+    anexos: ({ documento: DocumentoDaProva; nome_arquivo: string | null; enviado_em: string; apagar_em: string | null; apagado_em: string | null } & NoHistorico)[]
+  } & NoHistorico)[]
+  pedidos_titular: ({
+    tipo: TipoDoPedido
+    texto: string | null
+    situacao: SituacaoDoPedido
+    resposta: string | null
+    pedido_em: string
+    responder_ate: string
+    respondido_em: string | null
+  } & NoHistorico)[]
+  termos: ({ versao: number; aceito_em: string; aparelho: string | null; dado_sensivel: boolean } & NoHistorico)[]
+  termos_adiados: ({ versao: number; primeiro_em: string } & NoHistorico)[]
+  escolhas: ({ receber_whatsapp: boolean; aparecer_aniversariantes: boolean } & NoHistorico)[]
+  preferencias: ({ ativou_em: string | null; recusou_em: string | null; tipos_desligados: TipoEscolhivel[]; silencio_noite: boolean } & NoHistorico)[]
+  aparelhos: ({ aparelho: string | null; desde: string; ultimo_aviso_em: string | null } & NoHistorico)[]
+  /** `texto`: só o do recado escrito para mim; o dos avisos automáticos pode citar outra pessoa */
+  avisos: ({ titulo: string; texto: string | null; quando: string; lida_em: string | null } & NoHistorico)[]
+  arquivos: { tipo: 'foto' | 'comprovante' | 'pagamento' | 'correcao' | 'credencial' | 'igreja' | 'outro'; em: string }[]
+  /** o "Quem mexeu nos meus dados" desde o começo, com "O COMEP" ou o nome da igreja no lugar do nome da pessoa */
+  historico: ItemDoHistorico[]
+}
+
+export async function meusDados(): Promise<Resultado<MeusDados>> {
   const { data, error } = await cliente().rpc('meus_dados')
-  return error ? falha(error) : ok(data as Record<string, unknown>)
+  return error ? falha(error) : ok(data as MeusDados)
 }
 
 export async function pedirExclusao(texto: string): Promise<Resultado<string>> {

@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router'
 import { MostrarCarga } from '../../componentes/Basicos'
 import { Chip } from '../../componentes/Telas'
 import { ok } from '../../dados/cliente'
-import { formatarReais } from '../../dados/configuracoes'
+import { formatarReais, listarValores } from '../../dados/configuracoes'
 import {
   cancelarCobranca,
   cobrancasEmAbertoDe,
@@ -26,7 +26,7 @@ import { contemTexto, hojeIso, iniciaisDe } from '../../utilitarios/formatos'
 import { TaxaInscricao, Valores, Vencimentos } from './ConfigFinanceiro'
 import { abrirOReciboQueSaiu } from './depoisDoPagamento'
 import { EscolherExercicio, Medidor } from './comum'
-import { contarPlanos } from './planos'
+import { contarPlanos, isentosPeloValor } from './planos'
 import { plural, porcento, useExercicio, type Concluir } from './util'
 
 // Financeiro › Contribuições (rodada 11, opção 3: o painel e quem precisa de atenção), com as subfunções
@@ -34,7 +34,20 @@ import { plural, porcento, useExercicio, type Concluir } from './util'
 
 const SEM_IGREJA = 'Sem igreja informada'
 
-type Pessoa = SituacaoContribuicao & { paraConferir: boolean }
+/** `isento`: o jubilado e, pelo valor do seu plano, quem tem R$ 0,00 (issue #172). */
+type ComIsencao = SituacaoContribuicao & { isento: boolean }
+type Pessoa = ComIsencao & { paraConferir: boolean }
+
+/** A situação de todos os ministros, com quem é isento hoje, e os planos do exercício. */
+async function situacaoComIsentos() {
+  const [todos, planos, valores] = await Promise.all([situacaoDeTodos(), planosDoExercicio(exercicioDe(hojeIso())), listarValores()])
+  if (todos.erro !== null) return todos
+  if (planos.erro !== null) return planos
+  if (valores.erro !== null) return valores
+  const isentos = isentosPeloValor(todos.dados, planos.dados, valores.dados.vigentes)
+  const pessoas: ComIsencao[] = todos.dados.map((s) => ({ ...s, isento: s.jubilado || isentos.has(s.pessoa_id) }))
+  return ok({ pessoas, planos: planos.dados })
+}
 
 /** /financeiro/contribuicoes — o painel: os números do ano, quem precisa de atenção, por igreja e todos os ministros. */
 export function PainelContribuicoes({
@@ -47,12 +60,12 @@ export function PainelContribuicoes({
   concluir: Concluir
 }) {
   const [carga, recarregar] = useCarregar(async () => {
-    const [todos, informes, numeros] = await Promise.all([situacaoDeTodos(), opera ? informesPendentes() : ok([]), numerosDoFinanceiro()])
+    const [todos, informes, numeros] = await Promise.all([situacaoComIsentos(), opera ? informesPendentes() : ok([]), numerosDoFinanceiro()])
     if (todos.erro !== null) return todos
     if (informes.erro !== null) return informes
     if (numeros.erro !== null) return numeros
     const conferir = new Set(informes.dados.map((i) => i.pessoa_id))
-    const pessoas: Pessoa[] = todos.dados.map((s) => ({ ...s, paraConferir: conferir.has(s.pessoa_id) }))
+    const pessoas: Pessoa[] = todos.dados.pessoas.map((s) => ({ ...s, paraConferir: conferir.has(s.pessoa_id) }))
     return ok({ pessoas, numeros: numeros.dados, paraConferir: informes.dados.length })
   })
   const concluirERecarregar: Concluir = (r, sucesso) => {
@@ -67,7 +80,7 @@ export function PainelContribuicoes({
   return (
     <MostrarCarga carga={carga} recarregar={recarregar}>
       {({ pessoas, numeros, paraConferir }) => {
-        const pagantes = pessoas.filter((p) => !p.jubilado)
+        const pagantes = pessoas.filter((p) => !p.isento)
         const isentos = pessoas.length - pagantes.length
         const emDia = pagantes.filter((p) => p.em_dia).length
         const emAtraso = pessoas.filter((p) => !p.em_dia)
@@ -207,7 +220,7 @@ function ListaAtencao({ pessoas, opera, pessoaId, concluir }: { pessoas: Pessoa[
 function SituacaoChip({ p }: { p: Pessoa }) {
   if (p.paraConferir) return <Chip area="eventos">Comprovante para conferir</Chip>
   if (!p.em_dia) return <Chip area="pessoas">Em atraso: {plural(p.cobrancas_vencidas, 'vencida', 'vencidas')}, {formatarReais(p.valor_vencido)}</Chip>
-  if (p.jubilado) return <Chip area="assembleias">Isento (jubilado)</Chip>
+  if (p.isento) return <Chip area="assembleias">Isento ({p.jubilado ? 'jubilado' : 'R$ 0,00'})</Chip>
   return <Chip area="financas">Em dia</Chip>
 }
 
@@ -445,10 +458,10 @@ export function ContribuicoesPorIgreja() {
 
 function TabelaPorIgreja({ exercicio, atual, aoEscolher }: { exercicio: number; atual: number; aoEscolher: (e: number) => void }) {
   const [carga, recarregar] = useCarregar(async () => {
-    const [linhas, todos] = await Promise.all([contribuicoesPorIgreja(exercicio), situacaoDeTodos()])
+    const [linhas, todos] = await Promise.all([contribuicoesPorIgreja(exercicio), situacaoComIsentos()])
     if (linhas.erro !== null) return linhas
     if (todos.erro !== null) return todos
-    return ok({ linhas: linhas.dados, todos: todos.dados })
+    return ok({ linhas: linhas.dados, todos: todos.dados.pessoas })
   })
   return (
     <>
@@ -458,7 +471,7 @@ function TabelaPorIgreja({ exercicio, atual, aoEscolher }: { exercicio: number; 
       <MostrarCarga carga={carga} recarregar={recarregar}>
         {({ linhas, todos }) => {
           const emDia = (igreja: string) => {
-            const daIgreja = todos.filter((p) => !p.jubilado && (p.igreja ?? SEM_IGREJA) === igreja)
+            const daIgreja = todos.filter((p) => !p.isento && (p.igreja ?? SEM_IGREJA) === igreja)
             return `${daIgreja.filter((p) => p.em_dia).length} de ${daIgreja.length}`
           }
           return linhas.length === 0 ? (
@@ -512,11 +525,10 @@ function TabelaPorIgreja({ exercicio, atual, aoEscolher }: { exercicio: number; 
 export function ValoresEPlanos({ podeEditar }: { podeEditar: boolean }) {
   const exercicio = exercicioDe(hojeIso())
   const [carga, recarregar] = useCarregar(async () => {
-    const [planos, todos] = await Promise.all([planosDoExercicio(exercicio), situacaoDeTodos()])
-    if (planos.erro !== null) return planos
+    const todos = await situacaoComIsentos()
     if (todos.erro !== null) return todos
-    // D-16: só o plano de quem paga hoje (o associado ativo e não jubilado) entra na conta
-    return ok(contarPlanos(planos.dados, todos.dados))
+    // D-16: só o plano de quem paga hoje (o associado ativo e não isento) entra na conta
+    return ok(contarPlanos(todos.dados.planos, todos.dados.pessoas.filter((p) => !p.isento)))
   })
   const [versaoValores, setVersaoValores] = useState(0)
   const [versaoTaxa, setVersaoTaxa] = useState(0)
