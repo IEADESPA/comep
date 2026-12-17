@@ -2277,11 +2277,6 @@ h3 {
   font-size: 0.9rem;
 }
 
-.busca {
-  max-width: 420px;
-  margin-bottom: 0.5rem;
-}
-
 .vazio {
   color: var(--cor-texto-suave);
   font-style: italic;
@@ -3164,10 +3159,243 @@ a.lista-item:hover {
   }
 }
 
-.mudancas {
-  margin: 0.4rem 0 0;
-  padding-left: 1.1rem;
+/* ---------- Administração › Auditoria (28.1, aprovada em 21/11/2026) ----------
+   Computador: a busca com o período, a tabela (Quando, Quem, Onde, O que fez) e o painel "O antes e o depois" ao lado. Na
+   janela estreita (o tablet deitado, o notebook com zoom), a lista fica em cartões, com o painel ainda ao lado.
+   Celular: a busca, o período de largura inteira, a lista em cartões e o painel numa tela própria. */
+.auditoria-filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.auditoria-filtros .campo-busca {
+  flex-basis: 260px;
+}
+
+.auditoria-filtros .segmentado {
+  flex-wrap: nowrap;
+  margin: 0;
+  border-color: var(--cor-campo-borda);
+}
+
+.auditoria-filtros .segmentado > button {
+  flex: 1;
+  padding: 0 10px;
+  border-color: var(--cor-campo-borda);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.auditoria-corpo {
+  display: grid;
+  gap: 14px;
+  align-items: start;
+}
+
+.auditoria-lista {
+  container-type: inline-size;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.auditoria-aviso {
+  margin: 0;
+  font-size: 13px;
+  color: var(--cor-texto-suave);
+}
+
+.tabela-auditoria {
+  overflow: hidden;
+  background: var(--cor-superficie);
+  border: 1px solid var(--cor-borda);
+  border-radius: 16px;
+}
+
+.tabela-auditoria ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tabela-auditoria li + li {
+  border-top: 1px solid var(--cor-borda);
+}
+
+.linha-auditoria {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 10px 14px;
+  border: 0;
+  background: none;
+  color: var(--cor-texto);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: left;
   overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.linha-auditoria:hover,
+.linha-auditoria.escolhida {
+  background: var(--cor-fundo);
+}
+
+.linha-auditoria:focus-visible {
+  outline: 3px solid var(--cor-marca-texto);
+  outline-offset: -3px;
+}
+
+.linha-auditoria strong {
+  font-size: 13.5px;
+  color: var(--cor-titulo);
+}
+
+.linha-auditoria-quando {
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--cor-texto-suave);
+}
+
+/* o cartão: o quando e o onde em cima; embaixo, quem e o que fez */
+.linha-auditoria > strong,
+.linha-auditoria-fez {
+  grid-column: 1 / -1;
+}
+
+.linha-auditoria > strong {
+  order: 1;
+}
+
+.linha-auditoria-fez {
+  order: 2;
+}
+
+.tabela-auditoria-cabecalho {
+  display: none;
+}
+
+/* o nome comprido de um módulo quebra a linha dentro da etiqueta */
+.linha-auditoria .chip {
+  max-width: 100%;
+  height: auto;
+  min-height: 28px;
+  padding-top: 4px;
+  padding-bottom: 4px;
+  line-height: 1.2;
+  white-space: normal;
+}
+
+.auditoria-painel {
+  gap: 8px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.auditoria-painel h2 {
+  font-size: 15px;
+}
+
+.auditoria-painel h3 {
+  margin: 4px 0;
+  font-size: 13px;
+}
+
+.auditoria-par {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.auditoria-par.comprido {
+  grid-template-columns: 1fr;
+}
+
+.auditoria-lado {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 10px;
+  border-radius: 10px;
+  background: var(--area-fundo);
+}
+
+.auditoria-lado > span,
+.auditoria-lado dd,
+.auditoria-motivo {
+  white-space: pre-line;
+}
+
+.auditoria-lado dl {
+  margin: 4px 0 0;
+  display: grid;
+  gap: 6px;
+}
+
+.auditoria-lado dt,
+.bloco .auditoria-nota {
+  font-size: 12.5px;
+  color: var(--cor-texto-suave);
+}
+
+.auditoria-lado dd {
+  margin: 0;
+}
+
+@media (max-width: 899.98px) {
+  .auditoria-filtros .segmentado {
+    flex: 1 0 100%;
+  }
+
+  .auditoria-filtros .segmentado > button {
+    min-height: 44px;
+  }
+}
+
+@media (min-width: 900px) {
+  .auditoria-corpo {
+    grid-template-columns: minmax(0, 1fr) 290px;
+  }
+
+  /* a tabela, quando as quatro colunas cabem (a janela de uns 1.220 px para cima) */
+  @container (min-width: 600px) {
+    .tabela-auditoria-cabecalho,
+    .linha-auditoria {
+      display: grid;
+      grid-template-columns: 110px minmax(0, 1fr) 150px minmax(0, 1.6fr);
+      gap: 12px;
+      align-items: center;
+      padding: 4px 18px;
+    }
+
+    .tabela-auditoria-cabecalho {
+      padding-top: 10px;
+      padding-bottom: 10px;
+      background: var(--cor-fundo);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--cor-texto-suave);
+    }
+
+    .linha-auditoria {
+      min-height: 46px;
+    }
+
+    .linha-auditoria > strong,
+    .linha-auditoria-fez {
+      grid-column: auto;
+      order: 0;
+    }
+  }
 }
 
 /* ---------- Configurações e ficha (Fase 1.2) ---------- */
@@ -19387,6 +19615,131 @@ button.config-item-nome:hover {
 
   .recibo-impressao .pagina-recibo-corte {
     margin: 0;
+  }
+}
+
+/* ---------- "Baixar os meus dados (PDF)" (#98): a folha só do papel, com o alto igual ao do recibo ---------- */
+.folha-dados {
+  display: none;
+}
+
+@page meus-dados {
+  size: A4 portrait;
+  margin: 14mm 14mm 16mm;
+
+  @bottom-right {
+    content: 'Página ' counter(page) ' de ' counter(pages);
+    font-family: 'Inter', system-ui, sans-serif;
+    font-size: 8pt;
+    color: #52525b;
+  }
+}
+
+@media print {
+  /* com o aparelho no escuro, a margem da página sairia preta */
+  :root:has(> body > .folha-dados) {
+    color-scheme: light;
+  }
+
+  /* o #root pelo nome: a regra geral da impressão o mostra com !important e mais peso */
+  body:has(> .folha-dados) > #root,
+  body:has(> .folha-dados) > :not(.folha-dados) {
+    display: none !important;
+  }
+
+  .folha-dados {
+    --k: 0.95;
+    --folha-cinza: #52525b;
+    --folha-linha: #d4d4d8;
+    --folha-marca: #18181b;
+    page: meus-dados;
+    display: block;
+    font-size: 9.5pt;
+    line-height: 1.4;
+    color: #18181b;
+    overflow-wrap: anywhere;
+  }
+
+  .folha-dados h1,
+  .folha-dados h2,
+  .folha-dados h3,
+  .folha-dados strong {
+    color: #18181b;
+  }
+
+  .folha-dados h1 {
+    display: block;
+    margin: 5mm 0 1mm;
+    font-size: 17pt;
+  }
+
+  .folha-dados p {
+    margin: 0 0 2mm;
+  }
+
+  .folha-dados h2 {
+    margin: 6mm 0 2mm;
+    padding-bottom: 1mm;
+    border-bottom: 1px solid var(--folha-linha);
+    font-size: 12.5pt;
+    break-after: avoid;
+  }
+
+  .folha-dados h3 {
+    margin: 0 0 0.5mm;
+    font-size: 10pt;
+    break-after: avoid;
+  }
+
+  .folha-dados-nota {
+    color: var(--folha-cinza);
+  }
+
+  .folha-dados-ficha {
+    margin-bottom: 3mm;
+    break-inside: avoid;
+  }
+
+  .folha-dados dl {
+    margin: 0;
+  }
+
+  .folha-dados dl > div {
+    display: grid;
+    grid-template-columns: 64mm minmax(0, 1fr);
+    gap: 3mm;
+  }
+
+  .folha-dados dt {
+    color: var(--folha-cinza);
+  }
+
+  .folha-dados dd {
+    margin: 0;
+    white-space: pre-line;
+  }
+
+  .folha-dados table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 8.5pt;
+    overflow-wrap: normal;
+  }
+
+  .folha-dados-longa {
+    overflow-wrap: anywhere;
+  }
+
+  .folha-dados th,
+  .folha-dados td {
+    padding: 1mm 2mm 1mm 0;
+    border-bottom: 1px solid var(--folha-linha);
+    text-align: left;
+    vertical-align: top;
+  }
+
+  .folha-dados tr {
+    break-inside: avoid;
   }
 }
 

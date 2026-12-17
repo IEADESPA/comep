@@ -38,9 +38,8 @@ export function ehIphoneSemInstalar(): boolean {
   return ios && !instalado
 }
 
-/** "Celular · Chrome", "Computador · Edge": só para a pessoa reconhecer o aparelho na lista. */
-export function nomeDoAparelho(): string {
-  const ua = navigator.userAgent
+/** "Celular · Chrome", "Computador · Edge": só para a pessoa reconhecer o aparelho (este, ou o do navegador dado). */
+export function nomeDoAparelho(ua: string = navigator.userAgent): string {
   const tipo = /iPad|Tablet/i.test(ua) ? 'Tablet' : /Android|iPhone|iPod|Mobile/i.test(ua) ? 'Celular' : 'Computador'
   const navegador = /Edg\//.test(ua)
     ? 'Edge'
