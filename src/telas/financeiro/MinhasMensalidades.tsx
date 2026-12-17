@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import { Link } from 'react-router'
-import { Aviso, Carregando, Mensagem, MostrarCarga } from '../../componentes/Basicos'
+import { Aviso, BotaoConfirmarNaLinha, Carregando, Mensagem, MostrarCarga } from '../../componentes/Basicos'
 import { Icone, Ladrilho, type Area } from '../../componentes/Icone'
 import { CabecalhoTela, Chip } from '../../componentes/Telas'
 import { ok } from '../../dados/cliente'
@@ -29,7 +29,7 @@ import { eraDaCobranca, faixaDoAssociado, reajusteQueVale, type MeusReajustes } 
 import { diaMes, formatarData, formatarDataDeInstante, hojeIso } from '../../utilitarios/formatos'
 import { numeroDoRecibo } from '../../utilitarios/recibo'
 import { prepararComprovante } from '../../utilitarios/imagens'
-import { avisoDaTroca, isencaoDoPlano, vencidasQueFicam } from './planos'
+import { avisoDaTroca, explicacaoDaTroca, isencaoDoPlano, vencidasQueFicam } from './planos'
 import { plural } from './util'
 
 const ROTULO_ESTADO = {
@@ -50,7 +50,8 @@ const AREA_ESTADO: Record<keyof typeof ROTULO_ESTADO, Area> = {
 
 // Telas novas (Fase 5.5, aprovada) e o recibo (rodada 39, tela 10.11, parte 1, aprovada em 08/12/2026): o resumo
 // (a situação, a próxima e os recibos do exercício) e a lista dos meses, cada mês pago com o botão Recibo; o que ainda
-// espera a tesouraria diz que o recibo sai quando ela confirmar. Ao lado, "Os seus recibos" e o plano (mensal ou anual).
+// espera a tesouraria diz que o recibo sai quando ela confirmar. Ao lado, o atalho "Como pagar" (rodada 38; issue #182), "Os
+// seus recibos" e o plano (mensal ou anual).
 
 /** /minhas-mensalidades — o associado vê as contribuições do exercício e informa pagamentos. */
 export function MinhasMensalidades() {
@@ -73,9 +74,10 @@ function Conteudo({ pessoaId }: { pessoaId: string }) {
   const [retorno, setRetorno] = useState<{ sucesso?: string; erro?: string }>({})
   // as contribuições marcadas no "Informar pagamento" (o botão "Enviar comprovante" de cada mês já marca)
   const [marcadas, setMarcadas] = useState<string[]>([])
+  const formulario = useRef<HTMLHeadingElement>(null)
   const marcarParaPagar = (id: string) => {
     setMarcadas((atual) => (atual.includes(id) ? atual : [...atual, id]))
-    document.getElementById('informar')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    irAoFormulario(formulario)
   }
   const [carga, recarregar] = useCarregar(async () => {
     const [cobrancas, situacao, plano, valores, recibos, reajustes] = await Promise.all([
@@ -100,7 +102,8 @@ function Conteudo({ pessoaId }: { pessoaId: string }) {
       recibos: recibos.dados,
       reajustes: reajustes.dados,
     })
-  })
+    // a recarga que falha não leva embora a tela, com o "Pagamento informado"
+  }, { manterNaFalhaDaRecarga: true })
 
   function concluir(r: { erro: string | null }, sucesso: string) {
     setRetorno(r.erro !== null ? { erro: r.erro } : { sucesso })
@@ -112,7 +115,6 @@ function Conteudo({ pessoaId }: { pessoaId: string }) {
     <div className="tela-nova">
       {/* no celular, só o título (como no desenho aprovado) */}
       <CabecalhoTela titulo="Minhas mensalidades" sub={larga ? `Exercício de ${nomeDoExercicio(exercicio)} · hoje, ${formatarData(hoje)}` : undefined} />
-      <Mensagem sucesso={retorno.sucesso} erro={retorno.erro} />
       <MostrarCarga carga={carga} recarregar={recarregar}>
         {({ cobrancas, situacao, plano, valores, recibos, reajustes }) => {
           if (!situacao) {
@@ -125,7 +127,7 @@ function Conteudo({ pessoaId }: { pessoaId: string }) {
           if (situacao.jubilado && situacao.em_dia) {
             return (
               <Aviso titulo="Você é jubilado">
-                <p>Associado jubilado é isento da contribuição (decisão da diretoria, 11/11/2026).</p>
+                <p>Associado jubilado é isento da contribuição.</p>
               </Aviso>
             )
           }
@@ -177,12 +179,14 @@ function Conteudo({ pessoaId }: { pessoaId: string }) {
               <Plano
                 plano={plano}
                 podeTrocar={podeTrocar}
-                proporcional={algumaPaga}
                 ficam={ficam}
+                explicacao={(tipo) => explicacaoDaTroca(tipo, isencao(tipo), algumaPaga)}
+                proporcional={algumaPaga}
                 aoTrocar={async (tipo) =>
                   concluir(await escolherPlano(pessoaId, exercicio, tipo), avisoDaTroca(tipo, isencao(tipo), algumaPaga))
                 }
               />
+              <Mensagem sucesso={retorno.sucesso} erro={retorno.erro} />
               <p className="detalhe">
                 Categoria: {NOME_DA_CATEGORIA[situacao.categoria_contribuicao]}
                 {valor('mensal') && valor('anual') &&
@@ -216,8 +220,8 @@ function Conteudo({ pessoaId }: { pessoaId: string }) {
                     <>
                       <Chip area="pessoas">Em atraso</Chip>
                       <p className="detalhe">
-                        {situacao.cobrancas_vencidas} contribuição(ões) vencida(s), {formatarReais(situacao.valor_vencido)}. Quem está em
-                        atraso não vota nem é votado (Art. 11).
+                        {plural(situacao.cobrancas_vencidas, 'contribuição vencida', 'contribuições vencidas')},{' '}
+                        {formatarReais(situacao.valor_vencido)}. Quem está em atraso não vota nem é votado (Art. 11).
                       </p>
                     </>
                   )}
@@ -275,6 +279,14 @@ function Conteudo({ pessoaId }: { pessoaId: string }) {
                 </section>
 
                 <div className="mensalidades-lado">
+                  <Link to="/minhas-mensalidades/como-pagar" className="bloco atalho-bloco">
+                    <Ladrilho area="financas" icone="mensalidade" tamanho={38} />
+                    <span>
+                      <strong>Como pagar</strong>
+                      <span>PIX, depósito ou em dinheiro</span>
+                    </span>
+                    <Icone nome="seta" />
+                  </Link>
                   {ultimoReajuste?.aviso && <AvisoNoSino reajuste={ultimoReajuste} />}
                   <section className="bloco so-computador recibo-cartao-lado" aria-labelledby="titulo-os-seus-recibos">
                     <h2 id="titulo-os-seus-recibos">Os seus recibos</h2>
@@ -311,7 +323,8 @@ function Conteudo({ pessoaId }: { pessoaId: string }) {
                 cobrancas={abertas}
                 escolhidas={marcadas}
                 setEscolhidas={setMarcadas}
-                concluir={concluir}
+                titulo={formulario}
+                aoInformar={recarregar}
               />
             </>
           )
@@ -319,6 +332,13 @@ function Conteudo({ pessoaId }: { pessoaId: string }) {
       </MostrarCarga>
     </div>
   )
+}
+
+/** Rola até o "Informar pagamento" e põe o foco no título dele (o teclado e o leitor de tela seguem dali). */
+function irAoFormulario(titulo: RefObject<HTMLHeadingElement | null>) {
+  titulo.current?.focus({ preventScroll: true })
+  const semAnimacao = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  titulo.current?.scrollIntoView({ behavior: semAnimacao ? 'auto' : 'smooth', block: 'start' })
 }
 
 /** O aviso que chegou no sino com o reajuste (o mesmo texto, com o dia e a hora), ao lado da lista no computador. */
@@ -440,12 +460,15 @@ function LinhaCobranca({
 function Plano({
   plano,
   podeTrocar,
+  explicacao,
   proporcional,
   ficam,
   aoTrocar,
 }: {
   plano: 'mensal' | 'anual'
   podeTrocar: boolean
+  /** o que a troca faz, à vista antes de confirmar */
+  explicacao: (tipo: 'mensal' | 'anual') => string
   /** já há pagamento no exercício: o anual vale deste mês até março */
   proporcional: boolean
   /** as mensalidades vencidas que a troca para a anuidade de R$ 0,00 deixa em aberto (issue #172) */
@@ -464,19 +487,22 @@ function Plano({
         </p>
       )}
       {podeTrocar ? (
-        <button
-          type="button"
-          className="botao-link alinhar-esquerda"
-          title="Do mensal para o anual: as mensalidades em aberto deste mês até março viram uma anuidade proporcional (sem nada pago no exercício, a anuidade inteira, que vence na data da AGO de abril). Do anual para o mensal: enquanto a anuidade não foi paga."
-          disabled={enviando}
-          onClick={() => void umaVez(() => aoTrocar(outro))}
-        >
-          {outro === 'anual'
-            ? proporcional
-              ? 'Prefiro pagar o restante do exercício de uma vez'
-              : 'Prefiro pagar o ano inteiro (anuidade)'
-            : 'Prefiro pagar por mês'}
-        </button>
+        <div className="plano-troca">
+          <p className="detalhe">{explicacao(outro)}</p>
+          <BotaoConfirmarNaLinha
+            key={outro}
+            texto={
+              outro === 'anual'
+                ? proporcional
+                  ? 'Prefiro pagar o restante do exercício de uma vez'
+                  : 'Prefiro pagar o ano inteiro (anuidade)'
+                : 'Prefiro pagar por mês'
+            }
+            confirmar={`Confirmar — mudar para o plano ${outro}`}
+            desabilitado={enviando}
+            aoConfirmar={() => void umaVez(() => aoTrocar(outro))}
+          />
+        </div>
       ) : (
         <p className="detalhe">
           {plano === 'anual'
@@ -493,28 +519,37 @@ function InformarPagamento({
   cobrancas,
   escolhidas,
   setEscolhidas,
-  concluir,
+  titulo,
+  aoInformar,
 }: {
   pessoaId: string
   cobrancas: Cobranca[]
   escolhidas: string[]
   setEscolhidas: (f: (atual: string[]) => string[]) => void
-  concluir: (r: { erro: string | null }, sucesso: string) => boolean
+  titulo: RefObject<HTMLHeadingElement | null>
+  aoInformar: () => void
 }) {
   const [data, setData] = useState(hojeIso())
   const [forma, setForma] = useState<string>('PIX')
   const [arquivo, setArquivo] = useState<File | null>(null)
   const [observacao, setObservacao] = useState('')
   const [erro, setErro] = useState<string | null>(null)
+  const [informado, setInformado] = useState(false)
   const [enviando, umaVez] = useUmaVez()
   const [versaoArquivo, setVersaoArquivo] = useState(0)
+  // quem vem do "Como pagar" já abre no formulário
+  useEffect(() => {
+    if (window.location.hash === '#informar') irAoFormulario(titulo)
+  }, [titulo])
 
-  if (cobrancas.length === 0) return null
-  const total = cobrancas.filter((c) => escolhidas.includes(c.id)).reduce((t, c) => t + Number(c.valor), 0)
+  if (cobrancas.length === 0 && !informado) return null
+  // a marca de uma que saiu da lista (a troca de plano cancela as mensalidades) não conta
+  const marcadas = cobrancas.filter((c) => escolhidas.includes(c.id))
+  const total = marcadas.reduce((t, c) => t + Number(c.valor), 0)
 
   async function enviar() {
     setErro(null)
-    if (escolhidas.length === 0) return setErro('Marque qual(is) contribuição(ões) você pagou.')
+    if (marcadas.length === 0) return setErro('Marque o que você pagou.')
     if (forma !== 'Dinheiro' && !arquivo) return setErro('Envie o comprovante (foto ou PDF) do PIX, depósito ou transferência.')
     let comprovante: { blob: Blob; extensao: string } | null = null
     if (arquivo) {
@@ -522,18 +557,35 @@ function InformarPagamento({
       if ('erro' in pronto) return setErro(pronto.erro)
       comprovante = pronto
     }
-    const r = await informarPagamento({ pessoaId, cobrancas: escolhidas, data, forma, comprovante, observacao })
+    const r = await informarPagamento({ pessoaId, cobrancas: marcadas.map((c) => c.id), data, forma, comprovante, observacao })
     if (r.erro !== null) return setErro(r.erro)
     setEscolhidas(() => [])
     setArquivo(null)
     setVersaoArquivo((v) => v + 1)
     setObservacao('')
-    concluir(r, 'Pagamento informado. A tesouraria vai conferir.')
+    setInformado(true)
+    aoInformar()
+  }
+
+  // junto do formulário, até a pessoa marcar outra (a última informada também: sem mais nada em aberto, ela fica sozinha)
+  const aviso = <Mensagem sucesso={informado && marcadas.length === 0 ? 'Pagamento informado. A tesouraria vai conferir.' : null} erro={erro} />
+  const cabeca = (
+    <h2 id="titulo-informar" ref={titulo} tabIndex={-1}>
+      Informar pagamento
+    </h2>
+  )
+  if (cobrancas.length === 0) {
+    return (
+      <section className="bloco" id="informar" aria-labelledby="titulo-informar">
+        {cabeca}
+        {aviso}
+      </section>
+    )
   }
 
   return (
     <section className="bloco" id="informar" aria-labelledby="titulo-informar">
-      <h2 id="titulo-informar">Informar pagamento</h2>
+      {cabeca}
       <p className="detalhe">Pagou pelo PIX, depósito ou transferência? Marque o que pagou e envie o comprovante: a tesouraria confere.</p>
       <form
         onSubmit={(e) => {
@@ -586,7 +638,7 @@ function InformarPagamento({
           </label>
         </div>
         {total > 0 && <p>Total: {formatarReais(total)}</p>}
-        <Mensagem erro={erro} />
+        {aviso}
         <div className="acoes">
           <button type="submit" className="botao" disabled={enviando}>
             {enviando ? 'Enviando…' : 'Informar pagamento'}

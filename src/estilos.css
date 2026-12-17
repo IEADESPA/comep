@@ -5321,6 +5321,19 @@ fieldset .caixa-marcar + .caixa-marcar {
   }
 }
 
+/* A troca de plano: o que ela faz e o botão, que pergunta antes */
+.plano-troca {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.plano-troca .botao-texto {
+  padding-left: 0;
+  text-align: left;
+}
+
 /* Como pagar (issue #182, tela 10.9 da rodada 38): o PIX | o depósito e o dinheiro | como informar. No celular, um embaixo do
    outro, na mesma ordem */
 .como-pagar {

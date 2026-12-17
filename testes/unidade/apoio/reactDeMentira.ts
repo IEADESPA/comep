@@ -208,7 +208,7 @@ export function montarTela(raiz: unknown) {
       lugares = new Set(agora.map((n) => n.lugar))
       if (!agora.some((n) => n.lugar === foco && !n.props.disabled)) foco = null
       for (const n of agora) {
-        if (n.props.ref) (n.props.ref as { current: unknown }).current = { focus: () => void (foco = n.lugar) }
+        if (n.props.ref) (n.props.ref as { current: unknown }).current = { focus: () => void (foco = n.lugar), scrollIntoView() {} }
         if (n.props.autoFocus && !antes.has(n.lugar)) foco = n.lugar
       }
       for (const instancia of ordem.values()) for (const efeito of instancia.efeitos.splice(0)) efeito()

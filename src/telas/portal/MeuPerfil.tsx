@@ -21,6 +21,7 @@ import { situacaoDe, type SituacaoContribuicao } from '../../dados/financeiro'
 import { listarPedidosCorrecao } from '../../dados/igrejas'
 import { igrejaALigarDe, type MinistroALigar } from '../../dados/ministrosALigar'
 import { PreferenciasDeAvisos } from '../avisos/AvisosNoCelular'
+import { plural } from '../financeiro/util'
 import { FaixaDeAviso } from '../pedido/PecasDoPedido'
 import { MinhaPrivacidadeAba, MinhaSeguranca } from '../privacidade/Privacidade'
 import { FormCorrecao, QueDadoPedeDocumento, type DadoCorrigivel } from './FormCorrecao'
@@ -448,7 +449,7 @@ function NoComep({
           <Ladrilho area="financas" icone="mensalidade" tamanho={40} />
           <span>
             <strong>Minhas mensalidades</strong>
-            <span>{situacao ? (situacao.em_dia ? 'Em dia' : `Em atraso: ${situacao.cobrancas_vencidas} vencida(s)`) : 'Ver as contribuições'}</span>
+            <span>{situacao ? (situacao.em_dia ? 'Em dia' : `Em atraso: ${plural(situacao.cobrancas_vencidas, 'vencida', 'vencidas')}`) : 'Ver as contribuições'}</span>
           </span>
           <Icone nome="seta" />
         </Link>
