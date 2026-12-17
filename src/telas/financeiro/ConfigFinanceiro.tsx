@@ -352,7 +352,7 @@ export function Vencimentos({ podeEditar }: { podeEditar: boolean }) {
               <input name="anual" type="number" min={1} max={30} required defaultValue={config.dia_vencimento_anual} disabled={!podeEditar} />
             </label>
             <p className="detalhe largura-total">
-              Convocada a AGO de abril, a anuidade vence na data dela: o associado tem os dias do edital para pagar.
+              Convocada a AGO de abril, a anuidade passa a vencer na data dela: o associado tem os dias do edital para pagar.
             </p>
             {podeEditar && (
               <button type="submit" className="botao">

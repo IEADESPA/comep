@@ -54,6 +54,7 @@ describe('as Configurações quando a busca falha, e o teclado', () => {
       const corpo = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : null
       pedidos.push({ metodo, caminho, corpo })
       if (parados.includes(caminho)) return new Promise<Response>(() => {})
+      if (comErro.includes(`interrompida ${caminho}`)) throw new DOMException('Fetch is aborted', 'AbortError')
       const json = (dados: unknown, status = 200) => new Response(JSON.stringify(dados), { status, headers: { 'content-type': 'application/json' } })
       if (comErro.includes(caminho) || comErro.includes(`${metodo} ${caminho}`)) return json({ code: 'XX000', message: 'falha de mentira' }, 500)
       if (caminho === BAIRROS && metodo !== 'GET') {
@@ -137,6 +138,12 @@ describe('as Configurações quando a busca falha, e o teclado', () => {
       comErro = [BAIRROS, FINANCEIRO]
       await abrir(m.Configuracoes)
       assert.ok(tela.texto().includes('Não carregou: as listas e a mensalidade.'), tela.texto())
+    })
+
+    it('a busca interrompida pelo navegador diz "tente de novo", e não "pode ter sido gravado"', async () => {
+      comErro = [`interrompida ${CARGA_INICIAL}`]
+      await abrir(m.Configuracoes)
+      assert.ok(tela.texto().includes(`Não carregou: a data da carga inicial. ${NAO_FOI_POSSIVEL}`), tela.texto())
     })
 
     it('tudo chegou: nenhum aviso de falha', async () => {
@@ -331,7 +338,7 @@ describe('as Configurações quando a busca falha, e o teclado', () => {
     await andar()
     const texto = tela.texto().replace(/\s+/g, ' ')
     assert.ok(texto.includes('A diretoria decidiu: a mensalidade vence no dia 10, e a anuidade, na data da AGO que abre o exercício.'), texto)
-    assert.ok(texto.includes('Convocada a AGO de abril, a anuidade vence na data dela: o associado tem os dias do edital para pagar.'), texto)
+    assert.ok(texto.includes('Convocada a AGO de abril, a anuidade passa a vencer na data dela: o associado tem os dias do edital para pagar.'), texto)
     assert.doesNotMatch(texto, /provisório|pergunta 18|14\/11/)
   })
 })

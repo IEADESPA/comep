@@ -85,6 +85,7 @@ describe('o Início quando a busca falha', () => {
       const caminho = new URL(String(endereco)).pathname
       pedidos.push(caminho)
       if (comErro === 'tudo') throw new TypeError('Failed to fetch')
+      if (comErro.includes(`interrompida ${caminho}`)) throw new DOMException('Fetch is aborted', 'AbortError')
       if (comErro.includes(caminho)) return new Response('{"code":"XX000","message":"falha de mentira"}', { status: 500, headers: { 'content-type': 'application/json' } })
       const corpo = respostas[caminho] ?? (caminho.includes('/rpc/') ? null : [])
       const linhas = Array.isArray(corpo) ? corpo.length : 1
@@ -160,6 +161,12 @@ describe('o Início quando a busca falha', () => {
       comErro = ['/rest/v1/rpc/minha_igreja']
       const html = await abrir(paraVoceDe(ministro))
       assert.ok(html.includes('Não carregou: a situação da sua igreja.'), html)
+    })
+
+    it('a busca interrompida pelo navegador diz "tente de novo", e não "pode ter sido gravado"', async () => {
+      comErro = ['interrompida /rest/v1/rpc/minha_igreja']
+      const html = await abrir(paraVoceDe(ministro))
+      assert.ok(html.includes(`Não carregou: a situação da sua igreja.</strong> ${NAO_FOI_POSSIVEL}`), html)
     })
 
     it('o ministro em dia, com as cobranças que não chegaram: não afirma "Nenhuma contribuição em aberto"', async () => {

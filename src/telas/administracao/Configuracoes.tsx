@@ -459,7 +459,7 @@ function FormRegrasAssembleias({
   // para preencher, e o vazio não é gravado. O 0 escrito pela presidência continua valendo onde a regra aceita
   const [vazios, setVazios] = useState<readonly CampoNumero[]>([])
   // avisar vem antes de levar à pauta (o banco também confere)
-  const faltasInvertidas = campos.includes('faltas_aviso') && vazios.length === 0 && c.faltas_aviso > c.faltas_pauta
+  const faltasInvertidas = campos.includes('faltas_aviso') && c.faltas_aviso > c.faltas_pauta
   return (
     <form
       aria-label={rotulo}
