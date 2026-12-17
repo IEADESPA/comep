@@ -4,12 +4,23 @@ import { Mensagem, MostrarCarga } from '../../componentes/Basicos'
 import { Icone, Ladrilho } from '../../componentes/Icone'
 import { MioloEmBreve } from '../Simples'
 import { DIAS_CONECTADO, entrouEm, sairDosOutrosAparelhos } from '../../dados/autenticacao'
-import { meusDados, minhaPrivacidade, salvarPrivacidade, type MinhaPrivacidade } from '../../dados/privacidade'
+import {
+  meusDados,
+  minhaPrivacidade,
+  NOME_DA_SITUACAO_DO_TITULAR,
+  NOME_DO_PEDIDO_DO_TITULAR,
+  salvarPrivacidade,
+  type MeusDados,
+  type MinhaPrivacidade,
+} from '../../dados/privacidade'
 import { historicoDosMeusDados } from '../../dados/igrejaEdita'
+import { buscarDadosComep, type DadosComep } from '../../dados/site'
 import { desligarOsOutros } from '../../estado/avisosNoAparelho'
 import { useCarregar } from '../../estado/useCarregar'
 import { formatarData, formatarDataDeInstante, formatarDiaEHora, hojeIso, horaCurta } from '../../utilitarios/formatos'
 import { historicoParaMostrar } from '../../utilitarios/historicoDosDados'
+import { imprimirRecibo } from '../financeiro/imprimirRecibo'
+import { FolhaDosMeusDados } from './FolhaDosMeusDados'
 
 // Meu perfil › Privacidade e Meu perfil › Segurança (rodadas 19, 20 e 22; parte 13).
 
@@ -24,14 +35,6 @@ function Interruptor({ rotulo, ligado, aoMudar }: { rotulo: string; ligado: bool
   )
 }
 
-const NOME_DA_SITUACAO_PEDIDO = {
-  pendente: 'Esperando a secretaria',
-  atendido: 'Atendido',
-  recusado: 'Não atendido',
-  desistiu: 'Você desistiu do pedido',
-} as const
-const NOME_DO_PEDIDO = { exclusao: 'Pedido de exclusão', retirada: 'Retirar o consentimento: o desligamento e a exclusão' } as const
-
 /** Meu perfil › Privacidade: o termo aceito, os meus dados, quem mexeu nos dados e as escolhas (rodada 19, "meus-dados"). */
 export function MinhaPrivacidadeAba() {
   const [carga, recarregar] = useCarregar(minhaPrivacidade)
@@ -43,7 +46,12 @@ function ConteudoPrivacidade({ p }: { p: MinhaPrivacidade }) {
   const [whatsapp, setWhatsapp] = useState(p.receber_whatsapp)
   const [aniversario, setAniversario] = useState(p.aparecer_aniversariantes)
   const [enviando, setEnviando] = useState(false)
+  const [papel, setPapel] = useState<{ dados: MeusDados; comep: DadosComep | null } | null>(null)
   const [atual, ...antes] = p.aceites
+  // a folha já está montada: a janela de imprimir abre (cada toque no botão lê os dados de novo)
+  useEffect(() => {
+    if (papel) imprimirRecibo(`meus-dados-comep-${hojeIso()}`)
+  }, [papel])
 
   async function mudar(m: { receber_whatsapp?: boolean; aparecer_aniversariantes?: boolean }) {
     const r = await salvarPrivacidade(m)
@@ -52,24 +60,20 @@ function ConteudoPrivacidade({ p }: { p: MinhaPrivacidade }) {
 
   async function baixar() {
     setEnviando(true)
-    const r = await meusDados()
+    const [r, comep] = await Promise.all([meusDados(), buscarDadosComep()])
     setEnviando(false)
     if (r.erro !== null) {
       setRetorno({ erro: r.erro })
       return
     }
-    const arquivo = new Blob([JSON.stringify(r.dados, null, 2)], { type: 'application/json' })
-    const link = document.createElement('a')
-    link.href = URL.createObjectURL(arquivo)
-    link.download = `meus-dados-comep-${hojeIso()}.json`
-    link.click()
-    URL.revokeObjectURL(link.href)
-    setRetorno({ sucesso: 'Os seus dados foram baixados num arquivo (formato JSON, que abre em qualquer editor de texto).' })
+    setRetorno({ sucesso: 'O arquivo está pronto: na janela de imprimir, escolha "Salvar como PDF".' })
+    setPapel({ dados: r.dados, comep: comep.erro === null ? comep.dados : null })
   }
 
   return (
     <div className="privacidade">
       <Mensagem sucesso={retorno.sucesso} erro={retorno.erro} />
+      {papel && <FolhaDosMeusDados {...papel} />}
       <div className="privacidade-colunas">
         <div className="privacidade-coluna">
           <section className="bloco" aria-labelledby="titulo-termo-aceito">
@@ -100,7 +104,7 @@ function ConteudoPrivacidade({ p }: { p: MinhaPrivacidade }) {
             <div className="acoes-privacidade">
               <button type="button" className="botao botao-secundario" disabled={enviando} onClick={() => void baixar()}>
                 <Icone nome="baixar" tamanho={18} />
-                Baixar os meus dados
+                Baixar os meus dados (PDF)
               </button>
               <Link to="/meu-perfil/correcoes" className="botao botao-secundario">
                 Pedir correção
@@ -121,10 +125,10 @@ function ConteudoPrivacidade({ p }: { p: MinhaPrivacidade }) {
                   <li key={x.id} className="linha-aparelho">
                     <span className="linha-corpo">
                       <strong>
-                        {NOME_DA_SITUACAO_PEDIDO[x.situacao]} · {formatarDataDeInstante(x.criado_em)}
+                        {NOME_DA_SITUACAO_DO_TITULAR[x.situacao]} · {formatarDataDeInstante(x.criado_em)}
                       </strong>
                       <span>
-                        {x.tipo === 'retirada' ? NOME_DO_PEDIDO.retirada : NOME_DO_PEDIDO.exclusao}
+                        {NOME_DO_PEDIDO_DO_TITULAR[x.tipo]}
                         {x.texto && `: ${x.texto}`}
                       </span>
                       {x.situacao === 'pendente' && <span>A secretaria responde até {formatarData(x.responder_ate)}.</span>}
