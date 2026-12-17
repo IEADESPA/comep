@@ -383,7 +383,7 @@ export function efeitosDoReajuste(p: PreviaDoReajuste): Trecho[][] {
       (aConferir > 0
         ? `Os pagos e ${aConferir === 1 ? 'o comprovante a conferir' : `os ${aConferir} comprovantes a conferir`} não mudam.`
         : 'Os pagos não mudam.') + (isenta
-          ? ' As que passam a R$ 0,00 são canceladas: quem é isento não fica com nada em aberto. Se o R$ 0,00 foi engano, arquive o valor em Valores e planos: na geração seguinte elas voltam, também as vencidas.'
+          ? ' As que passam a R$ 0,00 são canceladas: quem é isento não fica com nada em aberto. Se o R$ 0,00 foi engano, arquive o valor em Valores e planos: na geração seguinte elas voltam, também as vencidas. Quem trocar de plano antes disso só as recupera se voltar ao plano de antes.'
           : ''),
     ],
   ]
