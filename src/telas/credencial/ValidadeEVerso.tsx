@@ -2,7 +2,7 @@
 // À esquerda, a validade: todas valem até o fim do mandato da diretoria; corrigir a data e, à parte, registrar a posse
 // da nova diretoria (com confirmação). À direita, o texto do verso, com a prévia do verso.
 import { useMemo, useState } from 'react'
-import { Mensagem, MostrarCarga } from '../../componentes/Basicos'
+import { Mensagem, MostrarCarga, Respostas } from '../../componentes/Basicos'
 import { FaceCredencial } from '../../componentes/CartaoCredencial'
 import { CabecalhoFuncao } from '../../componentes/MenuDoModulo'
 import {
@@ -17,6 +17,7 @@ import { useCarregar } from '../../estado/useCarregar'
 import { useUmaVez } from '../../estado/useUmaVez'
 import { formatarData, hojeIso } from '../../utilitarios/formatos'
 import { DADOS_EXEMPLO, MODELO_PADRAO, valoresDaCredencial } from '../../utilitarios/modeloCredencial'
+import { foiDoTeclado, semEnterSegurado } from '../../utilitarios/teclado'
 
 type Retorno = { sucesso?: string; erro?: string }
 
@@ -122,6 +123,7 @@ function NovoMandato({
 }) {
   const [fim, setFim] = useState('')
   const [perguntando, setPerguntando] = useState(false)
+  const [peloTeclado, setPeloTeclado] = useState(false)
   const [enviando, umaVez] = useUmaVez()
   return (
     <details className="acao-recolhida">
@@ -134,6 +136,7 @@ function NovoMandato({
       <form
         className="form-linha"
         aria-label="Novo mandato"
+        onKeyDown={semEnterSegurado}
         onSubmit={(e) => {
           e.preventDefault()
           if (!perguntando) {
@@ -165,16 +168,16 @@ function NovoMandato({
           />
         </label>
         {perguntando ? (
-          <span className="confirmar-linha">
-            <button type="submit" className="botao botao-perigo-cheio" disabled={enviando}>
+          <Respostas>
+            <button type="submit" className="botao botao-perigo-cheio" autoFocus={peloTeclado} disabled={enviando}>
               Confirmar — renovar todas as credenciais
             </button>
             <button type="button" className="botao-texto" onClick={() => setPerguntando(false)}>
               Não
             </button>
-          </span>
+          </Respostas>
         ) : (
-          <button type="submit" className="botao" disabled={enviando}>
+          <button type="submit" className="botao" disabled={enviando} onClick={(e) => setPeloTeclado(foiDoTeclado(e))}>
             Registrar o novo mandato
           </button>
         )}

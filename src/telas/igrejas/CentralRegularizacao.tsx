@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { Mensagem, MostrarCarga } from '../../componentes/Basicos'
+import { Mensagem, MostrarCarga, Respostas } from '../../componentes/Basicos'
 import { CabecalhoFuncao } from '../../componentes/MenuDoModulo'
 import { ok } from '../../dados/cliente'
 import {
@@ -17,6 +17,7 @@ import { esquecerRegrasDasIgrejas } from '../../estado/useRegrasDasIgrejas'
 import { useUmaVez } from '../../estado/useUmaVez'
 import { formatarData, hojeIso } from '../../utilitarios/formatos'
 import { diasEntre, fimDaTolerancia, oQueSuspendeu, textoDoPrazo, textoDosDiasParaMandar } from '../../utilitarios/regularizacao'
+import { foiDoTeclado, semEnterSegurado } from '../../utilitarios/teclado'
 import { NumerosGrandes, SeloNivel } from './componentes'
 import { carregarIgrejasComSituacao, descreverSituacao, type LinhaIgreja } from './regras'
 
@@ -191,6 +192,7 @@ const MOSTRAR_MUDANCAS = 20
 function Regras({ regras, podeMudar, aoSalvar }: { regras: RegrasIgrejas; podeMudar: boolean; aoSalvar: () => void }) {
   const [dados, setDados] = useState(regras)
   const [efeito, setEfeito] = useState<EfeitoDasRegras | null>(null)
+  const [peloTeclado, setPeloTeclado] = useState(false)
   const [retorno, setRetorno] = useState<{ sucesso?: string; erro?: string }>({})
   const [enviando, umaVez] = useUmaVez()
   const tolerancia = fimDaTolerancia(regras.dias_tolerancia_alvara)
@@ -216,6 +218,7 @@ function Regras({ regras, podeMudar, aoSalvar }: { regras: RegrasIgrejas; podeMu
       </p>
       {podeMudar ? (
         <form
+          onKeyDown={semEnterSegurado}
           onSubmit={(e) => {
             e.preventDefault()
             void umaVez(async () => {
@@ -258,16 +261,16 @@ function Regras({ regras, podeMudar, aoSalvar }: { regras: RegrasIgrejas; podeMu
           <Mensagem sucesso={retorno.sucesso} erro={retorno.erro} />
           <div className="acoes">
             {efeito ? (
-              <span className="confirmar-linha">
-                <button type="submit" className={efeito.mudam.length > 0 ? 'botao botao-perigo-cheio' : 'botao'} disabled={enviando}>
+              <Respostas>
+                <button type="submit" className={efeito.mudam.length > 0 ? 'botao botao-perigo-cheio' : 'botao'} autoFocus={peloTeclado} disabled={enviando}>
                   Confirmar e salvar as regras
                 </button>
                 <button type="button" className="botao-texto" onClick={() => setEfeito(null)}>
                   Voltar
                 </button>
-              </span>
+              </Respostas>
             ) : (
-              <button type="submit" className="botao" disabled={enviando}>
+              <button type="submit" className="botao" disabled={enviando} onClick={(e) => setPeloTeclado(foiDoTeclado(e))}>
                 Salvar as regras
               </button>
             )}

@@ -317,7 +317,7 @@ export const ITENS_MENU: readonly ItemMenu[] = [
     perfis: ['presidencia', 'admin_tecnico'],
     fase: 1,
     pronto: true,
-    icone: 'relogio',
+    icone: 'olho',
     area: 'assembleias',
   },
 ]
@@ -761,7 +761,7 @@ export const MODULOS: readonly Modulo[] = [
         caminho: '/configuracoes/avisos',
         perfis: ['secretaria', 'presidencia', 'admin_tecnico'],
       },
-      { chave: 'auditoria', titulo: 'Auditoria', icone: 'relogio', caminho: '/auditoria', item: '/auditoria' },
+      { chave: 'auditoria', titulo: 'Auditoria', icone: 'olho', caminho: '/auditoria', item: '/auditoria' },
     ],
   },
 ]

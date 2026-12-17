@@ -2,7 +2,7 @@
 // Quem prepara: secretaria ou presidência. Quem convoca assembleia: o presidente (Art. 16, §2º).
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
-import { Aviso, BotaoArquivar, Carregando, Mensagem, MostrarCarga } from '../../componentes/Basicos'
+import { Aviso, BotaoArquivar, Carregando, Mensagem, MostrarCarga, Respostas } from '../../componentes/Basicos'
 import { listarAssociados } from '../../dados/associados'
 import {
   arquivarEncontro,
@@ -728,7 +728,7 @@ function ConteudoDetalhe({ id }: { id: string }) {
                   </button>
                 )}
                 {e.situacao === 'agendado' && podeConduzir && perguntando && (
-                  <span className="confirmar-linha">
+                  <Respostas>
                     <button
                       type="button"
                       className="botao botao-perigo-cheio"
@@ -748,7 +748,7 @@ function ConteudoDetalhe({ id }: { id: string }) {
                     <button type="button" className="botao-texto" onClick={() => setPerguntando(false)}>
                       Não
                     </button>
-                  </span>
+                  </Respostas>
                 )}
                 {e.situacao === 'agendado' && prepara(perfis) && !podeConduzir && (
                   <span className="detalhe">Pronta? Peça ao presidente para convocar (Art. 16, §2º).</span>

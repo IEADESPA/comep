@@ -42,6 +42,13 @@ test('a presidência adiciona, muda e arquiva um bairro (Configurações › As 
   await expect(bairros.getByRole('button', { name: 'Novo em Bairros' })).toBeFocused()
   await verTodos()
   await expect(lista.getByRole('listitem').filter({ hasText: nome })).toContainText('nenhuma igreja')
+  // no computador, o "Arquivar" fica na linha: com a pergunta aberta, o nome cabe inteiro no lugar dele, sem "nenhuma igreja" por cima (#190)
+  if (!noCelular(page)) {
+    await bairros.getByRole('button', { name: `Arquivar ${nome}` }).click()
+    await expect(bairros.getByRole('button', { name: `Confirmar — Arquivar ${nome}` })).toBeVisible()
+    expect(await bairros.getByRole('button', { name: `Mudar ${nome}` }).evaluate((b) => b.scrollWidth - b.clientWidth)).toBe(0)
+    await bairros.getByRole('button', { name: 'Não', exact: true }).click()
+  }
 
   // Nome repetido é recusado
   await bairros.getByRole('button', { name: 'Novo em Bairros' }).click()
@@ -64,7 +71,11 @@ test('a presidência adiciona, muda e arquiva um bairro (Configurações › As 
   await bairros.getByRole('button', { name: `Mudar ${nome} alterado` }).click()
   await bairros.getByRole('button', { name: `Arquivar ${nome} alterado` }).click()
   await expect(bairros.getByRole('button', { name: 'Não', exact: true })).toBeFocused()
-  await bairros.getByRole('button', { name: `Confirmar — Arquivar ${nome} alterado` }).click()
+  // o segundo clique do clique duplo cai no "Confirmar" e não responde (#186)
+  const confirmar = bairros.getByRole('button', { name: `Confirmar — Arquivar ${nome} alterado` })
+  await confirmar.dispatchEvent('click', { detail: 2 })
+  await expect(confirmar).toBeVisible()
+  await confirmar.click()
   await expect(mensagem(page, `"${nome} alterado" arquivado.`)).toBeVisible()
   await expect(lista).not.toContainText(nome)
   await expect(bairros.getByRole('heading', { name: 'Bairros' })).toBeFocused()
@@ -175,6 +186,7 @@ test('pastor presidente paga como presidente de igreja; a jubilação é da asse
 test('no computador, o menu não rola junto com o conteúdo', async ({ page }, info) => {
   test.skip(info.project.name === 'celular', 'no celular o menu abre pelo botão "Menu"')
   await page.goto('auditoria')
+  await page.getByRole('button', { name: 'Este mês' }).click()
   await expect(page.getByRole('list', { name: 'Registros da auditoria' })).toBeVisible()
 
   const conteudo = page.locator('main.area-conteudo')

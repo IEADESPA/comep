@@ -242,16 +242,51 @@ export function montarTela(raiz: unknown) {
       const [etiqueta] = achar((n) => n.tipo === 'label' && texto(n).trim().startsWith(rotulo))
       return um(`o campo "${rotulo}"`, etiqueta ? todos(etiqueta.filhos).filter((n) => n.tipo === 'input') : [])
     },
-    /** Toca com o teclado: o foco vai para o botão e ele dispara (o de enviar, sem `onClick`, envia o formulário). */
+    /** Toca com o teclado (a conta do navegador fica em 0): o foco vai para o botão e ele dispara; o de enviar envia o formulário. */
     tocar(n: No) {
       if (n.props.disabled) throw new Error(`"${nome(n)}" está desligado.`)
       foco = n.lugar
-      if (n.props.onClick) disparar(n, 'onClick')
-      else this.enviar()
+      if (n.props.onClick) disparar(n, 'onClick', { detail: 0 })
+      if (!n.props.onClick || n.props.type === 'submit') this.enviar(n)
+    },
+    /**
+     * Clica com o mouse (`vez`, a conta do navegador: 2 no segundo clique do clique duplo) ou toca com o dedo (`toque`; a
+     * conta fica em 1, como no iPhone). Quem está em volta recebe antes (`…Capture`) e pode parar o evento, como no navegador.
+     */
+    clicar(n: No, { vez = 1, toque = false } = {}) {
+      const emVolta = achar((x) => todos(x.filhos).includes(n))
+      /** Diz se o navegador segue adiante (ninguém chamou o `preventDefault`). */
+      const chegou = (evento: string): boolean => {
+        let parado = false
+        let impedido = false
+        const e = { detail: vez, preventDefault: () => void (impedido = true), stopPropagation: () => void (parado = true) }
+        for (const x of emVolta) if (!parado && x.props[`${evento}Capture`]) disparar(x, `${evento}Capture`, e)
+        if (!parado && n.props[evento]) disparar(n, evento, e)
+        return !impedido
+      }
+      if (toque && !chegou('onTouchEnd')) return
+      if (chegou('onMouseDown')) foco = n.lugar
+      if (chegou('onClick') && n.props.type === 'submit') this.enviar(n)
+    },
+    /**
+     * Aperta o Enter com o foco num botão ou num campo (`segurada`, a repetição da tecla que ninguém soltou): quem está em
+     * volta pode parar a tecla; sem isso, o botão dispara e o campo aciona o botão de enviar do formulário, como no navegador.
+     */
+    enter(n: No, { segurada = false } = {}) {
+      let impedido = false
+      const e = { key: 'Enter', repeat: segurada, preventDefault: () => void (impedido = true) }
+      const emVolta = achar((x) => todos(x.filhos).includes(n)).reverse()
+      for (const x of [n, ...emVolta]) if (x.props.onKeyDown) disparar(x, 'onKeyDown', e)
+      if (impedido) return
+      if (n.tipo === 'button') return this.tocar(n)
+      const envia = todos(emVolta.find((x) => x.tipo === 'form')?.filhos ?? []).find((x) => x.tipo === 'button' && x.props.type === 'submit')
+      if (envia?.props.disabled) return
+      if (envia?.props.onClick) disparar(envia, 'onClick', { detail: 0 })
+      this.enviar(n)
     },
     escrever: (n: No, valor: string) => disparar(n, 'onChange', { target: { value: valor } }),
-    /** Envia o formulário (o `required` do navegador fica por conta do teste). */
-    enviar: () => disparar(um('o formulário', achar((n) => n.tipo === 'form')), 'onSubmit'),
+    /** Envia o formulário, ou o que tem `de` dentro, se a tela tem mais de um (o `required` fica por conta do teste). */
+    enviar: (de?: No) => disparar(um('o formulário', achar((n) => n.tipo === 'form' && (!de || todos(n.filhos).includes(de)))), 'onSubmit'),
     /** O nome de quem está com o foco; null quando ele se perdeu (no navegador, volta ao começo da página). */
     get foco(): string | null {
       const n = todos(tela).find((x) => x.lugar === foco)

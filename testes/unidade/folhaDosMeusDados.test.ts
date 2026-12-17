@@ -85,6 +85,12 @@ describe('a folha dos meus dados', () => {
     assert.match(texto, /Abril de 2027 · exercício 2027\/2028 · [^\n]+ \(só no histórico desde 01\/05\/2027, 09h00\)\n10\/04\/2027\nR\$ 1\.234,50\nPaga\n09\/04\/2027 · R\$ 1\.234,50 · PIX/)
   })
 
+  it('a cobrança cancelada diz por quê, também a que passou a R$ 0,00 (#172)', () => {
+    const cancelada = { ...DADOS.contribuicoes[0], situacao: 'cancelada', cancelada_como: 'isenta', pago_em: null, valor_pago: null, forma_pagamento: null } as const
+    const texto = folha({ ...DADOS, contribuicoes: [cancelada] }).replaceAll('\u00a0', ' ')
+    assert.match(texto, /Cancelada · porque o valor passou a R\$ 0,00\n/)
+  })
+
   it('o CPF e o telefone com a pontuação de sempre, também no pedido de correção', () => {
     const pedido = (campo: 'cpf' | 'telefone', valor_atual: string | null, valor_pedido: string): MeusDados['correcoes'][number] => ({
       de: 'mim', pedi_eu: true, campo, valor_atual, valor_pedido, texto: `Era ${valor_atual} e é ${valor_pedido}`, igreja: null, situacao: 'pendente',
