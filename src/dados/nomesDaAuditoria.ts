@@ -183,6 +183,7 @@ export const AREAS: Record<string, AreaDaAuditoria> = {
   },
   recibos: { onde: 'Financeiro', nome: 'Recibos', coisa: (l) => `o recibo${l.numero && l.ano ? ` nº ${numeroDoRecibo(l as { numero: number; ano: number })}` : ''}[ de {nome}]`, criar: 'Emitiu {}', quando: daSituacao({ cancelado: 'Cancelou {}' }) },
   planos_contribuicao: { onde: 'Financeiro', nome: 'Planos de contribuição', coisa: `o plano de contribuição${daPessoa}` },
+  geracoes_isentas: { onde: 'Financeiro', nome: 'Meses isentos por R$ 0,00', coisa: 'o primeiro dia com isentos[ de {exercicio}]' },
   reajustes_cobrancas: { onde: 'Financeiro', nome: 'Reajustes das mensalidades', coisa: 'o reajuste das mensalidades[ de {exercicio}]', criar: 'Aplicou {}' },
   cobrancas_reajustadas: { onde: 'Financeiro', nome: 'Mensalidades reajustadas', coisa: 'o reajuste de uma contribuição', criar: 'Reajustou uma contribuição[ de {valor_antes}][ para {valor_depois}]' },
   lancamentos: {
@@ -338,7 +339,7 @@ export const CAMPOS: Record<string, string> = {
   nome: 'o nome', titulo: 'o título', texto: 'o texto', descricao: 'a descrição', tipo: 'o tipo', situacao: 'a situação', ordem: 'a ordem', valor: 'o valor',
   numero: 'o número', ano: 'o ano', data: 'a data', inicio: 'o início', fim: 'o fim', desde: 'a data de início', ate: 'o prazo final', item: 'o item', observacao: 'a observação',
   observacoes: 'as observações', motivo: 'o motivo', categoria: 'a categoria', quantidade: 'a quantidade', origem: 'a origem', papel: 'o papel', documento: 'o documento', local: 'o local',
-  finalidade: 'a finalidade', cargo: 'o cargo', prazo: 'o prazo', resposta: 'a resposta', resumo: 'o resumo', codigo: 'o código', exercicio: 'o exercício', competencia: 'o mês',
+  gerado_em: 'o primeiro dia com isentos', finalidade: 'a finalidade', cargo: 'o cargo', prazo: 'o prazo', resposta: 'a resposta', resumo: 'o resumo', codigo: 'o código', exercicio: 'o exercício', competencia: 'o mês',
   telefone: 'o telefone', email: 'o e-mail', endereco: 'o endereço', cep: 'o CEP', sigla: 'a sigla', cnpj: 'o CNPJ', funcao: 'a função', aparelho: 'o aparelho', motivo_recusa: 'o motivo da recusa',
   motivo_cancelamento: 'o motivo do cancelamento', motivo_encerramento: 'o motivo do encerramento', pastor_presidente: 'a marca de presidente da igreja', ata: 'a ata',
   // a quem ou a que o registro se refere

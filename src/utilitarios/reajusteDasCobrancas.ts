@@ -374,13 +374,17 @@ export function subtituloDaConfirmacao(g: GrupoDoReajuste, aPartirDe: string, ex
 /** O que acontece ao reajustar (os avisos no sino, não se desfaz, quem fica de fora). */
 export function efeitosDoReajuste(p: PreviaDoReajuste): Trecho[][] {
   const aConferir = p.ficam_de_fora.a_conferir
+  // o reajuste para R$ 0,00 (issue #172): quem é isento não fica com cobrança em aberto
+  const isenta = p.linhas.some((l) => l.valor_depois !== null && Number(l.valor_depois) === 0) || p.anuais.some((a) => Number(a.valor_depois) === 0)
   return [
     [{ forte: plural(p.associados, 'associado', 'associados') }, ` ${p.associados === 1 ? 'recebe' : 'recebem'} um aviso no sino com o valor novo, desde quando e a assembleia.`],
     [{ forte: 'Não se desfaz por aqui.' }, ' O valor antigo fica no histórico de cada cobrança, e o reajuste fica na auditoria com o seu nome.'],
     [
-      aConferir > 0
+      (aConferir > 0
         ? `Os pagos e ${aConferir === 1 ? 'o comprovante a conferir' : `os ${aConferir} comprovantes a conferir`} não mudam.`
-        : 'Os pagos não mudam.',
+        : 'Os pagos não mudam.') + (isenta
+          ? ' As que passam a R$ 0,00 são canceladas: quem é isento não fica com nada em aberto. Se o R$ 0,00 foi engano, arquive o valor em Valores e planos: na geração seguinte elas voltam, também as vencidas. Quem trocar de plano antes disso só as recupera se voltar ao plano de antes.'
+          : ''),
     ],
   ]
 }
@@ -457,6 +461,20 @@ export function faixaDoAssociado(u: NonNullable<MeusReajustes['ultimo']>): Trech
       ? ` em aberto para ${reais(u.valor)}, com o valor novo a partir de ${nomeDoMes(u.a_partir_de)}. O que você já pagou não muda.`
       : ` para ${reais(u.valor)} a partir de ${nomeDoMes(u.a_partir_de)}. O que você já pagou não muda.`
   return [{ forte: quem }, resto]
+}
+
+/**
+ * O último reajuste, para o associado. O de R$ 0,00 só aparece enquanto esse valor está lançado: arquivado o engano, as
+ * cobranças voltam na geração seguinte e a faixa diria que não há o que pagar (issue #172). Os valores são os da categoria
+ * da pessoa, do tipo do reajuste.
+ */
+export function reajusteQueVale(
+  ultimo: MeusReajustes['ultimo'],
+  valores: readonly { vigente_desde: string; valor: number }[],
+): MeusReajustes['ultimo'] {
+  if (!ultimo || Number(ultimo.valor) !== 0) return ultimo
+  const daMaisNova = [...valores].sort((a, b) => b.vigente_desde.localeCompare(a.vigente_desde))
+  return Number(daMaisNova.find((v) => v.vigente_desde <= ultimo.a_partir_de)?.valor) === 0 ? ultimo : null
 }
 
 /** "era R$ 20,00" na cobrança em aberto reajustada (nulo nas outras). */

@@ -316,7 +316,7 @@ function LancarValor({ aoLancar }: { aoLancar: (r: { erro: string | null }, text
 }
 
 // ---------------------------------------------------------------------
-// Vencimentos das contribuições (decisão 18 — padrões provisórios)
+// Vencimentos das contribuições (pergunta 18, respondida pela diretoria em 14/11/2026)
 // ---------------------------------------------------------------------
 
 export function Vencimentos({ podeEditar }: { podeEditar: boolean }) {
@@ -326,8 +326,8 @@ export function Vencimentos({ podeEditar }: { podeEditar: boolean }) {
     <section className="painel" id="vencimentos" aria-labelledby="titulo-vencimentos">
       <h2 id="titulo-vencimentos">Vencimentos</h2>
       <p className="detalhe">
-        Valem para as cobranças geradas daqui em diante. Padrão provisório até a diretoria decidir (pergunta 18): mensalidade
-        no dia 10 e anuidade em 30 de abril.
+        Valem para as cobranças geradas daqui em diante. A diretoria decidiu: a mensalidade vence no dia 10, e a anuidade, na
+        data da AGO que abre o exercício.
       </p>
       <MostrarCarga carga={carga} recarregar={recarregar}>
         {(config) => (
@@ -352,7 +352,7 @@ export function Vencimentos({ podeEditar }: { podeEditar: boolean }) {
               <input name="anual" type="number" min={1} max={30} required defaultValue={config.dia_vencimento_anual} disabled={!podeEditar} />
             </label>
             <p className="detalhe largura-total">
-              Convocada a AGO de abril, a anuidade vence na data dela (14/11/2026): o associado tem os dias do edital para pagar.
+              Convocada a AGO de abril, a anuidade passa a vencer na data dela: o associado tem os dias do edital para pagar.
             </p>
             {podeEditar && (
               <button type="submit" className="botao">

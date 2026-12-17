@@ -33,10 +33,13 @@ test('a presidência adiciona, muda e arquiva um bairro (Configurações › As 
   await page.goto('configuracoes/listas')
   // no celular, uma lista de cada vez
   if (noCelular(page)) await page.getByRole('group', { name: 'Qual lista' }).getByRole('button', { name: 'Bairros' }).click()
+  // o foco acompanha o botão que troca (issue #179): quem usa o teclado não volta ao começo da página
   await bairros.getByRole('button', { name: 'Novo em Bairros' }).click()
+  await expect(bairros.getByLabel('Nome do bairro')).toBeFocused()
   await bairros.getByLabel('Nome do bairro').fill(nome)
   await bairros.getByRole('button', { name: 'Adicionar' }).click()
   await expect(mensagem(page, `"${nome}" adicionado.`)).toBeVisible()
+  await expect(bairros.getByRole('button', { name: 'Novo em Bairros' })).toBeFocused()
   await verTodos()
   await expect(lista.getByRole('listitem').filter({ hasText: nome })).toContainText('nenhuma igreja')
 
@@ -45,20 +48,26 @@ test('a presidência adiciona, muda e arquiva um bairro (Configurações › As 
   await bairros.getByLabel('Nome do bairro').fill(nome.toUpperCase())
   await bairros.getByRole('button', { name: 'Adicionar' }).click()
   await expect(bairros.getByRole('alert')).toContainText('Já existe')
+  await expect(bairros.getByRole('button', { name: 'Adicionar' })).toBeFocused()
   await bairros.getByRole('button', { name: 'Cancelar' }).click()
+  await expect(bairros.getByRole('button', { name: 'Novo em Bairros' })).toBeFocused()
 
   await bairros.getByRole('button', { name: `Mudar ${nome}` }).click()
+  await expect(bairros.getByLabel('Nome', { exact: true })).toBeFocused()
   await bairros.getByLabel('Nome', { exact: true }).fill(`${nome} alterado`)
   await bairros.getByRole('button', { name: 'Salvar' }).click()
   await expect(mensagem(page, 'Alteração salva.')).toBeVisible()
   await expect(lista).toContainText(`${nome} alterado`)
+  await expect(bairros.getByRole('button', { name: `Mudar ${nome} alterado` })).toBeFocused()
 
   // arquivar pergunta antes (no celular, o "Arquivar" fica dentro do "Mudar")
   await bairros.getByRole('button', { name: `Mudar ${nome} alterado` }).click()
   await bairros.getByRole('button', { name: `Arquivar ${nome} alterado` }).click()
+  await expect(bairros.getByRole('button', { name: 'Não', exact: true })).toBeFocused()
   await bairros.getByRole('button', { name: `Confirmar — Arquivar ${nome} alterado` }).click()
   await expect(mensagem(page, `"${nome} alterado" arquivado.`)).toBeVisible()
   await expect(lista).not.toContainText(nome)
+  await expect(bairros.getByRole('heading', { name: 'Bairros' })).toBeFocused()
 })
 
 test('mostra os valores da contribuição; a presidência lança e arquiva um valor', async ({ page }) => {
