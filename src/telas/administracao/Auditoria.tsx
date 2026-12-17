@@ -52,15 +52,17 @@ export function Auditoria() {
 
   // celular: o registro toma a tela, e a lista continua montada por baixo, para o "voltar" achar tudo no lugar
   const naTelaDele = !larga && escolhido !== null && parametros.has('registro')
+  const corpo = useRef<HTMLDivElement>(null)
   const rolagem = useRef(0)
   useLayoutEffect(() => {
-    if (naTelaDele) return () => window.scrollTo(0, rolagem.current)
+    // quem rola é a área do conteúdo (o <main> do Layout)
+    corpo.current?.closest('main')?.scrollTo(0, naTelaDele ? 0 : rolagem.current)
   }, [naTelaDele])
 
   function abrir(r: RegistroLido) {
     setEscolhido(r)
     if (larga) return
-    rolagem.current = window.scrollY
+    rolagem.current = corpo.current?.closest('main')?.scrollTop ?? 0
     navigate({ search: '?registro=1' })
   }
 
@@ -72,7 +74,7 @@ export function Auditoria() {
   return (
     <>
       {naTelaDele && <TelaDoRegistro r={escolhido} aoVoltar={() => navigate(-1)} />}
-      <div hidden={naTelaDele}>
+      <div ref={corpo} hidden={naTelaDele}>
         <div className="tela-nova">
           <CabecalhoFuncao modulo="Administração" titulo="Auditoria" />
           <div className="auditoria-filtros">
@@ -199,7 +201,6 @@ function ListaDaAuditoria({
 function TelaDoRegistro({ r, aoVoltar }: { r: RegistroLido; aoVoltar: () => void }) {
   const titulo = useRef<HTMLHeadingElement>(null)
   useEffect(() => {
-    window.scrollTo(0, 0)
     titulo.current?.focus({ preventScroll: true })
   }, [])
   return (
