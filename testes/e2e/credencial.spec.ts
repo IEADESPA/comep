@@ -48,6 +48,10 @@ test('CPF e filiação: o associado preenche, a secretaria corrige; pendências 
   await expect(page.getByLabel(/^CPF/)).toBeDisabled()
   await expect(page.getByLabel(/^CPF/)).toHaveValue(comPontos(cpf))
   await expect(page.getByText(/só a secretaria corrige/)).toBeVisible()
+  // e o dado travado leva ao pedido de correção (#181)
+  for (const dado of ['CPF', 'Nome da mãe']) {
+    await expect(page.getByRole('link', { name: `Pedir correção: ${dado}` })).toHaveAttribute('href', /\/meu-perfil\/correcoes$/)
+  }
 
   // 2. A secretaria (aqui, a presidência) vê na ficha e corrige
   await trocarPara(page, 'presidencia')

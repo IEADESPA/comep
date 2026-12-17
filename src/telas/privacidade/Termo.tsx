@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { Link, Outlet, useLocation, useSearchParams } from 'react-router'
 import { Carregando, Mensagem, MostrarCarga } from '../../componentes/Basicos'
 import { Icone, Ladrilho, MarcaCaixa, type NomeIcone } from '../../componentes/Icone'
+import { Interruptor } from '../../componentes/Interruptor'
 import { aceitarTermo, adiarTermo, meuTermo, minhaPrivacidade, versoesDoTermo, type Termo } from '../../dados/privacidade'
 import { useSessao } from '../../estado/contexto'
 import { nomeDoAparelho } from '../../estado/avisosNoAparelho'
@@ -86,17 +87,6 @@ function ConferirTermo({ children }: { children: ReactNode }) {
         setAdiado(true)
       }}
     />
-  )
-}
-
-function Interruptor({ rotulo, ligado, aoMudar }: { rotulo: string; ligado: boolean; aoMudar: (v: boolean) => void }) {
-  return (
-    <div className="linha-interruptor">
-      <span className="linha-interruptor-texto">{rotulo}</span>
-      <button type="button" role="switch" aria-checked={ligado} aria-label={rotulo} className="interruptor" onClick={() => aoMudar(!ligado)}>
-        <span aria-hidden="true" />
-      </button>
-    </div>
   )
 }
 

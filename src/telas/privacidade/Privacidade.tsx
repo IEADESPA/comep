@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { Mensagem, MostrarCarga } from '../../componentes/Basicos'
+import { Aviso, MensagemNoCartao, MostrarCarga } from '../../componentes/Basicos'
 import { Icone, Ladrilho } from '../../componentes/Icone'
+import { Interruptor } from '../../componentes/Interruptor'
 import { MioloEmBreve } from '../Simples'
 import { DIAS_CONECTADO, entrouEm, sairDosOutrosAparelhos } from '../../dados/autenticacao'
 import {
@@ -15,8 +16,9 @@ import {
 } from '../../dados/privacidade'
 import { historicoDosMeusDados } from '../../dados/igrejaEdita'
 import { buscarDadosComep, type DadosComep } from '../../dados/site'
-import { desligarOsOutros } from '../../estado/avisosNoAparelho'
+import { desligarOsOutros, tipoDesteAparelho } from '../../estado/avisosNoAparelho'
 import { useCarregar } from '../../estado/useCarregar'
+import { lerEscolhas, useEscolhas } from '../../estado/useEscolhas'
 import { formatarData, formatarDataDeInstante, formatarDiaEHora, hojeIso, horaCurta } from '../../utilitarios/formatos'
 import { historicoParaMostrar } from '../../utilitarios/historicoDosDados'
 import { imprimirRecibo } from '../financeiro/imprimirRecibo'
@@ -24,27 +26,21 @@ import { FolhaDosMeusDados } from './FolhaDosMeusDados'
 
 // Meu perfil › Privacidade e Meu perfil › Segurança (rodadas 19, 20 e 22; parte 13).
 
-function Interruptor({ rotulo, ligado, aoMudar }: { rotulo: string; ligado: boolean; aoMudar: (v: boolean) => void }) {
-  return (
-    <div className="linha-interruptor">
-      <span className="linha-interruptor-texto">{rotulo}</span>
-      <button type="button" role="switch" aria-checked={ligado} aria-label={rotulo} className="interruptor" onClick={() => aoMudar(!ligado)}>
-        <span aria-hidden="true" />
-      </button>
-    </div>
-  )
-}
-
 /** Meu perfil › Privacidade: o termo aceito, os meus dados, quem mexeu nos dados e as escolhas (rodada 19, "meus-dados"). */
 export function MinhaPrivacidadeAba() {
-  const [carga, recarregar] = useCarregar(minhaPrivacidade)
-  return <MostrarCarga carga={carga} recarregar={recarregar}>{(p) => <ConteudoPrivacidade p={p} />}</MostrarCarga>
+  const [carga, recarregar] = useCarregar(() => lerEscolhas('privacidade', minhaPrivacidade), { manterNaFalhaDaRecarga: true })
+  return <MostrarCarga carga={carga} recarregar={recarregar}>{(p) => <ConteudoPrivacidade p={p} recarregar={recarregar} />}</MostrarCarga>
 }
 
-function ConteudoPrivacidade({ p }: { p: MinhaPrivacidade }) {
+type Escolhas = Pick<MinhaPrivacidade, 'receber_whatsapp' | 'aparecer_aniversariantes'>
+
+function ConteudoPrivacidade({ p, recarregar }: { p: MinhaPrivacidade; recarregar: () => void }) {
   const [retorno, setRetorno] = useState<{ sucesso?: string; erro?: string | null }>({})
-  const [whatsapp, setWhatsapp] = useState(p.receber_whatsapp)
-  const [aniversario, setAniversario] = useState(p.aparecer_aniversariantes)
+  const { escolhas, escolher, retorno: dasEscolhas } = useEscolhas<Escolhas>('privacidade', p, {
+    gravar: salvarPrivacidade,
+    recarregar,
+    guardou: 'Escolha guardada.',
+  })
   const [enviando, setEnviando] = useState(false)
   const [papel, setPapel] = useState<{ dados: MeusDados; comep: DadosComep | null } | null>(null)
   const [atual, ...antes] = p.aceites
@@ -52,11 +48,6 @@ function ConteudoPrivacidade({ p }: { p: MinhaPrivacidade }) {
   useEffect(() => {
     if (papel) imprimirRecibo(`meus-dados-comep-${hojeIso()}`)
   }, [papel])
-
-  async function mudar(m: { receber_whatsapp?: boolean; aparecer_aniversariantes?: boolean }) {
-    const r = await salvarPrivacidade(m)
-    setRetorno(r.erro !== null ? { erro: r.erro } : { sucesso: 'Escolha guardada.' })
-  }
 
   async function baixar() {
     setEnviando(true)
@@ -72,7 +63,6 @@ function ConteudoPrivacidade({ p }: { p: MinhaPrivacidade }) {
 
   return (
     <div className="privacidade">
-      <Mensagem sucesso={retorno.sucesso} erro={retorno.erro} />
       {papel && <FolhaDosMeusDados {...papel} />}
       <div className="privacidade-colunas">
         <div className="privacidade-coluna">
@@ -114,6 +104,7 @@ function ConteudoPrivacidade({ p }: { p: MinhaPrivacidade }) {
                 Retirar o consentimento
               </Link>
             </div>
+            <MensagemNoCartao sucesso={retorno.sucesso} erro={retorno.erro} />
             <p className="privacidade-retirar-nota">
               {/* portão de 28/11/2026: o termo promete "pedir a exclusão" em Privacidade; a frase diz que a retirada também a pede */}
               <strong>Retirar o consentimento</strong> é pedir para sair do COMEP e, junto, pedir a exclusão dos seus dados: o que a lei
@@ -148,20 +139,15 @@ function ConteudoPrivacidade({ p }: { p: MinhaPrivacidade }) {
             <h2 id="titulo-aparicoes">Avisos e aparições (opcional)</h2>
             <Interruptor
               rotulo="Receber avisos pelo WhatsApp"
-              ligado={whatsapp}
-              aoMudar={(v) => {
-                setWhatsapp(v)
-                void mudar({ receber_whatsapp: v })
-              }}
+              ligado={escolhas.receber_whatsapp}
+              aoMudar={(v) => void escolher({ receber_whatsapp: v })}
             />
             <Interruptor
               rotulo="Aparecer na lista de aniversariantes"
-              ligado={aniversario}
-              aoMudar={(v) => {
-                setAniversario(v)
-                void mudar({ aparecer_aniversariantes: v })
-              }}
+              ligado={escolhas.aparecer_aniversariantes}
+              aoMudar={(v) => void escolher({ aparecer_aniversariantes: v })}
             />
+            <MensagemNoCartao {...dasEscolhas} />
             <span className="detalhe">
               Sem e-mail: os avisos chegam no sino e no celular (Meu perfil › Avisos). A lista de aniversariantes ainda vai ser feita; a sua
               escolha já fica guardada para ela.
@@ -225,6 +211,8 @@ function QuemMexeuNosMeusDados() {
 // Meu perfil › Segurança (rodadas 20 e 22; a digital "Em breve" e os aparelhos: em-breve-2, aprovada em 27/11/2026)
 // ---------------------------------------------------------------------
 
+const A_DIGITAL_VEM = 'Entrar com a digital chega numa próxima atualização. Por enquanto, entre com o seu e-mail e a sua senha.'
+
 /**
  * A digital (a chave de acesso) vem depois do lançamento: até lá, a parte dela mostra "Em breve" e todos entram com o
  * e-mail e a senha. Ao lado, os aparelhos em que a pessoa entrou; embaixo, a troca da senha.
@@ -239,7 +227,6 @@ export function MinhaSeguranca({ trocarSenha }: { trocarSenha: ReactNode }) {
 
   return (
     <div className="seguranca">
-      <Mensagem sucesso={retorno.sucesso} erro={retorno.erro} />
       <div className="seguranca-grade">
         <section className="bloco" aria-label="A digital: em breve">
           <MioloEmBreve
@@ -248,7 +235,7 @@ export function MinhaSeguranca({ trocarSenha }: { trocarSenha: ReactNode }) {
             nome="A digital"
             titulo="h2"
             tamanho="menor"
-            frase="Entrar com a digital chega numa próxima atualização. Por enquanto, entre com o seu e-mail e a sua senha."
+            frase={A_DIGITAL_VEM}
           />
         </section>
 
@@ -259,10 +246,7 @@ export function MinhaSeguranca({ trocarSenha }: { trocarSenha: ReactNode }) {
           <p className="aparelho-linha">
             <Icone nome="aparelho" />
             <span>
-              <strong>
-                <span className="so-celular">Este celular</span>
-                <span className="so-computador">Este computador</span>
-              </strong>
+              <strong>Este {tipoDesteAparelho().toLowerCase()}</strong>
               <small>{desde ? `entrou em ${formatarDataDeInstante(desde.toISOString())}, às ${horaCurta(desde.toISOString())}` : 'conectado agora'}</small>
             </span>
           </p>
@@ -284,6 +268,7 @@ export function MinhaSeguranca({ trocarSenha }: { trocarSenha: ReactNode }) {
             <Icone nome="sair" tamanho={17} />
             Sair de todos os outros aparelhos
           </button>
+          <MensagemNoCartao sucesso={retorno.sucesso} erro={retorno.erro} />
         </section>
 
         {trocarSenha}
@@ -292,7 +277,10 @@ export function MinhaSeguranca({ trocarSenha }: { trocarSenha: ReactNode }) {
   )
 }
 
-/** /meu-perfil/seguranca/como-funciona (rodada 22, "seguranca-3"): no celular e no computador. */
+/**
+ * /meu-perfil/seguranca/como-funciona (rodada 22, "seguranca-3"): no celular e no computador. Sem link até a digital ser
+ * ligada (#99): quem chega pelo endereço lê primeiro que ela ainda não existe.
+ */
 export function ComoFuncionaADigital() {
   const coluna = (icone: 'aparelho' | 'grade', titulo: string, sub: string, passos: ReactNode[], nota: ReactNode) => (
     <section className="bloco como-funciona" aria-label={titulo}>
@@ -318,7 +306,9 @@ export function ComoFuncionaADigital() {
       </p>
       <h1>Como funciona a digital</h1>
       <p className="sub-tela">Para quem tem perfil de acesso e para o presidente da igreja</p>
-      <p className="detalhe">A chave de acesso ainda vai ser ligada no servidor do COMEP. Assim vai funcionar:</p>
+      <Aviso titulo="Em breve">
+        <p>{A_DIGITAL_VEM} Quando ela chegar, vai funcionar assim:</p>
+      </Aviso>
       <div className="como-funciona-colunas">
         {coluna(
           'aparelho',
@@ -349,8 +339,8 @@ export function ComoFuncionaADigital() {
         )}
       </div>
       <p>
-        <strong>O ministro comum</strong> continua entrando só com o e-mail e a senha. A digital é obrigatória apenas para quem tem perfil de
-        acesso e para o presidente da igreja, porque ela também assina os documentos.
+        <strong>O ministro comum</strong> vai continuar entrando só com o e-mail e a senha. A digital vai ser obrigatória apenas para quem tem
+        perfil de acesso e para o presidente da igreja, porque ela também vai assinar os documentos.
       </p>
     </div>
   )

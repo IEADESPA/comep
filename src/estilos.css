@@ -2304,6 +2304,24 @@ h3 {
   margin: 0;
 }
 
+/* A resposta de um botão, depois dele no cartão (#181): com o lugar dela fora da janela (o celular), fica à vista embaixo */
+.mensagem-no-cartao {
+  position: sticky;
+  bottom: calc(8px + env(safe-area-inset-bottom));
+}
+
+.mensagem-no-cartao:empty {
+  display: none;
+}
+
+/* o vão embaixo dela também não deixa o toque cair no botão que passa por trás */
+.mensagem-no-cartao::after {
+  content: '';
+  position: absolute;
+  inset: 100% 0 auto;
+  height: calc(8px + env(safe-area-inset-bottom));
+}
+
 /* O limite de erro (07/12/2026): a tela que não conseguiu se desenhar mostra o aviso, nunca a página branca */
 .limite-de-erro {
   display: grid;

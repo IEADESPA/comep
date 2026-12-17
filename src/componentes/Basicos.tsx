@@ -1,4 +1,4 @@
-import { useState, type ComponentProps, type ReactNode, type SyntheticEvent } from 'react'
+import { useEffect, useRef, useState, type ComponentProps, type ReactNode, type SyntheticEvent } from 'react'
 import type { Resumo } from '../estado/resumos'
 import type { Carga } from '../estado/useCarregar'
 import { juntarComE } from '../utilitarios/configuracoes'
@@ -164,6 +164,39 @@ export function Mensagem({ sucesso, erro, id }: { sucesso?: string | null; erro?
     )
   }
   return null
+}
+
+/**
+ * A `Mensagem` depois do botão tocado, no cartão dele (#181): não empurra o botão e, se o lugar dela está fora da janela (o
+ * celular), fica à vista embaixo. Se cobriu o botão, que estava no pé da janela, a tela rola só o que falta para ele
+ * aparecer: o dedo continua nele ou na mensagem, e o segundo toque não cai em outro botão.
+ */
+export function MensagemNoCartao({ sucesso, erro }: { sucesso?: string | null; erro?: string | null }) {
+  const lugar = useRef<HTMLDivElement>(null)
+  const tocado = useRef<Element | null>(null)
+  useEffect(() => {
+    const cartao = lugar.current?.parentElement
+    const guardar = (evento: Event) => {
+      tocado.current = (evento.target as Element).closest('button')
+    }
+    cartao?.addEventListener('click', guardar, true)
+    return () => cartao?.removeEventListener('click', guardar, true)
+  }, [])
+  useEffect(() => {
+    if (!tocado.current || !lugar.current) return
+    // duas medidas: com o cartão ainda no pé da janela, a mensagem só sobe até o lugar dela depois de rolar
+    for (let vez = 0; vez < 2; vez++) {
+      const botao = tocado.current.getBoundingClientRect()
+      const mensagem = lugar.current.getBoundingClientRect()
+      if (botao.top >= mensagem.bottom || botao.bottom <= mensagem.top) return
+      lugar.current.closest('main')?.scrollBy(0, botao.bottom - mensagem.top)
+    }
+  }, [sucesso, erro])
+  return (
+    <div className="mensagem-no-cartao" ref={lugar}>
+      <Mensagem sucesso={sucesso} erro={erro} />
+    </div>
+  )
 }
 
 /** Botão de ação que pede confirmação na própria tela (sem janelas do navegador). */

@@ -328,8 +328,14 @@ test.describe('o ministro', () => {
     await expect(silencio).toBeVisible()
     const gravado = String(await silencio.getAttribute('aria-checked'))
     await silencio.click()
-    await expect(page.getByRole('alert')).toContainText('Falha simulada no teste.')
+    // a mensagem no cartão dos interruptores, e não no alto da tela (#181)
+    await expect(page.getByRole('region', { name: 'O que chega no celular' }).getByRole('alert')).toHaveText('Falha simulada no teste. A sua escolha não mudou.')
     await expect(silencio).toHaveAttribute('aria-checked', gravado)
+    // à vista junto do interruptor tocado, sem cobrir (no celular, o fim do cartão pode estar fora da janela)
+    const mensagem = page.getByText('Falha simulada no teste. A sua escolha não mudou.')
+    await expect(mensagem).toBeInViewport({ ratio: 1 })
+    const [caixa, tocado] = [await mensagem.boundingBox(), await silencio.boundingBox()]
+    expect(caixa !== null && tocado !== null && caixa.y >= tocado.y + tocado.height - 1, 'a mensagem cobre o interruptor').toBe(true)
   })
 
   test('Meu perfil › Avisos: ativar neste aparelho, o que chega e o silêncio à noite', async ({ page }) => {

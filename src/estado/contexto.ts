@@ -13,7 +13,11 @@ export type ValorSessao = {
   sair: () => Promise<void>
   /** a pessoa tocou em "Sair" e a sessão ainda não terminou (o botão diz "Saindo…") */
   saindo: boolean
-  recarregarConta: () => void
+  /**
+   * Busca o cadastro de novo sem apagar o da tela. Se a busca falhar, a tela vira o erro com o "Tentar de novo"; com
+   * `manterNaFalha`, fica como estava (depois de salvar, o erro esconderia o "salvo"; #181).
+   */
+  recarregarConta: (opcoes?: { manterNaFalha?: boolean }) => void
 }
 
 export const ContextoSessao = createContext<ValorSessao | null>(null)

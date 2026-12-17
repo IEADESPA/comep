@@ -3,12 +3,13 @@ import { aoMudarSessao, DIAS_CONECTADO, entrouEm, sair as encerrarSessao, sessao
 import { buscarMinhaConta, type ResultadoConta } from '../dados/perfis'
 import { conferirInscricao, desligarAoSair, desligarNoNavegador } from './avisosNoAparelho'
 import { ContextoSessao, type EstadoSessao, type ValorSessao } from './contexto'
+import { esquecerEscolhas } from './useEscolhas'
 
 export function ProvedorSessao({ children }: { children: ReactNode }) {
   // undefined = ainda verificando se há alguém logado neste aparelho
   const [sessao, setSessao] = useState<Sessao | null | undefined>(undefined)
   const [conta, setConta] = useState<{ usuarioId: string; resultado: ResultadoConta } | null>(null)
-  const [versao, setVersao] = useState(0)
+  const [recarga, setRecarga] = useState({ versao: 0, manterNaFalha: false })
   const [saindo, setSaindo] = useState(false)
 
   useEffect(() => {
@@ -69,24 +70,34 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
     }
   }, [usuarioId, sair])
 
-  // Mudou quem está conectado (ou a pessoa saiu): a conta de antes não fica
-  useEffect(() => () => setConta(null), [usuarioId])
+  // Mudou quem está conectado (ou a pessoa saiu): a conta de antes não fica, nem as escolhas que esperavam a vez de gravar
+  useEffect(
+    () => () => {
+      setConta(null)
+      esquecerEscolhas()
+    },
+    [usuarioId],
+  )
 
   useEffect(() => {
     if (!usuarioId) return
     let ativo = true
     buscarMinhaConta(usuarioId).then((resultado) => {
-      if (ativo) setConta({ usuarioId, resultado })
+      if (!ativo) return
+      setConta((antes) => {
+        const fica = recarga.manterNaFalha && resultado.tipo === 'erro' && antes?.usuarioId === usuarioId && antes.resultado.tipo === 'ok'
+        return fica ? antes : { usuarioId, resultado }
+      })
     })
     return () => {
       ativo = false
     }
-  }, [usuarioId, versao])
+  }, [usuarioId, recarga])
 
   // Busca o cadastro de novo SEM apagar o atual: a tela continua aberta até chegar a resposta
   // (senão a tela inteira voltaria a "Carregando…" e perderia, por exemplo, a mensagem de "salvo").
-  const recarregarConta = useCallback(() => {
-    setVersao((v) => v + 1)
+  const recarregarConta = useCallback((opcoes?: { manterNaFalha?: boolean }) => {
+    setRecarga((r) => ({ versao: r.versao + 1, manterNaFalha: opcoes?.manterNaFalha === true }))
   }, [])
 
   const valor = useMemo<ValorSessao>(() => {

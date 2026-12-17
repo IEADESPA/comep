@@ -296,9 +296,10 @@ describe('os avisos deste aparelho: ao sair do sistema (#101) e ao parar de rece
     assert.ok(botao, `a tela não mostra o botão "${texto}"`)
     ;(botao.props.onClick as () => void)()
     await andar()
-    const [mensagem] = achar(avisos.atual, (e) => 'sucesso' in e.props && 'erro' in e.props)
+    // cada cartão tem a sua mensagem (#181): vale a que diz algo
+    const [mensagem] = achar(avisos.atual, (e) => Boolean(e.props.sucesso ?? e.props.erro))
     avisos.desmontar()
-    return { sucesso: mensagem.props.sucesso, erro: mensagem.props.erro }
+    return { sucesso: mensagem?.props.sucesso, erro: mensagem?.props.erro }
   }
   /** Sai e entra com outro login no mesmo aparelho: ele foi inscrito para quem entrou? */
   async function trocarDePessoa(usuario: string): Promise<boolean> {
