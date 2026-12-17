@@ -91,8 +91,8 @@ a edita à mão.
 | Reunião do lançamento com os ministros | Os ministros se cadastram ao vivo; as correções das telas; a troca "presidente da igreja" | 14/12/2026 | — | ATRASADO, 6 de 16 tarefas feitas |
 | Diagnóstico de gestão aprovado | O docs/PROJETO.md e o docs/DIAGNOSTICO.md validados; o backlog no GitHub | 18/12/2026 | — | 1 de 3 tarefas feitas |
 | Base de gestão e segurança | LICENSE, versão, restauração testada, continuidade | 31/12/2026 | — | 1 de 7 tarefas feitas |
-| Onda 1 — Financeiro automático e prazos | Pronta até 31/12/2026 (decisão do presidente de 07/12/2026); a cobrança automática espera a AGO | 31/12/2026 | — | 13 de 20 tarefas feitas |
-| Estabilização e LGPD | O lote LGPD, os direitos do titular, os documentos de LGPD, os custos e os indicadores | 31/01/2027 | — | 5 de 20 tarefas feitas |
+| Onda 1 — Financeiro automático e prazos | Pronta até 31/12/2026 (decisão do presidente de 07/12/2026); a cobrança automática espera a AGO | 31/12/2026 | — | 13 de 21 tarefas feitas |
+| Estabilização e LGPD | O lote LGPD, os direitos do titular, os documentos de LGPD, os custos e os indicadores | 31/01/2027 | — | 5 de 23 tarefas feitas |
 | Onda 2 — Diretoria, Mural, Painel e Credenciais | A homologação e a ida à produção | 28/02/2027 | — | 1 de 6 tarefas feitas |
 | Onda 3 — Assembleias, votações e eleição | Pronta antes da convocação da AGO (30 dias antes) | 29/03/2027 | — | 0 de 1 tarefas feitas |
 | AGO de abril de 2027 | Fim do regime especial; a homologação da lista; as mensalidades desde 01/04/2027 | 28/04/2027 | — | 3 de 8 tarefas feitas |
