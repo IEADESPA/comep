@@ -10,6 +10,7 @@
 // sair daqui.
 
 export const FUNCOES_DE_LEITURA: ReadonlySet<string> = new Set([
+  'acesso_ao_aceitar_parcial',
   'agenda_patrimonio',
   'avisos_das_correcoes_da_igreja',
   'avisos_publicos',
