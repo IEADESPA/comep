@@ -618,21 +618,22 @@ describe('A diretoria das igrejas: as correções da reconferência de 09/12/202
     const DUVIDA = (quem: string) => new RegExp(`O acesso de presidente da igreja continua com ${quem}: pela ata, não dá para saber se quem preside a igreja mudou\\.`)
     /** Quem tem o acesso é "Pastor titular" e "Tesoureiro"; o secretário é outra pessoa. */
     const DOIS_CARGOS = (p: string) => [{ cargo: 'Pastor titular', pessoa_id: p }, { cargo: 'Tesoureiro', pessoa_id: p }, { cargo: 'Secretário', nome: 'Secretário Fictício do Portão' }]
-    type Troca = { sai: string; quem: string; associado?: boolean }
+    type Troca = { sai: string; quem: string; associado?: boolean; escrito?: string; como?: string }
     /**
      * A igreja com a ata `linhas` (quem tem o acesso entra como `p`); a eleição parcial troca os cargos de `trocas`, NA
      * ORDEM DADA (a tela manda na ordem do peso do cargo: o tesoureiro antes do "Pastor titular"). Trocas com o mesmo
-     * `quem` vão para a mesma pessoa. `pelaFicha`: a secretaria lança a parcial já conferida, sem a página de conferir.
+     * `quem` vão para a mesma pessoa. `escrito`: o eleito só pelo nome, escrito assim. `como`: o nome do cargo do eleito, se
+     * não é o que sai. `pelaFicha`: a secretaria lança a parcial já conferida, sem a página de conferir.
      * `semAcesso`: ninguém tem o acesso quando a página abre (tirado depois de quem preside mandar a parcial).
      * `nome`: o nome do cadastro de quem tem o acesso. `homonimo`: outro ministro da igreja com esse mesmo nome, sem o
-     * acesso, que entra em `linhas` como `h`.
+     * acesso, que entra em `linhas` como `h`. `posseEm`: a posse do eleito, em dias a contar de hoje (senão, anteontem).
      * Devolve o que a página mostrou antes ([efeito, de] de cada frase), quem tem o acesso depois e o aviso.
      */
     async function varios(
       rotulo: string,
       linhas: (p: string, h: string) => Omit<Membro, 'inicio' | 'fim'>[],
       trocas: Troca[],
-      opcoes: { pelaFicha?: boolean; semAcesso?: boolean; nome?: string; homonimo?: boolean } = {},
+      opcoes: { pelaFicha?: boolean; semAcesso?: boolean; nome?: string; homonimo?: boolean; posseEm?: number } = {},
     ) {
       const ig = await igreja(`Igreja Missão Fictícia ${rotulo}`)
       const chave = rotulo.toLowerCase()
@@ -645,11 +646,11 @@ describe('A diretoria das igrejas: as correções da reconferência de 09/12/202
       for (const t of trocas) {
         if (!eleitos[t.quem]) {
           eleitos[t.quem] =
-            t.associado === false
-              ? { nome: `Eleito Fictício ${rotulo} ${t.quem}` }
+            t.escrito || t.associado === false
+              ? { nome: t.escrito ?? `Eleito Fictício ${rotulo} ${t.quem}` }
               : { pessoa_id: pessoa[await ministro(`${t.quem.toLowerCase()}.${chave}@portao.local`, `Eleito Fictício ${rotulo} ${t.quem}`, ig)] }
         }
-        membros.push({ cargo: t.sai, ...eleitos[t.quem], inicio: somar(hoje, -2), fim, substitui_id: await linhaDoCargo(ata, t.sai) })
+        membros.push({ cargo: t.como ?? t.sai, ...eleitos[t.quem], inicio: somar(hoje, opcoes.posseEm ?? -2), fim, substitui_id: await linhaDoCargo(ata, t.sai) })
       }
       let antes: [string, string | null][] | string = 'lançada pela ficha'
       if (opcoes.pelaFicha) {
@@ -1136,6 +1137,147 @@ describe('A diretoria das igrejas: as correções da reconferência de 09/12/202
       for (const [naAta, cadastro, esperado] of casos) {
         const r = await um<{ r: boolean }>('select interno.linha_pode_ser_de(null, $1, $2, $3) as r', [naAta, pessoa[secretaria], cadastro])
         assert.equal(r.r, esperado, `${naAta} / ${cadastro}`)
+      }
+    })
+
+    // -----------------------------------------------------------------
+    // #171: "ele continua presidente" só pelo nome escrito na ata também é dúvida, com o aviso (migração 20261216140000)
+    // -----------------------------------------------------------------
+    it('#171: quem tem o acesso sai do "Pastor titular", e o cargo de presidente que fica só tem o nome parecido com o dele: nada muda, e a página e o aviso dizem', async () => {
+      // [rótulo, o cargo de presidente que fica, o nome dele na ata, o "Pastor titular" que sai é ligado ao cadastro?]
+      const FICA: [string, string, string, boolean][] = [
+        ['FicaSobrenome', 'Presidente da diretoria', 'João Batista Pereira', true],
+        ['FicaPrimeiro', 'Presidente', 'Pr. Carlos João', true],
+        ['FicaUltimo', 'Presidente da diretoria', 'João Pereira Silva', true],
+        ['FicaIgual', 'Presidente', 'João Batista da Silva', true],
+        ['FicaSemLigacao', 'Presidente', 'João Batista da Silva', false],
+      ]
+      for (const [rotulo, cargo, naAta, ligado] of FICA) {
+        const r = await varios(
+          rotulo,
+          (p) => [{ cargo: 'Pastor titular', ...(ligado ? { pessoa_id: p } : { nome: 'Pr. João Batista' }) }, { cargo, nome: naAta }, { cargo: 'Tesoureiro', nome: `Leigo Fictício ${rotulo}` }],
+          [{ sai: 'Pastor titular', quem: 'Tit' }],
+          { nome: 'João Batista da Silva' },
+        )
+        ficaADuvida(r, rotulo, 'João Batista da Silva')
+      }
+    })
+
+    it('#171: lançada pela secretaria na ficha (sem a página de conferir), o aviso chega também a quem lançou', async () => {
+      const r = await varios(
+        'FicaFicha',
+        (p) => [{ cargo: 'Pastor titular', pessoa_id: p }, { cargo: 'Presidente da diretoria', nome: 'João Pereira Silva' }],
+        [{ sai: 'Pastor titular', quem: 'Tit' }],
+        { nome: 'João Batista da Silva', pelaFicha: true },
+      )
+      assert.deepEqual(r.depois, ['João Batista da Silva'])
+      assert.match(r.aviso, DUVIDA('João Batista da Silva'))
+      assert.match(await avisoDaParcial(secretaria), /^Igreja Missão Fictícia FicaFicha: .*O acesso de presidente da igreja continua com João Batista da Silva: pela ata/)
+    })
+
+    it('#171: ele continua num cargo de presidente ligado ao cadastro: nada muda, e nem a página nem o aviso falam do acesso (mesmo com outro nome parecido na ata)', async () => {
+      const r = await varios(
+        'FicaLigado',
+        (p) => [{ cargo: 'Pastor titular', pessoa_id: p }, { cargo: 'Presidente da diretoria', pessoa_id: p }, { cargo: 'Pastor presidente', nome: 'João Pereira Silva' }],
+        [{ sai: 'Pastor titular', quem: 'Tit' }],
+        { nome: 'João Batista da Silva' },
+      )
+      assert.deepEqual(r.antes, [])
+      assert.deepEqual(r.depois, ['João Batista da Silva'])
+      assert.match(r.aviso, /foi conferida/)
+      assert.doesNotMatch(r.aviso, /acesso/)
+    })
+
+    it('#171: o cargo de presidente que fica é ligado a OUTRO ministro com o mesmo nome: não é ele que continua presidente, e fica a dúvida', async () => {
+      const r = await varios('FicaOutro', (p, h) => [{ cargo: 'Pastor titular', pessoa_id: p }, { cargo: 'Presidente da diretoria', pessoa_id: h }], [{ sai: 'Pastor titular', quem: 'Tit' }], { homonimo: true })
+      ficaADuvida(r, 'FicaOutro')
+    })
+
+    // -----------------------------------------------------------------
+    // #176: quem tem o acesso reeleito com o nome escrito à mão (na mesma migração 20261216140000)
+    // -----------------------------------------------------------------
+    const CADASTRO = 'João Batista da Silva'
+
+    it('#176: quem tem o acesso é reeleito com o nome escrito à mão, igual ou parecido com o do cadastro: na dúvida, o acesso continua com ele', async () => {
+      // [rótulo, o cargo dele na ata, ligado ao cadastro?, o nome do eleito na ata, o cargo do eleito]
+      const REELEITO: [string, string, boolean, string, string][] = [
+        ['ReIgual', 'Presidente', true, CADASTRO, 'Presidente'],
+        ['ReParecido', 'Presidente', true, 'Pr. JOÃO SILVA.', 'Presidente'],
+        ['RePrimeiro', 'Pastor presidente', true, 'Pr. João', 'Pastor presidente'],
+        ['ReSemLigacao', 'Presidente', false, CADASTRO, 'Presidente'],
+        ['RePresidenta', 'Presidenta da igreja', true, CADASTRO, 'Presidenta da igreja'],
+        ['ReTitular', 'Pastor titular', true, CADASTRO, 'Pastor titular'],
+        ['ReTitularPres', 'Pastor titular', true, 'João Batista', 'Presidente'],
+      ]
+      for (const [rotulo, sai, ligado, escrito, como] of REELEITO) {
+        const r = await varios(
+          rotulo,
+          (p) => [{ cargo: sai, ...(ligado ? { pessoa_id: p } : { nome: CADASTRO }) }, { cargo: 'Tesoureiro', nome: `Leigo Fictício ${rotulo}` }],
+          [{ sai, quem: 'Re', escrito, como }],
+          { nome: CADASTRO },
+        )
+        ficaADuvida(r, rotulo, CADASTRO)
+      }
+    })
+
+    it('#176: com outro cargo dele na diretoria ("Tesoureiro"), que fica ou vai para outra pessoa, o mesmo', async () => {
+      const dele = (p: string) => [{ cargo: 'Presidente', pessoa_id: p }, { cargo: 'Tesoureiro', pessoa_id: p }]
+      ficaADuvida(await varios('ReFicaTes', dele, [{ sai: 'Presidente', quem: 'Re', escrito: CADASTRO }], { nome: CADASTRO }), 'ReFicaTes', CADASTRO)
+      ficaADuvida(await varios('ReSaiTes', dele, [{ sai: 'Tesoureiro', quem: 'Tes' }, { sai: 'Presidente', quem: 'Re', escrito: CADASTRO }], { nome: CADASTRO }), 'ReSaiTes', CADASTRO)
+    })
+
+    it('#176: lançada pela secretaria na ficha (sem a página de conferir), o mesmo, e o aviso chega também a quem lançou', async () => {
+      const r = await varios('ReFicha', (p) => [{ cargo: 'Presidente', pessoa_id: p }], [{ sai: 'Presidente', quem: 'Re', escrito: CADASTRO }], { nome: CADASTRO, pelaFicha: true })
+      assert.deepEqual(r.depois, [CADASTRO])
+      assert.match(r.aviso, DUVIDA(CADASTRO))
+      assert.match(await avisoDaParcial(secretaria), /^Igreja Missão Fictícia ReFicha: .*O acesso de presidente da igreja continua com João Batista da Silva: pela ata/)
+    })
+
+    it('#176: o sucessor de nome parecido (o filho com o nome do pai), escrito à mão: também é a dúvida, e o acesso espera a secretaria', async () => {
+      for (const [rotulo, sai, escrito] of [
+        ['ReFilho', 'Presidente', `${CADASTRO} Filho`],
+        ['ReFilhoTit', 'Pastor titular', `${CADASTRO} Filho`],
+        ['RePrimo', 'Presidente', 'João Gomes Silva'],
+      ] as const) {
+        const r = await varios(rotulo, (p) => [{ cargo: sai, pessoa_id: p }], [{ sai, quem: 'Novo', escrito }], { nome: CADASTRO })
+        ficaADuvida(r, rotulo, CADASTRO)
+      }
+    })
+
+    it('#176: na dúvida, a conferência não espera o dia da posse: nenhum acesso muda', async () => {
+      const r = await varios('RePosse', (p) => [{ cargo: 'Presidente', pessoa_id: p }], [{ sai: 'Presidente', quem: 'Re', escrito: CADASTRO }], { nome: CADASTRO, posseEm: 5 })
+      ficaADuvida(r, 'RePosse', CADASTRO)
+    })
+
+    it('#176: o eleito escrito à mão que não pode ser quem tem o acesso: continua como era (quem presidia deixa o acesso)', async () => {
+      for (const [rotulo, escrito] of [
+        ['ReOutro', 'Carlos Fictício Pereira'],
+        ['ReParente', 'Maria Batista da Silva'], // os mesmos sobrenomes
+        ['ReXara', 'João Pereira da Costa'], // só o primeiro nome (e o "da")
+      ] as const) {
+        const r = await varios(rotulo, (p) => [{ cargo: 'Presidente', pessoa_id: p }], [{ sai: 'Presidente', quem: 'Novo', escrito }], { nome: CADASTRO })
+        assert.deepEqual(r.antes, [['sai', CADASTRO]], rotulo)
+        assert.deepEqual(r.depois, [], rotulo)
+        assert.match(r.aviso, new RegExp(`${CADASTRO} deixou o acesso de presidente da igreja, e a igreja fica sem esse acesso até ${escrito} se associar ao COMEP\\.`), rotulo)
+      }
+    })
+
+    it('#176: o eleito ligado ao cadastro de OUTRO ministro com o mesmo nome: o acesso passa a ele; sem a associação em vigor, quem presidia o deixa, como era', async () => {
+      for (const [rotulo, ativo] of [
+        ['LigOutro', true],
+        ['LigOutroInativo', false],
+      ] as const) {
+        const ig = await igreja(`Igreja Missão Fictícia ${rotulo}`)
+        const pastor = await ministro(`pastor.${rotulo.toLowerCase()}@portao.local`, CADASTRO, ig, true)
+        const outro = pessoa[await ministro(`outro.${rotulo.toLowerCase()}@portao.local`, CADASTRO, ig)]
+        const ata = await mandarAta(secretaria, ig, [{ cargo: 'Presidente', pessoa_id: pessoa[pastor], inicio: posse, fim }], true)
+        const parcial = await parcialEsperando(pastor, ig, ata, 'Presidente', { pessoa_id: outro })
+        // desligado do COMEP depois de mandada a ata (o envio só aceita o associado ativo)
+        if (!ativo) await db.query("update public.associados set situacao = 'desligado' where pessoa_id = $1", [outro])
+        assert.deepEqual((await previa(parcial)).map((x) => x.efeito), [ativo ? 'passa' : 'sai'], rotulo)
+        await conferir(secretaria, parcial, true)
+        const tem = await db.query<{ pessoa_id: string }>('select pessoa_id from public.vinculos_igreja where igreja_id = $1 and pastor_presidente and fim is null and arquivado_em is null', [ig])
+        assert.deepEqual(tem.rows.map((x) => x.pessoa_id), ativo ? [outro] : [], rotulo)
       }
     })
   })

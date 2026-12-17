@@ -7,7 +7,7 @@
 import type { PGlite } from '@electric-sql/pglite'
 import assert from 'node:assert/strict'
 import { before, describe, it } from 'node:test'
-import { CADASTRADO_HA_TEMPO, como, criarBanco, criarUsuario, darPerfil, erroComCodigo } from './ambiente.ts'
+import { CADASTRADO_HA_TEMPO, como, criarBanco, criarUsuario, darPerfil, erroComCodigo, gerarDesdeAbril } from './ambiente.ts'
 
 const SEM_PERMISSAO = '42501'
 
@@ -63,7 +63,7 @@ describe('S6-04 — a tesouraria e o Conselho Fiscal veem só o nome e o número
       await db.query("insert into public.vinculos_igreja (pessoa_id, igreja_id, funcao) values ($1, $2, 'Pastor auxiliar')", [quem, igreja])
     }
     // as cobranças do exercício passado (o jubilado é isento: fica sem nenhuma)
-    await chamar(tesoureiro, 'select public.gerar_cobrancas($1)', [exercicio])
+    await gerarDesdeAbril(db, exercicio)
 
     // uma despesa lançada pela tesouraria e autorizada pela presidência
     const conta = (await db.query<{ id: string }>("select id from public.contas_financeiras where tipo = 'caixa'")).rows[0].id
