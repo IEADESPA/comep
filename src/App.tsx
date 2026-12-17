@@ -12,12 +12,12 @@ import { Acessos } from './telas/administracao/Acessos'
 import { Auditoria } from './telas/administracao/Auditoria'
 import { ConfigDadosComep } from './telas/administracao/ConfigDadosComep'
 import { ConfigListas } from './telas/administracao/ConfigListas'
+import { ConfigPagamentos } from './telas/administracao/ConfigPagamentos'
 import {
   ConfigAssembleias,
   ConfigCaixa,
   ConfigCargaInicial,
   ConfigMensalidade,
-  ConfigPagamentos,
   ConfigRegras,
   Configuracoes,
 } from './telas/administracao/Configuracoes'

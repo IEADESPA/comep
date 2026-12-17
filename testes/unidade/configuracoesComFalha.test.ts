@@ -24,6 +24,7 @@ type Modulo = {
 type Pedido = { metodo: string; caminho: string; corpo: Record<string, unknown> | null }
 
 const DADOS = '/rest/v1/dados_comep'
+const PAGAMENTO = '/rest/v1/dados_pagamento'
 const REGRAS = '/rest/v1/config_assembleias'
 const BAIRROS = '/rest/v1/bairros'
 const VALORES = '/rest/v1/valores_contribuicao'
@@ -76,6 +77,7 @@ describe('as Configurações quando a busca falha, e o teclado', () => {
     parados = []
     respostas = {
       [DADOS]: dadosComep,
+      [PAGAMENTO]: [{ pix_tipo: 'cnpj', pix_chave: '11222333000181', pix_nome: 'COMEP fictício', banco: null, agencia: null, conta: null }],
       [REGRAS]: regras,
       [FINANCEIRO]: { dia_vencimento_mensal: 10, dia_vencimento_anual: 30 },
       [BAIRROS]: ['Altamira', 'Centro', 'Liberdade', 'Nova Vida', 'Primavera', 'Rio Verde', 'União'].map((nome, i) => ({ id: `b${i}`, nome })),
@@ -128,9 +130,9 @@ describe('as Configurações quando a busca falha, e o teclado', () => {
     })
 
     it('sem internet: diz tudo o que não carregou, cada coisa uma vez', async () => {
-      comErro = [DADOS, CARGA_INICIAL, '/rest/v1/titulos_ministeriais', BAIRROS, VALORES, FINANCEIRO]
+      comErro = [DADOS, PAGAMENTO, CARGA_INICIAL, '/rest/v1/titulos_ministeriais', BAIRROS, VALORES, FINANCEIRO]
       await abrir(m.Configuracoes)
-      assert.ok(tela.texto().includes('Não carregou: os dados do COMEP, a data da carga inicial, as listas e a mensalidade.'), tela.texto())
+      assert.ok(tela.texto().includes('Não carregou: os dados do COMEP, os dados para pagar, a data da carga inicial, as listas e a mensalidade.'), tela.texto())
       assert.ok(tela.texto().includes('Assembleias e reuniões'), 'os cartões ficam')
     })
 

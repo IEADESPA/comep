@@ -13,7 +13,7 @@ import { algumDe, EDITAM_LISTAS, usePerfisDaConta } from './quemMuda'
 // redes e a reunião mensal, com a prévia de como aparecem no rodapé do site. A secretaria preenche depois de entrar
 // (decisão de 26/11/2026); a presidência e o administrador técnico também mudam. O que estiver vazio não aparece no
 // site. O logotipo fica "Em breve" (decidido em 28/11/2026: ainda não há onde guardar o arquivo). A chave PIX e a conta
-// NÃO ficam aqui: o visitante lê esta tabela (Configurações › Pagamentos, da fin-lancamento).
+// NÃO ficam aqui: o visitante lê esta tabela (Configurações › Pagamentos).
 
 type Formulario = Record<CampoDoFormulario, string>
 

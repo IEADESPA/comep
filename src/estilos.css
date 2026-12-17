@@ -18416,6 +18416,85 @@ button.busca-igreja-linha:hover {
   }
 }
 
+/* Pagamentos (issue #182, tela 10.10): no computador, o cartão do formulário e, ao lado, "Como o ministro vê" e a
+   segurança; no celular, só o formulário, sem cartão */
+.config-pagamentos {
+  display: grid;
+  gap: 16px;
+  align-items: start;
+}
+
+.config-pagamentos-form,
+.config-pagamentos-lado {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.config-segmentos.config-segmentos-chave {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.config-segmentos-chave button:disabled {
+  cursor: default;
+}
+
+.config-segmentos-chave button:focus-visible {
+  outline-offset: -3px;
+}
+
+.config-conta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 10px;
+}
+
+.config-ministro {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 13px;
+  border-radius: 12px;
+  background: var(--cor-fundo);
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--cor-texto-suave);
+  overflow-wrap: anywhere;
+}
+
+.config-ministro strong {
+  font-size: 15px;
+  color: var(--cor-titulo);
+}
+
+@media (min-width: 900px) {
+  .config-pagamentos {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  }
+
+  .config-pagamentos-form {
+    padding: 16px 18px;
+    border: 1px solid var(--cor-borda);
+    border-radius: 16px;
+    background: var(--cor-superficie);
+  }
+
+  .config-conta {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 0.8fr) minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 899.98px) {
+  .config-conta > :first-child {
+    grid-column: 1 / -1;
+  }
+
+  .config-segmentos-chave button {
+    font-size: 13px;
+  }
+}
+
 /* As listas */
 .config-listas {
   display: grid;

@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { Mensagem, MostrarCarga, ParteQueFaltou } from '../../componentes/Basicos'
 import { Icone, Ladrilho, type NomeIcone } from '../../componentes/Icone'
-import { MioloEmBreve } from '../Simples'
 import { CabecalhoFuncao } from '../../componentes/MenuDoModulo'
 import { SemAcesso } from '../../componentes/Rotas'
 import { Chip } from '../../componentes/Telas'
@@ -10,6 +9,7 @@ import { buscarFimDaCargaInicial, salvarFimDaCargaInicial } from '../../dados/ca
 import { listarItens, listarValores } from '../../dados/configuracoes'
 import { buscarConfigAssembleias, salvarConfigAssembleias, type ConfigAssembleias } from '../../dados/encontros'
 import { buscarConfigFinanceiro } from '../../dados/financeiro'
+import { buscarDadosPagamento } from '../../dados/pagamento'
 import { buscarDadosComep } from '../../dados/site'
 import { useCarregar } from '../../estado/useCarregar'
 import { useUmaVez } from '../../estado/useUmaVez'
@@ -30,8 +30,8 @@ import { algumDe, EDITAM_VALORES, usePerfisDaConta } from './quemMuda'
 
 // Administração › Configurações em cartões (configuracoes-2, 32.2, rodada 38, aprovada em 27/11/2026): o início com um
 // cartão por assunto, e o que falta preencher em laranja, no alto. Cada cartão abre a sua página (as rotas em App.tsx):
-// Dados do COMEP (ConfigDadosComep.tsx), Pagamentos ("Em breve" até a fin-lancamento), a carga inicial, As listas
-// (ConfigListas.tsx), a mensalidade e os vencimentos, as regras do estatuto, as assembleias e reuniões e o caixa.
+// Dados do COMEP (ConfigDadosComep.tsx), Pagamentos (ConfigPagamentos.tsx), a carga inicial, As listas (ConfigListas.tsx),
+// a mensalidade e os vencimentos, as regras do estatuto, as assembleias e reuniões e o caixa.
 // Não há interruptor de módulos (decisão de 26/11/2026): o "Em breve" é do código (src/componentes/menu.ts).
 
 type Retorno = { sucesso?: string; erro?: string }
@@ -50,8 +50,9 @@ type Resumo = { cartoes: Cartao[]; faltam: string[]; faltou: string[]; erro: str
 /** O resumo de cada cartão. Uma parte que não carregou fica com o texto geral, sem derrubar o início, e a tela avisa. */
 async function carregarResumo(veCaixa: boolean): Promise<{ dados: Resumo; erro: null }> {
   const hoje = hojeIso()
-  const [dados, carga, titulos, bairros, valores, financeiro] = await Promise.all([
+  const [dados, pagamento, carga, titulos, bairros, valores, financeiro] = await Promise.all([
     buscarDadosComep(),
+    buscarDadosPagamento(),
     buscarFimDaCargaInicial(),
     listarItens('titulos_ministeriais'),
     listarItens('bairros'),
@@ -60,11 +61,14 @@ async function carregarResumo(veCaixa: boolean): Promise<{ dados: Resumo; erro: 
   ])
   const partes = [
     { oQue: 'os dados do COMEP', erro: dados.erro },
+    { oQue: 'os dados para pagar', erro: pagamento.erro },
     { oQue: 'a data da carga inicial', erro: carga.erro },
     { oQue: 'as listas', erro: titulos.erro ?? bairros.erro },
     { oQue: 'a mensalidade', erro: valores.erro ?? financeiro.erro },
   ].filter((p) => p.erro !== null)
   const faltasDados = dados.erro === null ? faltasDosDados(dados.dados) : []
+  // com a chave ou com a conta, o ministro já tem como pagar
+  const faltaPagamento = pagamento.erro === null && !pagamento.dados.pix_chave && !pagamento.dados.conta
   const resumoCarga = carga.erro === null ? resumoDaCarga(carga.dados, hoje) : null
   const cartoes: Cartao[] = [
     {
@@ -74,8 +78,13 @@ async function carregarResumo(veCaixa: boolean): Promise<{ dados: Resumo; erro: 
       resumo: dados.erro === null ? resumoDosDados(faltasDados) : 'O nome, o contato e as redes',
       situacao: faltasDados.length > 0 ? { texto: 'Falta preencher', tipo: 'falta' } : undefined,
     },
-    // a chave PIX e a conta são da fin-lancamento (10.10): até ela chegar, a página é "Em breve", sem o "Falta preencher"
-    { para: '/configuracoes/pagamentos', icone: 'mensalidade', titulo: 'Pagamentos', resumo: 'A chave PIX, o banco e a conta' },
+    {
+      para: '/configuracoes/pagamentos',
+      icone: 'mensalidade',
+      titulo: 'Pagamentos',
+      resumo: 'A chave PIX, o banco e a conta',
+      situacao: faltaPagamento ? { texto: 'Falta preencher', tipo: 'falta' } : undefined,
+    },
     {
       para: '/configuracoes/carga-inicial',
       icone: 'ministros',
@@ -111,7 +120,10 @@ async function carregarResumo(veCaixa: boolean): Promise<{ dados: Resumo; erro: 
   return {
     dados: {
       cartoes,
-      faltam: faltasDados.length > 0 ? ['os dados do COMEP (a secretaria preenche)'] : [],
+      faltam: [
+        ...(faltasDados.length > 0 ? ['os dados do COMEP (a secretaria preenche)'] : []),
+        ...(faltaPagamento ? ['os dados para pagar (a tesouraria cadastra)'] : []),
+      ],
       faltou: partes.map((p) => p.oQue),
       erro: erroDaLeitura(partes[0]?.erro ?? ''),
     },
@@ -175,30 +187,6 @@ export function Configuracoes() {
           )
         }}
       </MostrarCarga>
-    </div>
-  )
-}
-
-// ---------------------------------------------------------------------
-// Pagamentos: a chave PIX, o banco e a conta (a tela é da fin-lancamento, 10.10; até lá, "Em breve")
-// ---------------------------------------------------------------------
-
-export function ConfigPagamentos() {
-  return (
-    <div className="config-pagina">
-      <CabecalhoConfig titulo="Pagamentos" />
-      <div className="bloco em-breve-cartao">
-        <MioloEmBreve
-          area="financas"
-          icone="mensalidade"
-          nome="Pagamentos"
-          titulo="h2"
-          frase="Esta parte do sistema está sendo preparada e chega numa próxima atualização."
-        />
-        <Link to="/configuracoes" className="botao">
-          Voltar às Configurações
-        </Link>
-      </div>
     </div>
   )
 }
