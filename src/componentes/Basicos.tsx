@@ -233,18 +233,22 @@ export function BotaoConfirmarNaLinha({
   )
 }
 
-/** "Arquivar" que pergunta antes, na própria linha: o primeiro clique só pede a confirmação. */
+/**
+ * "Arquivar" que pergunta antes, na própria linha: o primeiro clique só pede a confirmação. Um botão toma o lugar do outro,
+ * e o foco do teclado acompanha: na pergunta, começa no "Não" (a tecla Enter segurada não confirma sozinha).
+ */
 export function BotaoArquivar({ rotulo, aoConfirmar }: { rotulo: string; aoConfirmar: () => void }) {
-  const [perguntando, setPerguntando] = useState(false)
+  const [perguntando, setPerguntando] = useState<boolean | null>(null)
   if (!perguntando) {
     return (
-      <button type="button" className="botao-texto" aria-label={rotulo} onClick={() => setPerguntando(true)}>
+      // `false` é a volta da pergunta; `null`, a primeira vez na tela, que não mexe no foco
+      <button type="button" className="botao-texto" aria-label={rotulo} autoFocus={perguntando === false} onClick={() => setPerguntando(true)}>
         Arquivar
       </button>
     )
   }
   return (
-    <span className="confirmar-linha">
+    <span className="confirmar-linha" role="group" aria-label={`${rotulo}?`}>
       <button
         type="button"
         className="botao-texto texto-perigo"
@@ -256,7 +260,7 @@ export function BotaoArquivar({ rotulo, aoConfirmar }: { rotulo: string; aoConfi
       >
         Confirmar arquivamento
       </button>
-      <button type="button" className="botao-texto" onClick={() => setPerguntando(false)}>
+      <button type="button" className="botao-texto" autoFocus onClick={() => setPerguntando(false)}>
         Não
       </button>
     </span>
