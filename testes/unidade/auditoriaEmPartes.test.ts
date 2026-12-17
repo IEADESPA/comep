@@ -64,7 +64,7 @@ describe('a lista da Auditoria, em partes', () => {
   afterEach(() => lista?.desmontar())
 
   const abrir = async () => {
-    lista = m.montarGancho(m.useEmPartes<RegistroLido>, (ultimo) => m.listarAuditoria('', ultimo?.id ?? null))
+    lista = m.montarGancho(m.useEmPartes<RegistroLido>, m.listarAuditoria({ texto: '', desde: null }))
     await responder()
     return lista
   }

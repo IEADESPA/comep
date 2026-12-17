@@ -95,15 +95,11 @@ export function diaIsoDeInstante(instante: string): string {
   return new Date(instante).toLocaleDateString('sv-SE', { timeZone: 'America/Belem' })
 }
 
+/** O texto em minúsculas e sem acento, para comparar. */
+export const semAcento = (texto: string) => texto.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+
 /** Compara textos ignorando maiúsculas e acentos (para as buscas). */
-export function contemTexto(texto: string | null | undefined, busca: string): boolean {
-  const normalizar = (s: string) =>
-    s
-      .normalize('NFD')
-      .replace(/[̀-ͯ]/g, '')
-      .toLowerCase()
-  return normalizar(texto ?? '').includes(normalizar(busca.trim()))
-}
+export const contemTexto = (texto: string | null | undefined, busca: string): boolean => semAcento(texto ?? '').includes(semAcento(busca.trim()))
 
 /** Só os 11 números do CPF. */
 export function limparCpf(valor: string | null | undefined): string {
