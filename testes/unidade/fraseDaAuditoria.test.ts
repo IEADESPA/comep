@@ -106,6 +106,7 @@ test('texto comprido, arquivo e conteúdo montado: a frase só diz que mudou, e 
 
 test('o que a pessoa escreveu entra como está, mesmo com chaves e colchetes', () => {
   assert.equal(frase(mudou('avisos', {}, { titulo: 'Culto [sábado]' }, { titulo: 'Culto {} [domingo] {nome}' })), 'Mudou o título do aviso “Culto {} [domingo] {nome}” de “Culto [sábado]” para “Culto {} [domingo] {nome}”')
+  assert.equal(frase(mudou('notificacoes', { titulo: 'Veja {} e [isto]' }, { lida_em: null }, { lida_em: '2026-12-01T12:00:00Z' })), 'Leu o aviso “Veja {} e [isto]”')
 })
 
 test('só um controle do sistema mudou: a frase continua dizendo o que foi, e o painel avisa', () => {
