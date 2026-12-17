@@ -451,6 +451,8 @@ describe('Baixar os meus dados (#98): tudo da pessoa, nada de outra', () => {
     for (const quem of ['A', 'B'] as const) {
       for (const tabela of [...Object.keys(DA_PESSOA), ...Object.keys(DENTRO_DELA)]) await linha(tabela, quem)
     }
+    // a inscrição é da própria pessoa: com o nome do cadastro
+    await db.query('update public.evento_inscricoes i set nome = p.nome from public.pessoas p where p.id = i.pessoa_id')
     // a ata assinada do encontro 1: é ela que abre as votações
     await linha('atas', '1')
     for (const onde of Object.keys(CITA_A_PESSOA)) {
@@ -548,7 +550,7 @@ describe('Baixar os meus dados (#98): tudo da pessoa, nada de outra', () => {
       [usuarioB, 'A'],
     ] as const) {
       const marcas = [...new Set(JSON.stringify(await baixar(usuario)).match(/«[^»]*»/g))]
-      assert.ok(marcas.length > 80, 'o arquivo veio com os dados')
+      assert.ok(marcas.length >= 80, `o arquivo veio com os dados (${marcas.length})`)
       assert.deepEqual(
         marcas.filter((m) => m.endsWith(`:${outra}»`) || m.endsWith(':2»')),
         [],
@@ -650,6 +652,22 @@ describe('Baixar os meus dados (#98): tudo da pessoa, nada de outra', () => {
     assert.deepEqual(await olhar('pendente', null), ['pendente'])
     assert.deepEqual(await olhar('conferido', null), [null])
     await trocar('igreja_diretoria', 'conferencia', 'pendente', linhas.get('igreja_diretoria:A')!)
+  })
+
+  it('a inscrição que ela fez para outra pessoa: só o evento e a data; com o telefone dela e outro nome, o nome não vem', async () => {
+    const inscrita = (nome: string, telefone: string) =>
+      seFosse(async () => {
+        await db.query("update public.pessoas set nome = 'José da Silva', telefone = '94900000001' where id = $1", [linhas.get('pessoas:A')])
+        await db.query('update public.evento_inscricoes set nome = $1, telefone = $2 where id = $3', [nome, telefone, linhas.get('evento_inscricoes:A')])
+      }, baixar)
+    const deOutra = await inscrita('Dona Terceira', '94900000077')
+    assert.deepEqual(Object.keys(deOutra.inscricoes[0]).sort(), ['de_outra', 'evento', 'inicio', 'inscrito_em'])
+    assert.match(textoDa(deOutra), /«eventos\.titulo:1»[^\n]*\nInscrição: feita em 11\/03\/2026, 10h00, com o nome e o telefone de outra pessoa, que não vêm aqui\n/)
+    conferirTexto(textoDa(deOutra), 'a inscrição de outra pessoa')
+    const comOMeuTelefone = textoDa(await inscrita('Dona Terceira', '94900000001'))
+    assert.match(comOMeuTelefone, /Nome: outro, diferente do seu cadastro\nTelefone: \(94\) 90000-0001\n/)
+    assert.doesNotMatch(comOMeuTelefone, /Terceira/)
+    assert.match(textoDa(await inscrita('JOSE DA  SILVA', '94900000077')), /Nome: JOSE DA  SILVA\nTelefone: \(94\) 90000-0077\n/)
   })
 
   it('o pedido de correção que ela fez por outra pessoa: só o dado pedido e a situação, nunca o valor nem o nome', async () => {

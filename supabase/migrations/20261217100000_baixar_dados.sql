@@ -272,11 +272,20 @@ begin
       ) x),
 
     -- ---------- os eventos e os empréstimos ----------
+    -- com a conta aberta, a pessoa pode inscrever outra (o nome e o telefone são digitados): dessa, só o evento e a data. É a
+    -- inscrição dela quando o nome ou o telefone é o do cadastro; e o nome só vem se for o dela
     'inscricoes', (
-      select coalesce(jsonb_agg(x), '[]'::jsonb) from (
-        select e.titulo as evento, e.inicio, i.numero, i.nome, i.telefone, i.igreja, i.situacao, i.valor, i.pago_em, i.cancelada_em, i.aceite_em,
-               i.criado_em as inscrito_em, i.arquivado_em
-        from public.evento_inscricoes i join public.eventos e on e.id = i.evento_id
+      select coalesce(jsonb_agg(
+               case when x.de_outra then jsonb_build_object('de_outra', true, 'evento', x.evento, 'inicio', x.inicio, 'inscrito_em', x.inscrito_em)
+                    else to_jsonb(x) end), '[]'::jsonb)
+      from (
+        select not (n.meu or t.meu) as de_outra, e.titulo as evento, e.inicio, i.numero, case when n.meu then i.nome end as nome, i.telefone,
+               i.igreja, i.situacao, i.valor, i.pago_em, i.cancelada_em, i.aceite_em, i.criado_em as inscrito_em, i.arquivado_em
+        from public.evento_inscricoes i
+        join public.eventos e on e.id = i.evento_id
+        join public.pessoas p on p.id = i.pessoa_id
+        cross join lateral (select coalesce(interno.nome_para_comparar(i.nome) = interno.nome_para_comparar(p.nome), false) as meu) n
+        cross join lateral (select coalesce(interno.telefone_para_comparar(i.telefone) = interno.telefone_para_comparar(p.telefone), false) as meu) t
         where i.pessoa_id = v_eu order by i.criado_em desc
       ) x),
     'emprestimos', (

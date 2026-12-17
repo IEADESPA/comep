@@ -85,6 +85,21 @@ describe('a folha dos meus dados', () => {
     assert.match(texto, /Abril de 2027 · exercício 2027\/2028 · [^\n]+ \(só no histórico desde 01\/05\/2027, 09h00\)\n10\/04\/2027\nR\$ 1\.234,50\nPaga\n09\/04\/2027 · R\$ 1\.234,50 · PIX/)
   })
 
+  it('o CPF e o telefone com a pontuação de sempre, também no pedido de correção', () => {
+    const pedido = (campo: 'cpf' | 'telefone', valor_atual: string | null, valor_pedido: string): MeusDados['correcoes'][number] => ({
+      de: 'mim', pedi_eu: true, campo, valor_atual, valor_pedido, texto: `Era ${valor_atual} e é ${valor_pedido}`, igreja: null, situacao: 'pendente',
+      resposta: null, pedido_em: '2026-12-03T12:00:00Z', respondido_em: null, anexos: [], arquivado_em: null,
+    })
+    const texto = folha({
+      ...DADOS,
+      cadastro: { ...DADOS.cadastro, telefone: '94900000001', cpf: '00000000000' },
+      correcoes: [pedido('cpf', '00000000000', '11111111111'), pedido('telefone', '94900000001', '9433000000')],
+    })
+    assert.match(texto, /Telefone\n\(94\) 90000-0001\n/)
+    assert.match(texto, /Como estava\n000\.000\.000-00\nComo deve ficar\n111\.111\.111-11\nTexto do pedido\nEra 000\.000\.000-00 e é 111\.111\.111-11\n/)
+    assert.match(texto, /Como estava\n\(94\) 90000-0001\nComo deve ficar\n\(94\) 3300-0000\nTexto do pedido\nEra \(94\) 90000-0001 e é \(94\) 3300-0000\n/)
+  })
+
   it('avisa, para todos e com as mesmas palavras, que a secretaria pode ter anotações que não vêm aqui, e como pedir por elas', () => {
     const frase =
       'A secretaria pode ter anotações internas, de trabalho, que não vêm neste arquivo. Quer saber se há alguma sobre você? Peça à secretaria, ou em Meu perfil › Privacidade, no botão "Pedir correção".'

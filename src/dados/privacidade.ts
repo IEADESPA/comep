@@ -311,20 +311,25 @@ export type MeusDados = {
     motivo_cancelamento: string | null
   } & NoHistorico)[]
   assinaturas_age: ({ pedido: string; assinado_em: string; retirada_em: string | null } & NoHistorico)[]
-  inscricoes: ({
-    evento: string
-    inicio: string | null
-    numero: number
-    nome: string
-    telefone: string | null
-    igreja: string | null
-    situacao: SituacaoInscricao
-    valor: number | null
-    pago_em: string | null
-    cancelada_em: string | null
-    aceite_em: string | null
-    inscrito_em: string
-  } & NoHistorico)[]
+  /** `de_outra`: a que eu fiz, com a minha conta, para outra pessoa; `nome` vazio: escrito diferente do meu cadastro */
+  inscricoes: (
+    | { de_outra: true; evento: string; inicio: string | null; inscrito_em: string }
+    | ({
+        de_outra: false
+        evento: string
+        inicio: string | null
+        numero: number
+        nome: string | null
+        telefone: string | null
+        igreja: string | null
+        situacao: SituacaoInscricao
+        valor: number | null
+        pago_em: string | null
+        cancelada_em: string | null
+        aceite_em: string | null
+        inscrito_em: string
+      } & NoHistorico)
+  )[]
   emprestimos: ({
     igreja: string | null
     evento: string | null

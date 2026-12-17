@@ -16,9 +16,10 @@ import { NOME_DA_SITUACAO_DO_TITULAR, NOME_DO_PEDIDO_DO_TITULAR, type MeusDados 
 import { nomeDoAparelho } from '../../estado/avisosNoAparelho'
 import { NOME_DO_DOCUMENTO } from '../../utilitarios/correcao'
 import { formatarDesde } from '../../utilitarios/desdeDoTitulo'
-import { formatarCpf, formatarData, numeroDoRegistro } from '../../utilitarios/formatos'
+import { formatarCnpj, formatarCpf, formatarData, numeroDoRegistro } from '../../utilitarios/formatos'
 import { historicoParaMostrar } from '../../utilitarios/historicoDosDados'
 import { numeroDoRecibo, oQuePagou } from '../../utilitarios/recibo'
+import { telefoneFormatado } from '../../utilitarios/whatsapp'
 
 /** Um registro: o nome dele e as linhas "rótulo: valor". */
 export type Ficha = { nome: string; linhas: [string, string][] }
@@ -26,6 +27,7 @@ export type Secao = { titulo: string; nota?: string; fichas?: Ficha[]; tabela?: 
 export type Folha = { nome: string; geradoEm: string; secoes: Secao[]; semRegistro: string[] }
 
 type Linha = [string, string | number | null]
+type CampoDaCorrecao = NonNullable<MeusDados['correcoes'][number]['campo']>
 
 const dia = formatarData
 /**
@@ -50,6 +52,10 @@ const comHistorico = (texto: string, r: { arquivado_em: string | null }) =>
   r.arquivado_em ? `${texto} (só no histórico desde ${hora(r.arquivado_em)})` : texto
 /** O que existe, separado por ponto: "Paga · pelo PIX". */
 const junto = (...partes: (string | null | false)[]) => partes.filter((p) => p !== null && p !== false && p !== '').join(' · ')
+
+/** O pedido de correção guarda o CPF, o CNPJ e o telefone só com os números: aqui, com a pontuação de sempre. */
+const PONTUACAO: { [campo in CampoDaCorrecao]?: (numero: string) => string } = { cpf: formatarCpf, igreja_cnpj: formatarCnpj, telefone: telefoneFormatado }
+const comPontuacao = (campo: CampoDaCorrecao | null, texto: string | null) => texto?.replace(/\d{10,14}/g, (n) => (campo && PONTUACAO[campo]?.(n)) || n) ?? null
 
 /** "Abril de 2027 · exercício 2027/2028", "Anuidade 2027/2028" */
 const oQueE = (x: Parameters<typeof oQuePagou>[0]) => junto(oQuePagou(x), x.tipo === 'mensal' && `exercício ${x.exercicio}/${x.exercicio + 1}`)
@@ -101,7 +107,7 @@ function todasAsSecoes(d: MeusDados): Secao[] {
         [
           ficha(
             c.nome,
-            ['Telefone', c.telefone],
+            ['Telefone', telefoneFormatado(c.telefone)],
             ['E-mail', c.email],
             ['CPF', formatarCpf(c.cpf)],
             ['Nome da mãe', c.nome_mae],
@@ -402,19 +408,21 @@ function todasAsSecoes(d: MeusDados): Secao[] {
     {
       titulo: 'Inscrições em eventos',
       fichas: d.inscricoes.map((i) =>
-        ficha(
-          junto(i.evento, hora(i.inicio)),
-          ['Inscrição', `nº ${i.numero}, feita em ${hora(i.inscrito_em)}`],
-          ['Nome', i.nome],
-          ['Telefone', i.telefone],
-          ['Igreja', i.igreja],
-          ['Situação', NOME_DA_SITUACAO_INSCRICAO[i.situacao]],
-          ['Valor', i.valor !== null ? formatarReais(i.valor) : null],
-          ['Pago em', dia(i.pago_em)],
-          ['Cancelada em', hora(i.cancelada_em)],
-          ['Aceitou o uso dos dados em', hora(i.aceite_em)],
-          historico(i),
-        ),
+        i.de_outra
+          ? ficha(junto(i.evento, hora(i.inicio)), ['Inscrição', `feita em ${hora(i.inscrito_em)}, com o nome e o telefone de outra pessoa, que não vêm aqui`])
+          : ficha(
+              junto(i.evento, hora(i.inicio)),
+              ['Inscrição', `nº ${i.numero}, feita em ${hora(i.inscrito_em)}`],
+              ['Nome', i.nome ?? 'outro, diferente do seu cadastro'],
+              ['Telefone', telefoneFormatado(i.telefone)],
+              ['Igreja', i.igreja],
+              ['Situação', NOME_DA_SITUACAO_INSCRICAO[i.situacao]],
+              ['Valor', i.valor !== null ? formatarReais(i.valor) : null],
+              ['Pago em', dia(i.pago_em)],
+              ['Cancelada em', hora(i.cancelada_em)],
+              ['Aceitou o uso dos dados em', hora(i.aceite_em)],
+              historico(i),
+            ),
       ),
     },
     {
@@ -444,9 +452,9 @@ function todasAsSecoes(d: MeusDados): Secao[] {
           ['Feito por', x.pedi_eu ? 'você' : 'a sua igreja'],
           ['O que corrigir', junto(DE_QUEM_E_A_CORRECAO[x.de], x.campo && NOME_DO_CAMPO[x.campo])],
           ['Igreja', x.igreja],
-          ['Como estava', x.valor_atual],
-          ['Como deve ficar', x.valor_pedido],
-          ['Texto do pedido', x.texto],
+          ['Como estava', comPontuacao(x.campo, x.valor_atual)],
+          ['Como deve ficar', comPontuacao(x.campo, x.valor_pedido)],
+          ['Texto do pedido', comPontuacao(x.campo, x.texto)],
           ['Situação', SITUACAO_DA_CORRECAO[x.situacao]],
           ['Resposta', x.resposta],
           ['Respondido em', hora(x.respondido_em)],
