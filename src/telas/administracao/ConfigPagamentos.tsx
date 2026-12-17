@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { Mensagem, MostrarCarga } from '../../componentes/Basicos'
 import { Icone } from '../../componentes/Icone'
-import { buscarDadosPagamento, salvarDadosPagamento, type DadosPagamento } from '../../dados/pagamento'
+import { buscarDadosPagamento, DADOS_MUDARAM, salvarDadosPagamento, type PagamentoGravado } from '../../dados/pagamento'
 import { useCarregar } from '../../estado/useCarregar'
 import { useUmaVez } from '../../estado/useUmaVez'
-import { chaveNoPadrao, escreverChave, NOME_DO_TIPO, type TipoDeChave } from '../../utilitarios/pix'
+import { cpfValido } from '../../utilitarios/formatos'
+import { chaveNoPadrao, escreverChave, NOME_DO_TIPO, telefoneQueTambemECpf, type TipoDeChave } from '../../utilitarios/pix'
 import { CabecalhoConfig } from './configComum'
 import { algumDe, EDITAM_VALORES, usePerfisDaConta } from './quemMuda'
 
@@ -17,6 +18,27 @@ const CHAVE_ERRADA: Record<TipoDeChave, string> = {
   email: 'Esta chave não é um e-mail válido. Confira o endereço.',
   telefone: 'Esta chave não é um telefone válido. Escreva com o DDD.',
   aleatoria: 'Esta chave não é uma chave aleatória válida. Copie e cole do aplicativo do banco.',
+}
+const E_CPF = 'Este número é um CPF. A chave do CPF de uma pessoa não entra aqui: use o CNPJ, o e-mail ou o telefone do COMEP, ou a chave aleatória.'
+
+const ROTULO = { chave: 'A chave', nome: 'Em nome de', banco: 'Banco', agencia: 'Agência', conta: 'Conta corrente' }
+type Campo = keyof typeof ROTULO
+type Campos = Record<Campo, string> & { tipo: TipoDeChave }
+
+const paraTela = (d: PagamentoGravado): Campos => ({
+  tipo: d.pix_tipo ?? 'cnpj',
+  chave: d.pix_tipo && d.pix_chave ? escreverChave(d.pix_tipo, d.pix_chave) : '',
+  nome: d.pix_nome ?? '',
+  banco: d.banco ?? '',
+  agencia: d.agencia ?? '',
+  conta: d.conta ?? '',
+})
+
+/** O que a pessoa mudou na tela desde `antes` fica; o resto passa a ser o que está gravado. O tipo anda com a chave. */
+function juntar(tela: Campos, antes: Campos, gravado: Campos): Campos {
+  const junto = { ...gravado }
+  for (const c of Object.keys(ROTULO) as Campo[]) if (tela[c] !== antes[c]) junto[c] = tela[c]
+  return tela.tipo !== antes.tipo || tela.chave !== antes.chave ? { ...junto, tipo: tela.tipo, chave: tela.chave } : junto
 }
 
 export function ConfigPagamentos() {
@@ -32,41 +54,61 @@ export function ConfigPagamentos() {
   )
 }
 
-function FormPagamentos({ inicial, podeEditar }: { inicial: DadosPagamento; podeEditar: boolean }) {
-  const [tipo, setTipo] = useState<TipoDeChave>(inicial.pix_tipo ?? 'cnpj')
-  const [f, setF] = useState({
-    chave: inicial.pix_tipo && inicial.pix_chave ? escreverChave(inicial.pix_tipo, inicial.pix_chave) : '',
-    nome: inicial.pix_nome ?? '',
-    banco: inicial.banco ?? '',
-    agencia: inicial.agencia ?? '',
-    conta: inicial.conta ?? '',
-  })
+function FormPagamentos({ inicial, podeEditar }: { inicial: PagamentoGravado; podeEditar: boolean }) {
+  /** o que está gravado, pelo que a tela sabe */
+  const [visto, setVisto] = useState(inicial)
+  const [f, setF] = useState(() => paraTela(inicial))
+  /** a chave que a pessoa marcou que é um telefone, e não um CPF */
+  const [telefone, setTelefone] = useState<string | null>(null)
   const [retorno, setRetorno] = useState<{ sucesso?: string; erro?: string }>({})
   const [enviando, umaVez] = useUmaVez()
 
   const [escrita, nome, banco, agencia, conta] = [f.chave, f.nome, f.banco, f.agencia, f.conta].map((v) => v.trim())
+  const { tipo } = f
   const chave = chaveNoPadrao(tipo, escrita)
+  const perguntar = chave !== visto.pix_chave && telefoneQueTambemECpf(tipo, chave)
 
   function salvar() {
     if (!escrita !== !nome) return setRetorno({ erro: 'Preencha a chave e em nome de quem ela está, ou deixe os dois em branco.' })
-    if (escrita && !chave) return setRetorno({ erro: CHAVE_ERRADA[tipo] })
+    if (escrita && !chave) return setRetorno({ erro: cpfValido(escrita) ? E_CPF : CHAVE_ERRADA[tipo] })
+    if (perguntar && telefone !== chave) {
+      return setRetorno({ erro: 'Este número também é um CPF válido. Marque que a chave é o telefone, ou escolha o tipo certo.' })
+    }
     if (new Set([!banco, !agencia, !conta]).size > 1) return setRetorno({ erro: 'Preencha o banco, a agência e a conta, ou deixe os três em branco.' })
     void umaVez(async () => {
-      const r = await salvarDadosPagamento({
-        pix_tipo: chave ? tipo : null,
-        pix_chave: chave,
-        pix_nome: nome || null,
-        banco: banco || null,
-        agencia: agencia.toUpperCase() || null,
-        conta: conta.toUpperCase() || null,
+      const r = await salvarDadosPagamento(
+        {
+          pix_tipo: chave ? tipo : null,
+          pix_chave: chave,
+          pix_nome: nome || null,
+          banco: banco || null,
+          agencia: agencia.toUpperCase() || null,
+          conta: conta.toUpperCase() || null,
+        },
+        visto.atualizado_em,
+      )
+      if (r.erro === null) {
+        setVisto(r.dados)
+        setF((tela) => juntar(tela, f, paraTela(r.dados)))
+        return setRetorno({ sucesso: 'Dados para pagar salvos. O ministro já vê em Como pagar.' })
+      }
+      // os dados mudaram depois de a tela abrir? Então ela passa a mostrar os de agora, menos no que a pessoa escreveu
+      const agora = await buscarDadosPagamento()
+      if (agora.erro !== null || agora.dados.atualizado_em === visto.atualizado_em) return setRetorno({ erro: r.erro })
+      const [antes, gravado] = [paraTela(visto), paraTela(agora.dados)]
+      const junto = juntar(f, antes, gravado)
+      const nosDois = (Object.keys(ROTULO) as Campo[]).filter((c) => gravado[c] !== antes[c] && gravado[c] !== junto[c])
+      setVisto(agora.dados)
+      setF((tela) => juntar(tela, antes, gravado))
+      setRetorno({
+        erro: nosDois.length === 0 ? DADOS_MUDARAM : `${DADOS_MUDARAM} Gravado agora: ${nosDois.map((c) => `${ROTULO[c]}: ${gravado[c] || 'em branco'}`).join('; ')}.`,
       })
-      setRetorno(r.erro !== null ? { erro: r.erro } : { sucesso: 'Dados para pagar salvos. O ministro já vê em Como pagar.' })
     })
   }
 
-  const campo = (qual: keyof typeof f, rotulo: string, maximo: number, modo?: 'email' | 'tel') => (
+  const campo = (qual: Campo, maximo: number, modo?: 'email' | 'tel') => (
     <label className="config-campo">
-      {rotulo}
+      {ROTULO[qual]}
       <input
         value={f[qual]}
         maxLength={maximo}
@@ -101,20 +143,36 @@ function FormPagamentos({ inicial, podeEditar }: { inicial: DadosPagamento; pode
               disabled={!podeEditar}
               onClick={() => {
                 setRetorno({})
-                setTipo(t)
+                setF((atual) => ({ ...atual, tipo: t }))
               }}
             >
               {NOME_DO_TIPO[t]}
             </button>
           ))}
         </div>
-        {campo('chave', 'A chave', 77, tipo === 'email' ? 'email' : tipo === 'telefone' ? 'tel' : undefined)}
-        {campo('nome', 'Em nome de', 120)}
+        {campo('chave', 77, tipo === 'email' ? 'email' : tipo === 'telefone' ? 'tel' : undefined)}
+        {perguntar && chave && (
+          <label className="caixa-marcar">
+            <input
+              type="checkbox"
+              checked={telefone === chave}
+              onChange={(e) => {
+                setRetorno({})
+                setTelefone(e.target.checked ? chave : null)
+              }}
+            />
+            <span>
+              Este número também é um CPF válido, e a chave do CPF de uma pessoa não entra aqui. Marque só se a chave é mesmo o telefone{' '}
+              <strong>{escreverChave(tipo, chave)}</strong>.
+            </span>
+          </label>
+        )}
+        {campo('nome', 120)}
         <p className="config-rotulo">Depósito ou transferência</p>
         <div className="config-conta">
-          {campo('banco', 'Banco', 60)}
-          {campo('agencia', 'Agência', 10)}
-          {campo('conta', 'Conta corrente', 30)}
+          {campo('banco', 60)}
+          {campo('agencia', 10)}
+          {campo('conta', 30)}
         </div>
         <Mensagem sucesso={retorno.sucesso} erro={retorno.erro} />
         {podeEditar ? (

@@ -14,17 +14,32 @@ export type DadosPagamento = {
   conta: string | null
 }
 
-export async function buscarDadosPagamento(): Promise<Resultado<DadosPagamento>> {
+/** O que está gravado, com o instante da última mudança: quem salva diz qual foi o que viu. */
+export type PagamentoGravado = DadosPagamento & { atualizado_em: string }
+
+export const DADOS_MUDARAM = 'Estes dados mudaram enquanto a tela estava aberta. Confira e salve de novo.'
+
+export async function buscarDadosPagamento(): Promise<Resultado<PagamentoGravado>> {
   // a linha existe sempre: sem ela, é a conta que não vê, e a tela não pode dizer que a chave "não foi informada"
-  const { data, error } = await cliente().from('dados_pagamento').select('pix_tipo, pix_chave, pix_nome, banco, agencia, conta').maybeSingle()
+  const { data, error } = await cliente()
+    .from('dados_pagamento')
+    .select('pix_tipo, pix_chave, pix_nome, banco, agencia, conta, atualizado_em')
+    .maybeSingle<PagamentoGravado>()
   if (error) return falha(error)
-  return data ? ok(data as DadosPagamento) : { dados: null, erro: 'Só quem é do COMEP vê os dados para pagar.' }
+  return data ? ok(data) : { dados: null, erro: 'Só quem é do COMEP vê os dados para pagar.' }
 }
 
-export async function salvarDadosPagamento(dados: DadosPagamento): Promise<Resultado<null>> {
-  const { data, error } = await cliente().from('dados_pagamento').update(dados).eq('id', true).select('id')
+/** `visto` é o `atualizado_em` que a tela leu: o banco recusa quando os dados mudaram depois dele. Devolve o que ficou gravado. */
+export async function salvarDadosPagamento(dados: DadosPagamento, visto: string): Promise<Resultado<PagamentoGravado>> {
+  const { data, error } = await cliente().rpc('salvar_dados_pagamento', {
+    p_visto: visto,
+    p_pix_tipo: dados.pix_tipo,
+    p_pix_chave: dados.pix_chave,
+    p_pix_nome: dados.pix_nome,
+    p_banco: dados.banco,
+    p_agencia: dados.agencia,
+    p_conta: dados.conta,
+  })
   if (error?.code === '23514') return { dados: null, erro: 'Confira a agência e a conta: só os números e o dígito (ex.: 00000-0). Nada foi salvo.' }
-  if (error) return falha(error)
-  // sem o perfil, o banco não dá erro: só não acha a linha
-  return data.length > 0 ? ok(null) : { dados: null, erro: 'Só a tesouraria e a presidência mudam estes dados. Nada foi salvo.' }
+  return error ? falha(error) : ok(data as PagamentoGravado)
 }

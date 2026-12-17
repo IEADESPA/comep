@@ -18589,6 +18589,14 @@ button.busca-igreja-linha:hover {
   }
 }
 
+/* no celular mais estreito (320 px), "Aleatória" não encosta na borda */
+@media (max-width: 359.98px) {
+  .config-segmentos-chave button {
+    padding: 0;
+    font-size: 12px;
+  }
+}
+
 /* As listas */
 .config-listas {
   display: grid;

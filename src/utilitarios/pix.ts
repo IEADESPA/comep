@@ -1,24 +1,31 @@
 // O PIX do COMEP (issue #182; Configurações › Pagamentos e "Como pagar"): a chave no formato que o PIX guarda e o código
 // do QR. Sem serviço de fora e sem biblioteca. As mesmas regras de formato estão no banco (dados_pagamento_chave_do_tipo,
 // migração 20261217140000). Testado em testes/unidade/pix.test.ts.
-import { cnpjValido, formatarCnpj, limparCnpj } from './formatos.ts'
+import { cnpjValido, cpfValido, formatarCnpj, limparCnpj } from './formatos.ts'
 
 /** A chave do CPF de uma pessoa não entra: a conta é do COMEP. */
 export type TipoDeChave = 'cnpj' | 'email' | 'telefone' | 'aleatoria'
 
 export const NOME_DO_TIPO: Record<TipoDeChave, string> = { cnpj: 'CNPJ', email: 'E-mail', telefone: 'Telefone', aleatoria: 'Aleatória' }
 
+/** O DDD que existe; depois, o celular (o 9 e mais 8 números) ou o fixo (8 números, de 2 a 5 no começo). */
+const TELEFONE = /^(1[1-9]|2[12478]|3[1-578]|4[1-9]|5[1345]|6[1-9]|7[134579]|8[1-9]|9[1-9])(9\d{8}|[2-5]\d{7})$/
+
 /** A chave escrita na tela, no formato que o PIX guarda; null quando não é uma chave desse tipo. */
 export function chaveNoPadrao(tipo: TipoDeChave, escrita: string): string | null {
   if (tipo === 'cnpj') return cnpjValido(escrita) ? limparCnpj(escrita) : null
   if (tipo === 'telefone') {
+    const deOutroPais = /^\s*\+(?!\s*55)/.test(escrita)
     const numeros = escrita.replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '')
-    return /^[1-9]\d{9,10}$/.test(numeros) ? `+55${numeros}` : null
+    return !deOutroPais && TELEFONE.test(numeros) ? `+55${numeros}` : null
   }
   const chave = escrita.trim().toLowerCase()
   const formato = tipo === 'email' ? /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/ : /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
   return formato.test(chave) && chave.length <= 77 ? chave : null
 }
+
+/** Alguns celulares (um em cada cem) também passam na conta do CPF: a tela pergunta antes de gravar. */
+export const telefoneQueTambemECpf = (tipo: TipoDeChave, chave: string | null): boolean => tipo === 'telefone' && chave !== null && cpfValido(chave.slice(3))
 
 /** A chave para a pessoa ler: 11222333000181 → 11.222.333/0001-81; +5594900000000 → (94) 90000-0000. */
 export function escreverChave(tipo: TipoDeChave, chave: string): string {

@@ -4,7 +4,7 @@
 
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { chaveNoPadrao, codigoPix, crcDoPix, escreverChave, type TipoDeChave } from '../../src/utilitarios/pix.ts'
+import { chaveNoPadrao, codigoPix, crcDoPix, escreverChave, telefoneQueTambemECpf, type TipoDeChave } from '../../src/utilitarios/pix.ts'
 
 /** Lê o código como o aplicativo do banco lê: número do campo (2), tamanho (2) e o valor. */
 function campos(codigo: string): Record<string, string> {
@@ -80,6 +80,14 @@ describe('a chave no formato que o PIX guarda', () => {
     ['telefone', '(55) 3300-0000', '+555533000000'],
     ['telefone', '90000-0000', null],
     ['telefone', '094 90000-0000', null],
+    ['telefone', '529.982.247-25', null], // um CPF de mentira: o DDD 52 não existe
+    ['telefone', '111.444.777-35', null], // outro: o celular começa com 9
+    ['telefone', '(20) 90000-0000', null], // o DDD 20 não existe
+    ['telefone', '(94) 00000-0000', null],
+    ['telefone', '(94) 9000-0000', null], // o celular sem o 9 da frente
+    ['telefone', '(94) 6300-0000', null], // o fixo começa de 2 a 5
+    ['telefone', '+1 305 555 0100', null],
+    ['telefone', '+1 394 900 0000', null], // sem olhar o +1, seria um celular do DDD 13
     ['aleatoria', ' 123E4567-E12B-12D1-A456-426655440000', '123e4567-e12b-12d1-a456-426655440000'],
     ['aleatoria', '123e4567e12b12d1a456426655440000', null],
   ]
@@ -88,6 +96,16 @@ describe('a chave no formato que o PIX guarda', () => {
       assert.equal(chaveNoPadrao(tipo, escrita), guardada)
     })
   }
+})
+
+describe('o telefone que também é um CPF válido', () => {
+  it('só o celular com 11 números que passa na conta do CPF', () => {
+    assert.equal(telefoneQueTambemECpf('telefone', '+5594900000000'), true)
+    assert.equal(telefoneQueTambemECpf('telefone', '+5594900000001'), false)
+    assert.equal(telefoneQueTambemECpf('telefone', '+559433000000'), false)
+    assert.equal(telefoneQueTambemECpf('cnpj', '11222333000181'), false)
+    assert.equal(telefoneQueTambemECpf('telefone', null), false)
+  })
 })
 
 describe('a chave escrita para a pessoa ler', () => {
