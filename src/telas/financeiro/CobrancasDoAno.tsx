@@ -14,7 +14,7 @@ import { useTelaLarga } from '../../estado/useTelaLarga'
 import { useUmaVez } from '../../estado/useUmaVez'
 import { formatarData, formatarDataDeInstante } from '../../utilitarios/formatos'
 import {
-  avisoSemAssembleia,
+  avisosDosValores,
   linhasDaAssembleia,
   linhasDosValores,
   mesesDoExercicio,
@@ -109,7 +109,7 @@ function BotaoTravado({ children, porque }: { children: ReactNode; porque: strin
 function TabelaDosValores({ s, rotulo }: { s: SituacaoDaLiberacao; rotulo: string }) {
   const linhas = linhasDosValores(s.valores)
   const assembleias = linhasDaAssembleia(s.valores, formatarDataDeInstante)
-  const aviso = avisoSemAssembleia(s.valores)
+  const avisos = avisosDosValores(s)
   const depois = valoresDeDepois(s.valores)
   const celula = (valor: number | null, jubilado: boolean) => (jubilado ? 'não paga' : valor === null ? '—' : formatarReais(valor))
   return (
@@ -145,12 +145,12 @@ function TabelaDosValores({ s, rotulo }: { s: SituacaoDaLiberacao; rotulo: strin
           </span>
         </p>
       ))}
-      {aviso && (
-        <p className="liberar-nota liberar-nota-falta">
+      {avisos.map((aviso) => (
+        <p key={aviso} className="liberar-nota liberar-nota-falta">
           <Icone nome="alerta" tamanho={14} traco={2.4} />
           <span>{aviso}</span>
         </p>
-      )}
+      ))}
     </>
   )
 }
@@ -193,7 +193,7 @@ function AntesDaLiberacao({
   const location = useLocation()
   const confirmando = !somenteLeitura && s.pode_liberar && parametros.has(LIBERAR)
   const quem = somenteLeitura ? 'so-ver' : perfis.includes('tesouraria') ? 'tesouraria' : 'presidencia'
-  const porqueTravado = s.pode_liberar ? '' : 'Os valores ainda não têm a assembleia que os aprovou.'
+  const porqueTravado = s.categorias_sem_mensalidade?.length ? 'Há categoria que paga sem a mensalidade em vigor.' : 'Os valores ainda não têm a assembleia que os aprovou.'
 
   function abrir() {
     const novo = new URLSearchParams(parametros)

@@ -9,9 +9,9 @@
 - Fase: Execução
 - % concluído: cerca de 50%
 - Como se chegou a isso: a primeira entrega está em operação na produção desde 30/11/2026; 14 dos 28 itens do menu estão na produção, 10 já construídos esperam a homologação e 4 ainda não começaram
-- Próximo marco: Reunião do lançamento com os ministros — 14/12/2026
-- Atrasos / alertas: a reunião do lançamento passou de 03/12 para 14/12/2026 (decisão do presidente, não atraso da construção); o backup semanal não rodou em 22/11 e 29/11 (o GitHub recusou começar, pela cobrança da conta) e só salvou a produção em 06/12; não há backlog no GitHub nem registro de horas (sem IDP e IDC)
-- IDP: não calculável (sem horas estimadas nem reais registradas) | IDC: não calculável
+- Próximo marco: Diagnóstico de gestão aprovado — 18/12/2026; depois, a Onda 1 e a Base de gestão e segurança — 31/12/2026
+- Atrasos / alertas: a reunião do lançamento foi em 14/12/2026, e o marco dela ainda tem tarefas abertas; a reforma do estatuto corre à parte (#162), e o trabalho segue pelo que não depende dela; o backup semanal não rodou em 22/11 e 29/11 (o GitHub recusou começar, pela cobrança da conta) e voltou em 06/12
+- IDP: não calculável (falta o valor planejado por data) | IDC: não calculável em dinheiro; o estimado × real das tarefas está em [`docs/gestao/TEMPO.md`](gestao/TEMPO.md)
 
 ## Como esta página se relaciona com o `PROJETO.md` da raiz
 
@@ -88,14 +88,14 @@ a edita à mão.
 | Iniciação e planejamento | O documento-base, o estatuto resumido, as decisões da diretoria (concluído em 14/11/2026) | 14/11/2026 | 08/12/2026 | concluído |
 | Fases 0 a 5 no ambiente de teste | As entregas 1 a 6 da EAP, com as travas 1 a 3 (concluído em 14/11/2026) | 14/11/2026 | 08/12/2026 | concluído |
 | Produção no ar (Fase 5.5) | A entrega 7: as telas novas, o site vivo e a produção com dados reais (concluído em 30/11/2026) | 02/12/2026 | 08/12/2026 | concluído |
-| Reunião do lançamento com os ministros | Os ministros se cadastram ao vivo; as correções das telas; a troca "presidente da igreja" | 14/12/2026 | — | 2 de 15 tarefas feitas |
-| Diagnóstico de gestão aprovado | O docs/PROJETO.md e o docs/DIAGNOSTICO.md validados; o backlog no GitHub | 18/12/2026 | — | 0 de 3 tarefas feitas |
-| Base de gestão e segurança | LICENSE, versão, restauração testada, continuidade | 31/12/2026 | — | 0 de 7 tarefas feitas |
-| Onda 1 — Financeiro automático e prazos | Pronta até 31/12/2026 (decisão do presidente de 07/12/2026); a cobrança automática espera a AGO | 31/12/2026 | — | 0 de 5 tarefas feitas |
-| Estabilização e LGPD | O lote LGPD, os direitos do titular, os documentos de LGPD, os custos e os indicadores | 31/01/2027 | — | 0 de 10 tarefas feitas |
-| Onda 2 — Diretoria, Mural, Painel e Credenciais | A homologação e a ida à produção | 28/02/2027 | — | 0 de 3 tarefas feitas |
+| Reunião do lançamento com os ministros | Os ministros se cadastram ao vivo; as correções das telas; a troca "presidente da igreja" | 14/12/2026 | — | ATRASADO, 6 de 16 tarefas feitas |
+| Diagnóstico de gestão aprovado | O docs/PROJETO.md e o docs/DIAGNOSTICO.md validados; o backlog no GitHub | 18/12/2026 | — | 1 de 3 tarefas feitas |
+| Base de gestão e segurança | LICENSE, versão, restauração testada, continuidade | 31/12/2026 | — | 1 de 7 tarefas feitas |
+| Onda 1 — Financeiro automático e prazos | Pronta até 31/12/2026 (decisão do presidente de 07/12/2026); a cobrança automática espera a AGO | 31/12/2026 | — | 11 de 20 tarefas feitas |
+| Estabilização e LGPD | O lote LGPD, os direitos do titular, os documentos de LGPD, os custos e os indicadores | 31/01/2027 | — | 5 de 19 tarefas feitas |
+| Onda 2 — Diretoria, Mural, Painel e Credenciais | A homologação e a ida à produção | 28/02/2027 | — | 0 de 6 tarefas feitas |
 | Onda 3 — Assembleias, votações e eleição | Pronta antes da convocação da AGO (30 dias antes) | 29/03/2027 | — | 0 de 1 tarefas feitas |
-| AGO de abril de 2027 | Fim do regime especial; a homologação da lista; as mensalidades desde 01/04/2027 | 28/04/2027 | — | 0 de 3 tarefas feitas |
+| AGO de abril de 2027 | Fim do regime especial; a homologação da lista; as mensalidades desde 01/04/2027 | 28/04/2027 | — | 2 de 8 tarefas feitas |
 | Onda 4 — Eventos, Comissões, Patrimônio e a situação das igrejas | A homologação e a ida à produção | 31/05/2027 | — | 0 de 4 tarefas feitas |
 | Onda 5 — Relatórios, Comunicação, Educação e Assessoria | Depende do escopo e da viabilidade aprovados pela diretoria | 30/06/2027 | — | 0 de 1 tarefas feitas |
 | Encerramento | O manual, o treinamento, a entrega formal ao Conselho | 30/06/2027 | — | 0 de 5 tarefas feitas |

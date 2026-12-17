@@ -154,7 +154,30 @@ export async function criarBanco(opcoes: { antesDe?: string } = {}): Promise<PGl
       update public.config_financeiro set cobranca_automatica_desde = '2000-01-01' where id;
     end if;
   end $$`)
+  // Liberada, só o valor com a data da assembleia e a ata é cobrado (o M1 da #144): os valores do começo, que vêm sem
+  // elas, ganham as de mentira, como no comep-teste. O teste que lança um valor e espera a cobrança dele informa as suas.
+  await db.exec(`do $$ begin
+    if to_regprocedure('interno.tem_assembleia(date, text)') is not null then
+      update public.valores_contribuicao v set aprovado_em_assembleia = '2026-03-21', ata = 'Ata de teste (de mentira)'
+      where not interno.tem_assembleia(v.aprovado_em_assembleia, v.ata);
+    end if;
+  end $$`)
   return db
+}
+
+/**
+ * As cobranças de um exercício inteiro, como a rotina as geraria em 1º de abril dele: nada nasce vencido (a #144), então o
+ * "Gerar agora" de hoje já não gera os meses que venceram. Para os testes que precisam de mensalidades do passado.
+ */
+export async function gerarDesdeAbril(db: PGlite, exercicio: number): Promise<number> {
+  const r = await db.query<{ n: number }>(
+    `select coalesce(sum(interno.gerar_cobrancas_pessoa(a.pessoa_id, $1, make_date($1, 4, 1))), 0)::int as n
+       from (select pessoa_id from public.associados where arquivado_em is null and situacao = 'ativo' order by numero_registro) a`,
+    [exercicio],
+  )
+  // o dia em que nasceram também é o de 1º de abril: dele sai o vencimento do mês que a rotina perdeu na virada
+  await db.query('update public.cobrancas set criado_em = make_date($1, 4, 1) where exercicio = $1 and criado_em > make_date($1, 4, 1)', [exercicio])
+  return r.rows[0].n
 }
 
 /** Aplica uma migração num banco criado com `antesDe` (pelo começo do nome; tem de existir uma só). */

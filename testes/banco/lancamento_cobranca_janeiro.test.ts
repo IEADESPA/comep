@@ -4,7 +4,7 @@
 
 import assert from 'node:assert/strict'
 import { before, describe, it } from 'node:test'
-import { CADASTRADO_HA_TEMPO, como, criarBanco, criarUsuario, darPerfil } from './ambiente.ts'
+import { CADASTRADO_HA_TEMPO, criarBanco, gerarDesdeAbril } from './ambiente.ts'
 import { blocoDoRoteiro as doRoteiro } from './roteiro_lancamento.ts'
 
 const blocoDoRoteiro = () => doRoteiro('cobranca-em-janeiro')
@@ -36,10 +36,7 @@ describe('Roteiro do lançamento, passo 2 — a cobrança começa em janeiro de 
       ])
     }
     for (const [nome, admitido] of Object.entries(ADMISSOES)) await associar(nome, admitido, nome === 'presidente')
-    const tesouraria = await criarUsuario(db, 'tes@teste.local', 'Tesouraria de Teste')
-    await darPerfil(db, tesouraria, 'tesouraria')
-    const gerar = async () =>
-      (await como(db, tesouraria, () => db.query<{ n: number }>('select public.gerar_cobrancas(2026) as n'))).rows[0].n
+    const gerar = () => gerarDesdeAbril(db, 2026)
     const cobrancas = async (nome: string) =>
       (
         await db.query<Cobranca>(

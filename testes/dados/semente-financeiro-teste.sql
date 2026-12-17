@@ -51,7 +51,7 @@ begin
     ) then
       perform public.escolher_plano(v_assoc.pessoa_id, v_exercicio, 'anual');
     end if;
-    perform interno.gerar_cobrancas_pessoa(v_assoc.pessoa_id, v_exercicio);
+    perform interno.gerar_cobrancas_pessoa(v_assoc.pessoa_id, v_exercicio, make_date(v_exercicio, 4, 1));
 
     continue when v_grupo in (1, 9); -- anual sem pagar, ou não pagou nada
 
