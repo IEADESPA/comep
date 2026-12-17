@@ -24,6 +24,8 @@ const IMITACAO_SUPABASE = `
     email              text,
     encrypted_password text,
     raw_user_meta_data jsonb not null default '{}'::jsonb,
+    created_at         timestamptz default now(),
+    last_sign_in_at    timestamptz,
     updated_at         timestamptz
   );
   create function auth.uid() returns uuid language sql stable as $$
@@ -35,7 +37,14 @@ const IMITACAO_SUPABASE = `
   $$;
   grant execute on function auth.jwt() to anon, authenticated, service_role;
   -- Sessões abertas (a troca de senha por código encerra as sessões do login)
-  create table auth.sessions (id uuid primary key default gen_random_uuid(), user_id uuid not null);
+  create table auth.sessions (
+    id           uuid primary key default gen_random_uuid(),
+    user_id      uuid not null,
+    created_at   timestamptz default now(),
+    refreshed_at timestamp, -- sem fuso, em UTC (como no Supabase)
+    user_agent   text,
+    ip           inet
+  );
   create table auth.refresh_tokens (id bigserial primary key, user_id varchar(255), token varchar(255));
 
   -- Extensões no esquema "extensions", como no Supabase

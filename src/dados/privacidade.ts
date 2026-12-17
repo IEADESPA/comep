@@ -217,7 +217,7 @@ export type MeusDados = {
     conferencia: 'pendente' | 'conferido' | 'recusado' | null
   } & NoHistorico)[]
   acessos_da_igreja: ({ igreja: string; acesso: 'ministros' | 'recibos'; cargo: string | null; desde: string; ate: string; retirado_em: string | null } & NoHistorico)[]
-  pontos_de_encontro: { igreja: string; tipo: TipoFilial; nome: string }[]
+  pontos_de_encontro: ({ igreja: string; tipo: TipoFilial; nome: string } & NoHistorico)[]
   igrejas_cadastradas: { igreja: string; em: string }[]
   mandatos: ({
     cargo: Cargo

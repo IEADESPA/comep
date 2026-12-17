@@ -32,7 +32,7 @@ export function PapelDosMeusDados({ dados, comep }: { dados: MeusDados; comep: D
         <strong>{nome}</strong>. Tirado do sistema em {geradoEm}.
       </p>
       <p>
-        Aqui está o que o sistema do COMEP guarda sobre você. No lugar do nome de outra pessoa, aparece só de onde ela é (&quot;O COMEP&quot;,
+        Aqui está o que o sistema do COMEP guarda sobre você. No lugar do nome de outra pessoa, aparece só o papel dela (&quot;o COMEP&quot;,
         &quot;a sua igreja&quot;). Para que o COMEP usa cada dado, e por quanto tempo, está no termo de uso de dados. Algo errado? Peça a correção em
         Meu perfil › Correções.
       </p>

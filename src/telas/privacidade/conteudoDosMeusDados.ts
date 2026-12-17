@@ -16,7 +16,7 @@ import { NOME_DA_SITUACAO_DO_TITULAR, NOME_DO_PEDIDO_DO_TITULAR, type MeusDados 
 import { nomeDoAparelho } from '../../estado/avisosNoAparelho'
 import { NOME_DO_DOCUMENTO } from '../../utilitarios/correcao'
 import { formatarDesde } from '../../utilitarios/desdeDoTitulo'
-import { formatarCpf, formatarData, formatarDiaEHora, numeroDoRegistro } from '../../utilitarios/formatos'
+import { formatarCpf, formatarData, numeroDoRegistro } from '../../utilitarios/formatos'
 import { historicoParaMostrar } from '../../utilitarios/historicoDosDados'
 import { numeroDoRecibo, oQuePagou } from '../../utilitarios/recibo'
 
@@ -28,7 +28,20 @@ export type Folha = { nome: string; geradoEm: string; secoes: Secao[]; semRegist
 type Linha = [string, string | number | null | undefined]
 
 const dia = formatarData
-const hora = (instante: string | null) => (instante ? formatarDiaEHora(instante) : '')
+/**
+ * "25/11/2026, 08h15", como o formatarDiaEHora das telas, mas com o formatador feito uma vez só: a folha de quem tem anos
+ * de histórico escreve milhares de datas, e montar o formatador a cada uma levava segundos num celular.
+ */
+const DIA_E_HORA = new Intl.DateTimeFormat('pt-BR', {
+  timeZone: 'America/Belem',
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+})
+const hora = (instante: string | null) => (instante ? DIA_E_HORA.format(new Date(instante)).replace(':', 'h') : '')
 const simNao = (valor: boolean) => (valor ? 'Sim' : 'Não')
 /** Nada se apaga: o registro que saiu de uso continua guardado, e a folha diz desde quando. */
 const historico = (r: { arquivado_em: string | null }): Linha => ['Só no histórico desde', hora(r.arquivado_em)]
@@ -37,6 +50,9 @@ const comHistorico = (texto: string, r: { arquivado_em: string | null }) =>
   r.arquivado_em ? `${texto} (só no histórico desde ${hora(r.arquivado_em)})` : texto
 /** O que existe, separado por ponto: "Paga · pelo PIX". */
 const junto = (...partes: (string | null | undefined | false)[]) => partes.filter(Boolean).join(' · ')
+
+/** "Abril de 2027 · exercício 2027/2028", "Anuidade 2027/2028" */
+const oQueE = (x: Parameters<typeof oQuePagou>[0]) => junto(oQuePagou(x), x.tipo === 'mensal' && `exercício ${x.exercicio}/${x.exercicio + 1}`)
 
 /** A ficha só com as linhas preenchidas (o que está vazio não foi guardado). */
 function ficha(nome: string, ...linhas: Linha[]): Ficha {
@@ -65,7 +81,7 @@ const TIPO_DO_ARQUIVO = {
   correcao: 'Documento de um pedido de correção',
   credencial: 'Cópia da foto na página de conferir a credencial',
   igreja: 'Documento da igreja que você enviou',
-  outro: 'Outro arquivo que você enviou',
+  outro: 'Outro arquivo do seu cadastro',
 } as const
 
 const nomeDoItem = (item: string) => ITENS_DO_PEDIDO.find((i) => i.chave === item)?.nome ?? ''
@@ -211,7 +227,7 @@ function todasAsSecoes(d: MeusDados): Secao[] {
             historico(a),
           ),
         ),
-        d.pontos_de_encontro.map((f) => ficha(`Responsável por: ${f.nome}`, ['Tipo', NOME_DO_TIPO_FILIAL[f.tipo]], ['Igreja', f.igreja])),
+        d.pontos_de_encontro.map((f) => ficha(`Responsável por: ${f.nome}`, ['Tipo', NOME_DO_TIPO_FILIAL[f.tipo]], ['Igreja', f.igreja], historico(f))),
         d.igrejas_cadastradas.map((i) => ficha('Igreja que você cadastrou', ['Igreja', i.igreja], ['Em', hora(i.em)])),
       ),
     },
@@ -258,8 +274,7 @@ function todasAsSecoes(d: MeusDados): Secao[] {
         linhas: d.contribuicoes.map((x) => [
           comHistorico(
             junto(
-              oQuePagou(x),
-              x.tipo === 'mensal' && `exercício ${x.exercicio}/${x.exercicio + 1}`,
+              oQueE(x),
               NOME_DA_CATEGORIA[x.categoria],
               x.meses_do_anual && `no lugar de: ${x.meses_do_anual.map((m) => oQuePagou({ tipo: 'mensal', competencia: m, exercicio: 0 }).toLowerCase()).join(', ')}`,
             ),
@@ -280,7 +295,7 @@ function todasAsSecoes(d: MeusDados): Secao[] {
       tabela: {
         colunas: ['O que é', 'Pago em', 'Valor e forma', 'Situação'],
         linhas: d.pagamentos_informados.map((i) => [
-          comHistorico(junto(oQuePagou(i), `informado em ${hora(i.enviado_em)}`, i.tem_comprovante ? 'com comprovante' : 'sem comprovante', i.observacao), i),
+          comHistorico(junto(oQueE(i), `informado em ${hora(i.enviado_em)}`, i.tem_comprovante ? 'com comprovante' : 'sem comprovante', i.observacao), i),
           dia(i.data_pagamento),
           junto(formatarReais(i.valor), i.forma),
           junto(SITUACAO_DO_PAGAMENTO[i.situacao], i.motivo_recusa, i.analisado_em && `em ${hora(i.analisado_em)}`),
@@ -293,7 +308,7 @@ function todasAsSecoes(d: MeusDados): Secao[] {
         colunas: ['Recibo', 'O que foi pago', 'Valor', 'Datas', 'Situação'],
         linhas: d.recibos.map((r) => [
           junto(`Nº ${numeroDoRecibo(r)}`, `código ${r.codigo}`),
-          junto(oQuePagou(r), r.nome, r.numero_registro !== null && `associado nº ${numeroDoRegistro(r.numero_registro)}`),
+          junto(oQueE(r), r.nome, r.numero_registro !== null && `associado nº ${numeroDoRegistro(r.numero_registro)}`),
           junto(formatarReais(r.valor), r.forma),
           junto(`pago em ${dia(r.pago_em)}`, `confirmado em ${hora(r.confirmado_em)}`, r.recebido_por && `recebido por: ${r.recebido_por}`),
           junto(r.situacao === 'valido' ? 'Válido' : 'Cancelado', r.cancelado_em && `em ${hora(r.cancelado_em)}`, r.motivo_cancelamento),
