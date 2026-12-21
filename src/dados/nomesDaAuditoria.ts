@@ -372,7 +372,7 @@ export const CAMPOS: Record<string, string> = {
   // o financeiro
   vencimento: 'o vencimento', pago_em: 'a data do pagamento', valor_pago: 'o valor pago', forma_pagamento: 'a forma de pagamento', confirmado_em: 'a data da confirmação', cancelada_como: 'a forma do cancelamento',
   meses_do_anual: 'os meses da anuidade', data_pagamento: 'a data do pagamento', forma: 'a forma de pagamento', analisado_em: 'a data da análise', recebido_por_nome: 'a pessoa que recebeu', recebido_por_papel: 'o cargo de quem recebeu',
-  cancelado_em: 'a data do cancelamento', cancelado_por_nome: 'a pessoa que cancelou', igreja_cnpj: 'o CNPJ da igreja', vigente_desde: 'a data em que passa a valer', aprovado_em_assembleia: 'a data da assembleia',
+  cancelado_em: 'a data do cancelamento', cancelado_por_nome: 'a pessoa que cancelou', igreja_cnpj: 'o CNPJ da igreja', comep_cnpj: 'o CNPJ do COMEP', vigente_desde: 'a data em que passa a valer', aprovado_em_assembleia: 'a data da assembleia',
   cobrancas: 'a quantidade de contribuições', associados: 'a quantidade de associados', diferenca: 'a diferença', valor_antes: 'o valor de antes', valor_depois: 'o valor de depois',
   anual_novo: 'a anuidade nova', autorizado_em: 'a data da autorização', saldo_inicial: 'o saldo inicial', saldo_inicial_em: 'a data do saldo inicial', plano_trabalho: 'o plano de trabalho', mes: 'o mês',
   responsavel: 'o responsável', nota_tesouraria: 'a nota da tesouraria', fechado_em: 'a data do fechamento', analise_diretoria: 'a análise da diretoria', parecer: 'o parecer', parecer_texto: 'o texto do parecer',
