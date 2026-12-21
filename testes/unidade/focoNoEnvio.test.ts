@@ -134,6 +134,22 @@ describe('o foco do teclado no envio do arquivo (#195)', () => {
     assert.deepEqual(r.depois, { foco: 'Trocar foto', abre: true, indisponivel: false })
   })
 
+  it('a foto: um segundo arquivo no meio do envio (arrastado até o campo, que não passa pelo clique) não vai', async () => {
+    montarNaTela(h(m.BotaoFoto, { pessoaId: 'p-ficticia', propria: true, temFoto: true, concluir: (r) => void concluidos.push(r) }))
+    const escolher = (nome: string) =>
+      (campo().props.onChange as (e: unknown) => void)({ target: { files: [new File(['foto fictícia'], nome, { type: 'image/jpeg' })], value: nome } })
+    escolher('primeira.jpg')
+    await andar(() => chegou)
+    const daPrimeira = soltar
+    chegou = false
+    escolher('segunda.jpg')
+    await andar(() => chegou)
+    assert.equal(chegou, false, 'o segundo arquivo foi enviado com o primeiro ainda subindo')
+    daPrimeira(true)
+    await andar(() => concluidos.length > 0)
+    assert.deepEqual(concluidos.map((r) => r.erro), [null], 'um envio só, o primeiro, e deu certo')
+  })
+
   it('a foto que não foi: o foco continua no botão, para tentar de novo', async () => {
     montarNaTela(h(m.BotaoFoto, { pessoaId: 'p-ficticia', propria: false, temFoto: false, concluir: (r) => void concluidos.push(r) }))
     const r = await enviar(new File(['foto fictícia'], 'foto.jpg', { type: 'image/jpeg' }), false)
