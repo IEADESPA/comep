@@ -40,9 +40,40 @@ export function sobrasDeQueda(nomes) {
   return nomes.filter((nome) => nome.startsWith(PREFIXO_DA_PASTA) && nome.length > PREFIXO_DA_PASTA.length)
 }
 
-/** O texto (o erro do Supabase CLI, que pode trazer um trecho do SQL) com cada segredo trocado por ****. */
+/** O menor pedaço de um segredo que sai do texto. */
+const MENOR_PEDACO = 6
+
+/** O texto com cada segredo, inteiro ou em parte (6 letras ou mais), trocado por ****. */
 export function mascararSegredos(texto, segredos) {
-  return segredos.filter(Boolean).reduce((t, s) => t.split(s).join('****'), String(texto))
+  let t = String(texto)
+  for (const s of segredos.filter(Boolean)) {
+    // do maior pedaço para o menor: o segredo inteiro primeiro
+    for (let tamanho = s.length; tamanho >= Math.min(MENOR_PEDACO, s.length); tamanho--) {
+      for (let i = 0; i + tamanho <= s.length; i++) t = t.split(s.slice(i, i + tamanho)).join('****')
+    }
+  }
+  return t
+}
+
+/** As linhas do erro que não são o erro: os avisos do npm e a sugestão do --debug do CLI. */
+const NAO_E_O_ERRO = /^(npm (warn|notice)\b|Try rerunning the command)/i
+/** O maior resumo, em letras. */
+const MAIOR_RESUMO = 200
+
+/**
+ * O resumo do erro do Supabase CLI que vai para a tela (#211): só a primeira linha do erro, sem as cores do terminal,
+ * sem o que vem entre aspas duplas (onde o Postgres repete o texto enviado), sem os segredos e com até 200 letras.
+ */
+export function resumoDoErro(texto, segredos) {
+  const linha = String(texto)
+    // eslint-disable-next-line no-control-regex -- de propósito: as cores do terminal começam pelo caractere ESC
+    .replace(/\u001b\[[0-9;]*m/g, '')
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .find((l) => l !== '' && !NAO_E_O_ERRO.test(l))
+  if (!linha) return 'O Supabase CLI falhou, sem mensagem.'
+  const resumo = mascararSegredos(linha.replace(/"[^"]*("|$)/g, '"…"'), segredos)
+  return resumo.length > MAIOR_RESUMO ? `${resumo.slice(0, MAIOR_RESUMO - 1)}…` : resumo
 }
 
 /** A lista dos Secrets (só os nomes e o resumo, nunca o valor) já tem as chaves do envio? */

@@ -10,6 +10,7 @@ import {
   mascararSegredos,
   PREFIXO_DA_PASTA,
   REF_PRODUCAO,
+  resumoDoErro,
   sobrasDeQueda,
 } from '../../scripts/ligar-avisos-regras.mjs'
 
@@ -52,12 +53,60 @@ describe('ligar os avisos no celular: os segredos não sobram nem aparecem (revi
     assert.equal(mascararSegredos('nada de segredo aqui', [segredo]), 'nada de segredo aqui')
   })
 
+  it('os segredos saem também em parte (6 letras ou mais), e o segredo curto sai inteiro', () => {
+    const { privada, segredo } = gerarChaves()
+    const texto = `a: ${segredo.slice(3, 23)} | b: ${privada.slice(-6)} | c: ${segredo.slice(0, 5)} | d: curto`
+    assert.equal(mascararSegredos(texto, [privada, segredo]), `a: **** | b: **** | c: ${segredo.slice(0, 5)} | d: curto`)
+    assert.equal(mascararSegredos('d: abc', ['abc']), 'd: ****')
+  })
+
   it('as pastas que uma queda no meio deixou (com os arquivos dos segredos) são achadas para apagar', () => {
     assert.equal(PREFIXO_DA_PASTA, 'comep-avisos-')
     assert.deepEqual(sobrasDeQueda(['comep-avisos-a1B2c3', 'outra-pasta', 'comep-avisos-Zz9', 'comep-avisos', 'xcomep-avisos-1']), [
       'comep-avisos-a1B2c3',
       'comep-avisos-Zz9',
     ])
+  })
+})
+
+describe('ligar os avisos no celular: o resumo do erro do Supabase CLI (#211)', () => {
+  const SUGESTAO = 'Try rerunning the command with --debug to troubleshoot the error.'
+
+  it('só a primeira linha do erro: sem os avisos do npm, sem as cores do terminal e sem a sugestão do --debug', () => {
+    const erro = [
+      'npm warn config Unknown user config "foo".',
+      'npm notice New minor version of npm available!',
+      '',
+      '\u001b[31mAccess token not provided. Supply an access token by running `supabase login`.\u001b[39m',
+      '\u001b[90mdetalhe em cinza\u001b[39m',
+      SUGESTAO,
+    ].join('\r\n')
+    assert.equal(resumoDoErro(erro, []), 'Access token not provided. Supply an access token by running `supabase login`.')
+  })
+
+  it('o que vem entre aspas duplas sai, fechadas ou não (o Postgres repete ali o texto enviado)', () => {
+    assert.equal(
+      resumoDoErro('failed to execute query: error: syntax error at or near "perform" (SQLSTATE 42601)\nLINE 7: perform', []),
+      'failed to execute query: error: syntax error at or near "…" (SQLSTATE 42601)',
+    )
+    assert.equal(
+      resumoDoErro(`failed to execute query: error: unterminated quoted string at or near "'abc\ndef');`, []),
+      'failed to execute query: error: unterminated quoted string at or near "…"',
+    )
+  })
+
+  it('o resumo não leva os segredos, inteiros ou em parte, nem fora das aspas', () => {
+    const { privada, segredo } = gerarChaves()
+    const resumo = resumoDoErro(`failed: VAPID_PRIVADA=${privada} x-comep-envio ${segredo.slice(0, 20)}`, [privada, segredo])
+    assert.equal(resumo, 'failed: VAPID_PRIVADA=**** x-comep-envio ****')
+  })
+
+  it('a linha comprida é cortada em 200 letras; sem mensagem, um aviso no lugar', () => {
+    const resumo = resumoDoErro(`failed: ${'x'.repeat(500)}`, [])
+    assert.equal(resumo.length, 200)
+    assert.ok(resumo.endsWith('…'))
+    assert.equal(resumoDoErro('', []), 'O Supabase CLI falhou, sem mensagem.')
+    assert.equal(resumoDoErro(`\n  \n${SUGESTAO}\n`, []), 'O Supabase CLI falhou, sem mensagem.')
   })
 })
 
