@@ -157,6 +157,13 @@ export const AREAS: Record<string, AreaDaAuditoria> = {
     criar: 'Deu[ a {pessoa_id}] o acesso aos recibos[ {da:igreja_id}]',
     quando: { retirado_em: `Tirou${daPessoa} o acesso aos recibos[ {da:igreja_id}]` },
   },
+  duvidas_quem_preside: {
+    onde: 'Igrejas',
+    nome: 'Quem preside as igrejas',
+    coisa: 'a dúvida sobre quem preside[ {a:igreja_id}]',
+    criar: 'Abriu {}',
+    quando: { 'acerto=continua': 'Acertou {}: continua quem tinha o acesso', 'acerto=mudou': 'Acertou {}: mudou quem preside' },
+  },
   mudancas_igreja: { onde: 'Igrejas', nome: 'Mudanças feitas pelas igrejas', coisa: 'a mudança da igreja[ nos dados de {pessoa_id}][ ({campo})]', quando: { desfeita_em: 'Desfez {}' } },
   pedidos_troca_igreja: {
     onde: 'Igrejas',
@@ -369,6 +376,8 @@ export const CAMPOS: Record<string, string> = {
   acrescentado_em: 'a data do acréscimo', acrescentada_em: 'a data do acréscimo', conferencia: 'a conferência', confirmou_estatuto: 'a confirmação do estatuto', retirado_em: 'a data da retirada',
   latitude: 'a localização (latitude)', longitude: 'a localização (longitude)', tamanho: 'o tamanho do arquivo', antes: 'o antes', depois: 'o depois', desfeita_em: 'a data em que foi desfeita',
   motivo_desfazer: 'o motivo de desfazer', decidido_em: 'a data da decisão', a_partir_de: 'a data de início',
+  quem_tem_id: 'a pessoa com o acesso de presidente', eleito_nome: 'o nome do eleito', eleito_id: 'o eleito', posse: 'a posse', acerto: 'o acerto', motivo_acerto: 'a forma como conferiu',
+  acertada_em: 'a data do acerto',
   // o financeiro
   vencimento: 'o vencimento', pago_em: 'a data do pagamento', valor_pago: 'o valor pago', forma_pagamento: 'a forma de pagamento', confirmado_em: 'a data da confirmação', cancelada_como: 'a forma do cancelamento',
   meses_do_anual: 'os meses da anuidade', data_pagamento: 'a data do pagamento', forma: 'a forma de pagamento', analisado_em: 'a data da análise', recebido_por_nome: 'a pessoa que recebeu', recebido_por_papel: 'o cargo de quem recebeu',
@@ -478,6 +487,7 @@ export const CODIGOS: Record<string, Record<string, string>> = {
   'comissao_registros.tipo': NOME_DO_REGISTRO,
   'comissoes.tipo': NOME_DO_TIPO_COMISSAO,
   'contas_financeiras.tipo': { caixa: 'Dinheiro em caixa', banco: 'Banco' },
+  'duvidas_quem_preside.acerto': { continua: 'Continua com quem tinha o acesso', mudou: 'Mudou quem preside' },
   'credencial_modelos.tipo': { padrao: 'Padrão', grupo: 'De um grupo', exclusivo: 'Exclusivo de uma igreja', readequacao: 'De readequação' },
   'emprestimos.situacao': NOME_DA_SITUACAO_EMPRESTIMO,
   'encontro_pauta.origem': { edital: 'Na convocação', periodo: 'Depois da convocação' },
@@ -554,6 +564,7 @@ export const ARQUIVOS = new Set(['foto_caminho', 'foto_publica', 'comprovante_ca
  */
 export const LIGACOES: Record<string, string> = {
   pessoa_id: 'pessoas', autor_id: 'pessoas', responsavel_id: 'pessoas', solicitante_id: 'pessoas', desligamento_pessoa_id: 'pessoas', jubilacao_pessoa_id: 'pessoas',
+  quem_tem_id: 'pessoas', eleito_id: 'pessoas',
   igreja_id: 'igrejas', igreja_pedida_id: 'igrejas', exclusivo_igreja_id: 'igrejas',
   titulo_id: 'titulos_ministeriais', titulo_pedido_id: 'titulos_ministeriais', bairro_id: 'bairros', denominacao_id: 'denominacoes', categoria_id: 'categorias_financeiras',
   conta_id: 'contas_financeiras', conta_banco_id: 'contas_financeiras', conta_dinheiro_id: 'contas_financeiras', comissao_id: 'comissoes', item_id: 'patrimonio_itens', filial_id: 'igreja_filiais',
