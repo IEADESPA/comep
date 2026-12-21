@@ -45,6 +45,26 @@ function dentroDoBloco(css: string, inicio: number): string {
 /** As regras de todos os @media print do arquivo. */
 const regrasDaImpressao = () => [...CSS.matchAll(/@media print\s*\{/g)].flatMap((bloco) => regrasDeCima(dentroDoBloco(CSS, bloco.index + bloco[0].length)))
 
+/** As regras do bloco do toque no celular, só na tela (#183): `@media screen and (max-width: 899.98px)`. */
+const regrasDoCelular = () =>
+  [...CSS.matchAll(/@media screen and \(max-width: 899\.98px\)\s*\{/g)].flatMap((bloco) => regrasDeCima(dentroDoBloco(CSS, bloco.index + bloco[0].length)))
+
+const temSeletor = (r: Regra, seletor: string) => r.seletor.split(',').map((s) => s.trim().replace(/\s+/g, ' ')).includes(seletor)
+
+/** Alguma regra dá ao seletor 44 px de altura (height ou min-height)? */
+const com44 = (regras: Regra[], seletor: string) =>
+  regras.some((r) => temSeletor(r, seletor) && /(?:^|;)\s*(?:min-)?height\s*:\s*44px\s*(?:;|$)/.test(r.corpo))
+
+/** O último valor da propriedade nas regras do seletor. */
+const valor = (regras: Regra[], seletor: string, propriedade: string) =>
+  regras
+    .filter((r) => temSeletor(r, seletor))
+    .map((r) => r.corpo.match(new RegExp(`(?:^|;)\\s*${propriedade}\\s*:\\s*([^;]+)`))?.[1].trim())
+    .filter(Boolean)
+    .at(-1)
+
+const px = (texto: string | undefined) => Number.parseFloat(String(texto))
+
 const CORES = new Set(['color', 'background', 'background-color'])
 
 describe('estilos.css', () => {
@@ -105,14 +125,7 @@ describe('estilos.css', () => {
   it('no celular, os botões de texto, os links, os interruptores e os botões de contorno têm 44 px de altura (#183)', () => {
     // a altura do toque vem só da regra do celular, na tela: no computador (900 px ou mais) a tela fica como estava, e
     // no papel também (a folha A4 tem menos de 900 px e pegaria a regra: o recibo impresso cresceria)
-    const doCelular = [...CSS.matchAll(/@media screen and \(max-width: 899\.98px\)\s*\{/g)].flatMap((bloco) =>
-      regrasDeCima(dentroDoBloco(CSS, bloco.index + bloco[0].length)),
-    )
-    const altura = (regras: Regra[], seletor: string) =>
-      regras
-        .filter((r) => r.seletor.split(',').map((s) => s.trim().replace(/\s+/g, ' ')).includes(seletor))
-        .map((r) => r.corpo.match(/(?:^|;)\s*(?:min-)?height\s*:\s*44px\s*(?:;|$)/))
-        .some(Boolean)
+    const doCelular = regrasDoCelular()
     const ALVOS = [
       '.botao-texto',
       '.botao-link',
@@ -134,17 +147,15 @@ describe('estilos.css', () => {
       // "Ver a credencial (digital e impressão)" de Meu perfil e "Enviar a foto do ministro": links sozinhos na linha
       "[aria-labelledby='titulo-pendencias-credencial'] > p:not(.detalhe) > a",
     ]
-    const faltam = ALVOS.filter((s) => !altura(doCelular, s))
+    const faltam = ALVOS.filter((s) => !com44(doCelular, s))
     assert.deepEqual(faltam, [], 'sem 44 px no celular')
     const deCima = regrasDeCima(CSS)
-    const noComputador = ALVOS.filter((s) => altura(deCima, s))
+    const noComputador = ALVOS.filter((s) => com44(deCima, s))
     assert.deepEqual(noComputador, [], 'os 44 px ficam só no celular')
     // o interruptor cresce com uma borda transparente, e o fundo fica dentro dela; o ligado também, porque a regra dele
     // usa o atalho `background:`, que volta o recorte ao padrão (nas fotos de 21/12, o ligado ficou maior que o desligado)
     for (const seletor of ['.interruptor', ".interruptor[aria-checked='true']"]) {
-      const recorta = doCelular.some(
-        (r) => r.seletor.split(',').map((s) => s.trim()).includes(seletor) && /(?:^|;)\s*background-clip\s*:\s*padding-box/.test(r.corpo),
-      )
+      const recorta = doCelular.some((r) => temSeletor(r, seletor) && /(?:^|;)\s*background-clip\s*:\s*padding-box/.test(r.corpo))
       assert.ok(recorta, `${seletor} sem o background-clip no celular`)
     }
   })
@@ -152,17 +163,8 @@ describe('estilos.css', () => {
   it('no celular, o anel do foco da seta de voltar fica inteiro na tela (#183)', () => {
     // a seta cresce para a esquerda até a beira da tela (margem negativa do tamanho da calha); o anel de 3 px, afastado
     // 2 px, saía 5 px para fora e o <main> cortava o lado esquerdo (revisão de 21/12/2026)
-    const doCelular = [...CSS.matchAll(/@media screen and \(max-width: 899\.98px\)\s*\{/g)].flatMap((bloco) =>
-      regrasDeCima(dentroDoBloco(CSS, bloco.index + bloco[0].length)),
-    )
+    const doCelular = regrasDoCelular()
     const deCima = regrasDeCima(CSS)
-    const valor = (regras: Regra[], seletor: string, propriedade: string) =>
-      regras
-        .filter((r) => r.seletor.split(',').map((s) => s.trim()).includes(seletor))
-        .map((r) => r.corpo.match(new RegExp(`(?:^|;)\\s*${propriedade}\\s*:\\s*([^;]+)`))?.[1].trim())
-        .filter(Boolean)
-        .at(-1)
-    const px = (texto: string | undefined) => Number.parseFloat(String(texto))
     const calha = px(valor(deCima, '.conteudo', 'padding')?.split(/\s+/)[1])
     const margens = String(valor(doCelular, '.voltar-celular', 'margin')).split(/\s+/)
     const margemEsquerda = px(margens[margens.length === 4 ? 3 : margens.length === 1 ? 0 : 1])
@@ -171,6 +173,39 @@ describe('estilos.css', () => {
     for (const n of [calha, margemEsquerda, largura, afastamento]) assert.ok(Number.isFinite(n), 'medida não encontrada')
     const bordaDoAnel = calha + margemEsquerda - afastamento - largura
     assert.ok(bordaDoAnel >= 0, `o anel começa em x = ${bordaDoAnel}`)
+  })
+
+  it('no celular, os alvos das outras telas também têm 44 px, e no computador nada muda (#202)', () => {
+    const doCelular = regrasDoCelular()
+    const deCima = regrasDeCima(CSS)
+    // "Eu presido esta igreja" do Meu pedido (41 px), os "abrir e fechar" de Configurações › Mensalidade (24 px), a
+    // trilha "← Ministros" da ficha e o "← Voltar para o site" de Entrar (os dois, links sozinhos na linha)
+    const ALVOS = ['.opcao-pedido', '.acao-recolhida > summary', '.trilha > a', '.acesso-voltar a']
+    assert.deepEqual(ALVOS.filter((s) => !com44(doCelular, s)), [], 'sem 44 px no celular')
+    assert.deepEqual(ALVOS.filter((s) => com44(deCima, s)), [], 'os 44 px ficam só no celular')
+    // o link é de linha: sem virar caixa, a altura não vale
+    for (const s of ['.trilha > a', '.acesso-voltar a']) assert.equal(valor(doCelular, s, 'display'), 'inline-flex', s)
+  })
+
+  it('no celular, a pílula de filtro de Ministros tem 44 px de toque e o desenho de 34 px (#202)', () => {
+    // o alvo cresce para fora do desenho por um ::after; a faixa das pílulas rola para o lado (overflow-x: auto) e
+    // cortaria o que passa da borda dela: ela ganha o mesmo espaço por dentro, e a margem negativa devolve o lugar
+    const doCelular = regrasDoCelular()
+    const deCima = regrasDeCima(CSS)
+    const desenho = px(valor(deCima, '.pilula', 'height'))
+    const borda = px(valor(deCima, '.pilula', 'border'))
+    assert.equal(valor(doCelular, '.pilula', 'height'), undefined, 'o desenho da pílula muda no celular')
+    assert.equal(valor(doCelular, '.pilula', 'position'), 'relative')
+    assert.equal(valor(doCelular, '.pilula::after', 'position'), 'absolute')
+    const inset = String(valor(doCelular, '.pilula::after', 'inset')).split(/\s+/)
+    const [cima, baixo] = [px(inset[0]), px(inset[inset.length >= 3 ? 2 : 0])]
+    for (const n of [desenho, borda, cima, baixo]) assert.ok(Number.isFinite(n), 'medida não encontrada')
+    assert.ok(desenho - 2 * borda - cima - baixo >= 44, `o toque da pílula tem ${desenho - 2 * borda - cima - baixo} px`)
+    const passa = Math.max(-cima, -baixo) - borda
+    const folga = px(valor(doCelular, '.pilulas', 'padding-block'))
+    assert.ok(folga >= passa, `a faixa corta ${passa - folga} px do toque`)
+    assert.equal(px(valor(doCelular, '.pilulas', 'margin-block')), -folga, 'a faixa das pílulas sai do lugar')
+    assert.equal(valor(deCima, '.pilula::after', 'inset'), undefined, 'o toque maior vale também no computador')
   })
 
   it('no papel, a credencial não sai enquanto a foto dela não está pronta, nem pelo Ctrl+P (16/12/2026, #163)', () => {

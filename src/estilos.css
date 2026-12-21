@@ -19147,6 +19147,47 @@ button.config-item-nome:hover {
     height: 44px;
     margin: -4px;
   }
+
+  /* As outras telas (#202) */
+
+  /* "Eu presido esta igreja" do Meu pedido: de 41 para 44 px, com o texto no meio */
+  .opcao-pedido {
+    min-height: 44px;
+  }
+
+  /* os "abrir e fechar" (Configurações › Mensalidade e as outras telas): 10 px em cima e embaixo do texto; o de cima
+     sai da margem, e o texto fica onde estava */
+  .acao-recolhida > summary {
+    min-height: 44px;
+    padding-block: 10px;
+    margin-top: -10px;
+  }
+
+  /* a trilha ("← Ministros" da ficha, "← Igrejas"…) e o "← Voltar para o site" de Entrar: links sozinhos na linha */
+  .trilha > a,
+  .acesso-voltar a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  /* as pílulas de filtro (Ministros, Credenciais, Filiais): o desenho fica com 34 px, e o toque cresce 5 px em cima e
+     embaixo por um ::after. A faixa das pílulas rola para o lado e cortaria o que passa da borda dela: ela ganha o
+     espaço por dentro, e a margem negativa devolve o lugar */
+  .pilulas {
+    padding-block: 5px;
+    margin-block: -5px;
+  }
+
+  .pilula {
+    position: relative;
+  }
+
+  .pilula::after {
+    content: '';
+    position: absolute;
+    inset: -6px -1px;
+  }
 }
 
 @media (min-width: 900px) {
