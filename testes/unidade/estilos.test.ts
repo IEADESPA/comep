@@ -149,6 +149,30 @@ describe('estilos.css', () => {
     }
   })
 
+  it('no celular, o anel do foco da seta de voltar fica inteiro na tela (#183)', () => {
+    // a seta cresce para a esquerda até a beira da tela (margem negativa do tamanho da calha); o anel de 3 px, afastado
+    // 2 px, saía 5 px para fora e o <main> cortava o lado esquerdo (revisão de 21/12/2026)
+    const doCelular = [...CSS.matchAll(/@media screen and \(max-width: 899\.98px\)\s*\{/g)].flatMap((bloco) =>
+      regrasDeCima(dentroDoBloco(CSS, bloco.index + bloco[0].length)),
+    )
+    const deCima = regrasDeCima(CSS)
+    const valor = (regras: Regra[], seletor: string, propriedade: string) =>
+      regras
+        .filter((r) => r.seletor.split(',').map((s) => s.trim()).includes(seletor))
+        .map((r) => r.corpo.match(new RegExp(`(?:^|;)\\s*${propriedade}\\s*:\\s*([^;]+)`))?.[1].trim())
+        .filter(Boolean)
+        .at(-1)
+    const px = (texto: string | undefined) => Number.parseFloat(String(texto))
+    const calha = px(valor(deCima, '.conteudo', 'padding')?.split(/\s+/)[1])
+    const margens = String(valor(doCelular, '.voltar-celular', 'margin')).split(/\s+/)
+    const margemEsquerda = px(margens[margens.length === 4 ? 3 : margens.length === 1 ? 0 : 1])
+    const largura = px(valor(deCima, 'a:focus-visible', 'outline'))
+    const afastamento = px(valor(doCelular, '.voltar-celular:focus-visible', 'outline-offset') ?? valor(deCima, 'a:focus-visible', 'outline-offset'))
+    for (const n of [calha, margemEsquerda, largura, afastamento]) assert.ok(Number.isFinite(n), 'medida não encontrada')
+    const bordaDoAnel = calha + margemEsquerda - afastamento - largura
+    assert.ok(bordaDoAnel >= 0, `o anel começa em x = ${bordaDoAnel}`)
+  })
+
   it('no papel, a credencial não sai enquanto a foto dela não está pronta, nem pelo Ctrl+P (16/12/2026, #163)', () => {
     const escondem = regrasDaImpressao()
       .filter((r) => /(?:^|;)\s*visibility\s*:\s*hidden/.test(r.corpo))
