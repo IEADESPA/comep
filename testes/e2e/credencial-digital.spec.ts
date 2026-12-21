@@ -57,9 +57,13 @@ test('credencial digital, impressão no tamanho real e validação pelo QR Code;
     igreja: 'Igreja Fictícia A (teste)',
   })
 
-  // 1. O associado completa CPF, mãe e foto no perfil
+  // 1. Sem a foto e o CPF, a credencial não se imprime (16/12/2026); o associado completa CPF, mãe e foto no perfil
   await trocarPara(page, associado)
-  await page.goto('meu-perfil')
+  await page.goto('minha-credencial/imprimir')
+  const travada = page.getByRole('note').filter({ hasText: 'A sua credencial ainda não pode ser impressa' })
+  await expect(travada).toContainText(`${nome} (Sem foto, Sem CPF)`)
+  await expect(page.getByRole('region', { name: 'Folha 1' })).toHaveCount(0)
+  await travada.getByRole('link', { name: 'Meu perfil' }).click()
   await page.getByLabel(/^CPF/).fill(cpfAleatorio())
   await page.getByLabel(/^Nome da mãe/).fill('Mãe Fictícia')
   await page.getByRole('button', { name: 'Salvar meus dados' }).click()
@@ -103,6 +107,26 @@ test('credencial digital, impressão no tamanho real e validação pelo QR Code;
   expect(await par.locator('.credencial').nth(0).evaluate(textosQueTransbordam)).toBe(0)
   expect(await par.locator('.credencial').nth(1).evaluate(textosQueTransbordam)).toBe(0)
   await page.emulateMedia({ media: 'screen' })
+
+  // a foto que não carrega: o botão diz de quem é e não imprime; com a foto na folha, imprime
+  await page.evaluate(() => {
+    window.print = () => document.body.setAttribute('data-imprimiu', 'sim')
+  })
+  const imagem = par.getByRole('img', { name: `Foto de ${nome}` })
+  await expect(imagem).toBeVisible()
+  const endereco = (await imagem.getAttribute('src'))!
+  await imagem.evaluate((img: HTMLImageElement) => {
+    img.src = 'data:image/png;base64,AAAA'
+  })
+  await page.getByRole('button', { name: 'Imprimir 1 folha' }).click()
+  await expect(page.getByRole('alert').filter({ hasText: 'a foto ainda não carregou' })).toContainText(nome)
+  await expect(page.locator('body[data-imprimiu]')).toHaveCount(0)
+  await imagem.evaluate((img: HTMLImageElement, src) => {
+    img.src = src
+    return img.decode()
+  }, endereco)
+  await page.getByRole('button', { name: 'Imprimir 1 folha' }).click()
+  await expect(page.locator('body[data-imprimiu]')).toHaveCount(1)
 
   // 4. Validação pública, sem login: válida, com a foto publicada e sem CPF
   const visitante = await browser.newContext()

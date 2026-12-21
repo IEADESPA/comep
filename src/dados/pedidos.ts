@@ -346,6 +346,8 @@ export async function enviarArquivo(
   tipo: 'foto' | 'comprovante' | 'pagamento',
   arquivo: Blob,
   extensao: string,
+  /** o que dizer quando o armazenamento recusa (quem envia para a pasta de outra pessoa tem outro motivo) */
+  recusa = 'limite de arquivos atingido para quem ainda não é associado. Procure a secretaria.',
 ): Promise<Resultado<string>> {
   const caminho = `pessoas/${pessoaId}/${tipo}-${Date.now()}.${extensao}`
   const { error } = await cliente().storage.from(BUCKET).upload(caminho, arquivo, {
@@ -357,7 +359,7 @@ export async function enviarArquivo(
     return {
       dados: null,
       erro: recusado
-        ? 'O envio foi recusado: limite de arquivos atingido para quem ainda não é associado. Procure a secretaria.'
+        ? `O envio foi recusado: ${recusa}`
         : 'Não foi possível enviar o arquivo. Verifique a internet e tente de novo.',
     }
   }

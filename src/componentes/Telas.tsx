@@ -86,9 +86,9 @@ export function Chip({ area, children }: { area: Area; children: ReactNode }) {
 }
 
 /** A foto 3×4 da pessoa, ou as iniciais quando não há foto. */
-export function FotoOuIniciais({ foto, nome, largura }: { foto: string | null; nome: string; largura: number }) {
+export function FotoOuIniciais({ foto, nome, largura, alt = 'Sua foto' }: { foto: string | null; nome: string; largura: number; alt?: string }) {
   const altura = Math.round((largura * 4) / 3)
-  if (foto) return <img className="foto-3x4" src={foto} alt="Sua foto" width={largura} height={altura} />
+  if (foto) return <img className="foto-3x4" src={foto} alt={alt} width={largura} height={altura} />
   const partes = nome.trim().split(/\s+/)
   const iniciais = ((partes[0]?.[0] ?? '') + (partes.length > 1 ? partes[partes.length - 1][0] : '')).toUpperCase()
   return (

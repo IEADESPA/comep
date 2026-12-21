@@ -202,3 +202,7 @@ export function iniciaisDe(nome: string): string {
 
 /** O nº de registro com quatro algarismos (0042), como na credencial e no Meu perfil. */
 export const numeroDoRegistro = (n: number) => String(n).padStart(4, '0')
+
+/** O título na credencial: "Evangelista", ou "Evangelista · título suspenso pela igreja" (PROJETO.md, 4.2; o motivo, nunca). */
+export const tituloNaCredencial = (titulo: string | null | undefined, suspenso: boolean | undefined) =>
+  [titulo, suspenso && 'título suspenso pela igreja'].filter(Boolean).join(' · ')

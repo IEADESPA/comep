@@ -162,7 +162,7 @@ describe('Revisão de segurança antes do lançamento', () => {
           `insert into public.pedidos_associacao (pessoa_id, titulo_id, igreja_id, foto_caminho, comprovante_caminho,
              declara_principios_fe, declara_estatuto, consente_lgpd)
            values ($1, $2, $3, $4, $5, true, true, true) returning id`,
-          [pessoa, titulo, igreja, `pessoas/${pessoa}/f.jpg`, `pessoas/${pessoa}/c.pdf`],
+          [pessoa, titulo, igreja, `pessoas/${pessoa}/foto-1.jpg`, `pessoas/${pessoa}/c.pdf`],
         ),
       )
       pedido = r.rows[0].id
@@ -216,7 +216,7 @@ describe('Revisão de segurança antes do lançamento', () => {
           `insert into public.pedidos_associacao (pessoa_id, titulo_id, igreja_id, foto_caminho, comprovante_caminho,
              declara_principios_fe, declara_estatuto, consente_lgpd)
            values ($1, $2, $3, $4, $5, true, true, true) returning id`,
-          [pessoaSec, titulo, igreja, `pessoas/${pessoaSec}/f.jpg`, `pessoas/${pessoaSec}/c.pdf`],
+          [pessoaSec, titulo, igreja, `pessoas/${pessoaSec}/foto-1.jpg`, `pessoas/${pessoaSec}/c.pdf`],
         ),
       )
       await assert.rejects(

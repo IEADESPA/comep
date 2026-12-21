@@ -237,12 +237,19 @@ function Item({ e, valores, nome, foto, urlQr, versao, m, logotipo, editor }: Pr
       )
     case 'foto':
       return (
+        // a imagem que chega inteira deixa a caixa "pronta": sem isso, o cartão não vai para o papel (estilos.css, a
+        // impressão do navegador). Com outra foto, a caixa é outra (a chave), e começa de novo
         <div
+          key={foto}
           className="cr-el cr-foto"
           data-item={e.id}
           style={{ ...caixaDo(e, m), border: bordaDe(e.borda, e.corBorda, m), borderRadius: m.u(e.raio), fontSize: m.letra(5) }}
         >
-          {foto ? <img src={foto} alt={`Foto de ${nome}`} /> : <span>sem foto</span>}
+          {foto ? (
+            <img src={foto} alt={`Foto de ${nome}`} onLoad={(ev) => ev.currentTarget.parentElement?.classList.add('cr-foto-pronta')} />
+          ) : (
+            <span>sem foto</span>
+          )}
         </div>
       )
     case 'qr':

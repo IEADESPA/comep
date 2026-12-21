@@ -27,7 +27,16 @@ import { useCarregar } from '../../estado/useCarregar'
 import { useUmaVez } from '../../estado/useUmaVez'
 import { contemTexto, formatarData, formatarDataDeInstante, hojeIso, iniciaisDe, numeroDoRegistro } from '../../utilitarios/formatos'
 import { imprimir } from '../../utilitarios/exportar'
-import { ESPACO_MM, montarFolhas, papelDoPedaco, POR_FOLHA_A4, resumoDasFolhas, SANGRIA_MM } from '../../utilitarios/impressao'
+import {
+  ESPACO_MM,
+  faltasParaImprimir,
+  fotoCarregou,
+  montarFolhas,
+  papelDoPedaco,
+  POR_FOLHA_A4,
+  resumoDasFolhas,
+  SANGRIA_MM,
+} from '../../utilitarios/impressao'
 import { cartaoDe, modeloDaCredencial, valoresDaCredencial, type ModeloCredencial } from '../../utilitarios/modeloCredencial'
 import { foiDoTeclado, semEnterSegurado } from '../../utilitarios/teclado'
 
@@ -59,12 +68,15 @@ function FrenteEVerso({ modelo, textoVerso, c, foto }: { modelo: ModeloCredencia
   )
 }
 
+/** Sem a foto ou o CPF, o cartão da tela também não vai para o papel pela impressão do navegador (decisão de 16/12/2026). */
+const classeDoCartao = (classe: string, c: DadosCredencial) => (faltasParaImprimir(c).length > 0 ? `${classe} nao-imprimir` : classe)
+
 /** Frente e verso, lado a lado (computador) ou um embaixo do outro (celular). */
 export function CredencialNaTela({ pacote, c }: { pacote: PacoteCredenciais; c: DadosCredencial }) {
   const foto = useFoto(c, true)
   const modelo = useMemo(() => modeloDaCredencial(pacote, c), [pacote, c])
   return (
-    <div className="credencial-dupla" aria-label={`Credencial de ${c.nome}`}>
+    <div className={classeDoCartao('credencial-dupla', c)} aria-label={`Credencial de ${c.nome}`}>
       <FrenteEVerso modelo={modelo} textoVerso={pacote.texto_verso} c={c} foto={foto} />
     </div>
   )
@@ -83,13 +95,14 @@ export function SituacaoAgora({ c }: { c: DadosCredencial }) {
         )}{' '}
         {c.readequacao ? (
           <span className="etiqueta">
-            Ministro em readequação: participa, mas não vota{c.prazo_readequacao ? ` (prazo até ${formatarData(c.prazo_readequacao)})` : ''}
+            Ministro em readequação{c.prazo_readequacao ? ` (prazo até ${formatarData(c.prazo_readequacao)})` : ''}
           </span>
         ) : c.em_dia ? (
-          <span className="etiqueta etiqueta-ok">{c.jubilado ? 'Isento (jubilado): vota, não é votado' : 'Em dia: apto a votar e ser votado'}</span>
+          <span className="etiqueta etiqueta-ok">{c.jubilado ? 'Isento (jubilado)' : 'Em dia'}</span>
         ) : (
-          <span className="etiqueta etiqueta-atraso">Em atraso: inapto para votar até regularizar</span>
-        )}
+          <span className="etiqueta etiqueta-atraso">Contribuição em atraso</span>
+        )}{' '}
+        {c.titulo_suspenso && <span className="etiqueta etiqueta-atraso">Título suspenso pela igreja</span>}
       </p>
       <p className="detalhe">
         {c.valida_ate
@@ -166,7 +179,7 @@ function MinhaCredencialNaTela({ pacote, c }: { pacote: PacoteCredenciais; c: Da
 
   return (
     <>
-      <div className={verso ? 'credencial-nova mostrar-verso' : 'credencial-nova'} aria-label={`Credencial de ${c.nome}`}>
+      <div className={classeDoCartao(verso ? 'credencial-nova mostrar-verso' : 'credencial-nova', c)} aria-label={`Credencial de ${c.nome}`}>
         <FrenteEVerso modelo={modelo} textoVerso={pacote.texto_verso} c={c} foto={foto} />
       </div>
       <div className="linha-situacao">
@@ -174,6 +187,12 @@ function MinhaCredencialNaTela({ pacote, c }: { pacote: PacoteCredenciais; c: Da
           <Icone nome={vencida ? 'alerta' : 'check'} tamanho={16} traco={2.6} />
           {situacao}
         </Chip>
+        {c.titulo_suspenso && (
+          <Chip area="eventos">
+            <Icone nome="alerta" tamanho={16} traco={2.6} />
+            Título suspenso pela igreja
+          </Chip>
+        )}
         <span className="detalhe">
           {c.valida_ate ? `Válida até ${formatarData(c.valida_ate)} (fim do mandato)` : 'Válida enquanto o associado estiver ativo'}
           {c.emitida_em && ` · emitida em ${formatarDataDeInstante(c.emitida_em)}`}
@@ -425,12 +444,17 @@ const FALTA: Record<string, string> = {
 function SituacaoDaCredencial({ l, fimMandato }: { l: LinhaCredencial; fimMandato: string | null }) {
   const ate = l.valida_ate ?? fimMandato
   const [primeira, ...outras] = l.pendencias
-  // a categoria do ministro em readequação aparece sempre (com a pendência, se houver)
-  const readequacao = l.readequacao && <Chip area="assembleias">Em readequação</Chip>
+  // a categoria do ministro em readequação e o título suspenso aparecem sempre (com a pendência, se houver)
+  const sempre = (
+    <>
+      {l.readequacao && <Chip area="assembleias">Em readequação</Chip>}
+      {l.titulo_suspenso && <Chip area="eventos">Título suspenso</Chip>}
+    </>
+  )
   if (primeira) {
     return (
       <>
-        {readequacao}
+        {sempre}
         <span title={`Falta: ${l.pendencias.join(', ')}`}>
           <Chip area="eventos">
             {FALTA[primeira] ?? primeira}
@@ -440,9 +464,17 @@ function SituacaoDaCredencial({ l, fimMandato }: { l: LinhaCredencial; fimMandat
       </>
     )
   }
-  if (readequacao) return readequacao
-  if (!l.em_dia) return <Chip area="pessoas">Válida · em atraso</Chip>
-  return <Chip area="financas">{ate ? `Válida até ${formatarData(ate)}` : 'Válida'}</Chip>
+  if (l.readequacao) return sempre
+  return (
+    <>
+      {sempre}
+      {l.em_dia ? (
+        <Chip area="financas">{ate ? `Válida até ${formatarData(ate)}` : 'Válida'}</Chip>
+      ) : (
+        <Chip area="pessoas">Válida · em atraso</Chip>
+      )}
+    </>
+  )
 }
 
 export function CredencialDe() {
@@ -485,7 +517,7 @@ function ConteudoDe({ pessoaId }: { pessoaId: string }) {
                 </Link>
               </div>
               <SituacaoAgora c={c} />
-              <PendenciasCredencial pendencias={c.pendencias} />
+              <PendenciasCredencial pendencias={c.pendencias} enviarFotoEm={`/ministros/${c.pessoa_id}#foto`} />
               <section className="painel nao-imprimir" aria-labelledby="titulo-nova-credencial">
                 <h2 id="titulo-nova-credencial">Perda, roubo ou dados que mudaram</h2>
                 <p className="detalhe">
@@ -555,6 +587,8 @@ function ConteudoDe({ pessoaId }: { pessoaId: string }) {
 // Com um pedaço de folha já cortado, as primeiras vão nele e o resto em folhas inteiras.
 // Depois: recorta-se nas marcas, dobra-se ao meio (a frente e o verso continuam juntos), põe-se na capa plástica e
 // plastifica-se.
+// Sem a foto ou o CPF no cadastro, a credencial não se imprime (decisão de 16/12/2026): toda impressão passa por esta tela,
+// a própria, a de um ministro e o lote.
 // ---------------------------------------------------------------------
 
 export function ImprimirCredenciais() {
@@ -586,11 +620,23 @@ export function ImprimirCredenciais() {
 
 type OQueImprimir = 'tudo' | 'pedaco' | 'folhas'
 
+/** A mensagem sai embaixo do botão, que costuma ficar no fim da janela: sem isto, quem clica não a vê. */
+const trazerParaATela = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'nearest' })
+
 function TelaImpressao({ pessoas, voltar, modulo = 'Credenciais' }: { pessoas: string[]; voltar: string; modulo?: string }) {
   const [carga, recarregar] = useCarregar(() => dadosCredenciais(pessoas))
   const [usarPedaco, setUsarPedaco] = useState(false)
   const [cabem, setCabem] = useState(2)
   const [parte, setParte] = useState<OQueImprimir>('tudo')
+  const [semImagem, setSemImagem] = useState<string[]>([])
+  const propria = voltar === '/minha-credencial'
+
+  /** Só imprime com todas as fotos na folha: a que não carregou sairia em branco. */
+  const comAsFotos = (imprimirAgora: () => void) => () => {
+    const faltam = nomesNaFolha((par) => [...par.querySelectorAll('.cr-foto')].some((foto) => !fotoCarregou(foto.querySelector('img'))))
+    setSemImagem(faltam)
+    if (faltam.length === 0) imprimirAgora()
+  }
 
   // imprime só a parte escolhida (o pedaço e as folhas vão em papéis diferentes) e volta a mostrar tudo
   useEffect(() => {
@@ -618,13 +664,16 @@ function TelaImpressao({ pessoas, voltar, modulo = 'Credenciais' }: { pessoas: s
       <MostrarCarga carga={carga} recarregar={recarregar}>
         {(pacote) => {
           if (pacote.credenciais.length === 0) return <p className="vazio">Nenhuma credencial para imprimir.</p>
-          const pares = pacote.credenciais.map((c) => ({ c, modelo: modeloDaCredencial(pacote, c) }))
+          const fora = pacote.credenciais.filter((c) => faltasParaImprimir(c).length > 0)
+          const pares = pacote.credenciais.filter((c) => !fora.includes(c)).map((c) => ({ c, modelo: modeloDaCredencial(pacote, c) }))
+          if (pares.length === 0) return <ForaDaImpressao fora={fora} propria={propria} />
           const folhas = montarFolhas(pares, (p) => cartaoDe(p.modelo).altura, usarPedaco ? cabem : null)
           const pedaco = folhas.find((f) => f.tipo === 'pedaco')
           const inteiras = folhas.filter((f) => f.tipo === 'folha')
           return (
             <div className="impressao">
               <div className="impressao-previa">
+                {fora.length > 0 && <ForaDaImpressao fora={fora} propria={propria} />}
                 <AvisosDaImpressao pacote={pacote} />
                 <div className="folhas-impressao">
                   {folhas.map((f, i) => {
@@ -685,6 +734,12 @@ function TelaImpressao({ pessoas, voltar, modulo = 'Credenciais' }: { pessoas: s
                   <dd>
                     {pacote.credenciais.length} {pacote.credenciais.length === 1 ? 'credencial' : 'credenciais'}
                   </dd>
+                  {fora.length > 0 && (
+                    <>
+                      <dt>Ficam de fora</dt>
+                      <dd>{fora.length}</dd>
+                    </>
+                  )}
                   {pedaco && (
                     <>
                       <dt>No pedaço</dt>
@@ -717,19 +772,26 @@ function TelaImpressao({ pessoas, voltar, modulo = 'Credenciais' }: { pessoas: s
                 <div className="acoes">
                   {pedaco && inteiras.length > 0 ? (
                     <>
-                      <button type="button" className="botao" onClick={() => setParte('pedaco')}>
+                      <button type="button" className="botao" onClick={comAsFotos(() => setParte('pedaco'))}>
                         Imprimir o pedaço
                       </button>
-                      <button type="button" className="botao botao-secundario" onClick={() => setParte('folhas')}>
+                      <button type="button" className="botao botao-secundario" onClick={comAsFotos(() => setParte('folhas'))}>
                         Imprimir {inteiras.length === 1 ? 'a folha' : `as ${inteiras.length} folhas`}
                       </button>
                     </>
                   ) : (
-                    <button type="button" className="botao" onClick={imprimir}>
+                    <button type="button" className="botao" onClick={comAsFotos(imprimir)}>
                       {pedaco ? 'Imprimir o pedaço' : `Imprimir ${inteiras.length === 1 ? '1 folha' : `${inteiras.length} folhas`}`}
                     </button>
                   )}
                 </div>
+                {semImagem.length > 0 && (
+                  <div ref={trazerParaATela}>
+                    <Mensagem
+                      erro={`Nada foi impresso: a foto ainda não carregou (${semImagem.join('; ')}). Espere um pouco e tente de novo. Se continuar, confira a internet e abra esta página outra vez.`}
+                    />
+                  </div>
+                )}
               </aside>
             </div>
           )
@@ -739,19 +801,52 @@ function TelaImpressao({ pessoas, voltar, modulo = 'Credenciais' }: { pessoas: s
   )
 }
 
-/** Antes de imprimir: o que vai sair incompleto (pendências, sem validade) e textos que não couberam. */
+/** Quem não pode ser impresso, e o que falta no cadastro de cada um. */
+function ForaDaImpressao({ fora, propria }: { fora: DadosCredencial[]; propria: boolean }) {
+  const titulo = propria
+    ? 'A sua credencial ainda não pode ser impressa'
+    : fora.length === 1
+      ? '1 credencial ainda não pode ser impressa'
+      : `${fora.length} credenciais ainda não podem ser impressas`
+  return (
+    <div className="nao-imprimir">
+      <Aviso titulo={titulo}>
+        <p>Sem a foto ou o CPF no cadastro, a credencial não pode ser impressa. Falta:</p>
+        <ul>
+          {fora.map((c) => (
+            <li key={c.pessoa_id}>{`${c.nome} (${faltasParaImprimir(c).join(', ')})`}</li>
+          ))}
+        </ul>
+        <p>
+          {propria ? (
+            <>
+              Preencha em <Link to="/meu-perfil">Meu perfil</Link> e volte aqui.
+            </>
+          ) : (
+            'A foto e o CPF: o próprio associado preenche em Meu perfil, ou a secretaria, na ficha do ministro.'
+          )}
+        </p>
+      </Aviso>
+    </div>
+  )
+}
+
+/** Os nomes das credenciais da folha em que `achar` encontra o que procura. */
+function nomesNaFolha(achar: (par: HTMLElement) => boolean): string[] {
+  return [...document.querySelectorAll<HTMLElement>('.folhas-impressao .par-cartoes')]
+    .filter(achar)
+    .map((par) => par.getAttribute('aria-label')?.replace(/^Credencial de | para dobrar$/g, '') ?? '')
+}
+
+/** Antes de imprimir: o que vai sair incompleto (as outras pendências, sem validade) e textos que não couberam. */
 function AvisosDaImpressao({ pacote }: { pacote: PacoteCredenciais }) {
-  const comPendencia = pacote.credenciais.filter((c) => c.pendencias.length > 0)
-  const semValidade = pacote.credenciais.some((c) => !c.valida_ate)
+  const imprimem = pacote.credenciais.filter((c) => faltasParaImprimir(c).length === 0)
+  const comPendencia = imprimem.filter((c) => c.pendencias.length > 0)
+  const semValidade = imprimem.some((c) => !c.valida_ate)
   const [cortadas, setCortadas] = useState<string[]>([])
   useEffect(() => {
     // confere depois que as letras se ajustaram (e quando as fotos chegam)
-    const conferir = () =>
-      setCortadas(
-        [...document.querySelectorAll<HTMLElement>('.folhas-impressao .par-cartoes')]
-          .filter((par) => par.querySelector('.cr-cortar'))
-          .map((par) => par.getAttribute('aria-label')?.replace(/^Credencial de | para dobrar$/g, '') ?? ''),
-      )
+    const conferir = () => setCortadas(nomesNaFolha((par) => par.querySelector('.cr-cortar') !== null))
     const tempo = window.setTimeout(conferir, 800)
     return () => window.clearTimeout(tempo)
   }, [pacote])
@@ -768,7 +863,7 @@ function AvisosDaImpressao({ pacote }: { pacote: PacoteCredenciais }) {
           )}
           {comPendencia.length > 0 && (
             <li>
-              Sairão incompletas (com "—" ou sem foto): {comPendencia.map((c) => `${c.nome} (${c.pendencias.join(', ')})`).join('; ')}.
+              Sairão incompletas (com "—"): {comPendencia.map((c) => `${c.nome} (${c.pendencias.join(', ')})`).join('; ')}.
             </li>
           )}
           {cortadas.length > 0 && <li>Texto que não coube nem com a letra menor (saiu cortado): {cortadas.join('; ')}.</li>}

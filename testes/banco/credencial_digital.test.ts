@@ -3,6 +3,7 @@
 import type { PGlite } from '@electric-sql/pglite'
 import assert from 'node:assert/strict'
 import { before, describe, it } from 'node:test'
+import { faltasParaImprimir } from '../../src/utilitarios/impressao.ts'
 import { como, criarBanco, criarUsuario, darPerfil, erroComCodigo } from './ambiente.ts'
 
 const SEM_PERMISSAO = '42501'
@@ -86,6 +87,19 @@ describe('Fase 3.2 — credencial digital e validação', () => {
       const p = await pessoaDe(semAssociacao)
       assert.equal((await dados(semAssociacao, [p])).credenciais.length, 0)
     })
+
+    it('a trava da impressão (16/12/2026) lê as pendências que o banco manda: sem foto, sem CPF, e livre com os dois', async () => {
+      const faltas = async () => faltasParaImprimir((await dados(secretaria, [pessoaOutro])).credenciais[0] as { pendencias: string[] })
+      assert.deepEqual(await faltas(), ['Sem foto', 'Sem CPF'])
+      await db.query('update public.pessoas set foto_caminho = $2 where id = $1', [pessoaOutro, `pessoas/${pessoaOutro}/foto-1.jpg`])
+      assert.deepEqual(await faltas(), ['Sem CPF'])
+      await db.query("update public.pessoas set cpf = '11144477735' where id = $1", [pessoaOutro])
+      // falta ainda o nome da mãe: é pendência, e não impede
+      const c = (await dados(secretaria, [pessoaOutro])).credenciais[0] as { pendencias: string[] }
+      assert.ok(c.pendencias.length > 0)
+      assert.deepEqual(faltasParaImprimir(c), [])
+      await db.query('update public.pessoas set foto_caminho = null, cpf = null where id = $1', [pessoaOutro])
+    })
   })
 
   describe('validação pública (QR Code)', () => {
@@ -98,7 +112,7 @@ describe('Fase 3.2 — credencial digital e validação', () => {
       for (const sigiloso of ['cpf', 'nome_mae', 'nome_pai', 'pessoa_id', 'codigo']) assert.equal(sigiloso in v, false, sigiloso)
     })
 
-    it('em atraso: a credencial vale, mas mostra que está inapto para votar', async () => {
+    it('em atraso: a credencial vale, mas mostra a contribuição em atraso', async () => {
       await db.query(
         `insert into public.cobrancas (pessoa_id, exercicio, tipo, competencia, vencimento, categoria, valor)
          values ($1, 2025, 'mensal', '2025-05-01', '2025-05-10', 'nao_presidente', 20)`,
@@ -160,6 +174,21 @@ describe('Fase 3.2 — credencial digital e validação', () => {
       await chamar(ministro, 'select public.registrar_foto_publica($1, $2)', [codigo, `${codigo}/foto-1.jpg`])
       assert.equal((await validar(codigo)).foto_publica, `${codigo}/foto-1.jpg`)
     })
+
+    for (const situacao of ['desligado', 'falecido']) {
+      it(`${situacao}: a validação mostra "inativa", só com o nome; de volta a ativo, a credencial vale de novo`, async () => {
+        const codigoDele = (await dados(secretaria, [pessoaOutro])).credenciais[0].codigo as string
+        assert.equal((await validar(codigoDele)).situacao, 'valida')
+        await db.query('update public.associados set situacao = $1 where pessoa_id = $2', [situacao, pessoaOutro])
+        const { consultado_em, ...resto } = await validar(codigoDele)
+        assert.ok(consultado_em)
+        assert.deepEqual(resto, { situacao: 'inativa', nome: 'Outro Ministro' })
+        // e ninguém tira a credencial dele, nem a secretaria
+        assert.deepEqual((await dados(secretaria, [pessoaOutro])).credenciais, [])
+        await db.query("update public.associados set situacao = 'ativo' where pessoa_id = $1", [pessoaOutro])
+        assert.equal((await validar(codigoDele)).situacao, 'valida')
+      })
+    }
 
     it('associado arquivado: a validação mostra "inativa"', async () => {
       await db.query('update public.associados set arquivado_em = now() where pessoa_id = $1', [pessoaOutro])

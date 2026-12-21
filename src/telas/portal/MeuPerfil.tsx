@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { Aviso, BotaoConfirmar, Carregando, ErroDaConta, Mensagem, MensagemNoCartao, MostrarCarga, ParteQueFaltou } from '../../componentes/Basicos'
 import { CampoDaPessoa, CamposIdentidade } from '../../componentes/CamposIdentidade'
+import { BotaoFoto, FotoDaPessoa } from '../../componentes/FotoDaPessoa'
 import { Icone, Ladrilho } from '../../componentes/Icone'
 import { PendenciasCredencial } from '../../componentes/PendenciasCredencial'
-import { AbasDaTela, CabecalhoTela, Chip, FotoOuIniciais } from '../../componentes/Telas'
+import { AbasDaTela, CabecalhoTela, Chip } from '../../componentes/Telas'
 import {
   buscarFicha,
   NOME_DA_FORMA_ADMISSAO,
@@ -26,7 +27,7 @@ import { FaixaDeAviso } from '../pedido/PecasDoPedido'
 import { MinhaPrivacidadeAba, MinhaSeguranca } from '../privacidade/Privacidade'
 import { FormCorrecao, QueDadoPedeDocumento, type DadoCorrigivel } from './FormCorrecao'
 import { ResumoDaCorrecao, SeloDaCorrecao } from './PedidosCorrecao'
-import { atualizarMeusDados, linkDoArquivo } from '../../dados/pedidos'
+import { atualizarMeusDados } from '../../dados/pedidos'
 import { NOME_DO_PERFIL, type Perfil } from '../../dados/perfis'
 import { ABAS_ASSOCIADO, ABAS_SEM_CADASTRO } from './abasDoPerfil'
 import {
@@ -35,7 +36,6 @@ import {
   minhasTrocas,
   NOME_DA_SITUACAO_TROCA,
   pedirTrocaDeIgreja,
-  trocarMinhaFoto,
   trocarMinhaSenha,
   type MeusDadosCompletos,
 } from '../../dados/portal'
@@ -49,7 +49,6 @@ import { useBuscaDeIgreja } from '../igrejas/useBuscaDeIgreja'
 import { formatarData, formatarDataDeInstante, hojeIso } from '../../utilitarios/formatos'
 import { O_DADO } from '../../utilitarios/correcao'
 import { erroDaIdentidade, identidadeInicial, identidadeParaGravar, type Identidade } from '../../utilitarios/identidade'
-import { prepararFoto } from '../../utilitarios/imagens'
 import { formatarDesde } from '../../utilitarios/desdeDoTitulo'
 import { prazoDoSelo, regularizacaoNoPerfil } from '../../utilitarios/ministroEmRegularizacao'
 import { semInvisiveis, TAMANHO_DO_NOME, TAMANHO_DO_TELEFONE } from '../../utilitarios/textoLimpo'
@@ -228,34 +227,11 @@ function CabecalhoPerfil({
   aLigar: MinistroALigar | null
   concluir: Concluir
 }) {
-  const [foto, setFoto] = useState<string | null>(null)
-  const [enviando, setEnviando] = useState(false)
-
-  useEffect(() => {
-    let ativo = true
-    if (dados.foto_caminho) void linkDoArquivo(dados.foto_caminho).then((u) => ativo && setFoto(u))
-    return () => {
-      ativo = false
-    }
-  }, [dados.foto_caminho])
-
-  async function novaFoto(arquivo: File | undefined) {
-    if (!arquivo) return
-    const pronto = await prepararFoto(arquivo)
-    if ('erro' in pronto) {
-      concluir({ erro: pronto.erro }, '')
-      return
-    }
-    setEnviando(true)
-    concluir(await trocarMinhaFoto(dados.id, pronto.blob, pronto.extensao), 'Foto atualizada.')
-    setEnviando(false)
-  }
-
   const atual = ficha?.vinculos.find((v) => v.fim === null)
   const linhaIgreja = [atual?.funcao, atual?.igreja?.nome].filter(Boolean).join(' · ')
   return (
     <section className="bloco cabecalho-perfil" aria-label="Seus dados principais">
-      <FotoOuIniciais foto={foto} nome={dados.nome} largura={72} />
+      <FotoDaPessoa caminho={dados.foto_caminho} nome={dados.nome} largura={72} />
       <div className="cabecalho-perfil-texto">
         <strong className="cabecalho-perfil-nome">{dados.nome}</strong>
         {linhaIgreja && <span className="cabecalho-perfil-igreja">{linhaIgreja}</span>}
@@ -272,17 +248,7 @@ function CabecalhoPerfil({
           </span>
         )}
       </div>
-      <label className="botao botao-secundario botao-arquivo botao-com-icone">
-        <Icone nome="camera" tamanho={18} />
-        {dados.foto_caminho ? 'Trocar foto' : 'Enviar foto'}
-        <input
-          type="file"
-          accept="image/*"
-          className="somente-leitor"
-          disabled={enviando}
-          onChange={(e) => void novaFoto(e.target.files?.[0])}
-        />
-      </label>
+      <BotaoFoto pessoaId={dados.id} propria temFoto={dados.foto_caminho !== null} concluir={concluir} />
     </section>
   )
 }

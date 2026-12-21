@@ -6,7 +6,7 @@
 // Fase 3.4: a secretaria muda o modelo no editor; sem modelo salvo, vale o MODELO_PADRAO.
 // Fase 5.5 (parte 7): vários modelos (um por grupo); o do ministro em readequação tem a faixa de aviso.
 import type { DadosCredencial, PacoteCredenciais } from '../dados/credencial'
-import { formatarCnpj, formatarCpf, formatarData, formatarDataDeInstante } from './formatos.ts'
+import { formatarCnpj, formatarCpf, formatarData, formatarDataDeInstante, tituloNaCredencial } from './formatos.ts'
 import { ehSimbolo, SIMBOLOS, type ChaveSimbolo } from './simbolos.ts'
 
 export const LARGURA_MM = 85.6
@@ -187,7 +187,7 @@ export type ValoresCredencial = Record<ChaveCampo, string>
 
 /** O que cada dado mostra. Falta de dado obrigatório aparece como "—" (é pendência); o pai é opcional. */
 export function valoresDaCredencial(c: DadosCredencial, textoVerso: string): ValoresCredencial {
-  const titulo = c.titulo ?? ''
+  const titulo = tituloNaCredencial(c.titulo, c.titulo_suspenso)
   const funcao = c.funcao ?? ''
   return {
     nome: c.nome,
@@ -441,6 +441,14 @@ function opcao<T extends string | number>(v: unknown, opcoes: readonly T[], padr
 
 const sim = (v: unknown, padrao: boolean) => (typeof v === 'boolean' ? v : padrao)
 
+/**
+ * A credencial não fala de votar nem de ser votado (decisão de 15/12/2026). A versão gravada não muda nem se apaga: a
+ * frase que a faixa de aviso trazia sai aqui, ao desenhar, em qualquer modelo e também na versão antiga que voltar a uso.
+ */
+const FRASE_DE_VOTO = /(\s*[·–-]\s*)?sem direito a voto/gi
+
+const textoDoDesenho = (v: unknown, maximo: number) => (typeof v === 'string' ? v.replace(FRASE_DE_VOTO, '').slice(0, maximo) : '')
+
 /** O cartão de um modelo (o modelo antigo, sem o tamanho, é o CR80). */
 export function cartaoDe(m: { cartao?: Cartao }): Cartao {
   return m.cartao ?? CARTAO_PADRAO
@@ -485,7 +493,7 @@ function elemento(b: Bruto, id: string, c: Cartao): Elemento | null {
       return {
         ...base,
         tipo: 'texto',
-        texto: typeof b.texto === 'string' ? b.texto.slice(0, 400) : '',
+        texto: textoDoDesenho(b.texto, 400),
         tamanho: num(b.tamanho, 3, 40, TEXTO.tamanho),
         peso: opcao(b.peso, [400, 600, 700, 800] as const, 400),
         cor: cor(b.cor, TINTA),
@@ -540,7 +548,7 @@ function elemento(b: Bruto, id: string, c: Cartao): Elemento | null {
       return {
         ...base,
         tipo: 'faixa',
-        texto: typeof b.texto === 'string' ? b.texto.slice(0, 120) : '',
+        texto: textoDoDesenho(b.texto, 120),
         cor: cor(b.cor, FAIXA.cor),
         cor2: cor(b.cor2, FAIXA.cor2),
         corTexto: cor(b.corTexto, FAIXA.corTexto),
@@ -755,45 +763,188 @@ export const OBRIGATORIOS = [
 export const PADRAO_ITENS = ['Faixa do alto', 'Título ou cargo', 'Igreja', 'Assinatura do presidente', 'Texto do verso'] as const
 export const OPCIONAIS_ITENS = ['Símbolos', 'Logotipo da denominação', "Fundo e marca d'água", 'Textos livres e versículo', 'Faixa de aviso'] as const
 
-export type ChaveObrigatorio = (typeof OBRIGATORIOS)[number]['chave']
+/** Na lista de regras, o nome e o símbolo do COMEP são uma linha só; a faixa é do modelo de readequação. */
+export type ChaveObrigatorio = (typeof OBRIGATORIOS)[number]['chave'] | 'simbolo' | 'faixa'
 
-/** De qual obrigatório o item é (null: não é obrigatório). */
-export function obrigatorioDo(e: Elemento): ChaveObrigatorio | null {
-  if (e.tipo === 'qr') return 'qr'
-  if (e.tipo === 'foto') return 'foto'
-  if (e.tipo === 'imagem' && e.arquivo === 'logo') return 'comep'
-  if (e.tipo !== 'texto') return null
-  if (e.texto.includes('{nome}')) return 'nome'
-  if (e.texto.includes('{numero}')) return 'numero'
-  if (e.texto.includes('{validade}')) return 'validade'
-  if (/\bCOMEP\b/.test(e.texto) && !e.texto.includes('{')) return 'comep'
-  return null
+/**
+ * O mínimo para o obrigatório contar como "na credencial" (PROJETO.md, 4.5: não sai). Escolha técnica, a confirmar com o
+ * presidente. O banco confere os mesmos números (interno.exigir_obrigatorios): mudou aqui, mude lá.
+ */
+export const MINIMO = {
+  /** mm, no lado menor: abaixo disso o editor já avisava que a câmera pode não ler */
+  qr: 15,
+  /** mm: a menor foto dos modelos aprovados (a da readequação) */
+  foto: { largura: 18, altura: 24 },
+  /** mm, no lado menor */
+  simbolo: 5,
+  /** pt: a menor letra de um obrigatório nos modelos aprovados (o nº no rodapé do verso) */
+  letra: 5.2,
+  /** até aqui é marca d'água, não item */
+  opacidade: 0.5,
+  /** a norma de acessibilidade (WCAG 2.2, 1.4.3) para letra pequena; só o editor confere a cor e o que está por cima */
+  contraste: 4.5,
+} as const
+
+const NOME_DO_LADO: Record<Lado, string> = { frente: 'Frente', verso: 'Verso' }
+
+/** De quais obrigatórios o item é (um texto pode levar mais de um dado). */
+function obrigatoriosDo(e: Elemento, tipo?: TipoModelo): ChaveObrigatorio[] {
+  if (e.tipo === 'qr' || e.tipo === 'foto') return [e.tipo]
+  if (e.tipo === 'imagem') return e.arquivo === 'logo' ? ['simbolo'] : []
+  if (e.tipo === 'faixa') return tipo === 'readequacao' && /readequa[cç][aã]o/i.test(e.texto) ? ['faixa'] : []
+  if (e.tipo !== 'texto') return []
+  const dados = (['nome', 'numero', 'validade'] as const).filter((chave) => e.texto.includes(`{${chave}}`))
+  // o nome do COMEP é o texto só dele; a linha da assinatura ("Presidente do COMEP") não é o cabeçalho
+  return !e.texto.includes('{') && /\bCOMEP\b/.test(e.texto.replaceAll('Presidente do COMEP', '')) ? ['comep'] : dados
 }
 
 /** O papel do item nas regras do modelo. */
-export function papelDoItem(e: Elemento): Papel {
-  if (obrigatorioDo(e)) return 'obrigatorio'
+export function papelDoItem(e: Elemento, tipo?: TipoModelo): Papel {
+  if (obrigatoriosDo(e, tipo).length > 0) return 'obrigatorio'
   if (e.tipo === 'forma' && (e.id === 'faixa-topo' || e.id === 'rodape' || e.id.startsWith('assinatura'))) return 'padrao'
   if (e.tipo === 'texto' && /\{(titulo|titulo_funcao|funcao|cargo|igreja|igreja_nome|cnpj|texto_verso)\}|Presidente do COMEP/.test(e.texto)) return 'padrao'
   return 'opcional'
 }
 
-/** Os obrigatórios que faltam no modelo. */
-export function obrigatoriosQueFaltam(m: ModeloCredencial): ChaveObrigatorio[] {
-  const tem = new Set([...m.frente.elementos, ...m.verso.elementos].map(obrigatorioDo))
-  return OBRIGATORIOS.filter((o) => !tem.has(o.chave)).map((o) => o.chave)
+/** O espaço que o item ocupa no cartão, com o giro. */
+function ocupa(e: Caixa) {
+  const giro = (e.rotacao * Math.PI) / 180
+  const meiaLargura = (e.w * Math.abs(Math.cos(giro)) + e.h * Math.abs(Math.sin(giro))) / 2
+  const meiaAltura = (e.w * Math.abs(Math.sin(giro)) + e.h * Math.abs(Math.cos(giro))) / 2
+  const [x, y] = [e.x + e.w / 2, e.y + e.h / 2]
+  return { esquerda: x - meiaLargura, direita: x + meiaLargura, topo: y - meiaAltura, base: y + meiaAltura }
 }
 
-/** O item pode sair? O obrigatório só sai se houver outro do mesmo tipo (na frente ou no verso). */
-export function podeTirar(m: ModeloCredencial, e: Elemento): boolean {
-  const qual = obrigatorioDo(e)
-  if (!qual) return true
-  return [...m.frente.elementos, ...m.verso.elementos].some((x) => x !== e && obrigatorioDo(x) === qual)
+function avisoDaBorda(lado: Lado, e: Elemento, c: Cartao): string | null {
+  const o = ocupa(e)
+  return o.esquerda < -0.05 || o.topo < -0.05 || o.direita > c.largura + 0.05 || o.base > c.altura + 0.05
+    ? `${NOME_DO_LADO[lado]}: ${nomeDoElemento(e)} passa da borda do cartão (a parte de fora não aparece).`
+    : null
+}
+
+const avisoDoQr = (lado: Lado, e: Elemento) =>
+  e.tipo === 'qr' && Math.min(e.w, e.h) < MINIMO.qr
+    ? `${NOME_DO_LADO[lado]}: o QR Code tem menos de ${MINIMO.qr} mm e pode não ser lido pela câmera.`
+    : null
+
+/**
+ * O texto cabe na caixa com a menor letra que ele pode ter? Conta aproximada: cada letra tem meia altura de largura, e o
+ * dado ocupa o de costume (um nome de 20 letras, um nº de 4, uma data de 10).
+ */
+function textoCabe(e: ElementoTexto | ElementoFaixa): boolean {
+  const letras = e.texto.replaceAll('{nome}', 'n'.repeat(20)).replaceAll('{numero}', 'n'.repeat(4)).replace(/\{[a-z_]+\}/g, 'n'.repeat(10)).length
+  // sem mínimo escolhido, a letra diminui até 45% (CartaoCredencial.tsx)
+  const pt = e.tipo === 'texto' && e.encolher ? Math.min(e.tamanho, Math.max(MINIMO.letra, e.minimo ?? e.tamanho * 0.45)) : e.tamanho
+  const letra = pt * PT_EM_MM
+  // a faixa em pé leva o texto em pé
+  const [comprimento, altura] = e.tipo === 'faixa' ? [Math.max(e.w, e.h), Math.min(e.w, e.h)] : [e.w, e.h]
+  const linhas = e.tipo === 'texto' && e.quebrar ? Math.max(1, Math.floor(altura / (letra * 1.15))) : 1
+  return altura >= letra && comprimento * linhas >= letras * letra * 0.5
+}
+
+/** O contraste entre duas cores (WCAG): de 1 (iguais) a 21 (preto no branco). */
+function contraste(a: string, b: string): number {
+  const luz = (c: string) =>
+    [1, 3, 5]
+      .map((i) => Number.parseInt(c.slice(i, i + 2), 16) / 255)
+      .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+      .reduce((soma, v, i) => soma + v * [0.2126, 0.7152, 0.0722][i], 0)
+  const [x, y] = [luz(a), luz(b)]
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)
+}
+
+/** O que tapa o que está por baixo. */
+const tapa = (e: Elemento) => e.tipo === 'foto' || e.tipo === 'qr' || e.tipo === 'faixa' || ((e.tipo === 'forma' || e.tipo === 'imagem') && e.opacidade > MINIMO.opacidade)
+
+/** As cores por trás do meio do texto; vazio = imagem (a cor não se confere). */
+function coresDeTras(f: Face, e: Elemento): string[] {
+  const [x, y] = [e.x + e.w / 2, e.y + e.h / 2]
+  const tras = f.elementos.slice(0, f.elementos.indexOf(e)).findLast((b) => {
+    const o = ocupa(b)
+    return tapa(b) && o.esquerda <= x && x <= o.direita && o.topo <= y && y <= o.base
+  })
+  if (tras) return tras.tipo === 'forma' ? [tras.cor, tras.cor2 ?? tras.cor] : []
+  return f.imagem ? [] : [f.fundo, f.fundo2 ?? f.fundo]
+}
+
+/** Só recusa a cor que some em todo o fundo (no degradê, basta uma das pontas dar para ler). */
+function corSome(f: Face, e: Elemento): boolean {
+  const [cor, fundos] =
+    e.tipo === 'texto' ? [e.cor, coresDeTras(f, e)] : e.tipo === 'faixa' ? [e.corTexto, [e.cor2]] : e.tipo === 'qr' ? [e.cor, [BRANCO]] : ['', []]
+  return fundos.length > 0 && fundos.every((fundo) => contraste(cor, fundo) < MINIMO.contraste)
+}
+
+/** Outro item cobre mais de um décimo dele. */
+function coberto(f: Face, e: Elemento): boolean {
+  const o = ocupa(e)
+  const area = (o.direita - o.esquerda) * (o.base - o.topo)
+  return f.elementos.slice(f.elementos.indexOf(e) + 1).some((c) => {
+    const p = ocupa(c)
+    const largura = Math.min(o.direita, p.direita) - Math.max(o.esquerda, p.esquerda)
+    const altura = Math.min(o.base, p.base) - Math.max(o.topo, p.topo)
+    return tapa(c) && largura > 0 && altura > 0 && largura * altura > area / 10
+  })
+}
+
+/** Por que este item, sendo obrigatório, não conta (null = conta). */
+function problemaDoItem(m: ModeloCredencial, lado: Lado, e: Elemento): string | null {
+  const daBorda = avisoDaBorda(lado, e, cartaoDe(m)) ?? avisoDoQr(lado, e)
+  if (daBorda) return daBorda
+  const item = `${NOME_DO_LADO[lado]}: ${nomeDoElemento(e)}`
+  if (e.tipo === 'foto' && (e.w < MINIMO.foto.largura || e.h < MINIMO.foto.altura)) {
+    return `${NOME_DO_LADO[lado]}: a foto tem menos de ${MINIMO.foto.largura} × ${MINIMO.foto.altura} mm.`
+  }
+  if (e.tipo === 'imagem' && Math.min(e.w, e.h) < MINIMO.simbolo) return `${item} tem menos de ${MINIMO.simbolo} mm.`
+  if ('opacidade' in e && e.opacidade <= MINIMO.opacidade) return `${item} está transparente demais.`
+  if (e.tipo === 'texto' || e.tipo === 'faixa') {
+    if (e.tamanho < MINIMO.letra) return `${item} tem a letra menor que ${String(MINIMO.letra).replace('.', ',')} pt.`
+    if (!textoCabe(e)) return `${item} não cabe na caixa dele: aumente a largura ou a altura.`
+  }
+  if (corSome(m[lado], e)) return `${item} tem quase a cor do fundo: não dá para ler.`
+  if (coberto(m[lado], e)) return `${item} está por baixo de outro item.`
+  return null
+}
+
+const FALTA: Record<ChaveObrigatorio, string> = {
+  nome: 'O nome do associado não aparece.',
+  numero: 'O nº de registro não aparece.',
+  validade: 'A validade ("Válida até") não aparece: a credencial impressa precisa dela.',
+  qr: 'Nenhum lado tem o QR Code: não dá para conferir a credencial.',
+  foto: 'A foto do associado não aparece.',
+  comep: 'O nome do COMEP não aparece.',
+  simbolo: 'O símbolo do COMEP (o logo do sistema) não aparece.',
+  faixa: 'A faixa “Em readequação” não aparece.',
+}
+
+/** Cada obrigatório precisa aparecer inteiro e legível pelo menos uma vez (na frente ou no verso): os que faltam, com o porquê. */
+function conferirObrigatorios(m: ModeloCredencial, tipo?: TipoModelo): { chave: ChaveObrigatorio; aviso: string }[] {
+  const chaves: ChaveObrigatorio[] = [...OBRIGATORIOS.map((o) => o.chave), 'simbolo', ...(tipo === 'readequacao' ? (['faixa'] as const) : [])]
+  return chaves.flatMap((chave) => {
+    const problemas = (['frente', 'verso'] as const).flatMap((lado) =>
+      m[lado].elementos.filter((e) => obrigatoriosDo(e, tipo).includes(chave)).map((e) => problemaDoItem(m, lado, e)),
+    )
+    return problemas.includes(null) ? [] : [{ chave, aviso: problemas[0] ?? FALTA[chave] }]
+  })
+}
+
+/** Os obrigatórios que faltam no modelo. */
+export function obrigatoriosQueFaltam(m: ModeloCredencial, tipo?: TipoModelo): ChaveObrigatorio[] {
+  return conferirObrigatorios(m, tipo).map((f) => f.chave)
+}
+
+/** O que impede salvar: cada obrigatório que falta, ou que não dá para ler. */
+export function faltasDoModelo(m: ModeloCredencial, tipo?: TipoModelo): string[] {
+  return [...new Set(conferirObrigatorios(m, tipo).map((f) => f.aviso))]
+}
+
+/** O item pode sair? O obrigatório só sai se houver outro que conte (na frente ou no verso). */
+export function podeTirar(m: ModeloCredencial, e: Elemento, tipo?: TipoModelo): boolean {
+  const sem = (f: Face): Face => ({ ...f, elementos: f.elementos.filter((x) => x !== e) })
+  const faltam = obrigatoriosQueFaltam({ ...m, frente: sem(m.frente), verso: sem(m.verso) }, tipo)
+  return !obrigatoriosDo(e, tipo).some((chave) => faltam.includes(chave))
 }
 
 const CHAVES = new Set<string>(CAMPOS.map((c) => c.chave))
-const NOME_DO_LADO: Record<Lado, string> = { frente: 'Frente', verso: 'Verso' }
-
 /** Id novo, que ainda não existe na lista (dois cliques no mesmo instante não repetem). */
 export function novoId(existentes: readonly { id: string }[]): string {
   const usados = new Set(existentes.map((e) => e.id))
@@ -803,36 +954,20 @@ export function novoId(existentes: readonly { id: string }[]): string {
   return id
 }
 
-/** O que pode dar problema na credencial com este modelo (não impede salvar). */
-export function conferirModelo(m: ModeloCredencial): string[] {
+/** O que pode dar problema na credencial com este modelo: o obrigatório que falta (impede salvar) e o resto (só avisa). */
+export function conferirModelo(m: ModeloCredencial, tipo?: TipoModelo): string[] {
   const avisos: string[] = []
-  const c = cartaoDe(m)
-  const todos = [...m.frente.elementos, ...m.verso.elementos]
-  const textos = todos.filter((e): e is ElementoTexto => e.tipo === 'texto')
-  const usa = (chave: ChaveCampo) => textos.some((e) => e.texto.includes(`{${chave}}`))
-
   for (const lado of ['frente', 'verso'] as const) {
     for (const e of m[lado].elementos) {
-      if (e.x < -0.05 || e.y < -0.05 || e.x + e.w > c.largura + 0.05 || e.y + e.h > c.altura + 0.05) {
-        avisos.push(`${NOME_DO_LADO[lado]}: ${nomeDoElemento(e)} passa da borda do cartão (a parte de fora não aparece).`)
-      }
+      for (const aviso of [avisoDaBorda(lado, e, cartaoDe(m)), avisoDoQr(lado, e)]) if (aviso) avisos.push(aviso)
       if (e.tipo === 'texto') {
         for (const [, chave] of e.texto.matchAll(/\{([a-z_]+)\}/g)) {
           if (!CHAVES.has(chave)) avisos.push(`${NOME_DO_LADO[lado]}: o texto tem {${chave}}, que não é um dado conhecido.`)
         }
       }
-      if (e.tipo === 'qr' && Math.min(e.w, e.h) < 15) {
-        avisos.push(`${NOME_DO_LADO[lado]}: o QR Code tem menos de 15 mm e pode não ser lido pela câmera.`)
-      }
     }
   }
-  if (!todos.some((e) => e.tipo === 'qr')) avisos.push('Nenhum lado tem o QR Code: não dá para conferir a credencial.')
-  if (!todos.some((e) => e.tipo === 'foto')) avisos.push('A foto do associado não aparece.')
-  if (!usa('nome')) avisos.push('O nome do associado não aparece.')
-  if (!usa('validade')) avisos.push('A validade ("Válida até") não aparece: a credencial impressa precisa dela.')
-  if (!usa('numero')) avisos.push('O nº de registro não aparece.')
-  if (!todos.some((e) => obrigatorioDo(e) === 'comep')) avisos.push('O nome ou o símbolo do COMEP não aparece.')
-  return avisos
+  return [...new Set([...faltasDoModelo(m, tipo), ...avisos])]
 }
 
 // ---------------------------------------------------------------------
@@ -848,7 +983,7 @@ const CINZA_TOPO_2 = '#3f3f46'
 const FAIXA: Omit<ElementoFaixa, 'id' | 'x' | 'y' | 'w' | 'h'> = {
   tipo: 'faixa',
   rotacao: 0,
-  texto: 'Em readequação · sem direito a voto',
+  texto: 'Em readequação',
   cor: '#18181b',
   cor2: '#f59e0b',
   corTexto: '#18181b',

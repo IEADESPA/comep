@@ -3987,9 +3987,15 @@ fieldset .caixa-marcar + .caixa-marcar {
   object-fit: cover;
 }
 
-/* "sem foto" é aviso de tela: no papel, a caixa da foto sai em branco */
+/* "sem foto" é aviso de tela: não vai para o papel. E a credencial inteira não sai enquanto a imagem da foto não está
+   pronta (sem endereço, carregando ou com erro), nem pela impressão do próprio navegador (o botão Imprimir confere e diz de
+   quem é). São duas regras: o navegador que não conhece :has() ignora só a segunda */
 @media print {
   .cr-foto span {
+    visibility: hidden;
+  }
+
+  :is(.par-impressao, .credencial-dupla, .credencial-nova):has(.cr-foto:not(.cr-foto-pronta)) {
     visibility: hidden;
   }
 }
@@ -4223,9 +4229,19 @@ fieldset .caixa-marcar + .caixa-marcar {
   background: var(--cor-fundo);
 }
 
+.impressao-previa > .nao-imprimir {
+  margin-bottom: 12px;
+}
+
 @media screen {
   .impressao-previa .folhas-impressao {
     zoom: 0.5;
+  }
+
+  /* na metade do tamanho, a letra miúda sobe um fio e o acento encostava no corte da caixa (no papel, sai inteiro) */
+  .impressao-previa .cr-texto {
+    overflow: clip;
+    overflow-clip-margin: 0.5em;
   }
 }
 
@@ -11494,7 +11510,7 @@ p.nota-com-icone:not(.bloco) > svg {
     display: grid;
     grid-template-columns: 30px minmax(0, 2.1fr) minmax(0, 0.55fr) minmax(0, 1.7fr) minmax(0, 1.5fr) 20px;
     min-height: 52px;
-    padding: 0 18px 0 0;
+    padding: 4px 18px 4px 0;
   }
 }
 

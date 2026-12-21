@@ -115,7 +115,7 @@ describe('Parte 4 — o pedido de associação conferido item por item', () => {
       `insert into public.pedidos_associacao (pessoa_id, titulo_id, igreja_id, foto_caminho, comprovante_caminho,
          declara_principios_fe, declara_estatuto, consente_lgpd)
        values ($1, $2, $3, $4, $5, true, true, true) returning id`,
-      [pessoaSec, titulo, igreja, `pessoas/${pessoaSec}/f.jpg`, `pessoas/${pessoaSec}/c.pdf`],
+      [pessoaSec, titulo, igreja, `pessoas/${pessoaSec}/foto-1.jpg`, `pessoas/${pessoaSec}/c.pdf`],
     )
     const proprio = (r.rows[0] as { id: string }).id
     await assert.rejects(

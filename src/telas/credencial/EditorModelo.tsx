@@ -33,6 +33,7 @@ import {
   CAMPOS,
   cartaoDe,
   conferirModelo,
+  faltasDoModelo,
   DADOS_EXEMPLO,
   desenhoDoModelo,
   limitarCaixa,
@@ -298,7 +299,7 @@ function Editor({ m, aoMudar }: { m: ModeloGrupo; aoMudar: () => void }) {
 
   function remover(e: Elemento) {
     // o obrigatório não sai (só se houver outro do mesmo tipo na frente ou no verso)
-    if (!podeTirar(modelo, e)) {
+    if (!podeTirar(modelo, e, m.tipo)) {
       setRetorno({ erro: `${nomeDoElemento(e)} é obrigatório na credencial: não sai. Mude de lugar, de tamanho ou de cor.` })
       return
     }
@@ -346,7 +347,7 @@ function Editor({ m, aoMudar }: { m: ModeloGrupo; aoMudar: () => void }) {
     })
   }
 
-  const avisos = useMemo(() => conferirModelo(modelo), [modelo])
+  const avisos = useMemo(() => conferirModelo(modelo, m.tipo), [modelo, m.tipo])
   const nomeDoTipo = m.tipo === 'readequacao' ? 'MODELO_READEQUACAO' : 'MODELO_PADRAO'
 
   return (
@@ -435,10 +436,10 @@ function Editor({ m, aoMudar }: { m: ModeloGrupo; aoMudar: () => void }) {
           )}
           {ferramenta === 'simbolos' && <GavetaSimbolos adicionar={adicionar} />}
           {ferramenta === 'formas' && <GavetaFormas adicionar={adicionar} />}
-          {ferramenta === 'regras' && <GavetaRegras modelo={modelo} />}
+          {ferramenta === 'regras' && <GavetaRegras modelo={modelo} tipo={m.tipo} />}
           {ferramenta === 'fundo' && <GavetaFundo modelo={modelo} face={face} mudarFace={mudarFace} lado={lado} aoErro={(erro) => setRetorno({ erro })} />}
           {ferramenta === 'camadas' && (
-            <GavetaCamadas face={face} selecionado={selecionado} aoSelecionar={(id) => { setSelecionado(id); setAba('item') }} camada={camada} />
+            <GavetaCamadas tipo={m.tipo} face={face} selecionado={selecionado} aoSelecionar={(id) => { setSelecionado(id); setAba('item') }} camada={camada} />
           )}
           {ferramenta === 'versoes' && (
             <GavetaVersoes
@@ -524,7 +525,8 @@ function Editor({ m, aoMudar }: { m: ModeloGrupo; aoMudar: () => void }) {
                 alterar={(mudanca, chave) => alterar(escolhido.id, mudanca, chave)}
                 aoDuplicar={() => duplicar(escolhido)}
                 aoRemover={() => remover(escolhido)}
-                podeSair={podeTirar(modelo, escolhido)}
+                papel={papelDoItem(escolhido, m.tipo)}
+                podeSair={podeTirar(modelo, escolhido, m.tipo)}
                 aoSubir={() => camada(escolhido, 1)}
                 aoDescer={() => camada(escolhido, -1)}
                 aoErro={(erro) => setRetorno({ erro })}
@@ -1040,8 +1042,12 @@ function DesenhoSimbolo({ chave }: { chave: ChaveSimbolo }) {
 }
 
 /** As regras do modelo (rodada 11): obrigatório (não sai), padrão (vem pronto) e opcional (à vontade). */
-function GavetaRegras({ modelo }: { modelo: ModeloCredencial }) {
-  const faltam = new Set(obrigatoriosQueFaltam(modelo))
+function GavetaRegras({ modelo, tipo }: { modelo: ModeloCredencial; tipo: ModeloGrupo['tipo'] }) {
+  const faltam = new Set(obrigatoriosQueFaltam(modelo, tipo))
+  // o nome e o símbolo do COMEP são uma linha só: falta se faltar um dos dois
+  if (faltam.has('simbolo')) faltam.add('comep')
+  const faixa = tipo === 'readequacao'
+  const obrigatorios = faixa ? [...OBRIGATORIOS, { chave: 'faixa', nome: 'Faixa “Em readequação”' } as const] : OBRIGATORIOS
   return (
     <>
       <TituloGaveta titulo="Regras do modelo">A frente segue o padrão do COMEP; o verso é onde se personaliza à vontade.</TituloGaveta>
@@ -1049,7 +1055,7 @@ function GavetaRegras({ modelo }: { modelo: ModeloCredencial }) {
         <Icone nome="cadeado" tamanho={14} /> Obrigatórios: não saem
       </h3>
       <ul className="lista-regras" aria-label="Obrigatórios">
-        {OBRIGATORIOS.map((o) => (
+        {obrigatorios.map((o) => (
           <li key={o.chave} className={faltam.has(o.chave) ? 'falta' : undefined}>
             {o.nome}
             {faltam.has(o.chave) ? <span className="falta-texto">falta</span> : <span className="na-credencial">na credencial</span>}
@@ -1064,7 +1070,7 @@ function GavetaRegras({ modelo }: { modelo: ModeloCredencial }) {
       </ul>
       <h3 className="gaveta-subtitulo regra-opcional">Opcionais: à vontade</h3>
       <ul className="lista-regras" aria-label="Opcionais">
-        {OPCIONAIS_ITENS.map((n) => (
+        {OPCIONAIS_ITENS.filter((n) => !faixa || n !== 'Faixa de aviso').map((n) => (
           <li key={n}>{n}</li>
         ))}
       </ul>
@@ -1231,11 +1237,13 @@ function GavetaFundo({
 }
 
 function GavetaCamadas({
+  tipo,
   face,
   selecionado,
   aoSelecionar,
   camada,
 }: {
+  tipo: ModeloGrupo['tipo']
   face: Face
   selecionado: string | null
   aoSelecionar: (id: string) => void
@@ -1254,7 +1262,7 @@ function GavetaCamadas({
               onClick={() => aoSelecionar(e.id)}
             >
               {nomeDoElemento(e)}
-              <span className={`papel papel-${papelDoItem(e)}`}>{NOME_DO_PAPEL[papelDoItem(e)]}</span>
+              <span className={`papel papel-${papelDoItem(e, tipo)}`}>{NOME_DO_PAPEL[papelDoItem(e, tipo)]}</span>
             </button>
             <span className="ordem-setas">
               <button type="button" className="botao-icone" aria-label={`Trazer para cima: ${nomeDoElemento(e)}`} onClick={() => camada(e, 1)}>
@@ -1439,6 +1447,7 @@ function Propriedades({
   alterar,
   aoDuplicar,
   aoRemover,
+  papel,
   podeSair,
   aoSubir,
   aoDescer,
@@ -1450,6 +1459,7 @@ function Propriedades({
   alterar: Alterar
   aoDuplicar: () => void
   aoRemover: () => void
+  papel: Papel
   podeSair: boolean
   aoSubir: () => void
   aoDescer: () => void
@@ -1462,7 +1472,7 @@ function Propriedades({
       <div className="titulo-com-acao">
         <h2>{nomeDoElemento(e)}</h2>
         {ehDado && <span className="etiqueta">dado do ministro</span>}
-        <span className={`papel papel-${papelDoItem(e)}`}>{NOME_DO_PAPEL[papelDoItem(e)]}</span>
+        <span className={`papel papel-${papel}`}>{NOME_DO_PAPEL[papel]}</span>
       </div>
       {e.tipo === 'texto' && <PropriedadesTexto e={e} alterar={alterar} cores={cores} />}
       {e.tipo === 'faixa' && <PropriedadesFaixa e={e} cartao={cartao} alterar={alterar} cores={cores} />}
@@ -1814,7 +1824,7 @@ function Janela({ titulo, aoFechar, children }: { titulo: string; aoFechar: () =
   )
 }
 
-function Salvar({
+export function Salvar({
   m,
   modelo,
   avisos,
@@ -1830,6 +1840,8 @@ function Salvar({
   const [descricao, setDescricao] = useState('')
   const [erro, setErro] = useState<string | null>(null)
   const [enviando, umaVez] = useUmaVez()
+  // o obrigatório não sai da credencial: faltando um, não salva (o banco confere também)
+  const faltas = faltasDoModelo(modelo, m.tipo)
   function salvar(usar: boolean) {
     const gravado = normalizarModelo(modelo, m.tipo === 'readequacao' ? MODELO_READEQUACAO : MODELO_PADRAO)
     void umaVez(async () => {
@@ -1853,7 +1865,16 @@ function Salvar({
             : 'O modelo ainda é rascunho: "Salvar e usar" põe em uso para quem recebe.'
           : `"Usar" muda na hora a credencial de ${m.pessoas} ${m.pessoas === 1 ? 'pessoa' : 'pessoas'}.`}
       </p>
-      {avisos.length > 0 && (
+      {faltas.length > 0 ? (
+        <Aviso titulo="Ainda não dá para salvar">
+          <p>Isto é obrigatório na credencial. Feche esta janela, acerte e salve:</p>
+          <ul>
+            {faltas.map((f) => (
+              <li key={f}>{f}</li>
+            ))}
+          </ul>
+        </Aviso>
+      ) : avisos.length > 0 && (
         <Aviso titulo="Confira antes de salvar">
           <ul>
             {avisos.map((a) => (
@@ -1875,10 +1896,10 @@ function Salvar({
         </label>
         <Mensagem erro={erro} />
         <div className="acoes">
-          <button type="submit" className="botao" disabled={enviando}>
+          <button type="submit" className="botao" disabled={enviando || faltas.length > 0}>
             Salvar e usar
           </button>
-          <button type="button" className="botao botao-secundario" disabled={enviando} onClick={() => salvar(false)}>
+          <button type="button" className="botao botao-secundario" disabled={enviando || faltas.length > 0} onClick={() => salvar(false)}>
             Salvar sem usar ainda
           </button>
           <button type="button" className="botao-texto" onClick={aoFechar}>
