@@ -102,6 +102,41 @@ describe('estilos.css', () => {
       assert.ok(escondidos.has(seletor), `${seletor} não some na impressão`)
     }
   })
+  it('no celular, os botões de texto, os links, os interruptores e os botões de contorno têm 44 px de altura (#183)', () => {
+    // a altura do toque vem só da regra do celular: no computador (900 px ou mais) a tela fica como estava
+    const doCelular = [...CSS.matchAll(/@media \(max-width: 899\.98px\)\s*\{/g)].flatMap((bloco) =>
+      regrasDeCima(dentroDoBloco(CSS, bloco.index + bloco[0].length)),
+    )
+    const altura = (regras: Regra[], seletor: string) =>
+      regras
+        .filter((r) => r.seletor.split(',').map((s) => s.trim().replace(/\s+/g, ' ')).includes(seletor))
+        .map((r) => r.corpo.match(/(?:^|;)\s*(?:min-)?height\s*:\s*44px\s*(?:;|$)/))
+        .some(Boolean)
+    const ALVOS = [
+      '.botao-texto',
+      '.botao-link',
+      '.link-forte',
+      '.link-pequeno',
+      '.botao-secundario',
+      '.botao-perigo',
+      '.botao-branco',
+      '.botao-linha',
+      '.caixa-marcar',
+      '.aba-tela',
+      '.voltar-celular',
+      '.interruptor',
+      'button.config-item-nome',
+      '.perfis-trocar',
+      '.abas-topo a',
+      '.topo-marca',
+    ]
+    const faltam = ALVOS.filter((s) => !altura(doCelular, s))
+    assert.deepEqual(faltam, [], 'sem 44 px no celular')
+    const deCima = regrasDeCima(CSS)
+    const noComputador = ALVOS.filter((s) => altura(deCima, s))
+    assert.deepEqual(noComputador, [], 'os 44 px ficam só no celular')
+  })
+
   it('no papel, a credencial não sai enquanto a foto dela não está pronta, nem pelo Ctrl+P (16/12/2026, #163)', () => {
     const escondem = regrasDaImpressao()
       .filter((r) => /(?:^|;)\s*visibility\s*:\s*hidden/.test(r.corpo))
