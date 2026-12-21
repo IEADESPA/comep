@@ -212,6 +212,8 @@ function QuemMexeuNosMeusDados() {
 // ---------------------------------------------------------------------
 
 const A_DIGITAL_VEM = 'Entrar com a digital chega numa próxima atualização. Por enquanto, entre com o seu e-mail e a sua senha.'
+/** O botão dos aparelhos; a troca da senha (#207) o indica quando não consegue tirar os outros. */
+export const SAIR_DOS_OUTROS = 'Sair de todos os outros aparelhos'
 
 /**
  * A digital (a chave de acesso) vem depois do lançamento: até lá, a parte dela mostra "Em breve" e todos entram com o
@@ -266,7 +268,7 @@ export function MinhaSeguranca({ trocarSenha }: { trocarSenha: ReactNode }) {
             }}
           >
             <Icone nome="sair" tamanho={17} />
-            Sair de todos os outros aparelhos
+            {SAIR_DOS_OUTROS}
           </button>
           <MensagemNoCartao sucesso={retorno.sucesso} erro={retorno.erro} />
         </section>

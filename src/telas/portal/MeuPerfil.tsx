@@ -24,7 +24,7 @@ import { igrejaALigarDe, type MinistroALigar } from '../../dados/ministrosALigar
 import { PreferenciasDeAvisos } from '../avisos/AvisosNoCelular'
 import { plural } from '../financeiro/util'
 import { FaixaDeAviso } from '../pedido/PecasDoPedido'
-import { MinhaPrivacidadeAba, MinhaSeguranca } from '../privacidade/Privacidade'
+import { MinhaPrivacidadeAba, MinhaSeguranca, SAIR_DOS_OUTROS } from '../privacidade/Privacidade'
 import { FormCorrecao, QueDadoPedeDocumento, type DadoCorrigivel } from './FormCorrecao'
 import { ResumoDaCorrecao, SeloDaCorrecao } from './PedidosCorrecao'
 import { atualizarMeusDados } from '../../dados/pedidos'
@@ -39,6 +39,8 @@ import {
   trocarMinhaSenha,
   type MeusDadosCompletos,
 } from '../../dados/portal'
+import { sairDosOutrosAparelhos } from '../../dados/autenticacao'
+import { desligarOsOutros } from '../../estado/avisosNoAparelho'
 import { useSessao } from '../../estado/contexto'
 import { buscasDoBloco } from '../../estado/resumos'
 import { useCarregar } from '../../estado/useCarregar'
@@ -778,12 +780,25 @@ function TrocarSenha({ email }: { email: string | null }) {
     if (senha !== confirmacao) return setRetorno({ erro: 'As duas senhas não são iguais.' })
     setEnviando(true)
     const r = await trocarMinhaSenha(email ?? '', atual, senha)
+    if (r.erro !== null) {
+      setEnviando(false)
+      return setRetorno({ erro: r.erro })
+    }
+    // #207: quem troca a senha sai dos outros aparelhos (este continua), e os avisos deles param (#101), como no "Sair de
+    // todos os outros aparelhos". Se isso falhar, a senha nova vale do mesmo jeito: a tela só diz como tirá-los.
+    const saida = await sairDosOutrosAparelhos()
+    const desligou = saida.erro === null && (await desligarOsOutros())
     setEnviando(false)
-    if (r.erro !== null) return setRetorno({ erro: r.erro })
     setAtual('')
     setSenha('')
     setConfirmacao('')
-    setRetorno({ sucesso: 'Senha trocada. Use a senha nova no próximo acesso.' })
+    if (saida.erro !== null) {
+      setRetorno({ erro: `Senha trocada, mas não deu para confirmar a saída dos outros aparelhos agora. Toque em "${SAIR_DOS_OUTROS}", aqui na Segurança.` })
+    } else if (!desligou) {
+      setRetorno({ erro: `Senha trocada e os outros aparelhos saíram, mas não deu para desligar os avisos deles agora. Toque em "${SAIR_DOS_OUTROS}" para tentar de novo.` })
+    } else {
+      setRetorno({ sucesso: 'Senha trocada. Os outros aparelhos saíram e vão pedir a senha nova. Este continua conectado.' })
+    }
   }
 
   return (
