@@ -248,7 +248,11 @@ textarea:focus-visible,
 summary:focus-visible,
 button:focus-visible,
 .botao:focus-visible,
-a:focus-visible {
+a:focus-visible,
+/* o que toma o lugar do botão do arquivo depois do envio e recebe o foco (#199) */
+.anexo-pronto:focus-visible,
+.caixa-ata:focus-visible,
+.editor-item-escolhido-painel h2:focus-visible {
   outline: 3px solid var(--cor-marca-texto);
   outline-offset: 2px;
 }

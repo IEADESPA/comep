@@ -5,11 +5,11 @@
 // (corte, sangria e área segura); à direita, Item (o item escolhido) e Cartão (o tamanho, os cantos e as guias).
 // Cada vez que se salva nasce uma versão nova do desenho do modelo; nenhuma muda nem se apaga.
 // No celular, o editor avisa que é feito no computador.
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type Ref } from 'react'
 import { Link, useParams } from 'react-router'
 import { Aviso, BotaoArquivar, Mensagem, MostrarCarga } from '../../componentes/Basicos'
 import { FaceCredencial } from '../../componentes/CartaoCredencial'
-import { enquantoEnvia } from '../../componentes/enquantoEnvia'
+import { enquantoEnvia, useFocoDepoisDoEnvio } from '../../componentes/enquantoEnvia'
 import { Icone, type NomeIcone } from '../../componentes/Icone'
 import {
   arquivarModelo,
@@ -204,7 +204,8 @@ const NOME_DO_PAPEL: Record<Papel, string> = { obrigatorio: 'obrigatório', padr
 
 type Zoom = 'ajustar' | number
 
-function Editor({ m, aoMudar }: { m: ModeloGrupo; aoMudar: () => void }) {
+/** Exportado para o teste do foco depois do envio (#199). */
+export function Editor({ m, aoMudar }: { m: ModeloGrupo; aoMudar: () => void }) {
   // O desenho de partida é o que está em uso quando a tela abre
   const [inicial] = useState(() => desenhoDoModelo(m.tipo, m.desenho))
   const historico = useHistorico(inicial)
@@ -219,6 +220,8 @@ function Editor({ m, aoMudar }: { m: ModeloGrupo; aoMudar: () => void }) {
   const [salvando, setSalvando] = useState(false)
   const [testando, setTestando] = useState(false)
   const [retorno, setRetorno] = useState<Retorno>({})
+  // a imagem nova enviada abre as propriedades dela: o foco do teclado vai para o título (#199)
+  const [tituloDoItem, focarNoTitulo] = useFocoDepoisDoEnvio<HTMLHeadingElement>()
   const previa = usePrevia()
   const cartao = cartaoDe(modelo)
 
@@ -272,7 +275,7 @@ function Editor({ m, aoMudar }: { m: ModeloGrupo; aoMudar: () => void }) {
   const alterar = (id: string, mudanca: Partial<Elemento>, chave?: string) =>
     mudarItens((lista) => lista.map((e) => (e.id === id ? ({ ...e, ...mudanca } as Elemento) : e)), chave && `${lado}:${id}:${chave}`)
 
-  function acrescentar(e: Elemento) {
+  function acrescentar(e: Elemento, focarTitulo: boolean) {
     if (face.elementos.length >= MAXIMO_ELEMENTOS) {
       setRetorno({ erro: `No máximo ${MAXIMO_ELEMENTOS} itens por lado.` })
       return
@@ -280,13 +283,15 @@ function Editor({ m, aoMudar }: { m: ModeloGrupo; aoMudar: () => void }) {
     mudarItens((lista) => [...lista, e])
     setSelecionado(e.id)
     setAba('item')
+    if (focarTitulo) focarNoTitulo()
   }
 
-  function adicionar(tipo: ItemNovo, ajuste: Partial<Elemento> = {}) {
+  /** `focarTitulo`: a imagem que acabou de subir (#199); os botões de acrescentar ficam onde estão, com o foco neles. */
+  function adicionar(tipo: ItemNovo, ajuste: Partial<Elemento> = {}, focarTitulo = false) {
     const id = novoId([...modelo.frente.elementos, ...modelo.verso.elementos])
     let e = { ...novoElemento(tipo, id), ...ajuste } as Elemento
     if (e.tipo === 'faixa') e = posicionarFaixa(e, 'rodape', cartao)
-    acrescentar(limitarCaixa(e, cartao))
+    acrescentar(limitarCaixa(e, cartao), focarTitulo)
   }
 
   function duplicar(e: Elemento) {
@@ -520,6 +525,7 @@ function Editor({ m, aoMudar }: { m: ModeloGrupo; aoMudar: () => void }) {
             (escolhido ? (
               <Propriedades
                 key={`${lado}:${escolhido.id}`}
+                titulo={tituloDoItem}
                 e={escolhido}
                 cartao={cartao}
                 cores={coresDoModelo(modelo)}
@@ -954,7 +960,13 @@ function GavetaDados({ modelo, adicionar, lado }: { modelo: ModeloCredencial; ad
 }
 
 /** Exportada para o teste do foco no envio (#198). */
-export function GavetaImagens({ adicionar, aoErro }: { adicionar: (t: ItemNovo, ajuste?: Partial<Elemento>) => void; aoErro: (erro: string) => void }) {
+export function GavetaImagens({
+  adicionar,
+  aoErro,
+}: {
+  adicionar: (t: ItemNovo, ajuste?: Partial<Elemento>, focarTitulo?: boolean) => void
+  aoErro: (erro: string) => void
+}) {
   const [enviando, umaVez] = useUmaVez()
   return (
     <>
@@ -982,7 +994,7 @@ export function GavetaImagens({ adicionar, aoErro }: { adicionar: (t: ItemNovo, 
                 if ('erro' in pronto) return aoErro(pronto.erro)
                 const r = await enviarImagemModelo(pronto.blob, pronto.extensao)
                 if (r.erro !== null) aoErro(r.erro)
-                else adicionar('imagem', { arquivo: r.dados } as Partial<Elemento>)
+                else adicionar('imagem', { arquivo: r.dados } as Partial<Elemento>, true)
               })
             }}
           />
@@ -1135,6 +1147,9 @@ export function GavetaFundo({
   aoErro: (erro: string) => void
 }) {
   const [enviando, umaVez] = useUmaVez()
+  // a imagem enviada por aqui: o foco do teclado vai para o "Tirar a imagem de fundo", que toma o lugar do botão (#199)
+  // (só no lado em que a imagem foi escolhida: trocado o lado no meio do envio, o foco fica com a pessoa)
+  const [tirar, focarNoTirar] = useFocoDepoisDoEnvio<HTMLButtonElement>(lado)
   const modo = face.imagem ? 'imagem' : face.fundo2 ? 'degrade' : 'cor'
   return (
     <>
@@ -1209,7 +1224,7 @@ export function GavetaFundo({
       )}
       <h3 className="gaveta-subtitulo">Imagem de fundo</h3>
       {face.imagem ? (
-        <button type="button" className="botao-texto" onClick={() => mudarFace((f) => ({ ...f, imagem: null }))}>
+        <button ref={tirar} type="button" className="botao-texto" onClick={() => mudarFace((f) => ({ ...f, imagem: null }))}>
           Tirar a imagem de fundo
         </button>
       ) : (
@@ -1228,8 +1243,9 @@ export function GavetaFundo({
                 const pronto = await prepararImagemModelo(arquivo)
                 if ('erro' in pronto) return aoErro(pronto.erro)
                 const r = await enviarImagemModelo(pronto.blob, pronto.extensao)
-                if (r.erro !== null) aoErro(r.erro)
-                else mudarFace((f) => ({ ...f, imagem: r.dados }))
+                if (r.erro !== null) return aoErro(r.erro)
+                focarNoTirar()
+                mudarFace((f) => ({ ...f, imagem: r.dados }))
               })
             }}
           />
@@ -1444,6 +1460,7 @@ function Marcar({ rotulo, valor, aoMudar }: { rotulo: string; valor: boolean; ao
 type Alterar = (mudanca: Partial<Elemento>, chave?: string) => void
 
 function Propriedades({
+  titulo,
   e,
   cartao,
   cores,
@@ -1467,13 +1484,17 @@ function Propriedades({
   aoSubir: () => void
   aoDescer: () => void
   aoErro: (erro: string) => void
+  /** o título, que recebe o foco do teclado quando a imagem nova abre as propriedades (#199) */
+  titulo: Ref<HTMLHeadingElement>
 }) {
   const l = limitesDo(cartao)
   const ehDado = e.tipo === 'texto' && /\{[a-z_]+\}/.test(e.texto)
   return (
     <section className="editor-item-escolhido-painel" aria-label="Item escolhido">
       <div className="titulo-com-acao">
-        <h2>{nomeDoElemento(e)}</h2>
+        <h2 ref={titulo} tabIndex={-1}>
+          {nomeDoElemento(e)}
+        </h2>
         {ehDado && <span className="etiqueta">dado do ministro</span>}
         <span className={`papel papel-${papel}`}>{NOME_DO_PAPEL[papel]}</span>
       </div>
