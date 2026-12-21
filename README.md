@@ -1,9 +1,10 @@
 # COMEP — Sistema de Gestão
 
-Sistema de gestão do **Conselho de Ministros Evangélicos de Parauapebas**. O escopo, as regras e as fases estão em [PROJETO.md](PROJETO.md).
+Sistema de gestão do **Conselho de Ministros Evangélicos de Parauapebas**. O escopo, as regras e as fases estão em [PROJETO.md](PROJETO.md); o estado do projeto (a fase, os marcos e os riscos), em [docs/PROJETO.md](docs/PROJETO.md); e o que mudou em cada versão, no [CHANGELOG.md](CHANGELOG.md).
 
-- **Endereço (provisório):** https://ieadespa.github.io/comep/
-- **Hospedagem provisória:** organização IEADESPA no GitHub e no Supabase, até a transferência ao Conselho (PROJETO.md, seção 8).
+- **Site oficial** (em produção desde 30/11/2026, versão 1.0.0; endereço provisório): <https://ieadespa.github.io/comep/>
+- **Ambiente de teste** (banco `comep-teste`, só dados fictícios, com a faixa amarela): <https://ieadespa.github.io/comep/teste/>
+- **Hospedagem provisória:** organização IEADESPA no GitHub e no Supabase, até a transferência ao Conselho (PROJETO.md, seção 8). Este repositório é **público** desde 21/11/2026: veja as regras abaixo.
 
 ## Tecnologias
 
@@ -57,7 +58,7 @@ docs/termo-hospedagem.md    Modelo do termo de hospedagem e cessão (PROJETO.md,
 - **Nada se apaga.** O banco bloqueia `DELETE` e `TRUNCATE`; registros são arquivados (`arquivado_em`). A única exceção é o arquivo do documento pessoal anexado como prova numa correção, apagado 30 dias depois da resposta pela função `apagar-anexos` (LGPD; `PROJETO.md`, seção 11.6). A linha do anexo fica, com `apagado_em`.
 - **Toda tabela nova** chama `select interno.aplicar_padroes('public.<tabela>');` (auditoria + proibição de exclusão), habilita RLS, recebe permissões explícitas e ganha testes em `testes/banco/`.
 - **Dados de teste são fictícios.** Nunca usar dados reais de ministros em testes.
-- **Cada fase numa branch própria**, com pull request e revisão antes de entrar na `main` (que publica automaticamente).
+- **Cada fase ou entrega numa branch própria**, com pull request e revisão antes de entrar na `main`, que publica automaticamente o site oficial e o de teste.
 
 ## Primeiro acesso de administrador
 
