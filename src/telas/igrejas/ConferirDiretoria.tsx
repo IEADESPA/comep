@@ -6,9 +6,10 @@
 // Passou do mandato máximo do estatuto da igreja? A secretaria vê o aviso aqui (só avisa; resposta 1 da rodada 40).
 // Recusou? O motivo vai no sino para quem preside, que corrige ali mesmo. No celular, como no desenho: a seta de voltar
 // à fila no alto, sem o "Ao aceitar" do lado, e os dois botões numa linha. Na parcial do cargo de presidente, o "Ao
-// aceitar" diz o que acontece com o acesso de presidente da igreja (N16 da #147; o banco decide).
+// aceitar" diz o que acontece com o acesso de presidente da igreja (N16 da #147; o banco decide). Decidido, volta para a
+// ficha da igreja quando a pessoa veio de lá (o "Conferir" da ficha leva a origem; M1 do portão da #177); senão, para a fila.
 import { useState, type ReactNode } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { Aviso, Mensagem, MostrarCarga } from '../../componentes/Basicos'
 import { Icone, Ladrilho, type NomeIcone } from '../../componentes/Icone'
 import { CabecalhoFuncao } from '../../componentes/MenuDoModulo'
@@ -52,6 +53,12 @@ const FILA = '/igrejas/conferir/documentos'
 const numero = (n: number) => String(n).padStart(4, '0')
 const NUMERAIS = ['', 'o nome', 'os dois nomes', 'os três nomes', 'os quatro nomes', 'os cinco nomes']
 const primeiroNome = (nome: string) => nome.trim().split(/\s+/)[0]
+
+/** Para onde voltar depois de decidir: a tela das igrejas de onde a pessoa veio, ou a fila (veio dela ou de um link). */
+function paraOndeVoltar(estado: unknown): string {
+  const voltarPara = (estado as { voltarPara?: unknown } | null)?.voltarPara
+  return typeof voltarPara === 'string' && voltarPara.startsWith('/igrejas/') ? voltarPara : FILA
+}
 
 /** /igrejas/conferir/documentos/diretoria/:id */
 export function ConferirDiretoria() {
@@ -185,6 +192,7 @@ function JaConferido({ cabecalho }: { cabecalho: ReactNode }) {
 /** "Recusar" (com o motivo) e "Conferir e aceitar", embaixo do cartão. */
 function Decisao({ aoDecidir, rotulo }: { aoDecidir: (aceito: boolean, motivo: string) => Promise<{ erro: string | null }>; rotulo: string }) {
   const navigate = useNavigate()
+  const { state } = useLocation()
   const [recusando, setRecusando] = useState(false)
   const [motivo, setMotivo] = useState('')
   const [erro, setErro] = useState<string | null>(null)
@@ -194,7 +202,7 @@ function Decisao({ aoDecidir, rotulo }: { aoDecidir: (aceito: boolean, motivo: s
       setErro(null)
       const r = await aoDecidir(aceito, motivo.trim())
       if (r.erro !== null) return setErro(r.erro)
-      navigate(FILA, { state: { mensagem: aceito ? `${rotulo}: conferido e aceito.` : `${rotulo}: recusado. Quem preside recebe o motivo no sino.` } })
+      navigate(paraOndeVoltar(state), { state: { mensagem: aceito ? `${rotulo}: conferido e aceito.` : `${rotulo}: recusado. Quem preside recebe o motivo no sino.` } })
     })
   return (
     <>

@@ -2,7 +2,7 @@
 // presidente (Minha igreja): a situação, os documentos com as partes (até 25 MB cada), a diretoria com o mandato
 // ("mesmo mandato para todos", com exceção; vale o MENOR) e o envio de um documento.
 import { useEffect, useId, useState, type ReactNode } from 'react'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import { Icone } from '../../componentes/Icone'
 import { Chip, Selo } from '../../componentes/Telas'
 import {
@@ -94,6 +94,19 @@ const SELO_DOC = {
 } as const
 
 /**
+ * O "Conferir" que abre a página Conferir a diretoria (os cargos acrescentados e a eleição parcial) e leva junto de onde a
+ * pessoa veio: decidido, a página volta para cá (M1 do portão da #177). Da fila, ela volta para a fila.
+ */
+export function ConferirNaPagina({ id }: { id: string }) {
+  const { pathname } = useLocation()
+  return (
+    <Link to={`/igrejas/conferir/documentos/diretoria/${id}`} state={{ voltarPara: pathname }} className="botao">
+      Conferir
+    </Link>
+  )
+}
+
+/**
  * Um documento na lista, com o selo da secretaria e, para quem confere, Conferir e Recusar. A eleição parcial esperando
  * se confere na página Conferir a diretoria, que diz antes o que acontece com o acesso de presidente da igreja (#177).
  */
@@ -126,9 +139,7 @@ export function LinhaDocumento({ d, podeConferir, aoConcluir }: { d: DocumentoIg
         </span>
         {podeConferir && d.situacao === 'pendente' && naPagina && (
           <span className="acoes-item">
-            <Link to={`/igrejas/conferir/documentos/diretoria/${d.id}`} className="botao">
-              Conferir
-            </Link>
+            <ConferirNaPagina id={d.id} />
           </span>
         )}
         {podeConferir && d.situacao === 'pendente' && !naPagina && !recusando && (
