@@ -110,7 +110,7 @@ describe('o alto de Meu perfil', () => {
       { 'src/estado/useCarregar.ts': 'testes/unidade/apoio/useCarregarDeMentira.ts', 'react/jsx-runtime': 'testes/unidade/apoio/jsxDeMentira.ts' },
     )
     const dados = { id: PESSOA, nome: DADOS_EXEMPLO.nome, email: null, telefone: null, foto_caminho: null, cpf: null, nome_pai: null, nome_mae: null }
-    t.cargaPronta.atual = { situacao: 'ok', dados: { dados, ficha: null, trocas: [], igrejas: [], titulos: [], valores: [], situacao: null, faltas: null, fimMandato: null, aLigar: null } }
+    t.cargaPronta.atual = { situacao: 'ok', dados: { dados, ficha: null, trocas: [], igrejas: [], titulos: [], valores: [], situacao: null, faltas: null, fimMandato: null, aLigar: null, falta: { faltou: [], erro: '' } } }
     const conta = { tipo: 'ok', conta: { pessoaId: PESSOA, nome: DADOS_EXEMPLO.nome, perfis: ['ministro'] } }
     const sessao = { estado: { situacao: 'logado', sessao: { email: null }, conta }, sair: async () => {}, recarregarConta: () => {} }
     renderToStaticMarkup(h(t.ContextoSessao.Provider, { value: sessao as never }, h(MemoryRouter, null, h(t.MeuPerfil))))
