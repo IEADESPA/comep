@@ -3,6 +3,7 @@
 > Documento-base do sistema. Serve para a diretoria aprovar o escopo e para orientar o desenvolvimento no VS Code (com Claude Code).
 > Versão 0.38 — 22 de novembro de 2026 — atualizado com as **assembleias ao vivo (entrega 5.5.17: a presença pela tela da portaria, a condução com o roteiro e o telão, o fechamento com as resoluções, e o resumo e o oficial do edital e da ata)**, a **segurança e a privacidade (entrega 5.5.16: o termo de uso de dados com versão e aceite, Meu perfil › Privacidade e Segurança e a sessão de 30 dias)**, a **blindagem do Financeiro (entrega 5.5.15: toda entrada e toda saída de qualquer módulo chega sozinha ao caixa, com a origem, pela função única)**, as **notificações (entrega 5.5.14: o sino com o lido por pessoa, os avisos no celular pelo navegador e o WhatsApp da secretaria)**, a **regularização das igrejas (entregas 5.5.8 e 5.5.9: os 3 níveis, a suspensão com os 30 dias, o documento antecipado, o menor mandato, a natureza jurídica, a igreja sem registro, o cadastro pelo pastor e as filiais)**, a **entrega 5.5.4 (site vivo: diretoria e igrejas no site)**, a **entrega 5.5.3 (pedido de AGE on-line)**, a **entrega 5.5.2 (votações e enquetes on-line)**, a **entrega 5.5.1 (patrimônio e empréstimo às igrejas)**, o **lançamento depois das telas novas e do site vivo (Fase 5.5)**, o **novo roteiro (a igreja como instituição na Fase 5; a Fase 5.5 com patrimônio, assembleia on-line e telas novas)**, a **entrega 4.5 (as regras das respostas de 14/11/2026)**, as **respostas de 14/11/2026 (todas as perguntas pendentes e as da Fase 5 e do lançamento)**, a **revisão geral da Fase 4 e a Fase 4 concluída**, a **entrega 4.4 (diretoria e Conselho Fiscal: mandatos e perfis pelo cargo)**, a **entrega 4.3 (quórum, votações, desligamentos e ata)**, a **entrega 4.2 (presença e faltas)**, a **entrega 4.1 (assembleias e reuniões: convocação, pauta e edital no site)**, a **revisão geral da Fase 3**, a **entrega 3.4 (editor do modelo da credencial)**, o **ajuste da credencial (impressão para dobrar e plastificar, validade por mandato, foto 3×4)**, as **entregas 3.2 e 3.3 (credencial digital, validação pelo QR Code e impressão)**, a **entrega 3.1 (dados da credencial)**, as **decisões sobre a credencial (Fase 3)**, a **revisão geral da Fase 2**, a **entrega 2.3 (prestação de contas) e a Fase 2 concluída**, a **taxa de inscrição isenta (configurável)**, a **entrega 2.2 (caixa)**, a **entrega 2.1 (contribuições)**, o **aceite da presidência**, o **novo calendário** (lançamento com dados reais depois da versão 5.0), os **dados fictícios no teste**, a **revisão geral antes do lançamento** (entrega 1.4), as **respostas da diretoria de 12/11/2026** (títulos, diretoria, dados do site), o **Estatuto do COMEP** (25/05/2021), o **portal do ministro** (entrega 1.3), o **pedido de associação e os códigos de acesso** (entrega 1.2), a **tela de Configurações** (sistema personalizável), a previsão do perfil presidente de igreja, as **primeiras respostas da diretoria** (contribuição, exercício, Conselho Fiscal, quórum, reuniões mensais e carteirinha), as cores do COMEP, a decisão de não enviar e-mails, o login só com e-mail e senha, a Fase 0 concluída e a Fase 1 dividida em entregas. Rascunho para discussão.
 >
+> - **Situação:** o sistema está em produção desde 30/11/2026 (versão 1.0.0, `CHANGELOG.md`), no site oficial `ieadespa.github.io/comep/`. O estado do projeto (a fase, os marcos e os riscos) fica em `docs/PROJETO.md`.
 > - O resumo do estatuto, artigo por artigo, está na **seção 13**.
 > - As travas de revisão de cada fase estão na **seção 14**.
 > - As perguntas que o estatuto **não** responde, e as respostas da diretoria, estão na **seção 11**.
@@ -343,7 +344,7 @@ Decisões de 12/11/2026 (administrador técnico, com base na credencial que já 
   - Quem é do COMEP (tem perfil de acesso) vê o termo **na tela inteira logo depois de entrar**, até aceitar a versão que vale: o resumo em 9 pontos, o termo completo em 10 partes (para ler e baixar) e o **dado sensível** — a fé, que a LGPD protege (art. 11, I) — com o consentimento destacado. Sem marcar o consentimento, não se aceita. "Agora não" deixa usar o sistema e pergunta de novo no próximo acesso, **por 7 dias** contados do primeiro "Agora não" daquela versão (nunca antes de a versão valer há 7 dias); a tela diz até que dia. Depois disso, o sistema só abre com o termo aceito: o "Agora não" vira "Sair do sistema", e a faixa explica que não querer aceitar é pedir o desligamento (rodada 38, termo-lgpd-3, aprovada em 27/11/2026).
   - O opcional é escolha separada: receber avisos pelo WhatsApp e aparecer na lista de aniversariantes. Os dois nascem desmarcados e, sem escolha, valem "não" (11.8). A pessoa muda depois em Meu perfil › Privacidade.
   - O aceite guarda a versão, a data, a hora e o aparelho. **A versão publicada não muda nem se apaga**; a versão nova (com o que mudou) pede o aceite de todos de novo, a partir da data escolhida.
-  - O texto da versão 1 é uma **minuta**: precisa da revisão de um advogado antes do lançamento (o sistema mostra "Minuta").
+  - O texto da versão 1 é uma **minuta** (o sistema mostra "Minuta"): entrou assim na produção, e a revisão de um advogado vem depois (está nos riscos do `docs/PROJETO.md`).
   - O candidato (sem perfil) dá o consentimento no pedido de associação, como já era.
   - A secretaria (Administração › Termo de uso de dados) vê as versões e quem aceitou, manda o lembrete pelo sino para quem falta, prepara a versão nova e responde os pedidos de exclusão e de retirada do consentimento, com o prazo de 15 dias e, na retirada, as mensalidades em aberto (que não impedem a saída). Na retirada, primeiro se escolhe entre atender e "A pessoa desistiu"; atender, que não tem volta, mostra o que vai acontecer e pede a confirmação na própria tela (portão de 28/11/2026). Atender a retirada tira os perfis de acesso da pessoa, associada ou não, com o motivo na auditoria (menos o Administrador técnico, que só a IEADESPA tira), e registra o desligamento a pedido (Estatuto, Art. 8º, I) no dia, quando ela é associada; "A pessoa desistiu" fecha o pedido sem desligar, e a pessoa vê "Você desistiu do pedido" (decisões de 28/11/2026). Quem tem cargo ou perfil da diretoria só tem a retirada respondida pela presidência, e ninguém responde o próprio pedido.
 - **Meu perfil › Privacidade:** o termo aceito; **baixar os meus dados (PDF)** (issue #98, 17/12/2026): tudo o que o sistema guarda da pessoa, em português simples, inclusive o que saiu de uso e ficou só no histórico, pela janela de imprimir do navegador ("Salvar como PDF", como os recibos). De outra pessoa, nunca o nome: só o papel ("o COMEP", a igreja, "Tesoureiro do COMEP"). Não vão: o rascunho e a versão que outra substituiu (a pauta antes da convocação, o placar corrigido, a ata da igreja reenviada), o nome e o telefone de quem a pessoa inscreveu num evento, as anotações internas da secretaria (a folha avisa, igual para todos, que elas podem existir e como pedir), o texto dos avisos automáticos (vai o título; o recado escrito para a pessoa vai inteiro), os arquivos em si (vai a lista, com o tipo e a data), o voto secreto (o sistema não o guarda), as senhas e as chaves. **Tabela ou coluna nova com dado de pessoa entra no arquivo, ou na lista do que fica de fora, com o motivo escrito** (`testes/banco/meus_dados.test.ts` confere pelo catálogo do banco); pedir correção (Correções); **retirar o consentimento** (rodada 38): é pedir o desligamento e a exclusão dos dados, numa página própria que mostra o que acontece (a secretaria responde em até 15 dias; a pessoa sai do COMEP; 30 dias depois os dados começam a sumir, em etapas; essa limpeza automática ainda não existe: é o lote LGPD da exclusão, depois do lançamento) e o que fica guardado (para sempre, só o nome e o número de associado, que não é dado a outro; os pagamentos, pelo prazo da lei contábil). Com mensalidade em aberto, a pessoa é orientada a procurar a secretaria, mas o pedido **não é barrado pela dívida** (LGPD, art. 8º, § 5º): o valor fica registrado pelo prazo da lei e, se ela voltar, volta com ele; quem mexeu nos meus dados nos últimos 90 dias (da auditoria), com a frase completa de cada mudança (rodada 36); as escolhas opcionais.
@@ -408,21 +409,21 @@ Pedido do usuário em 17/11/2026: votações e enquetes pelo celular, também du
 | Camada | Tecnologia | Observação |
 |---|---|---|
 | Aplicativo | **React + Vite + TypeScript**, como **PWA** | Instala pelo navegador no notebook e no Android; funciona com internet instável |
-| Hospedagem do app | **GitHub Pages** | Provisoriamente na organização **IEADESPA** (plano Team), que permite publicar a partir de repositório privado — ver regra abaixo |
+| Hospedagem do app | **GitHub Pages** | Provisoriamente na organização **IEADESPA**, publicado a partir do repositório público — ver regra abaixo |
 | Endereço | `ieadespa.github.io/comep/` (provisório) | Domínio próprio `.com.br` fica para quando o Conselho tiver CNPJ e registrar no nome dele |
 | Banco de dados | **Supabase** (PostgreSQL) — plano Free | Banco relacional de verdade |
 | Login | **Supabase Auth** | E-mail e senha (sem Google — decisão de 11/11/2026) |
 | Fotos e arquivos | **Supabase Storage** | Pastas privadas; links temporários |
 | E-mails | **Nenhum** (decisão de 11/11/2026) | Os serviços gratuitos de envio não servem para isso, e o e-mail da IEADESPA (Azure) não será usado. Ver seção 4.1 e 10 |
 | Avisos no celular | **Notificação do navegador** (Web Push), mandada por uma função do Supabase (Edge Function) | Sem custo; as chaves do envio ficam nos *Secrets*. Ver seção 4.8 e `docs/avisos-no-celular.md` |
-| Código-fonte | **GitHub** — repositório `IEADESPA/comep` (privado) | Provisório até a transferência ao Conselho (seção 8); 2–3 donos |
+| Código-fonte | **GitHub** — repositório `IEADESPA/comep` (**público** desde 21/11/2026) | Provisório até a transferência ao Conselho (seção 8); 2–3 donos |
 | Backups | Repositório `IEADESPA/comep-backups` **privado** | Só arquivos criptografados |
 | Automação | **GitHub Actions** | Testes das regras do banco antes de publicar, publicação do app, backup semanal criptografado e aviso anti-pausa |
 | APK (futuro) | Empacotar o PWA (TWA/Capacitor) | Instalação direta, sem Play Store |
 
 **Serviços usados: apenas GitHub + Supabase.**
 
-**Regra do repositório:** hoje o repositório `comep` é privado (o plano Team da IEADESPA permite). Se um dia precisar ficar público (ex.: organização do Conselho no plano gratuito), isso não reduz a segurança: o código das telas é baixado pelo navegador de qualquer usuário, e a proteção está nas regras RLS do banco. No repositório **nunca** entram dados, senhas ou a chave secreta (`service_role`/`sb_secret_`) do Supabase — só a chave pública (`publishable`), feita para ser pública.
+**Regra do repositório:** o repositório `comep` é **público** desde 21/11/2026 (o `comep-backups` continua privado). Isso não reduz a segurança: o código das telas é baixado pelo navegador de qualquer usuário, e a proteção está nas regras RLS do banco. No repositório **nunca** entram dados, senhas ou a chave secreta (`service_role`/`sb_secret_`) do Supabase — só a chave pública (`publishable`), feita para ser pública.
 
 **Regra de portabilidade:** todo acesso ao banco fica concentrado em `src/dados/`. As telas nunca falam direto com o Supabase. Numa migração futura, só essa pasta muda.
 
@@ -489,11 +490,11 @@ Segurança por **RLS (Row Level Security)**: as regras de "quem vê o quê" fica
 
 Enquanto o Conselho não tiver CNPJ regularizado e estrutura própria, **todas as contas ficam em nome da associação mantenedora** (a organização da qual a equipe de desenvolvimento faz parte). Nada é criado em nome do Conselho ou de terceiros.
 
-**Situação atual (11/11/2026):**
+**Situação atual (atualizada em 21/12/2026):**
 
-- **GitHub:** repositórios `IEADESPA/comep` e `IEADESPA/comep-backups` (privados), na organização da IEADESPA.
+- **GitHub:** repositórios `IEADESPA/comep` (**público** desde 21/11/2026, seção 5) e `IEADESPA/comep-backups` (privado), na organização da IEADESPA.
 - **Supabase:** organização da IEADESPA (plano Free), com os projetos `comep-producao` e `comep-teste`, os dois na região **São Paulo (sa-east-1)**. Os dados ficam no Brasil. A tela do Supabase só oferece o continente; a região exata foi escolhida pelo Supabase CLI.
-- **Site:** `ieadespa.github.io/comep/` está ligado ao **banco de teste**, com a faixa "versão de teste", até o lançamento da versão 1.0 (seção 14).
+- **Site:** `ieadespa.github.io/comep/` é o site oficial, ligado ao **banco de produção** desde o lançamento da versão 1.0.0, em 30/11/2026 (seção 14). O ambiente de teste fica em `ieadespa.github.io/comep/teste/`, ligado ao `comep-teste`, com a faixa "versão de teste".
 
 **Antes de cadastrar dados reais**, formalizar por escrito (ofício ou termo simples, assinado pela presidência do Conselho e pela associação):
 
@@ -525,11 +526,13 @@ Cada fase só é considerada entregue depois de passar pelas **4 travas de revis
 > - o **lançamento com dados reais** (produção) acontece **depois das telas novas e do site vivo, no fim da Fase 5.5** (decisão de 14/11/2026: uma mudança só na produção, de uma vez), pelo roteiro `docs/lancamento.md`;
 > - até lá, cada fase fecha com as travas 1 a 3 e o aceite da presidência, e a versão fica `N.0-teste`;
 > - a produção já está preparada e vazia.
+>
+> **Feito em 30/11/2026:** a produção entrou no ar, com dados reais (versão 1.0.0, `CHANGELOG.md`; a situação de cada passo em `docs/lancamento.md`).
 
 ### Fase 0 — Fundação (versão 0.1, só em teste)
 
 - [x] Usar as contas da IEADESPA (decisão de 11/11/2026, seção 7); dono da organização com verificação em duas etapas
-- [x] Repositórios `IEADESPA/comep` e `IEADESPA/comep-backups` (privados)
+- [x] Repositórios `IEADESPA/comep` e `IEADESPA/comep-backups` (privados; o `comep` é público desde 21/11/2026, seção 5)
 - [x] Projetos `comep-producao` e `comep-teste` no Supabase, em São Paulo
 - [x] Decisão: sem envio de e-mail (seção 5)
 - [x] GitHub Pages ativo, com publicação automática via GitHub Actions
@@ -543,8 +546,8 @@ Cada fase só é considerada entregue depois de passar pelas **4 travas de revis
 
 **Fica para depois, sem travar a Fase 1:**
 
-- o membro `presidente-ai` é o login do **presidente da igreja (IEADESPA)**, o 2º login da entidade: **já é dono** da organização no GitHub (conferido em 12/11/2026); falta ligar a verificação em duas etapas;
-- o termo da seção 8 passa a ser exigido no lançamento da versão 1.0, antes de entrar dado real.
+- o membro `presidente-ai` é o login do **presidente da igreja (IEADESPA)**, o 2º login da entidade: **já é dono** da organização no GitHub (conferido em 12/11/2026); a verificação em duas etapas dos dois donos foi confirmada em 29/11/2026 (`docs/DIAGNOSTICO.md`);
+- o termo da seção 8 passa a ser exigido no lançamento da versão 1.0, antes de entrar dado real (assinado, como foi informado em 29/11/2026: `docs/DIAGNOSTICO.md`).
 
 ### Fase 1 — Associação, ministros e igrejas (versão 1.0-teste) — concluída em 12/11/2026
 
@@ -581,11 +584,11 @@ A Fase 1 é entregue em partes. Cada parte passa pelas travas 1 a 3 no ambiente 
 - [x] Banco de teste cheio de dados fictícios (`testes/dados/semente-teste.sql`): 20 igrejas, 50 associados, pedidos em todas as situações, trocas pendentes, fotos e comprovantes de mentira
 - [x] Backup também das fotos e comprovantes (Storage), testado em 12/11/2026
 - [x] Produção preparada sem dados: estrutura do banco e configuração de login (`docs/configuracao-login.md`)
-- **Ficam para o lançamento, depois da Fase 5:**
-  - verificação em duas etapas nas duas contas donas do GitHub;
-  - termo da seção 8 assinado (modelo em `docs/termo-hospedagem.md`);
-  - cadastrar o presidente do COMEP e dar a ele o perfil Presidência (a composição completa da diretoria entra depois — decisão 10);
-  - site oficial ligado ao banco de produção e dados reais liberados.
+- **Ficaram para o lançamento, depois da Fase 5** (feitos):
+  - verificação em duas etapas nas duas contas donas do GitHub (confirmada em 29/11/2026, `docs/DIAGNOSTICO.md`);
+  - termo da seção 8 assinado (modelo em `docs/termo-hospedagem.md`; assinado, como foi informado em 29/11/2026);
+  - cadastrar o presidente do COMEP e dar a ele o perfil Presidência (a composição completa da diretoria entra depois — decisão 10): feito no primeiro acesso da produção, em 04/12/2026;
+  - site oficial ligado ao banco de produção e dados reais liberados: 30/11/2026 (versão 1.0.0, `CHANGELOG.md`).
 
 ### Fase 2 — Financeiro (versão 2.0-teste) — concluída em 12/11/2026
 
@@ -721,7 +724,7 @@ Decidida em 14/11/2026: o que o sistema consegue fazer sozinho, entre a Fase 5 e
   - **do site para o sistema:** pedido de associação e inscrição nos eventos;
   - o GitHub Pages publica o próprio sistema: as páginas novas são telas do mesmo aplicativo, com os dados do banco.
   - Revisto e conferido antes da produção.
-- [ ] **Lançamento em produção, com dados reais** (`docs/lancamento.md`): verificação em duas etapas dos donos, termo assinado, dados do presidente, site oficial no banco de produção. O sistema recomeça do zero (respostas 37 a 39)
+- [x] **Lançamento em produção, com dados reais** (`docs/lancamento.md`): verificação em duas etapas dos donos, termo assinado, dados do presidente, site oficial no banco de produção. O sistema recomeça do zero (respostas 37 a 39) — no ar desde 30/11/2026 (versão 1.0.0, `CHANGELOG.md`)
 
 ### Fase 6 — Melhorias futuras
 
@@ -739,7 +742,7 @@ Decidida em 14/11/2026: o que o sistema consegue fazer sozinho, entre a Fase 5 e
 | **Sem envio de e-mail** | O Supabase gratuito só manda poucos e-mails por hora, e só para a equipe; não haverá serviço de e-mail | Confirmação por e-mail desligada; acesso só depois da aprovação em assembleia; primeiro acesso e senha esquecida com **código** gerado pela secretaria e enviado pelo WhatsApp |
 | **Cadastro aberto sem confirmação de e-mail** | Qualquer pessoa cria login com o nome e o e-mail que quiser | Login sozinho não dá acesso a nada; perfis da diretoria só para associados ativos (conferidos); a tela de perfis mostra quem não é associado; limite de 30 cadastros a cada 5 minutos por endereço |
 | **Proteção contra senhas vazadas** | O Supabase só confere senhas vazadas (HaveIBeenPwned) no plano pago | Senha com no mínimo 8 caracteres, com letras e números |
-| **Código das telas é visível** | Mesmo com repositório privado, o navegador baixa o código das telas | Nenhum segredo ou dado no repositório; segurança garantida pelo banco (RLS) |
+| **Código das telas é visível** | O repositório é público, e o navegador baixa o código das telas de qualquer forma | Nenhum segredo ou dado no repositório; segurança garantida pelo banco (RLS) |
 | **Limites de espaço** | 500 MB de banco, 1 GB de arquivos, 5 GB de tráfego/mês | Comprimir fotos (~100 KB); PDFs pequenos; acompanhar o painel de uso |
 | **Usuários** | 50.000 usuários **diferentes** por mês | Muito acima do necessário |
 | **Só 2 projetos gratuitos** | Limite de projetos ativos por conta | 1 produção + 1 teste |
@@ -1046,11 +1049,11 @@ Criar não basta: cada fase precisa ser **testada, corrigida e aprovada no ambie
 - **Versões**:
   - enquanto a fase está em teste, as entregas são `N.0-teste.1`, `N.0-teste.2`…;
   - quando entra em produção, vira `N.0`;
-  - correções depois disso: `N.1`, `N.2`…
+  - correções depois disso: `N.1`, `N.2`…;
+  - desde a produção, o versionamento semântico (por exemplo, `1.2.0`), como explica o `CHANGELOG.md`.
 - **Ambientes:**
-  - **hoje** só existe o de teste: o site `ieadespa.github.io/comep/` está ligado ao `comep-teste` e mostra a faixa amarela;
-  - **desde 12/11/2026** o ambiente de teste tem endereço próprio, `ieadespa.github.io/comep/teste/`, sempre no `comep-teste` e com a faixa; os dois saem da mesma publicação;
-  - **no lançamento da versão 1.0**, o site oficial (`/comep/`) passa a usar o `comep-producao` (`docs/lancamento.md`).
+  - **desde o lançamento da versão 1.0.0, em 30/11/2026**, o site oficial (`ieadespa.github.io/comep/`) usa o `comep-producao`, sem a faixa amarela (`docs/lancamento.md`);
+  - **desde 12/11/2026** o ambiente de teste tem endereço próprio, `ieadespa.github.io/comep/teste/`, sempre no `comep-teste` e com a faixa; os dois saem da mesma publicação.
 - Cada pull request traz a lista das travas para marcar (`.github/pull_request_template.md`), e cada fase tem seu arquivo de revisão em `docs/revisoes/`.
 
 ### 14.4 Revisão geral de cada fase

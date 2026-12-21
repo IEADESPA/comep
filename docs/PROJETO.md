@@ -9,8 +9,8 @@
 - Fase: Execução
 - % concluído: cerca de 50%
 - Como se chegou a isso: a primeira entrega está em operação na produção desde 30/11/2026; 14 dos 28 itens do menu estão na produção, 10 já construídos esperam a homologação e 4 ainda não começaram
-- Próximo marco: Diagnóstico de gestão aprovado — 18/12/2026; depois, a Onda 1 e a Base de gestão e segurança — 31/12/2026
-- Atrasos / alertas: a reunião do lançamento foi em 14/12/2026, e o marco dela ainda tem tarefas abertas; a reforma do estatuto corre à parte (#162), e o trabalho segue pelo que não depende dela; o backup semanal não rodou em 22/11 e 29/11 (o GitHub recusou começar, pela cobrança da conta) e voltou em 06/12
+- Próximo marco: a Onda 1 e a Base de gestão e segurança — 31/12/2026
+- Atrasos / alertas: passaram da data com tarefas abertas os marcos da reunião do lançamento (14/12/2026) e do diagnóstico de gestão aprovado (18/12/2026), com o andamento na tabela de marcos abaixo; a reforma do estatuto corre à parte (#162), e o trabalho segue pelo que não depende dela; o backup semanal não rodou em 22/11 e 29/11 (o GitHub recusou começar, pela cobrança da conta) e voltou em 06/12
 - IDP: não calculável (falta o valor planejado por data) | IDC: não calculável em dinheiro; o estimado × real das tarefas está em [`docs/gestao/TEMPO.md`](gestao/TEMPO.md)
 
 ## Como esta página se relaciona com o `PROJETO.md` da raiz
