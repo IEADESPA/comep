@@ -120,7 +120,6 @@ describe('Os avisos da diretoria chegam também a quem tem o cargo só pelo mand
       listas,
       [
         'interno.pessoas_com_perfil',
-        'interno.pessoas_com_perfil_ou_cargo',
         'interno.pessoas_com_perfil_ou_cargo_em',
         'interno.pessoas_do_comep',
         'interno.pessoas_do_comep_termo',
@@ -129,15 +128,12 @@ describe('Os avisos da diretoria chegam também a quem tem o cargo só pelo mand
     )
   })
 
-  it('num dia dado, a mesma regra do acesso de hoje: a de hoje e a do dia (pessoas_com_perfil_ou_cargo_em) não se afastam', async () => {
-    for (const perfil of ['tesouraria', 'presidencia', 'secretaria', 'conselho_fiscal', 'admin_tecnico']) {
-      const { rows } = await db.query<{ hoje: string[]; no_dia: string[] }>(
-        `select array(select unnest(interno.pessoas_com_perfil_ou_cargo($1::public.perfil_acesso[])) order by 1)::text[] as hoje,
-                array(select unnest(interno.pessoas_com_perfil_ou_cargo_em($1::public.perfil_acesso[], current_date)) order by 1)::text[] as no_dia`,
-        [`{${perfil}}`],
-      )
-      assert.deepEqual(rows[0].no_dia, rows[0].hoje, perfil)
-    }
+  it('a regra de quem tem o perfil é uma só: a de hoje (pessoas_com_perfil_ou_cargo) chama a do dia com o dia de hoje', async () => {
+    const { rows } = await db.query<{ fonte: string }>(
+      "select p.prosrc as fonte from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'interno' and p.proname = 'pessoas_com_perfil_ou_cargo'",
+    )
+    assert.equal(rows.length, 1)
+    assert.equal(rows[0].fonte.replace(/\s+/g, ' ').trim(), 'select interno.pessoas_com_perfil_ou_cargo_em(p_perfis, current_date);')
   })
 
   it('"A rotina que apaga os documentos falhou" chega ao administrador técnico e à secretaria, também à do mandato', async () => {

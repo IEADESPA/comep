@@ -14,8 +14,9 @@
 -- tesoureiro e o secretário executivo; a secretaria, o 1º e o 2º secretário e o secretário executivo; a presidência, o
 -- presidente e o vice-presidente.
 --
--- Os avisos do dia recebem o dia (o teste simula outro): interno.pessoas_com_perfil_ou_cargo_em é a mesma regra num dia
--- dado; a de hoje (a da #182) não muda, e o teste confere que as duas não se afastam.
+-- Os avisos do dia recebem o dia (o teste simula outro): a regra de quem tem o perfil passa a morar numa função que recebe
+-- o dia, interno.pessoas_com_perfil_ou_cargo_em, e a de hoje (a da #182, interno.pessoas_com_perfil_ou_cargo) só a chama
+-- com o dia de hoje. Uma regra só, com o mesmo resultado; a assinatura, as permissões e o comentário da de hoje ficam.
 --
 -- O administrador técnico continua pelo perfil dado à mão (interno.pessoas_com_perfil): ele não é cargo da diretoria.
 -- Nenhuma tabela nem dado muda; só quem recebe esses avisos daqui em diante. O site de antes funciona com o banco novo.
@@ -24,7 +25,7 @@
 
 
 -- ---------------------------------------------------------------------
--- 1. Quem tem um perfil num dia dado: a regra de interno.pessoas_com_perfil_ou_cargo, com o mandato vigente em p_dia
+-- 1. Quem tem um perfil num dia dado: a regra que era de interno.pessoas_com_perfil_ou_cargo, com o mandato vigente em p_dia
 -- ---------------------------------------------------------------------
 -- O perfil dado à mão, a saída do COMEP e a situação de associado são as de agora (elas não guardam o dia); só o mandato
 -- muda com o dia.
@@ -51,9 +52,20 @@ as $$
   ) x;
 $$;
 comment on function interno.pessoas_com_perfil_ou_cargo_em(public.perfil_acesso[], date) is
-  'A regra de interno.pessoas_com_perfil_ou_cargo num dia dado: o perfil dado à mão ou o cargo do mandato vigente em p_dia, '
-  'sem quem saiu do COMEP. Com o dia de hoje, as duas dão o mesmo (testes/banco/avisos_pelo_mandato.test.ts).';
+  'As pessoas com um dos perfis num dia dado: o perfil dado à mão ou o cargo do mandato vigente em p_dia, sem quem saiu do '
+  'COMEP. A regra é só esta: interno.pessoas_com_perfil_ou_cargo a chama com o dia de hoje.';
 revoke all on function interno.pessoas_com_perfil_ou_cargo_em(public.perfil_acesso[], date) from public, anon, authenticated;
+
+-- A de hoje só chama a do dia (o create or replace guarda as permissões e o comentário dela)
+create or replace function interno.pessoas_com_perfil_ou_cargo(p_perfis public.perfil_acesso[])
+returns uuid[]
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select interno.pessoas_com_perfil_ou_cargo_em(p_perfis, current_date);
+$$;
 
 
 -- ---------------------------------------------------------------------
