@@ -128,7 +128,8 @@ export function TermoSecretaria() {
                       uma <strong>minuta</strong>: a diretoria e um advogado conferem antes da versão final.
                     </p>
                   </section>
-                  <PedidosDosTitulares pedidos={d.pedidos} escreve={escreve} concluir={concluir} />
+                  {/* os pedidos dos titulares são de quem os responde: a secretaria e a presidência (#204) */}
+                  {escreve && <PedidosDosTitulares pedidos={d.pedidos} concluir={concluir} />}
                 </div>
                 {emFoco && (
                   <div className="termo-secretaria-lado">
@@ -266,15 +267,7 @@ function NovaVersao({
   )
 }
 
-function PedidosDosTitulares({
-  pedidos,
-  escreve,
-  concluir,
-}: {
-  pedidos: PedidoDoTitular[]
-  escreve: boolean
-  concluir: (r: { erro: string | null }, s: string) => boolean
-}) {
+function PedidosDosTitulares({ pedidos, concluir }: { pedidos: PedidoDoTitular[]; concluir: (r: { erro: string | null }, s: string) => boolean }) {
   return (
     <section className="bloco" aria-labelledby="titulo-pedidos-titulares">
       <h2 id="titulo-pedidos-titulares">Pedidos de exclusão</h2>
@@ -283,7 +276,7 @@ function PedidosDosTitulares({
       ) : (
         <ul className="lista-linhas" aria-label="Pedidos de exclusão">
           {pedidos.map((p) => (
-            <PedidoTitular key={p.id} p={p} escreve={escreve} concluir={concluir} />
+            <PedidoTitular key={p.id} p={p} concluir={concluir} />
           ))}
         </ul>
       )}
@@ -291,12 +284,12 @@ function PedidosDosTitulares({
   )
 }
 
-function PedidoTitular({ p, escreve, concluir }: { p: PedidoDoTitular; escreve: boolean; concluir: (r: { erro: string | null }, s: string) => boolean }) {
+function PedidoTitular({ p, concluir }: { p: PedidoDoTitular; concluir: (r: { erro: string | null }, s: string) => boolean }) {
   const [resposta, setResposta] = useState('')
   const [enviando, setEnviando] = useState(false)
   const retirada = p.tipo === 'retirada'
   const atrasado = p.situacao === 'pendente' && p.responder_ate < hojeIso()
-  const respondeRetirada = p.situacao === 'pendente' && escreve && retirada
+  const respondeRetirada = p.situacao === 'pendente' && retirada
   async function responder(atendido: boolean, texto: string) {
     setEnviando(true)
     const aviso = !retirada
@@ -323,12 +316,12 @@ function PedidoTitular({ p, escreve, concluir }: { p: PedidoDoTitular; escreve: 
             {atrasado && ' (passou do prazo)'}
           </span>
         )}
-        {retirada && p.em_aberto !== null && (
+        {retirada && (
           <span>{p.em_aberto > 0 ? `Mensalidades em aberto: ${reais(p.em_aberto)} (não impede a saída)` : 'Mensalidades: em dia'}</span>
         )}
         {p.resposta && <span>Resposta: {p.resposta}</span>}
         {respondeRetirada && <ResponderRetirada p={p} enviando={enviando} responder={responder} />}
-        {p.situacao === 'pendente' && escreve && !retirada && (
+        {p.situacao === 'pendente' && !retirada && (
           <span className="form-linha">
             <label>
               Resposta *

@@ -429,9 +429,10 @@ export type PedidoDoTitular = {
   criado_em: string
   /** a secretaria responde até este dia (15 dias do pedido) */
   responder_ate: string
-  /** o que venceu e não foi pago (só para a secretaria e a presidência; null para o administrador técnico) */
-  em_aberto: number | null
+  /** o que venceu e não foi pago */
+  em_aberto: number
 }
+/** `pedidos`: só para a secretaria e a presidência, que os respondem (vazio para o administrador técnico) */
 export type VersoesDoTermo = { pessoas: number; versoes: VersaoDoTermo[]; pedidos: PedidoDoTitular[] }
 
 export async function versoesDoTermo(): Promise<Resultado<VersoesDoTermo>> {
