@@ -199,6 +199,14 @@ describe('O recibo da igreja depois da #141 (issue #149)', () => {
       assert.equal((await quemVe('andre')).acessos.length, 2)
     })
 
+    it('a função nova da data efetiva só o banco chama (nem quem está logado, nem o visitante)', async () => {
+      const pode = await b.um<{ logado: boolean; visitante: boolean }>(
+        `select has_function_privilege('authenticated', 'interno.fim_do_acesso_recibos(public.igreja_acessos_recibos)', 'execute') as logado,
+                has_function_privilege('anon', 'interno.fim_do_acesso_recibos(public.igreja_acessos_recibos)', 'execute') as visitante`,
+      )
+      assert.deepEqual(pode, { logado: false, visitante: false })
+    })
+
     it('sem a ata do mandato (arquivada pelo COMEP), o acesso não vale', async () => {
       await db.query("update public.igreja_documentos set arquivado_em = now() where igreja_id = $1 and tipo = 'ata_diretoria'", [igreja])
       assert.equal(await ler('lucia'), 0)
