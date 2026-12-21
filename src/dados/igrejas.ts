@@ -219,6 +219,40 @@ export async function acessoAoAceitarParcial(id: string): Promise<Resultado<Aces
   return error ? falha(error) : ok((data ?? []) as AcessoNaParcial[])
 }
 
+/**
+ * A dúvida sobre quem preside a igreja (#160): a eleição parcial conferida não deixou claro se quem preside mudou, e o acesso
+ * de presidente continua com quem tem. É a pendência da secretaria e da presidência, aberta até alguém acertar; o prazo é de
+ * 7 dias da posse. Só elas leem.
+ */
+export type DuvidaQuemPreside = {
+  id: string
+  igreja_id: string
+  igreja: string
+  /** o cargo do eleito, como a ata escreve */
+  cargo: string
+  eleito: string
+  /** a linha do eleito é ligada ao cadastro de um ministro (senão, só o nome) */
+  eleito_ligado: boolean
+  posse: string
+  prazo: string
+  conferida_em: string
+  quem_tem_id: string
+  quem_tem: string
+  quem_tem_numero: number | null
+}
+
+/** As dúvidas abertas, em ordem de prazo: as de uma igreja, ou de todas. */
+export async function listarDuvidasQuemPreside(igrejaId?: string): Promise<Resultado<DuvidaQuemPreside[]>> {
+  const { data, error } = await cliente().rpc('listar_duvidas_quem_preside', igrejaId ? { p_igreja_id: igrejaId } : {})
+  return error ? falha(error) : ok((data ?? []) as DuvidaQuemPreside[])
+}
+
+/** "Continua com ...": quem tem o acesso continua presidindo a igreja; "como você conferiu" fica na auditoria. */
+export async function continuaQuemPreside(id: string, como: string): Promise<Resultado<null>> {
+  const { error } = await cliente().rpc('continua_quem_preside', { p_id: id, p_como: como })
+  return error ? falha(error) : ok(null)
+}
+
 /** Link temporário (10 minutos) para abrir o documento. */
 export async function linkDocumentoIgreja(caminho: string): Promise<string | null> {
   const { data } = await cliente().storage.from('igrejas').createSignedUrl(caminho, 600)

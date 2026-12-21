@@ -70,7 +70,8 @@ describe('a eleição parcial pela aba Documentos (#177)', () => {
 
   it('a parcial esperando: o "Conferir" leva à página Conferir a diretoria, e a linha não confere nem recusa', () => {
     const html = linha(PARCIAL)
-    assert.deepEqual(paraAPagina(html), [{ para: `${PAGINA}parcial-ficticia`, texto: 'Conferir' }])
+    // R6 da rodada 160: "Conferir na página", que deixa claro que abre outra página (os outros documentos conferem ali mesmo)
+    assert.deepEqual(paraAPagina(html), [{ para: `${PAGINA}parcial-ficticia`, texto: 'Conferir na página' }])
     assert.deepEqual(botoes(html), [])
     assert.match(html, /Esperando a conferência/)
   })
@@ -239,6 +240,23 @@ describe('depois de decidir na página Conferir a diretoria, a volta (M1 do port
       links.map((n) => ({ para: n.props.href, estado: n.props['data-estado'] })),
       [{ para: `${PAGINA}parcial-ficticia`, estado: { voltarPara: FICHA_DOCUMENTOS } }],
     )
+  })
+
+  it('R7 da rodada 160: no celular, a seta do alto volta à ficha de onde a pessoa veio ("Voltar à igreja"); da fila, "Voltar à fila"', () => {
+    const seta = () => {
+      const [link] = tela!.achar((n) => n.tipo === 'a' && n.props.className === 'voltar-celular')
+      return { para: link.props.href, nome: link.props['aria-label'] }
+    }
+    abrirAPagina({ voltarPara: FICHA_DIRETORIA })
+    assert.deepEqual(seta(), { para: FICHA_DIRETORIA, nome: 'Voltar à igreja' })
+    tela!.desmontar()
+    abrirAPagina({ voltarPara: FICHA_DOCUMENTOS })
+    assert.deepEqual(seta(), { para: FICHA_DOCUMENTOS, nome: 'Voltar à igreja' })
+    for (const estado of [null, { voltarPara: '/financeiro' }, { voltarPara: '//exemplo.invalido/igrejas' }]) {
+      tela!.desmontar()
+      abrirAPagina(estado)
+      assert.deepEqual(seta(), { para: FILA, nome: 'Voltar à fila' }, JSON.stringify(estado))
+    }
   })
 
   it('na aba Diretoria da ficha, os dois "Conferir" (cargo acrescentado e parcial) usam o mesmo, que leva a origem', () => {

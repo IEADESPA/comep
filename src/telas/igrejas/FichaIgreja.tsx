@@ -12,12 +12,14 @@ import {
   conferirDocumentoIgreja,
   listarDiretoriaIgreja,
   listarDocumentosIgreja,
+  listarDuvidasQuemPreside,
   mandatoDoEstatuto,
   NOME_DA_NATUREZA,
   regularizarIgreja,
   salvarMandatoDoEstatuto,
   situacaoDaIgreja,
   type DocumentoIgreja,
+  type DuvidaQuemPreside,
   type MembroDiretoriaIgreja,
   type NaturezaJuridica,
   type SituacaoIgreja,
@@ -36,6 +38,7 @@ import { FiliaisDaIgreja } from './Filiais'
 import { funcaoSemRepetir } from '../../utilitarios/funcaoNoVinculo'
 import { nomesMudaram } from '../../utilitarios/nomesConhecidos'
 import { CampoNomesConhecidos, ParaQueServemOsNomes, QuemProcurarAcha } from './NomesConhecidos'
+import { BlocoQuemPreside, SeloQuemPreside } from './QuemPreside'
 
 // Igrejas › a igreja aberta pela secretaria (aprovada na rodada 8, "a igreja em abas"; a aba Situação na rodada 12):
 // Dados, Documentos (a secretaria confere e também manda pela igreja), Diretoria (a mudança para conferir, como
@@ -61,6 +64,8 @@ export function FichaIgreja() {
 type DadosFicha = {
   igreja: Igreja | null
   situacao: SituacaoIgreja | null
+  /** a dúvida sobre quem preside a igreja, aberta (#160); null também quando a lista não chegou */
+  duvida: DuvidaQuemPreside | null
   documentos: DocumentoIgreja[]
   diretoria: MembroDiretoriaIgreja[]
   ministros: MinistroDaIgreja[]
@@ -74,9 +79,10 @@ function Ficha({ id, aba }: { id: string; aba: string }) {
   const [abaDaMensagem, setAbaDaMensagem] = useState(aba)
   const mensagem = abaDaMensagem === aba ? retorno : {}
   const [carga, recarregar] = useCarregar(async () => {
-    const [igreja, situacao, documentos, diretoria, ministros, denominacoes, bairros] = await Promise.all([
+    const [igreja, situacao, duvidas, documentos, diretoria, ministros, denominacoes, bairros] = await Promise.all([
       buscarIgreja(id),
       situacaoDaIgreja(id),
+      listarDuvidasQuemPreside(id),
       listarDocumentosIgreja(id),
       listarDiretoriaIgreja(id),
       ministrosDaIgreja(id),
@@ -87,6 +93,7 @@ function Ficha({ id, aba }: { id: string; aba: string }) {
     return ok<DadosFicha>({
       igreja: igreja.dados,
       situacao: situacao.erro === null ? situacao.dados : null,
+      duvida: duvidas.erro === null ? (duvidas.dados[0] ?? null) : null,
       documentos: documentos.dados ?? [],
       diretoria: diretoria.dados ?? [],
       ministros: ministros.dados ?? [],
@@ -137,6 +144,7 @@ function Ficha({ id, aba }: { id: string; aba: string }) {
                     {igreja.denominacao && <Chip area="assembleias">{igreja.denominacao.nome}</Chip>}
                     <Chip area="pessoas">{d.ministros.length === 1 ? '1 ministro' : `${d.ministros.length} ministros`}</Chip>
                     {pendentes > 0 && <Chip area="eventos">{pendentes === 1 ? '1 item para conferir' : `${pendentes} itens para conferir`}</Chip>}
+                    {d.duvida && <SeloQuemPreside duvida={d.duvida} />}
                   </span>
                 </span>
               </section>
@@ -145,7 +153,7 @@ function Ficha({ id, aba }: { id: string; aba: string }) {
               {aba === 'documentos' ? (
                 <AbaDocumentos igreja={igreja} documentos={d.documentos} diretoria={d.diretoria} ministros={d.ministros} concluir={concluir} />
               ) : aba === 'diretoria' ? (
-                <AbaDiretoria igreja={igreja} documentos={d.documentos} diretoria={d.diretoria} concluir={concluir} />
+                <AbaDiretoria igreja={igreja} documentos={d.documentos} diretoria={d.diretoria} duvida={d.duvida} concluir={concluir} />
               ) : aba === 'ministros' ? (
                 <AbaMinistros ministros={d.ministros} />
               ) : aba === 'filiais' ? (
@@ -407,11 +415,13 @@ function AbaDiretoria({
   igreja,
   documentos,
   diretoria,
+  duvida,
   concluir,
 }: {
   igreja: Igreja
   documentos: DocumentoIgreja[]
   diretoria: MembroDiretoriaIgreja[]
+  duvida: DuvidaQuemPreside | null
   concluir: Concluir
 }) {
   const [associados] = useCarregar(async () => {
@@ -432,6 +442,7 @@ function AbaDiretoria({
   }
   return (
     <div className="aba-conteudo">
+      {duvida && <BlocoQuemPreside key={duvida.id} duvida={duvida} concluir={concluir} />}
       {pendentes.map((ata) => (
         <MudancaParaConferir
           key={ata.id}
