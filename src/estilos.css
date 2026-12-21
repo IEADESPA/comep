@@ -19104,8 +19104,10 @@ button.config-item-nome:hover {
   }
 
   /* A seta de voltar, o interruptor, o nome do item e o "trocar a pessoa": o alvo cresce para fora do desenho, com a
-     margem negativa, e nada na tela sai do lugar */
+     margem negativa, e nada na tela sai do lugar. A seta passa 2 px do vão até o título (8 px): posicionada (sem
+     z-index), ela fica por cima, e o título não sai do lugar */
   .voltar-celular {
+    position: relative;
     min-width: 44px;
     min-height: 44px;
     align-items: center;

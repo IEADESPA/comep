@@ -175,6 +175,19 @@ describe('estilos.css', () => {
     assert.ok(bordaDoAnel >= 0, `o anel começa em x = ${bordaDoAnel}`)
   })
 
+  it('no celular, o título ao lado não fica com o toque da seta de voltar (#183, portão da #202)', () => {
+    // a caixa da seta passa da margem para a direita, mais do que o vão até o título; o título vem depois e é pintado
+    // por cima: sem a seta posicionada, ele ficava com os 2 px da direita (toque de 41,5 × 44; revisão de 21/12/2026)
+    const doCelular = regrasDoCelular()
+    const margens = String(valor(doCelular, '.voltar-celular', 'margin')).split(/\s+/)
+    const passa = -px(margens[margens.length === 1 ? 0 : 1])
+    const vao = px(valor(regrasDeCima(CSS), '.titulo-com-voltar', 'gap'))
+    for (const n of [passa, vao]) assert.ok(Number.isFinite(n), 'medida não encontrada')
+    if (passa > vao) assert.equal(valor(doCelular, '.voltar-celular', 'position'), 'relative', `o título cobre ${passa - vao} px da seta`)
+    // sem z-index: os véus e as janelas continuam por cima da seta
+    assert.equal(valor(doCelular, '.voltar-celular', 'z-index'), undefined)
+  })
+
   it('no celular, os alvos das outras telas também têm 44 px, e no computador nada muda (#202)', () => {
     const doCelular = regrasDoCelular()
     const deCima = regrasDeCima(CSS)
