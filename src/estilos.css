@@ -19113,9 +19113,10 @@ button.config-item-nome:hover {
     margin: -10px -10px -10px -16px;
   }
 
-  /* a seta vai até a beira da tela: o anel do foco fica por dentro da caixa, senão o lado esquerdo é cortado */
+  /* a seta vai até a beira da tela: o anel do foco fica por dentro da caixa (senão o lado esquerdo é cortado), a 2 px
+     da borda, para não encostar no título ao lado */
   .voltar-celular:focus-visible {
-    outline-offset: -3px;
+    outline-offset: -5px;
   }
 
   /* a borda transparente é só alvo: o fundo fica no tamanho de antes (46 × 28 px) */
