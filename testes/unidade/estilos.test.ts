@@ -137,6 +137,14 @@ describe('estilos.css', () => {
     const deCima = regrasDeCima(CSS)
     const noComputador = ALVOS.filter((s) => altura(deCima, s))
     assert.deepEqual(noComputador, [], 'os 44 px ficam só no celular')
+    // o interruptor cresce com uma borda transparente, e o fundo fica dentro dela; o ligado também, porque a regra dele
+    // usa o atalho `background:`, que volta o recorte ao padrão (nas fotos de 21/12, o ligado ficou maior que o desligado)
+    for (const seletor of ['.interruptor', ".interruptor[aria-checked='true']"]) {
+      const recorta = doCelular.some(
+        (r) => r.seletor.split(',').map((s) => s.trim()).includes(seletor) && /(?:^|;)\s*background-clip\s*:\s*padding-box/.test(r.corpo),
+      )
+      assert.ok(recorta, `${seletor} sem o background-clip no celular`)
+    }
   })
 
   it('no papel, a credencial não sai enquanto a foto dela não está pronta, nem pelo Ctrl+P (16/12/2026, #163)', () => {

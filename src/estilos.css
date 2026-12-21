@@ -19112,6 +19112,11 @@ button.config-item-nome:hover {
     background-clip: padding-box;
   }
 
+  /* a regra do ligado troca o fundo pelo atalho `background:`, que volta o recorte ao padrão */
+  .interruptor[aria-checked='true'] {
+    background-clip: padding-box;
+  }
+
   .interruptor:focus-visible {
     outline-offset: -6px;
   }
