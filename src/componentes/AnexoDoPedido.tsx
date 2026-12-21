@@ -32,7 +32,7 @@ export function AnexoDoPedido({
   const id = useId()
   const campo = useRef<HTMLInputElement>(null)
   // no envio, os botões e o campo ficam indisponíveis, não desligados (#198): desligado, o botão perde o foco do teclado.
-  // A trava contra o segundo envio: o arquivo que chega sem o clique espera a vez.
+  // A trava contra o segundo envio: o arquivo que chega no meio, sem o clique, é descartado.
   const [enviando, umaVez] = useUmaVez()
   const [erro, setErro] = useState<string | null>(null)
 

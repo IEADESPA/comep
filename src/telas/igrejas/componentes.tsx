@@ -195,7 +195,7 @@ export function EscolherArquivos({
   rotulo?: string
 }) {
   const [erros, setErros] = useState<string[]>([])
-  // a trava contra o segundo envio: o arquivo que chega sem o clique (arrastado até o campo) espera a vez (#198)
+  // a trava contra o segundo envio: o arquivo que chega no meio (arrastado até o campo, sem o clique) é descartado (#198)
   const [lendo, umaVez] = useUmaVez()
   const id = useId()
   return (
