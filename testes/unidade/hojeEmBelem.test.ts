@@ -18,9 +18,9 @@ describe('o dia de hoje em Parauapebas', () => {
     assert.equal(hojeIso(), '2026-11-29')
   })
 
-  it('Privacidade: o nome do arquivo baixado ("meus-dados-comep-AAAA-MM-DD.json") usa o dia de Belém', () => {
+  it('Privacidade: o nome do arquivo baixado ("meus-dados-comep-AAAA-MM-DD") usa o dia de Belém', () => {
     const fonte = readFileSync(new URL('../../src/telas/privacidade/Privacidade.tsx', import.meta.url), 'utf8')
-    assert.match(fonte, /link\.download = `meus-dados-comep-\$\{hojeIso\(\)\}\.json`/)
+    assert.match(fonte, /imprimirRecibo\(`meus-dados-comep-\$\{hojeIso\(\)\}`\)/)
     assert.doesNotMatch(fonte, /toISOString\(\)\.slice\(0, 10\)/)
   })
 })

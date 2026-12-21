@@ -6,7 +6,7 @@
 // fictícia) vê com o prazo de 15 dias. Portão de 28/11/2026: ela primeiro escolhe (atender ou "a pessoa desistiu");
 // atender mostra o que acontece, sem volta, e pede a confirmação. Aqui ela olha a confirmação sem confirmar e fecha o
 // pedido como "A pessoa desistiu", para não deixar pedido aberto nem desligar ninguém no banco de teste. A secretaria vê
-// as versões e quem aceitou. Também: Meu perfil › Segurança.
+// as versões e quem aceitou. Também: "Baixar os meus dados (PDF)" (#98) e Meu perfil › Segurança.
 import { expect, test, type Page } from './base'
 import { arquivarAssociadoDeTeste, arquivoDaSessao, cadastrarMinistro, abrirAbaDaFicha, mensagemNaTela, sufixoUnico, trocarPara } from './ajuda'
 
@@ -24,6 +24,31 @@ async function arquivarSobrasDeRodadasAnteriores(page: Page) {
   await expect(lista.or(page.getByText('Nenhum ministro encontrado.')).first()).toBeVisible()
   const sobras = (await lista.locator('strong').allTextContents()).filter((n) => n.startsWith(PREFIXO)).slice(0, 10)
   for (const sobra of sobras) await arquivarAssociadoDeTeste(page, sobra)
+}
+
+/**
+ * "Baixar os meus dados (PDF)" (#98): abre a janela de imprimir (aqui, trocada por uma que só anota o nome do arquivo), e no
+ * papel sai só a folha dos dados, com o que a pessoa tem guardado. O que entra e o que fica de fora: testes/banco/meus_dados.test.ts.
+ */
+async function baixarOsMeusDados(page: Page, nome: string, email: string) {
+  const arquivos = () => page.evaluate(() => (window as unknown as { arquivos?: string[] }).arquivos ?? [])
+  await page.evaluate(() => {
+    const janela = window as unknown as { arquivos: string[] }
+    janela.arquivos = []
+    window.print = () => {
+      janela.arquivos.push(document.title)
+    }
+  })
+  await page.getByRole('button', { name: 'Baixar os meus dados (PDF)' }).click()
+  await expect(page.getByText('O arquivo está pronto: na janela de imprimir, escolha "Salvar como PDF".')).toBeVisible()
+  await expect.poll(arquivos).toEqual([expect.stringMatching(/^meus-dados-comep-\d{4}-\d\d-\d\d$/)])
+  const folha = page.locator('.folha-dados')
+  await expect(folha).toBeHidden()
+  await page.emulateMedia({ media: 'print' })
+  await expect(folha.getByRole('heading', { name: 'Os meus dados no COMEP', level: 1 })).toBeVisible()
+  for (const texto of [nome, email, 'Igreja Fictícia A (teste)', 'A sua associação', 'Os seus acessos ao sistema', 'Quem mexeu nos seus dados']) await expect(folha).toContainText(texto)
+  await expect(page.locator('.estrutura')).toBeHidden()
+  await page.emulateMedia({ media: 'screen' })
 }
 
 test('primeiro acesso: o termo na tela inteira, "Agora não" por 7 dias, o aceite, Privacidade e retirar o consentimento', async ({ page }, info) => {
@@ -106,6 +131,7 @@ test('primeiro acesso: o termo na tela inteira, "Agora não" por 7 dias, o aceit
     const aceito = nova.getByRole('region', { name: 'O termo que você aceitou' })
     await expect(aceito).toContainText(/Versão \d+, aceita em \d\d\/\d\d\/\d{4}, às \d{1,2}h/)
     await expect(nova.getByRole('switch', { name: 'Receber avisos pelo WhatsApp' })).toHaveAttribute('aria-checked', 'false')
+    await baixarOsMeusDados(nova, nome, email)
     // Meu perfil › Segurança: a digital "Em breve" (em-breve-2) e o aparelho em que a pessoa entrou
     await nova.goto('meu-perfil/seguranca')
     await expect(nova.getByRole('region', { name: 'A digital: em breve' })).toContainText('Por enquanto, entre com o seu e-mail e a sua senha.')

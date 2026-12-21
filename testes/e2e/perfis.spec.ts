@@ -69,6 +69,8 @@ test('a presidência dá um perfil com o motivo, vê quem deu e quando, e tira',
   await page.getByLabel('Para quem').fill(EMAIL_DO_MINISTRO)
   await page.getByRole('list', { name: 'Pessoas encontradas' }).getByRole('button', { name: new RegExp(`^${MINISTRO}`) }).click()
   await expect(page.getByText(`${MINISTRO} · tem acesso ao sistema`)).toBeVisible()
+  // a pessoa tocada saiu da lista: o foco vai para o "Trocar a pessoa" (issue #179)
+  await expect(page.getByRole('button', { name: `Trocar a pessoa (agora: ${MINISTRO})` })).toBeFocused()
   await page.getByRole('radio', { name: /^Secretaria/ }).check()
 
   // sem o motivo, não vai; o campo diz que é obrigatório e o leitor de tela lê o erro nele
@@ -126,6 +128,24 @@ test('o Administrador técnico fica na lista, sem o "Tirar": só a IEADESPA o ti
     await expect(linha.getByText('Dado na instalação', { exact: true })).toBeVisible()
     await expect(linha.getByRole('button', { name: /^Tirar o perfil/ })).toHaveCount(0)
   }
+})
+
+test('"Dar um perfil": as pessoas não chegam, e o "Tentar de novo" não perde o que foi escrito (#179)', async ({ page }) => {
+  // só a busca de quem pode receber um perfil (a do login também lê as pessoas)
+  const quemPodeReceber = (url: URL) =>
+    url.pathname.endsWith('/rest/v1/pessoas') && Boolean(url.searchParams.get('select')?.includes('numero_registro'))
+  await page.route(quemPodeReceber, (rota) => rota.fulfill({ status: 400, json: { code: 'P0001', message: 'Falha simulada no teste.' } }))
+  await page.goto('acessos')
+  const dar = await abrirDar(page)
+  await page.getByLabel('O motivo').fill('Ajudar a conferir os pedidos da reunião (teste)')
+  await page.getByLabel('Para quem').fill(EMAIL_DO_MINISTRO)
+  await expect(dar.getByRole('alert')).toContainText('Falha simulada no teste.')
+  await page.unroute(quemPodeReceber)
+  await dar.getByRole('button', { name: 'Tentar de novo' }).click()
+  await expect(page.getByRole('list', { name: 'Pessoas encontradas' }).getByRole('button', { name: new RegExp(`^${MINISTRO}`) })).toBeVisible()
+  await expect(page.getByLabel('Para quem')).toBeFocused()
+  await expect(page.getByLabel('Para quem')).toHaveValue(EMAIL_DO_MINISTRO)
+  await expect(page.getByLabel('O motivo')).toHaveValue('Ajudar a conferir os pedidos da reunião (teste)')
 })
 
 test('no celular, o "voltar" do telefone fecha o "Dar um perfil"; no computador, o Esc fecha a janela', async ({ page }) => {

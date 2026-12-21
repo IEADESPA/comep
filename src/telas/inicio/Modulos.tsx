@@ -1,7 +1,7 @@
 import { Link } from 'react-router'
 import { Ladrilho } from '../../componentes/Icone'
 import { modulosDoInicio, type ModuloNoInicio } from '../../componentes/menu'
-import { Carregando, ErroDaConta } from '../../componentes/Basicos'
+import { Carregando, ErroDaConta, SemCadastro } from '../../componentes/Basicos'
 import type { Perfil } from '../../dados/perfis'
 import { useSessao } from '../../estado/contexto'
 
@@ -80,6 +80,7 @@ export function Modulos() {
   if (estado.situacao === 'logado' && estado.conta?.tipo === 'erro') {
     return <ErroDaConta mensagem={estado.conta.mensagem} tentarDeNovo={recarregarConta} />
   }
+  if (estado.situacao === 'logado' && estado.conta?.tipo === 'sem_cadastro') return <SemCadastro email={estado.sessao.email} />
   if (estado.situacao !== 'logado' || estado.conta?.tipo !== 'ok') return <Carregando />
   const { perfis } = estado.conta.conta
   return (

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { BotaoArquivar, Mensagem, MostrarCarga } from '../../componentes/Basicos'
 import { Icone } from '../../componentes/Icone'
 import {
@@ -20,6 +20,7 @@ import { algumDe, EDITAM_LISTAS, usePerfisDaConta } from './quemMuda'
 // cada um (public.uso_das_listas). Aparecem os 6 mais usados e o "Ver os N". Arquivar tira das opções, mas não apaga
 // (e pergunta antes, na própria linha). Quem muda é a secretaria, a presidência e o administrador técnico; o nome do
 // item abre a mudança do nome (e, nos títulos, da posição nas listas de escolha). No celular, uma lista de cada vez.
+// Os botões trocam de lugar com os formulários, e o foco do teclado acompanha (issue #179).
 
 type Lista = 'titulos_ministeriais' | 'bairros'
 
@@ -42,7 +43,8 @@ async function carregar() {
 
 export function ConfigListas() {
   const podeEditar = algumDe(usePerfisDaConta(), EDITAM_LISTAS)
-  const [carga, recarregar] = useCarregar(carregar)
+  // a lista que não se atualizou depois de gravar continua na tela, com a mensagem e o foco
+  const [carga, recarregar] = useCarregar(carregar, { manterNaFalhaDaRecarga: true })
   const [noCelular, setNoCelular] = useState<Lista>('titulos_ministeriais')
   return (
     <div className="config-pagina">
@@ -121,15 +123,39 @@ function ListaComUso({
   const [nome, setNome] = useState('')
   const [editando, setEditando] = useState<string | null>(null)
   const [retorno, setRetorno] = useState<{ sucesso?: string; erro?: string }>({})
+  // Onde a pessoa mexeu por último ('novo' ou o id do item): a mensagem aparece ali e, quando o formulário fecha, o foco
+  // volta para o botão dali. O item mexido fica à vista, mesmo que o nome novo o tire dos 6 primeiros.
+  const [onde, setOnde] = useState<string | null>(null)
+  const tituloDaLista = useRef<HTMLHeadingElement>(null)
   const [enviando, umaVez] = useUmaVez()
   const ordenados = uso ? ordenarPorUso(itens, uso) : itens
-  const vistos = todos ? ordenados : ordenados.slice(0, MOSTRA)
+  const vistos = todos ? ordenados : ordenados.filter((item, i) => i < MOSTRA || item.id === onde)
   const idTitulo = `titulo-lista-${lista}`
+  const mensagem = <Mensagem sucesso={retorno.sucesso} erro={retorno.erro} />
 
-  function concluir(r: { erro: string | null }, sucesso: string): boolean {
+  /** Abre (ou fecha) o formulário do "+ Novo" ou de um item; a mensagem de antes sai. */
+  function trocar(qual: string, aberto: boolean) {
+    setRetorno({})
+    setOnde(qual)
+    if (qual === 'novo') setAbrindoNovo(aberto)
+    else setEditando(aberto ? qual : null)
+  }
+
+  function concluir(r: { erro: string | null }, sucesso: string, qual: string): boolean {
+    if (r.erro === null) {
+      trocar(qual, false)
+      aoMudar()
+    }
+    setOnde(qual)
     setRetorno(r.erro !== null ? { erro: r.erro } : { sucesso })
-    if (r.erro === null) aoMudar()
     return r.erro === null
+  }
+
+  async function arquivar(item: ItemLista) {
+    if (!concluir(await arquivarItem(lista, item.id), `"${item.nome}" arquivado.`, item.id)) return
+    // o item sai da lista: a mensagem vai para o fim dela, e o foco, para o título
+    setOnde(null)
+    tituloDaLista.current?.focus({ preventScroll: true })
   }
 
   return (
@@ -138,9 +164,17 @@ function ListaComUso({
       aria-labelledby={idTitulo}
     >
       <div className="config-lista-cabeca">
-        <h2 id={idTitulo}>{titulo}</h2>
+        <h2 id={idTitulo} ref={tituloDaLista} tabIndex={-1}>
+          {titulo}
+        </h2>
         {podeEditar && !abrindoNovo && (
-          <button type="button" className="botao-texto config-novo" aria-label={`Novo em ${titulo}`} onClick={() => setAbrindoNovo(true)}>
+          <button
+            type="button"
+            className="botao-texto config-novo"
+            aria-label={`Novo em ${titulo}`}
+            autoFocus={onde === 'novo'}
+            onClick={() => trocar('novo', true)}
+          >
             + Novo
           </button>
         )}
@@ -155,27 +189,23 @@ function ListaComUso({
             void umaVez(async () => {
               const ordem = Math.max(0, ...itens.map((i) => i.ordem ?? 0)) + 10
               const r = await criarItem(lista, { nome, ...(lista === 'titulos_ministeriais' ? { ordem } : {}) })
-              if (concluir(r, `"${nome.trim()}" adicionado.`)) {
-                setNome('')
-                setAbrindoNovo(false)
-              }
+              if (concluir(r, `"${nome.trim()}" adicionado.`, 'novo')) setNome('')
             })
           }}
         >
           <label className="config-campo">
             {novo}
-            <input required maxLength={80} value={nome} onChange={(e) => setNome(e.target.value)} />
+            <input autoFocus required maxLength={80} value={nome} onChange={(e) => setNome(e.target.value)} />
           </label>
           <span className="config-lista-botoes">
-            <button type="submit" className="botao" disabled={enviando}>
-              Adicionar
-            </button>
-            <button type="button" className="botao botao-secundario" onClick={() => setAbrindoNovo(false)}>
+            <BotaoDeGravar enviando={enviando} texto="Adicionar" />
+            <button type="button" className="botao botao-secundario" onClick={() => trocar('novo', false)}>
               Cancelar
             </button>
           </span>
         </form>
       )}
+      {onde === 'novo' && mensagem}
 
       {itens.length === 0 ? (
         <p className="vazio">Nenhum item ainda.</p>
@@ -188,49 +218,69 @@ function ListaComUso({
                   lista={lista}
                   item={item}
                   enviando={enviando}
-                  aoCancelar={() => setEditando(null)}
-                  aoSalvar={(dados) =>
-                    void umaVez(async () => {
-                      if (concluir(await alterarItem(lista, item.id, dados), 'Alteração salva.')) setEditando(null)
-                    })
-                  }
-                  aoArquivar={() =>
-                    void umaVez(async () => {
-                      if (concluir(await arquivarItem(lista, item.id), `"${item.nome}" arquivado.`)) setEditando(null)
-                    })
-                  }
+                  aoCancelar={() => trocar(item.id, false)}
+                  aoSalvar={(dados) => void umaVez(async () => void concluir(await alterarItem(lista, item.id, dados), 'Alteração salva.', item.id))}
+                  aoArquivar={() => void umaVez(() => arquivar(item))}
                 />
+                {onde === item.id && mensagem}
               </li>
             ) : (
-              <li key={item.id} className="config-item">
-                {podeEditar ? (
-                  <button type="button" className="config-item-nome" aria-label={`Mudar ${item.nome}`} onClick={() => setEditando(item.id)}>
-                    {item.nome}
-                  </button>
-                ) : (
-                  <strong className="config-item-nome">{item.nome}</strong>
-                )}
-                {uso && <span className="config-item-uso">{textoDeUsos(uso.get(item.id) ?? 0, lista)}</span>}
-                {podeEditar && (
-                  <span className="config-item-arquivar so-computador">
-                    <BotaoArquivar
-                      rotulo={`Arquivar ${item.nome}`}
-                      aoConfirmar={() => void umaVez(async () => void concluir(await arquivarItem(lista, item.id), `"${item.nome}" arquivado.`))}
-                    />
-                  </span>
-                )}
+              <li key={item.id}>
+                <div className="config-item">
+                  {podeEditar ? (
+                    <button
+                      type="button"
+                      className="config-item-nome"
+                      aria-label={`Mudar ${item.nome}`}
+                      autoFocus={onde === item.id}
+                      onClick={() => trocar(item.id, true)}
+                    >
+                      {item.nome}
+                    </button>
+                  ) : (
+                    <strong className="config-item-nome">{item.nome}</strong>
+                  )}
+                  {uso && <span className="config-item-uso">{textoDeUsos(uso.get(item.id) ?? 0, lista)}</span>}
+                  {podeEditar && (
+                    <span className="config-item-arquivar so-computador">
+                      <BotaoArquivar rotulo={`Arquivar ${item.nome}`} aoConfirmar={() => void umaVez(() => arquivar(item))} />
+                    </span>
+                  )}
+                </div>
+                {onde === item.id && mensagem}
               </li>
             ),
           )}
         </ul>
       )}
       {ordenados.length > MOSTRA && (
-        <button type="button" className="botao-texto config-ver-todos" aria-expanded={todos} onClick={() => setTodos((t) => !t)}>
+        <button
+          type="button"
+          className="botao-texto config-ver-todos"
+          aria-expanded={todos}
+          onClick={() => {
+            setTodos((t) => !t)
+            setOnde(null)
+          }}
+        >
           {todos ? 'Ver menos' : `Ver os ${ordenados.length}`}
         </button>
       )}
-      <Mensagem sucesso={retorno.sucesso} erro={retorno.erro} />
+      {onde === null && mensagem}
     </section>
+  )
+}
+
+/** Desligado enquanto grava, o botão perde o foco do teclado: se a gravação falhou, o formulário fica e o foco volta. */
+function BotaoDeGravar({ enviando, texto }: { enviando: boolean; texto: string }) {
+  const botao = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (!enviando && document.activeElement === document.body) botao.current?.focus()
+  }, [enviando])
+  return (
+    <button ref={botao} type="submit" className="botao" disabled={enviando}>
+      {texto}
+    </button>
   )
 }
 
@@ -264,7 +314,7 @@ function MudarItem({
     >
       <label className="config-campo">
         Nome
-        <input required maxLength={80} value={nome} onChange={(e) => setNome(e.target.value)} />
+        <input autoFocus required maxLength={80} value={nome} onChange={(e) => setNome(e.target.value)} />
       </label>
       {comOrdem && (
         <label className="config-campo campo-curto">
@@ -273,9 +323,7 @@ function MudarItem({
         </label>
       )}
       <span className="config-lista-botoes">
-        <button type="submit" className="botao" disabled={enviando}>
-          Salvar
-        </button>
+        <BotaoDeGravar enviando={enviando} texto="Salvar" />
         <button type="button" className="botao botao-secundario" onClick={aoCancelar}>
           Cancelar
         </button>
