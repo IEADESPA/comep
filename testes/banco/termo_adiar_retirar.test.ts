@@ -248,13 +248,11 @@ describe('Rodada 38 (termo-lgpd-3) — o "Agora não" por 7 dias e retirar o con
       assert.equal(doDevedor.responder_ate, await hoje(15))
       assert.equal(Number(doDevedor.em_aberto), 50)
       assert.equal(Number(pedidos.find((x) => x.id === pedidoEmDia)!.em_aberto), 0)
-      // o administrador técnico vê os pedidos, mas não o valor em aberto (o dado financeiro é de quem responde)
+      // o administrador técnico não recebe os pedidos: são de quem responde (#204, em pedidos_regra.test.ts)
       const tecnicoLeitor = await criarUsuario(db, 'tecnico-leitor@teste.local', 'Técnico Leitor de Teste')
       await darPerfil(db, tecnicoLeitor, 'admin_tecnico')
       const vistos = ((await chamar(tecnicoLeitor, 'select public.versoes_do_termo() as v')).rows[0] as { v: { pedidos: PedidoDaSecretaria[] } }).v.pedidos
-      const doDevedorParaOTecnico = vistos.find((x) => x.id === pedidoDevedor)
-      assert.ok(doDevedorParaOTecnico, 'o técnico vê o pedido')
-      assert.equal(doDevedorParaOTecnico.em_aberto, null)
+      assert.deepEqual(vistos, [])
       const privacidade = ((await chamar(devedor, 'select public.minha_privacidade() as p')).rows[0] as {
         p: { pedidos: { id: string; tipo: string; responder_ate: string }[] }
       }).p
