@@ -3,6 +3,7 @@ import { useLocation } from 'react-router'
 import { linkDoArquivo } from '../dados/pedidos'
 import { trocarFoto } from '../dados/portal'
 import { prepararFoto } from '../utilitarios/imagens'
+import { enquantoEnvia } from './enquantoEnvia'
 import { Icone } from './Icone'
 import { FotoOuIniciais } from './Telas'
 
@@ -65,7 +66,7 @@ export function BotaoFoto({
           type="file"
           accept="image/*"
           className="somente-leitor"
-          disabled={enviando}
+          {...enquantoEnvia(enviando)}
           onChange={(e) => {
             void novaFoto(e.target.files?.[0])
             // sem isto, escolher de novo a mesma foto (depois de uma falha da internet) não faria nada

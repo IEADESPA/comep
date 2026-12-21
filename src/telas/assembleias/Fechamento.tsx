@@ -8,6 +8,7 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { Aviso, Mensagem, MostrarCarga } from '../../componentes/Basicos'
+import { enquantoEnvia } from '../../componentes/enquantoEnvia'
 import { Icone } from '../../componentes/Icone'
 import { listarAssociados } from '../../dados/associados'
 import { ok } from '../../dados/cliente'
@@ -525,8 +526,8 @@ function TextoParaWord({
   )
 }
 
-/** A ata oficial (feita no Word, assinada e registrada no cartório): aqui fica só o PDF. */
-function AtaOficial({ e, ata, aoConcluir }: { e: EncontroCompleto; ata: Ata | null; aoConcluir: Concluir }) {
+/** A ata oficial (feita no Word, assinada e registrada no cartório): aqui fica só o PDF. Exportada para o teste do foco (#195). */
+export function AtaOficial({ e, ata, aoConcluir }: { e: EncontroCompleto; ata: Ata | null; aoConcluir: Concluir }) {
   const [enviando, umaVez] = useUmaVez()
   const assinada = Boolean(ata?.assinada_secretario_em && ata?.assinada_presidente_em)
   const assembleia = e.tipo !== 'reuniao_mensal'
@@ -555,7 +556,7 @@ function AtaOficial({ e, ata, aoConcluir }: { e: EncontroCompleto; ata: Ata | nu
               type="file"
               accept="application/pdf,image/*"
               className="somente-leitor"
-              disabled={enviando}
+              {...enquantoEnvia(enviando)}
               onChange={(ev) => {
                 const arquivo = ev.target.files?.[0]
                 ev.target.value = ''
