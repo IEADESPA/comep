@@ -153,6 +153,8 @@ export function montarTela(raiz: unknown) {
   const instancias = new Map<string, Instancia>()
   let tela: (No | string)[] = []
   let lugares = new Set<string>()
+  /** os elementos do último desenho (para soltar o ref de quem sai da tela) */
+  let nos: No[] = []
   let foco: string | null = null
   /** quantas vezes a escolha do arquivo abriu */
   let escolhas = 0
@@ -214,6 +216,9 @@ export function montarTela(raiz: unknown) {
       const agora = todos(tela)
       lugares = new Set(agora.map((n) => n.lugar))
       if (!agora.some((n) => n.lugar === foco && !n.props.disabled)) foco = null
+      // quem saiu da tela solta o ref (o React põe null), antes de quem está na tela o pegar
+      for (const n of nos) if (n.props.ref && !lugares.has(n.lugar)) (n.props.ref as { current: unknown }).current = null
+      nos = agora
       for (const n of agora) {
         if (n.props.ref) (n.props.ref as { current: unknown }).current = { focus: () => void (focavel(n) && (foco = n.lugar)), scrollIntoView() {}, click: () => clicarPeloRef(n) }
         if (n.props.autoFocus && !antes.has(n.lugar)) foco = n.lugar

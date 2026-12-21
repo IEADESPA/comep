@@ -494,11 +494,13 @@ export function FormDiretoria({
 
 /**
  * A ata no alto (9.27 a 9.29): o ícone, o nome, o que ela é e a ação ("Abrir" a que já está lá; "Trocar" a escolhida).
- * Com `ref`, a caixa recebe o foco do teclado (a ata que acabou de ser escolhida, #199).
+ * Com `ref`, a caixa recebe o foco do teclado (a ata que acabou de ser escolhida, #199), com o papel de grupo e o nome
+ * dela, para o leitor de tela dizer onde o foco chegou.
  */
 export function CaixaDaAta({ titulo, sub, acao, ref }: { titulo: string; sub: ReactNode; acao?: ReactNode; ref?: Ref<HTMLDivElement> }) {
+  const focavel = ref ? { ref, tabIndex: -1, role: 'group', 'aria-label': titulo } : {}
   return (
-    <div className="caixa-ata" ref={ref} tabIndex={ref ? -1 : undefined}>
+    <div className="caixa-ata" {...focavel}>
       <span className="caixa-ata-icone" aria-hidden="true">
         <Icone nome="documento" tamanho={18} />
       </span>

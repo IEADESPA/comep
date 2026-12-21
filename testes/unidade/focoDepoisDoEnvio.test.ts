@@ -2,9 +2,10 @@
 // outra coisa, e o foco vai para ela, e não para o começo da página, como na ata anexada (#195, focoNoEnvio.test.ts). O
 // "Anexar" do anexo do pedido de correção da igreja vira o cartão com "Trocar"; a imagem de fundo do editor da credencial
 // vira "Tirar a imagem de fundo"; a ata escolhida vira a caixa com "Trocar"; e a imagem nova do editor abre as
-// propriedades dela (o foco vai para o título). O foco vai uma vez, pelo envio feito ali: o que já estava na tela (a troca
-// de lado, o item escolhido de novo) não o puxa. O teste monta cada um com o React de mentira (apoio/reactDeMentira.ts),
-// que só foca o que o navegador foca (o botão, o campo, o link, e o resto só com `tabIndex`). Dados fictícios.
+// propriedades dela (o foco vai para o título). O foco vai uma vez, pelo envio feito ali e logo depois dele: o que já
+// estava na tela, ou aparece mais tarde (a troca de lado no meio do envio, o item escolhido pela lista), não o puxa; e o
+// envio que não foi deixa o foco onde estava. O teste monta cada um com o React de mentira (apoio/reactDeMentira.ts), que
+// só foca o que o navegador foca (o botão, o campo, o link, e o resto só com `tabIndex`). Dados fictícios.
 // Rodar: npm test
 
 import assert from 'node:assert/strict'
@@ -47,6 +48,9 @@ describe('o foco do teclado depois de um envio de arquivo que deu certo (#199)',
   const globais = globalThis as unknown as Record<string, unknown>
   const deAntes = { fetch: globalThis.fetch, createImageBitmap: globais.createImageBitmap, window: globais.window, ResizeObserver: globais.ResizeObserver }
   let erros: string[]
+  /** o armazenamento das imagens do modelo: recebe, falha, ou segura o arquivo até o teste soltar */
+  let envio: 'ok' | 'falha' | 'segurar'
+  let soltar: (() => void) | null
 
   before(async () => {
     globais.createImageBitmap = async () => ({ width: 1200, height: 1600, close() {} })
@@ -54,7 +58,11 @@ describe('o foco do teclado depois de um envio de arquivo que deu certo (#199)',
     delete globais.window
     globalThis.fetch = async (entrada, opcoes) => {
       const url = new URL(new Request(entrada as string, opcoes as RequestInit).url)
-      if (/^\/storage\/v1\/object\/credencial-modelo\//.test(url.pathname)) return Response.json({ Key: 'x', path: 'x', id: 'x' })
+      if (/^\/storage\/v1\/object\/credencial-modelo\//.test(url.pathname)) {
+        if (envio === 'falha') return Response.json({ statusCode: '500', error: 'x', message: 'falha de mentira' }, { status: 500 })
+        if (envio === 'segurar') await new Promise<void>((pronto) => (soltar = pronto))
+        return Response.json({ Key: 'x', path: 'x', id: 'x' })
+      }
       // as leituras do editor (a lista para a prévia) voltam vazias
       return Response.json([])
     }
@@ -82,6 +90,8 @@ describe('o foco do teclado depois de um envio de arquivo que deu certo (#199)',
   })
   beforeEach(() => {
     erros = []
+    envio = 'ok'
+    soltar = null
   })
   afterEach(() => {
     tela?.desmontar()
@@ -109,6 +119,7 @@ describe('o foco do teclado depois de um envio de arquivo que deu certo (#199)',
 
   describe('o anexo do pedido de correção da igreja: o "Anexar" vira o cartão com "Trocar"', () => {
     let inicial: ArquivoEnviado | null
+    let falhar: boolean
     /** O pedido de correção, que guarda o arquivo anexado (como a tela de verdade). */
     function Pedido() {
       const [arquivo, setArquivo] = m.useState<ArquivoEnviado | null>(inicial)
@@ -121,25 +132,40 @@ describe('o foco do teclado depois de um envio de arquivo que deu certo (#199)',
           textoVazio: 'Anexe o cartão CNPJ (PDF ou foto)',
           aceita: 'application/pdf,image/*',
           arquivo,
-          enviar: async (f: File) => ({ dados: { caminho: `x/${f.name}`, nome: f.name, tamanho: 1000, tipo: 'application/pdf' }, erro: null }),
+          enviar: async (f: File) =>
+            falhar ? { dados: null, erro: 'Falha de mentira.' } : { dados: { caminho: `x/${f.name}`, nome: f.name, tamanho: 1000, tipo: 'application/pdf' }, erro: null },
           aoMudar: setArquivo,
         } as Parameters<typeof AnexoDoPedido>[0]),
       )
     }
     const anexar = () => aTela().botao('Anexar o cartão CNPJ')
-
-    it('o arquivo anexado: o foco vai para o cartão; na troca, para o cartão com o arquivo novo', async () => {
+    beforeEach(() => {
       inicial = null
+      falhar = false
+    })
+
+    it('o arquivo anexado: o foco vai para o cartão (com o nome do arquivo); na troca, para o cartão com o arquivo novo', async () => {
       montarNaTela(h(Pedido))
       aTela().clicar(anexar())
       focoEm('Anexar o cartão CNPJ')
       escolher(pdf('cnpj.pdf'))
       await andar(() => aTela().texto().includes('anexado agora'))
-      focoEm('cnpj.pdf')
+      assert.equal(aTela().foco, 'o cartão CNPJ anexado: cnpj.pdf')
+      const [cartao] = aTela().achar((n) => n.props.className === 'anexo-pronto')
+      assert.equal(cartao.props.role, 'group', 'o cartão focado sem papel para o leitor de tela')
       aTela().clicar(aTela().botao('Trocar o cartão CNPJ'))
       escolher(pdf('cnpj-novo.pdf'))
       await andar(() => aTela().texto().includes('cnpj-novo.pdf'))
-      focoEm('cnpj-novo.pdf')
+      assert.equal(aTela().foco, 'o cartão CNPJ anexado: cnpj-novo.pdf')
+    })
+
+    it('o envio que não foi: o foco fica no "Anexar", para tentar de novo', async () => {
+      falhar = true
+      montarNaTela(h(Pedido))
+      aTela().clicar(anexar())
+      escolher(pdf('cnpj.pdf'))
+      await andar(() => aTela().texto().includes('Falha de mentira.'))
+      focoEm('Anexar o cartão CNPJ')
     })
 
     it('o arquivo que já estava anexado (o pedido aberto de novo) não puxa o foco', async () => {
@@ -192,6 +218,35 @@ describe('o foco do teclado depois de um envio de arquivo que deu certo (#199)',
       assert.ok(aTela().texto().includes('Tirar a imagem de fundo'), aTela().texto())
       assert.equal(aTela().foco, 'Trocar de lado')
     })
+
+    it('o envio que não foi: o foco fica no campo, para tentar de novo', async () => {
+      envio = 'falha'
+      montarNaTela(h(Fundo))
+      aTela().clicar(campo())
+      escolher(imagem('fundo.png'))
+      await andar(() => erros.length > 0)
+      assert.equal(erros.length, 1)
+      focoEm('Enviar uma imagem de fundo')
+    })
+
+    it('a troca de lado no meio do envio: nem o outro lado nem a volta puxam o foco', async () => {
+      envio = 'segurar'
+      montarNaTela(h(Fundo))
+      aTela().clicar(campo())
+      escolher(imagem('fundo.png'))
+      await andar(() => soltar !== null)
+      // vai ao verso (que já tem imagem) enquanto a da frente sobe
+      aTela().tocar(aTela().botao('Trocar de lado'))
+      await andar()
+      soltar?.()
+      await andar()
+      assert.equal(aTela().foco, 'Trocar de lado', 'o "Tirar" do verso puxou o foco')
+      // volta à frente, que agora tem a imagem enviada
+      aTela().tocar(aTela().botao('Trocar de lado'))
+      await andar()
+      assert.ok(aTela().texto().includes('Tirar a imagem de fundo'), aTela().texto())
+      assert.equal(aTela().foco, 'Trocar de lado', 'a volta à frente puxou o foco')
+    })
   })
 
   describe('a ata escolhida: vira a caixa com "Trocar"', () => {
@@ -213,7 +268,18 @@ describe('o foco do teclado depois de um envio de arquivo que deu certo (#199)',
       aTela().clicar(campo())
       escolher(pdf('ata-assinada.pdf'))
       await andar(() => aTela().texto().includes('escolhida'))
-      focoEm('Ata da eleição de 10/03/2026')
+      assert.equal(aTela().foco, 'Ata da eleição de 10/03/2026')
+      const [caixa] = aTela().achar((n) => n.props.className === 'caixa-ata')
+      assert.equal(caixa.props.role, 'group', 'a caixa focada sem papel para o leitor de tela')
+    })
+
+    it('o arquivo que não serve: o foco fica no "Escolher", com o aviso', async () => {
+      montarNaTela(h(Ata))
+      aTela().clicar(campo())
+      escolher(new File(['texto fictício'], 'nota.txt', { type: 'text/plain' }))
+      await andar(() => aTela().achar((n) => n.props.role === 'alert').length > 0)
+      assert.ok(!aTela().texto().includes('escolhida'), aTela().texto())
+      focoEm('Escolher a ata da eleição')
     })
   })
 
@@ -251,6 +317,41 @@ describe('o foco do teclado depois de um envio de arquivo que deu certo (#199)',
       await andar()
       assert.ok(aTela().texto().includes('Imagem enviada'), aTela().texto())
       assert.equal(aTela().foco, 'Item')
+    })
+
+    it('o envio que não foi: o foco fica no campo, e nenhum item novo abre', async () => {
+      envio = 'falha'
+      montarNaTela(h(m.Editor, { m: MODELO, aoMudar: () => {} }))
+      abrirImagens()
+      await andar()
+      aTela().clicar(campo())
+      escolher(imagem('selo.png'))
+      await andar(() => aTela().achar((n) => n.props.role === 'alert').length > 0)
+      assert.ok(!aTela().texto().includes('Imagem enviada'), aTela().texto())
+      focoEm('Enviar uma imagem')
+    })
+
+    it('a troca de lado no meio do envio: o item escolhido depois pela lista de Camadas não puxa o foco', async () => {
+      envio = 'segurar'
+      montarNaTela(h(m.Editor, { m: MODELO, aoMudar: () => {} }))
+      abrirImagens()
+      await andar()
+      aTela().clicar(campo())
+      escolher(imagem('selo.png'))
+      await andar(() => soltar !== null)
+      aTela().tocar(aTela().botao('Verso'))
+      await andar()
+      soltar?.()
+      await andar()
+      assert.equal(aTela().foco, 'Verso')
+      aTela().tocar(aTela().botao('Camadas'))
+      await andar()
+      const [item] = aTela().achar((n) => n.tipo === 'button' && String(n.props.className ?? '').startsWith('editor-item'))
+      aTela().tocar(item)
+      const naLista = aTela().foco
+      await andar()
+      assert.ok(aTela().achar((n) => n.tipo === 'h2' && n.props.tabIndex === -1).length > 0, 'as propriedades do item não abriram')
+      assert.equal(aTela().foco, naLista, 'o título das propriedades puxou o foco da lista')
     })
 
     it('o logo do sistema (sem envio de arquivo): o foco fica no botão', async () => {

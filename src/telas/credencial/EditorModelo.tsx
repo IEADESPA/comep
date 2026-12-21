@@ -1148,7 +1148,8 @@ export function GavetaFundo({
 }) {
   const [enviando, umaVez] = useUmaVez()
   // a imagem enviada por aqui: o foco do teclado vai para o "Tirar a imagem de fundo", que toma o lugar do botão (#199)
-  const [tirar, focarNoTirar] = useFocoDepoisDoEnvio<HTMLButtonElement>()
+  // (só no lado em que a imagem foi escolhida: trocado o lado no meio do envio, o foco fica com a pessoa)
+  const [tirar, focarNoTirar] = useFocoDepoisDoEnvio<HTMLButtonElement>(lado)
   const modo = face.imagem ? 'imagem' : face.fundo2 ? 'degrade' : 'cor'
   return (
     <>
@@ -1494,7 +1495,7 @@ function Propriedades({
         <h2 ref={titulo} tabIndex={-1}>
           {nomeDoElemento(e)}
         </h2>
-        {ehDado &&<span className="etiqueta">dado do ministro</span>}
+        {ehDado && <span className="etiqueta">dado do ministro</span>}
         <span className={`papel papel-${papel}`}>{NOME_DO_PAPEL[papel]}</span>
       </div>
       {e.tipo === 'texto' && <PropriedadesTexto e={e} alterar={alterar} cores={cores} />}
