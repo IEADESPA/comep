@@ -128,6 +128,7 @@ describe('estilos.css', () => {
       '.interruptor',
       'button.config-item-nome',
       '.perfis-trocar',
+      '.linha-mes-recibo',
       '.abas-topo a',
       '.topo-marca',
     ]

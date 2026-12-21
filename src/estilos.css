@@ -19070,6 +19070,11 @@ button.config-item-nome:hover {
     min-height: 44px;
   }
 
+  /* "Ver o recibo nº…" de Minhas mensalidades, que no celular vira link */
+  .linha-mes-recibo {
+    min-height: 44px;
+  }
+
   /* a caixa de marcar: o rótulo inteiro é o alvo (tocar no texto marca) */
   .caixa-marcar {
     min-height: 44px;
