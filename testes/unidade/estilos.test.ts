@@ -103,8 +103,9 @@ describe('estilos.css', () => {
     }
   })
   it('no celular, os botões de texto, os links, os interruptores e os botões de contorno têm 44 px de altura (#183)', () => {
-    // a altura do toque vem só da regra do celular: no computador (900 px ou mais) a tela fica como estava
-    const doCelular = [...CSS.matchAll(/@media \(max-width: 899\.98px\)\s*\{/g)].flatMap((bloco) =>
+    // a altura do toque vem só da regra do celular, na tela: no computador (900 px ou mais) a tela fica como estava, e
+    // no papel também (a folha A4 tem menos de 900 px e pegaria a regra: o recibo impresso cresceria)
+    const doCelular = [...CSS.matchAll(/@media screen and \(max-width: 899\.98px\)\s*\{/g)].flatMap((bloco) =>
       regrasDeCima(dentroDoBloco(CSS, bloco.index + bloco[0].length)),
     )
     const altura = (regras: Regra[], seletor: string) =>

@@ -19033,8 +19033,9 @@ button.config-item-nome:hover {
 /* ---------- O toque no celular (#183) ----------
    No celular, todo botão e link tem pelo menos 44 px de altura: quem tem dedo grande ou vista cansada acerta de
    primeira. Só a altura do toque muda; a letra e as cores ficam. No computador (900 px ou mais) nada muda.
-   O bloco fica depois das regras que ele aumenta (.botao-linha, .interruptor, o nome do item de As listas). */
-@media (max-width: 899.98px) {
+   O bloco fica depois das regras que ele aumenta (.botao-linha, .interruptor, o nome do item de As listas). Só na tela:
+   a folha A4 tem menos de 900 px, e o papel (o recibo, a credencial) ficaria com os botões maiores. */
+@media screen and (max-width: 899.98px) {
   /* os botões e os links de texto: a caixa cresce até 44 px, com o texto no meio da altura */
   .botao-texto,
   .botao-link,
