@@ -221,7 +221,7 @@ export function Editor({ m, aoMudar }: { m: ModeloGrupo; aoMudar: () => void }) 
   const [testando, setTestando] = useState(false)
   const [retorno, setRetorno] = useState<Retorno>({})
   // a imagem nova enviada abre as propriedades dela: o foco do teclado vai para o título (#199)
-  const tituloDoItem = useFocoDepoisDoEnvio<HTMLHeadingElement>()
+  const [tituloDoItem, focarNoTitulo] = useFocoDepoisDoEnvio<HTMLHeadingElement>()
   const previa = usePrevia()
   const cartao = cartaoDe(modelo)
 
@@ -283,7 +283,7 @@ export function Editor({ m, aoMudar }: { m: ModeloGrupo; aoMudar: () => void }) 
     mudarItens((lista) => [...lista, e])
     setSelecionado(e.id)
     setAba('item')
-    if (focarTitulo) tituloDoItem.pedir()
+    if (focarTitulo) focarNoTitulo()
   }
 
   /** `focarTitulo`: a imagem que acabou de subir (#199); os botões de acrescentar ficam onde estão, com o foco neles. */
@@ -525,7 +525,7 @@ export function Editor({ m, aoMudar }: { m: ModeloGrupo; aoMudar: () => void }) 
             (escolhido ? (
               <Propriedades
                 key={`${lado}:${escolhido.id}`}
-                titulo={tituloDoItem.alvo}
+                titulo={tituloDoItem}
                 e={escolhido}
                 cartao={cartao}
                 cores={coresDoModelo(modelo)}
@@ -1148,7 +1148,7 @@ export function GavetaFundo({
 }) {
   const [enviando, umaVez] = useUmaVez()
   // a imagem enviada por aqui: o foco do teclado vai para o "Tirar a imagem de fundo", que toma o lugar do botão (#199)
-  const tirar = useFocoDepoisDoEnvio<HTMLButtonElement>()
+  const [tirar, focarNoTirar] = useFocoDepoisDoEnvio<HTMLButtonElement>()
   const modo = face.imagem ? 'imagem' : face.fundo2 ? 'degrade' : 'cor'
   return (
     <>
@@ -1223,7 +1223,7 @@ export function GavetaFundo({
       )}
       <h3 className="gaveta-subtitulo">Imagem de fundo</h3>
       {face.imagem ? (
-        <button ref={tirar.alvo} type="button" className="botao-texto" onClick={() => mudarFace((f) => ({ ...f, imagem: null }))}>
+        <button ref={tirar} type="button" className="botao-texto" onClick={() => mudarFace((f) => ({ ...f, imagem: null }))}>
           Tirar a imagem de fundo
         </button>
       ) : (
@@ -1243,7 +1243,7 @@ export function GavetaFundo({
                 if ('erro' in pronto) return aoErro(pronto.erro)
                 const r = await enviarImagemModelo(pronto.blob, pronto.extensao)
                 if (r.erro !== null) return aoErro(r.erro)
-                tirar.pedir()
+                focarNoTirar()
                 mudarFace((f) => ({ ...f, imagem: r.dados }))
               })
             }}

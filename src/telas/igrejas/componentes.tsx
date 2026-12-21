@@ -525,17 +525,17 @@ export function AtaEscolhida({
   rotulo?: string
 }) {
   // escolhida por aqui: o foco do teclado vai para a caixa, que toma o lugar do "Escolher" (#199, decisão de 21/12/2026)
-  const caixa = useFocoDepoisDoEnvio<HTMLDivElement>()
+  const [caixa, focarNaCaixa] = useFocoDepoisDoEnvio<HTMLDivElement>()
   if (arquivos.length === 0) {
     const escolheu = (a: ArquivoEscolhido[]) => {
-      caixa.pedir()
+      focarNaCaixa()
       aoMudar(a)
     }
     return <EscolherArquivos arquivos={arquivos} aoMudar={escolheu} rotulo={rotulo} />
   }
   return (
     <CaixaDaAta
-      ref={caixa.alvo}
+      ref={caixa}
       titulo={titulo}
       sub={`${textoDePartes(arquivos.length)} · escolhida`}
       acao={

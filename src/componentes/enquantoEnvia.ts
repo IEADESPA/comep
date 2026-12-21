@@ -17,9 +17,10 @@ export function enquantoEnvia(enviando: boolean) {
 /**
  * Depois do envio que deu certo (#199), o botão do arquivo dá lugar a outra coisa (o cartão com "Trocar", a caixa da ata,
  * o "Tirar a imagem de fundo", as propriedades da imagem nova): o foco do teclado vai para ela, e não para o começo da
- * página, como na ata anexada (o `focar` do LinkArquivo, #195). `pedir()` no envio que deu certo; `alvo` no ref do que
- * toma o lugar (com `tabIndex={-1}`, se não for botão nem campo). O pedido vale uma vez, quando o alvo está na tela: o
- * que já estava lá (a troca de lado, o item escolhido de novo) não puxa o foco.
+ * página, como na ata anexada (o `focar` do LinkArquivo, #195). Uso: `const [alvo, pedirFoco] = useFocoDepoisDoEnvio()`;
+ * `pedirFoco()` no envio que deu certo; `alvo` no ref do que toma o lugar (com `tabIndex={-1}`, se não for botão nem
+ * campo). O pedido vale uma vez, quando o alvo está na tela: o que já estava lá (a troca de lado, o item escolhido de
+ * novo) não puxa o foco.
  */
 export function useFocoDepoisDoEnvio<T extends HTMLElement>() {
   const alvo = useRef<T>(null)
@@ -30,10 +31,8 @@ export function useFocoDepoisDoEnvio<T extends HTMLElement>() {
     pedido.current = false
     alvo.current.focus()
   })
-  return {
-    alvo,
-    pedir: () => {
-      pedido.current = true
-    },
+  const pedir = () => {
+    pedido.current = true
   }
+  return [alvo, pedir] as const
 }

@@ -36,7 +36,7 @@ export function AnexoDoPedido({
   const [enviando, umaVez] = useUmaVez()
   const [erro, setErro] = useState<string | null>(null)
   // anexado por aqui: o foco do teclado vai para o cartão, que toma o lugar do "Anexar" (#199)
-  const cartao = useFocoDepoisDoEnvio<HTMLDivElement>()
+  const [cartao, focarNoCartao] = useFocoDepoisDoEnvio<HTMLDivElement>()
 
   function escolheu(lista: FileList | null) {
     const escolhido = lista?.[0]
@@ -46,7 +46,7 @@ export function AnexoDoPedido({
       setErro(null)
       const r = await enviar(escolhido)
       if (r.erro !== null) return setErro(r.erro)
-      cartao.pedir()
+      focarNoCartao()
       aoMudar(r.dados)
     })
   }
@@ -65,7 +65,7 @@ export function AnexoDoPedido({
         onChange={(e) => escolheu(e.target.files)}
       />
       {arquivo ? (
-        <div className="anexo-pronto" ref={cartao.alvo} tabIndex={-1}>
+        <div className="anexo-pronto" ref={cartao} tabIndex={-1}>
           <Icone nome="clipe" tamanho={18} />
           <span className="anexo-texto">
             <strong>{arquivo.nome}</strong>
