@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { Carregando, Mensagem, MensagemNoCartao, MostrarCarga } from '../../componentes/Basicos'
 import { Icone, MarcaCaixa } from '../../componentes/Icone'
@@ -8,6 +8,7 @@ import {
   NOME_DO_TIPO_AVISO,
   salvarPreferenciasAvisos,
   type AparelhoInscrito,
+  type MudancaPreferencias,
   type PreferenciasAvisos,
   type TipoEscolhivel,
 } from '../../dados/notificacoes'
@@ -22,7 +23,7 @@ import {
   type EstadoNoAparelho,
 } from '../../estado/avisosNoAparelho'
 import { useCarregar } from '../../estado/useCarregar'
-import { lerEscolhas, useEscolhas } from '../../estado/useEscolhas'
+import { useEscolhas, useEscolhasGravadas } from '../../estado/useEscolhas'
 import { formatarDataDeInstante } from '../../utilitarios/formatos'
 
 // Os avisos no celular (rodada 15, a proposta "notificacoes", aprovada em 18/11/2026; parte 11):
@@ -159,7 +160,7 @@ export function AtivarAvisos({ pessoaId }: { pessoaId: string }) {
 const TIPOS: readonly TipoEscolhivel[] = ['assembleias', 'votacoes', 'mensalidade', 'documentos', 'mural']
 
 export function PreferenciasDeAvisos({ pessoaId, pastor }: { pessoaId: string; pastor: boolean }) {
-  const [carga, recarregar] = useCarregar(() => lerEscolhas('avisos', meusAvisos), { manterNaFalhaDaRecarga: true })
+  const [carga, recarregar] = useEscolhasGravadas('avisos', meusAvisos)
   return (
     <MostrarCarga carga={carga} recarregar={recarregar}>
       {(prefs) => <Preferencias pessoaId={pessoaId} prefs={prefs} pastor={pastor} recarregar={recarregar} />}
@@ -167,8 +168,23 @@ export function PreferenciasDeAvisos({ pessoaId, pastor }: { pessoaId: string; p
   )
 }
 
-type Escolhas = Pick<PreferenciasAvisos, 'tipos_desligados' | 'silencio_noite'>
+/**
+ * Cada tipo é uma escolha (true: chega), como na Privacidade: o toque grava só o tipo tocado, e o que outra aba do
+ * navegador mudou nos outros fica (#194). No banco, a lista é a dos desligados.
+ */
+type Escolhas = Record<TipoEscolhivel, boolean> & Pick<PreferenciasAvisos, 'silencio_noite'>
 type Retorno = { sucesso?: string; erro?: string | null }
+
+const escolhasDe = (prefs: PreferenciasAvisos): Escolhas => ({
+  ...(Object.fromEntries(TIPOS.map((t) => [t, !prefs.tipos_desligados.includes(t)])) as Record<TipoEscolhivel, boolean>),
+  silencio_noite: prefs.silencio_noite,
+})
+
+function gravarEscolhas({ silencio_noite, ...receber }: Partial<Escolhas>) {
+  const mudanca: MudancaPreferencias = { silencio_noite }
+  if (Object.keys(receber).length > 0) mudanca.receber = receber
+  return salvarPreferenciasAvisos(mudanca)
+}
 
 function Preferencias({
   pessoaId,
@@ -186,12 +202,12 @@ function Preferencias({
   // cada mensagem no cartão do botão tocado (issue #181)
   const [retorno, setRetorno] = useState<Retorno>({})
   const [daLista, setDaLista] = useState<Retorno>({})
-  const { escolhas, escolher, retorno: dasEscolhas } = useEscolhas<Escolhas>('avisos', prefs, {
-    gravar: salvarPreferenciasAvisos,
+  const gravado = useMemo(() => escolhasDe(prefs), [prefs])
+  const { escolhas, escolher, retorno: dasEscolhas } = useEscolhas<Escolhas>('avisos', gravado, {
+    gravar: gravarEscolhas,
     recarregar,
     guardou: 'Preferência guardada.',
   })
-  const desligados = escolhas.tipos_desligados
 
   useEffect(() => {
     let ativo = true
@@ -268,8 +284,8 @@ function Preferencias({
           <Interruptor
             key={t}
             rotulo={NOME_DO_TIPO_AVISO[t]}
-            ligado={!desligados.includes(t)}
-            aoMudar={(ligar) => void escolher({ tipos_desligados: ligar ? desligados.filter((d) => d !== t) : [...desligados, t] })}
+            ligado={escolhas[t]}
+            aoMudar={(ligar) => void escolher({ [t]: ligar })}
           />
         ))}
         <Interruptor

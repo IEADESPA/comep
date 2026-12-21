@@ -6,7 +6,7 @@
 //   * o quórum (instalar a assembleia) e os convidados (não votam e não contam no quórum).
 // O telão (Telao.tsx) é a tela para a TV ou o projetor; os controles ficam aqui, no celular ou no computador.
 // Também mostra, para todos com login, o resultado das votações e a ata assinada (ResultadoDaAssembleia).
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router'
 import { Aviso, Mensagem, MostrarCarga } from '../../componentes/Basicos'
 import { Icone } from '../../componentes/Icone'
@@ -682,8 +682,9 @@ function ContarAMao({
   )
 }
 
-export function LinkArquivo({ caminho }: { caminho: string }) {
+export function LinkArquivo({ caminho, focar = false }: { caminho: string; focar?: boolean }) {
   const [link, setLink] = useState<string | null>(null)
+  const ancora = useRef<HTMLAnchorElement>(null)
   useEffect(() => {
     let ativo = true
     void linkArquivoAta(caminho).then((l) => ativo && setLink(l))
@@ -691,8 +692,12 @@ export function LinkArquivo({ caminho }: { caminho: string }) {
       ativo = false
     }
   }, [caminho])
+  // a ata que a pessoa acabou de anexar: o foco do teclado vem para o arquivo, que tomou o lugar do botão (#195)
+  useEffect(() => {
+    if (focar && link) ancora.current?.focus()
+  }, [focar, link])
   return link ? (
-    <a className="botao botao-secundario" href={link} target="_blank" rel="noreferrer">
+    <a ref={ancora} className="botao botao-secundario" href={link} target="_blank" rel="noreferrer">
       Abrir a ata assinada (arquivo)
     </a>
   ) : null

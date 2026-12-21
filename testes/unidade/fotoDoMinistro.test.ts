@@ -282,7 +282,8 @@ describe('o envio da foto, no botão (achado da revisão da #181)', () => {
     const campo = () => achar(botao.atual, (e) => e.type === 'input')[0]
     const retrato = () => ({
       rotulo: achar(botao.atual, (e) => e.type === 'label').map(texto),
-      desligado: campo().props.disabled,
+      // indisponível, sem desligar o campo, que perderia o foco do teclado (#195)
+      indisponivel: campo().props['aria-disabled'],
       avisos: achar(botao.atual, (e) => e.props.role === 'status').map(texto),
     })
     const antes = retrato()
@@ -297,10 +298,10 @@ describe('o envio da foto, no botão (achado da revisão da #181)', () => {
     return { antes, durante, depois, concluidos }
   }
 
-  it('o botão diz "Enviando…" e fica desligado até a foto chegar; depois, volta a "Trocar foto"', async () => {
+  it('o botão diz "Enviando…" e fica indisponível até a foto chegar; depois, volta a "Trocar foto"', async () => {
     const r = await escolherAFoto()
     assert.deepEqual([r.antes.rotulo, r.durante.rotulo, r.depois.rotulo], [['Trocar foto'], ['Enviando…'], ['Trocar foto']])
-    assert.deepEqual([r.antes.desligado, r.durante.desligado, r.depois.desligado], [false, true, false])
+    assert.deepEqual([r.antes.indisponivel, r.durante.indisponivel, r.depois.indisponivel], [false, true, false])
     assert.deepEqual(
       r.concluidos.map(([resultado, sucesso]) => [(resultado as { erro: string | null }).erro, sucesso]),
       [[null, 'Foto atualizada.']],

@@ -18,7 +18,7 @@ import { historicoDosMeusDados } from '../../dados/igrejaEdita'
 import { buscarDadosComep, type DadosComep } from '../../dados/site'
 import { desligarOsOutros, tipoDesteAparelho } from '../../estado/avisosNoAparelho'
 import { useCarregar } from '../../estado/useCarregar'
-import { lerEscolhas, useEscolhas } from '../../estado/useEscolhas'
+import { useEscolhas, useEscolhasGravadas } from '../../estado/useEscolhas'
 import { formatarData, formatarDataDeInstante, formatarDiaEHora, hojeIso, horaCurta } from '../../utilitarios/formatos'
 import { historicoParaMostrar } from '../../utilitarios/historicoDosDados'
 import { imprimirRecibo } from '../financeiro/imprimirRecibo'
@@ -28,7 +28,7 @@ import { FolhaDosMeusDados } from './FolhaDosMeusDados'
 
 /** Meu perfil › Privacidade: o termo aceito, os meus dados, quem mexeu nos dados e as escolhas (rodada 19, "meus-dados"). */
 export function MinhaPrivacidadeAba() {
-  const [carga, recarregar] = useCarregar(() => lerEscolhas('privacidade', minhaPrivacidade), { manterNaFalhaDaRecarga: true })
+  const [carga, recarregar] = useEscolhasGravadas('privacidade', minhaPrivacidade)
   return <MostrarCarga carga={carga} recarregar={recarregar}>{(p) => <ConteudoPrivacidade p={p} recarregar={recarregar} />}</MostrarCarga>
 }
 
