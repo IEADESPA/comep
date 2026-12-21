@@ -1,5 +1,10 @@
 # Roteiro do lançamento da versão 1.0
 
+> **O lançamento aconteceu em 30/11/2026** (versão 1.0.0, `CHANGELOG.md`): desde então o site oficial usa o banco de
+> produção. Este roteiro fica como registro. O texto abaixo é o de antes do lançamento; o que foi feito está marcado,
+> com a data e a fonte, e na **Situação**, no fim. O que segue desmarcado não foi feito até o lançamento ou não teve a
+> conferência registrada.
+
 > **No fim da Fase 5.5, depois das telas novas e do site vivo** (decisão de 14/11/2026, PROJETO.md, seção 9: uma mudança só na produção, de uma vez). Até lá o sistema fica no ambiente de teste, com dados fictícios. A produção está preparada e vazia.
 > Este roteiro é a trava 4 (seção 14): só se começa com todos os pré-requisitos marcados.
 
@@ -10,12 +15,12 @@
 - [x] Ambiente de teste no endereço próprio: `https://ieadespa.github.io/comep/teste/`
 - [x] Produção preparada, sem nenhum dado: estrutura do banco e configuração de login (ver "Situação" no fim)
 - [x] **Aceite da presidência:** em 12/11/2026, o presidente do COMEP concordou com tudo o que foi feito (registrado em `docs/revisoes/fase-1.md`). Repetir a conferência das fases 2 a 5 antes do lançamento
-- [ ] **Termo de hospedagem** (`docs/termo-hospedagem.md`) assinado pela presidência do COMEP e pela IEADESPA
+- [x] **Termo de hospedagem** (`docs/termo-hospedagem.md`) assinado pela presidência do COMEP e pela IEADESPA — assinado, como foi informado em 29/11/2026 (`docs/DIAGNOSTICO.md`)
 - [ ] **Inscrição pública nos eventos protegida antes do link ir para o público** (revisão geral da Fase 5): captcha (Cloudflare Turnstile, gratuito, por uma Edge Function) na inscrição do site, além do limite por origem que já existe
 - [ ] **Prazo de guarda das inscrições públicas** (LGPD): definir com a diretoria por quanto tempo o nome e o telefone de quem não é associado ficam guardados (sugestão: 12 meses depois do evento) e como se anonimizam
 - [ ] **Riscos aceitos nas revisões gerais, revistos com a diretoria verdadeira.** Em especial o F6 da Fase 4: hoje a ata é assinada pelo **perfil** (Secretaria, Presidência), e não só pelo cargo (1º secretário, presidente). A ata guarda o cargo de quem assinou (`docs/revisoes/fase-4.md`)
-- [ ] **Verificação em duas etapas** ligada nas duas contas donas do GitHub (`seta-max` e `presidente-ai`), com os códigos de recuperação guardados
-- [ ] **Dados do presidente do COMEP:**
+- [x] **Verificação em duas etapas** ligada nas duas contas donas do GitHub (`seta-max` e `presidente-ai`), com os códigos de recuperação guardados — as duas etapas confirmadas em 29/11/2026 (`docs/DIAGNOSTICO.md`)
+- [x] **Dados do presidente do COMEP** (usados no primeiro acesso da produção, em 04/12/2026):
   - nome completo;
   - telefone (WhatsApp);
   - o e-mail com que ele vai entrar;
@@ -57,6 +62,8 @@ O sistema começa sem ninguém com perfil. É o "ovo e a galinha": quem dá os p
 #### Passo 1. O presidente e o administrador técnico, pelo dono do banco
 
 1. **Administrador técnico (IEADESPA):** cria o próprio login no site oficial, em "Quero me associar → criar acesso", e **não** envia pedido.
+   *Decisão do presidente de 04/12/2026: não haverá este login. O primeiro acesso da produção, em 04/12/2026, foi só o
+   do presidente (itens 2 e 3, sem o administrador técnico).*
 2. **Presidente do COMEP:** faz o mesmo, com o e-mail dele.
 3. **Claude Code**, no banco de produção, com os dados informados:
    - cadastra a igreja do presidente;
@@ -135,7 +142,7 @@ O Conselho Fiscal só aperta "Aprovar os meses sem movimento" depois de a tesour
 A partir daí, tudo é feito pelo sistema:
 
 - cadastrar as igrejas e os associados atuais;
-- **a carga inicial** (decisão do presidente de 26/11/2026; `PROJETO.md`, seção 4.1): na reunião de 03/12, os ministros fazem o pedido pelo "Quero me associar" e a secretaria aprova cada um com "Aprovar como associado" (associado anterior ao sistema, sem a AGO), até a data de **Configurações › Carga inicial dos associados** (padrão 10/12/2026). Antes da reunião:
+- **a carga inicial** (decisão do presidente de 26/11/2026; `PROJETO.md`, seção 4.1): na reunião de 03/12, os ministros fazem o pedido pelo "Quero me associar" e a secretaria aprova cada um com "Aprovar como associado" (associado anterior ao sistema, sem a AGO), até a data de **Configurações › Carga inicial dos associados** (padrão 10/12/2026; *desde 07/12/2026, até a AGO de 28/04/2027, pelo regime especial do `docs/PROJETO.md`; e a reunião passou para 14/12/2026*). Antes da reunião:
   - conferir essa data;
   - cadastrar as igrejas dos ministros esperados que já se conhece. O ministro cuja igreja ainda não está no sistema não fica de fora: é aprovado e fica "em regularização" até a AGO de 28/04/2027, e a secretaria liga a igreja ao cadastro dele quando ela for cadastrada e ativada. A aprovação espera só o documento do título; a foto do rosto pode vir depois;
   - o serviço de login limita os cadastros por endereço de internet: com dezenas de pessoas no mesmo Wi-Fi, pedir que usem os dados do celular ou subir o limite no painel do Supabase para o dia;
@@ -145,16 +152,19 @@ A partir daí, tudo é feito pelo sistema:
 
 Faz parte da trava 4.
 
-- [ ] Site oficial sem faixa amarela; "Fale com o COMEP" com "—" ou com os dados já preenchidos
-- [ ] Presidente entra e vê o menu completo
-- [ ] Presidente cadastra uma igreja **real** e um associado **real**, e gera um código
-- [ ] O associado faz o primeiro acesso e vê "Meu perfil"
-- [ ] O próximo backup (domingo, ou rodado na hora) traz os dados de produção e abre com a chave
-- [ ] O banco de produção **não** está marcado como de teste: `select de_teste from interno.ambiente` dá `false` (Claude Code, só leitura; a marca existe só no comep-teste)
+- [ ] Site oficial sem faixa amarela; "Fale com o COMEP" com "—" ou com os dados já preenchidos — conferência não registrada (o site oficial sai sem a faixa desde 30/11/2026, quando a variável `AMBIENTE` foi apagada: passo 1)
+- [ ] Presidente entra e vê o menu completo — não registrada (o primeiro acesso dele foi em 04/12/2026)
+- [ ] Presidente cadastra uma igreja **real** e um associado **real**, e gera um código — não registrada
+- [ ] O associado faz o primeiro acesso e vê "Meu perfil" — não registrada
+- [ ] O próximo backup (domingo, ou rodado na hora) traz os dados de produção e abre com a chave — não registrada (o teste de restauração está no plano de manutenção do `docs/PROJETO.md`)
+- [x] O banco de produção **não** está marcado como de teste: `select de_teste from interno.ambiente` dá `false` (Claude Code, só leitura; a marca existe só no comep-teste) — 30/11/2026 (Situação, "Migrações da produção")
 
 ### 4. Marcar a versão
 
 O Claude Code faz: cria a marca `v1.0` no GitHub e registra o aceite e a data em `docs/revisoes/fase-1.md`.
+
+*Não feito: a marca `v1.0` não foi criada (em 21/12/2026, o GitHub só tem a `v1.0-teste`); o `CHANGELOG.md` registra
+que ela falta.*
 
 ## Se algo der errado
 
