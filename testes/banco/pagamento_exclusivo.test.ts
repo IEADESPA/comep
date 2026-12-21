@@ -191,6 +191,15 @@ describe('O pagamento do modelo exclusivo é registrado por outra pessoa (#173)'
     }
     const naFicha = (pessoa: string, mudanca: string) => db.query(`update public.associados set ${mudanca} where pessoa_id = $1`, [pessoa])
     const noVinculo = (pessoa: string, mudanca: string) => db.query(`update public.vinculos_igreja set ${mudanca} where pessoa_id = $1`, [pessoa])
+    /** O acesso "Recibos" gravado direto, até hoje, no mandato da ata conferida (como o dar_acesso_recibos exige; #149). */
+    const acessoDireto = async (igreja: string, pessoa: string, dadoPor: string) => {
+      await db.query(
+        `insert into public.igreja_documentos (igreja_id, tipo, arquivo_caminho, situacao, valido_de, valido_ate)
+         values ($1::uuid, 'ata_diretoria', $1::text || '/ata.pdf', 'conferido', '2025-01-01', '2028-12-31')`,
+        [igreja],
+      )
+      await db.query('insert into public.igreja_acessos_recibos (igreja_id, pessoa_id, ate, dado_por) values ($1, $2, current_date, $3)', [igreja, pessoa, dadoPor])
+    }
 
     it('quem preside, com a ficha arquivada: não registra nem desfaz, e a tela lê a mesma conta', async () => {
       const c = await cena(true)
@@ -228,7 +237,7 @@ describe('O pagamento do modelo exclusivo é registrado por outra pessoa (#173)'
     it('o acesso "Recibos" conta com a ficha arquivada e com a pessoa em outra igreja, até ser tirado, arquivado ou a data passar', async () => {
       for (const mudar of [(p: string) => naFicha(p, 'arquivado_em = now()'), (p: string) => noVinculo(p, 'fim = current_date')]) {
         const c = await cena(false)
-        await db.query("insert into public.igreja_acessos_recibos (igreja_id, pessoa_id, ate, dado_por) values ($1, $2, current_date, $3)", [c.igreja, c.pessoa, m.pessoa[m.pastor]])
+        await acessoDireto(c.igreja, c.pessoa, m.pessoa[m.pastor])
         await mudar(c.pessoa)
         assert.equal(await recusa(m.receber(c.quem, c.modelo)), RECUSA)
         assert.deepEqual(await m.souParte(c.quem), [c.igreja])
@@ -236,13 +245,13 @@ describe('O pagamento do modelo exclusivo é registrado por outra pessoa (#173)'
       // a ficha arquivada e o acesso de uma igreja a que ela nunca foi ligada: conta só pelo acesso
       const dona = await cena(true)
       const deFora = await cena(false)
-      await db.query("insert into public.igreja_acessos_recibos (igreja_id, pessoa_id, ate, dado_por) values ($1, $2, current_date, $3)", [dona.igreja, deFora.pessoa, dona.pessoa])
+      await acessoDireto(dona.igreja, deFora.pessoa, dona.pessoa)
       await naFicha(deFora.pessoa, 'arquivado_em = now()')
       assert.equal(await recusa(m.receber(deFora.quem, dona.modelo)), RECUSA)
 
       for (const fora of ['ate = current_date - 1', 'arquivado_em = now()']) {
         const c = await cena(false)
-        await db.query("insert into public.igreja_acessos_recibos (igreja_id, pessoa_id, ate, dado_por) values ($1, $2, current_date, $3)", [c.igreja, c.pessoa, m.pessoa[m.pastor]])
+        await acessoDireto(c.igreja, c.pessoa, m.pessoa[m.pastor])
         await db.query(`update public.igreja_acessos_recibos set ${fora} where pessoa_id = $1`, [c.pessoa])
         assert.equal(await recusa(m.receber(c.quem, c.modelo)), 'aceito', fora)
       }
