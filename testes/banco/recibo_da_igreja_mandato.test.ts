@@ -198,6 +198,14 @@ describe('O recibo da igreja depois da #141 (issue #149)', () => {
       assert.equal(await ler('lucia'), 1)
       assert.equal((await quemVe('andre')).acessos.length, 2)
     })
+
+    it('sem a ata do mandato (arquivada pelo COMEP), o acesso não vale', async () => {
+      await db.query("update public.igreja_documentos set arquivado_em = now() where igreja_id = $1 and tipo = 'ata_diretoria'", [igreja])
+      assert.equal(await ler('lucia'), 0)
+      assert.deepEqual(await minhas('lucia'), [])
+      assert.deepEqual((await quemVe('andre')).acessos, [])
+      assert.equal(await souParte('lucia'), false)
+    })
   })
 
   describe('R3: o CNPJ do COMEP fica guardado no recibo da igreja', () => {
