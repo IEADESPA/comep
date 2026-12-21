@@ -73,6 +73,12 @@ describe('o foco do teclado nos outros campos de arquivo durante o envio (#198)'
   /** quantos arquivos chegaram à porta */
   let chegadas: number
   let soltar: (deuCerto: boolean) => void
+  /** o que o campo devolveu à tela de fora: 'ok' (o arquivo chegou) ou 'erro' */
+  let resultados: string[]
+  const deuCerto = () => void resultados.push('ok')
+  const deuErro = () => void resultados.push('erro')
+  /** o pedido que voltou para corrigir não vai de novo (a falha do banco) */
+  let pedidoFalha: boolean
 
   const esperarNaPorta = () => {
     chegadas += 1
@@ -88,10 +94,12 @@ describe('o foco do teclado nos outros campos de arquivo durante o envio (#198)'
     delete globais.window
     globalThis.fetch = async (entrada, opcoes) => {
       const url = new URL(new Request(entrada as string, opcoes as RequestInit).url)
-      if (/^\/storage\/v1\/object\/(documentos|credencial-modelo)\//.test(url.pathname) && porta === 'armazenamento') {
-        const deuCerto = await esperarNaPorta()
+      if (/^\/storage\/v1\/object\/(documentos|credencial-modelo)\//.test(url.pathname)) {
+        // com a porta no aparelho, o armazenamento recebe na hora
+        const deuCerto = porta === 'armazenamento' ? await esperarNaPorta() : true
         return deuCerto ? Response.json({ Key: 'x', path: 'x', id: 'x' }) : Response.json({ statusCode: '500', error: 'x', message: 'falha de mentira' }, { status: 500 })
       }
+      if (url.pathname === '/rest/v1/pedidos_associacao' && pedidoFalha) return Response.json({ message: 'falha de mentira', code: 'P0001' }, { status: 400 })
       return new Response(null, { status: 204 })
     }
     m = await montar<Modulo>(
@@ -121,6 +129,8 @@ describe('o foco do teclado nos outros campos de arquivo durante o envio (#198)'
   beforeEach(() => {
     chegadas = 0
     soltar = () => {}
+    resultados = []
+    pedidoFalha = false
   })
   afterEach(() => {
     tela?.desmontar()
@@ -151,10 +161,33 @@ describe('o foco do teclado nos outros campos de arquivo durante o envio (#198)'
     botao?: () => No
   }
 
+  /** O pedido de associação que voltou para corrigir só o arquivo, ou o arquivo e outro item. */
+  const pedidoQueVoltou = (aCorrigir: Parameters<typeof CorrigirOPedido>[0]['aCorrigir']) =>
+    h(m.CorrigirOPedido, {
+      pessoaId: 'p-ficticia',
+      pedido: PEDIDO,
+      titulos: [],
+      igrejas: [],
+      dadosPessoa: { nome: 'Ministro Fictício', telefone: null, cpf: null, nome_pai: null, nome_mae: null },
+      aCorrigir,
+      aoEnviar: deuCerto,
+    })
+  /** Monta a tela e o canvas que reduz a imagem, no documento de mentira dela. */
+  function montarNaTela(elemento: unknown, onde: 'armazenamento' | 'aparelho') {
+    porta = onde
+    tela = m.montarTela(elemento)
+    Object.assign(document, {
+      createElement: () => ({
+        getContext: () => ({ fillRect() {}, drawImage() {} }),
+        toBlob: (pronto: (b: Blob) => void) => pronto(new Blob(['imagem fictícia'], { type: 'image/png' })),
+      }),
+    })
+  }
+
   const CASOS: Record<string, Caso> = {
     'a imagem do modelo da credencial (editor, gaveta Imagens)': {
       porta: 'armazenamento',
-      montar: () => h(m.GavetaImagens, { adicionar() {}, aoErro() {} }),
+      montar: () => h(m.GavetaImagens, { adicionar: deuCerto, aoErro: deuErro }),
       arquivo: imagem,
       antes: 'Enviar uma imagem',
       durante: 'Enviando…',
@@ -162,7 +195,7 @@ describe('o foco do teclado nos outros campos de arquivo durante o envio (#198)'
     'a imagem de fundo do cartão (editor, gaveta Fundo)': {
       porta: 'armazenamento',
       montar: () =>
-        h(m.GavetaFundo, { modelo: MODELO_PADRAO, face: { ...MODELO_PADRAO.frente, imagem: null, marca: null }, mudarFace() {}, lado: 'frente', aoErro() {} }),
+        h(m.GavetaFundo, { modelo: MODELO_PADRAO, face: { ...MODELO_PADRAO.frente, imagem: null, marca: null }, mudarFace: deuCerto, lado: 'frente', aoErro: deuErro }),
       arquivo: imagem,
       antes: 'Enviar uma imagem de fundo',
       durante: 'Enviando…',
@@ -171,7 +204,7 @@ describe('o foco do teclado nos outros campos de arquivo durante o envio (#198)'
       porta: 'armazenamento',
       montar: () => {
         const logo = MODELO_PADRAO.frente.elementos.find((e) => e.tipo === 'imagem')
-        return h(m.PropriedadesImagem, { e: logo as Parameters<typeof PropriedadesImagem>[0]['e'], alterar() {}, aoErro() {} })
+        return h(m.PropriedadesImagem, { e: logo as Parameters<typeof PropriedadesImagem>[0]['e'], alterar: deuCerto, aoErro: deuErro })
       },
       arquivo: imagem,
       antes: 'Trocar a imagem',
@@ -179,30 +212,21 @@ describe('o foco do teclado nos outros campos de arquivo durante o envio (#198)'
     },
     'o logotipo de uma denominação': {
       porta: 'armazenamento',
-      montar: () => h(m.LinhaLogotipo, { d: { id: 'd-ficticia', nome: 'Denominação Fictícia', tradicao: null, logotipo: null, logotipo_em: null }, aoMudar() {} }),
+      montar: () => h(m.LinhaLogotipo, { d: { id: 'd-ficticia', nome: 'Denominação Fictícia', tradicao: null, logotipo: null, logotipo_em: null }, aoMudar: (r: object) => void resultados.push('erro' in r ? 'erro' : 'ok') }),
       arquivo: imagem,
       antes: 'Enviar',
       durante: 'Enviando…',
     },
     'os documentos da igreja (a foto é preparada no aparelho)': {
       porta: 'aparelho',
-      montar: () => h(m.EscolherArquivos, { arquivos: [], aoMudar() {}, rotulo: 'o estatuto' }),
+      montar: () => h(m.EscolherArquivos, { arquivos: [], aoMudar: deuCerto, rotulo: 'o estatuto' }),
       arquivo: (nome) => new File(['foto fictícia'], nome, { type: 'image/jpeg' }),
       antes: 'Escolher o estatuto',
       durante: 'Preparando…',
     },
     'o documento do pedido de associação que voltou': {
       porta: 'armazenamento',
-      montar: () =>
-        h(m.CorrigirOPedido, {
-          pessoaId: 'p-ficticia',
-          pedido: PEDIDO,
-          titulos: [],
-          igrejas: [],
-          dadosPessoa: { nome: 'Ministro Fictício', telefone: null, cpf: null, nome_pai: null, nome_mae: null },
-          aCorrigir: ['comprovante'],
-          aoEnviar() {},
-        }),
+      montar: () => pedidoQueVoltou(['comprovante']),
       arquivo: pdf,
       antes: 'Fotografar o documento',
       durante: 'Enviando o documento…',
@@ -218,7 +242,7 @@ describe('o foco do teclado nos outros campos de arquivo durante o envio (#198)'
           aceita: 'application/pdf,image/*',
           arquivo: null,
           enviar: async () => ((await esperarNaPorta()) ? { dados: { caminho: 'x', nome: 'cnpj.pdf', tamanho: 1000, tipo: 'application/pdf' }, erro: null } : { dados: null, erro: 'Falha de mentira.' }),
-          aoMudar() {},
+          aoMudar: deuCerto,
         } as Parameters<typeof AnexoDoPedido>[0]),
       arquivo: pdf,
       antes: 'Anexar o cartão CNPJ',
@@ -230,17 +254,7 @@ describe('o foco do teclado nos outros campos de arquivo durante o envio (#198)'
 
   for (const [nome, caso] of Object.entries(CASOS)) {
     describe(nome, () => {
-      function montarNaTela() {
-        porta = caso.porta
-        tela = m.montarTela(caso.montar())
-        // o canvas que reduz a imagem, no documento de mentira da tela
-        Object.assign(document, {
-          createElement: () => ({
-            getContext: () => ({ fillRect() {}, drawImage() {} }),
-            toBlob: (pronto: (b: Blob) => void) => pronto(new Blob(['imagem fictícia'], { type: 'image/png' })),
-          }),
-        })
-      }
+      const montarOCaso = () => montarNaTela(caso.montar(), caso.porta)
       /** O foco está no campo com este nome (o começo dele)? */
       function focoEm(texto: string) {
         const foco = aTela().foco
@@ -259,7 +273,7 @@ describe('o foco do teclado nos outros campos de arquivo durante o envio (#198)'
       const terminou = () => !aTela().texto().includes(caso.ocupado ?? caso.durante)
 
       it('o foco fica no campo durante o envio, e o toque no meio dele não abre a escolha', async () => {
-        montarNaTela()
+        montarOCaso()
         aTela().clicar(caso.botao?.() ?? campo())
         focoEm(caso.antes)
         escolher(caso.arquivo('primeiro'))
@@ -274,20 +288,33 @@ describe('o foco do teclado nos outros campos de arquivo durante o envio (#198)'
       })
 
       it('o envio que não foi: o foco continua no campo, para tentar de novo', async () => {
-        montarNaTela()
+        montarOCaso()
         aTela().clicar(caso.botao?.() ?? campo())
         escolher(caso.arquivo('primeiro'))
         await andar(() => chegadas > 0)
         soltar(false)
         await andar(terminou)
         assert.ok(terminou(), 'o envio não terminou')
+        assert.ok(!resultados.includes('ok'), 'o envio que não foi chegou à tela como se tivesse ido')
         focoEm(caso.antes)
         assert.equal(indisponivel(), false)
         assert.equal(abre(), true, 'depois do envio, o toque não abre a escolha do arquivo')
       })
 
+      it('o envio que deu certo: o arquivo chega à tela, e a trava solta (para trocar o arquivo)', async () => {
+        montarOCaso()
+        escolher(caso.arquivo('primeiro'))
+        await andar(() => chegadas > 0)
+        soltar(true)
+        await andar(terminou)
+        assert.ok(terminou(), 'o envio não terminou')
+        assert.deepEqual(resultados, ['ok'])
+        assert.equal(indisponivel(), false)
+        assert.equal(abre(), true, 'depois do envio, o toque não abre a escolha do arquivo')
+      })
+
       it('um segundo arquivo no meio do envio (arrastado até o campo, sem o clique) não vai', async () => {
-        montarNaTela()
+        montarOCaso()
         escolher(caso.arquivo('primeiro'))
         await andar(() => chegadas > 0)
         const daPrimeira = soltar
@@ -301,4 +328,51 @@ describe('o foco do teclado nos outros campos de arquivo durante o envio (#198)'
       })
     })
   }
+
+  describe('o pedido que voltou para corrigir: o envio do arquivo não fica preso (#200)', () => {
+    const rotulo = () => aTela().achar((n) => n.tipo === 'label' && n.props.htmlFor === campo().props.id)[0]
+    /** o rótulo (indisponível e apagado, sem receber o toque) e o campo, ocupados? */
+    const ocupados = () => ({
+      rotulo: rotulo().props['aria-disabled'],
+      apagado: String(rotulo().props.className).includes('botao-ocupado'),
+      campo: campo().props['aria-disabled'],
+    })
+    const LIVRES = { rotulo: false, apagado: false, campo: false }
+
+    it('falta um dado do outro item que voltou (o CPF): o aviso vem antes de o arquivo subir, e nada fica preso', async () => {
+      montarNaTela(pedidoQueVoltou(['comprovante', 'dados_pessoais']), 'armazenamento')
+      escolher(pdf('documento'))
+      await andar()
+      assert.equal(chegadas, 0, 'o arquivo subiu sem uso: faltava um dado')
+      assert.ok(aTela().texto().includes('Informe o seu CPF.'), aTela().texto())
+      assert.ok(aTela().texto().includes('Fotografar o documento'), 'o rótulo ficou preso no "Enviando…"')
+      assert.deepEqual(ocupados(), LIVRES)
+      assert.deepEqual(resultados, [])
+    })
+
+    it('o arquivo subiu, mas o pedido não foi de novo (a falha do banco): o rótulo e o campo voltam, com o aviso', async () => {
+      pedidoFalha = true
+      montarNaTela(pedidoQueVoltou(['comprovante']), 'armazenamento')
+      escolher(pdf('documento'))
+      await andar(() => chegadas > 0)
+      soltar(true)
+      await andar(() => !aTela().texto().includes('Enviando'))
+      assert.ok(aTela().texto().includes('Fotografar o documento'), aTela().texto())
+      assert.deepEqual(ocupados(), LIVRES)
+      assert.equal(aTela().achar((n) => n.props.role === 'alert').length, 1, 'o aviso da falha não apareceu')
+      assert.deepEqual(resultados, [])
+    })
+
+    it('a foto ainda sendo preparada no aparelho: o rótulo já diz que está enviando, como o campo', async () => {
+      montarNaTela(pedidoQueVoltou(['foto']), 'aparelho')
+      escolher(new File(['foto fictícia'], 'rosto.jpg', { type: 'image/jpeg' }))
+      await andar(() => chegadas > 0)
+      assert.ok(aTela().texto().includes('Enviando a foto…'), aTela().texto())
+      assert.deepEqual(ocupados(), { rotulo: true, apagado: true, campo: true })
+      soltar(true)
+      await andar(() => !aTela().texto().includes('Enviando'))
+      assert.deepEqual(resultados, ['ok'])
+      assert.deepEqual(ocupados(), LIVRES)
+    })
+  })
 })
