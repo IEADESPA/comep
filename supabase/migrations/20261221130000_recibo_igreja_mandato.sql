@@ -4,8 +4,11 @@
 -- Os dois pontos menores do recibo da igreja (#141, 20261209120000) que ficaram para depois da produção:
 --   * B1, o acesso "Recibos" acompanha o mandato. Até aqui ele valia até a data escolhida, mesmo que uma ata conferida
 --     depois encurtasse o mandato (a eleição parcial). Agora vale até a data escolhida OU até o fim do mandato em que
---     foi dado, o que vier antes (a data efetiva, interno.fim_do_acesso_recibos). Se esse mandato acaba, o acesso acaba
---     de vez: a ata de um mandato novo, separado, não o traz de volta (quem preside dá de novo). A data efetiva entra nos
+--     foi dado, o que vier antes (a data efetiva, interno.fim_do_acesso_recibos). O mandato é o da ata conferida em vigor
+--     no dia em que o acesso foi dado, sem juntar a ata seguinte (interno.fim_do_mandato_no_dia). Se esse mandato acaba,
+--     o acesso acaba de vez: a ata do mandato seguinte, mesmo a que começa no dia seguinte, não o traz de volta (quem
+--     preside dá de novo). O teto da data escolhida (interno.fim_do_mandato_da_igreja) passa a ser o fim do mandato de
+--     hoje, também sem juntar a ata seguinte, para a data escolhida não passar da efetiva. A data efetiva entra nos
 --     cinco lugares que olhavam só a data escolhida: interno.acesso_recibos_vale, interno.minhas_igrejas_dos_recibos (a
 --     data que quem tem o acesso vê), interno.quem_ve_os_recibos (a lista e os candidatos), interno.dar_acesso_recibos
 --     (o "já tem o acesso" e o limite de 2) e interno.igrejas_em_que_sou_parte (#173).
@@ -151,11 +154,42 @@ comment on table public.igreja_acessos_recibos is
   'Vale até a data escolhida ou até o fim do mandato em que foi dado (da ata conferida), o que vier antes (#149); acaba '
   'antes se quem preside tirar, se a pessoa sair da igreja ou deixar de ser associada. Nada se apaga.';
 
+-- O fim do mandato em vigor num dia: o da ata da diretoria conferida (e não arquivada) que cobre o dia, já com o
+-- encurtamento da eleição parcial (interno.recalcular_validade_da_ata). Não junta a ata do mandato seguinte, nem a que
+-- começa no dia seguinte (interno.cobertura_documento junta, porque mede se a igreja está em dia; aqui é o mandato).
+-- Sem ata que cubra o dia, não há data.
+create function interno.fim_do_mandato_no_dia(p_igreja_id uuid, p_dia date)
+returns date
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select max(d.valido_ate)
+  from public.igreja_documentos d
+  where d.igreja_id = p_igreja_id and d.tipo = 'ata_diretoria' and d.situacao = 'conferido' and d.arquivado_em is null
+    and d.valido_ate is not null and coalesce(d.valido_de, '-infinity'::date) <= p_dia and d.valido_ate >= p_dia;
+$$;
+comment on function interno.fim_do_mandato_no_dia(uuid, date) is
+  'O fim do mandato da igreja em vigor no dia (a ata da diretoria conferida que o cobre), sem juntar a ata seguinte (#149).';
+
+-- O teto da data do acesso (o "até" de quem preside e o fim que o "Quem vê" mostra): o fim do mandato de hoje, sem juntar
+-- a ata seguinte, para a data escolhida nunca passar da data efetiva. Só com a igreja em dia com a ata, como antes.
+create or replace function interno.fim_do_mandato_da_igreja(p_igreja_id uuid)
+returns date
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select interno.fim_do_mandato_no_dia(p_igreja_id, current_date)
+  where interno.situacao_igreja(p_igreja_id) ->> 'mandato_ate' is not null;
+$$;
+
 -- O último dia do acesso (a data efetiva): a data escolhida ou o fim do mandato em que ele foi dado, o que vier antes.
--- O fim do mandato é o da ata da diretoria conferida que valia no dia em que o acesso foi dado, com as que emendam nela
--- (a mesma conta do teto, interno.fim_do_mandato_da_igreja, que olha o dia de hoje): a ata que encurta o mandato encurta
--- o acesso, e o mandato que acabou não volta com a ata de um mandato novo. Sem a ata daquele dia, não há data (o acesso
--- não vale).
+-- O fim do mandato é o da ata da diretoria conferida em vigor no dia em que o acesso foi dado, sem juntar a ata seguinte
+-- (interno.fim_do_mandato_no_dia): a ata que encurta o mandato encurta o acesso, e o mandato que acabou não volta com a
+-- ata do mandato seguinte, nem com a que começa no dia seguinte. Sem a ata daquele dia, não há data (o acesso não vale).
 create function interno.fim_do_acesso_recibos(p_acesso public.igreja_acessos_recibos)
 returns date
 language sql
@@ -164,7 +198,7 @@ security definer
 set search_path = ''
 as $$
   select least(p_acesso.ate, m.fim)
-  from (select interno.cobertura_documento(p_acesso.igreja_id, 'ata_diretoria', p_acesso.criado_em::date) as fim) m
+  from (select interno.fim_do_mandato_no_dia(p_acesso.igreja_id, p_acesso.criado_em::date) as fim) m
   where m.fim is not null;
 $$;
 comment on function interno.fim_do_acesso_recibos(public.igreja_acessos_recibos) is
@@ -361,4 +395,5 @@ $$;
 -- ---------------------------------------------------------------------
 -- Permissões (as das funções redefinidas ficam como estavam: o "create or replace" as mantém)
 -- ---------------------------------------------------------------------
+revoke all on function interno.fim_do_mandato_no_dia(uuid, date) from public, anon, authenticated;
 revoke all on function interno.fim_do_acesso_recibos(public.igreja_acessos_recibos) from public, anon, authenticated;
