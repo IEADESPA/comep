@@ -19030,6 +19030,125 @@ button.config-item-nome:hover {
   color: var(--cor-marca-texto);
 }
 
+/* ---------- O toque no celular (#183) ----------
+   No celular, todo botão e link tem pelo menos 44 px de altura: quem tem dedo grande ou vista cansada acerta de
+   primeira. Só a altura do toque muda; a letra e as cores ficam. No computador (900 px ou mais) nada muda.
+   O bloco fica depois das regras que ele aumenta (.botao-linha, .interruptor, o nome do item de As listas). Só na tela:
+   a folha A4 tem menos de 900 px, e o papel (o recibo, a credencial) ficaria com os botões maiores. */
+@media screen and (max-width: 899.98px) {
+  /* os botões e os links de texto: a caixa cresce até 44 px, com o texto no meio da altura */
+  .botao-texto,
+  .botao-link,
+  .link-forte,
+  .link-pequeno {
+    min-height: 44px;
+  }
+
+  /* o link é de linha: sem virar caixa, a altura não vale (o botão já centraliza sozinho) */
+  a.botao-texto,
+  a.botao-link,
+  a.link-forte,
+  a.link-pequeno,
+  label.botao-texto {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  /* os botões de contorno: de 39 a 40 px para 44, com o texto no meio */
+  .botao-secundario,
+  .botao-perigo {
+    min-height: 44px;
+    padding-top: 9px;
+    padding-bottom: 9px;
+  }
+
+  .botao-branco {
+    height: 44px;
+  }
+
+  .botao-linha {
+    min-height: 44px;
+  }
+
+  /* "Ver o recibo nº…" de Minhas mensalidades, que no celular vira link */
+  .linha-mes-recibo {
+    min-height: 44px;
+  }
+
+  /* os links sozinhos na linha do quadro da credencial ("Ver a credencial (digital e impressão)" de Meu perfil e
+     "Enviar a foto do ministro"); o "Meu perfil" no meio da frase (.detalhe) fica como está */
+  [aria-labelledby='titulo-pendencias-credencial'] > p:not(.detalhe) > a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  /* a caixa de marcar: o rótulo inteiro é o alvo (tocar no texto marca); a linha única fica no meio dos 44 px */
+  .caixa-marcar {
+    min-height: 44px;
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
+
+  .aba-tela {
+    min-height: 44px;
+  }
+
+  /* a barra vermelha: as três abas e a marca (que volta ao Início) */
+  .abas-topo a {
+    height: 44px;
+  }
+
+  .topo-marca {
+    min-height: 44px;
+  }
+
+  /* A seta de voltar, o interruptor, o nome do item e o "trocar a pessoa": o alvo cresce para fora do desenho, com a
+     margem negativa, e nada na tela sai do lugar */
+  .voltar-celular {
+    min-width: 44px;
+    min-height: 44px;
+    align-items: center;
+    justify-content: center;
+    margin: -10px -10px -10px -16px;
+  }
+
+  /* a seta vai até a beira da tela: o anel do foco fica por dentro da caixa (senão o lado esquerdo é cortado), a 2 px
+     da borda, para não encostar no título ao lado */
+  .voltar-celular:focus-visible {
+    outline-offset: -5px;
+  }
+
+  /* a borda transparente é só alvo: o fundo fica no tamanho de antes (46 × 28 px) */
+  .interruptor {
+    width: 62px;
+    height: 44px;
+    margin: -8px;
+    border: 8px solid transparent;
+    background-clip: padding-box;
+  }
+
+  /* a regra do ligado troca o fundo pelo atalho `background:`, que volta o recorte ao padrão */
+  .interruptor[aria-checked='true'] {
+    background-clip: padding-box;
+  }
+
+  .interruptor:focus-visible {
+    outline-offset: -6px;
+  }
+
+  button.config-item-nome {
+    min-height: 44px;
+    margin-block: -6px;
+  }
+
+  .perfis-trocar {
+    width: 44px;
+    height: 44px;
+    margin: -4px;
+  }
+}
+
 @media (min-width: 900px) {
   .config-listas {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 270px;
