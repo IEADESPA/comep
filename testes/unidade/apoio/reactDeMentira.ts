@@ -145,8 +145,9 @@ type Elemento = { type: unknown; key?: string | null; props: Record<string, unkn
 /**
  * Monta uma tela: cada componente do projeto guarda o seu estado no lugar dele (a chave, ou a posição), como no React, e
  * sai quando some da tela. O foco do teclado segue as regras do navegador: vai para quem é tocado, para quem aparece com
- * `autoFocus` e para quem recebe o `focus()` de um ref; perde-se quando o elemento sai da tela ou fica desligado. O
- * `document` de mentira só tem o `activeElement`, o `body` e os eventos (a aba fica sempre à vista).
+ * `autoFocus` e para quem recebe o `focus()` de um ref (só o que o navegador foca: o botão, o campo e o link, não
+ * desligados, e o resto só com `tabIndex`); perde-se quando o elemento sai da tela ou fica desligado. O `document` de
+ * mentira só tem o `activeElement`, o `body` e os eventos (a aba fica sempre à vista).
  */
 export function montarTela(raiz: unknown) {
   const instancias = new Map<string, Instancia>()
@@ -192,6 +193,10 @@ export function montarTela(raiz: unknown) {
   }
 
   const todos = (nos: (No | string)[]): No[] => nos.flatMap((n) => (typeof n === 'string' ? [] : [n, ...todos(n.filhos)]))
+  /** O que o `focus()` do navegador alcança: um título ou uma caixa só com `tabIndex` (#199). */
+  const focavel = (n: No) =>
+    !n.props.disabled &&
+    (['button', 'input', 'select', 'textarea', 'summary'].includes(n.tipo as string) || (n.tipo === 'a' && n.props.href !== undefined) || n.props.tabIndex !== undefined)
   const texto = (n: No | string): string => (typeof n === 'string' ? n : n.filhos.map(texto).join(''))
 
   function desenhar() {
@@ -210,7 +215,7 @@ export function montarTela(raiz: unknown) {
       lugares = new Set(agora.map((n) => n.lugar))
       if (!agora.some((n) => n.lugar === foco && !n.props.disabled)) foco = null
       for (const n of agora) {
-        if (n.props.ref) (n.props.ref as { current: unknown }).current = { focus: () => void (foco = n.lugar), scrollIntoView() {}, click: () => clicarPeloRef(n) }
+        if (n.props.ref) (n.props.ref as { current: unknown }).current = { focus: () => void (focavel(n) && (foco = n.lugar)), scrollIntoView() {}, click: () => clicarPeloRef(n) }
         if (n.props.autoFocus && !antes.has(n.lugar)) foco = n.lugar
       }
       for (const instancia of ordem.values()) for (const efeito of instancia.efeitos.splice(0)) efeito()

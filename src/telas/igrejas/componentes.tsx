@@ -1,9 +1,9 @@
 // Peças das telas da igreja (Fase 5.5, partes 5 e 6), usadas pela secretaria (módulo Igrejas) e pelo pastor
 // presidente (Minha igreja): a situação, os documentos com as partes (até 25 MB cada), a diretoria com o mandato
 // ("mesmo mandato para todos", com exceção; vale o MENOR) e o envio de um documento.
-import { useEffect, useId, useState, type ReactNode } from 'react'
+import { useEffect, useId, useState, type ReactNode, type Ref } from 'react'
 import { Link, useLocation } from 'react-router'
-import { enquantoEnvia } from '../../componentes/enquantoEnvia'
+import { enquantoEnvia, useFocoDepoisDoEnvio } from '../../componentes/enquantoEnvia'
 import { Icone } from '../../componentes/Icone'
 import { Chip, Selo } from '../../componentes/Telas'
 import {
@@ -494,10 +494,11 @@ export function FormDiretoria({
 
 /**
  * A ata no alto (9.27 a 9.29): o ícone, o nome, o que ela é e a ação ("Abrir" a que já está lá; "Trocar" a escolhida).
+ * Com `ref`, a caixa recebe o foco do teclado (a ata que acabou de ser escolhida, #199).
  */
-export function CaixaDaAta({ titulo, sub, acao }: { titulo: string; sub: ReactNode; acao?: ReactNode }) {
+export function CaixaDaAta({ titulo, sub, acao, ref }: { titulo: string; sub: ReactNode; acao?: ReactNode; ref?: Ref<HTMLDivElement> }) {
   return (
-    <div className="caixa-ata">
+    <div className="caixa-ata" ref={ref} tabIndex={ref ? -1 : undefined}>
       <span className="caixa-ata-icone" aria-hidden="true">
         <Icone nome="documento" tamanho={18} />
       </span>
@@ -523,9 +524,18 @@ export function AtaEscolhida({
   titulo: string
   rotulo?: string
 }) {
-  if (arquivos.length === 0) return <EscolherArquivos arquivos={arquivos} aoMudar={aoMudar} rotulo={rotulo} />
+  // escolhida por aqui: o foco do teclado vai para a caixa, que toma o lugar do "Escolher" (#199, decisão de 21/12/2026)
+  const caixa = useFocoDepoisDoEnvio<HTMLDivElement>()
+  if (arquivos.length === 0) {
+    const escolheu = (a: ArquivoEscolhido[]) => {
+      caixa.pedir()
+      aoMudar(a)
+    }
+    return <EscolherArquivos arquivos={arquivos} aoMudar={escolheu} rotulo={rotulo} />
+  }
   return (
     <CaixaDaAta
+      ref={caixa.alvo}
       titulo={titulo}
       sub={`${textoDePartes(arquivos.length)} · escolhida`}
       acao={
