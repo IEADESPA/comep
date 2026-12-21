@@ -19,5 +19,9 @@ tirado dos diários; não conta a espera da verificação no GitHub. As tarefas 
 | 17/12/2026 | #161 | Diretoria das igrejas: o limite do nome | 2 | 0,6 | -70% |
 | 17/12/2026 | #171 | Diretoria das igrejas: avisar quando o acesso fica como está | 2 | 0,7 | -65% |
 | 17/12/2026 | #176 | Diretoria das igrejas: o presidente reeleito | 2 | 0,9 | -55% |
+| 17/12/2026 | #144 | Cobrança: os menores do portão (aproximado) | 5 | 3,3 | -34% |
+| 17/12/2026 | #175 | Cobrança: a liberação de 11/02 a 10/03 | 1,5 | 0,7 | -53% |
+| 17/12/2026 | #173 | O pagamento do modelo exclusivo | 2 | 1,2 | -40% |
+| 17/12/2026 | #157 | Cada um lê o que é do perfil dele | 3 | 1,3 | -57% |
 
-**Soma até 17/12/2026:** 39 h estimadas e 21,25 h reais (-46%).
+**Soma até 17/12/2026:** 50,5 h estimadas e 27,75 h reais (-45%).

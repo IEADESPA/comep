@@ -170,6 +170,76 @@ describe('a confirmação (o desenho aprovado: liberada em 26/04/2027)', () => {
     assert.equal(texto(textoDosAssociados(situacao({ ativos: 5, jubilados: 0 }), true)), '5 associados recebem. Gera na hora.')
     assert.equal(texto(textoDosAssociados(situacao({ ativos: 2, jubilados: 1 }), false)), '2 associados ativos: 1 recebe a cobrança; o jubilado, não. Gera na hora, ao liberar.')
   })
+
+  describe('a mensalidade de R$ 0,00 isenta (issue #172)', () => {
+    const zero = (tipo: 'mensal' | 'anual', v = 0) => (['presidente_igreja', 'nao_presidente'] as const).map((c) => valor(c, tipo, v))
+    const nadaPorMes = { primeira_competencia: null, mensalidades: 0, primeiro_vencimento: null }
+
+    it('os isentos não entram em quem recebe a cobrança', () => {
+      assert.equal(
+        texto(textoDosAssociados(situacao({ isentos: 12 }), false)),
+        '41 associados ativos: 26 recebem a cobrança; os 3 jubilados e os 12 isentos (R$ 0,00), não. Gera na hora, ao liberar.',
+      )
+      assert.equal(texto(textoDosAssociados(situacao({ jubilados: 0, isentos: 1 }), true)), '40 associados recebem; o isento (R$ 0,00), não. Gera na hora.')
+    })
+
+    it('com todas as mensalidades em R$ 0,00, nada nasce por causa do valor, e não porque o exercício acaba', () => {
+      const isentos = situacao({ valores: [...zero('mensal'), ...zero('anual')], isentos: 38 }, { ...nadaPorMes, vencimento_anual: null, anual: [] })
+      const nada = 'Nenhuma mensalidade nasce: as lançadas são de R$ 0,00 (isentas).'
+      assert.equal(texto(textoDasMensalidades(isentos)), nada)
+      assert.deepEqual(oQueVaiNascer(isentos).map(texto), [nada])
+      assert.equal(textoDoAnual(isentos, false), null)
+      assert.ok(mesesDoExercicio(isentos).every((m) => m.estado === 'nao-nasce'))
+    })
+
+    it('a isenção só da mensalidade: o plano anual nasce, e a tela diz', () => {
+      const soOAno = situacao({ valores: [...zero('mensal'), ...zero('anual', 240)] }, nadaPorMes)
+      assert.equal(
+        texto(textoDoAnual(soOAno, false) ?? []),
+        'Plano anual: cobre de maio a março, 11/12 do valor (R$ 302,50 e R$ 201,67), e vence em 10/05/2027.',
+      )
+      assert.deepEqual(oQueVaiNascer(soOAno).map(texto), [
+        'Nenhuma mensalidade nasce: as lançadas são de R$ 0,00 (isentas).',
+        'Plano anual: 11/12 do valor, vence em 10/05/2027.',
+      ])
+    })
+
+    it('a anuidade de uma categoria já vale e a da outra só deixa de ser zero em outubro: os dois vencimentos', () => {
+      const anual = [
+        { categoria: 'presidente_igreja' as const, inteiro: 480, valor: 440, mes_a_mes: false, vencimento: '2027-05-10' },
+        { categoria: 'nao_presidente' as const, inteiro: 0, valor: 120, mes_a_mes: true, vencimento: '2027-10-10' },
+      ]
+      assert.equal(
+        texto(textoDoAnual(situacao({}, { anual }), false) ?? []),
+        'Plano anual: cobre de maio a março, cada mês pelo valor em vigor nele (R$ 440,00 e R$ 120,00), e vence em 10/05/2027 ou 10/10/2027, conforme a categoria.',
+      )
+      assert.equal(
+        texto(textoDoAnual(situacao({}, { anual }), true) ?? []),
+        'Plano anual: cada mês pelo valor em vigor nele, vence em 10/05/2027 ou 10/10/2027, conforme a categoria.',
+      )
+      // o mesmo dia nas duas: diz uma vez só
+      const juntas = anual.map((a) => ({ ...a, vencimento: '2027-05-10' }))
+      assert.match(texto(textoDoAnual(situacao({}, { anual: juntas }), false) ?? []), /, e vence em 10\/05\/2027\.$/)
+    })
+
+    it('quando o exercício acaba, com uma categoria só isenta ou sem mensalidade nenhuma, o motivo é o fim do exercício', () => {
+      const umaPaga = [valor('presidente_igreja', 'mensal', 30), valor('nao_presidente', 'mensal', 0)]
+      for (const valores of [umaPaga, []]) {
+        assert.equal(
+          texto(textoDasMensalidades(situacao({ hoje: '2028-03-20', valores }, { ...nadaPorMes, vencimento_anual: null, anual: [] }))),
+          'Nada nasce em 2027/2028: as cobranças de 2028/2029 nascem em 01/04/2028, pela rotina.',
+        )
+      }
+    })
+
+    it('os meses do começo sem mensalidade a cobrar (R$ 0,00, ou nenhum valor ainda) não nascem por isso, e não porque o dia passou', () => {
+      const desdeOutubro = situacao({ hoje: '2027-04-05' }, { primeira_competencia: '2027-10-01', mensalidades: 6, primeiro_vencimento: '2027-10-10' })
+      assert.equal(
+        texto(textoDasMensalidades(desdeOutubro)),
+        '6 mensalidades, de outubro de 2027 a março de 2028; a 1ª vence em 10/10/2027. De abril a setembro não nascem: nenhuma categoria tem mensalidade a cobrar até lá.',
+      )
+    })
+  })
 })
 
 describe('antes da liberação', () => {

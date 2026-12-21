@@ -21,6 +21,7 @@ type Telas = {
   ContextoSessao: React.Context<ValorSessao | null>
   ExigePerfil: ComponentType<{ item: { caminho: string; perfis: readonly string[] }; children: ReactNode }>
   ExigeFuncao: ComponentType<{ caminho: string; children: ReactNode }>
+  Inicio: ComponentType
   Modulos: ComponentType
   MeuPedido: ComponentType
   MeuPerfil: ComponentType
@@ -33,6 +34,7 @@ describe('as telas com o cadastro que não chegou', () => {
       'telas-conta',
       `export { ContextoSessao } from './src/estado/contexto'
        export { ExigePerfil, ExigeFuncao } from './src/componentes/Rotas'
+       export { Inicio } from './src/telas/inicio/Inicio'
        export { Modulos } from './src/telas/inicio/Modulos'
        export { MeuPedido } from './src/telas/pedido/MeuPedido'
        export { MeuPerfil } from './src/telas/portal/MeuPerfil'`,
@@ -87,6 +89,16 @@ describe('as telas com o cadastro que não chegou', () => {
     // sem cadastro no Conselho, o Meu pedido e o Meu perfil continuam com o aviso de antes
     assert.match(desenhar(h(telas.MeuPedido), { tipo: 'sem_cadastro' }), /Cadastro não encontrado/)
     assert.match(desenhar(h(telas.MeuPerfil), { tipo: 'sem_cadastro' }), /Cadastro não encontrado/)
+  })
+
+  it('a aba Módulos do login sem cadastro: "Cadastro não encontrado", como no Início, e não o "Carregando…" sem fim (issue #179)', () => {
+    const semCadastro: ResultadoConta = { tipo: 'sem_cadastro' }
+    const html = desenhar(h(telas.Modulos), semCadastro)
+    assert.ok(!html.includes('Carregando'), html)
+    assert.ok(html.includes('Cadastro não encontrado') && html.includes('secretaria@exemplo.invalido'), html)
+    assert.equal(html, desenhar(h(telas.Inicio), semCadastro))
+    // enquanto a conta não chega, o "Carregando…" continua
+    assert.match(desenhar(h(telas.Modulos), null), /Carregando/)
   })
 })
 
