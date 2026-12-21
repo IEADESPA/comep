@@ -51,6 +51,9 @@ A rotina que apaga o documento da correção 30 dias depois da resposta (LGPD, r
 LANÇAMENTO digitada). Ela roda às 03h30 de Parauapebas. Sem ela, o documento já não abre depois do dia (a regra do balde
 bloqueia), mas o arquivo continua guardado: ligar no mesmo dia do lançamento.
 
+Se um dos dois scripts falhar, a última linha da saída diz o passo e o resumo do erro, sem segredo nenhum: é ela que
+se copia para pedir ajuda.
+
 Depois, rodar de novo o fluxo **Verificar e publicar** (Actions → Run workflow, na `main`). Conferir que `https://ieadespa.github.io/comep/` abre **sem** a faixa amarela e que `/comep/teste/` continua **com** ela.
 
 ### 2. Primeiros acessos e o "dia um"
