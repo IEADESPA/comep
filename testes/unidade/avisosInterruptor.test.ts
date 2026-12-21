@@ -8,12 +8,13 @@ import { after, afterEach, before, beforeEach, describe, it } from 'node:test'
 import { createElement as h, type ComponentType } from 'react'
 import { NAO_FOI_POSSIVEL } from '../../src/utilitarios/mensagemDeErro.ts'
 import { montar } from './apoio/montar.ts'
+import { gravarPreferencias, type GravacaoDePreferencias } from './apoio/preferenciasDeMentira.ts'
 import type { montarTela } from './apoio/reactDeMentira.ts'
 
 type Modulo = { PreferenciasDeAvisos: ComponentType<{ pessoaId: string; pastor: boolean }>; montarTela: typeof montarTela }
 type Escolhas = { tipos_desligados: string[]; silencio_noite: boolean }
 /** Um pedido parado no servidor de mentira: o banco grava (ou não) e responde quando o teste manda. */
-type Parado = { nome: string; mudanca: Partial<Escolhas>; responder: (status?: number) => Promise<void>; lido: Escolhas }
+type Parado = { nome: string; mudanca: GravacaoDePreferencias; responder: (status?: number) => Promise<void>; lido: Escolhas }
 
 const LER = 'minhas_preferencias_avisos'
 const MURAL = 'Avisos novos no mural'
@@ -45,7 +46,7 @@ describe('Meu perfil › Avisos: o interruptor e o que está gravado (P1)', () =
     globais.window = {}
     globalThis.fetch = ((endereco: RequestInfo | URL, init?: RequestInit) => {
       const nome = new URL(String(endereco)).pathname.replace('/rest/v1/rpc/', '')
-      const mudanca = init?.body ? ((JSON.parse(String(init.body)) as { p_dados?: Partial<Escolhas> }).p_dados ?? {}) : {}
+      const mudanca = init?.body ? ((JSON.parse(String(init.body)) as { p_dados?: GravacaoDePreferencias }).p_dados ?? {}) : {}
       return new Promise<Response>((chegou) => {
         // a leitura mostra o banco como estava quando o pedido chegou nele
         const lido = { ...banco }
@@ -54,7 +55,7 @@ describe('Meu perfil › Avisos: o interruptor e o que está gravado (P1)', () =
           mudanca,
           lido,
           responder: async (status = 200) => {
-            if (status === 200) banco = { ...banco, ...mudanca }
+            if (status === 200) banco = gravarPreferencias(banco, mudanca)
             const corpo = status !== 200 ? { code: 'XX000', message: 'falha de mentira' } : nome === LER ? { ativou_em: null, recusou_em: null, aparelhos: [], ...lido } : null
             chegou(new Response(JSON.stringify(corpo), { status, headers: { 'content-type': 'application/json' } }))
             await andar()
@@ -184,7 +185,7 @@ describe('Meu perfil › Avisos: o interruptor e o que está gravado (P1)', () =
     await gravacao().responder()
     await tocar(VOTACOES)
     const perdida = gravacao()
-    banco = { ...banco, ...perdida.mudanca }
+    banco = gravarPreferencias(banco, perdida.mudanca)
     await perdida.responder(500)
     await proximo(LER).responder()
     assert.deepEqual(banco.tipos_desligados, ['mural', 'votacoes'])

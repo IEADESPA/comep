@@ -278,11 +278,17 @@ describe('os avisos deste aparelho: ao sair do sistema (#101) e ao parar de rece
   }
   /** Abre Meu perfil › Avisos. */
   async function abrirMeusAvisos(pessoaId = 'p-ficticia') {
+    // a aba ouve a volta da pessoa à aba do navegador (#194): o documento de mentira, só enquanto ela está montada
+    Object.defineProperty(globalThis, 'document', { configurable: true, value: Object.assign(new EventTarget(), { visibilityState: 'visible' }) })
     const carregada = m.montarGancho(m.PreferenciasDeAvisos, { pessoaId, pastor: false })
     const aTela = () => carregada.atual.props as { carga: { situacao: string; dados: unknown }; children: (dados: unknown) => Elemento }
-    for (let i = 0; i < 500 && aTela().carga.situacao === 'carregando'; i++) await andar()
+    try {
+      for (let i = 0; i < 500 && aTela().carga.situacao === 'carregando'; i++) await andar()
+    } finally {
+      carregada.desmontar()
+      delete globais.document
+    }
     const dentro = aTela().children(aTela().carga.dados)
-    carregada.desmontar()
     const avisos = m.montarGancho(dentro.type as (props: unknown) => Elemento, dentro.props)
     await andar()
     return avisos

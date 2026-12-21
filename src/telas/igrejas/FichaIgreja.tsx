@@ -30,7 +30,7 @@ import { FormAcrescentarCargo, FormEleicaoParcial } from './MudancasDaDiretoria'
 import { cnpjValido, formatarCnpj, formatarData, formatarDataDeInstante, hojeIso } from '../../utilitarios/formatos'
 import { MANDE_AQUI, NOME_DO_ITEM, oQueSuspendeu, textoDosDiasParaMandar } from '../../utilitarios/regularizacao'
 import { Limitacoes } from './CadastrarIgreja'
-import { FaixaDoResultado, FormDocumento, LinhaDocumento, SeloNivel, type Concluir } from './componentes'
+import { ConferirNaPagina, FaixaDoResultado, FormDocumento, LinhaDocumento, SeloNivel, type Concluir } from './componentes'
 import { descreverSituacao, diretoriaEmVigor, type OpcaoMinistro } from './regras'
 import { FiliaisDaIgreja } from './Filiais'
 import { funcaoSemRepetir } from '../../utilitarios/funcaoNoVinculo'
@@ -453,9 +453,7 @@ function AbaDiretoria({
               {esperando.acrescentados.map((m) => m.cargo).join(', ')} · na ata de {formatarData(vigente.valido_de)}
             </span>
           </span>
-          <Link to={`/igrejas/conferir/documentos/diretoria/${vigente.id}`} className="botao">
-            Conferir
-          </Link>
+          <ConferirNaPagina id={vigente.id} />
         </section>
       )}
       {esperando?.parciais.map((p) => (
@@ -470,9 +468,7 @@ function AbaDiretoria({
               · posse em {formatarData(p.valido_de)}
             </span>
           </span>
-          <Link to={`/igrejas/conferir/documentos/diretoria/${p.id}`} className="botao">
-            Conferir
-          </Link>
+          <ConferirNaPagina id={p.id} />
         </section>
       ))}
       <section className="bloco" aria-labelledby="titulo-diretoria-vigor">

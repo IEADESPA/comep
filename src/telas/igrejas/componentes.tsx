@@ -2,6 +2,7 @@
 // presidente (Minha igreja): a situação, os documentos com as partes (até 25 MB cada), a diretoria com o mandato
 // ("mesmo mandato para todos", com exceção; vale o MENOR) e o envio de um documento.
 import { useEffect, useId, useState, type ReactNode } from 'react'
+import { Link, useLocation } from 'react-router'
 import { Icone } from '../../componentes/Icone'
 import { Chip, Selo } from '../../componentes/Telas'
 import {
@@ -29,6 +30,7 @@ import {
   contarAnos,
   datasDaLinha,
   diretoriaInicial,
+  ehParcial,
   faixaDoMandato,
   faltaNaDiretoria,
   membrosDaDiretoria,
@@ -91,13 +93,30 @@ const SELO_DOC = {
   recusado: { tipo: 'recusado', texto: 'Recusado' },
 } as const
 
-/** Um documento na lista, com o selo da secretaria e, para quem confere, Conferir e Recusar. */
+/**
+ * O "Conferir" que abre a página Conferir a diretoria (os cargos acrescentados e a eleição parcial) e leva junto de onde a
+ * pessoa veio: decidido, a página volta para cá (M1 do portão da #177). Da fila, ela volta para a fila.
+ */
+export function ConferirNaPagina({ id }: { id: string }) {
+  const { pathname } = useLocation()
+  return (
+    <Link to={`/igrejas/conferir/documentos/diretoria/${id}`} state={{ voltarPara: pathname }} className="botao">
+      Conferir
+    </Link>
+  )
+}
+
+/**
+ * Um documento na lista, com o selo da secretaria e, para quem confere, Conferir e Recusar. A eleição parcial esperando
+ * se confere na página Conferir a diretoria, que diz antes o que acontece com o acesso de presidente da igreja (#177).
+ */
 export function LinhaDocumento({ d, podeConferir, aoConcluir }: { d: DocumentoIgreja; podeConferir: boolean; aoConcluir: Concluir }) {
   const [recusando, setRecusando] = useState(false)
   const [motivo, setMotivo] = useState('')
   const [enviando, umaVez] = useUmaVez()
   const nome = nomeDoDocumento(d)
   const selo = SELO_DOC[d.situacao]
+  const naPagina = ehParcial(d)
   const decidir = (aceito: boolean) =>
     umaVez(async () => {
       const r = await conferirDocumentoIgreja(d.id, aceito, aceito ? '' : motivo)
@@ -118,7 +137,12 @@ export function LinhaDocumento({ d, podeConferir, aoConcluir }: { d: DocumentoIg
         <span className="linha-selo">
           <Selo tipo={selo.tipo}>{d.situacao === 'recusado' ? `Recusado: ${d.motivo_recusa ?? ''}` : selo.texto}</Selo>
         </span>
-        {podeConferir && d.situacao === 'pendente' && !recusando && (
+        {podeConferir && d.situacao === 'pendente' && naPagina && (
+          <span className="acoes-item">
+            <ConferirNaPagina id={d.id} />
+          </span>
+        )}
+        {podeConferir && d.situacao === 'pendente' && !naPagina && !recusando && (
           <span className="acoes-item">
             <button type="button" className="botao botao-secundario" disabled={enviando} onClick={() => setRecusando(true)}>
               Recusar
@@ -128,7 +152,7 @@ export function LinhaDocumento({ d, podeConferir, aoConcluir }: { d: DocumentoIg
             </button>
           </span>
         )}
-        {podeConferir && d.situacao === 'pendente' && recusando && (
+        {podeConferir && d.situacao === 'pendente' && !naPagina && recusando && (
           <form
             className="form-linha form-compacto"
             aria-label={`Recusar: ${nome}`}

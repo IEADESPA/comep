@@ -325,6 +325,41 @@ describe('Fase 5.5, parte 11 — as notificações', () => {
       )
     })
 
+    it('duas abas do navegador (#194): cada toque liga ou desliga só o tipo tocado, e o resto da lista fica', async () => {
+      const salvar = (dados: object) => chamar(candidato, 'select public.salvar_preferencias_avisos($1::jsonb)', [JSON.stringify(dados)])
+      const lista = async () =>
+        ((await chamar(candidato, 'select public.minhas_preferencias_avisos() as p')).rows[0] as { p: { tipos_desligados: string[]; silencio_noite: boolean } }).p
+      // a primeira escolha da pessoa, ainda sem as preferências guardadas
+      await salvar({ receber: { mural: false } })
+      assert.deepEqual((await lista()).tipos_desligados, ['mural'])
+      // a outra aba desligou as votações; esta desliga as assembleias: as votações continuam desligadas
+      await salvar({ receber: { votacoes: false } })
+      await salvar({ receber: { assembleias: false } })
+      assert.deepEqual((await lista()).tipos_desligados, ['assembleias', 'mural', 'votacoes'])
+      // religar um tipo não religa os outros; o mesmo toque duas vezes não repete o tipo na lista
+      await salvar({ receber: { mural: true, assembleias: false } })
+      assert.deepEqual((await lista()).tipos_desligados, ['assembleias', 'votacoes'])
+      // o silêncio à noite não muda com o toque num tipo
+      await salvar({ silencio_noite: false })
+      await salvar({ receber: { votacoes: true } })
+      const depois = await lista()
+      assert.deepEqual([depois.tipos_desligados, depois.silencio_noite], [['assembleias'], false])
+      // o aplicativo de antes da #194, ainda aberto num aparelho, manda a lista inteira: continua valendo
+      await salvar({ tipos_desligados: ['mural'] })
+      assert.deepEqual((await lista()).tipos_desligados, ['mural'])
+      for (const dados of [
+        { receber: ['mural'] },
+        { receber: { recado: false } },
+        { receber: { mural: 'não' } },
+        { receber: { mural: null } },
+        { receber: { mural: false }, tipos_desligados: [] },
+      ]) {
+        await assert.rejects(salvar(dados), erroComCodigo(BLOQUEADO_PELO_BANCO), JSON.stringify(dados))
+      }
+      assert.deepEqual((await lista()).tipos_desligados, ['mural'], 'o pedido recusado não muda nada')
+      await salvar({ receber: { mural: true }, silencio_noite: true })
+    })
+
     it('o aparelho inscrito ativa os avisos; o mesmo aparelho com outra pessoa passa para ela; cada um vê só os seus', async () => {
       await inscrever(m[0], 'https://fcm.googleapis.com/fcm/send/aparelho-1')
       const p = (await chamar(m[0], 'select public.minhas_preferencias_avisos() as p')).rows[0] as {

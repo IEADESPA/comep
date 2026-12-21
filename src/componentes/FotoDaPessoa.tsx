@@ -3,6 +3,7 @@ import { useLocation } from 'react-router'
 import { linkDoArquivo } from '../dados/pedidos'
 import { trocarFoto } from '../dados/portal'
 import { prepararFoto } from '../utilitarios/imagens'
+import { enquantoEnvia } from './enquantoEnvia'
 import { Icone } from './Icone'
 import { FotoOuIniciais } from './Telas'
 
@@ -46,7 +47,8 @@ export function BotaoFoto({
   }, [hash, key])
 
   async function novaFoto(arquivo: File | undefined) {
-    if (!arquivo) return
+    // o campo não fica desligado no envio (#195): o arquivo que chega sem o clique (arrastado até ele) espera a vez
+    if (!arquivo || enviando) return
     setEnviando(true)
     const pronto = await prepararFoto(arquivo)
     if ('erro' in pronto) concluir({ erro: pronto.erro }, '', { recarregar: false })
@@ -65,7 +67,7 @@ export function BotaoFoto({
           type="file"
           accept="image/*"
           className="somente-leitor"
-          disabled={enviando}
+          {...enquantoEnvia(enviando)}
           onChange={(e) => {
             void novaFoto(e.target.files?.[0])
             // sem isto, escolher de novo a mesma foto (depois de uma falha da internet) não faria nada

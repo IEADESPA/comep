@@ -1,8 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Resultado } from '../dados/cliente'
 import { GRAVACAO_SEM_RESPOSTA, NAO_FOI_POSSIVEL } from '../utilitarios/mensagemDeErro'
+import { useCarregar } from './useCarregar'
 
 const NAO_MUDOU = 'A sua escolha não mudou.'
+/**
+ * O máximo que a aba fica no "Carregando…" (#194): a espera das gravações a caminho e a leitura, juntas. Cada gravação
+ * pode esperar o banco até 30 s, e a leitura vem depois delas; sem o limite, eram 30 s por toque, mais a leitura.
+ */
+const ESPERA_MAXIMA = 30_000
 
 /** Para comparar: o banco devolve as listas em outra ordem. */
 const emOrdem = (valor: unknown) => String(Array.isArray(valor) ? [...valor].sort() : valor)
@@ -27,20 +33,59 @@ function filaDe(assunto: string): Fila {
 /** Mudou quem está conectado: a escolha que esperava a vez não vai com o login da outra pessoa, e o aviso não é dela. */
 export const esquecerEscolhas = () => filas.clear()
 
-/** Lê as escolhas do banco depois das gravações a caminho; se entrou outra enquanto lia, lê de novo. */
-export async function lerEscolhas<T>(assunto: string, ler: () => Promise<T>): Promise<T> {
-  for (;;) {
-    const { ultima } = filaDe(assunto)
-    await ultima
-    const lido = await ler()
-    if (filaDe(assunto).ultima === ultima) return lido
+/**
+ * Lê as escolhas do banco depois das gravações a caminho; se entrou outra enquanto lia, lê de novo. Passou da
+ * ESPERA_MAXIMA: desiste, com o erro da leitura (a tela mostra o "Tentar de novo").
+ */
+async function lerEscolhas<T>(assunto: string, ler: () => Promise<Resultado<T>>): Promise<Resultado<T>> {
+  const desistiu: Resultado<T> = { dados: null, erro: NAO_FOI_POSSIVEL }
+  let esgotou = false
+  let relogio: ReturnType<typeof setTimeout> | undefined
+  const tempo = new Promise<Resultado<T>>((acabou) => {
+    relogio = setTimeout(() => {
+      esgotou = true
+      acabou(desistiu)
+    }, ESPERA_MAXIMA)
+  })
+  const leitura = (async () => {
+    for (;;) {
+      const { ultima } = filaDe(assunto)
+      await ultima
+      // ninguém mais espera esta leitura: não vai ao banco
+      if (esgotou) return desistiu
+      const lido = await ler()
+      if (esgotou || filaDe(assunto).ultima === ultima) return lido
+    }
+  })()
+  try {
+    return await Promise.race([leitura, tempo])
+  } finally {
+    clearTimeout(relogio)
   }
+}
+
+/**
+ * As escolhas gravadas, para a aba que mostra os interruptores (Privacidade e Avisos): a leitura espera as gravações a
+ * caminho, e a aba lê de novo quando a pessoa volta a ela no navegador, porque outra aba (ou outro aparelho) pode ter
+ * mudado a escolha (#194; como o Como pagar e o sino). Devolve a carga e o `recarregar`, como o `useCarregar`.
+ */
+export function useEscolhasGravadas<T>(assunto: string, ler: () => Promise<Resultado<T>>) {
+  const [carga, recarregar] = useCarregar(() => lerEscolhas(assunto, ler), { manterNaFalhaDaRecarga: true })
+  useEffect(() => {
+    const aoVoltar = () => {
+      if (document.visibilityState === 'visible') recarregar()
+    }
+    document.addEventListener('visibilitychange', aoVoltar)
+    return () => document.removeEventListener('visibilitychange', aoVoltar)
+  }, [recarregar])
+  return [carga, recarregar] as const
 }
 
 /**
  * Os interruptores que gravam no toque (Meu perfil › Avisos, #179, e Privacidade, #181): mudam na hora e, quando o banco
  * responde, mostram o que está gravado. Se a gravação falhou, voltam, a mensagem diz que a escolha não mudou, e a recarga
- * confere (a gravação sem resposta a tempo pode ter chegado). O `gravado` vem do `lerEscolhas`, com o mesmo assunto.
+ * confere (a gravação sem resposta a tempo pode ter chegado). O `gravado` vem do `useEscolhasGravadas`, com o mesmo
+ * assunto. Cada toque muda um campo só, e só ele vai ao banco: o que outra aba mudou nos outros campos fica (#194).
  * Devolve as escolhas, o `escolher` e a mensagem.
  */
 export function useEscolhas<E extends object>(
