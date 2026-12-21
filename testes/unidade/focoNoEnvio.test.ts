@@ -61,6 +61,8 @@ describe('o foco do teclado no envio do arquivo (#195)', () => {
         return deuCerto ? Response.json({ Key: 'x', path: 'x', id: 'x' }) : Response.json({ statusCode: '500', error: 'x', message: 'falha de mentira' }, { status: 500 })
       }
       if (url.pathname === '/rest/v1/credenciais') return Response.json([])
+      // o link de 10 minutos para abrir o arquivo da ata anexada
+      if (url.pathname.startsWith('/storage/v1/object/sign/')) return Response.json({ signedURL: `${url.pathname.replace('/storage/v1', '')}?token=x` })
       return new Response(null, { status: 204 })
     }
     m = await montar<Modulo>(
@@ -164,5 +166,46 @@ describe('o foco do teclado no envio do arquivo (#195)', () => {
     assert.deepEqual(r.antes, { foco: 'Anexar a ata oficial em PDF', abre: true })
     assert.deepEqual(r.durante, { foco: 'Enviando…', abre: false, indisponivel: true })
     assert.deepEqual(r.depois, { foco: 'Anexar a ata oficial em PDF', abre: true, indisponivel: false })
+  })
+
+  /** A ata como o Fechamento a mostra, com outro botão na tela: a leitura de novo, depois do envio, traz a ata anexada. */
+  let ata: Ata
+  function Fechamento() {
+    const aoConcluir = (r: { erro: string | null }) => {
+      concluidos.push(r)
+      if (r.erro === null) anexada()
+    }
+    return h('div', null, h('button', { type: 'button' }, 'Outro botão'), h(m.AtaOficial, { e: ENCONTRO, ata, aoConcluir }))
+  }
+  function anexada() {
+    ata = { ...ATA_ASSINADA, arquivo_caminho: 'e-ficticio/ata-1.pdf' }
+    aTela().redesenhar()
+  }
+
+  it('a ata oficial que foi (decisão de 21/12/2026): o foco vai para o arquivo anexado, que toma o lugar do botão', async () => {
+    ata = ATA_ASSINADA
+    montarNaTela(h(Fechamento))
+    aTela().clicar(campo())
+    ;(campo().props.onChange as (e: unknown) => void)({ target: { files: [new File(['%PDF-1.4 fictício'], 'ata.pdf', { type: 'application/pdf' })], value: 'ata.pdf' } })
+    await andar(() => chegou)
+    soltar(true)
+    await andar(() => concluidos.length > 0)
+    await andar()
+    assert.deepEqual(concluidos.map((r) => r.erro), [null])
+    assert.equal(aTela().foco, 'Abrir a ata assinada (arquivo)')
+  })
+
+  it('a ata que chega anexada sem o envio daqui (a tela lida de novo, ou aberta assim) não leva o foco', async () => {
+    ata = ATA_ASSINADA
+    montarNaTela(h(Fechamento))
+    aTela().clicar(aTela().botao('Outro botão'))
+    anexada()
+    await andar()
+    assert.ok(aTela().texto().includes('Abrir a ata assinada (arquivo)'), aTela().texto())
+    assert.equal(aTela().foco, 'Outro botão')
+    aTela().desmontar()
+    montarNaTela(h(Fechamento))
+    await andar()
+    assert.equal(aTela().foco, null)
   })
 })

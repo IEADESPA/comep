@@ -529,6 +529,8 @@ function TextoParaWord({
 /** A ata oficial (feita no Word, assinada e registrada no cartório): aqui fica só o PDF. Exportada para o teste do foco (#195). */
 export function AtaOficial({ e, ata, aoConcluir }: { e: EncontroCompleto; ata: Ata | null; aoConcluir: Concluir }) {
   const [enviando, umaVez] = useUmaVez()
+  // anexada por este botão (e não pela tela lida de novo): o foco do teclado vai para o arquivo (#195, decisão de 21/12/2026)
+  const [anexou, setAnexou] = useState(false)
   const assinada = Boolean(ata?.assinada_secretario_em && ata?.assinada_presidente_em)
   const assembleia = e.tipo !== 'reuniao_mensal'
   return (
@@ -545,7 +547,7 @@ export function AtaOficial({ e, ata, aoConcluir }: { e: EncontroCompleto; ata: A
             <strong>Ata da {nomeCurto(e)}</strong>
             <span className="detalhe">anexada · a ata oficial, registrada</span>
           </span>
-          <LinkArquivo caminho={ata.arquivo_caminho} />
+          <LinkArquivo caminho={ata.arquivo_caminho} focar={anexou} />
         </div>
       ) : assinada ? (
         <>
@@ -564,7 +566,9 @@ export function AtaOficial({ e, ata, aoConcluir }: { e: EncontroCompleto; ata: A
                 void umaVez(async () => {
                   const pronto = await prepararComprovante(arquivo)
                   if ('erro' in pronto) return aoConcluir({ erro: pronto.erro }, '')
-                  aoConcluir(await anexarArquivoAta(e.id, pronto.blob, pronto.extensao), 'Ata oficial anexada.')
+                  const r = await anexarArquivoAta(e.id, pronto.blob, pronto.extensao)
+                  if (r.erro === null) setAnexou(true)
+                  aoConcluir(r, 'Ata oficial anexada.')
                 })
               }}
             />
