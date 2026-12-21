@@ -54,22 +54,28 @@ export function BotaoFoto({
     setEnviando(false)
   }
 
+  // o aviso fica fora do <label> (senão entraria no nome do campo) e já na tela antes do envio, para o leitor de tela ler
   return (
-    <label className="botao botao-secundario botao-arquivo botao-com-icone">
-      <Icone nome="camera" tamanho={18} />
-      {temFoto ? 'Trocar foto' : 'Enviar foto'}
-      <input
-        ref={campo}
-        type="file"
-        accept="image/*"
-        className="somente-leitor"
-        disabled={enviando}
-        onChange={(e) => {
-          void novaFoto(e.target.files?.[0])
-          // sem isto, escolher de novo a mesma foto (depois de uma falha da internet) não faria nada
-          e.target.value = ''
-        }}
-      />
-    </label>
+    <>
+      <label className="botao botao-secundario botao-arquivo botao-com-icone">
+        <Icone nome="camera" tamanho={18} />
+        {enviando ? 'Enviando…' : temFoto ? 'Trocar foto' : 'Enviar foto'}
+        <input
+          ref={campo}
+          type="file"
+          accept="image/*"
+          className="somente-leitor"
+          disabled={enviando}
+          onChange={(e) => {
+            void novaFoto(e.target.files?.[0])
+            // sem isto, escolher de novo a mesma foto (depois de uma falha da internet) não faria nada
+            e.target.value = ''
+          }}
+        />
+      </label>
+      <span className="somente-leitor" role="status">
+        {enviando ? 'Enviando a foto…' : ''}
+      </span>
+    </>
   )
 }
