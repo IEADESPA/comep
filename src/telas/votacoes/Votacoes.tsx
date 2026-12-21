@@ -34,6 +34,7 @@ import { useCarregar } from '../../estado/useCarregar'
 import { useUmaVez } from '../../estado/useUmaVez'
 import { doCampoDataHora, paraCampoDataHora } from '../../utilitarios/encontros'
 import { formatarDataHora } from '../../utilitarios/formatos'
+import { semEnterSegurado } from '../../utilitarios/teclado'
 
 type Retorno = { sucesso?: string; erro?: string }
 
@@ -476,6 +477,7 @@ function FormVoto({ v, aoConcluir }: { v: Votacao; aoConcluir: (r: { erro: strin
     <form
       aria-label="Seu voto"
       className="painel"
+      onKeyDown={semEnterSegurado}
       onSubmit={(e) => {
         e.preventDefault()
         if (!confirmando) return setConfirmando(true)

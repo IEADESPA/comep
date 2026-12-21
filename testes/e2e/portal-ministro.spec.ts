@@ -59,6 +59,37 @@ test.describe('ministro fictício (sessão guardada)', () => {
     // a troca da foto fica no teste de baixo, com um ministro novo a cada rodada: a própria pessoa troca a foto
     // até 10 vezes por dia, e este ministro fictício é o mesmo em todas as rodadas
   })
+
+  test('uma busca que falha avisa só na aba que usa, e as outras abrem (#181)', async ({ page }) => {
+    const valores = '**/rest/v1/vw_valores_vigentes*'
+    await page.route(valores, (rota) => rota.fulfill({ status: 500, json: { code: 'XX000', message: 'Falha simulada no teste.' } }))
+    await page.goto('meu-perfil/comep')
+    const aviso = page.getByRole('alert').filter({ hasText: 'Não carregou: os valores da contribuição.' })
+    await expect(aviso).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'A sua situação no COMEP' })).toBeVisible()
+    await page.getByRole('navigation', { name: 'Partes do meu perfil' }).getByRole('link', { name: 'Privacidade' }).click()
+    await expect(page.getByRole('switch', { name: 'Receber avisos pelo WhatsApp' })).toBeVisible()
+    await expect(aviso).toHaveCount(0)
+    await page.goto('meu-perfil/comep')
+    await expect(aviso).toBeVisible()
+    await page.unroute(valores)
+    await aviso.getByRole('button', { name: 'Tentar de novo' }).click()
+    await expect(aviso).toHaveCount(0)
+    await expect(page.getByText('R$ 20,00 por mês')).toBeVisible()
+  })
+
+  test('Privacidade: a escolha que não foi gravada volta, e a tela diz que não mudou (#181)', async ({ page }) => {
+    await page.route('**/rest/v1/rpc/salvar_privacidade*', (rota) => rota.fulfill({ status: 400, json: { code: 'P0001', message: 'Falha simulada no teste.' } }))
+    await page.goto('meu-perfil/privacidade')
+    for (const nome of ['Receber avisos pelo WhatsApp', /aniversariantes/]) {
+      const escolha = page.getByRole('switch', { name: nome })
+      await expect(escolha).toBeVisible()
+      const gravado = String(await escolha.getAttribute('aria-checked'))
+      await escolha.click()
+      await expect(page.getByRole('alert')).toHaveText('Falha simulada no teste. A sua escolha não mudou.')
+      await expect(escolha).toHaveAttribute('aria-checked', gravado)
+    }
+  })
 })
 
 test('o ministro troca a foto e pede troca de igreja, a secretaria aprova; o ministro troca a própria senha', async ({ page }, info) => {

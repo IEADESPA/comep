@@ -42,6 +42,9 @@ function dentroDoBloco(css: string, inicio: number): string {
   return css.slice(inicio)
 }
 
+/** As regras de todos os @media print do arquivo. */
+const regrasDaImpressao = () => [...CSS.matchAll(/@media print\s*\{/g)].flatMap((bloco) => regrasDeCima(dentroDoBloco(CSS, bloco.index + bloco[0].length)))
+
 const CORES = new Set(['color', 'background', 'background-color'])
 
 describe('estilos.css', () => {
@@ -91,14 +94,23 @@ describe('estilos.css', () => {
     // esconder o seletor de função ("Contribuições · Situação dos ministros · 6 funções"), o recibo saía com uma
     // primeira página só com ele.
     const escondidos = new Set<string>()
-    for (const bloco of CSS.matchAll(/@media print\s*\{/g)) {
-      for (const r of regrasDeCima(dentroDoBloco(CSS, bloco.index + bloco[0].length))) {
-        if (!/(?:^|;)\s*display\s*:\s*none\s*!important/.test(r.corpo)) continue
-        for (const s of r.seletor.split(',')) escondidos.add(s.trim())
-      }
+    for (const r of regrasDaImpressao()) {
+      if (!/(?:^|;)\s*display\s*:\s*none\s*!important/.test(r.corpo)) continue
+      for (const s of r.seletor.split(',')) escondidos.add(s.trim())
     }
     for (const seletor of ['.faixa-teste', '.topo', '.lateral', '.nao-imprimir', '.seletor-funcao']) {
       assert.ok(escondidos.has(seletor), `${seletor} não some na impressão`)
     }
+  })
+  it('no papel, a credencial não sai enquanto a foto dela não está pronta, nem pelo Ctrl+P (16/12/2026, #163)', () => {
+    const escondem = regrasDaImpressao()
+      .filter((r) => /(?:^|;)\s*visibility\s*:\s*hidden/.test(r.corpo))
+      .map((r) => r.seletor.replace(/\s+/g, ' '))
+    const oCartao = escondem.find((s) => s.endsWith(':has(.cr-foto:not(.cr-foto-pronta))'))
+    assert.ok(oCartao, escondem.join(' | '))
+    // a folha de impressão, a credencial da ficha (e a da secretaria) e a Minha credencial
+    for (const classe of ['.par-impressao', '.credencial-dupla', '.credencial-nova']) assert.ok(oCartao.includes(classe), classe)
+    // o "sem foto" some por uma regra à parte: o navegador que não conhece :has() ignora a regra inteira em que ele está
+    assert.ok(escondem.includes('.cr-foto span'), escondem.join(' | '))
   })
 })

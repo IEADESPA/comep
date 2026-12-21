@@ -83,6 +83,9 @@ export function estadoDaCobranca(c: Cobranca, hoje: string): 'paga' | 'conferenc
   return c.vencimento < hoje ? 'vencida' : 'a_vencer'
 }
 
+/** Ainda se paga: é o que o "Informar pagamento" mostra. */
+export const estaEmAberto = (c: Cobranca, hoje: string): boolean => ['vencida', 'a_vencer'].includes(estadoDaCobranca(c, hoje))
+
 // ---------- O associado ----------
 
 /** As do exercício e também as que ficaram em aberto de exercícios anteriores (para poder pagar). */

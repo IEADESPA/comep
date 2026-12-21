@@ -3,13 +3,15 @@
 import type { PGlite } from '@electric-sql/pglite'
 import assert from 'node:assert/strict'
 import { before, describe, it } from 'node:test'
+import { MODELO_EM_BRANCO } from '../../src/utilitarios/modeloCredencial.ts'
 import { como, criarBanco, criarUsuario, darPerfil, erroComCodigo } from './ambiente.ts'
 
 const SEM_PERMISSAO = '42501'
 const BLOQUEADO_PELO_BANCO = 'P0001'
 const FORA_DA_REGRA = '23514'
 
-const MODELO = { versao: 1, frente: { fundo: '#ffffff', elementos: [{ id: 'nome', tipo: 'texto', texto: '{nome}' }] }, verso: { fundo: '#ffffff', elementos: [] } }
+// só o que não pode faltar (o banco recusa um desenho sem os obrigatórios)
+const MODELO = MODELO_EM_BRANCO
 
 describe('Fase 3.4 — modelo da credencial', () => {
   let db: PGlite

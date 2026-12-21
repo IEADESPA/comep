@@ -83,7 +83,11 @@ test('a tesouraria gera as cobranças; o associado escolhe a anuidade e informa 
   await trocarPara(page, associado)
   await page.goto('minhas-mensalidades')
   await expect(page.getByRole('list', { name: 'Contribuições do exercício' }).getByRole('listitem')).toHaveCount(meses)
+  // a troca pergunta antes (#182), e a mensalidade marcada antes dela não vai no informe
+  await page.getByRole('button', { name: 'Pagar', exact: true }).first().click()
+  await expect(page.getByRole('heading', { name: 'Informar pagamento' })).toBeFocused()
   await page.getByRole('button', { name: 'Prefiro pagar o ano inteiro (anuidade)' }).click()
+  await page.getByRole('button', { name: 'Confirmar — mudar para o plano anual' }).click()
   await expect(mensagemNaTela(page, 'Plano anual escolhido')).toBeVisible()
   const lista = page.getByRole('list', { name: 'Contribuições do exercício' })
   await expect(lista.getByRole('listitem')).toHaveCount(1)
@@ -95,7 +99,7 @@ test('a tesouraria gera as cobranças; o associado escolhe a anuidade e informa 
   await expect(page.getByRole('alert')).toContainText('Envie o comprovante')
   await page.getByLabel(/^Comprovante/).setInputFiles(COMPROVANTE)
   await page.getByRole('button', { name: 'Informar pagamento' }).click()
-  await expect(mensagemNaTela(page, 'Pagamento informado. A tesouraria vai conferir.')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Informar pagamento' }).getByRole('status')).toHaveText('Pagamento informado. A tesouraria vai conferir.')
   await expect(lista).toContainText('Aguardando a tesouraria')
 
   // 3. A tesouraria confere o comprovante e confirma (o Financeiro abre nos comprovantes)

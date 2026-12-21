@@ -8,8 +8,12 @@ export type { Carga, OpcoesDaCarga } from '../utilitarios/carga'
  * Busca dados ao abrir a tela. `recarregar()` busca de novo mantendo os dados atuais na tela
  * até chegar a resposta (sem piscar "Carregando…" depois de cada ação). Com `manterNaFalhaDaRecarga`,
  * a recarga que falha também mantém os dados (e o que foi digitado), com o erro num aviso.
+ * `ajustar()` põe na tela o que acabou de ser gravado: vale até a recarga chegar, e fica se ela falhar.
  */
-export function useCarregar<T>(buscar: () => Promise<Resultado<T>>, opcoes: OpcoesDaCarga = {}): [Carga<T>, () => void] {
+export function useCarregar<T>(
+  buscar: () => Promise<Resultado<T>>,
+  opcoes: OpcoesDaCarga = {},
+): [Carga<T>, () => void, (mudar: (dados: T) => T) => void] {
   const [carga, setCarga] = useState<Carga<T>>({ situacao: 'carregando' })
   const [versao, setVersao] = useState(0)
 
@@ -28,5 +32,6 @@ export function useCarregar<T>(buscar: () => Promise<Resultado<T>>, opcoes: Opco
   }, [versao])
 
   const recarregar = useCallback(() => setVersao((v) => v + 1), [])
-  return [carga, recarregar]
+  const ajustar = useCallback((mudar: (dados: T) => T) => setCarga((c) => (c.situacao === 'ok' ? { ...c, dados: mudar(c.dados) } : c)), [])
+  return [carga, recarregar, ajustar]
 }

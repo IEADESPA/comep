@@ -72,3 +72,13 @@ export function resumoDasFolhas<T>(folhas: readonly Folha<T>[]): string {
   if (inteiras.length === 1) return completa ? '1' : `1, com ${ultima} no alto`
   return completa ? String(inteiras.length) : `${inteiras.length} (a última com ${ultima} no alto)`
 }
+
+/** As pendências (a conta é do banco, vw_pendencias_credencial) que não deixam imprimir; as outras só avisam. */
+const IMPEDEM_A_IMPRESSAO = ['Sem foto', 'Sem CPF']
+
+/** O que falta no cadastro para a credencial poder ser impressa (decisão de 16/12/2026); vazio = pode. */
+export const faltasParaImprimir = (c: { pendencias: string[] }): string[] => c.pendencias.filter((p) => IMPEDEM_A_IMPRESSAO.includes(p))
+
+/** A imagem da foto chegou inteira? Nula = o endereço dela ainda não veio; largura zero = deu erro ao carregar. */
+export const fotoCarregou = (img: Pick<HTMLImageElement, 'complete' | 'naturalWidth'> | null): boolean =>
+  img !== null && img.complete && img.naturalWidth > 0

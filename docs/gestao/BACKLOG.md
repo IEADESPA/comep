@@ -1,6 +1,6 @@
 # Backlog
 
-> Gerado do GitHub (issues e milestones) em 17/12/2026 11:41 por `C:/MCP/bancada/gestao/sincronizar-backlog.mjs`.
+> Gerado do GitHub (issues e milestones) em 17/12/2026 17:59 por `C:/MCP/bancada/gestao/sincronizar-backlog.mjs`.
 > Não edite à mão: mude a issue no GitHub e rode o script de novo. Regras: `C:/MCP/bancada/gestao/`.
 
 ## Iniciação e planejamento — 14/11/2026
@@ -70,7 +70,7 @@ Situação: 1 de 7 tarefas feitas. Estimado: 12,5 h; real: 0 h.
 
 ## Onda 1 — Financeiro automático e prazos — 31/12/2026
 
-Situação: 13 de 20 tarefas feitas. Estimado: 84,5 h; real: 11,7 h.
+Situação: 13 de 21 tarefas feitas. Estimado: 86,5 h; real: 15 h.
 
 | # | Tarefa | Prioridade | Estimativa | Real | Situação |
 | --- | --- | --- | --- | --- | --- |
@@ -80,6 +80,7 @@ Situação: 13 de 20 tarefas feitas. Estimado: 84,5 h; real: 11,7 h.
 | [#132](https://github.com/IEADESPA/comep/issues/132) | O aplicativo instalado: guardar as telas e avisar a versão nova sem perder o que foi digitado | Should | 4 h | — | aberta |
 | [#160](https://github.com/IEADESPA/comep/issues/160) | Diretoria das igrejas: a dúvida sobre quem preside vira pendência da secretaria, com prazo de 7 dias | Should | 4 h | — | aberta |
 | [#177](https://github.com/IEADESPA/comep/issues/177) | Diretoria das igrejas: conferir a eleição parcial pela aba Documentos mostra o que acontece com o acesso | Should | 1,5 h | — | aberta |
+| [#193](https://github.com/IEADESPA/comep/issues/193) | Avisos da diretoria: chegar também a quem tem o cargo só pelo mandato | Should | 2 h | — | aberta |
 | [#149](https://github.com/IEADESPA/comep/issues/149) | Recibo da igreja: o acesso acompanha o mandato e o CNPJ do COMEP fica guardado no recibo | Could | 3 h | — | aberta |
 | [#127](https://github.com/IEADESPA/comep/issues/127) | Onda 1: as telas do recibo numerado e da busca da igreja (rodada 39) | Must | 10 h | — | feita |
 | [#128](https://github.com/IEADESPA/comep/issues/128) | Onda 1: a cobrança automática das mensalidades, liberada depois da assembleia que fixa os valores | Must | 8 h | — | feita |
@@ -87,7 +88,7 @@ Situação: 13 de 20 tarefas feitas. Estimado: 84,5 h; real: 11,7 h.
 | [#157](https://github.com/IEADESPA/comep/issues/157) | Segurança: itens P2-01, P2-04 e P3-01 da bancada privada | Must | 3 h | 1 h | feita |
 | [#141](https://github.com/IEADESPA/comep/issues/141) | O recibo para a igreja (credencial do modelo exclusivo) | Should | — | — | feita |
 | [#142](https://github.com/IEADESPA/comep/issues/142) | O sino desmarca o aviso já lido quando a leitura chega depois do toque | Should | 1,5 h | 2,1 h | feita |
-| [#144](https://github.com/IEADESPA/comep/issues/144) | Cobrança: os menores do portão (a trava R2 depois da liberação, o dia de vencimento mudado e os limites sem teste) | Should | 5 h | — | feita |
+| [#144](https://github.com/IEADESPA/comep/issues/144) | Cobrança: os menores do portão (a trava R2 depois da liberação, o dia de vencimento mudado e os limites sem teste) | Should | 5 h | 3,3 h | feita |
 | [#147](https://github.com/IEADESPA/comep/issues/147) | Diretoria: os menores da reconferência 2 (o nome do cargo de presidente, o acesso na parcial e os testes que faltam) | Should | 4 h | 4,8 h | feita |
 | [#161](https://github.com/IEADESPA/comep/issues/161) | Diretoria das igrejas: o limite do nome que sobrou da #147 (bancada privada) | Should | 2 h | 0,6 h | feita |
 | [#171](https://github.com/IEADESPA/comep/issues/171) | Diretoria das igrejas: avisar a secretaria quando o nome na ata deixa o acesso como está | Should | 2 h | 0,7 h | feita |
@@ -97,7 +98,7 @@ Situação: 13 de 20 tarefas feitas. Estimado: 84,5 h; real: 11,7 h.
 
 ## Estabilização e LGPD — 31/01/2027
 
-Situação: 5 de 20 tarefas feitas. Estimado: 101,5 h; real: 2,3 h.
+Situação: 5 de 23 tarefas feitas. Estimado: 104,5 h; real: 2,3 h.
 
 | # | Tarefa | Prioridade | Estimativa | Real | Situação |
 | --- | --- | --- | --- | --- | --- |
@@ -114,8 +115,11 @@ Situação: 5 de 20 tarefas feitas. Estimado: 101,5 h; real: 2,3 h.
 | [#180](https://github.com/IEADESPA/comep/issues/180) | A Auditoria como foi aprovada: busca, período, frases e o antes e o depois | Should | 12 h | — | aberta |
 | [#181](https://github.com/IEADESPA/comep/issues/181) | Meu perfil: o resultado perto do botão, e uma falha não derruba as abas | Should | 5 h | — | aberta |
 | [#186](https://github.com/IEADESPA/comep/issues/186) | O clique duplo em "Arquivar" arquiva sem perguntar | Should | 1 h | — | aberta |
+| [#191](https://github.com/IEADESPA/comep/issues/191) | A tecla Enter segurada confirma a pergunta sozinha | Should | 1 h | — | aberta |
 | [#106](https://github.com/IEADESPA/comep/issues/106) | Segurança: conferir os menores que sobraram da revisão (S15) | Could | 4 h | — | aberta |
 | [#183](https://github.com/IEADESPA/comep/issues/183) | O tamanho do toque no celular nas telas do dia a dia | Could | 2 h | — | aberta |
+| [#190](https://github.com/IEADESPA/comep/issues/190) | As listas: com a pergunta de arquivar aberta, um texto cobre o nome do bairro | Could | 0,5 h | — | aberta |
+| [#194](https://github.com/IEADESPA/comep/issues/194) | Privacidade e Avisos: as escolhas certas com duas abas do navegador abertas | Could | 1,5 h | — | aberta |
 | [#168](https://github.com/IEADESPA/comep/issues/168) | Títulos ministeriais: ancião, missionário(a), diácono/diaconisa, cooperador(a) e presbítero(a) | Must | 1 h | — | feita |
 | [#101](https://github.com/IEADESPA/comep/issues/101) | Segurança: "Sair" também desliga os avisos daquele aparelho (S10) | Should | 3 h | 1,4 h | feita |
 | [#159](https://github.com/IEADESPA/comep/issues/159) | "Parar de receber neste aparelho" não dura: ao abrir o sistema, os avisos voltam | Should | 1 h | 0,2 h | feita |
@@ -145,11 +149,11 @@ Situação: 0 de 1 tarefas feitas. Estimado: 30 h; real: 0 h.
 
 ## AGO de abril de 2027 — 28/04/2027
 
-Situação: 3 de 8 tarefas feitas. Estimado: 49,5 h; real: 8,4 h.
+Situação: 3 de 8 tarefas feitas. Estimado: 49,5 h; real: 10,3 h.
 
 | # | Tarefa | Prioridade | Estimativa | Real | Situação |
 | --- | --- | --- | --- | --- | --- |
-| [#172](https://github.com/IEADESPA/comep/issues/172) | Cobrança: a mensalidade de R$ 0,00 não deve gerar cobrança nem deixar a pessoa em atraso | Should | 2 h | 0,9 h | aberta |
+| [#172](https://github.com/IEADESPA/comep/issues/172) | Cobrança: a mensalidade de R$ 0,00 não deve gerar cobrança nem deixar a pessoa em atraso | Should | 2 h | 2,8 h | aberta |
 | [#182](https://github.com/IEADESPA/comep/issues/182) | Como pagar: a chave PIX e a conta em Configurações, e a página para o ministro | Should | 18 h | — | aberta |
 | [#115](https://github.com/IEADESPA/comep/issues/115) | A readmissão do desligado | Won't | — | — | aberta |
 | [#118](https://github.com/IEADESPA/comep/issues/118) | A contabilidade gerencial: o que falta | Won't | 24 h | — | aberta |

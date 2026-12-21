@@ -238,7 +238,7 @@ export type MeusDados = {
     vencimento: string
     valor: number
     situacao: 'aberta' | 'paga' | 'cancelada'
-    cancelada_como: 'manual' | 'plano' | 'jubilado' | null
+    cancelada_como: 'manual' | 'plano' | 'jubilado' | 'isenta' | null
     pago_em: string | null
     valor_pago: number | null
     forma_pagamento: string | null

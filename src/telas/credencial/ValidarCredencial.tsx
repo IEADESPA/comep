@@ -15,7 +15,7 @@ import { useSessao } from '../../estado/contexto'
 import { useUmaVez } from '../../estado/useUmaVez'
 import { urlFotoPublica, urlValidacao, validarCredencial, type Validacao } from '../../dados/credencial'
 import { useCarregar } from '../../estado/useCarregar'
-import { formatarData, formatarDataHora } from '../../utilitarios/formatos'
+import { formatarData, formatarDataHora, tituloNaCredencial } from '../../utilitarios/formatos'
 
 export function ValidarCredencial() {
   const { codigo = '' } = useParams()
@@ -82,7 +82,7 @@ function vereditoDe(v: Validacao): Veredito {
   if (v.readequacao) {
     return {
       titulo: 'Credencial válida — ministro em readequação',
-      sub: `A igreja dele ainda não tem registro: participa, mas não vota, não é votado e não tem cargo.${
+      sub: `A igreja dele ainda não tem registro.${
         v.prazo_readequacao ? ` Prazo da readequação: até ${formatarData(v.prazo_readequacao)}.` : ''
       }`,
       carimbo: 'EM READEQUAÇÃO',
@@ -93,7 +93,7 @@ function vereditoDe(v: Validacao): Veredito {
     ? { titulo: 'Credencial válida', sub: 'Ministro associado e em dia com o COMEP.', carimbo: 'VÁLIDA', area: 'financas' }
     : {
         titulo: 'Credencial válida — contribuição em atraso',
-        sub: 'Associado ativo, mas com a contribuição em atraso: inapto para votar até regularizar (Art. 11).',
+        sub: 'Ministro associado, com a contribuição em atraso.',
         carimbo: 'EM ATRASO',
         area: 'eventos',
       }
@@ -103,6 +103,7 @@ function Resultado({ v, codigo }: { v: Validacao; codigo: string }) {
   const r = vereditoDe(v)
   const temPessoa = v.situacao !== 'inexistente' && Boolean(v.nome)
   const numero = v.numero_registro ? String(v.numero_registro).padStart(4, '0') : null
+  const titulo = tituloNaCredencial(v.titulo, v.titulo_suspenso)
   return (
     <section className={`validacao-resultado area-${r.area}`} aria-label="Resultado da validação">
       <div className="credencial-carimbada">
@@ -122,7 +123,7 @@ function Resultado({ v, codigo }: { v: Validacao; codigo: string }) {
             )}
             <span className="credencial-publica-dados">
               <strong>{temPessoa ? v.nome : 'Credencial não encontrada'}</strong>
-              {v.titulo && <span className="credencial-publica-titulo">{v.titulo}</span>}
+              {titulo && <span className="credencial-publica-titulo">{titulo}</span>}
               {v.igreja && <span>{v.igreja}</span>}
               {numero && (
                 <span>
@@ -136,7 +137,7 @@ function Resultado({ v, codigo }: { v: Validacao; codigo: string }) {
           {v.readequacao && (
             <div className="credencial-publica-faixa">
               <span>
-                Em readequação · sem direito a voto
+                Em readequação
                 {v.prazo_readequacao ? ` · prazo até ${formatarData(v.prazo_readequacao)}` : ''}
               </span>
             </div>
@@ -154,7 +155,7 @@ function Resultado({ v, codigo }: { v: Validacao; codigo: string }) {
             <dt>Nome</dt>
             <dd>{v.nome}</dd>
             <dt>Título</dt>
-            <dd>{v.titulo ?? '—'}</dd>
+            <dd className={v.titulo_suspenso ? 'texto-atencao' : undefined}>{titulo || '—'}</dd>
             <dt>Igreja</dt>
             <dd>{v.igreja ? `${v.igreja}${v.readequacao ? ' (sem registro)' : ''}` : '—'}</dd>
             <dt>Nº de registro</dt>
@@ -164,9 +165,9 @@ function Resultado({ v, codigo }: { v: Validacao; codigo: string }) {
                 <dt>Situação</dt>
                 <dd>
                   {v.readequacao
-                    ? `Ministro em readequação · participa, mas não vota${v.em_dia ? '' : ' · contribuição em atraso'}`
+                    ? `Ministro em readequação${v.em_dia ? '' : ' · contribuição em atraso'}`
                     : v.em_dia
-                      ? 'Ativo · em dia (apto a votar e ser votado)'
+                      ? 'Ativo · em dia'
                       : 'Ativo · contribuição em atraso'}
                 </dd>
                 {v.readequacao && v.prazo_readequacao && (
@@ -217,7 +218,7 @@ function BotoesDePresenca({ codigo }: { codigo: string }) {
         sucesso:
           r.dados.resultado === 'ja_presente'
             ? `${r.dados.nome} já estava presente em "${e.titulo}".`
-            : `Presença registrada em "${e.titulo}": ${r.dados.nome}${r.dados.em_dia ? '' : ' (contribuição em atraso: não vota)'}.`,
+            : `Presença registrada em "${e.titulo}": ${r.dados.nome}${r.dados.em_dia ? '' : ' (contribuição em atraso)'}.`,
       })
     })
   return (

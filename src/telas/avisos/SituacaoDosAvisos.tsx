@@ -19,6 +19,7 @@ const O_QUE_AVISA: readonly [string, string][] = [
   ['Pagamento estornado', 'a quem pagou, quando a tesouraria estorna o pagamento, com o motivo'],
   ['Recibo da igreja', 'a quem preside a igreja e a quem tem o acesso "Recibos", quando a tesouraria recebe o pagamento do modelo exclusivo e quando o pagamento é desfeito (o recibo cancelado, com o motivo)'],
   ['Acesso aos recibos da igreja', 'ao ministro, quando quem preside a igreja dá ou tira o acesso "Recibos"'],
+  ['Os dados para pagar mudaram', 'à presidência, quando a chave PIX ou a conta do COMEP muda em Configurações › Pagamentos'],
   ['Pendência no pedido de associação', 'a quem pediu'],
   ['Documentos da igreja', 'ao presidente da igreja, 60 e 30 dias antes de vencer, e se a igreja ficar suspensa'],
   ['Item da igreja devolvido', 'a quem mandou, quando a secretaria devolve um documento ou um item da análise'],

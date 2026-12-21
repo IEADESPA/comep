@@ -223,6 +223,7 @@ const FORA_DO_ARQUIVO: Record<string, string> = {
 
   // identificadores soltos e nomes escritos à mão
   'auditoria.usuario_id': 'entra como "Você", "O COMEP" ou "Outra pessoa com acesso" (tem teste próprio)',
+  'dados_pagamento.pix_nome': 'em nome de quem está a chave PIX: é o COMEP, não uma pessoa (a chave do CPF não entra)',
   'encontro_convidados.nome': SO_NOME,
   'encontro_convidados.quem_e': SO_NOME,
   'igrejas.presidente_nome': SO_NOME,

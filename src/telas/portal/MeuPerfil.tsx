@@ -1,10 +1,11 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { Aviso, BotaoConfirmar, Carregando, ErroDaConta, Mensagem, MostrarCarga } from '../../componentes/Basicos'
-import { CamposIdentidade } from '../../componentes/CamposIdentidade'
+import { Aviso, BotaoConfirmar, Carregando, ErroDaConta, Mensagem, MensagemNoCartao, MostrarCarga, ParteQueFaltou } from '../../componentes/Basicos'
+import { CampoDaPessoa, CamposIdentidade } from '../../componentes/CamposIdentidade'
+import { BotaoFoto, FotoDaPessoa } from '../../componentes/FotoDaPessoa'
 import { Icone, Ladrilho } from '../../componentes/Icone'
 import { PendenciasCredencial } from '../../componentes/PendenciasCredencial'
-import { AbasDaTela, CabecalhoTela, Chip, FotoOuIniciais } from '../../componentes/Telas'
+import { AbasDaTela, CabecalhoTela, Chip } from '../../componentes/Telas'
 import {
   buscarFicha,
   NOME_DA_FORMA_ADMISSAO,
@@ -12,20 +13,21 @@ import {
   SUGESTOES_FUNCAO,
   type FichaAssociado,
 } from '../../dados/associados'
-import { igrejasParaEscolher, listarTitulos, type IgrejaParaEscolher, type Titulo } from '../../dados/cadastros'
+import { igrejasParaEscolher, listarTitulos } from '../../dados/cadastros'
 import { ok } from '../../dados/cliente'
 import { formatarReais, listarValores, NOME_DA_CATEGORIA, type ValorContribuicao } from '../../dados/configuracoes'
-import { buscarConfigCredencial } from '../../dados/credencial'
+import { buscarConfigCredencial, type IdentidadeGravada } from '../../dados/credencial'
 import { minhasFaltas, type MinhasFaltas } from '../../dados/encontros'
 import { situacaoDe, type SituacaoContribuicao } from '../../dados/financeiro'
 import { listarPedidosCorrecao } from '../../dados/igrejas'
 import { igrejaALigarDe, type MinistroALigar } from '../../dados/ministrosALigar'
 import { PreferenciasDeAvisos } from '../avisos/AvisosNoCelular'
+import { plural } from '../financeiro/util'
 import { FaixaDeAviso } from '../pedido/PecasDoPedido'
 import { MinhaPrivacidadeAba, MinhaSeguranca } from '../privacidade/Privacidade'
 import { FormCorrecao, QueDadoPedeDocumento, type DadoCorrigivel } from './FormCorrecao'
 import { ResumoDaCorrecao, SeloDaCorrecao } from './PedidosCorrecao'
-import { atualizarMeusDados, linkDoArquivo } from '../../dados/pedidos'
+import { atualizarMeusDados } from '../../dados/pedidos'
 import { NOME_DO_PERFIL, type Perfil } from '../../dados/perfis'
 import { ABAS_ASSOCIADO, ABAS_SEM_CADASTRO } from './abasDoPerfil'
 import {
@@ -34,12 +36,11 @@ import {
   minhasTrocas,
   NOME_DA_SITUACAO_TROCA,
   pedirTrocaDeIgreja,
-  trocarMinhaFoto,
   trocarMinhaSenha,
   type MeusDadosCompletos,
-  type PedidoTroca,
 } from '../../dados/portal'
 import { useSessao } from '../../estado/contexto'
+import { buscasDoBloco } from '../../estado/resumos'
 import { useCarregar } from '../../estado/useCarregar'
 import { useNaTrilha } from '../../estado/trilha'
 import type { IgrejaAchada } from '../../dados/buscaDeIgreja'
@@ -47,15 +48,20 @@ import { CampoBuscaDeIgreja } from '../igrejas/BuscaDeIgreja'
 import { useBuscaDeIgreja } from '../igrejas/useBuscaDeIgreja'
 import { formatarData, formatarDataDeInstante, hojeIso } from '../../utilitarios/formatos'
 import { O_DADO } from '../../utilitarios/correcao'
-import { erroDaIdentidade, identidadeInicial, identidadeParaGravar } from '../../utilitarios/identidade'
-import { prepararFoto } from '../../utilitarios/imagens'
+import { erroDaIdentidade, identidadeInicial, identidadeParaGravar, type Identidade } from '../../utilitarios/identidade'
 import { formatarDesde } from '../../utilitarios/desdeDoTitulo'
 import { prazoDoSelo, regularizacaoNoPerfil } from '../../utilitarios/ministroEmRegularizacao'
-import { TAMANHO_DO_NOME, TAMANHO_DO_TELEFONE } from '../../utilitarios/textoLimpo'
+import { semInvisiveis, TAMANHO_DO_NOME, TAMANHO_DO_TELEFONE } from '../../utilitarios/textoLimpo'
 import { funcaoSemRepetir } from '../../utilitarios/funcaoNoVinculo'
 
 // /meu-perfil — telas novas (Fase 5.5): a ficha com abas (aprovada: "a ficha com todas as abas").
 // Cada aba tem endereço próprio: /meu-perfil (Meus dados), /meu-perfil/comep, /igreja, /senha, /avisos e /correcoes.
+// Cada parte busca o que é só dela (issue #181): a falha de uma busca avisa ali, com o "Tentar de novo", e não derruba as
+// outras abas. A recarga que falha deixa a tela como estava, com a mensagem do que foi salvo.
+
+const CORRECOES = '/meu-perfil/correcoes'
+/** As abas que não usam o cadastro: abrem mesmo quando ele não chega. */
+const SEM_O_CADASTRO = ['senha', 'seguranca', 'privacidade', 'avisos']
 
 type Retorno = { sucesso?: string; erro?: string }
 type Concluir = (r: { erro: string | null }, sucesso: string) => boolean
@@ -80,42 +86,32 @@ export function MeuPerfil() {
 function Conteudo({ pessoaId, perfis, email, aba }: { pessoaId: string; perfis: Perfil[]; email: string | null; aba: string }) {
   const { recarregarConta } = useSessao()
   const [retorno, setRetorno] = useState<Retorno>({})
-  const [carga, recarregar] = useCarregar(async () => {
-    const [dados, ficha, trocas, igrejas, valores, situacao, faltas, config, titulos, aLigar] = await Promise.all([
-      buscarMeusDados(pessoaId),
-      buscarFicha(pessoaId),
-      minhasTrocas(pessoaId),
-      igrejasParaEscolher(),
-      listarValores(),
-      situacaoDe(pessoaId),
-      minhasFaltas(),
-      buscarConfigCredencial(),
-      listarTitulos(),
-      igrejaALigarDe(pessoaId),
-    ])
-    if (dados.erro !== null) return dados
-    if (ficha.erro !== null) return ficha
-    if (trocas.erro !== null) return trocas
-    if (igrejas.erro !== null) return igrejas
-    if (valores.erro !== null) return valores
-    return ok({
-      dados: dados.dados,
-      ficha: ficha.dados,
-      trocas: trocas.dados,
-      igrejas: igrejas.dados,
-      // a lista dos títulos da correção (o título certo se escolhe, não se digita)
-      titulos: titulos.erro === null ? titulos.dados : [],
-      valores: valores.dados.vigentes,
-      // estas três só completam a aba "No COMEP": se faltarem, a linha some
-      situacao: situacao.dados,
-      faltas: faltas.dados,
-      fimMandato: config.dados?.fim_mandato ?? null,
-      // o ministro aprovado com a igreja só escrita: o selo "Em regularização" (se faltar, o selo some)
-      aLigar: aLigar.erro === null ? aLigar.dados : null,
-    })
+  const [carga, recarregar, ajustar] = useCarregar(
+    async () => {
+      const { buscar, falta } = buscasDoBloco()
+      const [dados, ficha, situacao, aLigar] = await Promise.all([
+        buscarMeusDados(pessoaId),
+        buscarFicha(pessoaId),
+        buscar(true, 'a situação da contribuição', () => situacaoDe(pessoaId)),
+        // o ministro aprovado com a igreja só escrita: o selo "Em regularização"
+        buscar(true, 'a regularização da igreja', () => igrejaALigarDe(pessoaId)),
+      ])
+      if (dados.erro !== null) return dados
+      if (ficha.erro !== null) return ficha
+      return ok({ dados: dados.dados, ficha: ficha.dados, situacao, aLigar, falta: falta() })
+    },
+    { manterNaFalhaDaRecarga: true },
+  )
+
+  const formulario = useFormularioDosDados(pessoaId, (gravado) => {
+    if (gravado) {
+      ajustar((c) => ({ ...c, dados: { ...c.dados, ...gravado } }))
+      recarregarConta({ manterNaFalha: true })
+    }
+    recarregar()
   })
 
-  // trocou de aba: a mensagem da aba anterior não vale mais
+  // a mensagem da foto, junto dela no alto; trocou de aba, não vale mais
   const [abaDaMensagem, setAbaDaMensagem] = useState(aba)
   const mensagem = abaDaMensagem === aba ? retorno : {}
 
@@ -126,63 +122,90 @@ function Conteudo({ pessoaId, perfis, email, aba }: { pessoaId: string; perfis: 
     return r.erro === null
   }
 
+  // sem o cadastro, não se sabe se é associado: as abas saem pelo perfil
+  const associado = carga.situacao === 'ok' ? carga.dados.ficha !== null : perfis.includes('ministro')
+
   return (
     <div className="tela-nova">
       <CabecalhoTela titulo="Meu perfil" visivel={false} />
       <MostrarCarga carga={carga} recarregar={recarregar}>
-        {({ dados, ficha, trocas, igrejas, valores, situacao, faltas, fimMandato, titulos, aLigar }) => (
+        {({ dados, ficha, situacao, aLigar, falta }) => (
           <>
             <CabecalhoPerfil dados={dados} ficha={ficha} situacao={situacao} aLigar={aLigar} concluir={concluir} />
+            <Mensagem sucesso={mensagem.sucesso} erro={mensagem.erro} />
+            <ParteQueFaltou {...falta} recarregar={recarregar} />
             {aLigar && (
               <FaixaDeAviso area="eventos" icone="relogio">
                 {regularizacaoNoPerfil(aLigar)}
               </FaixaDeAviso>
             )}
-            <AbasDaTela rotulo="Partes do meu perfil" abas={ficha ? ABAS_ASSOCIADO : ABAS_SEM_CADASTRO} />
-            <Mensagem sucesso={mensagem.sucesso} erro={mensagem.erro} />
-
-            {aba === 'senha' || aba === 'seguranca' ? (
-              // parte 13: a senha fica em Segurança (o endereço antigo, /meu-perfil/senha, continua valendo)
-              <MinhaSeguranca trocarSenha={<TrocarSenha email={email} concluir={concluir} />} />
-            ) : aba === 'privacidade' ? (
-              <MinhaPrivacidadeAba />
-            ) : aba === 'avisos' ? (
-              <PreferenciasDeAvisos pessoaId={pessoaId} pastor={perfis.includes('presidente_igreja')} />
-            ) : ficha && aba === 'comep' ? (
-              <NoComep ficha={ficha} valores={valores} situacao={situacao} faltas={faltas} fimMandato={fimMandato} perfis={perfis} />
-            ) : ficha && aba === 'igreja' ? (
-              <MinhaIgrejaEHistorico ficha={ficha} trocas={trocas} igrejas={igrejas} concluir={concluir} />
-            ) : ficha && aba === 'correcoes' ? (
-              <MinhasCorrecoes pessoaId={pessoaId} dados={dados} ficha={ficha} titulos={titulos} igrejas={igrejas} />
-            ) : (
-              <>
-                <MeusDados
-                  dados={dados}
-                  email={email}
-                  nomeTravado={ficha?.associado.situacao === 'ativo'}
-                  temCorrecoes={ficha !== null}
-                  concluir={(r, s) => {
-                    const certo = concluir(r, s)
-                    if (certo) recarregarConta()
-                    return certo
-                  }}
-                />
-                {ficha ? (
-                  <PendenciasCredencial pendencias={ficha.pendencias} propria verEm="/minha-credencial" />
-                ) : (
-                  <Aviso titulo="Você ainda não é associado">
-                    <p>
-                      Quer se associar? <Link to="/meu-pedido">Faça ou acompanhe o seu pedido</Link>. Já é associado e este
-                      login não mostra o seu cadastro? Peça à secretaria um código de primeiro acesso.
-                    </p>
-                  </Aviso>
-                )}
-              </>
-            )}
           </>
         )}
       </MostrarCarga>
+      {carga.situacao !== 'carregando' && (
+        <>
+          <AbasDaTela rotulo="Partes do meu perfil" abas={associado ? ABAS_ASSOCIADO : ABAS_SEM_CADASTRO} />
+          {SEM_O_CADASTRO.includes(aba) ? (
+            aba === 'privacidade' ? (
+              <MinhaPrivacidadeAba />
+            ) : aba === 'avisos' ? (
+              <PreferenciasDeAvisos pessoaId={pessoaId} pastor={perfis.includes('presidente_igreja')} />
+            ) : (
+              // parte 13: a senha fica em Segurança (o endereço antigo, /meu-perfil/senha, continua valendo)
+              <MinhaSeguranca trocarSenha={<TrocarSenha email={email} />} />
+            )
+          ) : (
+            carga.situacao === 'ok' && (
+              <AbaDoCadastro {...carga.dados} aba={aba} perfis={perfis} email={email} formulario={formulario} />
+            )
+          )}
+        </>
+      )}
     </div>
+  )
+}
+
+/** As abas que mostram o cadastro da pessoa. Quem ainda não é associado só tem a "Meus dados". */
+function AbaDoCadastro({
+  aba,
+  dados,
+  ficha,
+  situacao,
+  perfis,
+  email,
+  formulario,
+}: {
+  aba: string
+  dados: MeusDadosCompletos
+  ficha: FichaAssociado | null
+  situacao: SituacaoContribuicao | null
+  perfis: Perfil[]
+  email: string | null
+  formulario: FormularioDosDados
+}) {
+  if (ficha && aba === 'comep') return <NoComep ficha={ficha} situacao={situacao} perfis={perfis} />
+  if (ficha && aba === 'igreja') return <MinhaIgrejaEHistorico ficha={ficha} />
+  if (ficha && aba === 'correcoes') return <MinhasCorrecoes dados={dados} ficha={ficha} />
+  return (
+    <>
+      <MeusDados
+        dados={dados}
+        email={email}
+        nomeTravado={ficha?.associado.situacao === 'ativo'}
+        temCorrecoes={ficha !== null}
+        formulario={formulario}
+      />
+      {ficha ? (
+        <PendenciasCredencial pendencias={ficha.pendencias} propria verEm="/minha-credencial" />
+      ) : (
+        <Aviso titulo="Você ainda não é associado">
+          <p>
+            Quer se associar? <Link to="/meu-pedido">Faça ou acompanhe o seu pedido</Link>. Já é associado e este login não mostra o
+            seu cadastro? Peça à secretaria um código de primeiro acesso.
+          </p>
+        </Aviso>
+      )}
+    </>
   )
 }
 
@@ -204,34 +227,11 @@ function CabecalhoPerfil({
   aLigar: MinistroALigar | null
   concluir: Concluir
 }) {
-  const [foto, setFoto] = useState<string | null>(null)
-  const [enviando, setEnviando] = useState(false)
-
-  useEffect(() => {
-    let ativo = true
-    if (dados.foto_caminho) void linkDoArquivo(dados.foto_caminho).then((u) => ativo && setFoto(u))
-    return () => {
-      ativo = false
-    }
-  }, [dados.foto_caminho])
-
-  async function novaFoto(arquivo: File | undefined) {
-    if (!arquivo) return
-    const pronto = await prepararFoto(arquivo)
-    if ('erro' in pronto) {
-      concluir({ erro: pronto.erro }, '')
-      return
-    }
-    setEnviando(true)
-    concluir(await trocarMinhaFoto(dados.id, pronto.blob, pronto.extensao), 'Foto atualizada.')
-    setEnviando(false)
-  }
-
   const atual = ficha?.vinculos.find((v) => v.fim === null)
   const linhaIgreja = [atual?.funcao, atual?.igreja?.nome].filter(Boolean).join(' · ')
   return (
     <section className="bloco cabecalho-perfil" aria-label="Seus dados principais">
-      <FotoOuIniciais foto={foto} nome={dados.nome} largura={72} />
+      <FotoDaPessoa caminho={dados.foto_caminho} nome={dados.nome} largura={72} />
       <div className="cabecalho-perfil-texto">
         <strong className="cabecalho-perfil-nome">{dados.nome}</strong>
         {linhaIgreja && <span className="cabecalho-perfil-igreja">{linhaIgreja}</span>}
@@ -248,17 +248,7 @@ function CabecalhoPerfil({
           </span>
         )}
       </div>
-      <label className="botao botao-secundario botao-arquivo botao-com-icone">
-        <Icone nome="camera" tamanho={18} />
-        {dados.foto_caminho ? 'Trocar foto' : 'Enviar foto'}
-        <input
-          type="file"
-          accept="image/*"
-          className="somente-leitor"
-          disabled={enviando}
-          onChange={(e) => void novaFoto(e.target.files?.[0])}
-        />
-      </label>
+      <BotaoFoto pessoaId={dados.id} propria temFoto={dados.foto_caminho !== null} concluir={concluir} />
     </section>
   )
 }
@@ -267,12 +257,58 @@ function CabecalhoPerfil({
 // Aba "Meus dados"
 // ---------------------------------------------------------------------
 
+type Digitado = Partial<Identidade & { nome: string; telefone: string }>
+type DadosQueMudam = Partial<Pick<MeusDadosCompletos, 'nome' | 'telefone'> & IdentidadeGravada>
+type EstadoDoFormulario = { digitado: Digitado; enviando: boolean; retorno: Retorno }
+type FormularioDosDados = ReturnType<typeof useFormularioDosDados>
+
+const EM_BRANCO: EstadoDoFormulario = { digitado: {}, enviando: false, retorno: {} }
+
+/**
+ * O formulário de "Meus dados" mora fora da aba: quem sai dela com a gravação a caminho volta e acha o que está indo, e a
+ * resposta. Guarda só o que a pessoa escreveu; o resto mostra o dado de agora (portão da #181, I-1). Depois de gravar, com
+ * acerto (o que foi gravado) ou com erro (null), o `aoResponder` confere no banco.
+ */
+function useFormularioDosDados(pessoaId: string, aoResponder: (gravado: DadosQueMudam | null) => void) {
+  const [estado, mudar] = useState(EM_BRANCO)
+
+  async function salvar(mudou: DadosQueMudam) {
+    const enviado = estado.digitado
+    mudar((antes) => ({ ...antes, enviando: true, retorno: {} }))
+    const { nome, telefone, ...identidade } = mudou
+    const { erro } = await atualizarMeusDados(pessoaId, nome, telefone, identidade)
+    mudar(({ digitado }) =>
+      erro !== null
+        ? { digitado, enviando: false, retorno: { erro } }
+        : {
+            // o que ela escreveu enquanto gravava continua
+            digitado: Object.fromEntries(Object.entries(digitado).filter(([campo, valor]) => enviado[campo as keyof Digitado] !== valor)),
+            enviando: false,
+            retorno: { sucesso: 'Seus dados foram salvos.' },
+          },
+    )
+    aoResponder(erro === null ? mudou : null)
+  }
+  return { ...estado, mudar, salvar }
+}
+
+/** O que vai ao banco: só o que a pessoa mudou (o que está na tela pode não ser mais o gravado). */
+function oQueMudou(digitado: Digitado, dados: MeusDadosCompletos): DadosQueMudam {
+  const nome = digitado.nome === undefined ? dados.nome : semInvisiveis(digitado.nome)
+  const telefone = digitado.telefone === undefined ? dados.telefone : semInvisiveis(digitado.telefone) || null
+  return {
+    ...(nome !== dados.nome && { nome }),
+    ...(telefone !== dados.telefone && { telefone }),
+    ...identidadeParaGravar({ ...identidadeInicial(dados), ...digitado }, dados, false),
+  }
+}
+
 function MeusDados({
   dados,
   email,
   nomeTravado,
   temCorrecoes,
-  concluir,
+  formulario,
 }: {
   dados: MeusDadosCompletos
   email: string | null
@@ -280,23 +316,26 @@ function MeusDados({
   nomeTravado: boolean
   /** quem tem cadastro de ministro tem a aba Correções (sem cadastro, nada está na credencial) */
   temCorrecoes: boolean
-  concluir: Concluir
+  formulario: FormularioDosDados
 }) {
-  const [nome, setNome] = useState(dados.nome)
-  const [telefone, setTelefone] = useState(dados.telefone ?? '')
-  const [identidade, setIdentidade] = useState(identidadeInicial(dados))
-  const [enviando, setEnviando] = useState(false)
-  const idNome = useId()
+  const { digitado, enviando, retorno, mudar, salvar } = formulario
+  const corrigirEm = temCorrecoes ? CORRECOES : undefined
+  // o CPF e a filiação já gravados ficam travados: ali vale o banco, e não o que foi escrito
+  const identidade = identidadeInicial(dados)
+  for (const campo of ['cpf', 'nome_pai', 'nome_mae'] as const) if (dados[campo] === null) identidade[campo] = digitado[campo] ?? ''
 
-  async function salvar() {
-    const erro = erroDaIdentidade(identidade, false)
-    if (erro) return concluir({ erro }, '')
-    setEnviando(true)
-    concluir(
-      await atualizarMeusDados(dados.id, nome, telefone, identidadeParaGravar(identidade, dados, false)),
-      'Seus dados foram salvos.',
-    )
-    setEnviando(false)
+  // saiu da aba: o que não foi salvo se perde, e a mensagem não vale mais (a gravação a caminho continua)
+  useEffect(() => () => mudar((antes) => (antes.enviando ? antes : EM_BRANCO)), [mudar])
+
+  const escrever = (novo: Digitado) => mudar((antes) => ({ ...antes, digitado: { ...antes.digitado, ...novo } }))
+  const responder = (retorno: Retorno) => mudar((antes) => ({ ...antes, retorno }))
+
+  function enviar() {
+    const invalido = erroDaIdentidade(identidade, false)
+    if (invalido) return responder({ erro: invalido })
+    const mudou = oQueMudou(digitado, dados)
+    if (Object.keys(mudou).length === 0) return responder({ sucesso: 'Você não mudou nada: não há o que salvar.' })
+    void salvar(mudou)
   }
 
   return (
@@ -307,30 +346,33 @@ function MeusDados({
       <form
         onSubmit={(e) => {
           e.preventDefault()
-          void salvar()
+          enviar()
         }}
       >
         <div className="grade-form">
-          <div className="campo-com-link">
-            <span className="rotulo-com-link">
-              <label htmlFor={idNome}>Nome completo</label>
-              {nomeTravado && (
-                <Link to="/meu-perfil/correcoes" className="link-pequeno">
-                  Pedir correção
-                </Link>
-              )}
-            </span>
-            <input id={idNome} required maxLength={TAMANHO_DO_NOME} value={nome} disabled={nomeTravado} onChange={(e) => setNome(e.target.value)} />
-          </div>
+          <CampoDaPessoa
+            rotulo="Nome completo"
+            corrigirEm={corrigirEm}
+            required
+            maxLength={TAMANHO_DO_NOME}
+            value={digitado.nome ?? dados.nome}
+            disabled={nomeTravado}
+            onChange={(e) => escrever({ nome: e.target.value })}
+          />
           <label>
             E-mail de login
             <input type="email" value={email ?? ''} disabled />
           </label>
           <label>
             Telefone (WhatsApp)
-            <input type="tel" maxLength={TAMANHO_DO_TELEFONE} value={telefone} onChange={(e) => setTelefone(e.target.value)} />
+            <input
+              type="tel"
+              maxLength={TAMANHO_DO_TELEFONE}
+              value={digitado.telefone ?? dados.telefone ?? ''}
+              onChange={(e) => escrever({ telefone: e.target.value })}
+            />
           </label>
-          <CamposIdentidade valor={identidade} gravada={dados} aoMudar={setIdentidade} />
+          <CamposIdentidade valor={identidade} gravada={dados} aoMudar={escrever} corrigirEm={corrigirEm} />
         </div>
         <p className="detalhe">
           Pela LGPD, você pode ver e corrigir os seus dados aqui.
@@ -338,7 +380,7 @@ function MeusDados({
             <>
               {' '}
               O que vai na credencial e já foi preenchido, a secretaria corrige: peça na aba{' '}
-              <Link to="/meu-perfil/correcoes">Correções</Link>.
+              <Link to={CORRECOES}>Correções</Link>.
             </>
           )}
         </p>
@@ -347,6 +389,7 @@ function MeusDados({
             Salvar meus dados
           </button>
         </div>
+        <MensagemNoCartao sucesso={retorno.sucesso} erro={retorno.erro} />
       </form>
     </section>
   )
@@ -356,7 +399,31 @@ function MeusDados({
 // Aba "No COMEP": a situação em detalhe
 // ---------------------------------------------------------------------
 
-function NoComep({
+async function buscarNoComep() {
+  const { buscar, falta } = buscasDoBloco()
+  const [valores, faltas, config] = await Promise.all([
+    buscar(true, 'os valores da contribuição', listarValores),
+    buscar(true, 'as faltas às assembleias', minhasFaltas),
+    buscar(true, 'a validade da credencial', buscarConfigCredencial),
+  ])
+  return ok({ valores: valores?.vigentes ?? [], faltas, fimMandato: config?.fim_mandato ?? null, falta: falta() })
+}
+
+function NoComep(props: { ficha: FichaAssociado; situacao: SituacaoContribuicao | null; perfis: Perfil[] }) {
+  const [carga, recarregar] = useCarregar(buscarNoComep)
+  return (
+    <MostrarCarga carga={carga} recarregar={recarregar}>
+      {({ falta, ...resto }) => (
+        <>
+          <ParteQueFaltou {...falta} recarregar={recarregar} />
+          <SituacaoNoComep {...props} {...resto} />
+        </>
+      )}
+    </MostrarCarga>
+  )
+}
+
+function SituacaoNoComep({
   ficha,
   valores,
   situacao,
@@ -448,7 +515,13 @@ function NoComep({
           <Ladrilho area="financas" icone="mensalidade" tamanho={40} />
           <span>
             <strong>Minhas mensalidades</strong>
-            <span>{situacao ? (situacao.em_dia ? 'Em dia' : `Em atraso: ${situacao.cobrancas_vencidas} vencida(s)`) : 'Ver as contribuições'}</span>
+            <span>
+              {!situacao
+                ? 'Ver as contribuições'
+                : situacao.em_dia
+                  ? 'Em dia'
+                  : `Em atraso: ${plural(situacao.cobrancas_vencidas, 'contribuição vencida', 'contribuições vencidas')}`}
+            </span>
           </span>
           <Icone nome="seta" />
         </Link>
@@ -461,7 +534,7 @@ function NoComep({
           <Icone nome="seta" />
         </Link>
         <p className="detalhe">
-          Algum dado errado? Peça a correção na aba <Link to="/meu-perfil/correcoes">Correções</Link>.
+          Algum dado errado? Peça a correção na aba <Link to={CORRECOES}>Correções</Link>.
         </p>
       </div>
     </div>
@@ -476,21 +549,12 @@ function NoComep({
  * A aba "Minha igreja": a igreja de hoje e a troca (rodada 39, tela 9.26, parte 4, aprovada em 08/12/2026). Sai a lista
  * comprida para rolar: entra a mesma busca do "Quero me associar"; não achou, segue com o nome escrito.
  */
-function MinhaIgrejaEHistorico({
-  ficha,
-  trocas,
-  igrejas,
-  concluir,
-}: {
-  ficha: FichaAssociado
-  trocas: PedidoTroca[]
-  igrejas: IgrejaParaEscolher[]
-  concluir: Concluir
-}) {
+function MinhaIgrejaEHistorico({ ficha }: { ficha: FichaAssociado }) {
+  const pessoaId = ficha.associado.pessoa_id
+  const [cargaDasTrocas, recarregarTrocas] = useCarregar(() => minhasTrocas(pessoaId), { manterNaFalhaDaRecarga: true })
+  const [igrejas, recarregarIgrejas] = useCarregar(igrejasParaEscolher)
   const atual = ficha.vinculos.find((v) => v.fim === null)
-  const daLista = atual ? igrejas.find((i) => i.id === atual.igreja_id) : undefined
-  const pendente = trocas.find((t) => t.situacao === 'pendente')
-  const ultimaDecidida = trocas.find((t) => t.situacao !== 'pendente')
+  const daLista = atual && igrejas.situacao === 'ok' ? igrejas.dados.find((i) => i.id === atual.igreja_id) : undefined
   // a trilha do alto: "Meu perfil › Minha igreja" (o desenho da rodada 39)
   useNaTrilha('Minha igreja')
   const busca = useBuscaDeIgreja()
@@ -498,7 +562,7 @@ function MinhaIgrejaEHistorico({
   const [foraDaLista, setForaDaLista] = useState(false)
   const [nomeEscrito, setNomeEscrito] = useState<string | null>(null)
   const [troca, setTroca] = useState({ funcao: '', pastorPresidente: false, aPartirDe: hojeIso() })
-  const [erro, setErro] = useState<string | null>(null)
+  const [retorno, setRetorno] = useState<Retorno>({})
   const [enviando, setEnviando] = useState(false)
   const anteriores = [...ficha.vinculos].filter((v) => v !== atual).sort((a, b) => (b.inicio ?? '').localeCompare(a.inicio ?? ''))
   const nenhuma = busca.estado.tipo === 'pronto' && busca.estado.lista.every((i) => i.id === atual?.igreja_id)
@@ -506,29 +570,38 @@ function MinhaIgrejaEHistorico({
   const nome = (nomeEscrito ?? busca.texto).trim()
 
   async function pedir() {
-    setErro(null)
+    setRetorno({})
     if (!escolhida && !segueComONome) {
-      return setErro(
-        busca.estado.tipo === 'pronto'
-          ? 'Escolha a igreja nova na lista. Se ela não estiver, toque em "A igreja não está na lista".'
-          : 'Procure a igreja nova: o nome, a sigla ou o CNPJ.',
-      )
+      return setRetorno({
+        erro:
+          busca.estado.tipo === 'pronto'
+            ? 'Escolha a igreja nova na lista. Se ela não estiver, toque em "A igreja não está na lista".'
+            : 'Procure a igreja nova: o nome, a sigla ou o CNPJ.',
+      })
     }
-    if (segueComONome && !nome) return setErro('Escreva o nome da igreja nova.')
+    if (segueComONome && !nome) return setRetorno({ erro: 'Escreva o nome da igreja nova.' })
     setEnviando(true)
-    const r = await pedirTrocaDeIgreja(ficha.associado.pessoa_id, {
+    const r = await pedirTrocaDeIgreja(pessoaId, {
       ...troca,
       igrejaId: escolhida?.id ?? '',
       igrejaInformada: escolhida ? '' : nome,
       observacao: '',
     })
     setEnviando(false)
-    if (concluir(r, 'Pedido de troca de igreja enviado à secretaria.')) {
-      busca.setTexto('')
-      setEscolhida(null)
-      setForaDaLista(false)
-      setNomeEscrito(null)
-    }
+    if (r.erro !== null) return setRetorno({ erro: r.erro })
+    setRetorno({ sucesso: 'Pedido de troca de igreja enviado à secretaria.' })
+    recarregarTrocas()
+    busca.setTexto('')
+    setEscolhida(null)
+    setForaDaLista(false)
+    setNomeEscrito(null)
+  }
+
+  async function cancelar(id: string) {
+    setRetorno({})
+    const r = await cancelarTroca(id)
+    setRetorno(r.erro !== null ? { erro: r.erro } : { sucesso: 'Pedido de troca cancelado.' })
+    if (r.erro === null) recarregarTrocas()
   }
 
   const seguir = (
@@ -568,6 +641,9 @@ function MinhaIgrejaEHistorico({
             </span>
           )}
         </section>
+        {atual && igrejas.situacao === 'erro' && (
+          <ParteQueFaltou faltou={['a sigla e o bairro da igreja']} erro={igrejas.erro} recarregar={recarregarIgrejas} />
+        )}
         {anteriores.length > 0 && (
           <section className="bloco" aria-labelledby="titulo-igrejas-anteriores">
             <h2 id="titulo-igrejas-anteriores" className="titulo-bloco-menor">
@@ -594,87 +670,93 @@ function MinhaIgrejaEHistorico({
 
       <section className="bloco troca-de-igreja-pedido" aria-labelledby="titulo-pedir-troca">
         <h2 id="titulo-pedir-troca">Pedir troca de igreja</h2>
-        {pendente ? (
-          <div className="aviso-campo">
-            <p>
-              Pedido de troca para <strong>{pendente.igreja?.nome ?? pendente.igreja_informada}</strong>:{' '}
-              {NOME_DA_SITUACAO_TROCA.pendente.toLowerCase()}.
-            </p>
-            <BotaoConfirmar
-              texto="Cancelar o pedido de troca"
-              confirmar="Confirmar cancelamento"
-              aviso="Cancelar o pedido de troca de igreja?"
-              aoConfirmar={async () => concluir(await cancelarTroca(pendente.id), 'Pedido de troca cancelado.')}
-            />
-          </div>
-        ) : (
-          <>
-            {ultimaDecidida?.situacao === 'recusado' && (
-              <p className="detalhe">
-                O último pedido de troca (para {ultimaDecidida.igreja?.nome ?? ultimaDecidida.igreja_informada}) foi recusado:{' '}
-                {ultimaDecidida.motivo_recusa}
-              </p>
-            )}
-            <form
-              className="troca-de-igreja-form"
-              onSubmit={(e) => {
-                e.preventDefault()
-                void pedir()
-              }}
-            >
-              <CampoBuscaDeIgreja
-                busca={busca}
-                rotulo="Igreja nova"
-                escolhida={escolhida}
-                aoEscolher={(i) => {
-                  setEscolhida(i)
-                  setForaDaLista(false)
-                }}
-                semAIgreja={atual?.igreja_id ?? null}
-                depoisDeNenhuma={seguir}
-                embaixoDaLista={
-                  foraDaLista ? (
-                    seguir
-                  ) : (
-                    <button type="button" className="botao-texto alinhar-esquerda" onClick={() => setForaDaLista(true)}>
-                      A igreja não está na lista
-                    </button>
-                  )
-                }
-              />
-              <div className="troca-de-igreja-campos">
-                <label className="campo-pedido">
-                  <span className="campo-pedido-rotulo">Função na igreja nova</span>
-                  <input list="sugestoes-funcao-perfil" maxLength={120} value={troca.funcao} onChange={(e) => setTroca({ ...troca, funcao: e.target.value })} />
-                  <datalist id="sugestoes-funcao-perfil">
-                    {SUGESTOES_FUNCAO.map((s) => (
-                      <option key={s} value={s} />
-                    ))}
-                  </datalist>
-                </label>
-                <label className="campo-pedido">
-                  <span className="campo-pedido-rotulo">A partir de</span>
-                  <input type="date" value={troca.aPartirDe} onChange={(e) => setTroca({ ...troca, aPartirDe: e.target.value })} />
-                </label>
-              </div>
-              <label className="caixa-marcar">
-                <input
-                  type="checkbox"
-                  checked={troca.pastorPresidente}
-                  onChange={(e) => setTroca({ ...troca, pastorPresidente: e.target.checked })}
+        <MostrarCarga carga={cargaDasTrocas} recarregar={recarregarTrocas}>
+          {(trocas) => {
+            const pendente = trocas.find((t) => t.situacao === 'pendente')
+            const ultimaDecidida = trocas.find((t) => t.situacao !== 'pendente')
+            return pendente ? (
+              <div className="aviso-campo">
+                <p>
+                  Pedido de troca para <strong>{pendente.igreja?.nome ?? pendente.igreja_informada}</strong>:{' '}
+                  {NOME_DA_SITUACAO_TROCA.pendente.toLowerCase()}.
+                </p>
+                <BotaoConfirmar
+                  texto="Cancelar o pedido de troca"
+                  confirmar="Confirmar cancelamento"
+                  aviso="Cancelar o pedido de troca de igreja?"
+                  aoConfirmar={() => cancelar(pendente.id)}
                 />
-                Serei o presidente da igreja nova
-              </label>
-              <Mensagem erro={erro} />
-              <div className="troca-de-igreja-rodape">
-                <span className="so-computador">A secretaria aprova a troca.</span>
-                <button type="submit" className="botao botao-largo-celular" disabled={enviando}>
-                  Enviar pedido de troca
-                </button>
               </div>
-            </form>
-          </>
-        )}
+            ) : (
+              <>
+                {ultimaDecidida?.situacao === 'recusado' && (
+                  <p className="detalhe">
+                    O último pedido de troca (para {ultimaDecidida.igreja?.nome ?? ultimaDecidida.igreja_informada}) foi recusado:{' '}
+                    {ultimaDecidida.motivo_recusa}
+                  </p>
+                )}
+                <form
+                  className="troca-de-igreja-form"
+                  onSubmit={(e) => {
+                    e.preventDefault()
+                    void pedir()
+                  }}
+                >
+                  <CampoBuscaDeIgreja
+                    busca={busca}
+                    rotulo="Igreja nova"
+                    escolhida={escolhida}
+                    aoEscolher={(i) => {
+                      setEscolhida(i)
+                      setForaDaLista(false)
+                    }}
+                    semAIgreja={atual?.igreja_id ?? null}
+                    depoisDeNenhuma={seguir}
+                    embaixoDaLista={
+                      foraDaLista ? (
+                        seguir
+                      ) : (
+                        <button type="button" className="botao-texto alinhar-esquerda" onClick={() => setForaDaLista(true)}>
+                          A igreja não está na lista
+                        </button>
+                      )
+                    }
+                  />
+                  <div className="troca-de-igreja-campos">
+                    <label className="campo-pedido">
+                      <span className="campo-pedido-rotulo">Função na igreja nova</span>
+                      <input list="sugestoes-funcao-perfil" maxLength={120} value={troca.funcao} onChange={(e) => setTroca({ ...troca, funcao: e.target.value })} />
+                      <datalist id="sugestoes-funcao-perfil">
+                        {SUGESTOES_FUNCAO.map((s) => (
+                          <option key={s} value={s} />
+                        ))}
+                      </datalist>
+                    </label>
+                    <label className="campo-pedido">
+                      <span className="campo-pedido-rotulo">A partir de</span>
+                      <input type="date" value={troca.aPartirDe} onChange={(e) => setTroca({ ...troca, aPartirDe: e.target.value })} />
+                    </label>
+                  </div>
+                  <label className="caixa-marcar">
+                    <input
+                      type="checkbox"
+                      checked={troca.pastorPresidente}
+                      onChange={(e) => setTroca({ ...troca, pastorPresidente: e.target.checked })}
+                    />
+                    Serei o presidente da igreja nova
+                  </label>
+                  <div className="troca-de-igreja-rodape">
+                    <span className="so-computador">A secretaria aprova a troca.</span>
+                    <button type="submit" className="botao botao-largo-celular" disabled={enviando}>
+                      Enviar pedido de troca
+                    </button>
+                  </div>
+                </form>
+              </>
+            )
+          }}
+        </MostrarCarga>
+        <MensagemNoCartao sucesso={retorno.sucesso} erro={retorno.erro} />
       </section>
     </div>
   )
@@ -684,31 +766,29 @@ function MinhaIgrejaEHistorico({
 // Aba "Senha"
 // ---------------------------------------------------------------------
 
-function TrocarSenha({ email, concluir }: { email: string | null; concluir: Concluir }) {
+function TrocarSenha({ email }: { email: string | null }) {
   const [atual, setAtual] = useState('')
   const [senha, setSenha] = useState('')
   const [confirmacao, setConfirmacao] = useState('')
-  const [erro, setErro] = useState<string | null>(null)
+  const [retorno, setRetorno] = useState<Retorno>({})
   const [enviando, setEnviando] = useState(false)
 
   async function trocar() {
-    setErro(null)
-    if (senha !== confirmacao) return setErro('As duas senhas não são iguais.')
+    setRetorno({})
+    if (senha !== confirmacao) return setRetorno({ erro: 'As duas senhas não são iguais.' })
     setEnviando(true)
     const r = await trocarMinhaSenha(email ?? '', atual, senha)
     setEnviando(false)
-    if (r.erro !== null) return setErro(r.erro)
+    if (r.erro !== null) return setRetorno({ erro: r.erro })
     setAtual('')
     setSenha('')
     setConfirmacao('')
-    concluir(r, 'Senha trocada. Use a senha nova no próximo acesso.')
+    setRetorno({ sucesso: 'Senha trocada. Use a senha nova no próximo acesso.' })
   }
 
   return (
     <section className="aba-conteudo aba-estreita" aria-labelledby="titulo-senha">
-      <h2 id="titulo-senha" className="somente-leitor">
-        Trocar a senha
-      </h2>
+      <h2 id="titulo-senha">Trocar a senha</h2>
       <form
         onSubmit={(e) => {
           e.preventDefault()
@@ -741,12 +821,12 @@ function TrocarSenha({ email, concluir }: { email: string | null; concluir: Conc
           />
         </label>
         <p className="detalhe">Use pelo menos 8 caracteres, com letras e números.</p>
-        <Mensagem erro={erro} />
         <div className="acoes">
           <button type="submit" className="botao" disabled={enviando}>
             Trocar a senha
           </button>
         </div>
+        <MensagemNoCartao sucesso={retorno.sucesso} erro={retorno.erro} />
       </form>
     </section>
   )
@@ -772,19 +852,16 @@ function dadosCorrigiveis(dados: MeusDadosCompletos, ficha: FichaAssociado): Dad
   ]
 }
 
-function MinhasCorrecoes({
-  pessoaId,
-  dados,
-  ficha,
-  titulos,
-  igrejas,
-}: {
-  pessoaId: string
-  dados: MeusDadosCompletos
-  ficha: FichaAssociado
-  titulos: Titulo[]
-  igrejas: IgrejaParaEscolher[]
-}) {
+/** O título e a igreja certos se escolhem na lista, não se digitam. */
+async function buscarListasDaCorrecao() {
+  const { buscar, falta } = buscasDoBloco()
+  const [titulos, igrejas] = await Promise.all([buscar(true, 'a lista de títulos', listarTitulos), buscar(true, 'a lista de igrejas', igrejasParaEscolher)])
+  return ok({ titulos: titulos ?? [], igrejas: igrejas ?? [], falta: falta() })
+}
+
+function MinhasCorrecoes({ dados, ficha }: { dados: MeusDadosCompletos; ficha: FichaAssociado }) {
+  const pessoaId = dados.id
+  const [listas, recarregarListas] = useCarregar(buscarListasDaCorrecao)
   const [carga, recarregar] = useCarregar(() => listarPedidosCorrecao({ pessoaId }))
   const [retorno, setRetorno] = useState<Retorno>({})
   const lista = dadosCorrigiveis(dados, ficha)
@@ -815,6 +892,7 @@ function MinhasCorrecoes({
           <h2 id="titulo-pedir-correcao" className="so-computador">
             Pedir a correção
           </h2>
+          {listas.situacao === 'ok' && <ParteQueFaltou {...listas.dados.falta} recarregar={recarregarListas} />}
           <Mensagem sucesso={retorno.sucesso} erro={retorno.erro} />
           <FormCorrecao
             key={versao}
@@ -823,8 +901,8 @@ function MinhasCorrecoes({
             minhaPessoaId={pessoaId}
             rotulo="Pedir a correção"
             dados={lista}
-            titulos={titulos}
-            igrejas={igrejas}
+            titulos={listas.situacao === 'ok' ? listas.dados.titulos : []}
+            igrejas={listas.situacao === 'ok' ? listas.dados.igrejas : []}
             aoTrocarDeDado={setCampo}
             aoCancelar={recomecar}
             aoConcluir={(r, sucesso) => {

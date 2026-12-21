@@ -12,12 +12,12 @@ import { Acessos } from './telas/administracao/Acessos'
 import { Auditoria } from './telas/administracao/Auditoria'
 import { ConfigDadosComep } from './telas/administracao/ConfigDadosComep'
 import { ConfigListas } from './telas/administracao/ConfigListas'
+import { ConfigPagamentos } from './telas/administracao/ConfigPagamentos'
 import {
   ConfigAssembleias,
   ConfigCaixa,
   ConfigCargaInicial,
   ConfigMensalidade,
-  ConfigPagamentos,
   ConfigRegras,
   Configuracoes,
 } from './telas/administracao/Configuracoes'
@@ -50,6 +50,7 @@ import { ConferirCorrecao } from './telas/correcoes/ConferirCorrecao'
 import { Entrar } from './telas/Entrar'
 import { DocumentosConselho, Esclarecimentos, MesDoConselhoPagina, PainelConselho, ParecerDoAno } from './telas/conselho/ConselhoFiscal'
 import { Financeiro } from './telas/financeiro/Financeiro'
+import { ComoPagar } from './telas/financeiro/ComoPagar'
 import { ConferirRecibo } from './telas/financeiro/ConferirRecibo'
 import { MinhasMensalidades } from './telas/financeiro/MinhasMensalidades'
 import { PagamentosDoMinistro } from './telas/financeiro/PagamentosDoMinistro'
@@ -165,6 +166,7 @@ export default function App() {
 
               <Route path="minhas-mensalidades" element={<Area caminho="/minhas-mensalidades" />}>
                 <Route index element={<MinhasMensalidades />} />
+                <Route path="como-pagar" element={<ComoPagar />} />
                 <Route path="recibos/:id" element={<ReciboDoMinistro />} />
               </Route>
 

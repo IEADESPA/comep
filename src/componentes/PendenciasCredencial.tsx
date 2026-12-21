@@ -5,11 +5,14 @@ export function PendenciasCredencial({
   pendencias,
   propria = false,
   verEm,
+  enviarFotoEm,
 }: {
   pendencias: string[]
   propria?: boolean
   /** Endereço da tela da credencial (ex.: /credenciais/<pessoa>) */
   verEm?: string
+  /** Endereço do botão que envia a foto: o alto da ficha (/ministros/<pessoa>#foto), para a secretaria */
+  enviarFotoEm?: string
 }) {
   return (
     <section className="painel" aria-labelledby="titulo-pendencias-credencial">
@@ -36,6 +39,11 @@ export function PendenciasCredencial({
               'Foto, CPF e filiação: o próprio associado preenche no perfil, ou a secretaria na ficha do ministro. Sigla e CNPJ: no cadastro da igreja.'
             )}
           </p>
+          {enviarFotoEm && pendencias.includes('Sem foto') && (
+            <p>
+              <Link to={enviarFotoEm}>Enviar a foto do ministro</Link>
+            </p>
+          )}
         </>
       )}
       {verEm && (

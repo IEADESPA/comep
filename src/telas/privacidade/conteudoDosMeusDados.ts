@@ -8,6 +8,17 @@ import { COMO_MARCOU, NOME_DA_MAIORIA, NOME_DO_INCISO } from '../../dados/encont
 import { NOME_DA_SITUACAO_INSCRICAO, NOME_DO_TIPO_EVENTO } from '../../dados/eventos'
 import { NOME_DA_SITUACAO_PEDIDO as SITUACAO_DA_CORRECAO, NOME_DO_CAMPO, NOME_DO_TIPO_FILIAL } from '../../dados/igrejas'
 import { NOME_DO_TIPO_AVISO } from '../../dados/notificacoes'
+import {
+  COMO_FOI_CANCELADA,
+  FINALIDADE_DO_CODIGO,
+  PLANO,
+  SITUACAO_DA_CONTRIBUICAO,
+  SITUACAO_DA_JUSTIFICATIVA,
+  SITUACAO_DO_CARGO,
+  SITUACAO_DO_ITEM,
+  SITUACAO_DO_PAGAMENTO,
+  SITUACAO_DO_PEDIDO_DE_AGE,
+} from '../../dados/nomesDosCodigos'
 import { NOME_DA_SITUACAO_EMPRESTIMO } from '../../dados/patrimonio'
 import { ITENS_DO_PEDIDO, NOME_DA_SITUACAO_PEDIDO } from '../../dados/pedidos'
 import { NOME_DO_PERFIL } from '../../dados/perfis'
@@ -68,20 +79,6 @@ function ficha(nome: string, ...linhas: Linha[]): Ficha {
   return { nome, linhas: linhas.filter((l) => l[1] !== null && l[1] !== '').map(([r, v]) => [r, String(v)]) }
 }
 
-const FINALIDADE_DO_CODIGO = { primeiro_acesso: 'Primeiro acesso', nova_senha: 'Nova senha' } as const
-const SITUACAO_DO_ITEM = { analise: 'Em análise', aprovado: 'Aprovado', recusado: 'Voltou para corrigir' } as const
-const SITUACAO_DO_CARGO = { pendente: 'Esperando a conferência', conferido: 'Conferido', recusado: 'Não aceito' } as const
-const SITUACAO_DA_CONTRIBUICAO = { aberta: 'Em aberto', paga: 'Paga', cancelada: 'Cancelada' } as const
-const COMO_FOI_CANCELADA = { manual: 'pela tesouraria', plano: 'pela troca do plano', jubilado: 'pela isenção do jubilado' } as const
-const SITUACAO_DO_PAGAMENTO = { pendente: 'Esperando a tesouraria', confirmado: 'Confirmado', recusado: 'Não confirmado', cancelado: 'Cancelado' } as const
-const SITUACAO_DA_JUSTIFICATIVA = { pendente: 'Esperando a resposta', aceita: 'Aceita', recusada: 'Recusada' } as const
-const SITUACAO_DO_PEDIDO_DE_AGE = {
-  coletando: 'Colhendo assinaturas',
-  atingido: 'Com as assinaturas que precisava',
-  atendido: 'Atendido: a assembleia foi marcada',
-  cancelado: 'Cancelado',
-} as const
-const PLANO = { mensal: 'Mensal', anual: 'Anual', inscricao: 'Taxa de inscrição' } as const
 const DE_QUEM_E_A_CORRECAO = { mim: 'O seu cadastro', igreja: 'O cadastro da igreja', outra_pessoa: 'O cadastro de outra pessoa' } as const
 const TIPO_DO_ARQUIVO = {
   foto: 'Foto do rosto',

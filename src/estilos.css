@@ -2277,11 +2277,6 @@ h3 {
   font-size: 0.9rem;
 }
 
-.busca {
-  max-width: 420px;
-  margin-bottom: 0.5rem;
-}
-
 .vazio {
   color: var(--cor-texto-suave);
   font-style: italic;
@@ -2307,6 +2302,24 @@ h3 {
 
 .erro-carga p {
   margin: 0;
+}
+
+/* A resposta de um botão, depois dele no cartão (#181): com o lugar dela fora da janela (o celular), fica à vista embaixo */
+.mensagem-no-cartao {
+  position: sticky;
+  bottom: calc(8px + env(safe-area-inset-bottom));
+}
+
+.mensagem-no-cartao:empty {
+  display: none;
+}
+
+/* o vão embaixo dela também não deixa o toque cair no botão que passa por trás */
+.mensagem-no-cartao::after {
+  content: '';
+  position: absolute;
+  inset: 100% 0 auto;
+  height: calc(8px + env(safe-area-inset-bottom));
 }
 
 /* O limite de erro (07/12/2026): a tela que não conseguiu se desenhar mostra o aviso, nunca a página branca */
@@ -3164,10 +3177,243 @@ a.lista-item:hover {
   }
 }
 
-.mudancas {
-  margin: 0.4rem 0 0;
-  padding-left: 1.1rem;
+/* ---------- Administração › Auditoria (28.1, aprovada em 21/11/2026) ----------
+   Computador: a busca com o período, a tabela (Quando, Quem, Onde, O que fez) e o painel "O antes e o depois" ao lado. Na
+   janela estreita (o tablet deitado, o notebook com zoom), a lista fica em cartões, com o painel ainda ao lado.
+   Celular: a busca, o período de largura inteira, a lista em cartões e o painel numa tela própria. */
+.auditoria-filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.auditoria-filtros .campo-busca {
+  flex-basis: 260px;
+}
+
+.auditoria-filtros .segmentado {
+  flex-wrap: nowrap;
+  margin: 0;
+  border-color: var(--cor-campo-borda);
+}
+
+.auditoria-filtros .segmentado > button {
+  flex: 1;
+  padding: 0 10px;
+  border-color: var(--cor-campo-borda);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.auditoria-corpo {
+  display: grid;
+  gap: 14px;
+  align-items: start;
+}
+
+.auditoria-lista {
+  container-type: inline-size;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.auditoria-aviso {
+  margin: 0;
+  font-size: 13px;
+  color: var(--cor-texto-suave);
+}
+
+.tabela-auditoria {
+  overflow: hidden;
+  background: var(--cor-superficie);
+  border: 1px solid var(--cor-borda);
+  border-radius: 16px;
+}
+
+.tabela-auditoria ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tabela-auditoria li + li {
+  border-top: 1px solid var(--cor-borda);
+}
+
+.linha-auditoria {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 10px 14px;
+  border: 0;
+  background: none;
+  color: var(--cor-texto);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: left;
   overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.linha-auditoria:hover,
+.linha-auditoria.escolhida {
+  background: var(--cor-fundo);
+}
+
+.linha-auditoria:focus-visible {
+  outline: 3px solid var(--cor-marca-texto);
+  outline-offset: -3px;
+}
+
+.linha-auditoria strong {
+  font-size: 13.5px;
+  color: var(--cor-titulo);
+}
+
+.linha-auditoria-quando {
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--cor-texto-suave);
+}
+
+/* o cartão: o quando e o onde em cima; embaixo, quem e o que fez */
+.linha-auditoria > strong,
+.linha-auditoria-fez {
+  grid-column: 1 / -1;
+}
+
+.linha-auditoria > strong {
+  order: 1;
+}
+
+.linha-auditoria-fez {
+  order: 2;
+}
+
+.tabela-auditoria-cabecalho {
+  display: none;
+}
+
+/* o nome comprido de um módulo quebra a linha dentro da etiqueta */
+.linha-auditoria .chip {
+  max-width: 100%;
+  height: auto;
+  min-height: 28px;
+  padding-top: 4px;
+  padding-bottom: 4px;
+  line-height: 1.2;
+  white-space: normal;
+}
+
+.auditoria-painel {
+  gap: 8px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.auditoria-painel h2 {
+  font-size: 15px;
+}
+
+.auditoria-painel h3 {
+  margin: 4px 0;
+  font-size: 13px;
+}
+
+.auditoria-par {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.auditoria-par.comprido {
+  grid-template-columns: 1fr;
+}
+
+.auditoria-lado {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 10px;
+  border-radius: 10px;
+  background: var(--area-fundo);
+}
+
+.auditoria-lado > span,
+.auditoria-lado dd,
+.auditoria-motivo {
+  white-space: pre-line;
+}
+
+.auditoria-lado dl {
+  margin: 4px 0 0;
+  display: grid;
+  gap: 6px;
+}
+
+.auditoria-lado dt,
+.bloco .auditoria-nota {
+  font-size: 12.5px;
+  color: var(--cor-texto-suave);
+}
+
+.auditoria-lado dd {
+  margin: 0;
+}
+
+@media (max-width: 899.98px) {
+  .auditoria-filtros .segmentado {
+    flex: 1 0 100%;
+  }
+
+  .auditoria-filtros .segmentado > button {
+    min-height: 44px;
+  }
+}
+
+@media (min-width: 900px) {
+  .auditoria-corpo {
+    grid-template-columns: minmax(0, 1fr) 290px;
+  }
+
+  /* a tabela, quando as quatro colunas cabem (a janela de uns 1.220 px para cima) */
+  @container (min-width: 600px) {
+    .tabela-auditoria-cabecalho,
+    .linha-auditoria {
+      display: grid;
+      grid-template-columns: 110px minmax(0, 1fr) 150px minmax(0, 1.6fr);
+      gap: 12px;
+      align-items: center;
+      padding: 4px 18px;
+    }
+
+    .tabela-auditoria-cabecalho {
+      padding-top: 10px;
+      padding-bottom: 10px;
+      background: var(--cor-fundo);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--cor-texto-suave);
+    }
+
+    .linha-auditoria {
+      min-height: 46px;
+    }
+
+    .linha-auditoria > strong,
+    .linha-auditoria-fez {
+      grid-column: auto;
+      order: 0;
+    }
+  }
 }
 
 /* ---------- Configurações e ficha (Fase 1.2) ---------- */
@@ -3741,9 +3987,15 @@ fieldset .caixa-marcar + .caixa-marcar {
   object-fit: cover;
 }
 
-/* "sem foto" é aviso de tela: no papel, a caixa da foto sai em branco */
+/* "sem foto" é aviso de tela: não vai para o papel. E a credencial inteira não sai enquanto a imagem da foto não está
+   pronta (sem endereço, carregando ou com erro), nem pela impressão do próprio navegador (o botão Imprimir confere e diz de
+   quem é). São duas regras: o navegador que não conhece :has() ignora só a segunda */
 @media print {
   .cr-foto span {
+    visibility: hidden;
+  }
+
+  :is(.par-impressao, .credencial-dupla, .credencial-nova):has(.cr-foto:not(.cr-foto-pronta)) {
     visibility: hidden;
   }
 }
@@ -3977,9 +4229,19 @@ fieldset .caixa-marcar + .caixa-marcar {
   background: var(--cor-fundo);
 }
 
+.impressao-previa > .nao-imprimir {
+  margin-bottom: 12px;
+}
+
 @media screen {
   .impressao-previa .folhas-impressao {
     zoom: 0.5;
+  }
+
+  /* na metade do tamanho, a letra miúda sobe um fio e o acento encostava no corte da caixa (no papel, sai inteiro) */
+  .impressao-previa .cr-texto {
+    overflow: clip;
+    overflow-clip-margin: 0.5em;
   }
 }
 
@@ -5318,6 +5580,109 @@ fieldset .caixa-marcar + .caixa-marcar {
 
   .linha-mes-recibo > svg:last-child {
     display: inline;
+  }
+}
+
+/* A troca de plano: o que ela faz e o botão, que pergunta antes */
+.plano-troca {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.plano-troca .botao-texto {
+  padding-left: 0;
+  text-align: left;
+}
+
+/* Como pagar (issue #182, tela 10.9 da rodada 38): o PIX | o depósito e o dinheiro | como informar. No celular, um embaixo do
+   outro, na mesma ordem */
+.como-pagar {
+  display: grid;
+  gap: 14px;
+  align-items: start;
+}
+
+.como-pagar-coluna {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.como-pagar .bloco {
+  gap: 8px;
+}
+
+.como-pagar .bloco h2 {
+  font-size: 17px;
+}
+
+.como-pagar .bloco p {
+  font-size: 13.5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.config-aviso.como-pagar-nada {
+  border-color: var(--area-financas);
+  background: var(--area-financas-fundo);
+}
+
+.config-aviso.como-pagar-nada > svg {
+  color: var(--area-financas);
+}
+
+.como-pagar-titulo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.como-pagar-qr {
+  width: 136px;
+  height: auto;
+  margin: 4px auto;
+  border-radius: 8px;
+}
+
+.como-pagar-linha {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--cor-borda);
+}
+
+.como-pagar-dado {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 12.5px;
+  color: var(--cor-texto-suave);
+  overflow-wrap: anywhere;
+}
+
+.como-pagar-dado strong {
+  font-size: 15px;
+  color: var(--cor-titulo);
+}
+
+.como-pagar-copiar {
+  flex: none;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+}
+
+@media (min-width: 900px) {
+  .como-pagar {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
@@ -11145,7 +11510,7 @@ p.nota-com-icone:not(.bloco) > svg {
     display: grid;
     grid-template-columns: 30px minmax(0, 2.1fr) minmax(0, 0.55fr) minmax(0, 1.7fr) minmax(0, 1.5fr) 20px;
     min-height: 52px;
-    padding: 0 18px 0 0;
+    padding: 4px 18px 4px 0;
   }
 }
 
@@ -18416,6 +18781,93 @@ button.busca-igreja-linha:hover {
   }
 }
 
+/* Pagamentos (issue #182, tela 10.10): no computador, o cartão do formulário e, ao lado, "Como o ministro vê" e a
+   segurança; no celular, só o formulário, sem cartão */
+.config-pagamentos {
+  display: grid;
+  gap: 16px;
+  align-items: start;
+}
+
+.config-pagamentos-form,
+.config-pagamentos-lado {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.config-segmentos.config-segmentos-chave {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.config-segmentos-chave button:disabled {
+  cursor: default;
+}
+
+.config-segmentos-chave button:focus-visible {
+  outline-offset: -3px;
+}
+
+.config-conta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 10px;
+}
+
+.config-ministro {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 13px;
+  border-radius: 12px;
+  background: var(--cor-fundo);
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--cor-texto-suave);
+  overflow-wrap: anywhere;
+}
+
+.config-ministro strong {
+  font-size: 15px;
+  color: var(--cor-titulo);
+}
+
+@media (min-width: 900px) {
+  .config-pagamentos {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  }
+
+  .config-pagamentos-form {
+    padding: 16px 18px;
+    border: 1px solid var(--cor-borda);
+    border-radius: 16px;
+    background: var(--cor-superficie);
+  }
+
+  .config-conta {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 0.8fr) minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 899.98px) {
+  .config-conta > :first-child {
+    grid-column: 1 / -1;
+  }
+
+  .config-segmentos-chave button {
+    font-size: 13px;
+  }
+}
+
+/* no celular mais estreito (320 px), "Aleatória" não encosta na borda */
+@media (max-width: 359.98px) {
+  .config-segmentos-chave button {
+    padding: 0;
+    font-size: 12px;
+  }
+}
+
 /* As listas */
 .config-listas {
   display: grid;
@@ -18455,17 +18907,19 @@ button.busca-igreja-linha:hover {
   border-top: 1px solid var(--cor-borda);
 }
 
+/* o que não cabe na linha (a pergunta do "Arquivar", a coluna estreita) desce: um texto não cobre o outro (#190) */
 .config-item {
   min-height: 44px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 0 10px;
   padding: 6px 0;
 }
 
 .config-item-nome {
   flex: 1;
-  min-width: 0;
+  min-width: min-content;
   padding: 0;
   border: 0;
   background: none;
@@ -18493,6 +18947,7 @@ button.config-item-nome:hover {
 
 .config-item-arquivar {
   min-width: 70px;
+  margin-left: auto;
   display: flex;
   justify-content: flex-end;
 }

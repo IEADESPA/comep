@@ -23,5 +23,14 @@ tirado dos diários; não conta a espera da verificação no GitHub. As tarefas 
 | 17/12/2026 | #175 | Cobrança: a liberação de 11/02 a 10/03 | 1,5 | 0,7 | -53% |
 | 17/12/2026 | #173 | O pagamento do modelo exclusivo | 2 | 1,2 | -40% |
 | 17/12/2026 | #157 | Cada um lê o que é do perfil dele | 3 | 1,3 | -57% |
+| 17/12/2026 | #172 | Cobrança: a mensalidade de R$ 0,00 isenta | 2 | 2,8 | +40% |
+| 17/12/2026 | #179 | As telas dizem quando a busca falhou | 6 | 1,6 | -73% |
+| 17/12/2026 | #98 | "Baixar os meus dados" completo | 6 | 2,4 | -60% |
+| 17/12/2026 | #180 | A Auditoria como foi aprovada | 12 | 2,25 | -81% |
+| 17/12/2026 | #181 | Meu perfil: o resultado perto do botão | 5 | 1 | -80% |
+| 17/12/2026 | #182 | Como pagar: a chave PIX e a conta | 18 | 2,2 | -88% |
+| 17/12/2026 | #186 | O clique duplo em "Arquivar" | 1 | 0,6 | -40% |
+| 17/12/2026 | #190 | As listas: o nome do bairro (aproximado) | 0,5 | 0,4 | -20% |
+| 17/12/2026 | #191 | A tecla Enter segurada | 1 | 0,8 | -20% |
 
-**Soma até 17/12/2026:** 50,5 h estimadas e 27,75 h reais (-45%).
+**Soma até 17/12/2026:** 102 h estimadas e 41,8 h reais (-59%).

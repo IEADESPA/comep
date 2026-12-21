@@ -1,6 +1,6 @@
 // Administração › Configurações em cartões (configuracoes-2, 32.2, rodada 38, aprovada em 27/11/2026).
 // O início com um cartão por assunto, cada cartão abre a sua página; os Dados do COMEP com a prévia do rodapé do site
-// (no computador); As listas com quantos usam cada item (no celular, uma lista de cada vez); o Pagamentos "Em breve".
+// (no computador); As listas com quantos usam cada item (no celular, uma lista de cada vez); o Pagamentos (#182).
 // Quem não muda vê sem os botões (a tesouraria, nos dados do COMEP e nas listas). Este spec NÃO grava nada no banco:
 // o que grava (os bairros, os valores, os dados do site) está em configuracoes.spec.ts.
 // Usa só os usuários FICTÍCIOS do banco de teste.
@@ -38,7 +38,8 @@ test.describe('a presidência', () => {
     for (const { titulo, caminho } of CARTOES) {
       await cartoes(page).getByRole('link', { name: new RegExp(`^${titulo}`) }).click()
       await expect(page).toHaveURL(new RegExp(`${caminho}$`))
-      await expect(page.getByRole('heading', { level: 1, name: titulo, exact: true })).toBeVisible()
+      // só o Pagamentos tem um complemento, e só no computador ("Pagamentos: os dados para pagar")
+      await expect(page.getByRole('heading', { level: 1, name: new RegExp(`^${titulo}(: os dados para pagar)?$`) })).toBeVisible()
       if (!noCelular(page)) {
         await expect(page.locator('.topo-trilha')).toHaveText(`Início › Administração › Configurações › ${titulo}`)
       }
@@ -48,16 +49,23 @@ test.describe('a presidência', () => {
     }
   })
 
-  test('Pagamentos fica "Em breve" (a chave PIX é da fin-lancamento) e volta às Configurações', async ({ page }) => {
-    await page.goto('configuracoes')
-    const pagamentos = cartoes(page).getByRole('link', { name: /^Pagamentos/ })
-    await expect(pagamentos).toContainText('A chave PIX, o banco e a conta')
-    await expect(pagamentos).not.toContainText('Falta preencher')
-    await pagamentos.click()
-    await expect(page.getByRole('heading', { level: 1, name: 'Pagamentos', exact: true })).toBeVisible()
-    await expect(page.getByRole('main').getByRole('heading', { level: 2, name: 'Em breve', exact: true })).toBeVisible()
-    await page.getByRole('link', { name: 'Voltar às Configurações' }).click()
-    await expect(page).toHaveURL(/\/configuracoes$/)
+  test('Pagamentos: a prévia acompanha o que se escreve, e a chave errada não é gravada (#182)', async ({ page }) => {
+    const gravacoes: string[] = []
+    page.on('request', (r) => {
+      if (r.url().includes('/rest/v1/dados_pagamento') && r.method() !== 'GET') gravacoes.push(r.method())
+    })
+    await page.goto('configuracoes/pagamentos')
+    const form = page.getByRole('form', { name: 'Os dados para pagar' })
+    await form.getByRole('button', { name: 'CNPJ' }).click()
+    await form.getByLabel('A chave', { exact: true }).fill('11222333000181')
+    await form.getByLabel('Em nome de').fill('COMEP fictício')
+    const previa = page.getByRole('region', { name: 'Como o ministro vê' })
+    if (noCelular(page)) await expect(previa).toBeHidden()
+    else await expect(previa).toContainText('A chave (CNPJ)11.222.333/0001-81')
+    await form.getByLabel('A chave', { exact: true }).fill('11222333000182')
+    await form.getByRole('button', { name: 'Salvar' }).click()
+    await expect(form.getByRole('alert')).toContainText('Esta chave não é um CNPJ válido.')
+    expect(gravacoes).toEqual([])
   })
 
   test('Dados do COMEP: o nome e a sigla; no computador, a prévia do rodapé muda enquanto escreve (sem salvar)', async ({

@@ -325,7 +325,7 @@ O padrão de navegação aprovado em 18/11/2026 para **todos** os módulos ("o m
 - **A barra "x de 4 conferidos":** os itens são os dados pessoais, a igreja e o título, a foto 3×4 e o comprovante. Até a parte 4 (o banco da análise item por item), a conferência é do pedido inteiro: com a ficha aceita, os quatro contam como conferidos.
 - **Cadastrar ministro:** o CPF e a filiação não entram no cadastro (a função do banco não recebe); ficam na aba Dados da ficha, logo depois. A forma de admissão é sempre "associado anterior ao sistema" (quem é novo faz o pedido). A contribuição segue a categoria, sem escolha no cadastro.
 - **Ficha do ministro:**
-  - sem "Trocar foto": a foto continua com o próprio ministro (o sistema não sobe a foto de outra pessoa);
+  - sem "Trocar foto": a foto continua com o próprio ministro (o sistema não sobe a foto de outra pessoa); *(16/12/2026, issue #170: o botão do desenho voltou; a secretaria e a presidência enviam a foto pela ficha. PROJETO.md, 4.5.)*
   - a aba Dados já abre com o formulário (antes era "Editar");
   - a aba Contribuição mostra a categoria, o valor e a situação; os pagamentos continuam com a tesouraria, no Financeiro (o desenho mostrava os meses com "Registrar pagamento");
   - a aba Acesso mostra o login e o código de primeiro acesso (ou de nova senha); os perfis da diretoria continuam em Administração › Perfis de acesso;

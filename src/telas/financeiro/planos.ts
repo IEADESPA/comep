@@ -49,13 +49,22 @@ export function vencidasQueFicam<C extends { competencia: string; vencimento: st
   return mensalidades.filter((c) => c.vencimento < hoje && Number(daMaisNova.find((v) => v.vigente_desde <= c.competencia)?.valor) === 0)
 }
 
+/** O que a troca de plano faz, à vista antes de confirmar (issue #182): a mesma conta do banco (interno.escolher_plano). */
+export function explicacaoDaTroca(plano: 'mensal' | 'anual', isencao: 'mensalidade' | 'anuidade' | null, proporcional: boolean): string {
+  if (isencao) return `No plano ${plano}, ficam isentos os meses por vencer em que a ${isencao} é de R$ 0,00.`
+  if (plano === 'mensal') return 'No plano mensal, a anuidade em aberto dá lugar às mensalidades do exercício, também as que já venceram.'
+  return proporcional
+    ? 'No plano anual, as mensalidades em aberto deste mês até março viram uma anuidade proporcional.'
+    : 'No plano anual, as mensalidades em aberto viram uma anuidade só. A do exercício inteiro vence na data da AGO de abril.'
+}
+
 /** O aviso depois da troca de plano. O isento (issue #172) pode ainda ter os meses em que o valor deixa de ser zero. */
 export function avisoDaTroca(plano: 'mensal' | 'anual', isencao: 'mensalidade' | 'anuidade' | null, proporcional: boolean): string {
   if (isencao) return `Plano ${plano} escolhido: ficam isentos os meses por vencer em que a ${isencao} é de R$ 0,00.`
   if (plano === 'mensal') return 'Plano mensal escolhido.'
   return proporcional
     ? 'Plano anual escolhido: as mensalidades deste mês até março viraram uma anuidade proporcional.'
-    : 'Plano anual escolhido: uma anuidade, que vence na data da AGO de abril.'
+    : 'Plano anual escolhido: uma anuidade só, no lugar das mensalidades.'
 }
 
 /** Dos associados ativos, quantos pagam, quantos escolheram o ano inteiro e quantos pagam por mês. */

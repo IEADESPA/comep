@@ -95,15 +95,11 @@ export function diaIsoDeInstante(instante: string): string {
   return new Date(instante).toLocaleDateString('sv-SE', { timeZone: 'America/Belem' })
 }
 
+/** O texto em minúsculas e sem acento, para comparar. */
+export const semAcento = (texto: string) => texto.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+
 /** Compara textos ignorando maiúsculas e acentos (para as buscas). */
-export function contemTexto(texto: string | null | undefined, busca: string): boolean {
-  const normalizar = (s: string) =>
-    s
-      .normalize('NFD')
-      .replace(/[̀-ͯ]/g, '')
-      .toLowerCase()
-  return normalizar(texto ?? '').includes(normalizar(busca.trim()))
-}
+export const contemTexto = (texto: string | null | undefined, busca: string): boolean => semAcento(texto ?? '').includes(semAcento(busca.trim()))
 
 /** Só os 11 números do CPF. */
 export function limparCpf(valor: string | null | undefined): string {
@@ -206,3 +202,7 @@ export function iniciaisDe(nome: string): string {
 
 /** O nº de registro com quatro algarismos (0042), como na credencial e no Meu perfil. */
 export const numeroDoRegistro = (n: number) => String(n).padStart(4, '0')
+
+/** O título na credencial: "Evangelista", ou "Evangelista · título suspenso pela igreja" (PROJETO.md, 4.2; o motivo, nunca). */
+export const tituloNaCredencial = (titulo: string | null | undefined, suspenso: boolean | undefined) =>
+  [titulo, suspenso && 'título suspenso pela igreja'].filter(Boolean).join(' · ')

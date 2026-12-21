@@ -67,11 +67,14 @@ test('cadastra, corrige e arquiva uma igreja; a auditoria registra tudo', async 
   await expect(page.getByRole('list', { name: 'Igrejas', exact: true }).getByText(nome)).toHaveCount(0)
 
   await page.goto('auditoria')
-  await page.getByLabel('Mostrar').selectOption({ label: 'Igrejas' })
-  const registros = page.getByRole('list', { name: 'Registros da auditoria' })
-  await expect(registros.getByText(`Criação · Igrejas · ${nome}`)).toBeVisible()
-  await expect(registros.getByText(`Alteração · Igrejas · ${nome}`)).toBeVisible()
-  await expect(registros.getByText(`Arquivamento · Igrejas · ${nome}`)).toBeVisible()
+  // a busca pelo nome da igreja, no período que já vem escolhido (esta semana); a frase em português, sem nada técnico (#180)
+  await expect(page.getByRole('button', { name: 'Esta semana' })).toHaveAttribute('aria-pressed', 'true')
+  await page.getByLabel('Buscar por pessoa ou assunto').fill(nome)
+  const registros = page.getByRole('list', { name: 'Registros da auditoria' }).getByRole('button')
+  await expect(registros.filter({ hasText: `Cadastrou a ${nome}` })).toBeVisible()
+  await expect(registros.filter({ hasText: /(Mudou|Preencheu) o bairro/ }).filter({ hasText: `da ficha da ${nome}` })).toBeVisible()
+  await registros.filter({ hasText: `Arquivou a ficha da ${nome}` }).click()
+  await expect(page.getByRole('region', { name: 'O antes e o depois' })).toContainText(/Antes\s*Em uso\s*Depois\s*Arquivado/)
 })
 
 test('cadastra um associado atual, registra a troca de igreja e arquiva o cadastro', async ({ page }, info) => {

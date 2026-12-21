@@ -4,13 +4,14 @@
 import type { PGlite } from '@electric-sql/pglite'
 import assert from 'node:assert/strict'
 import { before, describe, it } from 'node:test'
+import { MODELO_EM_BRANCO } from '../../src/utilitarios/modeloCredencial.ts'
 import { como, criarBanco, criarUsuario, darPerfil, erroComCodigo } from './ambiente.ts'
 
 const SEM_PERMISSAO = '42501'
 const BLOQUEADO_PELO_BANCO = 'P0001'
 
-const DESENHO = { versao: 1, frente: { fundo: '#ffffff', elementos: [] }, verso: { fundo: '#ffffff', elementos: [] } }
-const desenho = (fundo: string) => ({ ...DESENHO, frente: { ...DESENHO.frente, fundo } })
+// só o que não pode faltar (o banco recusa um desenho sem os obrigatórios)
+const desenho = (fundo: string) => ({ ...MODELO_EM_BRANCO, frente: { ...MODELO_EM_BRANCO.frente, fundo } })
 
 type Painel = {
   modelos: { id: string; nome: string; tipo: string; prioridade: number; em_uso: boolean; pessoas: number; regra: unknown; desenho: unknown }[]

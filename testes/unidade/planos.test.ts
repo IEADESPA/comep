@@ -2,7 +2,7 @@
 // Rodar: npm test
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { avisoDaTroca, contarPlanos, isencaoDoPlano, isentosPeloValor, vencidasQueFicam } from '../../src/telas/financeiro/planos.ts'
+import { avisoDaTroca, contarPlanos, explicacaoDaTroca, isencaoDoPlano, isentosPeloValor, vencidasQueFicam } from '../../src/telas/financeiro/planos.ts'
 
 // Pessoas fictícias (só os ids importam aqui)
 const ANA = 'a0000000-0000-4000-8000-000000000001'
@@ -118,7 +118,15 @@ describe('A troca para a anuidade de R$ 0,00 não apaga o que já venceu (#172)'
     assert.equal(avisoDaTroca('anual', 'anuidade', false), 'Plano anual escolhido: ficam isentos os meses por vencer em que a anuidade é de R$ 0,00.')
     assert.equal(avisoDaTroca('mensal', 'mensalidade', true), 'Plano mensal escolhido: ficam isentos os meses por vencer em que a mensalidade é de R$ 0,00.')
     assert.equal(avisoDaTroca('mensal', null, false), 'Plano mensal escolhido.')
-    assert.equal(avisoDaTroca('anual', null, false), 'Plano anual escolhido: uma anuidade, que vence na data da AGO de abril.')
+    // sem data: com menos de 12 meses em aberto, a anuidade é proporcional e vence antes da AGO
+    assert.equal(avisoDaTroca('anual', null, false), 'Plano anual escolhido: uma anuidade só, no lugar das mensalidades.')
     assert.equal(avisoDaTroca('anual', null, true), 'Plano anual escolhido: as mensalidades deste mês até março viraram uma anuidade proporcional.')
+  })
+
+  it('o que a troca faz, à vista antes de confirmar (#182)', () => {
+    assert.equal(explicacaoDaTroca('anual', null, false), 'No plano anual, as mensalidades em aberto viram uma anuidade só. A do exercício inteiro vence na data da AGO de abril.')
+    assert.equal(explicacaoDaTroca('anual', null, true), 'No plano anual, as mensalidades em aberto deste mês até março viram uma anuidade proporcional.')
+    assert.equal(explicacaoDaTroca('mensal', null, false), 'No plano mensal, a anuidade em aberto dá lugar às mensalidades do exercício, também as que já venceram.')
+    assert.equal(explicacaoDaTroca('anual', 'anuidade', false), 'No plano anual, ficam isentos os meses por vencer em que a anuidade é de R$ 0,00.')
   })
 })

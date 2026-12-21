@@ -25,7 +25,7 @@ import { diasEntre, documentoDoItem, fraseParaMandar, listaCurta, NOME_DO_ITEM, 
 export type Resumo<T> = { itens: T[]; faltou: string[]; erro: string }
 
 /** As buscas de um bloco: a que falha não derruba as outras, e o nome do que ela traria vai para o `faltou`. */
-function buscasDoBloco() {
+export function buscasDoBloco() {
   const nomes: (string | null)[] = []
   let erro = ''
   return {
@@ -44,6 +44,8 @@ function buscasDoBloco() {
       const faltou = nomes.filter((n) => n !== null)
       return nomes.length > 0 && faltou.length === nomes.length ? { dados: null, erro } : ok({ itens, faltou, erro })
     },
+    /** O que faltou numa tela que aparece mesmo sem nada disso (Meu perfil, #181): vai direto para o `ParteQueFaltou`. */
+    falta: () => ({ faltou: nomes.filter((n) => n !== null), erro }),
   }
 }
 
