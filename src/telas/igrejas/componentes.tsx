@@ -3,6 +3,7 @@
 // ("mesmo mandato para todos", com exceção; vale o MENOR) e o envio de um documento.
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
+import { enquantoEnvia } from '../../componentes/enquantoEnvia'
 import { Icone } from '../../componentes/Icone'
 import { Chip, Selo } from '../../componentes/Telas'
 import {
@@ -194,7 +195,8 @@ export function EscolherArquivos({
   rotulo?: string
 }) {
   const [erros, setErros] = useState<string[]>([])
-  const [lendo, setLendo] = useState(false)
+  // a trava contra o segundo envio: o arquivo que chega no meio (arrastado até o campo, sem o clique) é descartado (#198)
+  const [lendo, umaVez] = useUmaVez()
   const id = useId()
   return (
     <div className="escolher-arquivos">
@@ -230,22 +232,22 @@ export function EscolherArquivos({
         accept="application/pdf,image/*"
         className="somente-leitor"
         aria-label={`Escolher ${rotulo}`}
-        disabled={lendo}
-        onChange={async (ev) => {
+        {...enquantoEnvia(lendo)}
+        onChange={(ev) => {
           const lista = Array.from(ev.target.files ?? [])
           ev.target.value = ''
           if (lista.length === 0) return
-          setLendo(true)
-          const prontos: ArquivoEscolhido[] = []
-          const novosErros: string[] = []
-          for (const arquivo of lista) {
-            const pronto = await prepararDocumento(arquivo)
-            if ('erro' in pronto) novosErros.push(pronto.erro)
-            else prontos.push({ ...pronto, nome: arquivo.name, tamanhoOriginal: arquivo.size })
-          }
-          setLendo(false)
-          setErros(novosErros)
-          if (prontos.length > 0) aoMudar([...arquivos, ...prontos].slice(0, 20))
+          void umaVez(async () => {
+            const prontos: ArquivoEscolhido[] = []
+            const novosErros: string[] = []
+            for (const arquivo of lista) {
+              const pronto = await prepararDocumento(arquivo)
+              if ('erro' in pronto) novosErros.push(pronto.erro)
+              else prontos.push({ ...pronto, nome: arquivo.name, tamanhoOriginal: arquivo.size })
+            }
+            setErros(novosErros)
+            if (prontos.length > 0) aoMudar([...arquivos, ...prontos].slice(0, 20))
+          })
         }}
       />
       {erros.map((e) => (

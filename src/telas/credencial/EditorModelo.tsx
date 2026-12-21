@@ -9,6 +9,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerE
 import { Link, useParams } from 'react-router'
 import { Aviso, BotaoArquivar, Mensagem, MostrarCarga } from '../../componentes/Basicos'
 import { FaceCredencial } from '../../componentes/CartaoCredencial'
+import { enquantoEnvia } from '../../componentes/enquantoEnvia'
 import { Icone, type NomeIcone } from '../../componentes/Icone'
 import {
   arquivarModelo,
@@ -952,7 +953,8 @@ function GavetaDados({ modelo, adicionar, lado }: { modelo: ModeloCredencial; ad
   )
 }
 
-function GavetaImagens({ adicionar, aoErro }: { adicionar: (t: ItemNovo, ajuste?: Partial<Elemento>) => void; aoErro: (erro: string) => void }) {
+/** Exportada para o teste do foco no envio (#198). */
+export function GavetaImagens({ adicionar, aoErro }: { adicionar: (t: ItemNovo, ajuste?: Partial<Elemento>) => void; aoErro: (erro: string) => void }) {
   const [enviando, umaVez] = useUmaVez()
   return (
     <>
@@ -970,7 +972,7 @@ function GavetaImagens({ adicionar, aoErro }: { adicionar: (t: ItemNovo, ajuste?
             type="file"
             accept="image/png,image/jpeg,image/webp"
             className="somente-leitor"
-            disabled={enviando}
+            {...enquantoEnvia(enviando)}
             onChange={(ev) => {
               const arquivo = ev.target.files?.[0]
               ev.target.value = ''
@@ -1118,7 +1120,8 @@ function Amostras({ cores, atual, aoEscolher, rotulo }: { cores: string[]; atual
   )
 }
 
-function GavetaFundo({
+/** Exportada para o teste do foco no envio (#198). */
+export function GavetaFundo({
   modelo,
   face,
   mudarFace,
@@ -1216,7 +1219,7 @@ function GavetaFundo({
             type="file"
             accept="image/png,image/jpeg,image/webp"
             className="somente-leitor"
-            disabled={enviando}
+            {...enquantoEnvia(enviando)}
             onChange={(ev) => {
               const arquivo = ev.target.files?.[0]
               ev.target.value = ''
@@ -1696,7 +1699,8 @@ function PropriedadesForma({ e, alterar, cores }: { e: Extract<Elemento, { tipo:
   )
 }
 
-function PropriedadesImagem({ e, alterar, aoErro }: { e: Extract<Elemento, { tipo: 'imagem' }>; alterar: Alterar; aoErro: (erro: string) => void }) {
+/** Exportada para o teste do foco no envio (#198). */
+export function PropriedadesImagem({ e, alterar, aoErro }: { e: Extract<Elemento, { tipo: 'imagem' }>; alterar: Alterar; aoErro: (erro: string) => void }) {
   const [enviando, umaVez] = useUmaVez()
   return (
     <>
@@ -1708,7 +1712,7 @@ function PropriedadesImagem({ e, alterar, aoErro }: { e: Extract<Elemento, { tip
             type="file"
             accept="image/png,image/jpeg,image/webp"
             className="somente-leitor"
-            disabled={enviando}
+            {...enquantoEnvia(enviando)}
             onChange={(ev) => {
               const arquivo = ev.target.files?.[0]
               ev.target.value = ''
