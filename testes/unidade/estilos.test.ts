@@ -131,6 +131,8 @@ describe('estilos.css', () => {
       '.linha-mes-recibo',
       '.abas-topo a',
       '.topo-marca',
+      // "Ver a credencial (digital e impressão)" de Meu perfil e "Enviar a foto do ministro": links sozinhos na linha
+      "[aria-labelledby='titulo-pendencias-credencial'] > p:not(.detalhe) > a",
     ]
     const faltam = ALVOS.filter((s) => !altura(doCelular, s))
     assert.deepEqual(faltam, [], 'sem 44 px no celular')

@@ -19075,6 +19075,14 @@ button.config-item-nome:hover {
     min-height: 44px;
   }
 
+  /* os links sozinhos na linha do quadro da credencial ("Ver a credencial (digital e impressão)" de Meu perfil e
+     "Enviar a foto do ministro"); o "Meu perfil" no meio da frase (.detalhe) fica como está */
+  [aria-labelledby='titulo-pendencias-credencial'] > p:not(.detalhe) > a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
   /* a caixa de marcar: o rótulo inteiro é o alvo (tocar no texto marca); a linha única fica no meio dos 44 px */
   .caixa-marcar {
     min-height: 44px;
