@@ -153,6 +153,8 @@ export function montarTela(raiz: unknown) {
   let tela: (No | string)[] = []
   let lugares = new Set<string>()
   let foco: string | null = null
+  /** quantas vezes a escolha do arquivo abriu */
+  let escolhas = 0
   let pedido = true
   let montada = true
 
@@ -208,7 +210,7 @@ export function montarTela(raiz: unknown) {
       lugares = new Set(agora.map((n) => n.lugar))
       if (!agora.some((n) => n.lugar === foco && !n.props.disabled)) foco = null
       for (const n of agora) {
-        if (n.props.ref) (n.props.ref as { current: unknown }).current = { focus: () => void (foco = n.lugar), scrollIntoView() {} }
+        if (n.props.ref) (n.props.ref as { current: unknown }).current = { focus: () => void (foco = n.lugar), scrollIntoView() {}, click: () => clicarPeloRef(n) }
         if (n.props.autoFocus && !antes.has(n.lugar)) foco = n.lugar
       }
       for (const instancia of ordem.values()) for (const efeito of instancia.efeitos.splice(0)) efeito()
@@ -232,6 +234,13 @@ export function montarTela(raiz: unknown) {
     return nos[0]
   }
   const disparar = (n: No, evento: string, dados: object = {}) => (n.props[evento] as (e: object) => void)({ preventDefault() {}, ...dados })
+  /** O `click()` de um ref (o botão que abre um campo de arquivo escondido): o desligado não recebe; no campo de arquivo, se ninguém impediu, a escolha abre. */
+  function clicarPeloRef(n: No) {
+    if (n.props.disabled) return
+    let impedido = false
+    if (n.props.onClick) disparar(n, 'onClick', { detail: 0, preventDefault: () => void (impedido = true) })
+    if (!impedido && n.props.type === 'file') escolhas += 1
+  }
   return {
     achar,
     texto: () => tela.map(texto).join(' ').replaceAll('\u00a0', ' '),
@@ -293,6 +302,10 @@ export function montarTela(raiz: unknown) {
       if (!n) return null
       const etiqueta = achar((x) => x.tipo === 'label' && (todos(x.filhos).includes(n) || (x.props.htmlFor !== undefined && x.props.htmlFor === n.props.id)))[0]
       return etiqueta ? texto(etiqueta).trim() : nome(n)
+    },
+    /** Quantas vezes a escolha do arquivo abriu (pelo `click()` de um ref). */
+    get escolhas(): number {
+      return escolhas
     },
     /** Desenha de novo: mudou algo de fora do React (o endereço da página, por exemplo). */
     redesenhar: pedirDesenho,

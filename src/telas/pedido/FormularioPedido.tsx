@@ -1,6 +1,7 @@
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Mensagem } from '../../componentes/Basicos'
+import { enquantoEnvia } from '../../componentes/enquantoEnvia'
 import { Icone } from '../../componentes/Icone'
 import { prazoLigarIgreja, type IgrejaAchada } from '../../dados/buscaDeIgreja'
 import type { IgrejaParaEscolher, Titulo } from '../../dados/cadastros'
@@ -15,6 +16,7 @@ import {
   type Pedido,
 } from '../../dados/pedidos'
 import { useCarregar } from '../../estado/useCarregar'
+import { useUmaVez } from '../../estado/useUmaVez'
 import { pareceCnpj } from '../../utilitarios/buscaDeIgreja'
 import { anoDoDesde, desdeDoAno, erroDoAno } from '../../utilitarios/desdeDoTitulo'
 import { cpfValido, formatarCpf, formatarData, hojeIso } from '../../utilitarios/formatos'
@@ -711,6 +713,8 @@ export function CorrigirOPedido({ pessoaId, pedido, titulos, igrejas, dadosPesso
   const busca = useBuscaDeIgreja(inicial.texto)
   const idDoPresido = useId()
   const [enviando, setEnviando] = useState<string | null>(null)
+  // a trava contra o segundo arquivo, da escolha até o pedido ir de novo: o que chega sem o clique (arrastado até o campo) espera a vez (#198)
+  const [ocupado, umaVez] = useUmaVez()
   const [erro, setErro] = useState<string | null>(null)
   const idFoto = useId()
   const idDocumento = useId()
@@ -814,13 +818,13 @@ export function CorrigirOPedido({ pessoaId, pedido, titulos, igrejas, dadosPesso
             id={arquivoQueVolta === 'foto' ? idFoto : idDocumento}
             className="somente-leitor"
             type="file"
-            disabled={enviando !== null}
+            {...enquantoEnvia(ocupado)}
             accept={arquivoQueVolta === 'foto' ? 'image/*' : 'image/*,application/pdf'}
             capture={arquivoQueVolta === 'foto' ? 'user' : 'environment'}
             onChange={(e) => {
               const escolhido = e.target.files?.[0]
               e.target.value = ''
-              void fotografar(arquivoQueVolta, escolhido)
+              void umaVez(() => fotografar(arquivoQueVolta, escolhido))
             }}
           />
         </>
