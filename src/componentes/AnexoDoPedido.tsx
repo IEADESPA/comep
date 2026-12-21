@@ -65,7 +65,7 @@ export function AnexoDoPedido({
         onChange={(e) => escolheu(e.target.files)}
       />
       {arquivo ? (
-        <div className="anexo-pronto" ref={cartao} tabIndex={-1} role="group" aria-label={`${rotulo} anexado: ${arquivo.nome}`}>
+        <div className="anexo-pronto" ref={cartao} tabIndex={-1} role="group" aria-label={`Anexado: ${arquivo.nome} (${rotulo})`}>
           <Icone nome="clipe" tamanho={18} />
           <span className="anexo-texto">
             <strong>{arquivo.nome}</strong>

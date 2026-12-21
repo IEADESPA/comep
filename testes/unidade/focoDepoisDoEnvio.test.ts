@@ -150,13 +150,13 @@ describe('o foco do teclado depois de um envio de arquivo que deu certo (#199)',
       focoEm('Anexar o cartão CNPJ')
       escolher(pdf('cnpj.pdf'))
       await andar(() => aTela().texto().includes('anexado agora'))
-      assert.equal(aTela().foco, 'o cartão CNPJ anexado: cnpj.pdf')
+      assert.equal(aTela().foco, 'Anexado: cnpj.pdf (o cartão CNPJ)')
       const [cartao] = aTela().achar((n) => n.props.className === 'anexo-pronto')
       assert.equal(cartao.props.role, 'group', 'o cartão focado sem papel para o leitor de tela')
       aTela().clicar(aTela().botao('Trocar o cartão CNPJ'))
       escolher(pdf('cnpj-novo.pdf'))
       await andar(() => aTela().texto().includes('cnpj-novo.pdf'))
-      assert.equal(aTela().foco, 'o cartão CNPJ anexado: cnpj-novo.pdf')
+      assert.equal(aTela().foco, 'Anexado: cnpj-novo.pdf (o cartão CNPJ)')
     })
 
     it('o envio que não foi: o foco fica no "Anexar", para tentar de novo', async () => {
