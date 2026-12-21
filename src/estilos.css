@@ -19075,9 +19075,11 @@ button.config-item-nome:hover {
     min-height: 44px;
   }
 
-  /* a caixa de marcar: o rótulo inteiro é o alvo (tocar no texto marca) */
+  /* a caixa de marcar: o rótulo inteiro é o alvo (tocar no texto marca); a linha única fica no meio dos 44 px */
   .caixa-marcar {
     min-height: 44px;
+    padding-top: 10px;
+    padding-bottom: 10px;
   }
 
   .aba-tela {
