@@ -22,7 +22,7 @@ type Notificacao = {
   enviada_por: string | null
 }
 type Minhas = { itens: Notificacao[]; nao_lidas: number }
-type Pendente = { notificacao_id: string; inscricao_id: string; endpoint: string; titulo: string; urgente: boolean }
+type Pendente = { notificacao_id: string; inscricao_id: string; endpoint: string; titulo: string; texto: string; urgente: boolean }
 
 describe('Fase 5.5, parte 11 — as notificações', () => {
   let db: PGlite
@@ -556,6 +556,44 @@ describe('Fase 5.5, parte 11 — as notificações', () => {
       const n = (await minhas(m[2])).itens.find((x) => x.titulo === 'Lembrete da contribuição')!
       assert.equal(n.enviada_por, 'Secretaria de Teste')
       assert.equal(n.link, '/minhas-mensalidades')
+    })
+
+    it('o aviso do recado no celular diz quem mandou, como o sino (#208); o aviso automático não muda', async () => {
+      const usuario = await criarUsuario(db, 'recado.remetente@teste.local', 'Destinatária Fictícia do Recado')
+      const para = (await um<{ id: string }>('select id from public.pessoas where usuario_id = $1', [usuario])).id
+      await inscrever(usuario, 'https://fcm.googleapis.com/fcm/send/aparelho-do-recado')
+      // sem o silêncio da noite, para o teste valer a qualquer hora
+      await chamar(usuario, `select public.salvar_preferencias_avisos('{"silencio_noite": false}'::jsonb)`)
+      const mandar = async (quem: string, tipo: string, titulo: string, texto: string) =>
+        ((await chamar(quem, 'select public.mandar_recado($1, $2, $3, $4) as id', [para, tipo, titulo, texto])).rows[0] as { id: string }).id
+      const daSecretaria = await mandar(secretaria, 'recado', 'Recado da secretaria', 'Olá! Passe na secretaria amanhã, por favor.')
+      const daTesouraria = await mandar(tesouraria, 'mensalidade', 'Lembrete da contribuição', 'Olá! A sua contribuição está em aberto.')
+      await db.query(
+        "select interno.notificar(array[$1]::uuid[], 'mural', 'Aviso no mural', 'Um aviso do mural.', '/avisos', 'mural:remetente')",
+        [para],
+      )
+      const automatico = (await comChave(para, 'mural:remetente'))[0].id
+
+      const noCelular = async (id: string) => {
+        const linhas = (await pendentes()).filter((l) => l.notificacao_id === id)
+        assert.equal(linhas.length, 1, 'um aparelho, uma linha')
+        return { titulo: linhas[0].titulo, texto: linhas[0].texto }
+      }
+      // o título é o mesmo do sino; o texto começa com quem mandou (no fim, o celular cortaria a linha no texto longo)
+      assert.deepEqual(await noCelular(daSecretaria), {
+        titulo: 'Recado da secretaria',
+        texto: 'Mandado por Secretaria de Teste\nOlá! Passe na secretaria amanhã, por favor.',
+      })
+      assert.deepEqual(await noCelular(daTesouraria), {
+        titulo: 'Lembrete da contribuição',
+        texto: 'Mandado por Tesouraria de Teste\nOlá! A sua contribuição está em aberto.',
+      })
+      assert.deepEqual(await noCelular(automatico), { titulo: 'Aviso no mural', texto: 'Um aviso do mural.' })
+
+      // o sino continua com o texto como foi escrito e o "Mandado por" à parte
+      const noSino = (await minhas(usuario)).itens.find((x) => x.id === daSecretaria)!
+      assert.equal(noSino.texto, 'Olá! Passe na secretaria amanhã, por favor.')
+      assert.equal(noSino.enviada_por, 'Secretaria de Teste')
     })
 
     it('"Lembrar todos": só quem está em atraso, uma vez por dia; só a tesouraria e a presidência', async () => {
