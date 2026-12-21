@@ -3,16 +3,18 @@
 // rede (o arquivo, o cadastro e a cópia da página do QR Code). Dados fictícios. Rodar: npm test
 
 import assert from 'node:assert/strict'
-import { before, beforeEach, describe, it } from 'node:test'
+import { after, before, beforeEach, describe, it } from 'node:test'
 import { createElement as h, type ComponentType } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter, Route, Routes } from 'react-router'
+import type { BotaoFoto } from '../../src/componentes/FotoDaPessoa.tsx'
 import type { FichaAssociado } from '../../src/dados/associados.ts'
 import type { trocarFoto } from '../../src/dados/portal.ts'
 import type { ContextoSessao } from '../../src/estado/contexto.ts'
 import { DADOS_EXEMPLO } from '../../src/utilitarios/modeloCredencial.ts'
 import type { desenhados } from './apoio/jsxDeMentira.ts'
 import { montar } from './apoio/montar.ts'
+import type { montarGancho } from './apoio/reactDeMentira.ts'
 import type { cargaPronta } from './apoio/useCarregarDeMentira.ts'
 
 const PESSOA = DADOS_EXEMPLO.pessoa_id
@@ -203,5 +205,110 @@ describe('a troca da foto', () => {
       assert.notEqual((await trocar(PESSOA, foto, 'jpg', false)).erro, null, String(onde))
       assert.ok(!pedidos.some((p) => p.includes('credenciais') || p.includes('registrar_foto_publica')), String(onde))
     }
+  })
+})
+
+describe('o envio da foto, no botão (achado da revisão da #181)', () => {
+  type Elemento = { type: unknown; props: Record<string, unknown> & { children?: unknown } }
+  const globais = globalThis as unknown as Record<string, unknown>
+  const deAntes = { fetch: globalThis.fetch, createImageBitmap: globais.createImageBitmap, document: globais.document, window: globais.window }
+  let m: { BotaoFoto: typeof BotaoFoto; montarGancho: typeof montarGancho }
+  /** o armazenamento recebeu o arquivo e só responde quando o teste solta */
+  let chegou = false
+  let soltar = () => {}
+
+  before(async () => {
+    // o aparelho reduz a foto (a imagem e o canvas de mentira); sem `window`, o cliente do Supabase não se acha num navegador
+    globais.createImageBitmap = async () => ({ width: 1200, height: 1600, close() {} })
+    globais.document = {
+      createElement: () => ({
+        getContext: () => ({ fillRect() {}, drawImage() {} }),
+        toBlob: (pronto: (b: Blob) => void) => pronto(new Blob(['foto fictícia'], { type: 'image/jpeg' })),
+      }),
+    }
+    delete globais.window
+    globalThis.fetch = async (entrada, opcoes) => {
+      const url = new URL(new Request(entrada as string, opcoes as RequestInit).url)
+      if (url.pathname.startsWith('/storage/v1/object/documentos/')) {
+        chegou = true
+        await new Promise<void>((pronto) => (soltar = pronto))
+        return Response.json({ Key: 'x', path: 'x', id: 'x' })
+      }
+      if (url.pathname === '/rest/v1/credenciais') return Response.json([])
+      return new Response(null, { status: 204 })
+    }
+    m = await montar(
+      'foto-enviando',
+      `export { BotaoFoto } from './src/componentes/FotoDaPessoa'
+       export { montarGancho } from 'react'`,
+      ENV,
+      { react: 'testes/unidade/apoio/reactDeMentira.ts', 'react-router': 'testes/unidade/apoio/abaDeMentira.ts' },
+    )
+  })
+
+  after(() => {
+    globalThis.fetch = deAntes.fetch
+    for (const [nome, valor] of Object.entries(deAntes)) {
+      if (nome === 'fetch') continue
+      if (valor === undefined) delete globais[nome]
+      else globais[nome] = valor
+    }
+  })
+
+  const andar = async (ate: () => boolean = () => false) => {
+    for (let i = 0; i < 500 && !ate(); i++) await new Promise<void>((pronto) => setImmediate(pronto))
+    for (let i = 0; i < 20; i++) await new Promise<void>((pronto) => setImmediate(pronto))
+  }
+  function achar(no: unknown, serve: (e: Elemento) => boolean): Elemento[] {
+    if (Array.isArray(no)) return no.flatMap((n) => achar(n, serve))
+    if (typeof no !== 'object' || no === null || !('props' in no)) return []
+    const e = no as Elemento
+    return [...(serve(e) ? [e] : []), ...achar(e.props.children, serve)]
+  }
+  const texto = (no: unknown): string =>
+    typeof no === 'string' || typeof no === 'number'
+      ? String(no)
+      : Array.isArray(no)
+        ? no.map(texto).join('')
+        : typeof no === 'object' && no !== null && 'props' in no
+          ? texto((no as Elemento).props.children)
+          : ''
+
+  /** Escolhe a foto no botão "Trocar foto" da ficha e devolve como ele estava antes, durante o envio e depois. */
+  async function escolherAFoto() {
+    chegou = false
+    const concluidos: unknown[][] = []
+    const botao = m.montarGancho(m.BotaoFoto, { pessoaId: PESSOA, propria: false, temFoto: true, concluir: (...r: unknown[]) => void concluidos.push(r) })
+    const campo = () => achar(botao.atual, (e) => e.type === 'input')[0]
+    const retrato = () => ({
+      rotulo: achar(botao.atual, (e) => e.type === 'label').map(texto),
+      desligado: campo().props.disabled,
+      avisos: achar(botao.atual, (e) => e.props.role === 'status').map(texto),
+    })
+    const antes = retrato()
+    ;(campo().props.onChange as (e: unknown) => void)({ target: { files: [new File(['foto fictícia'], 'foto.jpg', { type: 'image/jpeg' })], value: 'foto.jpg' } })
+    await andar(() => chegou)
+    assert.ok(chegou, 'o arquivo não chegou ao armazenamento')
+    const durante = retrato()
+    soltar()
+    await andar(() => concluidos.length > 0)
+    const depois = retrato()
+    botao.desmontar()
+    return { antes, durante, depois, concluidos }
+  }
+
+  it('o botão diz "Enviando…" e fica desligado até a foto chegar; depois, volta a "Trocar foto"', async () => {
+    const r = await escolherAFoto()
+    assert.deepEqual([r.antes.rotulo, r.durante.rotulo, r.depois.rotulo], [['Trocar foto'], ['Enviando…'], ['Trocar foto']])
+    assert.deepEqual([r.antes.desligado, r.durante.desligado, r.depois.desligado], [false, true, false])
+    assert.deepEqual(
+      r.concluidos.map(([resultado, sucesso]) => [(resultado as { erro: string | null }).erro, sucesso]),
+      [[null, 'Foto atualizada.']],
+    )
+  })
+
+  it('o leitor de tela ouve "Enviando a foto…": o aviso já está na tela, vazio, e se esvazia de novo no fim', async () => {
+    const r = await escolherAFoto()
+    assert.deepEqual([r.antes.avisos, r.durante.avisos, r.depois.avisos], [[''], ['Enviando a foto…'], ['']])
   })
 })
