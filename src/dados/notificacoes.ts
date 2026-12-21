@@ -77,7 +77,8 @@ export async function minhasPreferenciasAvisos(): Promise<Resultado<Preferencias
 export type MudancaPreferencias = {
   /** a resposta do primeiro acesso */
   resposta?: 'ativar' | 'agora_nao'
-  tipos_desligados?: TipoEscolhivel[]
+  /** os tipos tocados (true: chega; false: não chega); o banco liga ou desliga só eles (#194) */
+  receber?: Partial<Record<TipoEscolhivel, boolean>>
   silencio_noite?: boolean
 }
 

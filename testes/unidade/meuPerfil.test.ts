@@ -11,6 +11,7 @@ import type { ValorSessao } from '../../src/estado/contexto.ts'
 import { NAO_FOI_POSSIVEL } from '../../src/utilitarios/mensagemDeErro.ts'
 import type { endereco } from './apoio/abaDeMentira.ts'
 import { montar } from './apoio/montar.ts'
+import { gravarPreferencias, type PreferenciasNoBanco } from './apoio/preferenciasDeMentira.ts'
 import type { montarTela, No } from './apoio/reactDeMentira.ts'
 
 type Modulo = {
@@ -74,7 +75,7 @@ describe('Meu perfil (#181)', () => {
     const falha = falhas.get(`${metodo} ${caminho}`) ?? falhas.get(caminho)
     if (caminho === ESCOLHER && (!falha || falha === 'gravou sem responder')) escolhas = { ...escolhas, ...(corpo.p_dados as object) }
     const grava = !falha || falha === 'gravou sem responder'
-    if (caminho === PREFERIR && grava) Object.assign(banco[AVISOS] as object, corpo.p_dados)
+    if (caminho === PREFERIR && grava) Object.assign(banco[AVISOS] as object, gravarPreferencias(banco[AVISOS] as PreferenciasNoBanco, corpo.p_dados as object))
     if (caminho === GRAVAR_IDENTIDADE || metodo === 'PATCH') salvos.push((corpo.p_dados as Record<string, unknown>) ?? corpo)
     if (caminho === GRAVAR_IDENTIDADE && grava) banco[IDENTIDADE] = { ...(banco[IDENTIDADE] as object), ...(corpo.p_dados as object) }
     if (caminho === PESSOAS && metodo === 'PATCH' && grava) banco[PESSOAS] = [{ ...(banco[PESSOAS] as object[])[0], ...corpo }]
