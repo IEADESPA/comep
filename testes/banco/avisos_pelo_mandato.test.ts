@@ -20,6 +20,14 @@ const A_MAO = { tesAMao: 'tesouraria', presAMao: 'presidencia', secAMao: 'secret
 const PELO_MANDATO = { tesMandato: 'primeiro_tesoureiro', presMandato: 'presidente', secMandato: 'primeiro_secretario' } as const
 type Quem = keyof typeof A_MAO | keyof typeof PELO_MANDATO | 'mandatoAcabou' | 'saiu' | 'saiuComMandato'
 
+/**
+ * As funções que avisam e leem perfis_acesso, com o motivo: só o aviso à própria pessoa do perfil, nunca à diretoria
+ * (a regra 2 do primeiro teste).
+ */
+const AVISAM_A_PROPRIA_PESSOA: Record<string, string> = {
+  'interno.dar_perfil': 'avisa quem acabou de receber o perfil',
+}
+
 describe('Os avisos da diretoria chegam também a quem tem o cargo só pelo mandato (#193)', () => {
   let db: PGlite
   const u = {} as Record<Quem, string>
@@ -90,22 +98,46 @@ describe('Os avisos da diretoria chegam também a quem tem o cargo só pelo mand
         .filter((uso) => uso.perfis !== "array['admin_tecnico']::public.perfil_acesso[]"),
     )
     assert.deepEqual(soAMao, [], 'aviso à diretoria usa interno.pessoas_com_perfil_ou_cargo, que vê também o cargo do mandato')
-    // 2. quem avisa não escolhe as pessoas lendo perfis_acesso (só dar_perfil, que avisa quem acabou de receber o perfil)
+    // 2. quem avisa não escolhe as pessoas lendo perfis_acesso. A exceção é o aviso só à própria pessoa do perfil
     const avisamLendoPerfis = funcoes
       .filter((f) => /notificar\s*\(|insert\s+into\s+public\.notificacoes/i.test(f.fonte) && /perfis_acesso/.test(f.fonte))
       .map((f) => f.nome)
-    assert.deepEqual(avisamLendoPerfis, ['interno.dar_perfil'], 'escolha quem recebe por interno.pessoas_com_perfil_ou_cargo')
-    // 3. as listas de pessoas tiradas de perfis_acesso são só estas (uma nova, para a diretoria, esqueceria o mandato)
+      .filter((nome) => !(nome in AVISAM_A_PROPRIA_PESSOA))
+    assert.deepEqual(
+      avisamLendoPerfis,
+      [],
+      'estas funções avisam e leem perfis_acesso. Se o aviso vai à diretoria, escolha quem recebe por ' +
+        'interno.pessoas_com_perfil_ou_cargo. Se vai só à própria pessoa do perfil, acrescente a função a ' +
+        'AVISAM_A_PROPRIA_PESSOA, no alto deste teste, com o motivo.',
+    )
+    // 3. as listas de pessoas (uuid[] ou setof uuid) tiradas de perfis_acesso são só estas: uma nova, para a diretoria,
+    //    esqueceria o mandato
     const listas = funcoes
-      .filter((f) => f.devolve === 'uuid[]' && /perfis_acesso/.test(f.fonte))
+      .filter((f) => /^(uuid\[\]|SETOF uuid)$/.test(f.devolve) && /perfis_acesso/.test(f.fonte))
       .map((f) => f.nome)
       .sort()
-    assert.deepEqual(listas, [
-      'interno.pessoas_com_perfil',
-      'interno.pessoas_com_perfil_ou_cargo',
-      'interno.pessoas_do_comep',
-      'interno.pessoas_do_comep_termo',
-    ])
+    assert.deepEqual(
+      listas,
+      [
+        'interno.pessoas_com_perfil',
+        'interno.pessoas_com_perfil_ou_cargo',
+        'interno.pessoas_com_perfil_ou_cargo_em',
+        'interno.pessoas_do_comep',
+        'interno.pessoas_do_comep_termo',
+      ],
+      'lista nova de pessoas tirada de perfis_acesso: para a diretoria, use interno.pessoas_com_perfil_ou_cargo (ou a _em, num dia dado)',
+    )
+  })
+
+  it('num dia dado, a mesma regra do acesso de hoje: a de hoje e a do dia (pessoas_com_perfil_ou_cargo_em) não se afastam', async () => {
+    for (const perfil of ['tesouraria', 'presidencia', 'secretaria', 'conselho_fiscal', 'admin_tecnico']) {
+      const { rows } = await db.query<{ hoje: string[]; no_dia: string[] }>(
+        `select array(select unnest(interno.pessoas_com_perfil_ou_cargo($1::public.perfil_acesso[])) order by 1)::text[] as hoje,
+                array(select unnest(interno.pessoas_com_perfil_ou_cargo_em($1::public.perfil_acesso[], current_date)) order by 1)::text[] as no_dia`,
+        [`{${perfil}}`],
+      )
+      assert.deepEqual(rows[0].no_dia, rows[0].hoje, perfil)
+    }
   })
 
   it('"A rotina que apaga os documentos falhou" chega ao administrador técnico e à secretaria, também à do mandato', async () => {
@@ -153,5 +185,33 @@ describe('Os avisos da diretoria chegam também a quem tem o cargo só pelo mand
       assert.deepEqual(await quemRecebeu('cobrancas-geradas:2027-05-02'), ['presAMao', 'presMandato'])
       assert.deepEqual(await quemRecebeu('cobrancas-falhou:2027-05-02'), ['admin', 'presAMao', 'presMandato'])
     })
+  })
+})
+
+// "Rever os perfis de acesso" vai à presidência do dia do aviso (o dia que a rotina recebe), não à do relógio do banco:
+// o mandato que começa ou acaba perto de 31/01/2027 conta pelo dia do aviso. Datas fixas, num banco só deste caso, para o
+// teste valer em qualquer dia (em dezembro de 2026, o relógio veria o contrário: quem sai ainda no mandato, quem toma
+// posse ainda fora dele).
+describe('"Rever os perfis de acesso" olha a presidência do dia do aviso (#193)', () => {
+  it('quem toma posse antes de 31/01/2027 recebe; quem saiu do cargo antes, não', async () => {
+    const db = await criarBanco()
+    const pessoa: Record<string, string> = {}
+    for (const [quem, inicio, fim] of [
+      ['saiuAntes', '2025-02-01', '2027-01-19'],
+      ['tomouPosse', '2027-01-20', '2027-02-10'],
+    ]) {
+      pessoa[quem] = (await db.query<{ id: string }>('insert into public.pessoas (nome) values ($1) returning id', [`Presidente ${quem} de Teste`])).rows[0].id
+      await db.query(
+        `insert into public.associados (pessoa_id, forma_admissao, admitido_em, criado_em)
+         values ($1, 'cadastro_inicial', '2021-06-01', $2::timestamptz)`,
+        [pessoa[quem], CADASTRADO_HA_TEMPO],
+      )
+      await db.query("insert into public.mandatos (pessoa_id, cargo, inicio, fim) values ($1, 'presidente', $2, $3)", [pessoa[quem], inicio, fim])
+    }
+    await db.query("select interno.gerar_avisos_do_dia_em('2027-01-31', true)")
+    const { rows } = await db.query<{ nome: string }>(
+      "select p.nome from public.notificacoes n join public.pessoas p on p.id = n.pessoa_id where n.chave like 'revisar-perfis:%'",
+    )
+    assert.deepEqual(rows.map((r) => r.nome), ['Presidente tomouPosse de Teste'])
   })
 })

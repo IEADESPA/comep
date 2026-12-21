@@ -6,9 +6,16 @@
 -- interno.pessoas_com_perfil_ou_cargo (20261217140000_dados_pagamento.sql), a mesma regra do acesso (interno.tenho_perfil):
 --   * "Cobranças novas geradas" e "A rotina das cobranças falhou": a tesouraria; sem ninguém nela, a presidência
 --     (interno.quem_cuida_das_cobrancas, que a rotina das cobranças chama);
---   * "Rever os perfis de acesso", em 31/01/2027: a presidência (interno.gerar_avisos_do_dia_em; o resto do corpo é o de
---     20261208090100_prazos_da_regularizacao.sql, sem mudança);
+--   * "Rever os perfis de acesso", em 31/01/2027: a presidência do dia do aviso (interno.gerar_avisos_do_dia_em; o resto
+--     do corpo é o de 20261208090100_prazos_da_regularizacao.sql, sem mudança);
 --   * "A rotina que apaga os documentos falhou": o administrador técnico e a secretaria (interno.rotina_de_apagar_falhou).
+--
+-- Pela regra do acesso (interno.perfis_do_cargo), o cargo inteiro de cada perfil recebe: a tesouraria é o 1º e o 2º
+-- tesoureiro e o secretário executivo; a secretaria, o 1º e o 2º secretário e o secretário executivo; a presidência, o
+-- presidente e o vice-presidente.
+--
+-- Os avisos do dia recebem o dia (o teste simula outro): interno.pessoas_com_perfil_ou_cargo_em é a mesma regra num dia
+-- dado; a de hoje (a da #182) não muda, e o teste confere que as duas não se afastam.
 --
 -- O administrador técnico continua pelo perfil dado à mão (interno.pessoas_com_perfil): ele não é cargo da diretoria.
 -- Nenhuma tabela nem dado muda; só quem recebe esses avisos daqui em diante. O site de antes funciona com o banco novo.
@@ -17,7 +24,40 @@
 
 
 -- ---------------------------------------------------------------------
--- 1. Quem recebe os avisos das cobranças: a tesouraria de hoje; sem ninguém nela, a presidência
+-- 1. Quem tem um perfil num dia dado: a regra de interno.pessoas_com_perfil_ou_cargo, com o mandato vigente em p_dia
+-- ---------------------------------------------------------------------
+-- O perfil dado à mão, a saída do COMEP e a situação de associado são as de agora (elas não guardam o dia); só o mandato
+-- muda com o dia.
+create function interno.pessoas_com_perfil_ou_cargo_em(p_perfis public.perfil_acesso[], p_dia date)
+returns uuid[]
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce(array_agg(distinct x.pessoa_id), '{}')
+  from (
+    select pa.pessoa_id
+    from public.perfis_acesso pa
+    join public.pessoas p on p.id = pa.pessoa_id and p.arquivado_em is null
+    where pa.arquivado_em is null and pa.perfil = any (p_perfis) and not interno.saiu_do_comep(pa.pessoa_id)
+    union all
+    select m.pessoa_id
+    from public.mandatos m
+    join public.pessoas p on p.id = m.pessoa_id and p.arquivado_em is null
+    join public.associados a on a.pessoa_id = m.pessoa_id and a.arquivado_em is null and a.situacao = 'ativo'
+    where m.arquivado_em is null and p_dia between m.inicio and interno.fim_efetivo(m)
+      and interno.perfis_do_cargo(m.cargo) && p_perfis
+  ) x;
+$$;
+comment on function interno.pessoas_com_perfil_ou_cargo_em(public.perfil_acesso[], date) is
+  'A regra de interno.pessoas_com_perfil_ou_cargo num dia dado: o perfil dado à mão ou o cargo do mandato vigente em p_dia, '
+  'sem quem saiu do COMEP. Com o dia de hoje, as duas dão o mesmo (testes/banco/avisos_pelo_mandato.test.ts).';
+revoke all on function interno.pessoas_com_perfil_ou_cargo_em(public.perfil_acesso[], date) from public, anon, authenticated;
+
+
+-- ---------------------------------------------------------------------
+-- 2. Quem recebe os avisos das cobranças: a tesouraria de hoje; sem ninguém nela, a presidência
 -- ---------------------------------------------------------------------
 create or replace function interno.quem_cuida_das_cobrancas()
 returns uuid[]
@@ -36,7 +76,7 @@ comment on function interno.quem_cuida_das_cobrancas() is
 
 
 -- ---------------------------------------------------------------------
--- 2. Os avisos do dia: "Rever os perfis de acesso" vai à presidência de hoje, também à do mandato
+-- 3. Os avisos do dia: "Rever os perfis de acesso" vai à presidência do dia do aviso, também à do mandato
 -- ---------------------------------------------------------------------
 create or replace function interno.gerar_avisos_do_dia_em(p_hoje date, p_forcar boolean default false)
 returns integer
@@ -143,11 +183,11 @@ begin
     end if;
   end loop;
 
-  -- 31/01/2027: a presidência de hoje (dada à mão ou pelo mandato) revê os perfis dados à mão (uma vez; se a rotina não
+  -- 31/01/2027: a presidência do dia (dada à mão ou pelo mandato) revê os perfis dados à mão (uma vez; se a rotina não
   -- rodar no dia, até o fim de fevereiro)
   if v_hoje between c_revisao_perfis and c_revisao_perfis + 28 then
     v_criadas := v_criadas + interno.notificar(
-      interno.pessoas_com_perfil_ou_cargo(array['presidencia']::public.perfil_acesso[]), 'recado',
+      interno.pessoas_com_perfil_ou_cargo_em(array['presidencia']::public.perfil_acesso[], v_hoje), 'recado',
       'Rever os perfis de acesso',
       'Hoje é o dia de rever a lista dos perfis de acesso dados à mão: confira se cada pessoa ainda precisa do perfil '
         || 'e tire, com o motivo, o que não precisa mais.',
@@ -162,7 +202,7 @@ $$;
 
 
 -- ---------------------------------------------------------------------
--- 3. A rotina que apaga os documentos falhou: o administrador técnico e a secretaria de hoje, também a do mandato
+-- 4. A rotina que apaga os documentos falhou: o administrador técnico e a secretaria de hoje, também a do mandato
 -- ---------------------------------------------------------------------
 create or replace function interno.rotina_de_apagar_falhou(p_nao_apagados integer)
 returns integer
@@ -191,7 +231,7 @@ $$;
 
 
 -- ---------------------------------------------------------------------
--- 4. Para que serve a lista só do perfil dado à mão
+-- 5. Para que serve a lista só do perfil dado à mão
 -- ---------------------------------------------------------------------
 comment on function interno.pessoas_com_perfil(public.perfil_acesso[]) is
   'Só o perfil dado à mão: não vê o cargo do mandato nem tira quem saiu do COMEP. Nos avisos, serve só para o administrador '
