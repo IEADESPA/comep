@@ -226,6 +226,8 @@ export async function acessoAoAceitarParcial(id: string): Promise<Resultado<Aces
  */
 export type DuvidaQuemPreside = {
   id: string
+  /** a ata da eleição parcial que a pendência mostra */
+  documento_id: string
   igreja_id: string
   igreja: string
   /** o cargo do eleito, como a ata escreve (com mais de uma parcial em dúvida, a de posse mais nova) */
@@ -241,11 +243,14 @@ export type DuvidaQuemPreside = {
   quem_tem_numero: number | null
 }
 
-/** No lugar do "Continua com ...", para quem tem o acesso de presidente da igreja: o texto da recusa do banco. */
+/** No lugar dos dois caminhos, para quem tem o acesso de presidente da igreja: o texto da recusa do banco. */
 export const NINGUEM_CONFIRMA_O_PROPRIO = 'Ninguém confirma o próprio acesso: outra pessoa da secretaria ou da presidência precisa fazer isso.'
 
 /** A recusa do banco quando outra pessoa acertou antes, com a janela aberta. */
 export const DUVIDA_JA_ACERTADA = 'Esta pendência já foi acertada. Atualize a página.'
+
+/** A recusa do banco quando a pendência já é de outra eleição parcial, que a janela aberta não mostrou. */
+export const DUVIDA_MUDOU = 'Chegou outra eleição parcial desta igreja, e esta pendência mudou. Confira de novo.'
 
 /** As dúvidas abertas, em ordem de prazo: as de uma igreja, ou de todas. */
 export async function listarDuvidasQuemPreside(igrejaId?: string): Promise<Resultado<DuvidaQuemPreside[]>> {
@@ -253,9 +258,9 @@ export async function listarDuvidasQuemPreside(igrejaId?: string): Promise<Resul
   return error ? falha(error) : ok((data ?? []) as DuvidaQuemPreside[])
 }
 
-/** "Continua com ...": quem tem o acesso continua presidindo a igreja; "como você conferiu" fica na auditoria. */
-export async function continuaQuemPreside(id: string, como: string): Promise<Resultado<null>> {
-  const { error } = await cliente().rpc('continua_quem_preside', { p_id: id, p_como: como })
+/** "Continua com ...": quem tem o acesso continua presidindo a igreja; "como você conferiu" fica na auditoria. Vale para a parcial que a tela mostrou. */
+export async function continuaQuemPreside(duvida: Pick<DuvidaQuemPreside, 'id' | 'documento_id'>, como: string): Promise<Resultado<null>> {
+  const { error } = await cliente().rpc('continua_quem_preside', { p_id: duvida.id, p_documento_id: duvida.documento_id, p_como: como })
   return error ? falha(error) : ok(null)
 }
 

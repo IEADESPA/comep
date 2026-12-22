@@ -418,7 +418,7 @@ create trigger acertar_quem_preside
 -- ---------------------------------------------------------------------
 -- Só a secretaria e a presidência do COMEP; para os outros, a mesma recusa, exista a pendência ou não.
 create function interno.listar_duvidas_quem_preside(p_igreja_id uuid)
-returns table (id uuid, igreja_id uuid, igreja text, cargo text, eleito text, eleito_ligado boolean, posse date, prazo date,
+returns table (id uuid, documento_id uuid, igreja_id uuid, igreja text, cargo text, eleito text, eleito_ligado boolean, posse date, prazo date,
                conferida_em date, quem_tem_id uuid, quem_tem text, quem_tem_numero integer)
 language plpgsql
 stable
@@ -431,7 +431,7 @@ begin
     raise exception 'Só a secretaria ou a presidência do COMEP veem quem preside as igrejas.' using errcode = '42501';
   end if;
   return query
-  select d.id, d.igreja_id, i.nome, d.cargo, d.eleito_nome, d.eleito_id is not null, d.posse, d.prazo,
+  select d.id, d.documento_id, d.igreja_id, i.nome, d.cargo, d.eleito_nome, d.eleito_id is not null, d.posse, d.prazo,
          (coalesce(doc.conferido_em, d.criado_em) at time zone 'America/Belem')::date,
          d.quem_tem_id, p.nome, a.numero_registro
   from public.duvidas_quem_preside d
@@ -447,8 +447,9 @@ comment on function interno.listar_duvidas_quem_preside(uuid) is
   'As pendências "Quem preside a igreja?" abertas (de uma igreja, ou de todas), em ordem de prazo: secretaria e presidência.';
 
 -- R3: quem tem o acesso continua presidindo a igreja. "Como você conferiu" fica na auditoria, com quem e quando. Quem
--- confirma é sempre outra pessoa: ninguém confirma o próprio acesso.
-create function interno.continua_quem_preside(p_id uuid, p_como text)
+-- confirma é sempre outra pessoa: ninguém confirma o próprio acesso. p_documento_id: a parcial que a tela mostrou; se a
+-- pendência já é de outra (chegou uma mais nova), recusa: ninguém acerta a que não viu.
+create function interno.continua_quem_preside(p_id uuid, p_documento_id uuid, p_como text)
 returns void
 language plpgsql
 security definer
@@ -469,25 +470,28 @@ begin
   end if;
   update public.duvidas_quem_preside
   set acerto = 'continua', motivo_acerto = v_como, acertada_em = now(), acertada_por = (select interno.minha_pessoa_id())
-  where id = p_id and acertada_em is null;
+  where id = p_id and documento_id = p_documento_id and acertada_em is null;
   if not found then
+    if exists (select 1 from public.duvidas_quem_preside where id = p_id and acertada_em is null) then
+      raise exception 'Chegou outra eleição parcial desta igreja, e esta pendência mudou. Confira de novo.' using errcode = 'P0001';
+    end if;
     raise exception 'Esta pendência já foi acertada. Atualize a página.' using errcode = 'P0001';
   end if;
 end;
 $$;
-comment on function interno.continua_quem_preside(uuid, text) is
+comment on function interno.continua_quem_preside(uuid, uuid, text) is
   '"Continua com ...": quem tem o acesso continua presidindo a igreja; "como você conferiu" fica na auditoria (#160, R3).';
 
 create function public.listar_duvidas_quem_preside(p_igreja_id uuid default null)
-returns table (id uuid, igreja_id uuid, igreja text, cargo text, eleito text, eleito_ligado boolean, posse date, prazo date,
+returns table (id uuid, documento_id uuid, igreja_id uuid, igreja text, cargo text, eleito text, eleito_ligado boolean, posse date, prazo date,
                conferida_em date, quem_tem_id uuid, quem_tem text, quem_tem_numero integer)
 language sql stable security invoker set search_path = '' as $$
   select * from interno.listar_duvidas_quem_preside(p_igreja_id);
 $$;
 
-create function public.continua_quem_preside(p_id uuid, p_como text)
+create function public.continua_quem_preside(p_id uuid, p_documento_id uuid, p_como text)
 returns void language sql security invoker set search_path = '' as $$
-  select interno.continua_quem_preside(p_id, p_como);
+  select interno.continua_quem_preside(p_id, p_documento_id, p_como);
 $$;
 
 
@@ -497,7 +501,7 @@ $$;
 revoke all on function interno.partes_do_nome(text), interno.so_difere_pelo_sufixo(text, text),
   interno.linha_pode_ser_de(uuid, text, uuid, text, boolean), interno.acesso_na_parcial(public.igreja_documentos, boolean),
   interno.abrir_duvida_quem_preside(public.igreja_documentos, jsonb), interno.acertar_quem_preside(),
-  interno.listar_duvidas_quem_preside(uuid), interno.continua_quem_preside(uuid, text) from public;
-grant execute on function interno.listar_duvidas_quem_preside(uuid), interno.continua_quem_preside(uuid, text) to authenticated;
-revoke all on function public.listar_duvidas_quem_preside(uuid), public.continua_quem_preside(uuid, text) from public, anon;
-grant execute on function public.listar_duvidas_quem_preside(uuid), public.continua_quem_preside(uuid, text) to authenticated;
+  interno.listar_duvidas_quem_preside(uuid), interno.continua_quem_preside(uuid, uuid, text) from public;
+grant execute on function interno.listar_duvidas_quem_preside(uuid), interno.continua_quem_preside(uuid, uuid, text) to authenticated;
+revoke all on function public.listar_duvidas_quem_preside(uuid), public.continua_quem_preside(uuid, uuid, text) from public, anon;
+grant execute on function public.listar_duvidas_quem_preside(uuid), public.continua_quem_preside(uuid, uuid, text) to authenticated;

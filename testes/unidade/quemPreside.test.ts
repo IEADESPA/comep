@@ -30,6 +30,7 @@ const br = (data: string) => data.split('-').reverse().join('/')
 
 const duvida = (campos: Partial<DuvidaQuemPreside> = {}): DuvidaQuemPreside => ({
   id: 'duvida-ficticia',
+  documento_id: 'parcial-ficticia',
   igreja_id: 'igreja-ficticia',
   igreja: 'Igreja Missão Rio Verde',
   cargo: 'Presidente',
@@ -150,7 +151,7 @@ describe('9.31: a pendência no "Precisa de você" do Início', () => {
 // ---------------------------------------------------------------------
 
 type Ficha = {
-  BlocoQuemPreside: ComponentType<{ duvida: DuvidaQuemPreside; eu: string | null; concluir: Concluir }>
+  BlocoQuemPreside: ComponentType<{ duvida: DuvidaQuemPreside; eu: string | null; concluir: Concluir; recarregar: () => void }>
   SeloQuemPreside: ComponentType<{ duvida: DuvidaQuemPreside }>
   montarTela: typeof montarTela
 }
@@ -162,6 +163,7 @@ describe('9.32: o bloco "Quem preside a igreja?" na ficha › Diretoria', () => 
   let gravou: { caminho: string; corpo: unknown }[]
   let responder: () => Response
   let concluiu: { erro: string | null; sucesso: string | undefined }[]
+  let recarregou: number
 
   before(async () => {
     m = await montar<Ficha>(
@@ -184,6 +186,7 @@ describe('9.32: o bloco "Quem preside a igreja?" na ficha › Diretoria', () => 
     tela = null
     gravou = []
     concluiu = []
+    recarregou = 0
     responder = () => new Response(null, { status: 204 })
   })
 
@@ -191,7 +194,7 @@ describe('9.32: o bloco "Quem preside a igreja?" na ficha › Diretoria', () => 
     for (let i = 0; i < 30; i++) await new Promise<void>((pronto) => setImmediate(pronto))
   }
   const abrir = (d: DuvidaQuemPreside, eu = 'outra-pessoa') => {
-    tela = m.montarTela(h(m.BlocoQuemPreside, { duvida: d, eu, concluir: (r, sucesso) => void concluiu.push({ erro: r.erro, sucesso }) }))
+    tela = m.montarTela(h(m.BlocoQuemPreside, { duvida: d, eu, concluir: (r, sucesso) => void concluiu.push({ erro: r.erro, sucesso }), recarregar: () => void recarregou++ }))
     return tela
   }
   const textoDe = (t: ReturnType<typeof montarTela>, classe: string) =>
@@ -244,13 +247,13 @@ describe('9.32: o bloco "Quem preside a igreja?" na ficha › Diretoria', () => 
     assert.doesNotMatch(nb, /escrito só pelo nome/)
   })
 
-  it('quem tem o acesso não confirma o próprio: no lugar do botão, a frase; o "Mudou de presidente" continua', () => {
+  it('quem tem o acesso não acerta o próprio: no lugar dos dois caminhos, a frase', () => {
     const t = abrir(NO_PRAZO, 'pessoa-ficticia')
-    assert.deepEqual(textoDe(t, 'quem-preside-caminho'), [
-      `Nada mudouElias Barbosa continua presidindo a igreja. Confira na ata ou com a igreja antes.${NINGUEM}`,
-      'MudouPasse o acesso pela ficha do ministro. Marcar ou desmarcar ali já acerta esta pendência.Mudou de presidente',
-    ])
-    assert.equal(t.botoes('Continua com Elias Barbosa').length, 0)
+    assert.deepEqual(textoDe(t, 'quem-preside-caminho'), [])
+    assert.deepEqual(textoDe(t, 'quem-preside-texto').at(-1), NINGUEM)
+    assert.equal(t.achar((n) => n.tipo === 'button').length, 0)
+    // a dúvida e a faixa continuam
+    assert.match(t.texto(), /O acesso continua com Elias Barbosa até alguém acertar/)
   })
 
   it('"Mudou de presidente": os dois casos ali mesmo, e o "Voltar", com o foco do teclado junto', async () => {
@@ -304,7 +307,7 @@ describe('9.32: o bloco "Quem preside a igreja?" na ficha › Diretoria', () => 
     await andar()
     t.tocar(t.botao('Sim, continua com Elias Barbosa'))
     await andar()
-    assert.deepEqual(gravou, [{ caminho: '/rest/v1/rpc/continua_quem_preside', corpo: { p_id: 'duvida-ficticia', p_como: 'Liguei para a igreja e conferi a ata.' } }])
+    assert.deepEqual(gravou, [{ caminho: '/rest/v1/rpc/continua_quem_preside', corpo: { p_id: 'duvida-ficticia', p_documento_id: 'parcial-ficticia', p_como: 'Liguei para a igreja e conferi a ata.' } }])
     assert.deepEqual(concluiu, [{ erro: null, sucesso: 'Quem preside a igreja: acertado. O acesso continua com Elias Barbosa.' }])
     assert.equal(t.achar((n) => n.tipo === 'dialog').length, 0, 'a janela fechou')
   })
@@ -337,6 +340,21 @@ describe('9.32: o bloco "Quem preside a igreja?" na ficha › Diretoria', () => 
     await andar()
     assert.equal(t.achar((n) => n.tipo === 'dialog').length, 0, 'a janela fechou')
     assert.deepEqual(concluiu, [{ erro: null, sucesso: 'Esta pendência já foi acertada.' }])
+  })
+
+  it('chegou outra parcial com a janela aberta: a janela fecha, a ficha carrega de novo e diz para conferir; nada foi acertado', async () => {
+    const MUDOU = 'Chegou outra eleição parcial desta igreja, e esta pendência mudou. Confira de novo.'
+    responder = () => new Response(JSON.stringify({ code: 'P0001', message: MUDOU }), { status: 400, headers: { 'content-type': 'application/json' } })
+    const t = abrir(NO_PRAZO)
+    t.tocar(t.botao('Continua com Elias Barbosa'))
+    await andar()
+    t.escrever(t.achar((n) => n.tipo === 'textarea')[0], 'Conferi com a igreja.')
+    await andar()
+    t.tocar(t.botao('Sim, continua com Elias Barbosa'))
+    await andar()
+    assert.equal(t.achar((n) => n.tipo === 'dialog').length, 0, 'a janela fechou')
+    assert.deepEqual(concluiu.map((c) => c.erro), [MUDOU])
+    assert.equal(recarregou, 1)
   })
 
   it('no meio do envio, o botão não perde o foco do teclado, e o segundo toque não manda de novo', async () => {
@@ -453,11 +471,11 @@ describe('9.32: a ficha da igreja com a dúvida', () => {
     assert.doesNotMatch(await abrir('ministros'), /Não carregou/)
   })
 
-  it('na aba Diretoria, quem tem o acesso vê a frase no lugar do botão; outra pessoa vê o botão', async () => {
+  it('na aba Diretoria, quem tem o acesso vê a frase no lugar dos dois botões; outra pessoa vê os botões', async () => {
     lista = () => json([NO_PRAZO])
     const minha = await abrir('diretoria', 'pessoa-ficticia')
     assert.ok(minha.includes(NINGUEM))
-    assert.doesNotMatch(minha, /<button[^>]*>Continua com Elias Barbosa<\/button>/)
+    assert.doesNotMatch(minha, /<button[^>]*>(Continua com Elias Barbosa|Mudou de presidente)<\/button>/)
     const deOutra = await abrir('diretoria')
     assert.equal(deOutra.includes(NINGUEM), false)
     assert.match(deOutra, /<button[^>]*>Continua com Elias Barbosa<\/button>/)

@@ -5,15 +5,15 @@
 // selo. "Continua com ..." confirma numa janela (a de Perfis de acesso), com "Como você conferiu", que fica na auditoria.
 // "Mudou de presidente" mostra ali mesmo os dois casos, que se resolvem na ficha do ministro: marcar ou desmarcar o
 // presidente ali já acerta a pendência (o banco). Nada muda sozinho no prazo: em atraso, o selo e a faixa ficam vermelhos.
-// Decisões da coordenação de 22/12/2026: ninguém confirma o próprio acesso (a frase no lugar do botão), e o caso de quem já
-// é associado tem os dois passos, porque a ficha não troca o presidente sozinha.
+// Decisões da coordenação de 22/12/2026: ninguém confirma o próprio acesso (para quem tem o acesso, a frase no lugar dos dois
+// caminhos: a ficha do ministro também não deixa a pessoa se marcar nem se desmarcar), e o caso de quem já é associado tem os dois passos, porque a ficha não troca o presidente sozinha.
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { Mensagem } from '../../componentes/Basicos'
 import { Icone, Ladrilho } from '../../componentes/Icone'
 import { CampoMotivo, Janela } from '../../componentes/Janela'
 import { Chip, Selo } from '../../componentes/Telas'
-import { continuaQuemPreside, DUVIDA_JA_ACERTADA, NINGUEM_CONFIRMA_O_PROPRIO, type DuvidaQuemPreside } from '../../dados/igrejas'
+import { continuaQuemPreside, DUVIDA_JA_ACERTADA, DUVIDA_MUDOU, NINGUEM_CONFIRMA_O_PROPRIO, type DuvidaQuemPreside } from '../../dados/igrejas'
 import { useUmaVez } from '../../estado/useUmaVez'
 import { formatarData, hojeIso, numeroDoRegistro } from '../../utilitarios/formatos'
 import { emAtraso, igrejaComArtigo } from '../../utilitarios/quemPreside'
@@ -35,7 +35,17 @@ export function SeloQuemPreside({ duvida }: { duvida: DuvidaQuemPreside }) {
 }
 
 /** O bloco no alto da aba Diretoria, enquanto há a dúvida. `eu`: a pessoa que está vendo. */
-export function BlocoQuemPreside({ duvida, eu, concluir }: { duvida: DuvidaQuemPreside; eu: string | null; concluir: Concluir }) {
+export function BlocoQuemPreside({
+  duvida,
+  eu,
+  concluir,
+  recarregar,
+}: {
+  duvida: DuvidaQuemPreside
+  eu: string | null
+  concluir: Concluir
+  recarregar: () => void
+}) {
   const [vista, setVista] = useState<'caminhos' | 'mudou' | 'confirmar'>('caminhos')
   const vistaDeAntes = useRef(vista)
   const tituloMudou = useRef<HTMLElement>(null)
@@ -154,18 +164,16 @@ export function BlocoQuemPreside({ duvida, eu, concluir }: { duvida: DuvidaQuemP
             <span>Marcou ou desmarcou na ficha do ministro: esta pendência some sozinha, aqui e no Início.</span>
           </p>
         </div>
+      ) : duvida.quem_tem_id === eu ? (
+        <p className="quem-preside-texto">{NINGUEM_CONFIRMA_O_PROPRIO}</p>
       ) : (
         <div className="quem-preside-caminhos">
           <div className="quem-preside-caminho">
             <strong className="so-computador">Nada mudou</strong>
             <span className="so-computador">{quem} continua presidindo a igreja. Confira na ata ou com a igreja antes.</span>
-            {duvida.quem_tem_id === eu ? (
-              <span>{NINGUEM_CONFIRMA_O_PROPRIO}</span>
-            ) : (
-              <button type="button" className="botao" onClick={() => setVista('confirmar')}>
-                Continua com {quem}
-              </button>
-            )}
+            <button type="button" className="botao" onClick={() => setVista('confirmar')}>
+              Continua com {quem}
+            </button>
           </div>
           <div className="quem-preside-caminho">
             <strong className="so-computador">Mudou</strong>
@@ -185,6 +193,11 @@ export function BlocoQuemPreside({ duvida, eu, concluir }: { duvida: DuvidaQuemP
             setVista('caminhos')
             concluir({ erro: null }, sucesso)
           }}
+          aoMudar={() => {
+            setVista('caminhos')
+            concluir({ erro: DUVIDA_MUDOU }, '')
+            recarregar()
+          }}
         />
       )}
     </section>
@@ -197,12 +210,15 @@ function JanelaContinua({
   numero,
   aoFechar,
   aoAcertar,
+  aoMudar,
 }: {
   duvida: DuvidaQuemPreside
   numero: string | null
   aoFechar: () => void
   /** acertada agora, ou antes, por outra pessoa: a janela fecha, e a ficha carrega de novo com a mensagem */
   aoAcertar: (sucesso: string) => void
+  /** chegou outra eleição parcial, que esta janela não mostrou: ela fecha, e a ficha carrega de novo */
+  aoMudar: () => void
 }) {
   const [como, setComo] = useState('')
   const [erro, setErro] = useState<string | null>(null)
@@ -217,7 +233,8 @@ function JanelaContinua({
     if (texto.length < 3) return setErro(COMO_CURTO)
     setErro(null)
     void umaVez(async () => {
-      const r = await continuaQuemPreside(duvida.id, texto)
+      const r = await continuaQuemPreside(duvida, texto)
+      if (r.erro === DUVIDA_MUDOU) return aoMudar()
       if (r.erro === DUVIDA_JA_ACERTADA) return aoAcertar('Esta pendência já foi acertada.')
       if (r.erro !== null) return setErro(r.erro)
       aoAcertar(`Quem preside a igreja: acertado. O acesso continua com ${quem}.`)

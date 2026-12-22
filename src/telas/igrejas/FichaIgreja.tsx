@@ -161,7 +161,7 @@ function Ficha({ id, aba }: { id: string; aba: string }) {
               {aba === 'documentos' ? (
                 <AbaDocumentos igreja={igreja} documentos={d.documentos} diretoria={d.diretoria} ministros={d.ministros} concluir={concluir} />
               ) : aba === 'diretoria' ? (
-                <AbaDiretoria igreja={igreja} documentos={d.documentos} diretoria={d.diretoria} duvida={d.duvida} eu={eu} concluir={concluir} />
+                <AbaDiretoria igreja={igreja} documentos={d.documentos} diretoria={d.diretoria} duvida={d.duvida} eu={eu} concluir={concluir} recarregar={recarregar} />
               ) : aba === 'ministros' ? (
                 <AbaMinistros ministros={d.ministros} />
               ) : aba === 'filiais' ? (
@@ -426,6 +426,7 @@ function AbaDiretoria({
   duvida,
   eu,
   concluir,
+  recarregar,
 }: {
   igreja: Igreja
   documentos: DocumentoIgreja[]
@@ -433,6 +434,7 @@ function AbaDiretoria({
   duvida: DuvidaQuemPreside | null
   eu: string | null
   concluir: Concluir
+  recarregar: () => void
 }) {
   const [associados] = useCarregar(async () => {
     const r = await listarAssociados()
@@ -452,7 +454,7 @@ function AbaDiretoria({
   }
   return (
     <div className="aba-conteudo">
-      {duvida && <BlocoQuemPreside key={duvida.id} duvida={duvida} eu={eu} concluir={concluir} />}
+      {duvida && <BlocoQuemPreside key={duvida.id} duvida={duvida} eu={eu} concluir={concluir} recarregar={recarregar} />}
       {pendentes.map((ata) => (
         <MudancaParaConferir
           key={ata.id}

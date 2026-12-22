@@ -23,6 +23,7 @@ type Membro = { cargo: string; pessoa_id?: string | null; nome?: string; inicio:
 type Linha = Omit<Membro, 'inicio' | 'fim'>
 type Duvida = {
   id: string
+  documento_id: string
   igreja_id: string
   igreja: string
   cargo: string
@@ -117,7 +118,7 @@ describe('#160: a dúvida sobre quem preside a igreja vira pendência da secreta
     (
       await chamar(
         quem,
-        `select id, igreja_id, igreja, cargo, eleito, eleito_ligado, posse::text as posse, prazo::text as prazo,
+        `select id, documento_id, igreja_id, igreja, cargo, eleito, eleito_ligado, posse::text as posse, prazo::text as prazo,
                 conferida_em::text as conferida_em, quem_tem_id, quem_tem, quem_tem_numero
          from public.listar_duvidas_quem_preside($1)`,
         [igreja],
@@ -132,8 +133,11 @@ describe('#160: a dúvida sobre quem preside a igreja vira pendência da secreta
         [igreja],
       )
     ).rows
-  const continua = (quem: string | null, id: string, comoConferiu: string | null = COMO) =>
-    chamar(quem, 'select public.continua_quem_preside($1, $2)', [id, comoConferiu])
+  /** O "Continua com ...": com a parcial que a tela mostrou (senão, a que a pendência tem agora). */
+  const continua = async (quem: string | null, id: string, comoConferiu: string | null = COMO, mostrada?: string | null) => {
+    const daPendencia = async () => (await um<{ d: string } | undefined>('select documento_id as d from public.duvidas_quem_preside where id::text = $1', [id]))?.d ?? null
+    return chamar(quem, 'select public.continua_quem_preside($1, $2, $3)', [id, mostrada === undefined ? await daPendencia() : mostrada, comoConferiu])
+  }
 
   async function ministro(email: string, nome: string, igreja: string, presidente = false) {
     const usuario = await criarUsuario(db, email, nome)
@@ -201,6 +205,7 @@ describe('#160: a dúvida sobre quem preside a igreja vira pendência da secreta
         { ...d, id: typeof d.id },
         {
           id: 'string',
+          documento_id: parcial,
           igreja_id: ig,
           igreja: 'Igreja Missão Fictícia Abre',
           cargo: 'Presidente',
@@ -270,9 +275,15 @@ describe('#160: a dúvida sobre quem preside a igreja vira pendência da secreta
       assert.match(await avisoDaParcial(c.pastor), DUVIDA(c.nome))
       const abertas = await pendencias(c.ig)
       // o eleito, o cargo e a posse são os da parcial mais nova; o prazo continua o da primeira
-      assert.deepEqual(abertas, [{ ...primeira, eleito: `Pr. ${c.nome}`, posse: somar(hoje, -1), prazo: somar(hoje, 5), conferida_em: abertas[0].conferida_em }])
-      const { documento_id } = await um<{ documento_id: string }>('select documento_id from public.duvidas_quem_preside where igreja_id = $1', [c.ig])
-      assert.equal(documento_id, segunda)
+      assert.deepEqual(abertas, [{ ...primeira, documento_id: segunda, eleito: `Pr. ${c.nome}`, posse: somar(hoje, -1), prazo: somar(hoje, 5), conferida_em: abertas[0].conferida_em }])
+      // quem abriu a tela com a primeira não acerta a segunda, que não viu
+      for (const mostrada of [primeira.documento_id, null]) {
+        await assert.rejects(continua(secretaria, primeira.id, COMO, mostrada), (e: Error & { code?: string }) => {
+          assert.equal(`${e.code} ${e.message}`, 'P0001 Chegou outra eleição parcial desta igreja, e esta pendência mudou. Confira de novo.')
+          return true
+        })
+      }
+      assert.deepEqual(await pendencias(c.ig), abertas)
       await continua(secretaria, abertas[0].id)
       assert.deepEqual(await pendencias(c.ig), [])
       assert.deepEqual((await linhas(c.ig)).map((l) => l.acerto), ['continua'])
