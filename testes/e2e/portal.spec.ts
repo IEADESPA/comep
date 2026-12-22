@@ -146,6 +146,7 @@ test.describe('pessoa sem perfil', () => {
 
   test('Meus dados não manda pedir correção na aba Correções, que ela não tem (D-01)', async ({ page }) => {
     await page.goto('meu-perfil')
+    await page.getByRole('button', { name: 'Mudar os meus dados' }).click()
     await expect(page.getByText('Pela LGPD, você pode ver e corrigir os seus dados aqui.', { exact: true })).toBeVisible()
     await expect(page.getByRole('link', { name: 'Correções' })).toHaveCount(0)
   })

@@ -20923,6 +20923,16 @@ button.config-item-nome:hover {
   font-size: 14px;
 }
 
+.acesso-lado .gerar-codigo .botao {
+  font-size: 14px;
+}
+
+.acesso-lado .bloco p,
+.acesso-colunas .definicoes,
+.acesso-tela .definicoes {
+  font-size: 14.5px;
+}
+
 .em-branco {
   color: var(--cor-texto-suave);
 }
@@ -20954,6 +20964,12 @@ button.config-item-nome:hover {
   display: flex;
   align-items: center;
   gap: 12px;
+}
+
+.conta-achada .avatar-ministro {
+  width: 40px;
+  height: 40px;
+  border-radius: 20px;
 }
 
 .conta-achada-texto {
