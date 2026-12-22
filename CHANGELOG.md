@@ -79,6 +79,7 @@ Depois da reunião de 14/12/2026:
 - **O prazo de 30 dias conectado vale também no servidor** (issue #206): passados 30 dias da entrada num aparelho, o servidor também encerra a conexão. Para quem usa, nada muda: a tela "Entrar" explica, e é só entrar de novo.
 - **As respostas de erro do sistema ficam iguais em todos os módulos** (issue #203): quem não tem permissão para uma ação (como mudar uma filial, encerrar um mandato ou cancelar uma inscrição) recebe sempre a mesma resposta, que diz quem pode fazê-la. Quem tem a permissão continua vendo o motivo de sempre, como "Filial não encontrada.".
 - **O Início e as telas de um ministro pedem menos do servidor** (issue #221): o Início, a ficha, Meu perfil, Como pagar, Minhas mensalidades e os pagamentos do ministro buscam só a situação da contribuição daquela pessoa, e não a de todos. No Início e em Contribuições, o que aparece em dois lugares da tela é buscado uma vez. Nada muda no que cada um vê.
+- **A ficha do ministro avisa quando a situação da contribuição não carrega** (issue #231): em vez de "Sem cobrança", aparece o aviso das outras telas, com o "Tentar de novo". No Início e em Contribuições, um "Tentar de novo" atualiza de uma vez tudo o que depende da mesma busca.
 
 Da Onda 1, que não vai à produção na semana da reunião:
 

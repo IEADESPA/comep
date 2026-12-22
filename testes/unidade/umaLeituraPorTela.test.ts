@@ -44,7 +44,8 @@ describe('cada leitura uma vez por tela (#221)', () => {
   /** O pedido inteiro (o método, o endereço com os filtros e o corpo): duas consultas à mesma tabela não são a mesma leitura. */
   let leituras: string[]
   let respostas: Record<string, unknown>
-  let comErro: string[]
+  /** Os caminhos que respondem com erro ('tudo': nenhum responde certo). */
+  let comErro: string[] | 'tudo'
   /** O pedido que o teste segura (a resposta já é a do momento em que ele chegou). */
   let segurar: (caminho: string) => Promise<void> | undefined
   const janela = { location: { hash: '' }, matchMedia: () => ({ matches: true, addEventListener() {}, removeEventListener() {} }), addEventListener() {}, removeEventListener() {}, setTimeout, clearTimeout }
@@ -56,7 +57,7 @@ describe('cada leitura uma vez por tela (#221)', () => {
       pedidos.push(caminho)
       leituras.push([init?.method, String(endereco), init?.body].join(' '))
       const json = (dados: unknown, status = 200) => new Response(init?.method === 'HEAD' ? null : JSON.stringify(dados), { status, headers: { 'content-type': 'application/json', 'content-range': '*/0' } })
-      const resposta = comErro.includes(caminho) ? json({ code: 'XX000', message: 'falha de mentira' }, 500) : json(respostas[caminho] ?? (caminho.includes('/rpc/') ? null : []))
+      const resposta = comErro === 'tudo' || comErro.includes(caminho) ? json({ code: 'XX000', message: 'falha de mentira' }, 500) : json(respostas[caminho] ?? (caminho.includes('/rpc/') ? null : []))
       await segurar(caminho)
       return resposta
     }) as typeof fetch
@@ -147,6 +148,18 @@ describe('cada leitura uma vez por tela (#221)', () => {
       })
     })
   }
+
+  it('o "Tentar de novo" de um bloco, quando nada responde, não tira da tela o que o outro já mostrava (#231)', async () => {
+    await comTudoAberto(async () => {
+      comErro = [ENCONTROS]
+      await abrir(m.Inicio, 'presidencia', 'ministro')
+      comErro = 'tudo'
+      tela.tocar(tela.botoes('Tentar de novo')[1])
+      await andar()
+      assert.ok(tela.texto().includes('Contribuição em atraso: 1 cobrança vencida'), tela.texto())
+      assert.ok(tela.texto().includes('A tela não se atualizou.'), tela.texto())
+    })
+  })
 
   it('o Início de quem é da diretoria e ministro, com todos os módulos abertos: nenhuma leitura repetida', async () => {
     await comTudoAberto(() => abrir(m.Inicio, 'presidencia', 'ministro'))
