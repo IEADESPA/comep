@@ -328,6 +328,13 @@ describe('Os perfis com data (#102)', () => {
       assert.deepEqual([await c.tem('paulo', 'presidencia'), await c.tem('andre', 'presidencia')], [false, true])
     })
 
+    it('o vencido que a rotina ainda não arrumou não conta como a outra pessoa da Presidência', async () => {
+      const id = await c.instalar('paulo', 'presidencia', dia(30))
+      await c.instalar('andre', 'presidencia', dia(-1))
+      await assert.rejects(c.tirar('paulo', id), /último perfil de Presidência/)
+      assert.deepEqual([await c.tem('paulo', 'presidencia'), await c.tem('andre', 'presidencia')], [true, false])
+    })
+
     it('quem não tem login, ou saiu do COMEP, não conta: não dá para ele dar os perfis', async () => {
       await c.instalar('paulo', 'presidencia', dia(-1))
       const sem = (await c.um<{ id: string }>("insert into public.pessoas (nome) values ('Sem Login Fictício') returning id")).id
