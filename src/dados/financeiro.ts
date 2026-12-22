@@ -101,6 +101,17 @@ export async function minhasCobrancas(pessoaId: string, exercicio: number): Prom
   return error ? falha(error) : ok(data)
 }
 
+/** As minhas contribuições pagas: outra pessoa da tesouraria ou da presidência estorna. */
+export async function idsDasMinhasPagas(pessoaId: string): Promise<Resultado<string[]>> {
+  const { data, error } = await cliente()
+    .from('cobrancas')
+    .select('id')
+    .eq('pessoa_id', pessoaId)
+    .eq('situacao', 'paga')
+    .returns<{ id: string }[]>()
+  return error ? falha(error) : ok(data.map((c) => c.id))
+}
+
 export async function situacaoDe(pessoaId: string): Promise<Resultado<SituacaoContribuicao | null>> {
   const { data, error } = await cliente()
     .from('vw_situacao_contribuicao')
