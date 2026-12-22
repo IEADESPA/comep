@@ -181,15 +181,16 @@ describe('as listas que passam de mil linhas (#224)', () => {
     })
 
     it('um lote das fichas ou das atas que falha é erro na tela, e não a fila pela metade', async () => {
-      for (const [cargos, pedido] of [[0, 4], [800, 5]]) {
+      for (const [cargos, tabela] of [[0, 'rpc/fichas_das_igrejas'], [800, 'igreja_documentos']] as const) {
         encher(150, 200, cargos)
         pedidos = []
         falhaNo = null
         assert.equal((await m.documentosParaConferir()).erro, null)
-        // os 2 primeiros pedidos são dos documentos e dos cargos; depois, os lotes das atas e os das fichas
-        assert.match(pedidos[pedido - 1].search, /in\./)
+        // os 2 primeiros pedidos são dos documentos e dos cargos; o 4º é o segundo lote, das fichas ou das atas
+        assert.equal(pedidos[3].pathname, `/rest/v1/${tabela}`)
+        assert.match(pedidos[3].search, /in\./)
         pedidos = []
-        falhaNo = pedido
+        falhaNo = 4
         const r = await m.documentosParaConferir()
         assert.equal(r.dados, null)
         assert.ok(r.erro)
