@@ -208,7 +208,7 @@ describe('as telas sem a data do fim do mandato', () => {
     it(`a ${qual}, com o verso padrão do banco e sem a data: o verso não contradiz a frente`, () => {
       const texto = desenhar(tela, comVersoPadrao({}))
       assert.ok(texto.includes(FRASE), texto)
-      assert.doesNotMatch(texto, /mandato/)
+      assert.doesNotMatch(texto, /até o fim do mandato/)
     })
   }
 

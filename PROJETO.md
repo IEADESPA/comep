@@ -233,7 +233,7 @@ Decisões de 12/11/2026 (administrador técnico, com base na credencial que já 
   - título;
   - **função/cargo na igreja**, a que a igreja informa ao Conselho;
   - **igreja pela sigla** (nome curto, porque há nomes enormes) **e o CNPJ**. Igreja sem CNPJ ou sem sigla aparece como **pendência** para o associado resolver;
-  - no **verso**: QR Code, texto de rodapé configurável e espaço para outros dados que se quiser.
+  - no **verso**: QR Code, texto de rodapé configurável e espaço para outros dados que se quiser. O texto padrão não fala da validade, que já está na frente *(22/12/2026)*.
 - **A credencial não fala de votar nem de ser votado** *(decisão do presidente, 15/12/2026)*, em nenhuma forma: a tela, a impressa, a conferência pelo QR Code, a faixa da readequação e a lista da secretaria. Ela identifica o ministro; quem vota se confere na assembleia (seção 4.6).
   - O desenho é conferido toda vez que aparece, e a frase antiga da faixa ("sem direito a voto") sai ali: vale também para uma versão gravada antes, que continua guardada como foi salva.
   - **O título suspenso pela igreja** aparece ao lado do título ("Evangelista · título suspenso pela igreja") na Minha credencial, na impressa e na conferência pelo QR Code, e como etiqueta na lista. O **motivo não aparece**: só o COMEP lê (seção 4.2).
@@ -326,7 +326,7 @@ Decisões de 12/11/2026 (administrador técnico, com base na credencial que já 
 
 ### 4.8 Comunicação
 
-- Mural de avisos (geral, por igreja ou por perfil), administrado pela secretaria (Art. 12, §5º).
+- Mural de avisos (geral, por igreja ou por perfil), administrado pela secretaria (Art. 12, §5º). A **presidência** também pode tirar um aviso do ar *(22/12/2026)*: só tirar, sem escrever, corrigir nem trazer de volta. O histórico guarda quem tirou.
 - Botão de envio por WhatsApp (link gratuito, sem API paga).
 - **As notificações (Fase 5.5, entrega 5.5.14; decisões do usuário de 18/11/2026):**
   - **A principal é a notificação no celular pelo navegador** (push), sem custo e mesmo com o aplicativo fechado: a convocação, os prazos, os documentos e a contribuição. **Sem e-mail e sem SMS.**

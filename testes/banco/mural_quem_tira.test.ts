@@ -77,6 +77,8 @@ describe('Mural: quem tira um aviso do ar', () => {
         "select public.registrar_inscricao_push('https://fcm.googleapis.com/fcm/send/quem-tira', 'BOr4qKxS0Pj1t9pZ8sLmQwErTyUiOp1234567890abcdefghijk', 'aBcDeFgHiJkLmNoP', 'Celular · Chrome')",
       )
       await db.query(`select public.salvar_preferencias_avisos('{"silencio_noite": false}'::jsonb)`)
+      // o envio leva até 3 por pessoa de cada vez: os dos testes de cima saem da fila
+      await db.query('select public.marcar_notificacoes_lidas(null)')
     })
     const fica = await salvar('secretaria', null, 'Este fica')
     const sai = await salvar('secretaria', null, 'Este sai')
