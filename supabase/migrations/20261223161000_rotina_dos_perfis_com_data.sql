@@ -1,0 +1,140 @@
+-- =====================================================================
+-- A rotina do dia cuida dos perfis com data (issue #102)
+--
+-- interno.gerar_avisos_do_dia_em é a de 20261221140000_avisos_atrasados.sql, com só duas mudanças: a chamada de
+-- interno.cuidar_dos_perfis (20261223160000) e o texto do lembrete de 31/01/2027, que agora pede a data de quem está sem.
+-- O create or replace guarda as permissões. Nenhuma tabela nem dado muda aqui.
+-- =====================================================================
+
+create or replace function interno.gerar_avisos_do_dia_em(p_hoje date, p_forcar boolean default false)
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  -- o dia em que a presidência revê os perfis dados à mão (o mesmo de src/utilitarios/perfisAMao.ts)
+  c_revisao_perfis constant date := date '2027-01-31';
+  v_hoje date := p_hoje;
+  -- a hora de cada aviso: as 8h do dia em que ele nasce (#114). No marco, é o próprio marco; depois dele (o alvará
+  -- conferido a 20 dias do vencimento, o pastor ligado à igreja já suspensa), é hoje, e não o marco no passado
+  v_hora_do_aviso constant timestamptz := (p_hoje + time '08:00') at time zone 'America/Belem';
+  v_criadas integer := 0;
+  v_igreja record;
+  v_s jsonb;
+  v_ate date;
+  v_item text;
+  v_dias integer;
+  v_marco integer;
+  v_nome_item text;
+  v_doc text;
+  v_vencidos text;
+  v_falta boolean;
+  v_quando text;
+  v_titulo text;
+  v_texto text;
+begin
+  if v_hoje is null then
+    raise exception 'Falta o dia dos avisos.' using errcode = '22004';
+  end if;
+  -- dois ao mesmo tempo não geram em dobro
+  perform pg_advisory_xact_lock(hashtext('comep: avisos do dia'));
+  if not p_forcar and exists (select 1 from public.config_notificacoes where id and ultimo_dia_gerado = v_hoje) then
+    return 0;
+  end if;
+
+  for v_igreja in
+    select g.id, g.nome from public.igrejas g where g.arquivado_em is null and g.cadastro = 'completo'
+  loop
+    if cardinality(interno.pastores_da_igreja(v_igreja.id)) = 0 then
+      continue;
+    end if;
+    v_s := interno.situacao_igreja(v_igreja.id, v_hoje);
+    if v_s ->> 'situacao' = 'suspensa' and not coalesce((v_s ->> 'perfil_bloqueado')::boolean, false) then
+      select string_agg(case x
+               when 'estatuto' then 'o estatuto'
+               when 'cartao_cnpj' then 'o Cartão CNPJ'
+               when 'natureza_juridica' then 'a natureza jurídica'
+               when 'ata_diretoria' then 'a ata da diretoria'
+               else 'o alvará' end, ', ')
+        into v_vencidos
+      from jsonb_array_elements_text(v_s -> 'vencidos') x;
+      v_criadas := v_criadas + interno.notificar(
+        interno.pastores_da_igreja(v_igreja.id), 'documentos', 'A igreja está suspensa',
+        v_igreja.nome || ': mande ' || coalesce(v_vencidos, 'o documento vencido') || ' até '
+          || to_char((v_s ->> 'prazo_ate')::date, 'DD/MM/YYYY') || '. Depois, o perfil de presidente da igreja é bloqueado.',
+        '/minha-igreja', 'igreja-suspensa:' || v_igreja.id || ':' || (v_s ->> 'suspensa_desde'), true,
+        v_hora_do_aviso);
+    elsif v_s ->> 'situacao' = 'regular' and v_s ->> 'proximo_vencimento' is not null then
+      v_ate := (v_s ->> 'proximo_vencimento')::date;
+      v_dias := v_ate - v_hoje;
+      if v_dias > 60 then
+        continue;
+      end if;
+      v_marco := case when v_dias <= 30 then 30 else 60 end;
+      v_falta := false;
+      v_item := case
+        when v_s ->> 'alvara_ate' = v_s ->> 'proximo_vencimento' then 'alvara'
+        when v_s ->> 'mandato_ate' = v_s ->> 'proximo_vencimento' then 'ata_diretoria'
+        when v_s ->> 'natureza_prazo' = v_s ->> 'proximo_vencimento' then 'natureza_juridica'
+      end;
+      if v_item is null then
+        v_item := v_s -> 'pendencias' ->> 0;
+        v_falta := true;
+      end if;
+      if v_item is null then
+        continue;
+      end if;
+      v_nome_item := case v_item
+        when 'estatuto' then 'Estatuto'
+        when 'cartao_cnpj' then 'Cartão CNPJ'
+        when 'natureza_juridica' then 'Natureza jurídica'
+        when 'ata_diretoria' then 'Ata da diretoria'
+        else 'Alvará' end;
+      v_doc := case v_item when 'natureza_juridica' then 'cartao_cnpj' else v_item end;
+      v_quando := case v_dias when 0 then 'hoje' when 1 then 'amanhã' else 'em ' || v_dias || ' dias' end;
+      if v_falta then
+        v_titulo := v_nome_item || ': o prazo acaba ' || v_quando;
+        v_texto := v_igreja.nome || ': mande ' || lower(left(v_nome_item, 1)) || substr(v_nome_item, 2) || ' até '
+          || to_char(v_ate, 'DD/MM/YYYY') || '. Depois, a igreja fica suspensa.';
+      elsif v_item = 'natureza_juridica' then
+        v_titulo := 'Associação privada: o prazo acaba ' || v_quando;
+        v_texto := v_igreja.nome || ': até ' || to_char(v_ate, 'DD/MM/YYYY')
+          || ', mude para organização religiosa e mande o Cartão CNPJ novo. Depois, a igreja fica suspensa.';
+      else
+        v_titulo := v_nome_item || ' vence ' || v_quando;
+        v_texto := v_igreja.nome || ': vale até ' || to_char(v_ate, 'DD/MM/YYYY')
+          || '. Mande o novo antes de vencer: ele entra sozinho no dia certo, e a igreja não fica suspensa.';
+      end if;
+      v_criadas := v_criadas + interno.notificar(
+        interno.pastores_da_igreja(v_igreja.id), 'documentos', v_titulo, v_texto,
+        '/minha-igreja/documentos/' || v_doc || '/atualizar',
+        'igreja-vence:' || v_igreja.id || ':' || v_item || ':' || v_ate || ':' || v_marco, false,
+        v_hora_do_aviso);
+    end if;
+  end loop;
+
+  -- os perfis dados à mão: a data de quem ficou sem, o que venceu, quem deixou o cargo e os avisos de 7 dias (#102). Se
+  -- falhar, os outros avisos do dia saem do mesmo jeito: a data vale em cada consulta, e a rotina tenta de novo amanhã
+  begin
+    v_criadas := v_criadas + interno.cuidar_dos_perfis(v_hoje, v_hora_do_aviso);
+  exception when others then
+    raise warning 'Os perfis com data não foram arrumados em %: % (%)', v_hoje, sqlerrm, sqlstate;
+  end;
+
+  -- 31/01/2027: a presidência do dia (dada à mão ou pelo mandato) revê os perfis dados à mão (uma vez; se a rotina não
+  -- rodar no dia, até o fim de fevereiro)
+  if v_hoje between c_revisao_perfis and c_revisao_perfis + 28 then
+    v_criadas := v_criadas + interno.notificar(
+      interno.pessoas_com_perfil_ou_cargo_em(array['presidencia']::public.perfil_acesso[], v_hoje), 'recado',
+      'Rever os perfis de acesso',
+      'Hoje é o dia de rever a lista dos perfis de acesso dados à mão: marque a data de quem está sem data '
+        || 'e tire, com o motivo, o que não precisa mais.',
+      '/acessos', 'revisar-perfis:' || c_revisao_perfis, false,
+      v_hora_do_aviso);
+  end if;
+
+  update public.config_notificacoes set ultimo_dia_gerado = v_hoje where id;
+  return v_criadas;
+end;
+$$;
