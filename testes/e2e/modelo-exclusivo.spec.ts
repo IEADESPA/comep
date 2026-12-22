@@ -21,6 +21,22 @@ const IGREJA = 'Igreja Fictícia A (teste)'
 const PREFIXO = 'Exclusivo E2E'
 const ORIGEM = `Modelo exclusivo da credencial — ${IGREJA}`
 
+/**
+ * O recibo da igreja leva o CNPJ das duas partes (decisão de 10/12/2026). Se os Dados do COMEP do comep-teste estiverem sem
+ * o CNPJ, a presidência põe um fictício, que fica: sem ele, o pagamento não se registra.
+ */
+async function garantirCnpjDoComep(page: Page) {
+  await trocarPara(page, 'presidencia')
+  await page.goto('configuracoes/dados')
+  const form = page.getByRole('form', { name: 'Dados do COMEP' })
+  const cnpj = form.getByLabel('CNPJ')
+  await expect(cnpj).toBeVisible()
+  if ((await cnpj.inputValue()) !== '') return
+  await cnpj.fill('11.222.333/0001-81')
+  await form.getByRole('button', { name: 'Salvar', exact: true }).click()
+  await expect(mensagemNaTela(page, 'Dados do COMEP salvos. Já aparecem no site.')).toBeVisible()
+}
+
 /** Como presidência: desfaz o pagamento (se houver) e arquiva o modelo. */
 async function desfazerEArquivar(page: Page, nome: string) {
   await page.goto('credenciais/modelos')
@@ -57,6 +73,7 @@ test('a tesouraria recebe e desfaz o pagamento do modelo exclusivo no Caixa; o "
   page,
 }, info) => {
   test.setTimeout(180_000)
+  await garantirCnpjDoComep(page)
   await arquivarSobrasDeRodadasAnteriores(page)
   const nome = `${PREFIXO} ${sufixoUnico(info.project.name)}`
 

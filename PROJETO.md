@@ -214,6 +214,7 @@ Decisões de 12/11/2026 (administrador técnico, com base na credencial que já 
   - **física:** impressa em papel e **plastificada**. A de PVC fica para depois (é cara e desnecessária agora).
 - **Validade: o fim do mandato da diretoria em curso** *(revisto em 13/11/2026)*:
   - a credencial traz **"Válida até"** com essa data;
+  - sem a data informada, ela diz **"Válida enquanto associado ativo"** *(22/12/2026, texto a confirmar pela diretoria)*;
   - a **digital** passa sozinha para o mandato seguinte: na posse da nova diretoria, o sistema emite outra, com novo QR Code;
   - a **impressa** vale até a data que está nela. **Depois da posse da nova diretoria, é preciso imprimir de novo**; passada a data, o QR Code da antiga mostra "vencida";
   - o QR Code abre a página pública de validação, que mostra a situação **de agora**:
