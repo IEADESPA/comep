@@ -32,7 +32,7 @@ O perfil dado à mão **vale até alguém tirar**: a lista mostra "sem prazo". Q
 | Situação | O que fazer |
 | --- | --- |
 | O sistema não deixa tirar a última Presidência | dê o perfil primeiro a quem entra |
-| Só há uma pessoa na presidência, e ela falta | avise a IEADESPA, que mantém o sistema. Ter uma segunda pessoa: a definir pela coordenação |
+| Só há uma pessoa na presidência, e ela falta | avise a IEADESPA, que mantém o sistema. Para isso não acontecer, dê o perfil a uma segunda pessoa |
 | Deu o perfil à pessoa errada | tire na hora, com o motivo, e veja na Auditoria o que ela fez |
 | O menu de quem recebeu não mudou | a pessoa fecha e abre o sistema |
 | Quem saiu foi desligado do COMEP | os perfis saem com o desligamento. Confira a lista assim mesmo |

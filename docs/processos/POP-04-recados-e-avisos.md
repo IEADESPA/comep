@@ -37,7 +37,7 @@ No mural, quem publica é só a secretaria. Ela escolhe, aviso a aviso, se ele t
 
 | Situação | O que fazer |
 | --- | --- |
-| Mandou para a pessoa errada | mande outro recado explicando. Se havia dado de alguém, avise a presidência na hora |
+| Mandou para a pessoa errada | mande outro recado explicando. Se havia dado de alguém, avise a coordenação do projeto na hora |
 | A pessoa diz que não recebeu | ela confere o sino e Meu perfil › Avisos |
 | A pessoa não tem acesso ao sistema | telefone e ofereça o código de primeiro acesso |
 | O sistema recusou: 30 recados à mesma pessoa no dia | fale por telefone ou espere o dia seguinte |

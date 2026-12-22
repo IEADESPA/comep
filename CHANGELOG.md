@@ -23,6 +23,7 @@ Em preparo para a reunião de 14/12/2026, cada um no seu ramo, com a revisão no
 
 Depois da reunião de 14/12/2026:
 
+- **O manual do sistema** (issue #116): um guia para cada perfil, com o passo a passo e os nomes dos botões como aparecem na tela, e uma página de problemas comuns. Os procedimentos da secretaria, da tesouraria e da presidência (issue #117) estão em minuta, para rever com quem faz cada rotina.
 - **A resposta do pedido de associação chega no sino e aparece no Meu pedido sem fechar e abrir de novo** (issue #154): quem pediu recebe o aviso quando o pedido é aprovado (com o número de associado), recusado (o motivo fica no Meu pedido, fora da tela do celular) ou mandado para a Assembleia Ordinária, como já recebia a pendência; e o Meu pedido, enquanto espera a resposta, se atualiza sozinho quando a pessoa volta para a tela e a cada 5 minutos.
 - **A diretoria, as assembleias e as reuniões, para quem é do COMEP** (issue #157): os associados e a diretoria continuam vendo os mandatos, os encontros convocados e a pauta, e o site continua mostrando a diretoria em exercício e as convocações das assembleias para qualquer pessoa. O motivo do encerramento de um mandato aparece só para a secretaria, a presidência e a própria pessoa; os outros veem a data.
 - **Mais títulos ministeriais para escolher** (issue #168): Ancião, Missionário(a), Diácono / Diaconisa e Cooperador(a) entram na lista, e "Presbítero" passa a "Presbítero(a)". Já estão na produção desde 16/12/2026.

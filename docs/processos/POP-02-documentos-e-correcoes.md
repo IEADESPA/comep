@@ -40,6 +40,7 @@ A demora da conferência pesa sobre a igreja. Por isso, o que está perto do pra
 | --- | --- |
 | Aceitou o documento errado | peça ou lance o documento certo e avise a equipe técnica se a situação da igreja mudou |
 | A igreja mudou o título ou a função de um ministro por engano | desfaça em Ministros › Mudanças das igrejas, com o motivo |
+| O ministro está ligado a uma igreja cadastrada e preside outra | oriente a pessoa e acerte com ela o cadastro da outra igreja |
 | Quem preside perdeu o acesso pelo prazo | a secretaria manda o documento pela ficha da igreja |
 
 - **Saídas:** a igreja ativa e regular, ou o cadastro corrigido.

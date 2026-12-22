@@ -1,6 +1,6 @@
 # POP 05. Pedido sobre dados pessoais
 
-- **Dono do processo:** a definir pela coordenação. **Quem executa:** secretaria ou presidência. **Substituto:** a definir pela coordenação.
+- **Dono do processo:** uma pessoa da secretaria, que a coordenação vai indicar. **Quem executa:** secretaria ou presidência. **Substituto:** a definir pela coordenação.
 - **Objetivo:** responder a quem pede para ver, corrigir ou excluir os próprios dados, ou para retirar o consentimento.
 - **Quando:** chega um pedido, por qualquer canal. Os pedidos ficam em **Configurações**, na lista das funções, em **Termo de uso de dados**, na parte Pedidos de exclusão. *Proposta:* abra essa tela toda semana.
 - **Prazo: 15 dias.** A tela mostra "Responder até".
@@ -38,7 +38,7 @@ Avise a presidência e a equipe técnica no mesmo dia. Só diga que apagou depoi
 | --- | --- |
 | Não dá para responder em 15 dias | avise a pessoa antes do prazo, com o motivo e o novo prazo, como a tela já promete a ela. Avise também a presidência |
 | Alguém pede por outra pessoa | só com prova de que a representa. Na dúvida, leve à presidência |
-| Dado visto ou enviado a quem não devia | é outro caso, e urgente: avise a presidência e a equipe técnica na hora |
+| Dado visto ou enviado a quem não devia | é outro caso, e urgente: avise na hora a coordenação do projeto, que chama a presidência e a equipe técnica. Se ela não responder, a secretaria chama |
 
 - **Saídas:** a resposta, que a pessoa lê em Meu perfil › Privacidade.
 - **Indicador (proposta):** pedidos respondidos no prazo.

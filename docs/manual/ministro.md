@@ -85,6 +85,8 @@ Serve quando a sua igreja ainda não está no COMEP. Separe o Cartão CNPJ, o es
 
 **O que acontece:** a secretaria confere item por item. Acompanhe na mesma tela. Se algo voltar, toque em **Enviar de novo** e mande só aquele item. A igreja só entra depois que a secretaria a ativa. A partir daí, use o manual do [Presidente de igreja](presidente-de-igreja.md).
 
+Você já está ligado a uma igreja do COMEP e preside outra? Fale com a secretaria: ela orienta e acerta.
+
 Se faltar algum documento, ele pode ir depois. Sem o Cartão CNPJ, a igreja não é ativada.
 
 ## Baixar os meus dados
