@@ -45,7 +45,12 @@ const IMITACAO_SUPABASE = `
     user_agent   text,
     ip           inet
   );
-  create table auth.refresh_tokens (id bigserial primary key, user_id varchar(255), token varchar(255));
+  create table auth.refresh_tokens (
+    id         bigserial primary key,
+    user_id    varchar(255),
+    token      varchar(255),
+    session_id uuid references auth.sessions (id) on delete cascade
+  );
 
   -- Extensões no esquema "extensions", como no Supabase
   create schema extensions;

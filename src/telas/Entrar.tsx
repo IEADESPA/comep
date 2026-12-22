@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, Navigate, useLocation } from 'react-router'
 import { Icone } from '../componentes/Icone'
-import { entrarComEmail } from '../dados/autenticacao'
+import { entrarComEmail, sessaoVenceu } from '../dados/autenticacao'
 import { useSessao } from '../estado/contexto'
 import { CampoAcesso, TelaAcesso } from './acesso/TelaAcesso'
 
@@ -13,16 +13,13 @@ export function Entrar() {
   const [senha, setSenha] = useState('')
   const [erro, setErro] = useState<string | null>(null)
   const [enviando, setEnviando] = useState(false)
-  // a sessão vale 30 dias no aparelho (parte 13): passou disso, o sistema saiu sozinho e avisa aqui
-  const [venceu] = useState(() => {
-    try {
-      const v = sessionStorage.getItem('comep:sessao-venceu') === '1'
-      sessionStorage.removeItem('comep:sessao-venceu')
-      return v
-    } catch {
-      return false
-    }
-  })
+  // a sessão vale 30 dias no aparelho (parte 13): passou disso, o sistema avisa aqui. Aberto direto nesta tela, só se sabe
+  // depois de o servidor recusar a sessão (#206)
+  const [venceu, setVenceu] = useState(false)
+  const deslogado = estado.situacao === 'deslogado'
+  useEffect(() => {
+    if (deslogado && sessaoVenceu()) setVenceu(true)
+  }, [deslogado])
 
   if (estado.situacao === 'logado') {
     const destino = (location.state as { voltarPara?: string } | null)?.voltarPara ?? '/painel'
