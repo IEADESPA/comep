@@ -14,7 +14,7 @@
 // Trava: a produção só no lançamento (pede --e-o-lancamento e a confirmação digitada).
 // O segredo passa por dois arquivos temporários (o CLI só lê os Secrets e o SQL de arquivo), numa pasta da conta de
 // quem roda, apagada no fim, também no Ctrl+C; as sobras de uma rodada que caiu no meio são apagadas antes de começar.
-// Se o CLI falhar, a última linha da saída diz o passo e o resumo do erro (a primeira linha, sem o segredo).
+// Se o CLI falhar, a última linha da saída diz o passo e o resumo do erro, sem o segredo.
 import { execFileSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
@@ -52,12 +52,18 @@ async function confirmar(pergunta, palavra) {
 const npx = process.platform === 'win32' ? 'npx.cmd' : 'npx'
 // no Windows o npx é um .cmd e roda pelo shell: o caminho do arquivo vai entre aspas
 const arquivo = (caminho) => (process.platform === 'win32' ? `"${caminho}"` : caminho)
-/** Roda o Supabase CLI. Se falhar, para com o passo e o resumo do erro (sem o erro cru). */
+/**
+ * Roda o Supabase CLI. Se falhar, para com o passo e o resumo do erro (sem o erro cru). O --output-format json faz o CLI
+ * escrever o erro num formato só, na saída, em qualquer terminal.
+ */
 function rodar(parametros, segredos) {
   try {
-    execFileSync(npx, parametros, { stdio: ['ignore', 'ignore', 'pipe'], shell: process.platform === 'win32' })
+    execFileSync(npx, [...parametros, '--output-format', 'json'], {
+      stdio: ['ignore', 'pipe', 'pipe'],
+      shell: process.platform === 'win32',
+    })
   } catch (e) {
-    throw new Error(`O passo "supabase ${parametros[1]} ${parametros[2]}" falhou: ${resumoDoErro(e.stderr?.toString() ?? '', segredos)}`)
+    throw new Error(`O passo "supabase ${parametros[1]} ${parametros[2]}" falhou: ${resumoDoErro(e.stdout ?? '', segredos)}`)
   }
 }
 
