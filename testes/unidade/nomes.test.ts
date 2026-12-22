@@ -1,4 +1,4 @@
-// S6-04 (LGPD): os nomes do Financeiro e do Conselho Fiscal vêm da visão própria (vw_pessoas_financeiro), numa
+// S6-04 (LGPD): os nomes do Financeiro e do Conselho Fiscal vêm de uma função própria (nomes_no_financeiro), numa
 // consulta à parte, e voltam para cada linha no mesmo formato que a tela já usa ({ nome } ou null). Rodar: npm test
 
 import assert from 'node:assert/strict'

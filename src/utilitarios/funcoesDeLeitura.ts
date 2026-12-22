@@ -59,6 +59,7 @@ export const FUNCOES_DE_LEITURA: ReadonlySet<string> = new Set([
   'ministros_da_igreja_para_editar',
   'ministros_da_minha_igreja',
   'mudancas_das_igrejas',
+  'nomes_no_financeiro',
   'numeros_do_financeiro',
   'numeros_publicos',
   'painel_modelos',
