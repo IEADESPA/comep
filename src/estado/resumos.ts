@@ -4,6 +4,7 @@
 // ainda está "Em breve" não é consultado: quem decide é o `pronto` do menu, e a consulta volta quando ele abrir.
 import type { Area, NomeIcone } from '../componentes/Icone'
 import { emBreve, ITENS_MENU, perfisEfetivos, podeVer } from '../componentes/menu'
+import { prazosDosPerfis } from '../dados/acessos'
 import { despesasAguardando } from '../dados/caixa'
 import { falha, ok, type Resultado } from '../dados/cliente'
 import { listarEsclarecimentos, mesesDoConselho } from '../dados/conselhoFiscal'
@@ -20,6 +21,7 @@ import { listarVotacoes } from '../dados/votacoes'
 import { erroDaLeitura } from '../utilitarios/carga'
 import { diaMes, formatarData, horaCurta, hojeIso } from '../utilitarios/formatos'
 import { leituraEmComum } from '../utilitarios/leituraEmComum'
+import { avisosDosPerfis } from '../utilitarios/perfisAMao'
 import { emAtraso, igrejaComArtigo } from '../utilitarios/quemPreside'
 import { diasEntre, documentoDoItem, fraseParaMandar, listaCurta, NOME_DO_ITEM, pendenciaDaAtivacao, vencimentoMaisProximo } from '../utilitarios/regularizacao'
 
@@ -126,6 +128,7 @@ export async function paraVoce(conta: MinhaConta, leituras = leiturasDoInicio(co
     mesesConselho,
     perguntasConselho,
     duvidasQuemPreside,
+    prazos,
   ] = await Promise.all([
     buscar(vejo('/votacoes', perfis), 'as votações', listarVotacoes),
     buscar(vejo('/assembleias', perfis), 'os pedidos de AGE', listarPedidosAge),
@@ -145,6 +148,7 @@ export async function paraVoce(conta: MinhaConta, leituras = leiturasDoInicio(co
     buscar(tem(perfis, 'conselho_fiscal'), 'os meses para o Conselho Fiscal analisar', () => mesesDoConselho(exercicioDe(hoje))),
     buscar(financas, 'as perguntas do Conselho Fiscal', () => listarEsclarecimentos()),
     buscar(cadastro, 'as dúvidas sobre quem preside as igrejas', () => listarDuvidasQuemPreside()),
+    buscar(tem(perfis, 'presidencia'), 'as datas dos perfis de acesso', prazosDosPerfis),
   ])
 
   const itens: ItemParaVoce[] = []
@@ -167,6 +171,20 @@ export async function paraVoce(conta: MinhaConta, leituras = leiturasDoInicio(co
       acao: 'Acertar',
       para: `/igrejas/${d.igreja_id}/diretoria`,
       principal: atraso,
+    })
+  }
+
+  // Os perfis com data (#102, tela 32.3): quem deixou o cargo e quem vence nos próximos 7 dias
+  for (const a of prazos ? avisosDosPerfis(prazos, pessoaId) : []) {
+    itens.push({
+      chave: `perfil-${a.id}`,
+      area: a.deixou ? 'pessoas' : 'eventos',
+      icone: a.deixou ? 'alerta' : 'relogio',
+      forte: a.forte,
+      texto: a.texto,
+      acao: a.deixou ? 'Rever' : 'Mudar a data',
+      para: `/acessos?perfil=${a.id}`,
+      principal: a.deixou,
     })
   }
 

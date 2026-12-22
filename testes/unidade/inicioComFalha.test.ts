@@ -60,6 +60,7 @@ const TODAS = [
   '/rest/v1/cobrancas',
   '/rest/v1/rpc/minha_igreja',
   '/rest/v1/rpc/listar_duvidas_quem_preside',
+  '/rest/v1/rpc/prazos_dos_perfis',
 ]
 
 describe('o Início quando a busca falha', () => {
@@ -158,6 +159,20 @@ describe('o Início quando a busca falha', () => {
       const html = await abrir(paraVoceDe(presidencia))
       assert.ok(html.includes(VAZIO), html)
       assert.doesNotMatch(html, DE_NOVO)
+    })
+
+    it('os perfis com data (#102): quem deixou o cargo e quem vence em 7 dias, só para a presidência', async () => {
+      const perfil = { pessoa_id: 'p-outra', nome: 'Carlos Fictício', perfil: 'tesouraria', valido_ate: '2027-01-17', nao_sai: false, deixou: { cargo: '1º tesoureiro', em: '2027-01-10' } }
+      const vence = { id: 'v', pessoa_id: 'p-lucas', nome: 'Lucas Fictício', perfil: 'secretaria', valido_ate: '2027-01-22', nao_sai: false, deixou: null }
+      respostas = { '/rest/v1/rpc/prazos_dos_perfis': { hoje: '2027-01-15', perfis: [vence, { id: 'c', ...perfil }] } }
+      const html = await abrir(paraVoceDe(presidencia))
+      assert.match(html, /href="\/acessos\?perfil=c".*Carlos Fictício deixou o cargo de 1º tesoureiro\..*Rever.*href="\/acessos\?perfil=v".*O perfil de Lucas Fictício vence em 7 dias\..*Mudar a data/)
+      pedidos = []
+      await abrir(paraVoceDe(conta('secretaria')))
+      assert.ok(!pedidos.includes('/rest/v1/rpc/prazos_dos_perfis'))
+      comErro = ['/rest/v1/rpc/prazos_dos_perfis']
+      const faltou = await abrir(paraVoceDe(presidencia))
+      assert.ok(faltou.includes('Não carregou: as datas dos perfis de acesso.'), faltou)
     })
 
     it('a igreja do pastor que não chegou também entra no aviso', async () => {

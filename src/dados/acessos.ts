@@ -1,5 +1,5 @@
 // Perfis de acesso (tela da presidência) e auditoria.
-import type { Candidato, LinhaPerfil } from '../utilitarios/perfisAMao'
+import type { Candidato, LinhaPerfil, PrazosDosPerfis } from '../utilitarios/perfisAMao'
 import { PERFIS_NA_LISTA } from '../utilitarios/perfisAMao'
 import { cliente, falha, ok, todasAsLinhas, type Resultado } from './cliente'
 import type { Perfil } from './perfis'
@@ -14,12 +14,22 @@ type LinhaDoBanco = {
   pessoas: { id: string; nome: string; associados: { situacao: string }[] }
 }
 
+/** A data de cada perfil dado à mão que está valendo, o fim do mandato e a data máxima (só a presidência). */
+export async function prazosDosPerfis(): Promise<Resultado<PrazosDosPerfis>> {
+  const { data, error } = await cliente().rpc('prazos_dos_perfis')
+  return error ? falha(error) : ok(data as PrazosDosPerfis)
+}
+
 /**
  * Os perfis dados à mão que estão valendo (os da diretoria, do Conselho Fiscal e o de administrador técnico), com
  * quem deu e quando. Os perfis automáticos (Ministro e Presidente de igreja) ficam de fora: eles vêm do cadastro e
- * encheriam a lista com todos os associados (S9-05). Vem tudo, de mil em mil, sem corte.
+ * encheriam a lista com todos os associados (S9-05). Vem tudo, de mil em mil, sem corte. O que venceu não aparece: quem diz
+ * é o banco, com a data de cada um.
  */
-export async function listarPerfisDadosAMao(): Promise<Resultado<LinhaPerfil[]>> {
+export async function listarPerfisDadosAMao(): Promise<Resultado<{ linhas: LinhaPerfil[]; prazos: PrazosDosPerfis }>> {
+  const prazos = await prazosDosPerfis()
+  if (prazos.erro !== null) return prazos
+  const prazoDe = new Map(prazos.dados.perfis.map((p) => [p.id, p]))
   const r = await todasAsLinhas((de, ate) =>
     cliente()
       .from('perfis_acesso')
@@ -34,9 +44,10 @@ export async function listarPerfisDadosAMao(): Promise<Resultado<LinhaPerfil[]>>
       .returns<LinhaDoBanco[]>(),
   )
   if (r.erro !== null) return r
+  const valendo = r.dados.filter((l) => l.perfil === 'admin_tecnico' || prazoDe.has(l.id))
 
   // quem deu: o login de quem criou a linha; sem ele, foi o dono do banco (na instalação)
-  const logins = [...new Set(r.dados.map((l) => l.criado_por).filter((u): u is string => Boolean(u)))]
+  const logins = [...new Set(valendo.map((l) => l.criado_por).filter((u): u is string => Boolean(u)))]
   const nomes = new Map<string, string>()
   if (logins.length) {
     const quem = await cliente().from('pessoas').select('usuario_id, nome').in('usuario_id', logins)
@@ -44,8 +55,9 @@ export async function listarPerfisDadosAMao(): Promise<Resultado<LinhaPerfil[]>>
     for (const p of quem.data ?? []) nomes.set(p.usuario_id as string, p.nome as string)
   }
 
-  return ok(
-    r.dados.map((l) => ({
+  return ok({
+    prazos: prazos.dados,
+    linhas: valendo.map((l) => ({
       id: l.id,
       perfil: l.perfil,
       criado_em: l.criado_em,
@@ -55,8 +67,9 @@ export async function listarPerfisDadosAMao(): Promise<Resultado<LinhaPerfil[]>>
         nome: l.pessoas.nome,
         associadoAtivo: l.pessoas.associados.some((a) => a.situacao === 'ativo'),
       },
+      prazo: prazoDe.get(l.id) ?? null,
     })),
-  )
+  })
 }
 
 type CandidatoDoBanco = { id: string; nome: string; email: string | null; associados: { numero_registro: number | null }[] }
@@ -80,10 +93,16 @@ export async function listarQuemPodeReceber(): Promise<Resultado<Candidato[]>> {
   return ok(r.dados.map((p) => ({ id: p.id, nome: p.nome, email: p.email, numeroRegistro: p.associados[0]?.numero_registro ?? null })))
 }
 
-/** Dá o perfil (só a presidência; o motivo fica na auditoria; a pessoa é avisada no sino). */
-export async function darPerfil(pessoaId: string, perfil: Perfil, motivo: string): Promise<Resultado<string>> {
-  const { data, error } = await cliente().rpc('dar_perfil', { p_pessoa_id: pessoaId, p_perfil: perfil, p_motivo: motivo })
+/** Dá o perfil até a data (só a presidência; o motivo fica na auditoria; a pessoa é avisada no sino). */
+export async function darPerfil(pessoaId: string, perfil: Perfil, motivo: string, ate: string): Promise<Resultado<string>> {
+  const { data, error } = await cliente().rpc('dar_perfil', { p_pessoa_id: pessoaId, p_perfil: perfil, p_motivo: motivo, p_ate: ate })
   return error ? falha(error, 'Esta pessoa já tem esse perfil.') : ok(data as string)
+}
+
+/** Muda até quando vai o perfil (só a presidência, e nunca o próprio; o motivo fica na auditoria; a pessoa é avisada). */
+export async function mudarDataDoPerfil(perfilAcessoId: string, ate: string, motivo: string): Promise<Resultado<null>> {
+  const { error } = await cliente().rpc('mudar_data_do_perfil', { p_perfil_id: perfilAcessoId, p_ate: ate, p_motivo: motivo })
+  return error ? falha(error) : ok(null)
 }
 
 /** Tira o perfil (só a presidência; o motivo fica na auditoria). */

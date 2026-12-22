@@ -7,7 +7,6 @@
 //   * o último perfil de Presidência nunca vence nem sai sozinho: ninguém fica trancado para fora.
 // Dados fictícios. Rodar: npm test
 
-import type { PGlite } from '@electric-sql/pglite'
 import assert from 'node:assert/strict'
 import { before, beforeEach, describe, it } from 'node:test'
 import { aplicarMigracao, como, criarBanco, criarUsuario, darPerfil, erroComCodigo, hojeEmBelem } from './ambiente.ts'

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useId, useRef, useState, type ComponentProps, type FormEvent } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import { Mensagem, MostrarCarga } from '../../componentes/Basicos'
 import { Icone } from '../../componentes/Icone'
@@ -10,34 +10,39 @@ import { NOME_DO_PERFIL, type Perfil } from '../../dados/perfis'
 import { useSessao } from '../../estado/contexto'
 import { useCarregar, type Carga } from '../../estado/useCarregar'
 import { useTelaLarga } from '../../estado/useTelaLarga'
-import { formatarDataDeInstante, iniciaisDe, numeroDoRegistro } from '../../utilitarios/formatos'
+import { formatarData, formatarDataDeInstante, iniciaisDe, numeroDoRegistro } from '../../utilitarios/formatos'
 import {
   acessoQuePerde,
   buscarCandidatos,
+  faixaSemData,
   filtrarPerfis,
+  MOTIVO_CURTO,
   nomeCurto,
   ordenarPerfis,
   PERFIS_DA_TELA,
+  prazoDaLinha,
+  problemaNaData,
   quemDeuLido,
   quemDeuTexto,
-  REVISAO_DA_LISTA,
   tiraPelaTela,
   type Candidato,
   type LinhaPerfil,
+  type PrazosDosPerfis,
 } from '../../utilitarios/perfisAMao'
+import { EscolhaDaData, JanelaDeixouOCargo, JanelaMudarData } from './DataDoPerfil'
 
-// Administração › Perfis de acesso (rodada 38, perfis-2, 32.1, aprovada em 27/11/2026).
-// A lista dos perfis dados à mão (quem, o perfil, quem deu e quando, até quando), "Dar um perfil" e "Tirar".
-// Decisões do presidente (27/11/2026): no lançamento o perfil fica SEM prazo e a presidência revê a lista em
-// 31/01/2027 (pergunta 10); o "Administrador técnico" sai do seletor, só a IEADESPA o dá, no banco (S9-06); a lista
-// não corta sem avisar e o perfil Ministro não a enche (S9-05); só a presidência dá e tira (o banco garante).
+// Administração › Perfis de acesso (rodada 38, perfis-2, 32.1, aprovada em 27/11/2026; com data, tela 32.3, aprovada em
+// 22/12/2026, issue #102).
+// A lista dos perfis dados à mão (quem, o perfil, quem deu e quando, até quando), "Dar um perfil", "Data" e "Tirar".
+// Decisões do presidente: todo perfil dado à mão tem data, no máximo o fim do mandato, e sai sozinho no dia; quem deixa o
+// cargo perde o dado à mão em 7 dias (08/12 e 22/12/2026); o "Administrador técnico" sai do seletor, só a IEADESPA o dá, no
+// banco (S9-06); a lista não corta sem avisar e o perfil Ministro não a enche (S9-05); só a presidência dá, muda a data e
+// tira (o banco garante).
 // No computador, "Dar um perfil" é uma janela sobre a lista; no celular, uma tela própria (?dar=1: o "voltar" do
-// telefone fecha). "Tirar" é uma janela nos dois.
+// telefone fecha). "Data", "Rever" (?perfil=<id>, o endereço dos avisos) e "Tirar" são janelas nos dois.
 
 /** Quantas pessoas o "Para quem" mostra de uma vez (com o aviso "Mostrando 6 de 9"). */
 const ACHADOS_NA_TELA = 6
-
-const MOTIVO_CURTO = 'Escreva o motivo (de 3 a 500 letras): ele fica na auditoria.'
 
 export function Acessos() {
   const { estado } = useSessao()
@@ -52,13 +57,13 @@ export function Acessos() {
   const [tirando, setTirando] = useState<LinhaPerfil | null>(null)
   const [sucesso, setSucesso] = useState<string | null>(null)
 
-  function abrirDar() {
+  function abrir(endereco: string) {
     setSucesso(null)
-    navigate({ search: '?dar=1' }, { state: { daqui: true } })
+    navigate({ search: endereco }, { state: { daqui: true } })
   }
 
-  function fecharDar() {
-    // aberto por esta tela: volta no histórico (o "voltar" do telefone faz o mesmo); por um link: só tira o ?dar=1
+  function fechar() {
+    // aberto por esta tela: volta no histórico (o "voltar" do telefone faz o mesmo); por um link: só limpa o endereço
     if ((location.state as { daqui?: boolean } | null)?.daqui) navigate(-1)
     else setParametros({}, { replace: true })
   }
@@ -68,15 +73,24 @@ export function Acessos() {
     recarregar()
   }
 
+  function guardado(mensagem: string) {
+    fechar()
+    concluido(mensagem)
+  }
+
+  const dados = carga.situacao === 'ok' ? carga.dados : null
+  const faixa = dados && faixaSemData(dados.prazos, eu)
+  // "Data" ou "Rever": o próprio perfil e o de Administrador técnico não abrem, nem por um link
+  const mexendo = dados?.linhas.find((l) => l.id === parametros.get('perfil') && l.pessoa.id !== eu)
+
   const formulario = (
     <FormularioDar
       eu={eu}
       larga={larga}
-      aoFechar={fecharDar}
-      aoDar={(mensagem) => {
-        fecharDar()
-        concluido(mensagem)
-      }}
+      prazos={carga.situacao === 'ok' ? { situacao: 'ok', dados: carga.dados.prazos } : carga}
+      recarregarPrazos={recarregar}
+      aoFechar={fechar}
+      aoDar={guardado}
     />
   )
 
@@ -97,47 +111,76 @@ export function Acessos() {
             onChange={(e) => setBusca(e.target.value)}
           />
         </label>
-        <button type="button" className="botao botao-com-icone" onClick={abrirDar}>
+        <button type="button" className="botao botao-com-icone" onClick={() => abrir('?dar=1')}>
           <Icone nome="mais" tamanho={larga ? 16 : 20} traco={2.4} />
           Dar um perfil
         </button>
       </div>
       <Mensagem sucesso={sucesso} />
+      {faixa && (
+        <p className="faixa-aviso area-eventos perfis-faixa">
+          <Icone nome="relogio" tamanho={20} />
+          <span>
+            <strong>{larga ? faixa.forte : faixa.forteCurto}</strong> {larga ? faixa.texto : faixa.textoCurto}
+          </span>
+        </p>
+      )}
 
       <div className="perfis-corpo">
         <MostrarCarga carga={carga} recarregar={recarregar}>
-          {(linhas) => (
-            <ListaDePerfis linhas={linhas} termo={larga ? busca : ''} eu={eu} aoTirar={setTirando} />
+          {({ linhas, prazos }) => (
+            <ListaDePerfis
+              linhas={linhas}
+              termo={larga ? busca : ''}
+              eu={eu}
+              hoje={prazos.hoje}
+              larga={larga}
+              aoMexer={(l) => abrir(`?perfil=${l.id}`)}
+              aoTirar={setTirando}
+            />
           )}
         </MostrarCarga>
         <aside className="bloco perfis-lado so-computador" aria-labelledby="perfis-lado-titulo">
-          <h2 id="perfis-lado-titulo">Por enquanto, tudo à mão</h2>
-          <p>
-            A Diretoria ainda não está registrada no sistema. Até ela entrar, cada perfil é dado aqui,{' '}
-            <strong>sem prazo</strong>. Quando entrar, o perfil passa a vir do cargo, sozinho.
-          </p>
-          <p className="perfis-lado-linha">
-            <Icone nome="igreja" tamanho={18} />
-            <span>Quem preside uma igreja não precisa de perfil: o acesso à Minha igreja vem da própria igreja.</span>
-          </p>
+          <h2 id="perfis-lado-titulo">Todo perfil tem data</h2>
           <p className="perfis-lado-linha">
             <Icone nome="relogio" tamanho={18} />
-            <span>Sem prazo por enquanto: a presidência revê esta lista em {REVISAO_DA_LISTA}.</span>
+            <span>No dia marcado, sai sozinho. A pessoa e a presidência são avisadas 7 dias antes.</span>
+          </p>
+          <p className="perfis-lado-linha">
+            <Icone nome="ministros" tamanho={18} />
+            <span>Quem deixa o cargo perde em até 7 dias o perfil dado à mão.</span>
+          </p>
+          <p className="perfis-lado-linha">
+            <Icone nome="cadeado" tamanho={18} />
+            <span>O último perfil de Presidência nunca sai sozinho.</span>
           </p>
         </aside>
       </div>
       <p className="perfis-nota-celular so-celular">
         <Icone nome="relogio" tamanho={18} />
-        <span>
-          Por enquanto, todo perfil é dado à mão, sem prazo: a presidência revê a lista em {REVISAO_DA_LISTA}. Quando a
-          Diretoria for registrada, ele vem do cargo.
-        </span>
+        <span>No dia marcado, o perfil sai sozinho. A pessoa e a presidência são avisadas 7 dias antes.</span>
       </p>
 
       {dando && larga && (
-        <Janela tituloId="dar-perfil-titulo" classe="janela-dar" aoFechar={fecharDar}>
+        <Janela tituloId="dar-perfil-titulo" classe="janela-dar" aoFechar={fechar}>
           {formulario}
         </Janela>
+      )}
+      {mexendo?.prazo && dados && !tirando && (
+        // a chave: do aviso de uma pessoa para o de outra, a janela começa de novo
+        <JanelaDaData
+          key={mexendo.id}
+          linha={mexendo}
+          prazo={mexendo.prazo}
+          prazos={dados.prazos}
+          larga={larga}
+          aoFechar={fechar}
+          aoGuardar={guardado}
+          aoTirar={() => {
+            fechar()
+            setTirando(mexendo)
+          }}
+        />
       )}
       {tirando && (
         <JanelaTirar
@@ -154,17 +197,12 @@ export function Acessos() {
   )
 }
 
-function ListaDePerfis({
-  linhas,
-  termo,
-  eu,
-  aoTirar,
-}: {
-  linhas: LinhaPerfil[]
-  termo: string
-  eu: string | null
-  aoTirar: (l: LinhaPerfil) => void
-}) {
+/** Quem deixou o cargo: "Rever"; os outros: "Mudar a data". */
+const JanelaDaData = (p: ComponentProps<typeof JanelaMudarData>) => (p.prazo.deixou ? <JanelaDeixouOCargo {...p} /> : <JanelaMudarData {...p} />)
+
+type AcoesDaLista = { hoje: string; larga: boolean; aoMexer: (l: LinhaPerfil) => void; aoTirar: (l: LinhaPerfil) => void }
+
+function ListaDePerfis({ linhas, termo, eu, ...acoes }: { linhas: LinhaPerfil[]; termo: string; eu: string | null } & AcoesDaLista) {
   const todas = ordenarPerfis(linhas)
   const visiveis = filtrarPerfis(todas, termo)
   if (todas.length === 0) return <p className="vazio">Nenhum perfil dado à mão por enquanto.</p>
@@ -184,7 +222,7 @@ function ListaDePerfis({
           <ul aria-label="Perfis dados à mão">
             {visiveis.map((l) => (
               <li key={l.id} aria-label={`${l.pessoa.nome}, ${NOME_DO_PERFIL[l.perfil]}`}>
-                <LinhaDoPerfil l={l} minha={l.pessoa.id === eu} aoTirar={aoTirar} />
+                <LinhaDoPerfil l={l} minha={l.pessoa.id === eu} {...acoes} />
               </li>
             ))}
           </ul>
@@ -199,10 +237,13 @@ function ListaDePerfis({
   )
 }
 
-function LinhaDoPerfil({ l, minha, aoTirar }: { l: LinhaPerfil; minha: boolean; aoTirar: (l: LinhaPerfil) => void }) {
+function LinhaDoPerfil({ l, minha, hoje, larga, aoMexer, aoTirar }: { l: LinhaPerfil; minha: boolean } & AcoesDaLista) {
   const nome = NOME_DO_PERFIL[l.perfil]
+  const { ate, aviso, area } = prazoDaLinha(l, hoje, minha)
+  const cor = area ? `area-${area} linha-perfil-aviso` : ''
   // o Administrador técnico fica na lista, mas só a IEADESPA o tira, pelo banco: no lugar do botão, o porquê
   const fixo = !tiraPelaTela(l.perfil)
+  const deixou = Boolean(l.prazo?.deixou)
   return (
     <div className={minha || fixo ? 'linha-perfil' : 'linha-perfil com-acao'}>
       <span className="linha-perfil-quem">
@@ -211,7 +252,7 @@ function LinhaDoPerfil({ l, minha, aoTirar }: { l: LinhaPerfil; minha: boolean; 
         </span>
         <span className="linha-perfil-nome">
           <strong>{l.pessoa.nome}</strong>
-          <span className="so-celular">{nome} · sem prazo</span>
+          <span className={`so-celular ${cor}`}>{[nome, ate, aviso].filter(Boolean).join(' · ')}</span>
         </span>
       </span>
       <span className="so-computador">
@@ -221,21 +262,27 @@ function LinhaDoPerfil({ l, minha, aoTirar }: { l: LinhaPerfil; minha: boolean; 
         <span className="somente-leitor">{quemDeuLido(l)}</span>
         <span aria-hidden="true">{quemDeuTexto(l)}</span>
       </span>
-      <span className="linha-perfil-prazo so-computador">sem prazo</span>
+      <span className={`linha-perfil-prazo so-computador ${cor}`}>
+        {ate}
+        {aviso && <br />}
+        {aviso}
+      </span>
       <span className="linha-perfil-acao">
         {fixo && <span className="linha-perfil-fixo">Dado na instalação</span>}
-        {/* a tela não oferece o "Tirar" no próprio perfil; o banco só barra o último perfil de Presidência */}
+        {/* no próprio perfil, nada: ninguém muda a própria data (o banco barra), e o "Tirar" é de outra pessoa da presidência */}
         {!minha && !fixo && (
           <button
             type="button"
             className="linha-perfil-tirar"
-            aria-label={`Tirar o perfil ${nome} de ${l.pessoa.nome}`}
-            onClick={() => aoTirar(l)}
+            aria-label={`${deixou ? 'Rever o' : 'Mudar a data do'} perfil ${nome} de ${l.pessoa.nome}`}
+            onClick={() => aoMexer(l)}
           >
-            <span className="so-computador">Tirar</span>
-            <span className="so-celular">
-              <Icone nome="seta" tamanho={18} />
-            </span>
+            {!larga ? <Icone nome="seta" tamanho={18} /> : deixou ? 'Rever' : 'Data'}
+          </button>
+        )}
+        {!minha && !fixo && larga && !deixou && (
+          <button type="button" className="linha-perfil-tirar" aria-label={`Tirar o perfil ${nome} de ${l.pessoa.nome}`} onClick={() => aoTirar(l)}>
+            Tirar
           </button>
         )}
       </span>
@@ -246,11 +293,16 @@ function LinhaDoPerfil({ l, minha, aoTirar }: { l: LinhaPerfil; minha: boolean; 
 export function FormularioDar({
   eu,
   larga,
+  prazos,
+  recarregarPrazos,
   aoFechar,
   aoDar,
 }: {
   eu: string | null
   larga: boolean
+  /** o fim do mandato e a data máxima (vêm com a lista) */
+  prazos: Carga<PrazosDosPerfis>
+  recarregarPrazos: () => void
   aoFechar: () => void
   aoDar: (mensagem: string) => void
 }) {
@@ -259,6 +311,8 @@ export function FormularioDar({
   const [escolhido, setEscolhido] = useState<Candidato | null>(null)
   const [focarBusca, setFocarBusca] = useState(false)
   const [perfil, setPerfil] = useState<Perfil | null>(null)
+  // sem tocar em nada, vai até o fim do mandato (quando ele está registrado)
+  const [data, setData] = useState<string | null>(null)
   const [motivo, setMotivo] = useState('')
   const [erro, setErro] = useState<string | null>(null)
   const [enviando, setEnviando] = useState(false)
@@ -280,13 +334,17 @@ export function FormularioDar({
     const texto = motivo.trim()
     if (!escolhido) return setErro('Escolha para quem é o perfil: busque pelo nome ou pelo e-mail.')
     if (!perfil) return setErro('Escolha o perfil.')
+    if (prazos.situacao !== 'ok') return
+    const ate = data ?? prazos.dados.fim_do_mandato ?? ''
+    const problema = problemaNaData(ate, prazos.dados)
+    if (problema) return setErro(problema)
     if (texto.length < 3) return setErro(MOTIVO_CURTO)
     setErro(null)
     setEnviando(true)
-    const r = await darPerfil(escolhido.id, perfil, texto)
+    const r = await darPerfil(escolhido.id, perfil, texto, ate)
     setEnviando(false)
     if (r.erro !== null) return setErro(r.erro)
-    aoDar(`Perfil ${NOME_DO_PERFIL[perfil]} dado a ${escolhido.nome}. A pessoa recebe o aviso no sino.`)
+    aoDar(`Perfil ${NOME_DO_PERFIL[perfil]} dado a ${escolhido.nome}, até ${formatarData(ate)}. A pessoa recebe o aviso no sino.`)
   }
 
   const titulo = 'Dar um perfil'
@@ -391,11 +449,16 @@ export function FormularioDar({
 
       <div className="perfis-prazo">
         <span className="perfis-rotulo-maiusculo">Até quando</span>
-        <p className="perfis-prazo-caixa">Sem prazo por enquanto: a presidência revê esta lista em {REVISAO_DA_LISTA}.</p>
+        <MostrarCarga carga={prazos} recarregar={recarregarPrazos}>
+          {(p) => {
+            const ate = data ?? p.fim_do_mandato ?? ''
+            return <EscolhaDaData prazos={p} data={ate} mudar={setData} erroId={erro && erro === problemaNaData(ate, p) ? idErro : undefined} larga={larga} />
+          }}
+        </MostrarCarga>
       </div>
 
       <CampoMotivo valor={motivo} mudar={setMotivo} erroId={erro === MOTIVO_CURTO ? idErro : undefined} />
-      {larga && <p className="perfis-nota">A pessoa recebe o aviso no sino.</p>}
+      {larga && <p className="perfis-nota">A pessoa recebe o aviso no sino. No dia marcado, o perfil sai sozinho.</p>}
       <Mensagem erro={erro} id={idErro} />
 
       <div className={larga ? 'perfis-botoes' : 'perfis-botoes perfis-botoes-celular'}>
@@ -404,7 +467,7 @@ export function FormularioDar({
             Cancelar
           </button>
         )}
-        <button type="submit" className="botao" disabled={enviando}>
+        <button type="submit" className="botao" disabled={enviando || prazos.situacao !== 'ok'}>
           {enviando ? 'Dando o perfil…' : 'Dar o perfil'}
         </button>
       </div>
@@ -514,7 +577,9 @@ function JanelaTirar({
             <h2 id="tirar-perfil-titulo">
               Tirar o perfil {nome} de {linha.pessoa.nome}?
             </h2>
-            <p className="perfis-tirar-sub">dado em {formatarDataDeInstante(linha.criado_em)} · sem prazo</p>
+            <p className="perfis-tirar-sub">
+              dado em {formatarDataDeInstante(linha.criado_em)} · {linha.prazo?.valido_ate ? `ia até ${formatarData(linha.prazo.valido_ate)}` : 'sem data'}
+            </p>
           </div>
         </div>
         <ul className="perfis-avisos">

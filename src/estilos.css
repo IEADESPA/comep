@@ -2616,9 +2616,10 @@ a.lista-item:hover {
 }
 
 /* ---------- Administração › Perfis de acesso (rodada 38, perfis-2, 32.1) ----------
-   Computador: a busca com "+ Dar um perfil", a tabela (Quem, Perfil, Quem deu, Até quando, Tirar) e o cartão
-   "Por enquanto, tudo à mão" ao lado. Celular: o botão de largura inteira, a lista compacta com a seta e a nota.
-   Dar um perfil: janela no computador, tela própria no celular. Tirar: janela nos dois.
+   Com data (tela 32.3, #102): a faixa de quem está sem data, a coluna "Até quando" na cor do que ela pede e a janela da data.
+   Computador: a busca com "+ Dar um perfil", a tabela (Quem, Perfil, Quem deu, Até quando, Data e Tirar) e o cartão
+   "Todo perfil tem data" ao lado. Celular: o botão de largura inteira, a lista compacta com a seta e a nota.
+   Dar um perfil: janela no computador, tela própria no celular. Data, Rever e Tirar: janela nos dois.
    Este bloco vem antes de .busca-com-acao e de .opcao-cartao no arquivo: por isso os seletores daqui são mais fortes. */
 .perfis-corpo {
   display: grid;
@@ -2694,8 +2695,15 @@ a.lista-item:hover {
 }
 
 .linha-perfil-prazo {
-  font-size: 14px;
+  font-size: 13.5px;
+  line-height: 1.35;
   color: var(--cor-texto);
+}
+
+/* o que a data pede, na cor do assunto: laranja (marcar, vence) ou vermelho (deixou o cargo) */
+.linha-perfil .linha-perfil-aviso {
+  font-weight: 700;
+  color: var(--area-cor);
 }
 
 /* "Administrador técnico" não cabe na coluna Perfil: a etiqueta quebra em duas linhas, sem cobrir o "Quem deu" */
@@ -2713,6 +2721,7 @@ a.lista-item:hover {
   flex: none;
   display: flex;
   justify-content: flex-end;
+  gap: 6px;
 }
 
 .linha-perfil-tirar {
@@ -3015,14 +3024,43 @@ a.lista-item:hover {
   color: var(--cor-titulo);
 }
 
-.perfis-prazo-caixa {
+.perfis-prazo {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.perfis-prazo > .perfis-rotulo-maiusculo {
+  margin-bottom: 0;
+}
+
+.segmentado.perfis-segmentado {
+  display: flex;
   margin: 0;
-  padding: 11px 14px;
-  border: 1px solid var(--cor-borda);
-  border-radius: var(--raio);
-  background: var(--cor-fundo);
+  border-color: var(--cor-campo-borda);
+}
+
+.segmentado.perfis-segmentado > button {
+  flex: 1;
+  border-color: var(--cor-campo-borda);
+}
+
+.perfis-opcoes-pilha {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.perfis-saida {
+  margin: 0;
   font-size: 14px;
-  color: var(--cor-texto);
+  line-height: 1.45;
+}
+
+.perfis-nota-icone {
+  display: flex;
+  align-items: center;
+  gap: 9px;
 }
 
 .perfis-botoes {
@@ -3121,6 +3159,14 @@ a.lista-item:hover {
     min-height: 48px;
   }
 
+  .perfis-botoes.perfis-botoes-em-pilha {
+    flex-direction: column-reverse;
+  }
+
+  .segmentado.perfis-segmentado > button {
+    min-height: 44px;
+  }
+
   .perfis-botoes-celular > .botao {
     flex: 1;
     min-height: 52px;
@@ -3131,14 +3177,14 @@ a.lista-item:hover {
 
 @media (min-width: 900px) {
   .perfis-corpo {
-    grid-template-columns: minmax(0, 1fr) 270px;
+    grid-template-columns: minmax(0, 1fr) 236px;
   }
 
   .tabela-perfis-cabecalho,
   .linha-perfil {
     display: grid;
-    /* a última coluna cabe o "Tirar" e o "Dado na instalação" do Administrador técnico */
-    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1.2fr) minmax(0, 1.25fr) minmax(0, 1fr) 72px;
+    /* a última coluna cabe o "Data" e o "Tirar", ou o "Dado na instalação" do Administrador técnico */
+    grid-template-columns: minmax(0, 1.15fr) 128px minmax(0, 1fr) 118px 92px;
     gap: 12px;
     align-items: center;
     padding: 0 18px;

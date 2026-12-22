@@ -23,6 +23,7 @@ const linha = (nome: string, perfil: LinhaPerfil['perfil'], criado_em: string, q
   criado_em,
   quemDeu,
   pessoa: { id: nome, nome, associadoAtivo: true },
+  prazo: null,
 })
 
 describe('a lista dos perfis dados à mão', () => {
