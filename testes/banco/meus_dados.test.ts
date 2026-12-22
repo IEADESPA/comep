@@ -227,6 +227,8 @@ const FORA_DO_ARQUIVO: Record<string, string> = {
   // tabelas inteiras ligadas a uma linha da pessoa
   'auth.refresh_tokens': 'a chave da conta aberta: segredo (a conta aberta entra)',
   'interno.codigos_segredos': 'o código embaralhado: segredo (o código gerado entra, sem o número)',
+  'interno.limpezas_dados': 'o registro de que os dados da pessoa foram apagados: depois dele, o login dela não abre mais',
+  'interno.limpezas_dados.pessoa_id': 'a mesma razão da tabela inteira: quem tem uma linha aqui já não entra no sistema',
   lancamentos: 'a contabilidade do COMEP; o pagamento da pessoa já vem nas contribuições e nos recibos',
   patrimonio_baixas: 'o estoque do COMEP; o empréstimo entra',
 

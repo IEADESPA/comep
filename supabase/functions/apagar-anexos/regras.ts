@@ -9,7 +9,7 @@ export type Plano = {
   apagar: string[]
   /** Os do prazo: depois de apagados, o banco marca `apagado_em` (o solto não tem linha). */
   marcar: string[]
-  /** Quantos vieram fora do formato do balde (não se apagam; a rotina avisa no resultado). */
+  /** Quantos vieram fora do formato do balde (não se apagam, e a rotina responde 500). */
   recusados: number
 }
 
@@ -42,4 +42,43 @@ export function emLotes<T>(lista: readonly T[], tamanho: number): T[][] {
   const lotes: T[][] = []
   for (let i = 0; i < lista.length; i += tamanho) lotes.push(lista.slice(i, i + tamanho))
   return lotes
+}
+
+// ---------- A 2ª fase: os arquivos de quem teve os dados apagados a pedido (#97) ----------
+
+/** Uma linha de public.arquivos_da_limpeza: o balde e o caminho do arquivo que ainda está no Storage. */
+export type ParaApagarLimpeza = { balde: string; caminho: string }
+
+export type PlanoDaLimpeza = {
+  /** Os caminhos que saem de cada balde (sem repetir). */
+  porBalde: Record<string, string[]>
+  /** Quantos vieram fora do formato (não se apagam, e a rotina responde 500). */
+  recusados: number
+}
+
+/**
+ * O formato de cada balde. No `documentos`, só a foto e o comprovante do título da pasta da pessoa: o
+ * `pagamento-*` é o comprovante de pagamento, que fica pelo prazo da lei. No `credenciais` (público), a foto da pasta
+ * do código da credencial. Nenhum outro balde.
+ */
+const CAMINHO_DA_LIMPEZA: Record<string, RegExp> = {
+  documentos: /^pessoas\/[0-9a-f-]{36}\/(foto|comprovante)-[A-Za-z0-9_-][A-Za-z0-9._-]{0,99}$/,
+  credenciais: /^[0-9a-f]{32}\/[A-Za-z0-9_-][A-Za-z0-9._-]{0,99}$/,
+}
+
+export function planoDaLimpeza(lista: readonly ParaApagarLimpeza[] | null | undefined): PlanoDaLimpeza {
+  const porBalde = new Map<string, Set<string>>()
+  let recusados = 0
+  for (const item of Array.isArray(lista) ? lista : []) {
+    const formato = typeof item?.balde === 'string' && Object.hasOwn(CAMINHO_DA_LIMPEZA, item.balde) ? CAMINHO_DA_LIMPEZA[item.balde] : null
+    const valido = formato !== null && typeof item.caminho === 'string' && formato.test(item.caminho) && !item.caminho.includes('..')
+    if (!valido) {
+      recusados++
+      continue
+    }
+    const caminhos = porBalde.get(item.balde) ?? new Set<string>()
+    caminhos.add(item.caminho)
+    porBalde.set(item.balde, caminhos)
+  }
+  return { porBalde: Object.fromEntries([...porBalde].map(([balde, caminhos]) => [balde, [...caminhos]])), recusados }
 }

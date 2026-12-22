@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, it } from 'node:test'
-import { emLotes, type ParaApagar, planoDeApagar } from '../../supabase/functions/apagar-anexos/regras.ts'
+import { emLotes, type ParaApagar, type ParaApagarLimpeza, planoDaLimpeza, planoDeApagar } from '../../supabase/functions/apagar-anexos/regras.ts'
 import { atenderPedido, type BancoDaRotina } from '../../supabase/functions/apagar-anexos/rotina.ts'
 import { AGENDA, conferirArgumentos, lerArgumentos, REF_PRODUCAO } from '../../scripts/ligar-apagar-anexos-regras.mjs'
 
@@ -28,9 +28,12 @@ function supabaseDeMentira(opcoes: {
   /** o Storage responde sem erro e não apaga (o arquivo fica) */
   removeNaoApaga?: boolean
   marcaFalha?: boolean
+  /** os arquivos de quem teve os dados apagados (#97): a lista sai do que ainda está no Storage */
+  limpeza?: ParaApagarLimpeza[]
+  limpezaFalha?: boolean
 }) {
   const chamadas: Chamada[] = []
-  const guardados = new Set(opcoes.arquivos ?? (opcoes.lista ?? []).map((l) => l.caminho))
+  const guardados = new Set(opcoes.arquivos ?? [...(opcoes.lista ?? []).map((l) => l.caminho), ...(opcoes.limpeza ?? []).map((l) => l.caminho)])
   let criado = 0
   const banco: BancoDaRotina = {
     rpc: async (nome, argumentos) => {
@@ -44,6 +47,10 @@ function supabaseDeMentira(opcoes: {
         return { data: caminhos.filter((c) => !guardados.has(c)).length, error: null }
       }
       if (nome === 'rotina_de_apagar_falhou') return { data: 2, error: null }
+      if (nome === 'arquivos_da_limpeza') {
+        if (opcoes.limpezaFalha) return { data: null, error: { message: 'fora do ar' } }
+        return { data: (opcoes.limpeza ?? []).filter((l) => guardados.has(l.caminho)), error: null }
+      }
       return { data: null, error: { message: `função desconhecida: ${nome}` } }
     },
     storage: {
@@ -82,6 +89,10 @@ async function corpo(r: Response): Promise<Record<string, unknown>> {
 }
 
 const doPrazo = (n: number) => `${PESSOA}/prova-${n}.pdf`
+/** a 2ª fase (#97) sem nada para apagar */
+const SEM_LIMPEZA = { apagados: 0, recusados: 0, lotes_com_falha: 0, nao_apagados: 0 }
+const CODIGO = '0123456789abcdef0123456789abcdef'
+const fotoLimpeza = (n: number): ParaApagarLimpeza => ({ balde: 'documentos', caminho: `pessoas/${PESSOA}/foto-${n}.jpg` })
 
 describe('apagar-anexos: o que apagar e o que marcar', () => {
   it('o documento do prazo é apagado e marcado; o arquivo solto só é apagado (não tem linha no banco)', () => {
@@ -170,7 +181,7 @@ describe('apagar-anexos: a rotina inteira (o pedido, o Storage e o banco de ment
     const r = await atenderPedido(post(), s.ambiente)
     assert.equal(r.status, 200)
     const texto = JSON.stringify(await corpo(r))
-    assert.deepEqual(JSON.parse(texto), { apagados: 2, marcados: 1, recusados: 0, lotes_com_falha: 0, nao_apagados: 0 })
+    assert.deepEqual(JSON.parse(texto), { apagados: 2, marcados: 1, recusados: 0, lotes_com_falha: 0, nao_apagados: 0, limpeza: SEM_LIMPEZA })
     assert.ok(!texto.includes(PESSOA), 'nenhum caminho na resposta')
     assert.deepEqual(
       s.chamadas.filter((c) => c.tipo !== 'rpc').map((c) => c.nome),
@@ -186,7 +197,7 @@ describe('apagar-anexos: a rotina inteira (o pedido, o Storage e o banco de ment
     const s = supabaseDeMentira({ lista, removeFalha: (lote) => lote.includes(doPrazo(0)) })
     const r = await atenderPedido(post(), s.ambiente)
     assert.equal(r.status, 500)
-    assert.deepEqual(await corpo(r), { apagados: 50, marcados: 50, recusados: 0, lotes_com_falha: 1, nao_apagados: 100 })
+    assert.deepEqual(await corpo(r), { apagados: 50, marcados: 50, recusados: 0, lotes_com_falha: 1, nao_apagados: 100, limpeza: SEM_LIMPEZA })
     const marcados = s.chamadas.filter((c) => c.nome === 'anexos_apagados').flatMap((c) => (c.argumentos as { p_caminhos: string[] }).p_caminhos)
     assert.equal(marcados.length, 50)
     assert.ok(!marcados.includes(doPrazo(0)), 'o do lote que falhou não é marcado')
@@ -199,7 +210,7 @@ describe('apagar-anexos: a rotina inteira (o pedido, o Storage e o banco de ment
     const s = supabaseDeMentira({ lista: [{ caminho: doPrazo(1), motivo: 'prazo' }], removeNaoApaga: true })
     const r = await atenderPedido(post(), s.ambiente)
     assert.equal(r.status, 500)
-    assert.deepEqual(await corpo(r), { apagados: 0, marcados: 0, recusados: 0, lotes_com_falha: 0, nao_apagados: 1 })
+    assert.deepEqual(await corpo(r), { apagados: 0, marcados: 0, recusados: 0, lotes_com_falha: 0, nao_apagados: 1, limpeza: SEM_LIMPEZA })
     assert.deepEqual(s.chamadas.filter((c) => c.nome === 'rotina_de_apagar_falhou').map((c) => c.argumentos), [{ p_nao_apagados: 1 }])
   })
 
@@ -207,7 +218,7 @@ describe('apagar-anexos: a rotina inteira (o pedido, o Storage e o banco de ment
     const s = supabaseDeMentira({ lista: [{ caminho: doPrazo(1), motivo: 'prazo' }], arquivos: [] })
     const r = await atenderPedido(post(), s.ambiente)
     assert.equal(r.status, 200)
-    assert.deepEqual(await corpo(r), { apagados: 0, marcados: 1, recusados: 0, lotes_com_falha: 0, nao_apagados: 0 })
+    assert.deepEqual(await corpo(r), { apagados: 0, marcados: 1, recusados: 0, lotes_com_falha: 0, nao_apagados: 0, limpeza: SEM_LIMPEZA })
     assert.ok(!s.chamadas.some((c) => c.nome === 'rotina_de_apagar_falhou'))
   })
 
@@ -231,9 +242,17 @@ describe('apagar-anexos: a rotina inteira (o pedido, o Storage e o banco de ment
     const s = supabaseDeMentira({ lista: [{ caminho: `${PESSOA}/doc..final.pdf`, motivo: 'solto' }] })
     const r = await atenderPedido(post(), s.ambiente)
     assert.equal(r.status, 500)
-    assert.deepEqual(await corpo(r), { apagados: 0, marcados: 0, recusados: 1, lotes_com_falha: 0, nao_apagados: 1 })
+    assert.deepEqual(await corpo(r), { apagados: 0, marcados: 0, recusados: 1, lotes_com_falha: 0, nao_apagados: 1, limpeza: SEM_LIMPEZA })
     assert.ok(!s.chamadas.some((c) => c.tipo === 'remove'))
     assert.deepEqual(s.chamadas.filter((c) => c.nome === 'rotina_de_apagar_falhou').map((c) => c.argumentos), [{ p_nao_apagados: 1 }])
+  })
+
+  it('a lista da correção não vem, mas a da limpeza roda do mesmo jeito', async () => {
+    const s = supabaseDeMentira({ listaFalha: true, limpeza: [fotoLimpeza(1)] })
+    const r = await atenderPedido(post(), s.ambiente)
+    assert.equal(r.status, 500)
+    assert.deepEqual((await corpo(r)).limpeza, { ...SEM_LIMPEZA, apagados: 1 })
+    assert.equal(s.guardados.size, 0)
   })
 
   it('o index.ts só liga a rotina: o segredo APAGAR_SEGREDO e a chave do servidor', () => {
@@ -242,6 +261,88 @@ describe('apagar-anexos: a rotina inteira (o pedido, o Storage e o banco de ment
     assert.match(index, /Deno\.env\.get\('SUPABASE_SERVICE_ROLE_KEY'\)/)
     assert.match(index, /Deno\.serve\(\(pedido(: Request)?\) =>\s*atenderPedido\(pedido, /)
     assert.ok(!/\.remove\(|\.rpc\(/.test(index), 'a lógica fica na rotina.ts, que tem teste')
+  })
+})
+
+describe('apagar-anexos, 2ª fase: os arquivos de quem teve os dados apagados (#97)', () => {
+  it('no balde documentos, só a foto e o comprovante do título da pasta da pessoa; no credenciais, a foto da pasta do código', () => {
+    const plano = planoDaLimpeza([
+      { balde: 'documentos', caminho: `pessoas/${PESSOA}/foto-1.jpg` },
+      { balde: 'documentos', caminho: `pessoas/${PESSOA}/comprovante-1.pdf` },
+      { balde: 'credenciais', caminho: `${CODIGO}/foto-1.jpg` },
+      { balde: 'documentos', caminho: `pessoas/${PESSOA}/foto-1.jpg` },
+    ])
+    assert.deepEqual(plano, {
+      porBalde: { documentos: [`pessoas/${PESSOA}/foto-1.jpg`, `pessoas/${PESSOA}/comprovante-1.pdf`], credenciais: [`${CODIGO}/foto-1.jpg`] },
+      recusados: 0,
+    })
+  })
+
+  it('o comprovante de pagamento, outro balde, outra pasta, subir de pasta e a pasta inteira ficam (e contam como recusados)', () => {
+    const plano = planoDaLimpeza([
+      { balde: 'documentos', caminho: `pessoas/${PESSOA}/pagamento-1.pdf` },
+      { balde: 'documentos', caminho: `pessoas/${PESSOA}/` },
+      { balde: 'documentos', caminho: `pessoas/${PESSOA}/../outra/foto-1.jpg` },
+      { balde: 'documentos', caminho: `pessoas/${PESSOA}/sub/foto-1.jpg` },
+      { balde: 'documentos', caminho: `${PESSOA}/foto-1.jpg` },
+      { balde: 'correcoes', caminho: `${PESSOA}/rg.pdf` },
+      { balde: 'atas', caminho: 'ata-1.pdf' },
+      { balde: 'credenciais', caminho: `${CODIGO}/../x.jpg` },
+      { balde: 'credenciais', caminho: `${CODIGO}` },
+      { balde: 'credenciais', caminho: `${CODIGO}x/foto.jpg` },
+      { balde: 'documentos', caminho: 42 } as unknown as ParaApagarLimpeza,
+    ])
+    assert.deepEqual(plano, { porBalde: {}, recusados: 11 })
+    assert.deepEqual(planoDaLimpeza(null), { porBalde: {}, recusados: 0 })
+  })
+
+  it('apaga cada balde, confere pela lista do banco e responde só com números', async () => {
+    const s = supabaseDeMentira({ limpeza: [fotoLimpeza(1), fotoLimpeza(2), { balde: 'credenciais', caminho: `${CODIGO}/foto-1.jpg` }] })
+    const r = await atenderPedido(post(), s.ambiente)
+    assert.equal(r.status, 200)
+    const texto = JSON.stringify(await corpo(r))
+    assert.deepEqual(JSON.parse(texto).limpeza, { apagados: 3, recusados: 0, lotes_com_falha: 0, nao_apagados: 0 })
+    assert.ok(!texto.includes(PESSOA) && !texto.includes(CODIGO), 'nenhum caminho na resposta')
+    assert.deepEqual(
+      s.chamadas.filter((c) => c.tipo === 'remove').map((c) => c.nome),
+      ['documentos', 'credenciais'],
+    )
+    assert.equal(s.chamadas.filter((c) => c.nome === 'arquivos_da_limpeza').length, 2, 'a lista de novo, para conferir')
+    assert.ok(!s.chamadas.some((c) => c.nome === 'rotina_de_apagar_falhou'))
+    assert.equal(s.guardados.size, 0)
+  })
+
+  it('o Storage falha ou não apaga: conta como não apagado e responde 500', async () => {
+    const falha = supabaseDeMentira({ limpeza: [fotoLimpeza(1)], removeFalha: () => true })
+    const r1 = await atenderPedido(post(), falha.ambiente)
+    assert.equal(r1.status, 500)
+    assert.deepEqual((await corpo(r1)).limpeza, { apagados: 0, recusados: 0, lotes_com_falha: 1, nao_apagados: 1 })
+    assert.ok(!falha.chamadas.some((c) => c.nome === 'rotina_de_apagar_falhou'), 'quem avisa desta fase é o banco (interno.rodar_limpeza_dados)')
+
+    const fica = supabaseDeMentira({ limpeza: [fotoLimpeza(1), fotoLimpeza(2)], removeNaoApaga: true })
+    const r2 = await atenderPedido(post(), fica.ambiente)
+    assert.equal(r2.status, 500)
+    assert.deepEqual((await corpo(r2)).limpeza, { apagados: 0, recusados: 0, lotes_com_falha: 0, nao_apagados: 2 })
+    assert.ok(!fica.chamadas.some((c) => c.nome === 'rotina_de_apagar_falhou'))
+  })
+
+  it('a lista da limpeza não vem: não apaga nada dela e responde 500; a correção segue normal', async () => {
+    const s = supabaseDeMentira({ lista: [{ caminho: doPrazo(1), motivo: 'prazo' }], limpezaFalha: true })
+    const r = await atenderPedido(post(), s.ambiente)
+    assert.equal(r.status, 500)
+    const c = await corpo(r)
+    assert.equal(c.marcados, 1)
+    assert.ok(typeof (c.limpeza as { erro?: string }).erro === 'string')
+    assert.ok(!s.chamadas.some((x) => x.nome === 'rotina_de_apagar_falhou'))
+  })
+
+  it('o caminho fora do formato (o comprovante de pagamento) não é apagado, e a rotina responde 500', async () => {
+    const s = supabaseDeMentira({ limpeza: [{ balde: 'documentos', caminho: `pessoas/${PESSOA}/pagamento-1.pdf` }] })
+    const r = await atenderPedido(post(), s.ambiente)
+    assert.equal(r.status, 500)
+    assert.deepEqual((await corpo(r)).limpeza, { apagados: 0, recusados: 1, lotes_com_falha: 0, nao_apagados: 1 })
+    assert.ok(!s.chamadas.some((c) => c.tipo === 'remove'))
+    assert.equal(s.guardados.size, 1)
   })
 })
 
