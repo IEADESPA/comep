@@ -72,6 +72,7 @@ Depois da reunião de 14/12/2026:
 - **O recado no celular diz quem mandou** (issue #208): o aviso do "Mandar pelo aplicativo" que chega ao celular começa com "Mandado por" e o nome de quem mandou, como o sino já mostra. Os avisos automáticos chegam como antes.
 - **Os scripts que ligam os avisos no celular e a rotina que apaga os documentos das correções mostram só o resumo do erro** (issue #211): quando o Supabase CLI falha, a última linha da saída diz o passo que falhou e o motivo (a permissão, o login, a rede ou o erro do banco). É essa linha que se copia para pedir ajuda.
 - **A correção do nome ou do CNPJ da igreja só é aceita se quem pediu ainda preside a igreja** (issue #212): se ele deixou de presidir enquanto o pedido esperava, o sistema avisa a secretaria para recusar com esse motivo, que vai para o sino de quem pediu. O presidente de agora pode fazer um pedido novo depois disso. Com a igreja suspensa, o pedido de quem a preside continua valendo.
+- **O ambiente de teste volta a ficar rápido** (issue #131): o que os testes automáticos deixam aberto quando uma rodada é interrompida (igrejas, ministros e cobranças com "E2E" no nome) passa a ser arquivado sozinho no começo das rodadas seguintes, um pouco de cada vez para não atrasar o teste, sem apagar nada. Só no banco de teste: na produção, nada muda.
 
 Da Onda 1, que não vai à produção na semana da reunião:
 
