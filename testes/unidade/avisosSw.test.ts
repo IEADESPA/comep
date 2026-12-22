@@ -94,6 +94,14 @@ describe('o service worker dos avisos no celular', () => {
     assert.deepEqual(swDeTeste.mostrados, [])
   })
 
+  it('a saída guardada sem o endereço (o navegador não deixou olhar a inscrição): o aviso não aparece, e a inscrição é cancelada', async () => {
+    await marcarASaida('')
+    const sw = serviceWorkerDeMentira(registro(), caixas)
+    await sw.receber(AVISO)
+    assert.deepEqual(sw.mostrados, [])
+    assert.equal(inscrito, null)
+  })
+
   it('a inscrição nova, de quem entrou depois, recebe normalmente', async () => {
     await marcarASaida('https://aparelho.invalid/antiga')
     const sw = serviceWorkerDeMentira(registro(), caixas)
