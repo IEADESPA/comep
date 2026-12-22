@@ -25,3 +25,20 @@ export function avisosDaMensalidade(c: { observacao: string | null; informes: In
   }
   return avisos
 }
+
+/** As origens cujo cancelamento no Caixa (o estorno) avisa quem pagou, no sino, com o motivo (S4-07). */
+const ORIGENS_QUE_AVISAM_QUEM_PAGOU: readonly string[] = ['contribuicao', 'taxa_inscricao']
+
+/**
+ * O aviso do campo "Motivo" ao cancelar um lançamento no Caixa (M-6 do portão, 29/11/2026): o motivo do estorno da
+ * contribuição vai inteiro para o associado, e o do modelo exclusivo, para a igreja que pagou (o recibo cancelado, #141).
+ * Nulo quando o motivo fica só na tesouraria.
+ */
+export function avisoDoMotivo(origem: string | null | undefined): string | null {
+  if (origem === 'modelo_exclusivo') {
+    return 'Este motivo vai para quem preside a igreja que pagou e a tesouraria dela, no sino e no recibo: escreva só o que eles podem ler, sem dado de outra pessoa.'
+  }
+  return origem && ORIGENS_QUE_AVISAM_QUEM_PAGOU.includes(origem)
+    ? 'Este motivo vai para o associado que pagou, no sino e em "Minhas mensalidades": escreva só o que ele pode ler, sem dado de outra pessoa.'
+    : null
+}

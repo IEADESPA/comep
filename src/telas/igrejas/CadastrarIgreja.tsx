@@ -519,7 +519,7 @@ export function PassoAPassoIgreja({ quem, listas, eu }: { quem: 'secretaria' | '
               </div>
               <EscolherArquivos arquivos={docs.alvara} aoMudar={(a) => setDocs((d) => ({ ...d, alvara: a }))} rotulo="o alvará" />
             </CartaoDocumento>
-            <CartaoDocumento titulo="Outro documento" sub="opcional">
+            <CartaoDocumento titulo="Outro documento">
               <label>
                 Que documento é?
                 <input value={outroNome} maxLength={300} onChange={(e) => setOutroNome(e.target.value)} />
