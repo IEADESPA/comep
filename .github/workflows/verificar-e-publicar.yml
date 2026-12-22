@@ -24,7 +24,7 @@ concurrency:
 jobs:
   mudancas:
     # Diz se o PR mexe em algo além de documentação (*.md, docs/ e .claude/). Só documentação = sem ponta a ponta.
-    # O ponta a ponta pulado conta como aprovado na proteção da main (o GitHub trata o job pulado como sucesso).
+    # Nesse caso, o "Testes de ponta a ponta (banco de teste)", que a proteção da main exige, passa sem rodar as partes.
     name: O que o PR muda
     runs-on: ubuntu-latest
     outputs:
@@ -108,25 +108,32 @@ jobs:
         with:
           path: dist
 
-  ponta-a-ponta:
+  partes:
     # Trava 3 (PROJETO.md, seção 14): um navegador de verdade usa o app ligado ao banco de TESTE,
-    # com usuários fictícios de cada perfil, em tamanho de computador e de celular.
-    name: Testes de ponta a ponta (banco de teste)
+    # com usuários fictícios de cada perfil. Duas partes, o tamanho de computador e o de celular (os projetos do
+    # playwright.config.ts), uma depois da outra: se uma falha, a outra termina, e o "Re-run failed jobs" repete só a
+    # que falhou. Em 22/12/2026, a rodada única (38,5 min num dia bom) foi cortada aos 45 minutos e se perdeu inteira.
+    name: Ponta a ponta no ${{ matrix.tela }}
     needs: [mudancas]
     # Não roda no push da main (o PR já testou) nem em PR só de documentação; roda à mão (workflow_dispatch).
     # Na dúvida, roda: se o "O que o PR muda" falhar, a saída fica vazia (não "false") e o ponta a ponta roda.
     # O !cancelled() (e não always()) deixa o push novo no PR cancelar esta rodada, como antes.
     if: ${{ !cancelled() && github.event_name != 'push' && needs.mudancas.outputs.codigo != 'false' }}
     runs-on: ubuntu-latest
-    # 145 testes (computador e celular) passaram dos 20 minutos em 18/11/2026; com folga para a nova tentativa.
-    # Em 20/11/2026, com o Financeiro e o Conselho Fiscal, a verificação da main foi cortada aos 30 minutos
-    # com os testes ainda passando (o PR #49 levou 26 minutos): o limite subiu para 45.
-    timeout-minutes: 45
-    # Um de cada vez: todos usam o mesmo banco de teste e os mesmos usuários fictícios
+    # Cada parte leva de 16 a 27 minutos. O Playwright para sozinho aos 35 (globalTimeout), com o resumo e as fotos.
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        tela: [computador, celular]
+    # Uma de cada vez, também entre PRs: todas usam o mesmo banco de teste e os mesmos usuários fictícios
     # (duas execuções ao mesmo tempo mexem no mesmo caixa, no mesmo balanço e nos mesmos perfis).
+    # O queue: max põe todas na fila. Sem ele, só uma espera, e a que chega depois cancela a que esperava.
     concurrency:
       group: ponta-a-ponta-banco-de-teste
       cancel-in-progress: false
+      queue: max
     steps:
       - uses: actions/checkout@v5
 
@@ -157,7 +164,7 @@ jobs:
           fi
 
       - name: Testes de ponta a ponta
-        run: npx playwright test
+        run: npx playwright test --project=${{ matrix.tela }}
         env:
           E2E_SENHA_PRESIDENCIA: ${{ secrets.E2E_SENHA_PRESIDENCIA }}
           E2E_SENHA_MINISTRO: ${{ secrets.E2E_SENHA_MINISTRO }}
@@ -174,10 +181,29 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: fotos-das-falhas-tentativa-${{ github.run_attempt }}
+          name: fotos-das-falhas-${{ matrix.tela }}-tentativa-${{ github.run_attempt }}
           path: test-results/**/*.png
           retention-days: 5
           if-no-files-found: ignore
+
+  ponta-a-ponta:
+    # O nome que a proteção da main exige: só passa com as duas partes aprovadas. O always() é preciso: sem ele, a
+    # parte que falha deixaria este job PULADO, e a proteção aceita o pulado como aprovado.
+    name: Testes de ponta a ponta (banco de teste)
+    needs: [mudancas, partes]
+    if: ${{ always() && github.event_name != 'push' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: As duas partes passaram?
+        env:
+          PARTES: ${{ needs.partes.result }}
+          CODIGO: ${{ needs.mudancas.outputs.codigo }}
+        run: |
+          echo "Partes: $PARTES. Mexe em algo além de documentação: ${CODIGO:-não se sabe}."
+          if [ "$PARTES" = "success" ]; then exit 0; fi
+          if [ "$PARTES" = "skipped" ] && [ "$CODIGO" = "false" ]; then exit 0; fi
+          echo "::error::O ponta a ponta não passou inteiro: veja as partes (computador e celular)."
+          exit 1
 
   publicar:
     name: Publicar no GitHub Pages

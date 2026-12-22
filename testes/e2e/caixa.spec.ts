@@ -115,7 +115,7 @@ test('a tesouraria lança; a despesa só sai do saldo depois que o presidente au
   await expect(page.getByRole('listitem', { name: oferta })).toContainText('Motivo: Teste automático')
 })
 
-test('valor digitado do jeito brasileiro; quem lançou a despesa não vê "Autorizar"', async ({ page }, info) => {
+test('valor digitado do jeito brasileiro; quem lançou a despesa não vê "Autorizar"', { tag: '@so-computador' }, async ({ page }, info) => {
   const sufixo = sufixoUnico(info.project.name)
   const entrada = `Entrada milhar E2E ${sufixo}`
   const despesa = `Despesa própria E2E ${sufixo}`
