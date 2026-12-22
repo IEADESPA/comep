@@ -558,6 +558,12 @@ describe('Fase 5.5, parte 11 — as notificações', () => {
       assert.equal(n.link, '/minhas-mensalidades')
     })
 
+    it('o recado mandado sem título se chama "Recado do COMEP", seja quem for que manda', async () => {
+      const id = ((await chamar(secretaria, "select public.mandar_recado($1, 'recado', ' ', 'Um recado sem título.') as id", [pessoa[2]])).rows[0] as { id: string }).id
+      const r = await db.query<{ titulo: string }>('select titulo from public.notificacoes where id = $1', [id])
+      assert.equal(r.rows[0].titulo, 'Recado do COMEP')
+    })
+
     it('o aviso do recado no celular diz quem mandou, como o sino (#208); o aviso automático não muda', async () => {
       const usuario = await criarUsuario(db, 'recado.remetente@teste.local', 'Destinatária Fictícia do Recado')
       const para = (await um<{ id: string }>('select id from public.pessoas where usuario_id = $1', [usuario])).id
