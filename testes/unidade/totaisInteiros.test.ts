@@ -1,18 +1,20 @@
 // Os totais e as contagens saem da lista inteira, e não só das últimas (#228): "Autorizadas neste mês", no Financeiro, e
 // as justificativas, os empréstimos e as correções que esperam alguém, no menu e no Início. E as telas de decidir trazem
-// todos os pendentes, para o número bater com a lista: só os já decididos têm limite (#230). As telas e o cliente do
+// todos os pendentes, para o número bater com a lista: só os já decididos têm limite (#230), também nas perguntas do
+// Conselho Fiscal e nas trocas de igreja (#232). As telas e o cliente do
 // Supabase são os de verdade; o servidor de mentira entende os filtros, a ordem, o limite e a contagem, corta em mil e
 // devolve os instantes em UTC. Rodar: npm test
 
 import assert from 'node:assert/strict'
 import { after, afterEach, before, beforeEach, describe, it, mock } from 'node:test'
-import { createElement as h, type ComponentType, type ReactNode } from 'react'
+import { createElement as h, type ComponentType, type Context, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router'
 import type { ITENS_MENU, Modulo as ModuloDoMenu } from '../../src/componentes/menu.ts'
 import type { MinhaConta } from '../../src/dados/perfis.ts'
 import type { Pendencias, usePendencias } from '../../src/estado/pendencias.ts'
-import type { contarTodasAsCorrecoes } from '../../src/dados/igrejas.ts'
+import type { listarEsclarecimentos } from '../../src/dados/conselhoFiscal.ts'
+import type { ValorSessao } from '../../src/estado/contexto.ts'
 import type { paraVoce } from '../../src/estado/resumos.ts'
 import { proximaCarga } from '../../src/utilitarios/carga.ts'
 import { montar } from './apoio/montar.ts'
@@ -29,7 +31,10 @@ type Telas = {
   listarJustificativas: () => Promise<Lista>
   listarEmprestimos: () => Promise<Lista>
   listarPedidosCorrecao: () => Promise<Lista>
-  contarTodasAsCorrecoes: typeof contarTodasAsCorrecoes
+  listarEsclarecimentos: typeof listarEsclarecimentos
+  Esclarecimentos: ComponentType
+  TrocasPendentes: ComponentType
+  ContextoSessao: Context<ValorSessao | null>
   paraVoce: typeof paraVoce
   ITENS_MENU: typeof ITENS_MENU
   buscaPedida: typeof buscaPedida
@@ -65,6 +70,8 @@ describe('os totais e as contagens da lista inteira (#228)', () => {
   let banco: Record<string, Linha[]>
   let pedidos: { metodo: string; url: URL }[]
   let comErro: string[]
+  /** o pedido que falha, pelos filtros (uma das contas da mesma tabela) */
+  let falhaSe: (url: URL) => boolean
   /** o pedido (o 1º é 1) que falha */
   let falhaNo: number | null
   /** a contagem chega sem o número (o cabeçalho content-range) */
@@ -80,7 +87,11 @@ describe('os totais e as contagens da lista inteira (#228)', () => {
        export { CorrecoesDaIgreja } from './src/telas/igrejas/CorrecoesDaIgreja'
        export { listarJustificativas } from './src/dados/encontros'
        export { listarEmprestimos } from './src/dados/patrimonio'
-       export { listarPedidosCorrecao, contarTodasAsCorrecoes } from './src/dados/igrejas'
+       export { listarPedidosCorrecao } from './src/dados/igrejas'
+       export { listarEsclarecimentos } from './src/dados/conselhoFiscal'
+       export { Esclarecimentos } from './src/telas/conselho/ConselhoFiscal'
+       export { TrocasPendentes } from './src/telas/ministros/TrocasPendentes'
+       export { ContextoSessao } from './src/estado/contexto'
        export { paraVoce } from './src/estado/resumos'
        export { ITENS_MENU } from './src/componentes/menu'
        export { buscaPedida, cargaPronta } from './testes/unidade/apoio/useCarregarDeMentira'`,
@@ -99,7 +110,7 @@ describe('os totais e as contagens da lista inteira (#228)', () => {
       const metodo = init?.method ?? 'GET'
       pedidos.push({ metodo, url })
       const tabela = url.pathname.replace('/rest/v1/', '')
-      if (comErro.includes(tabela) || pedidos.length === falhaNo) return Response.json({ code: 'P0001', message: 'falha de mentira' }, { status: 400 })
+      if (comErro.includes(tabela) || pedidos.length === falhaNo || falhaSe(url)) return Response.json({ code: 'P0001', message: 'falha de mentira' }, { status: 400 })
       const achadas = (banco[tabela] ?? []).filter((l) => [...url.searchParams].every(([coluna, filtro]) => atende(l, coluna, filtro)))
         // o encontro que a pessoa não vê (arquivado): com !inner, a linha não vem
         .filter((l) => !url.searchParams.get('select')?.includes('encontros!inner') || l.encontro !== null)
@@ -126,6 +137,7 @@ describe('os totais e as contagens da lista inteira (#228)', () => {
     pedidos = []
     comErro = []
     falhaNo = null
+    falhaSe = () => false
     semNumero = false
     telas.cargaPronta.atual = { situacao: 'carregando' }
     mock.timers.enable({ apis: ['Date'], now: new Date('2026-12-22T10:00:00-03:00') })
@@ -256,15 +268,17 @@ describe('os totais e as contagens da lista inteira (#228)', () => {
       assert.deepEqual(linha('correcoes-igreja'), ['210 correções da igreja para conferir → /igrejas/conferir/correcoes'])
     })
 
-    it('uma das duas contas das correções que falha é erro, e não um número a menos', async () => {
+    it('uma das duas contas das correções que falha: o Início diz qual, e o número da outra continua', async () => {
       encher()
-      for (const n of [1, 2]) {
-        pedidos = []
-        falhaNo = n
-        const r = await telas.contarTodasAsCorrecoes()
-        assert.equal(r.dados, null, `pedido ${n}`)
-        assert.ok(r.erro)
+      const daIgreja = (url: URL) => url.pathname.endsWith('/pedidos_correcao') && url.searchParams.get('pessoa_id') === 'is.null'
+      const dosMinistros = (url: URL) => url.pathname.endsWith('/pedidos_correcao') && url.searchParams.get('pessoa_id') === 'not.is.null'
+      const correcoes = async (qual: (url: URL) => boolean) => {
+        falhaSe = qual
+        const { faltou, numeros } = await noInicio()
+        return { faltou, ministros: numeros.correcoes, igrejas: numeros['correcoes-igreja'] }
       }
+      assert.deepEqual(await correcoes(daIgreja), { faltou: ['as correções da igreja para conferir'], ministros: '30', igrejas: undefined })
+      assert.deepEqual(await correcoes(dosMinistros), { faltou: ['os pedidos de correção no cadastro'], ministros: undefined, igrejas: '210' })
     })
 
     it('no menu, a soma com uma parte que falhou fica sem número, e não com o número menor', async () => {
@@ -287,7 +301,7 @@ describe('os totais e as contagens da lista inteira (#228)', () => {
 
     it('a contagem que falha, ou que chega sem o número, não vira zero: o Início diz o que não chegou, uma vez cada', async () => {
       encher()
-      const faltam = ['os pedidos de correção no cadastro', 'as justificativas de falta', 'os empréstimos do patrimônio']
+      const faltam = ['os pedidos de correção no cadastro', 'as correções da igreja para conferir', 'as justificativas de falta', 'os empréstimos do patrimônio']
       comErro = ['emprestimos', 'justificativas_falta', 'pedidos_correcao']
       assert.deepEqual((await noInicio()).faltou, faltam)
       comErro = []
@@ -330,6 +344,17 @@ describe('os totais e as contagens da lista inteira (#228)', () => {
         assert.ok(encerrados.has(id(400)) && !encerrados.has(id(20)))
       })
 
+      it('justificativas e empréstimos: com 1.200 esperando, todos empatados na ordem, vêm todos, uma vez cada', async () => {
+        const mesmoInstante = (n: number) => (n <= 1200 ? quando(1) : quando(n))
+        banco.justificativas_falta = linhas(1250, (n) => ({ id: id(n), situacao: n <= 1200 ? 'pendente' : 'aceita', enviada_em: mesmoInstante(n), arquivado_em: null, ...doEncontro(n) }))
+        banco.emprestimos = linhas(1250, (n) => ({ id: id(n), situacao: n <= 1200 ? 'solicitado' : 'devolvido', retirada: mesmoInstante(n).slice(0, 10), devolucao: '2026-12-30', solicitante: { nome: 'Fulano' } }))
+        for (const lista of [telas.listarJustificativas, telas.listarEmprestimos]) {
+          const r = await lista()
+          assert.equal(r.dados?.length, 1250)
+          assert.equal(new Set(r.dados?.map((l) => l.id)).size, 1250, 'nenhum repetido')
+        }
+      })
+
       it('empréstimos: o recusado e o cancelado contam como encerrados', async () => {
         const situacoes = ['devolvido', 'recusado', 'cancelado']
         banco.emprestimos = linhas(330, (n) => ({ id: id(n), situacao: situacoes[n % 3], retirada: quando(n).slice(0, 10), devolucao: '2026-12-01', solicitante: { nome: 'Fulano' } }))
@@ -360,6 +385,68 @@ describe('os totais e as contagens da lista inteira (#228)', () => {
         assert.equal(new Set(nomes(html, 'Ministro')).size, 1200)
         assert.equal(new Set(html.match(/\/ministros\/correcoes\/[0-9a-f-]{36}/g)).size, 1200, 'todos têm o documento para conferir')
         assert.ok(gets('pedidos_correcao_anexos').every((p) => (p.url.searchParams.get('pedido_id') ?? '').split(',').length <= 100))
+      })
+
+      describe('as perguntas do Conselho Fiscal e as trocas de igreja (#232)', () => {
+        const pergunta = (n: number, respondida: boolean, mais: Linha = {}): Linha => ({
+          id: id(n), competencia: n % 2 ? '2026-04-01' : '2026-05-01', lancamento_id: null, lancamento: null, pergunta: `Pergunta ${n}.`, perguntado_em: quando(n), perguntado_por: id(9),
+          resposta: respondida ? 'Segue' : null, resposta_arquivo: null, respondido_em: respondida ? quando(n + 1) : null, respondido_por: respondida ? id(8) : null, arquivado_em: null, ...mais,
+        })
+        const sessao: ValorSessao = {
+          estado: { situacao: 'logado', sessao: { usuarioId: 'u-ficticio', email: 'tesouraria@exemplo.invalido' } as never, conta: { tipo: 'ok', conta } },
+          sair: async () => {},
+          saindo: false,
+          recarregarConta: () => {},
+        }
+
+        it('as sem resposta mais antigas aparecem na tela, no menu e no Início, e as respondidas seguem limitadas às últimas 300', async () => {
+          banco.esclarecimentos = linhas(400, (n) => pergunta(n, n > 4))
+          const html = await abrirTela(h(telas.ContextoSessao.Provider, { value: sessao }, h(telas.Esclarecimentos)))
+          assert.ok(html.includes('Esperando a tesouraria (4)') && html.includes('Respondidas (300)'), html.slice(0, 900))
+          assert.deepEqual([...new Set(nomes(html, 'Pergunta'))], [4, 3, 2, 1, ...Array.from({ length: 300 }, (_, i) => 400 - i)])
+          assert.deepEqual(await noMenu('esclarecimentos'), { esclarecimentos: 4 })
+          assert.equal((await noInicio()).numeros['conselho-perguntas'], '4')
+        })
+
+        it('com 1.200 sem resposta, empatadas na ordem, vêm todas, uma vez cada', async () => {
+          banco.esclarecimentos = linhas(1250, (n) => pergunta(n, n > 1200, { perguntado_em: quando(1) }))
+          const r = await telas.listarEsclarecimentos()
+          assert.equal(r.dados?.length, 1250)
+          assert.equal(new Set(r.dados?.map((e) => e.id)).size, 1250, 'nenhuma repetida')
+        })
+
+        it('na tela do mês, só as perguntas dele, e as arquivadas ficam de fora', async () => {
+          banco.esclarecimentos = [...linhas(700, (n) => pergunta(n, n > 4)), pergunta(701, false, { arquivado_em: quando(702) })]
+          const r = await telas.listarEsclarecimentos('2026-04-01')
+          assert.deepEqual([...new Set(r.dados?.map((e) => e.competencia))], ['2026-04-01'])
+          assert.deepEqual(r.dados?.filter((e) => !e.respondido_em).map((e) => e.id), [id(3), id(1)])
+          assert.equal(r.dados?.length, 302)
+          assert.ok(!(await telas.listarEsclarecimentos()).dados?.some((e) => e.id === id(701)))
+        })
+
+        it('com poucas perguntas, um pedido só; e qualquer pedido que falha é erro', async () => {
+          banco.esclarecimentos = linhas(20, (n) => pergunta(n, n > 4))
+          await telas.listarEsclarecimentos()
+          assert.equal(gets('esclarecimentos').length, 1)
+          banco.esclarecimentos = linhas(400, (n) => pergunta(n, n > 4))
+          for (const n of [1, 2, 3, 4]) {
+            pedidos = []
+            falhaNo = n
+            const r = await telas.listarEsclarecimentos()
+            assert.ok(r.dados === null && r.erro, `pedido ${n}`)
+          }
+        })
+
+        it('as trocas de igreja: com 1.200 esperando, empatadas na ordem, vêm todas, uma vez cada, da mais antiga para a mais nova', async () => {
+          const troca = (n: number, criado_em: string, situacao = 'pendente') => ({ id: id(n), pessoa_id: id(n), pessoa: { nome: `Ministro ${n}.` }, situacao, igreja_id: null, igreja: null, igreja_informada: 'Igreja', funcao: null, criado_em, arquivado_em: null })
+          banco.pedidos_troca_igreja = [...linhas(1200, (n) => troca(n, quando(2))), troca(1201, quando(1)), troca(1202, quando(1), 'aprovado')]
+          const html = await abrirTela(h(telas.TrocasPendentes))
+          assert.ok(html.includes('Trocas de igreja (1201)'), html.slice(0, 600))
+          const vieram = [...new Set(nomes(html, 'Ministro'))]
+          assert.equal(vieram.length, 1201)
+          assert.equal(vieram[0], 1201)
+          assert.deepEqual(await noMenu('correcoes'), { correcoes: 1201 })
+        })
       })
 
       it('com poucos registros, nenhum pedido a mais', async () => {

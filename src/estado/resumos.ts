@@ -10,7 +10,7 @@ import { listarEsclarecimentos, mesesDoConselho } from '../dados/conselhoFiscal'
 import { contarJustificativasPendentes, listarEncontros, minhaParticipacao, minhasFaltas, SIGLA_DO_TIPO } from '../dados/encontros'
 import { listarEventos } from '../dados/eventos'
 import { cobrancasEmAbertoDe, exercicioDe, informesPendentes, situacaoDe } from '../dados/financeiro'
-import { contarTodasAsCorrecoes, listarDuvidasQuemPreside, minhaIgreja } from '../dados/igrejas'
+import { contarCorrecoesPendentes, listarDuvidasQuemPreside, minhaIgreja } from '../dados/igrejas'
 import { contarEmprestimosParaCuidar } from '../dados/patrimonio'
 import { contarPedidosParaAnalisar } from '../dados/pedidos'
 import { listarPedidosAge } from '../dados/pedidosAge'
@@ -106,6 +106,7 @@ export async function paraVoce(conta: MinhaConta): Promise<Resultado<Resumo<Item
     inscricoes,
     trocas,
     correcoes,
+    correcoesDaIgreja,
     justificativas,
     emprestimos,
     despesas,
@@ -123,7 +124,8 @@ export async function paraVoce(conta: MinhaConta): Promise<Resultado<Resumo<Item
     buscar(ministro && vejo('/eventos', perfis), 'os eventos', listarEventos),
     buscar(cadastro, 'os pedidos de associação', contarPedidosParaAnalisar),
     buscar(cadastro, 'os pedidos de troca de igreja', trocasPendentes),
-    buscar(cadastro, 'os pedidos de correção no cadastro', contarTodasAsCorrecoes),
+    buscar(cadastro, 'os pedidos de correção no cadastro', () => contarCorrecoesPendentes('ministros')),
+    buscar(cadastro, 'as correções da igreja para conferir', () => contarCorrecoesPendentes('igrejas')),
     buscar(cadastro && vejo('/assembleias', perfis), 'as justificativas de falta', contarJustificativasPendentes),
     buscar(cadastro && vejo('/patrimonio', perfis), 'os empréstimos do patrimônio', () => contarEmprestimosParaCuidar(hoje)),
     buscar(tem(perfis, 'presidencia'), 'as despesas para autorizar', despesasAguardando),
@@ -183,10 +185,12 @@ export async function paraVoce(conta: MinhaConta): Promise<Resultado<Resumo<Item
   if (trocas) {
     contagem('trocas', 'pessoas', 'igreja', trocas.length, 'pedido de troca de igreja para decidir', 'pedidos de troca de igreja para decidir', '/ministros/correcoes')
   }
-  if (correcoes) {
-    contagem('correcoes', 'pessoas', 'ministros', correcoes.ministros, 'pedido de correção no cadastro', 'pedidos de correção no cadastro', '/ministros/correcoes')
+  if (correcoes !== null) {
+    contagem('correcoes', 'pessoas', 'ministros', correcoes, 'pedido de correção no cadastro', 'pedidos de correção no cadastro', '/ministros/correcoes')
+  }
+  if (correcoesDaIgreja !== null) {
     // a frase é a do painel de Igrejas (ListaIgrejas.tsx), que leva à mesma tela
-    contagem('correcoes-igreja', 'eventos', 'igreja', correcoes.igrejas, 'correção da igreja para conferir', 'correções da igreja para conferir', '/igrejas/conferir/correcoes')
+    contagem('correcoes-igreja', 'eventos', 'igreja', correcoesDaIgreja, 'correção da igreja para conferir', 'correções da igreja para conferir', '/igrejas/conferir/correcoes')
   }
   if (justificativas !== null) {
     contagem('justificativas', 'assembleias', 'assembleia', justificativas, 'justificativa de falta para decidir', 'justificativas de falta para decidir', '/assembleias/faltas')

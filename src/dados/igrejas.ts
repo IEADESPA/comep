@@ -774,14 +774,6 @@ export async function contarCorrecoesPendentes(de: 'ministros' | 'igrejas'): Pro
   return contar(de === 'ministros' ? consulta.not('pessoa_id', 'is', null) : consulta.is('pessoa_id', null))
 }
 
-/** Os dois números juntos, para o Início. */
-export async function contarTodasAsCorrecoes(): Promise<Resultado<{ ministros: number; igrejas: number }>> {
-  const [ministros, igrejas] = await Promise.all([contarCorrecoesPendentes('ministros'), contarCorrecoesPendentes('igrejas')])
-  if (ministros.erro !== null) return ministros
-  if (igrejas.erro !== null) return igrejas
-  return ok({ ministros: ministros.dados, igrejas: igrejas.dados })
-}
-
 /**
  * O documento anexo ao pedido (rodada 35): o arquivo já mandado para o balde (`correcoes`, na pasta de quem pede; no
  * pedido da igreja, `igrejas`, na pasta da igreja), que documento é e o nome do arquivo no aparelho.
