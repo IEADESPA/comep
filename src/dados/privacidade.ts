@@ -432,6 +432,9 @@ export type PedidoDoTitular = {
   /** o que venceu e não foi pago */
   em_aberto: number
 }
+/** O porquê, no lugar da resposta, no próprio pedido (#215): o texto da recusa do banco. */
+export const NINGUEM_RESPONDE_O_PROPRIO_PEDIDO = 'Ninguém responde o próprio pedido: peça a outra pessoa da diretoria.'
+
 /** `pedidos`: só para a secretaria e a presidência, que os respondem (vazio para o administrador técnico) */
 export type VersoesDoTermo = { pessoas: number; versoes: VersaoDoTermo[]; pedidos: PedidoDoTitular[] }
 

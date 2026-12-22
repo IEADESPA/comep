@@ -3,16 +3,17 @@
 //   - #204: a lista de pedidos de Administração › Termo de uso de dados fica só com a secretaria e a presidência, que
 //     respondem os pedidos. Quem abre a tela por outro perfil vê as versões e os aceites, sem os pedidos.
 //   - #205: quem pede não responde o próprio pedido, em todos os tipos (a regra já valia para a retirada).
+//   - #215: a tela mostra o porquê no lugar da resposta, com a mesma frase da recusa do banco.
 //
 // Dados de mentira. Rodar: npm test
 
 import type { PGlite } from '@electric-sql/pglite'
 import assert from 'node:assert/strict'
 import { before, describe, it } from 'node:test'
+import { montar } from '../unidade/apoio/montar.ts'
 import { como, criarBanco, criarUsuario, darPerfil, erroComCodigo } from './ambiente.ts'
 
 const SEM_PERMISSAO = '42501'
-const PROPRIO_PEDIDO = /Ninguém responde o próprio pedido/
 
 type Pedido = { id: string; nome: string; tipo: string; texto: string | null; em_aberto: number | null }
 type Versoes = { pessoas: number; versoes: { versao: number }[]; pedidos: Pedido[] }
@@ -24,6 +25,8 @@ describe('#204 e #205 — os pedidos do titular: quem vê a lista e quem respond
   let presidente: string
   let tecnico: string
   let ministro: string
+  /** a frase que a tela mostra no próprio pedido (#215) */
+  let fraseDaTela: string
 
   const chamar = (quem: string, sql: string, params: unknown[] = []) => como(db, quem, () => db.query(sql, params))
   const versoes = async (quem: string) => ((await chamar(quem, 'select public.versoes_do_termo() as v')).rows[0] as { v: Versoes }).v
@@ -33,10 +36,15 @@ describe('#204 e #205 — os pedidos do titular: quem vê a lista e quem respond
     chamar(quem, 'select public.responder_pedido_titular($1, $2, $3)', [id, atendido, resposta])
   const situacao = async (id: string) =>
     (await db.query<{ situacao: string }>('select situacao from public.pedidos_titular where id = $1', [id])).rows[0].situacao
-  /** a recusa do banco: sem permissão e com a frase do próprio pedido */
-  const recusaDoProprio = (erro: unknown) => erroComCodigo(SEM_PERMISSAO)(erro) && PROPRIO_PEDIDO.test((erro as Error).message)
+  /** a recusa do banco: sem permissão e com a mesma frase da tela */
+  const recusaDoProprio = (erro: unknown) => erroComCodigo(SEM_PERMISSAO)(erro) && (erro as Error).message === fraseDaTela
 
   before(async () => {
+    const dados = await montar<{ NINGUEM_RESPONDE_O_PROPRIO_PEDIDO: string }>(
+      'pedidos-regra',
+      "export { NINGUEM_RESPONDE_O_PROPRIO_PEDIDO } from './src/dados/privacidade'",
+    )
+    fraseDaTela = dados.NINGUEM_RESPONDE_O_PROPRIO_PEDIDO
     db = await criarBanco()
     secretaria = await criarUsuario(db, 'secretaria@teste.local', 'Secretaria Fictícia')
     outraSecretaria = await criarUsuario(db, 'secretaria2@teste.local', 'Outra Secretaria Fictícia')
