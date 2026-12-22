@@ -80,7 +80,7 @@ export function RetirarConsentimento() {
                   </p>
                   <p>
                     <Icone nome="financeiro" tamanho={18} />
-                    <span>Os pagamentos: pelo prazo que a lei contábil manda; depois, também saem.</span>
+                    <span>Os pagamentos: pelo prazo que a lei contábil manda.</span>
                   </p>
                 </section>
               </div>
