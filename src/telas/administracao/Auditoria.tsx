@@ -195,7 +195,8 @@ function ListaDaAuditoria({
                     <div className="linha-auditoria">
                       <span className="linha-auditoria-quando">{quandoFez(r.ocorrido_em)}</span>
                       <span>
-                        <Chip area="assembleias">{ondeFoi(r.tabela)}</Chip> {AREAS[r.tabela]?.nome}
+                        <Chip area="assembleias">{ondeFoi(r.tabela)}</Chip>
+                        {AREAS[r.tabela] && AREAS[r.tabela].nome !== ondeFoi(r.tabela) && ` ${AREAS[r.tabela].nome}`}
                       </span>
                     </div>
                   )}
