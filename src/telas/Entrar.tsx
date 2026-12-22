@@ -12,7 +12,7 @@ import { CampoAcesso, TelaAcesso } from './acesso/TelaAcesso'
  */
 function AvisoDosTrintaDias() {
   const [venceu, setVenceu] = useState(sessaoVenceu)
-  useEffect(() => aoMudarSessao((_sessao, encerrou) => encerrou && sessaoVenceu() && setVenceu(true)), [])
+  useEffect(() => aoMudarSessao(() => sessaoVenceu() && setVenceu(true)), [])
   if (!venceu) return null
   return (
     <p className="sucesso" role="status">
