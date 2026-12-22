@@ -4,6 +4,7 @@
 
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { mensagemDeErro, type ErroDoBanco } from '../utilitarios/mensagemDeErro'
+import { emLotes } from '../utilitarios/nomes'
 import { comTempoLimite } from '../utilitarios/tempoLimite'
 
 const url = import.meta.env.VITE_SUPABASE_URL
@@ -68,4 +69,14 @@ export async function todasAsLinhas<T>(
     linhas.push(...(data ?? []))
     if (!data || data.length < tamanho) return ok(linhas)
   }
+}
+
+/** Busca as linhas de muitos ids, até 100 por consulta (o endereço da consulta tem tamanho limitado). */
+export async function porLotes<T>(
+  ids: readonly string[],
+  consulta: (lote: string[]) => PromiseLike<{ data: T[] | null; error: ErroDoBanco }>,
+): Promise<Resultado<T[]>> {
+  const respostas = await Promise.all(emLotes(ids, 100).map(consulta))
+  const comErro = respostas.find((r) => r.error)
+  return comErro?.error ? falha(comErro.error) : ok(respostas.flatMap((r) => r.data ?? []))
 }

@@ -80,6 +80,7 @@ Depois da reunião de 14/12/2026:
 - **As respostas de erro do sistema ficam iguais em todos os módulos** (issue #203): quem não tem permissão para uma ação (como mudar uma filial, encerrar um mandato ou cancelar uma inscrição) recebe sempre a mesma resposta, que diz quem pode fazê-la. Quem tem a permissão continua vendo o motivo de sempre, como "Filial não encontrada.".
 - **A explicação dos 30 dias também com a tela "Entrar" já aberta** (issue #206): quem abre "Entrar" sem internet, depois de passados os 30 dias, vê a explicação assim que a internet volta, sem precisar recarregar a tela.
 - **Meu perfil › Avisos responde também quando o navegador falha** (issue #210): quando o navegador dá erro ou não responde, "Parar de receber neste aparelho", "Tirar" e o cartão "Neste aparelho" avisam que não deu certo, e dá para tentar de novo.
+- **As listas vêm inteiras quando o cadastro passa de mil** (issue #224): os ministros, a situação da contribuição, os pedidos de associação, as igrejas, os comprovantes e os documentos para conferir e as inscrições dos eventos paravam nos primeiros mil, sem avisar. Agora vêm todos. Quem tem poucos cadastros não nota diferença.
 
 Da Onda 1, que não vai à produção na semana da reunião:
 
