@@ -2,8 +2,8 @@
 -- "Tenho um código" (#112), pela decisão de 26/11/2026 sobre a rodada 37: quem já abriu uma conta e já tem o cadastro feito
 -- pela secretaria entra nele, sem ficar com dois cadastros.
 --
---   1. A secretaria procura a conta (contas_para_ligar) e a liga ANTES ao cadastro (preparar_ligacao). Se um dado dos dois
---      briga, ou se nada bate além do nome, ela confere antes; só então sai o código, que é daquela conta e de mais nenhuma.
+--   1. A secretaria procura a conta (contas_para_ligar) e a liga ANTES ao cadastro (preparar_ligacao). Ela confere os dados que
+--      brigam e confirma que é a mesma pessoa; só então sai o código, que é daquela conta e de mais nenhuma.
 --   2. A pessoa, com a conta dela aberta, digita o código (usar_codigo_ligado): a conta passa para o cadastro da secretaria,
 --      e o cadastro que nasceu com a conta é arquivado, com tudo o que tinha. Nada se apaga.
 --
@@ -23,10 +23,8 @@ create table if not exists public.ligacoes_cadastro (
   -- o cadastro que nasceu com a conta, arquivado quando o código é usado
   conta_pessoa_id uuid not null references public.pessoas (id),
   usuario_id    uuid references auth.users (id) on delete set null,
-  -- o que a secretaria conferiu antes do código: os dados que brigavam (só o nome do campo, nunca o valor)...
+  -- os dados que brigavam e a secretaria conferiu antes do código: só o nome do campo, nunca o valor
   divergencias  text[] not null default '{}',
-  -- ...e que era a mesma pessoa, quando nada batia além do nome
-  so_o_nome     boolean not null default false,
   ligado_em     timestamptz,
   arquivado_em  timestamptz,
   criado_por    uuid default auth.uid(),
@@ -234,23 +232,22 @@ $$;
 -- ---------------------------------------------------------------------
 -- 5. A secretaria liga a conta ao cadastro e recebe o código para mandar
 --    { situacao: 'impedida', motivos }
---    { situacao: 'confirmar', campos, so_o_nome, dados }: falta a secretaria conferir os dados que brigam (campos, que voltam em
---      p_conferidas) ou, com so_o_nome, dizer que confirmou por outro meio que é a mesma pessoa (p_confirmo_so_o_nome): nada
---      bate além do nome, ou nem ele. dados = interno.comparar_cadastros, com o que não deu para comparar.
+--    { situacao: 'confirmar', campos, dados }: falta a secretaria conferir os dados que brigam (campos, que voltam em
+--      p_conferidas) ou dizer que confirmou, por outro meio, que é a mesma pessoa (p_confirmo_a_pessoa). Essa confirmação é
+--      pedida sempre, ainda que tudo bata. dados = interno.comparar_cadastros, com o que não deu para comparar.
 --    { situacao: 'pronta', codigo }
 -- ---------------------------------------------------------------------
-create function interno.preparar_ligacao(p_pessoa_id uuid, p_conta_id uuid, p_conferidas text[], p_confirmo_so_o_nome boolean)
+create function interno.preparar_ligacao(p_pessoa_id uuid, p_conta_id uuid, p_conferidas text[], p_confirmo_a_pessoa boolean)
 returns jsonb
 language plpgsql
 security definer
 set search_path = ''
 as $$
 declare
-  v_impede    text[];
-  v_dados     jsonb;
-  v_campos    text[];
-  v_so_o_nome boolean;
-  v_codigo    text;
+  v_impede text[];
+  v_dados  jsonb;
+  v_campos text[];
+  v_codigo text;
 begin
   if (select interno.tenho_perfil('secretaria', 'presidencia')) is not true then
     raise exception 'Só a secretaria ou a presidência ligam uma conta a um cadastro.' using errcode = '42501';
@@ -269,9 +266,8 @@ begin
   end if;
   v_dados := interno.comparar_cadastros(p_conta_id, p_pessoa_id);
   v_campos := interno.campos_que_brigam(v_dados);
-  v_so_o_nome := not exists (select 1 from jsonb_each_text(v_dados) where value = 'igual' and key <> 'nome');
-  if not v_campos <@ coalesce(p_conferidas, '{}') or (v_so_o_nome and p_confirmo_so_o_nome is not true) then
-    return jsonb_build_object('situacao', 'confirmar', 'campos', v_campos, 'so_o_nome', v_so_o_nome, 'dados', v_dados);
+  if not v_campos <@ coalesce(p_conferidas, '{}') or p_confirmo_a_pessoa is not true then
+    return jsonb_build_object('situacao', 'confirmar', 'campos', v_campos, 'dados', v_dados);
   end if;
 
   -- uma ligação esperando por conta: a de antes cai, com o código dela
@@ -280,8 +276,8 @@ begin
     and id in (select l.codigo_id from public.ligacoes_cadastro l where l.conta_pessoa_id = p_conta_id);
   -- as regras do código (quem dirige, quem já tem login, um por vez) são as de sempre
   v_codigo := interno.gerar_codigo_acesso(p_pessoa_id, 'primeiro_acesso');
-  insert into public.ligacoes_cadastro (codigo_id, pessoa_id, conta_pessoa_id, usuario_id, divergencias, so_o_nome)
-  select s.codigo_id, p_pessoa_id, p_conta_id, c.usuario_id, v_campos, v_so_o_nome
+  insert into public.ligacoes_cadastro (codigo_id, pessoa_id, conta_pessoa_id, usuario_id, divergencias)
+  select s.codigo_id, p_pessoa_id, p_conta_id, c.usuario_id, v_campos
   from interno.codigos_segredos s, public.pessoas c
   where s.hash = interno.hash_codigo(v_codigo) and c.id = p_conta_id;
   return jsonb_build_object('situacao', 'pronta', 'codigo', v_codigo);
@@ -873,8 +869,8 @@ $$;
 -- ---------------------------------------------------------------------
 create function public.contas_para_ligar(p_pessoa_id uuid)
 returns jsonb language sql stable security invoker set search_path = '' as $$ select interno.contas_para_ligar(p_pessoa_id); $$;
-create function public.preparar_ligacao(p_pessoa_id uuid, p_conta_id uuid, p_conferidas text[], p_confirmo_so_o_nome boolean default false)
-returns jsonb language sql security invoker set search_path = '' as $$ select interno.preparar_ligacao(p_pessoa_id, p_conta_id, p_conferidas, p_confirmo_so_o_nome); $$;
+create function public.preparar_ligacao(p_pessoa_id uuid, p_conta_id uuid, p_conferidas text[], p_confirmo_a_pessoa boolean default false)
+returns jsonb language sql security invoker set search_path = '' as $$ select interno.preparar_ligacao(p_pessoa_id, p_conta_id, p_conferidas, p_confirmo_a_pessoa); $$;
 create function public.usar_codigo_ligado(p_codigo text)
 returns jsonb language sql security invoker set search_path = '' as $$ select interno.usar_codigo_ligado(p_codigo); $$;
 

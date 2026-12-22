@@ -13,7 +13,7 @@ const INVALIDO = { situacao: 'invalido' }
 const ESPERE = /Você errou o código 5 vezes\. Espere 15 minutos/
 
 type Comparado = Record<'nome' | 'cpf' | 'nome_mae' | 'nome_pai' | 'telefone' | 'email', 'igual' | 'difere' | 'so_na_conta' | 'so_no_cadastro' | 'vazio'>
-type Preparo = { situacao: 'pronta' | 'confirmar' | 'impedida'; codigo?: string; campos?: string[]; so_o_nome?: boolean; dados?: Comparado; motivos?: string[] }
+type Preparo = { situacao: 'pronta' | 'confirmar' | 'impedida'; codigo?: string; campos?: string[]; dados?: Comparado; motivos?: string[] }
 type Uso = { situacao: 'ligada' | 'invalido' | 'conferir'; nome?: string; numero?: number; pedido?: boolean }
 type Conta = { conta_id: string; nome: string; dados: Comparado; impedimentos: string[]; pedido: string | null }
 /** O cadastro e a conta que só têm o nome, igual nos dois; a conta tem o e-mail do login. */
@@ -36,9 +36,9 @@ describe('"Tenho um código": a secretaria liga antes, a pessoa só digita', () 
     como(db, quem, async () => (await db.query<{ v: T }>(sql, params)).rows[0]?.v)
 
   const pessoaDe = (usuario: string) => um<string>('select id as v from public.pessoas where usuario_id = $1 and arquivado_em is null', usuario)
-  /** soONome: a secretaria confirmou que é a mesma pessoa, embora só o nome bata (é o caso de quase todos aqui). */
-  const preparar = (cadastro: string, conta: string, conferidas: string[] | null = [], quem: string | null = secretaria, soONome: boolean | null = true) =>
-    chamar<Preparo>(quem, 'select public.preparar_ligacao($1, $2, $3, $4) as v', cadastro, conta, conferidas, soONome)
+  /** confirmo: a secretaria confirmou, por outro meio, que a conta é da pessoa do cadastro. */
+  const preparar = (cadastro: string, conta: string, conferidas: string[] | null = [], quem: string | null = secretaria, confirmo: boolean | null = true) =>
+    chamar<Preparo>(quem, 'select public.preparar_ligacao($1, $2, $3, $4) as v', cadastro, conta, conferidas, confirmo)
   const usar = (login: string | null, codigo: string | null) => chamar<Uso>(login, 'select public.usar_codigo_ligado($1) as v', codigo)
   const contas = (cadastro: string, quem: string | null = secretaria) => chamar<Conta[]>(quem, 'select public.contas_para_ligar($1) as v', cadastro)
   const gerarComum = (cadastro: string, quem = secretaria) =>
@@ -300,7 +300,7 @@ describe('"Tenho um código": a secretaria liga antes, a pessoa só digita', () 
       const todos = ['cpf', 'nome', 'telefone']
       const dados: Comparado = { nome: 'difere', cpf: 'difere', nome_mae: 'igual', nome_pai: 'vazio', telefone: 'difere', email: 'so_na_conta' }
       for (const conferidas of [[], null, ['cpf', 'nome'], ['invente']])
-        assert.deepEqual(await preparar(c.cadastro, c.conta, conferidas), { situacao: 'confirmar', campos: todos, so_o_nome: false, dados })
+        assert.deepEqual(await preparar(c.cadastro, c.conta, conferidas), { situacao: 'confirmar', campos: todos, dados })
       assert.equal(await um('select count(*)::int as v from public.codigos_acesso where pessoa_id = $1', c.cadastro), 0)
       assert.equal((await preparar(c.cadastro, c.conta, todos)).situacao, 'pronta')
     })
@@ -346,13 +346,11 @@ describe('"Tenho um código": a secretaria liga antes, a pessoa só digita', () 
       await db.query("update public.pessoas set cpf = '15350946056' where id = $1", [c.cadastro])
       await db.query("update public.pessoas set cpf = '28625587887' where id = $1", [c.conta])
       assert.equal((await preparar(c.cadastro, c.conta, ['cpf', 'telefone'])).situacao, 'pronta')
-      assert.deepEqual((await db.query('select divergencias, so_o_nome from public.ligacoes_cadastro where pessoa_id = $1', [c.cadastro])).rows, [
-        { divergencias: ['cpf'], so_o_nome: true },
-      ])
+      assert.deepEqual(await um('select divergencias as v from public.ligacoes_cadastro where pessoa_id = $1', c.cadastro), ['cpf'])
     })
   })
 
-  describe('a prova de que é a mesma pessoa: o que não dá para comparar aparece, e só o nome não basta', () => {
+  describe('a prova de que é a mesma pessoa: o que não dá para comparar aparece, e a secretaria confirma sempre', () => {
     it('só o nome igual: não sai código sem a confirmação, e a resposta diz o que faltou comparar', async () => {
       const c = await caso()
       await db.query("update public.pessoas set cpf = '39053344705', nome_mae = 'Maria Fictícia' where id = $1", [c.cadastro])
@@ -360,7 +358,7 @@ describe('"Tenho um código": a secretaria liga antes, a pessoa só digita', () 
       const dados: Comparado = { nome: 'igual', cpf: 'so_no_cadastro', nome_mae: 'so_no_cadastro', nome_pai: 'vazio', telefone: 'so_na_conta', email: 'so_na_conta' }
       assert.deepEqual((await contas(c.cadastro))[0].dados, dados)
       for (const confirmo of [false, null])
-        assert.deepEqual(await preparar(c.cadastro, c.conta, [], secretaria, confirmo), { situacao: 'confirmar', campos: [], so_o_nome: true, dados })
+        assert.deepEqual(await preparar(c.cadastro, c.conta, [], secretaria, confirmo), { situacao: 'confirmar', campos: [], dados })
       // quem não manda a resposta também não passa
       assert.equal((await chamar<Preparo>(secretaria, "select public.preparar_ligacao($1, $2, '{}') as v", c.cadastro, c.conta)).situacao, 'confirmar')
       assert.equal(await um('select count(*)::int as v from public.codigos_acesso where pessoa_id = $1', c.cadastro), 0)
@@ -371,20 +369,32 @@ describe('"Tenho um código": a secretaria liga antes, a pessoa só digita', () 
       const c = await caso()
       await db.query("update public.pessoas set nome = 'Outro Nome' where id = $1", [c.conta])
       const falta = async (conferidas: string[], confirmo: boolean) => {
-        const { situacao, campos, so_o_nome } = await preparar(c.cadastro, c.conta, conferidas, secretaria, confirmo)
-        return [situacao, campos, so_o_nome]
+        const { situacao, campos } = await preparar(c.cadastro, c.conta, conferidas, secretaria, confirmo)
+        return [situacao, campos]
       }
-      assert.deepEqual(await falta([], false), ['confirmar', ['nome'], true])
-      assert.deepEqual(await falta(['nome'], false), ['confirmar', ['nome'], true])
-      assert.deepEqual(await falta([], true), ['confirmar', ['nome'], true])
+      for (const [conferidas, confirmo] of [[[], false], [['nome'], false], [[], true]] as const)
+        assert.deepEqual(await falta([...conferidas], confirmo), ['confirmar', ['nome']])
       assert.equal((await preparar(c.cadastro, c.conta, ['nome'])).situacao, 'pronta')
     })
 
-    it('outro dado igual dispensa a confirmação de "só o nome", e a ligação guarda qual foi o caso', async () => {
-      const c = await caso()
-      await db.query("update public.pessoas set telefone = '(94) 90000-9999' where id = any ($1)", [[c.cadastro, c.conta]])
-      assert.equal((await preparar(c.cadastro, c.conta, [], secretaria, false)).situacao, 'pronta')
-      assert.equal(await um('select so_o_nome as v from public.ligacoes_cadastro where pessoa_id = $1', c.cadastro), false)
+    it('nenhum dado igual dispensa a confirmação, sozinho ou com os outros: é a própria conta que os escreve', async () => {
+      const iguais: Record<string, string> = { telefone: '(94) 90000-9999', nome_mae: 'Maria Fictícia', nome_pai: 'José Fictício' }
+      for (const campos of [['telefone'], ['email'], ['nome_mae'], ['nome_pai'], ['telefone', 'email', 'nome_mae', 'nome_pai']]) {
+        const c = await caso()
+        const email = await um<string>('select email as v from public.pessoas where id = $1', c.conta)
+        for (const campo of campos) {
+          // o e-mail da conta é o do login; o resto a pessoa digita em Meu perfil
+          for (const id of campo === 'email' ? [c.cadastro] : [c.cadastro, c.conta])
+            await db.query(`update public.pessoas set ${campo} = $2 where id = $1`, [id, iguais[campo] ?? email])
+        }
+        for (const quem of [secretaria, presidencia]) {
+          const r = await preparar(c.cadastro, c.conta, [], quem, false)
+          assert.deepEqual([r.situacao, r.campos], ['confirmar', []], `${campos}`)
+          for (const campo of ['nome', ...campos]) assert.equal(r.dados![campo as keyof Comparado], 'igual', campo)
+        }
+        assert.equal(await um('select count(*)::int as v from public.codigos_acesso where pessoa_id = $1', c.cadastro), 0)
+        assert.equal((await preparar(c.cadastro, c.conta)).situacao, 'pronta')
+      }
     })
   })
 

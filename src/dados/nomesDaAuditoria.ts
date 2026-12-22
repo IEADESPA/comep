@@ -359,7 +359,7 @@ export const CAMPOS: Record<string, string> = {
   autor_id: 'o autor', responsavel_id: 'o responsável', solicitante_id: 'a pessoa que pediu', igreja_pedida_id: 'a igreja pedida', titulo_pedido_id: 'o título pedido', pedido_id: 'o pedido',
   conta_banco_id: 'a conta do banco', conta_dinheiro_id: 'a conta do dinheiro', exclusivo_igreja_id: 'a igreja do modelo', orcamento_encontro_id: 'a assembleia do orçamento',
   desligamento_pessoa_id: 'o associado do desligamento', jubilacao_pessoa_id: 'o associado da jubilação',
-  conta_pessoa_id: 'o cadastro da conta', so_o_nome: 'a confirmação de que é a mesma pessoa, com só o nome igual',
+  conta_pessoa_id: 'o cadastro da conta',
   // as pessoas e os ministros
   cpf: 'o CPF', nome_mae: 'o nome da mãe', nome_pai: 'o nome do pai', foto_caminho: 'a foto', numero_registro: 'o número de registro', forma_admissao: 'a forma de entrada',
   admitido_em: 'a data de admissão', assembleia_data: 'a data da assembleia', assembleia_ata: 'a ata da assembleia', jubilado: 'a marca de jubilado', suspenso_em: 'a suspensão do título',
