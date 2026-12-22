@@ -301,6 +301,15 @@ describe('D-10 — a correção do nome e do CNPJ da igreja', () => {
     const saidas: [string, (pastor: string) => Promise<unknown>][] = [
       ['a marca de presidente saiu dele', (pastor) => db.query('update public.vinculos_igreja set pastor_presidente = false where pessoa_id = $1', [pessoa[pastor]])],
       ['o vínculo com a igreja terminou', (pastor) => db.query('update public.vinculos_igreja set fim = current_date where pessoa_id = $1', [pessoa[pastor]])],
+      [
+        'ele trocou de igreja e preside outra',
+        async (pastor) => {
+          const outra = (await um<{ id: string }>("insert into public.igrejas (nome) values ('Igreja Fictícia de Destino') returning id")).id
+          await db.query('update public.vinculos_igreja set fim = current_date where pessoa_id = $1', [pessoa[pastor]])
+          await db.query('insert into public.vinculos_igreja (pessoa_id, igreja_id, pastor_presidente) values ($1, $2, true)', [pessoa[pastor], outra])
+          assert.equal((await chamar(pastor, 'select interno.presido_a_igreja($1) as p', [outra])).rows.map((r) => (r as { p: boolean }).p)[0], true)
+        },
+      ],
       ['ele não é mais associado ativo', (pastor) => db.query("update public.associados set situacao = 'desligado' where pessoa_id = $1", [pessoa[pastor]])],
     ]
     for (const [saida, sair] of saidas) {
