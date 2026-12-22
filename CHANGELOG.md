@@ -75,6 +75,7 @@ Depois da reunião de 14/12/2026:
 - **O ambiente de teste volta a ficar rápido** (issue #131): o que os testes automáticos deixam aberto quando uma rodada é interrompida (igrejas, ministros e cobranças com "E2E" no nome) passa a ser arquivado sozinho no começo das rodadas seguintes, um pouco de cada vez para não atrasar o teste, sem apagar nada. Só no banco de teste: na produção, nada muda.
 - **As ferramentas que montam o site foram atualizadas** (manutenção das dependências): nada muda nas telas nem no uso.
 - **Sair do sistema desliga os avisos do aparelho mesmo sem internet** (issue #210): ao sair, o aparelho deixa de mostrar os avisos mesmo que a internet falhe nessa hora. Quem entra de novo nele volta a receber os seus, como antes.
+- **O prazo de 30 dias conectado vale também no servidor** (issue #206): passados 30 dias da entrada num aparelho, o servidor também encerra a conexão. Para quem usa, nada muda: a tela "Entrar" explica, e é só entrar de novo.
 
 Da Onda 1, que não vai à produção na semana da reunião:
 
