@@ -566,6 +566,23 @@ describe('os avisos deste aparelho: ao sair do sistema (#101) e ao parar de rece
     }
   })
 
+  it('o navegador que dá erro ao olhar a inscrição no toque do "Sair", com a sessão demorando a terminar: o aviso já não aparece (#210)', async () => {
+    // o login por renovar e o servidor sem responder: a biblioteca do Supabase espera a renovação antes de sair
+    let responder = () => {}
+    respostas[RENOVAR] = { status: 200, corpo: sessao(3600), depoisDe: new Promise<void>((r) => (responder = r)) }
+    await entrar(sessao(30))
+    await semOlhar(async () => {
+      void tela?.atual.props.value.sair()
+      await andar()
+    })
+    cancelarNoNavegador = recusar
+    assert.equal(situacao(), 'logado')
+    assert.equal(await chegaUmAviso(), 0)
+    responder()
+    await andar()
+    assert.equal(situacao(), 'deslogado')
+  })
+
   it('com o armazenamento do navegador indisponível, o "Sair" ainda espera o banco tirar o aparelho da lista (#210)', async () => {
     globais.caches = { open: () => Promise.reject(new DOMException('O armazenamento está bloqueado.', 'SecurityError')) }
     let responder = () => {}
@@ -580,9 +597,10 @@ describe('os avisos deste aparelho: ao sair do sistema (#101) e ao parar de rece
     await andar()
     assert.deepEqual(nomes(), [CANCELAR, SAIR])
     assert.equal(situacao(), 'deslogado')
-    // e quem entra volta a receber
+    // e quem entra volta a receber, também pelo botão
     assert.equal(await entrarDeNovo(), true)
     assert.equal(await chegaUmAviso(), 1)
+    assert.deepEqual(await m.ativarNoAparelho('p-ficticia'), { estado: 'ativo', erro: null })
   })
 
   it('quem entra e tinha parado de receber aqui: a inscrição de quem saiu é cancelada do mesmo jeito (#210)', async () => {
@@ -683,6 +701,14 @@ describe('os avisos deste aparelho: ao sair do sistema (#101) e ao parar de rece
     await tocar('Parar de receber neste aparelho')
     assert.equal(inscrito, ENDERECO)
     assert.equal((await m.ativarNoAparelho('p-ficticia')).estado, 'ativo')
+    assert.equal(await chegaUmAviso(), 1)
+  })
+
+  it('"Parar de receber" que falhou no banco e no navegador: a tela diz que não deu certo, e os avisos seguem aparecendo (#210)', async () => {
+    await entrar()
+    cancelarNoNavegador = recusar
+    respostas[CANCELAR] = { status: 500, corpo: { code: 'XX000', message: 'fora do ar' } }
+    assert.ok((await tocar('Parar de receber neste aparelho')).erro)
     assert.equal(await chegaUmAviso(), 1)
   })
 
