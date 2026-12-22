@@ -644,6 +644,39 @@ describe('os avisos deste aparelho: ao sair do sistema (#101) e ao parar de rece
     assert.equal(await chegaUmAviso(), 1)
   })
 
+  it('o Início aberto enquanto o banco ainda registra quem entrou, com o navegador lento para cancelar: a inscrição dela continua (#210)', async () => {
+    // a saída guardada sem o endereço (o navegador não deixou olhar a inscrição) e com ele (não a cancelou na hora)
+    for (const semEndereco of [true, false]) {
+      inscrito = ENDERECO
+      globais.caches = caixasDeMentira()
+      respostas[REGISTRAR] = { status: 200, corpo: 'i-ficticia' }
+      await entrar()
+      if (semEndereco) await semOlhar(async () => void (await tela?.atual.props.value.sair()))
+      else await sairSemInternet()
+      await andar()
+      assert.equal(inscrito, ENDERECO)
+      if (semEndereco) cancelarNoNavegador = aceitar
+      let responder = () => {}
+      respostas[REGISTRAR] = { status: 200, corpo: 'i-ficticia', depoisDe: new Promise<void>((r) => (responder = r)) }
+      await entrarDeNovo('u-outra')
+      const registrada = registros()[0].corpo.p_endpoint
+      cancelarNoNavegador = async () => {
+        for (let i = 0; i < 2; i++) await andar()
+        return aceitar()
+      }
+      const inicio = m.montarGancho(m.AtivarAvisos, { pessoaId: 'p-outra' })
+      await andar()
+      responder()
+      for (let i = 0; i < 8; i++) await andar()
+      inicio.desmontar()
+      assert.equal(inscrito, registrada)
+      assert.equal(registros().length, 1)
+      assert.equal(await chegaUmAviso(), 1)
+      tela?.desmontar()
+      m = await carregar()
+    }
+  })
+
   it('a saída vale desde o toque no "Sair": o aviso que chega enquanto o banco não responde não aparece (#210)', async () => {
     await entrar()
     respostas[CANCELAR] = 'sem resposta'
@@ -709,6 +742,13 @@ describe('os avisos deste aparelho: ao sair do sistema (#101) e ao parar de rece
     cancelarNoNavegador = recusar
     respostas[CANCELAR] = { status: 500, corpo: { code: 'XX000', message: 'fora do ar' } }
     assert.ok((await tocar('Parar de receber neste aparelho')).erro)
+    assert.equal(await chegaUmAviso(), 1)
+  })
+
+  it('"Parar de receber" com o navegador dando erro ao olhar a inscrição: nada mudou, e os avisos seguem aparecendo (#210)', async () => {
+    await entrar()
+    await semOlhar(async () => void (await assert.rejects(m.desativarNoAparelho('p-ficticia'))))
+    assert.equal(inscrito, ENDERECO)
     assert.equal(await chegaUmAviso(), 1)
   })
 

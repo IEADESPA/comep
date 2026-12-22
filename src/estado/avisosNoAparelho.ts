@@ -312,16 +312,17 @@ export async function desligarOsOutros(): Promise<boolean> {
  * há outro pedido se este falhou ou se o navegador perdeu a inscrição.
  */
 export async function conferirInscricao(pessoaId: string): Promise<void> {
-  // quem saiu antes sem o navegador cancelar a inscrição: termina primeiro, também para quem não recebe aqui (#210)
-  const saida = temSuporte() ? noMaximo(terminarASaida().catch(() => {})) : null
-  const chave = chavePublicaDoEnvio()
-  if (parouAqui(pessoaId) || !temSuporte() || Notification.permission !== 'granted' || !chave) return
+  // antes de tudo: cancelar a inscrição enquanto a primeira conferência ainda a registra a tiraria de quem entrou (#210)
   const antes = conferencia
   if (antes?.pessoaId === pessoaId) {
     const inscrito = (await antes.deuCerto) && (await inscricaoAtual().catch(() => null))
     // enquanto esperava, ela pode ter saído ou parado de receber
     if (inscrito || conferencia !== antes) return
   }
+  // quem saiu antes sem o navegador cancelar a inscrição: termina primeiro, também para quem não recebe aqui (#210)
+  const saida = temSuporte() ? noMaximo(terminarASaida().catch(() => {})) : null
+  const chave = chavePublicaDoEnvio()
+  if (parouAqui(pessoaId) || !temSuporte() || Notification.permission !== 'granted' || !chave) return
   const esta = { pessoaId, deuCerto: Promise.resolve(false) }
   conferencia = esta
   // sem rede ou o navegador recusou: o Início tenta de novo
