@@ -25,7 +25,7 @@ const O_QUE_AVISA: readonly [string, string][] = [
   ['Item da igreja devolvido', 'a quem mandou, quando a secretaria devolve um documento ou um item da análise'],
   ['Nome conhecido retirado', 'ao presidente da igreja, quando um nome de "Também conhecida como" vira a sigla de outra igreja'],
   ['Lembrete da contribuição', 'quando a tesouraria aperta "Lembrar todos"'],
-  ['Recado da secretaria', 'quando a secretaria usa "Mandar pelo aplicativo", na ficha do ministro'],
+  ['Recado do COMEP', 'quando a secretaria, a tesouraria ou a presidência usa "Mandar pelo aplicativo", na ficha do ministro'],
 ]
 
 export function SituacaoDosAvisosPagina() {
