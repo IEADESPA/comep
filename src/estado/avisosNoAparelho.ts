@@ -87,10 +87,15 @@ async function registro(): Promise<ServiceWorkerRegistration | null> {
   return Promise.race([navigator.serviceWorker.ready, new Promise<null>((fim) => setTimeout(() => fim(null), 4000))])
 }
 
-/** A inscrição deste aparelho no navegador (null = não está inscrito). */
+/** Quanto o sistema espera o navegador: a pessoa nunca fica presa. */
+const ESPERA_MS = 3000
+
+/** A inscrição deste aparelho no navegador (null = não está inscrito). O navegador que não responde a tempo é como o que dá erro. */
 async function inscricaoAtual(): Promise<PushSubscription | null> {
   const reg = await registro()
-  return reg ? reg.pushManager.getSubscription() : null
+  if (!reg) return null
+  const demorou = new Promise<never>((_, desistir) => setTimeout(() => desistir(new Error('O navegador não respondeu.')), ESPERA_MS))
+  return Promise.race([reg.pushManager.getSubscription(), demorou])
 }
 
 // "Parar de receber neste aparelho" é uma escolha guardada no aparelho, separada por pessoa (quem divide o computador não
@@ -170,9 +175,9 @@ async function esquecerASaida(aindaVale: () => boolean): Promise<void> {
  */
 let conferencia: { pessoaId: string; deuCerto: Promise<boolean> } | null = null
 
-/** Espera o aparelho por 3 segundos, no máximo (ao sair e ao abrir Meu perfil › Avisos): a pessoa nunca fica presa. */
+/** Espera o aparelho por 3 segundos, no máximo: ao sair, ao parar de receber e ao abrir Meu perfil › Avisos. */
 async function noMaximo(pedido: Promise<unknown>): Promise<void> {
-  await Promise.race([pedido, new Promise((fim) => setTimeout(fim, 3000))])
+  await Promise.race([pedido, new Promise((fim) => setTimeout(fim, ESPERA_MS))])
 }
 
 /**
@@ -225,7 +230,7 @@ export async function ativarNoAparelho(pessoaId: string): Promise<{ estado: Esta
     if (!reg)
       return { estado: 'parado', erro: 'O aplicativo ainda está carregando neste aparelho. Feche e abra de novo, e tente outra vez.' }
     const inscricao =
-      (await reg.pushManager.getSubscription()) ??
+      (await inscricaoAtual()) ??
       (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: paraBytes(chave) }))
     const erro = await guardar(inscricao, () => saidas === antes)
     return { estado: erro ? 'parado' : 'ativo', erro }
@@ -242,7 +247,7 @@ async function desinscrever(saindo = false): Promise<string | null> {
   // ao mesmo tempo: com o banco lento ou fora do ar, o navegador já não recebe
   const [r] = await Promise.all([
     cancelarInscricaoPush({ endpoint: inscricao.endpoint }),
-    inscricao.unsubscribe().catch(() => false),
+    noMaximo(inscricao.unsubscribe().catch(() => false)),
     saindo ? guardarASaida(inscricao.endpoint).catch(() => {}) : null,
   ])
   return r.erro
@@ -256,7 +261,9 @@ export function desativarNoAparelho(pessoaId: string): Promise<string | null> {
 
 /** "Tirar", na lista dos aparelhos que recebem: se é este, é o mesmo que parar de receber aqui. */
 export async function tirarAparelho(pessoaId: string, aparelho: { id: string; endpoint: string }): Promise<string | null> {
-  const este = await inscricaoAtual().catch(() => null)
+  const este = await inscricaoAtual().catch(() => undefined)
+  // sem saber qual é este aparelho, nada muda: tirado só do banco, ele voltaria sozinho ao abrir o sistema
+  if (este === undefined) return NAO_FOI_POSSIVEL
   if (aparelho.endpoint === este?.endpoint) return desativarNoAparelho(pessoaId)
   return (await cancelarInscricaoPush({ id: aparelho.id })).erro
 }

@@ -177,6 +177,7 @@ describe('a sessão que o servidor encerrou por passar dos 30 dias (#206)', () =
     await passar(60) // o cliente desiste de tentar, e o aplicativo abre sem login
     assert.equal(situacao(), 'deslogado')
     assert.ok(localStorage.getItem(GUARDADA))
+    telaDeEntrar('deslogado').desmontar() // a que a pessoa fechou antes não fica com a mensagem
     const aberta = telaDeEntrar('deslogado')
     assert.ok(!aberta.texto().includes(MENSAGEM))
     renovar = recusada

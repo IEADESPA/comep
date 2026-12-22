@@ -15,7 +15,7 @@ import type { aoMudarSessao, entrarComEmail } from '../../src/dados/autenticacao
 import type { cliente } from '../../src/dados/cliente.ts'
 import { montar } from './apoio/montar.ts'
 import { caixasDeMentira, serviceWorkerDeMentira } from './apoio/serviceWorkerDeMentira.ts'
-import type { montarGancho } from './apoio/reactDeMentira.ts'
+import type { montarGancho, montarTela } from './apoio/reactDeMentira.ts'
 
 type Modulo = typeof AvisosNoAparelho & {
   ProvedorSessao: (props: { children: null }) => { props: { value: ValorSessao } }
@@ -26,6 +26,7 @@ type Modulo = typeof AvisosNoAparelho & {
   aoMudarSessao: typeof aoMudarSessao
   cliente: typeof cliente
   montarGancho: typeof montarGancho
+  montarTela: typeof montarTela
 }
 /** Um elemento da tela, como o React o recebe. */
 type Elemento = { type: unknown; props: Record<string, unknown> & { children?: unknown } }
@@ -196,7 +197,7 @@ describe('os avisos deste aparelho: ao sair do sistema (#101) e ao parar de rece
        export { AtivarAvisos, PreferenciasDeAvisos } from './src/telas/avisos/AvisosNoCelular'
        export { aoMudarSessao, entrarComEmail } from './src/dados/autenticacao'
        export { cliente } from './src/dados/cliente'
-       export { montarGancho } from 'react'`,
+       export { montarGancho, montarTela } from 'react'`,
       {
         VITE_SUPABASE_URL: 'https://exemplo.invalido',
         VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_ficticia',
@@ -343,6 +344,41 @@ describe('os avisos deste aparelho: ao sair do sistema (#101) e ao parar de rece
     return sw.mostrados.length
   }
   const recusar = () => Promise.reject(new Error('o navegador recusou'))
+  const semResposta = () => new Promise<never>(() => {})
+  /** As próximas `vezes` em que o sistema olha a inscrição falham (erro ou silêncio), enquanto faz algo. */
+  async function falharAoOlhar(falha: () => Promise<never>, vezes: number, fazer: () => Promise<unknown>) {
+    const deVerdade = registro.pushManager.getSubscription
+    registro.pushManager.getSubscription = () => (vezes-- > 0 ? falha() : deVerdade())
+    try {
+      await fazer()
+    } finally {
+      registro.pushManager.getSubscription = deVerdade
+    }
+  }
+  /** Meu perfil › Avisos inteiro, de quem está conectado e recebe aqui, com o relógio de mentira; nenhum erro pode ficar solto. */
+  async function comATela(fazer: (avisos: ReturnType<typeof montarTela>) => Promise<void>, aoAbrir: (abrir: () => Promise<void>) => Promise<unknown> = (abrir) => abrir()) {
+    inscrito = ENDERECO
+    const soltos: unknown[] = []
+    const anotar = (motivo: unknown) => void soltos.push(motivo)
+    process.on('unhandledRejection', anotar)
+    await entrar()
+    mock.timers.enable({ apis: ['setTimeout'] })
+    let avisos: ReturnType<typeof montarTela> | null = null
+    try {
+      await aoAbrir(async () => {
+        avisos = m.montarTela({ type: m.PreferenciasDeAvisos, props: { pessoaId: 'p-ficticia', pastor: false } })
+        await passar(3100)
+      })
+      await fazer(avisos as unknown as ReturnType<typeof montarTela>)
+      assert.deepEqual(soltos, [])
+    } finally {
+      process.off('unhandledRejection', anotar)
+      ;(avisos as unknown as ReturnType<typeof montarTela> | null)?.desmontar()
+      mock.timers.reset()
+      tela?.desmontar()
+      m = await carregar()
+    }
+  }
   const aceitar = async () => {
     inscrito = null
     return true
@@ -754,40 +790,96 @@ describe('os avisos deste aparelho: ao sair do sistema (#101) e ao parar de rece
     assert.equal(await chegaUmAviso(), 1)
   })
 
-  it('Meu perfil › Avisos com o navegador dando erro: a tela diz que não deu certo, e o botão volta (#210)', async () => {
+  it('Meu perfil › Avisos com o navegador dando erro ou sem responder: a tela diz que não deu certo, e o botão volta (#210)', async () => {
     const NAO_ATIVOU = 'Não foi possível ativar os avisos neste aparelho agora. Tente de novo em instantes.'
-    // "Tirar" olha a inscrição duas vezes: para saber se é este aparelho e para cancelar
-    for (const [texto, olhadasBoas, mensagem] of [
-      ['Parar de receber neste aparelho', 0, NAO_CONCLUIU],
-      ['Tirar', 1, NAO_CONCLUIU],
-      ['Receber os avisos neste aparelho', 0, NAO_ATIVOU],
+    for (const [texto, falha, mensagem] of [
+      ['Parar de receber neste aparelho', recusar, NAO_CONCLUIU],
+      ['Parar de receber neste aparelho', semResposta, NAO_CONCLUIU],
+      ['Tirar', recusar, NAO_CONCLUIU],
+      ['Tirar', semResposta, NAO_CONCLUIU],
+      ['Receber os avisos neste aparelho', recusar, NAO_ATIVOU],
+      ['Receber os avisos neste aparelho', semResposta, NAO_ATIVOU],
     ] as const) {
-      inscrito = ENDERECO
+      const caso = `${texto} (${falha === recusar ? 'erro' : 'sem resposta'})`
       respostas[PREFERENCIAS] = texto.startsWith('Receber') ? aparelhos() : aparelhos(['i-este', ENDERECO])
-      await entrar()
-      const avisos = await abrirMeusAvisos()
-      const botao = () => achar(avisos.atual, (e) => e.type === 'button' && e.props.children === texto)[0]
-      const deVerdade = registro.pushManager.getSubscription
-      let vezes = 0
-      registro.pushManager.getSubscription = () => (vezes++ < olhadasBoas ? deVerdade() : Promise.reject(new Error('o navegador recusou')))
-      const soltas: unknown[] = []
-      const anotar = (motivo: unknown) => void soltas.push(motivo)
-      process.on('unhandledRejection', anotar)
-      try {
-        ;(botao().props.onClick as () => void)()
-        await andar()
-      } finally {
-        process.off('unhandledRejection', anotar)
-        registro.pushManager.getSubscription = deVerdade
-      }
-      const mensagens = achar(avisos.atual, (e) => Boolean(e.props.sucesso ?? e.props.erro)).map((e) => e.props.erro)
-      assert.deepEqual(mensagens, [mensagem], texto)
-      assert.ok(!botao().props.disabled, texto)
-      assert.deepEqual(soltas, [], texto)
-      avisos.desmontar()
-      tela?.desmontar()
-      m = await carregar()
+      await comATela(async (avisos) => {
+        pedidos = []
+        await falharAoOlhar(falha, 1, async () => {
+          avisos.tocar(avisos.botao(texto))
+          await passar(3100)
+        })
+        assert.ok(avisos.texto().includes(mensagem), caso)
+        assert.ok(!avisos.botao(texto).props.disabled, caso)
+        // nada mudou: nem no navegador, nem no banco
+        assert.equal(inscrito, ENDERECO, caso)
+        assert.ok(!nomes().includes(CANCELAR), caso)
+      })
     }
+  })
+
+  it('"Parar de receber" com o navegador sem responder ao cancelamento: vale a resposta do banco, e o botão volta (#210)', async () => {
+    await comATela(async (avisos) => {
+      cancelarNoNavegador = semResposta
+      respostas[CANCELAR] = { status: 500, corpo: { code: 'XX000', message: 'fora do ar' } }
+      avisos.tocar(avisos.botao('Parar de receber neste aparelho'))
+      await passar(3100)
+      assert.ok(avisos.texto().includes(NAO_CONCLUIU))
+      respostas[CANCELAR] = { status: 204, corpo: null }
+      avisos.tocar(avisos.botao('Parar de receber neste aparelho'))
+      await passar(3100)
+      assert.ok(avisos.texto().includes('Este aparelho parou de receber os avisos.'))
+    })
+  })
+
+  it('o cartão "Neste aparelho" com o navegador dando erro ou sem responder: diz que não deu certo, com o "Tentar de novo" (#210)', async () => {
+    for (const falha of [recusar, semResposta]) {
+      const mostraOErro = async (avisos: ReturnType<typeof montarTela>) => {
+        assert.ok(!avisos.texto().includes('Carregando'))
+        assert.equal(avisos.texto().split(NAO_CONCLUIU).length, 2, 'a mensagem, uma vez só')
+        assert.deepEqual(avisos.botoes('Parar de receber neste aparelho'), [])
+      }
+      await comATela(
+        async (avisos) => {
+          await mostraOErro(avisos)
+          // tentou, e o navegador ainda não deixa: continua dizendo; na outra vez, mostra como está
+          await falharAoOlhar(falha, 1, async () => {
+            avisos.tocar(avisos.botao('Tentar de novo'))
+            await passar(3100)
+          })
+          await mostraOErro(avisos)
+          avisos.tocar(avisos.botao('Tentar de novo'))
+          await passar(100)
+          assert.ok(!avisos.texto().includes(NAO_CONCLUIU))
+          // parar com o navegador falhando também na recarga: a mensagem aparece uma vez só
+          await falharAoOlhar(falha, 2, async () => {
+            avisos.tocar(avisos.botao('Parar de receber neste aparelho'))
+            await passar(6200)
+          })
+          await mostraOErro(avisos)
+        },
+        (abrir) => falharAoOlhar(falha, 1, abrir),
+      )
+    }
+  })
+
+  it('o Início com o navegador dando erro ao conferir a inscrição: nada quebra, e a abertura seguinte a refaz (#101)', async () => {
+    await entrar()
+    await semOlhar(() => m.conferirInscricao('p-ficticia'))
+    inscrito = null
+    assert.equal(await abrirOInicio(), true)
+    assert.equal(await chegaUmAviso(), 1)
+  })
+
+  it('o navegador que não responde ao olhar a inscrição no "Sair": a pessoa sai em até 3 segundos, e o aviso não aparece (#210)', async () => {
+    await entrar()
+    mock.timers.enable({ apis: ['setTimeout'] })
+    await falharAoOlhar(semResposta, 9, async () => {
+      void tela?.atual.props.value.sair()
+      await passar(3100)
+      assert.equal(situacao(), 'deslogado')
+    })
+    assert.equal(inscrito, ENDERECO)
+    assert.equal(await chegaUmAviso(), 0)
   })
 
   it('quem nunca ligou os avisos neste aparelho sai na hora, sem pedido a mais ao banco', async () => {
@@ -1221,10 +1313,11 @@ describe('os avisos deste aparelho: ao sair do sistema (#101) e ao parar de rece
     assert.deepEqual(pedidos.filter((p) => p.caminho === CANCELAR).map((p) => p.corpo), [{ p_endpoint: null, p_id: 'i-celular' }])
     assert.equal(inscrito, ENDERECO)
     assert.equal(await abrirOSistema(), true)
-    // o navegador que não diz qual é este aparelho: o outro sai da lista do mesmo jeito
-    await semOlhar(async () =>
-      assert.equal(await m.tirarAparelho('p-ficticia', { id: 'i-celular', endpoint: 'https://aparelho.invalid/celular' }), null),
-    )
+    // o navegador que não diz qual é este aparelho: até 22/12, o da lista saía só do banco, e a tela dizia que deu certo; se era
+    // este, ele voltava sozinho ao abrir o sistema. Agora nada muda, e a tela diz que não deu certo
+    pedidos = []
+    await semOlhar(async () => assert.equal(await m.tirarAparelho('p-ficticia', { id: 'i-este', endpoint: ENDERECO }), NAO_CONCLUIU))
+    assert.ok(!nomes().includes(CANCELAR))
     respostas[PREFERENCIAS] = aparelhos(['i-este', ENDERECO])
     assert.equal((await tocar('Tirar')).sucesso, SAIU)
     assert.equal(inscrito, null)
