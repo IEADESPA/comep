@@ -28,6 +28,8 @@ const TODOS = '/rest/v1/vw_situacao_contribuicao'
 const ENCONTROS = '/rest/v1/encontros'
 const EVENTOS = '/rest/v1/eventos'
 const VINCULOS = '/rest/v1/vinculos_igreja'
+const COBRANCAS = '/rest/v1/cobrancas'
+const CONFIG = '/rest/v1/config_credencial'
 const AVISOS = '/rest/v1/rpc/minhas_preferencias_avisos'
 
 const deve = { pessoa_id: 'p-outra', nome: 'Irmão Fictício', numero_registro: 7, igreja: null, categoria_contribuicao: 'nao_presidente', jubilado: false, cobrancas_vencidas: 1, valor_vencido: 20, em_dia: false }
@@ -82,7 +84,7 @@ describe('cada leitura uma vez por tela (#221)', () => {
     leituras = []
     comErro = []
     segurar = () => undefined
-    respostas = { [AVISOS]: { ativou_em: null, recusou_em: '2026-12-01T12:00:00Z', aparelhos: [] }, [SITUACAO]: [{ ...deve, pessoa_id: 'p-ficticia' }], [TODOS]: [deve], [VINCULOS]: [{ id: 'v-ficticio' }], [NUMEROS]: numeros(1000) }
+    respostas = { [AVISOS]: { ativou_em: null, recusou_em: '2026-12-01T12:00:00Z', aparelhos: [] }, [SITUACAO]: [{ ...deve, pessoa_id: 'p-ficticia' }], [TODOS]: [deve], [VINCULOS]: [{ id: 'v-ficticio' }], [NUMEROS]: numeros(1000), [CONFIG]: { fim_mandato: '2027-04-30', texto_verso: '' } }
   })
   afterEach(() => tela.desmontar())
 
@@ -159,6 +161,29 @@ describe('cada leitura uma vez por tela (#221)', () => {
       assert.ok(tela.texto().includes('Contribuição em atraso: 1 cobrança vencida'), tela.texto())
       assert.ok(tela.texto().includes('A tela não se atualizou.'), tela.texto())
     })
+  })
+
+  for (const [nome, falha] of [['nada responde', 'tudo'], ['só a situação falha', [SITUACAO]], ['só a validade falha', [CONFIG]]] as const) {
+    it(`a credencial do Início não perde o número nem a validade quando a releitura falha: ${nome} (#231)`, async () => {
+      comErro = [COBRANCAS]
+      await abrir(m.Inicio, 'ministro')
+      assert.ok(tela.texto().includes('Nº 0007 · válida até 30/04/2027'), tela.texto())
+      comErro = falha === 'tudo' ? falha : [...falha]
+      tela.tocar(tela.botao('Tentar de novo'))
+      await andar()
+      assert.ok(tela.texto().includes('Nº 0007 · válida até 30/04/2027'), tela.texto())
+      assert.ok(!tela.texto().includes('a validade da credencial'), tela.texto())
+    })
+  }
+
+  it('a validade da credencial que não carrega é avisada no Início, e o "Tentar de novo" a traz (#231)', async () => {
+    comErro = [CONFIG]
+    await abrir(m.Inicio, 'ministro')
+    assert.ok(tela.texto().includes('Nº 0007') && tela.texto().includes('Não carregou: a validade da credencial.'), tela.texto())
+    comErro = []
+    tela.tocar(tela.botao('Tentar de novo'))
+    await andar()
+    assert.ok(tela.texto().includes('Nº 0007 · válida até 30/04/2027') && !tela.texto().includes('Não carregou'), tela.texto())
   })
 
   it('o Início de quem é da diretoria e ministro, com todos os módulos abertos: nenhuma leitura repetida', async () => {

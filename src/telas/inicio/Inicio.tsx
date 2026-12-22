@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { Aviso, Carregando, ErroDaConta, MostrarCarga, MostrarResumo, SemCadastro } from '../../componentes/Basicos'
+import { Aviso, Carregando, ErroDaConta, MostrarCarga, MostrarResumo, ParteQueFaltou, SemCadastro } from '../../componentes/Basicos'
 import { Icone, Ladrilho } from '../../componentes/Icone'
 import { ehDaDiretoria, perfisEfetivos } from '../../componentes/menu'
 import { ok } from '../../dados/cliente'
@@ -228,14 +228,15 @@ export function Agenda({ conta, juntos }: { conta: MinhaConta; juntos: BlocosDoI
 }
 
 function CredencialNoInicio({ conta, juntos }: { conta: MinhaConta; juntos: BlocosDoInicio }) {
-  const [carga] = useCarregar(async () => {
-    const [situacao, config] = await Promise.all([juntos.leituras.situacao(), buscarConfigCredencial()])
-    return ok({ situacao: situacao.dados, fim: config.dados?.fim_mandato ?? null })
-  }, { versao: juntos.versao })
-  const dados = carga.situacao === 'ok' ? carga.dados : null
+  // cada uma por si: a releitura que falha não tira o que a credencial já mostrava. A situação que não chega é avisada no "Para você"
+  const opcoes = { manterNaFalhaDaRecarga: true, versao: juntos.versao }
+  const [situacao] = useCarregar(juntos.leituras.situacao, opcoes)
+  const [config] = useCarregar(buscarConfigCredencial, opcoes)
+  const numero = situacao.situacao === 'ok' ? situacao.dados?.numero_registro : undefined
+  const fim = config.situacao === 'ok' ? config.dados.fim_mandato : null
   const linha = [
-    dados?.situacao ? `Nº ${String(dados.situacao.numero_registro).padStart(4, '0')}` : null,
-    dados?.fim ? `válida até ${formatarData(dados.fim)}` : null,
+    numero !== undefined ? `Nº ${String(numero).padStart(4, '0')}` : null,
+    fim ? `válida até ${formatarData(fim)}` : null,
   ]
     .filter(Boolean)
     .join(' · ')
@@ -246,6 +247,7 @@ function CredencialNoInicio({ conta, juntos }: { conta: MinhaConta; juntos: Bloc
       </span>
       <strong>{conta.nome}</strong>
       {linha && <span>{linha}</span>}
+      {config.situacao === 'erro' && <ParteQueFaltou faltou={['a validade da credencial']} erro={config.erro} recarregar={juntos.recarregar} />}
       <Link to="/minha-credencial?qr=1" className="botao-branco">
         <Icone nome="qr" tamanho={18} />
         Mostrar o QR Code
