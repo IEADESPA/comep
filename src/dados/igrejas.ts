@@ -768,12 +768,18 @@ export async function listarPedidosCorrecao(filtro: { pessoaId?: string; pendent
   return error ? falha(error) : ok(data)
 }
 
-/** Quantos pedidos de correção esperam a secretaria: os dos ministros, os das igrejas ou, sem dizer, todos. */
-export async function contarCorrecoesPendentes(de?: 'ministros' | 'igrejas'): Promise<Resultado<number>> {
-  let consulta = cliente().from('pedidos_correcao').select('id', { count: 'exact', head: true }).eq('situacao', 'pendente').is('arquivado_em', null)
-  if (de === 'ministros') consulta = consulta.not('pessoa_id', 'is', null)
-  if (de === 'igrejas') consulta = consulta.is('pessoa_id', null)
-  return contar(consulta)
+/** Quantos pedidos de correção esperam a secretaria: os dos ministros ou os das igrejas (cada um tem a sua tela). */
+export async function contarCorrecoesPendentes(de: 'ministros' | 'igrejas'): Promise<Resultado<number>> {
+  const consulta = cliente().from('pedidos_correcao').select('id', { count: 'exact', head: true }).eq('situacao', 'pendente').is('arquivado_em', null)
+  return contar(de === 'ministros' ? consulta.not('pessoa_id', 'is', null) : consulta.is('pessoa_id', null))
+}
+
+/** Os dois números juntos, para o Início. */
+export async function contarTodasAsCorrecoes(): Promise<Resultado<{ ministros: number; igrejas: number }>> {
+  const [ministros, igrejas] = await Promise.all([contarCorrecoesPendentes('ministros'), contarCorrecoesPendentes('igrejas')])
+  if (ministros.erro !== null) return ministros
+  if (igrejas.erro !== null) return igrejas
+  return ok({ ministros: ministros.dados, igrejas: igrejas.dados })
 }
 
 /**

@@ -61,7 +61,8 @@ function contarParaConferir(): Promise<ContagensDoConferir> {
   return conferirEmCurso
 }
 
-const soma = (...numeros: (number | null)[]) => (numeros.every((n) => n === null) ? null : numeros.reduce<number>((t, n) => t + (n ?? 0), 0))
+/** A soma das partes; com uma que falhou, fica sem número (o total sairia menor do que é). */
+const soma = (...numeros: (number | null)[]) => numeros.reduce((t, n) => (t === null || n === null ? null : t + n), 0)
 
 /** Quem decide cada pendência (para os outros, a função aparece sem número). */
 const CONTAGENS: Record<ChavePendencia, { quem: readonly Perfil[]; contar: () => Promise<number | null> }> = {

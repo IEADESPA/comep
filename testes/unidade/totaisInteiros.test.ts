@@ -27,6 +27,7 @@ type Telas = {
   CorrecoesDaIgreja: ComponentType
   listarJustificativas: () => Promise<Lista>
   listarEmprestimos: () => Promise<Lista>
+  listarPedidosCorrecao: () => Promise<Lista>
   paraVoce: typeof paraVoce
   ITENS_MENU: typeof ITENS_MENU
   buscaPedida: typeof buscaPedida
@@ -77,6 +78,7 @@ describe('os totais e as contagens da lista inteira (#228)', () => {
        export { CorrecoesDaIgreja } from './src/telas/igrejas/CorrecoesDaIgreja'
        export { listarJustificativas } from './src/dados/encontros'
        export { listarEmprestimos } from './src/dados/patrimonio'
+       export { listarPedidosCorrecao } from './src/dados/igrejas'
        export { paraVoce } from './src/estado/resumos'
        export { ITENS_MENU } from './src/componentes/menu'
        export { buscaPedida, cargaPronta } from './testes/unidade/apoio/useCarregarDeMentira'`,
@@ -101,6 +103,9 @@ describe('os totais e as contagens da lista inteira (#228)', () => {
         .filter((l) => !url.searchParams.get('select')?.includes('encontros!inner') || l.encontro !== null)
       if (metodo === 'HEAD') return new Response(null, { headers: semNumero ? {} : { 'content-range': `*/${achadas.length}` } })
       const ordem = (url.searchParams.get('order') ?? '').split(',').filter(Boolean).map((c) => c.split('.'))
+      const pular = Number(url.searchParams.get('offset') ?? 0)
+      // no empate, cada página vem de um jeito: sem uma ordem que desempate, uns se repetem e outros faltam
+      if ((pular / 1000) % 2) achadas.reverse()
       achadas.sort((a, b) => {
         for (const [coluna, sentido] of ordem) {
           const c = comparar(a[coluna], String(b[coluna]))
@@ -108,7 +113,6 @@ describe('os totais e as contagens da lista inteira (#228)', () => {
         }
         return 0
       })
-      const pular = Number(url.searchParams.get('offset') ?? 0)
       return Response.json(achadas.slice(pular, pular + Math.min(Number(url.searchParams.get('limit') ?? 1000), 1000)))
     }) as typeof fetch
   })
@@ -239,7 +243,23 @@ describe('os totais e as contagens da lista inteira (#228)', () => {
       encher()
       const { faltou, numeros } = await noInicio()
       assert.deepEqual(faltou, [])
-      assert.deepEqual(numeros, { emprestimos: '5', devolucoes: '2', correcoes: '240', justificativas: '4' })
+      assert.deepEqual(numeros, { emprestimos: '5', devolucoes: '2', correcoes: '30', 'correcoes-igreja': '210', justificativas: '4' })
+    })
+
+    it('no Início, cada número das correções abre a tela que mostra aquela lista', async () => {
+      encher()
+      const r = await telas.paraVoce(conta)
+      const linha = (chave: string) => r.dados?.itens.filter((i) => i.chave === chave).map((i) => `${i.forte} ${i.texto} → ${i.para}`)
+      assert.deepEqual(linha('correcoes'), ['30 pedidos de correção no cadastro → /ministros/correcoes'])
+      assert.deepEqual(linha('correcoes-igreja'), ['210 correções da igreja para conferir → /igrejas/conferir/correcoes'])
+    })
+
+    it('no menu, a soma com uma parte que falhou fica sem número, e não com o número menor', async () => {
+      encher()
+      banco.pedidos_troca_igreja = linhas(3, (n) => ({ id: id(n), situacao: 'pendente', criado_em: quando(n), arquivado_em: null }))
+      assert.deepEqual(await noMenu('correcoes', 'comprovantes'), { correcoes: 33, comprovantes: 0 })
+      comErro = ['pedidos_correcao']
+      assert.deepEqual(await noMenu('correcoes', 'igrejasConferir', 'igrejasNovas', 'comprovantes'), { igrejasNovas: 0, comprovantes: 0 })
     })
 
     it('a conta é feita no banco: nenhuma linha dessas tabelas vem para o aparelho', async () => {
@@ -275,6 +295,9 @@ describe('os totais e as contagens da lista inteira (#228)', () => {
         const [pendentes, decididas] = html.split('Já decididas (últimas 30)')
         assert.deepEqual([...new Set(nomes(pendentes, 'Ministro'))], [4, 3, 2, 1])
         assert.deepEqual(nomes(decididas, 'Ministro'), Array.from({ length: 30 }, (_, i) => 300 - i))
+        const r = await telas.listarJustificativas()
+        assert.equal(r.dados?.length, 205) // com a de encontro arquivado, que a tela não mostra
+        assert.equal(new Set(r.dados?.map((j) => j.id)).size, 205, 'nenhuma repetida')
       })
 
       it('justificativas: com 250 esperando, as últimas decididas continuam na tela', async () => {
@@ -309,6 +332,12 @@ describe('os totais e as contagens da lista inteira (#228)', () => {
         assert.deepEqual([...new Set(nomes(dosMinistros, 'Ministro'))], Array.from({ length: 30 }, (_, i) => 30 - i))
         const dasIgrejas = await abrirTela(h(telas.CorrecoesDaIgreja))
         assert.deepEqual([...new Set(nomes(dasIgrejas, 'Igreja'))], Array.from({ length: 210 }, (_, i) => 240 - i))
+      })
+
+      it('correções: sem pedir só as pendentes, continuam as últimas 200', async () => {
+        encher()
+        const r = await telas.listarPedidosCorrecao()
+        assert.deepEqual(r.dados?.map((p) => p.id), Array.from({ length: 200 }, (_, i) => id(240 - i)))
       })
 
       it('correções: com 1.200 gravadas juntas, vêm todas uma vez, e os anexos são buscados de 100 em 100', async () => {
