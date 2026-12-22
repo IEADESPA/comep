@@ -9,6 +9,7 @@ import { before, describe, it } from 'node:test'
 import { createElement as h, type ComponentType } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter, Route, Routes } from 'react-router'
+import { emBreve } from '../../src/componentes/menu.ts'
 import type { DadosCredencial, PacoteCredenciais, Validacao } from '../../src/dados/credencial.ts'
 import type { ContextoSessao } from '../../src/estado/contexto.ts'
 import {
@@ -194,7 +195,9 @@ describe('as telas sem a data do fim do mandato', () => {
   })
 
   // O verso que o banco traz diz "válida até o fim do mandato da diretoria", e a frente, sem a data, "Válida enquanto
-  // associado ativo". O texto novo espera a aprovação (#163): com ele, tirar o "todo".
+  // associado ativo". O texto novo espera a aprovação (#163): a falha só é tolerada ("todo") com o módulo em "Em breve".
+  // Aberto o módulo, a contradição derruba a suíte.
+  const ATE_ABRIR = emBreve('/minha-credencial') ? { todo: 'o texto novo do verso espera a aprovação (#163)' } : {}
   const comVersoPadrao = (mudancas: Partial<DadosCredencial>) => ({ ...pacote(mudancas), texto_verso: versoPadraoDoBanco() })
 
   it('com o verso padrão do banco e com a data, a frente e o verso dizem o mesmo', () => {
@@ -204,13 +207,14 @@ describe('as telas sem a data do fim do mandato', () => {
     assert.doesNotMatch(minha, /enquanto associado ativo/)
   })
 
-  it('com o verso padrão do banco e sem a data, o verso não contradiz a frente', { todo: 'o texto novo do verso espera a aprovação (#163)' }, () => {
-    for (const tela of ['MinhaCredencial', 'ImprimirMinhaCredencial'] as const) {
+  // um caso por tela: a digital que falha não esconde a impressa
+  for (const [tela, qual] of [['MinhaCredencial', 'digital'], ['ImprimirMinhaCredencial', 'impressa']] as const) {
+    it(`a ${qual}, com o verso padrão do banco e sem a data: o verso não contradiz a frente`, ATE_ABRIR, () => {
       const texto = desenhar(tela, comVersoPadrao({}))
-      assert.ok(texto.includes(FRASE), tela)
-      assert.doesNotMatch(texto, /até o fim do mandato/, tela)
-    }
-  })
+      assert.ok(texto.includes(FRASE), texto)
+      assert.doesNotMatch(texto, /até o fim do mandato/)
+    })
+  }
 
   it('quem não é mais associado ativo, e a credencial trocada ou que não existe: não vale, e a frase não aparece', () => {
     for (const v of [{ situacao: 'inativa', nome: DADOS_EXEMPLO.nome }, { situacao: 'substituida', substituida_em: '2026-12-01T12:00:00Z' }, { situacao: 'inexistente' }] as const) {
