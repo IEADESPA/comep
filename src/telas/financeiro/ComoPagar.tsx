@@ -151,7 +151,7 @@ function Conteudo({ pessoaId }: { pessoaId: string }) {
                     </div>
                     <QrCode texto={codigoPix(pix_chave, pix_nome)} rotulo="QR Code do PIX do COMEP" className="como-pagar-qr so-computador" />
                     {/* no celular não dá para apontar a câmera para a própria tela: o mesmo código do QR, para colar no banco */}
-                    <button type="button" className="botao so-celular" onClick={() => void copiar(CODIGO_DO_PIX, codigoPix(pix_chave, pix_nome))}>
+                    <button type="button" className="botao botao-com-icone so-celular" onClick={() => void copiar(CODIGO_DO_PIX, codigoPix(pix_chave, pix_nome))}>
                       <Icone nome={copiouOCodigo ? 'check' : 'camadas'} tamanho={18} />
                       {copiouOCodigo ? 'Código do PIX copiado' : 'Copiar o código do PIX'}
                     </button>
