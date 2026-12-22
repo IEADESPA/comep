@@ -16,10 +16,13 @@ import { useUmaVez } from '../../estado/useUmaVez'
 import { urlFotoPublica, urlValidacao, validarCredencial, type Validacao } from '../../dados/credencial'
 import { useCarregar } from '../../estado/useCarregar'
 import { formatarData, formatarDataHora, tituloNaCredencial } from '../../utilitarios/formatos'
+import { VALIDADE_SEM_DATA } from '../../utilitarios/modeloCredencial'
 
 export function ValidarCredencial() {
   const { codigo = '' } = useParams()
   const [carga, recarregar] = useCarregar(() => validarCredencial(codigo))
+  // sem a data do fim do mandato, a credencial não vence com ele (#163)
+  const semData = carga.situacao === 'ok' && carga.dados.situacao === 'valida' && !carga.dados.valida_ate
   return (
     <div className="validacao-nova">
       <header className="topo-publico">
@@ -34,8 +37,9 @@ export function ValidarCredencial() {
         </MostrarCarga>
         <MarcarPresenca codigo={codigo} />
         <p className="detalhe validacao-nota">
-          Esta página mostra a situação no momento da consulta. A credencial vale até o fim do mandato da diretoria; a
-          impressa precisa ser impressa de novo a cada novo mandato.
+          Esta página mostra a situação no momento da consulta.
+          {!semData &&
+            ' A credencial vale até o fim do mandato da diretoria; a impressa precisa ser impressa de novo a cada novo mandato.'}
         </p>
       </main>
     </div>
@@ -128,7 +132,7 @@ function Resultado({ v, codigo }: { v: Validacao; codigo: string }) {
               {numero && (
                 <span>
                   Nº {numero}
-                  {v.valida_ate && ` · válida até ${formatarData(v.valida_ate)}`}
+                  {v.valida_ate ? ` · válida até ${formatarData(v.valida_ate)}` : v.situacao === 'valida' && ` · válida ${VALIDADE_SEM_DATA}`}
                 </span>
               )}
             </span>
@@ -180,7 +184,7 @@ function Resultado({ v, codigo }: { v: Validacao; codigo: string }) {
                 <dd>
                   {v.valida_ate
                     ? `${v.situacao === 'vencida' ? 'Venceu em' : 'Até'} ${formatarData(v.valida_ate)} (fim do mandato)`
-                    : 'Enquanto o associado estiver ativo'}
+                    : `Válida ${VALIDADE_SEM_DATA}`}
                 </dd>
               </>
             )}

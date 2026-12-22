@@ -59,7 +59,7 @@ function Validade({ config, aoMudar }: { config: ConfigCredencial; aoMudar: (r: 
         Todas valem até o <strong>fim do mandato da diretoria</strong>.
       </p>
       <dl className="dados-curtos">
-        <dt>Válidas até</dt>
+        <dt>{config.fim_mandato ? 'Válidas até' : 'Válidas'}</dt>
         <dd>{config.fim_mandato ? formatarData(config.fim_mandato) : 'enquanto o associado estiver ativo'}</dd>
       </dl>
       <form
