@@ -104,6 +104,13 @@ describe('Configurações › Pagamentos (#182)', () => {
     assert.ok(tela.texto().includes('Dados para pagar salvos.'), tela.texto())
   })
 
+  it('junto do campo da chave, a orientação: a do COMEP, de preferência o CNPJ (22/12/2026)', async () => {
+    await abrir('tesouraria')
+    const [nota] = tela.achar((n) => n.props.id === tela.campo('A chave').props['aria-describedby'])
+    assert.ok(nota, 'o campo aponta para a orientação')
+    assert.ok(JSON.stringify(nota.filhos).includes('Use uma chave do COMEP, de preferência o CNPJ'))
+  })
+
   it('cada tipo de chave no seu formato', async () => {
     for (const [botao, escrita, tipo, chave] of [
       ['E-mail', 'Tesouraria@Exemplo.invalido', 'email', 'tesouraria@exemplo.invalido'],
