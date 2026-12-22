@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { MostrarCarga } from '../../componentes/Basicos'
 import { Chip, Selo } from '../../componentes/Telas'
-import { autorizarDespesa, despesasPorSituacao, type LinhaCaixa } from '../../dados/caixa'
+import { autorizarDespesa, despesasAutorizadasNoMes, despesasPorSituacao, type LinhaCaixa } from '../../dados/caixa'
 import { ok } from '../../dados/cliente'
 import { formatarReais } from '../../dados/configuracoes'
 import { useCarregar } from '../../estado/useCarregar'
@@ -18,17 +18,16 @@ const AVISO = 'Quem autoriza é o presidente (Art. 12, §2º, VI). Quem lançou 
 /** /financeiro/despesas — as despesas esperando o presidente, em cartões, e as autorizadas no mês. */
 export function DespesasEsperando({ podeAutorizar, pessoaId, concluir }: { podeAutorizar: boolean; pessoaId: string; concluir: Concluir }) {
   const [carga, recarregar] = useCarregar(async () => {
-    const [esperando, autorizadas] = await Promise.all([despesasPorSituacao('aguardando_autorizacao'), despesasPorSituacao('efetivado', 100)])
+    const [esperando, doMes] = await Promise.all([despesasPorSituacao('aguardando_autorizacao'), despesasAutorizadasNoMes(hojeIso().slice(0, 7))])
     if (esperando.erro !== null) return esperando
-    if (autorizadas.erro !== null) return autorizadas
-    return ok({ esperando: esperando.dados, autorizadas: autorizadas.dados })
+    if (doMes.erro !== null) return doMes
+    return ok({ esperando: esperando.dados, doMes: doMes.dados })
   })
   const concluirERecarregar: Concluir = (r, sucesso) => {
     const certo = concluir(r, sucesso)
     if (certo) recarregar()
     return certo
   }
-  const mes = hojeIso().slice(0, 7)
   return (
     <>
       <p className="detalhe">
@@ -36,8 +35,7 @@ export function DespesasEsperando({ podeAutorizar, pessoaId, concluir }: { podeA
         {!podeAutorizar && ' Você vê as mesmas despesas como "esperando o presidente".'}
       </p>
       <MostrarCarga carga={carga} recarregar={recarregar}>
-        {({ esperando, autorizadas }) => {
-          const doMes = autorizadas.filter((d) => (d.autorizado_em ?? '').slice(0, 7) === mes)
+        {({ esperando, doMes }) => {
           const ultima = doMes[0]
           return (
             <>

@@ -6,10 +6,10 @@ import type { ChavePendencia, Modulo } from '../componentes/menu'
 import { despesasAguardando } from '../dados/caixa'
 import type { Resultado } from '../dados/cliente'
 import { listarEsclarecimentos, mesesDoConselho } from '../dados/conselhoFiscal'
-import { listarJustificativas } from '../dados/encontros'
+import { contarJustificativasPendentes } from '../dados/encontros'
 import { exercicioDe, informesPendentes } from '../dados/financeiro'
-import { documentosParaConferir, igrejasEmAnalise, listarPedidosCorrecao, situacaoDasIgrejas } from '../dados/igrejas'
-import { listarEmprestimos } from '../dados/patrimonio'
+import { contarCorrecoesPendentes, documentosParaConferir, igrejasEmAnalise, situacaoDasIgrejas } from '../dados/igrejas'
+import { contarEmprestimosParaAprovar } from '../dados/patrimonio'
 import { contarPedidosParaAnalisar } from '../dados/pedidos'
 import type { Perfil } from '../dados/perfis'
 import { trocasPendentes } from '../dados/portal'
@@ -51,7 +51,7 @@ function contarParaConferir(): Promise<ContagensDoConferir> {
       quantos(igrejasEmAnalise),
       // os documentos da igreja nova se conferem na análise dela
       quantos(documentosParaConferir, (l) => l.filter((d) => d.igreja?.cadastro !== 'em_analise').length),
-      quantos(() => listarPedidosCorrecao({ pendentes: true }), (l) => l.filter((p) => p.pessoa_id === null).length),
+      numero(() => contarCorrecoesPendentes('igrejas')),
     ])
       .then(([novas, documentos, correcoes]) => ({ novas, documentos, correcoes }))
       .finally(() => {
@@ -74,7 +74,7 @@ const CONTAGENS: Record<ChavePendencia, { quem: readonly Perfil[]; contar: () =>
     quem: ['secretaria', 'presidencia'],
     contar: async () => {
       const [correcoes, trocas] = await Promise.all([
-        quantos(() => listarPedidosCorrecao({ pendentes: true }), (l) => l.filter((p) => p.pessoa_id !== null).length),
+        numero(() => contarCorrecoesPendentes('ministros')),
         quantos(trocasPendentes),
       ])
       return soma(correcoes, trocas)
@@ -84,11 +84,11 @@ const CONTAGENS: Record<ChavePendencia, { quem: readonly Perfil[]; contar: () =>
   despesas: { quem: ['presidencia'], contar: () => quantos(despesasAguardando) },
   emprestimos: {
     quem: ['secretaria', 'presidencia'],
-    contar: () => quantos(listarEmprestimos, (l) => l.filter((e) => e.situacao === 'solicitado').length),
+    contar: () => numero(contarEmprestimosParaAprovar),
   },
   justificativas: {
     quem: ['secretaria', 'presidencia'],
-    contar: () => quantos(listarJustificativas, (l) => l.filter((j) => j.situacao === 'pendente').length),
+    contar: () => numero(contarJustificativasPendentes),
   },
   // Igrejas (Fase 5.5): a igreja nova, os documentos e as correções da igreja para conferir; as suspensas, na Central
   // de regularização

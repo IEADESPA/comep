@@ -4,7 +4,7 @@
 import type { DocumentoDaProva } from '../utilitarios/correcao'
 import { filaDeDocumentos, type FichaNaFila } from '../utilitarios/filaDeDocumentos'
 import type { ItemRegularidade } from '../utilitarios/regularizacao'
-import { cliente, falha, ok, porLotes, todasAsLinhas, type Resultado } from './cliente'
+import { cliente, contar, falha, ok, porLotes, todasAsLinhas, type Resultado } from './cliente'
 
 export type TipoDocumentoIgreja = 'estatuto' | 'cartao_cnpj' | 'ata_diretoria' | 'alvara' | 'outro'
 export type SituacaoDocumentoIgreja = 'pendente' | 'conferido' | 'recusado'
@@ -759,6 +759,14 @@ export async function listarPedidosCorrecao(filtro: { pessoaId?: string; pendent
   if (filtro.pendentes) consulta = consulta.eq('situacao', 'pendente')
   const { data, error } = await consulta.order('criado_em', { ascending: false }).limit(200).returns<PedidoCorrecao[]>()
   return error ? falha(error) : ok(data)
+}
+
+/** Quantos pedidos de correção esperam a secretaria: os dos ministros, os das igrejas ou, sem dizer, todos. */
+export async function contarCorrecoesPendentes(de?: 'ministros' | 'igrejas'): Promise<Resultado<number>> {
+  let consulta = cliente().from('pedidos_correcao').select('id', { count: 'exact', head: true }).eq('situacao', 'pendente').is('arquivado_em', null)
+  if (de === 'ministros') consulta = consulta.not('pessoa_id', 'is', null)
+  if (de === 'igrejas') consulta = consulta.is('pessoa_id', null)
+  return contar(consulta)
 }
 
 /**
