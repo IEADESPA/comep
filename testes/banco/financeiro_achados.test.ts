@@ -249,6 +249,22 @@ describe('Os achados IMPORTANTES do Financeiro (S4-01, S4-02, S4-07)', () => {
       assert.equal(await saldoDa(conta), '100.00')
     })
 
+    it('M-2 no mês aprovado: a conta só com o lançamento cancelado continua sem mudar o saldo', async () => {
+      const conta = id(await criarConta(tesouraria, 'Conta só com o cancelado', 0, '2024-10-15'))
+      const engano = await lancar(tesouraria, conta, 'entrada', ofertas, '2024-10-20', 10, 'Oferta lançada por engano')
+      await chamar(tesouraria, "select public.cancelar_lancamento($1, 'Conta errada')", [engano])
+      for (const desde of ['2024-10-15', '2024-11-01', '2025-06-01']) {
+        await assert.rejects(alterarConta(tesouraria, conta, 'Conta só com o cancelado', 7, desde), recusa(/Conselho Fiscal já aprovou/), desde)
+      }
+      assert.equal(await saldoDa(conta), '0.00')
+    })
+
+    it('M-2: a transferência recebida também tranca o saldo inicial', async () => {
+      const conta = id(await criarConta(tesouraria, 'Conta que recebeu', 0, '2025-06-01'))
+      await chamar(tesouraria, "select public.transferir($1, $2, '2025-07-01', 5, 'Transferência fictícia')", [caixa, conta])
+      await assert.rejects(alterarConta(tesouraria, conta, 'Conta que recebeu', 100, '2025-06-01'), recusa(/já tem lançamentos/))
+    })
+
     it('M-3: a recusa pelo mês aprovado diz o motivo de verdade', async () => {
       // a conta zerada que já existia nos meses aprovados: o saldo dela não muda, nem com a data depois desses meses
       const antiga = id(await criarConta(tesouraria, 'Conta antiga zerada', 0, '2024-10-15'))
