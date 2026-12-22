@@ -15,16 +15,18 @@
 -- pessoa para cada coluna). O teste: testes/banco/nomes_do_financeiro.test.ts.
 -- =====================================================================
 
--- A busca de quem lançou no caixa (a de quem autorizou já tem índice). A criação segura as gravações dos lançamentos por um
--- instante; a leitura não espera.
+-- Os dois índices que faltavam para as perguntas abaixo: quem lançou no caixa, e quem tem plano (o índice único dos planos só tem
+-- os não arquivados, e a regra conta todos). A criação segura as gravações dessas duas tabelas por um instante; a leitura não espera.
 create index lancamentos_criado_por on public.lancamentos (criado_por);
+create index planos_contribuicao_pessoa on public.planos_contribuicao (pessoa_id);
 
 
 -- ---------------------------------------------------------------------
 -- 1. Os nomes dos ids pedidos
 -- ---------------------------------------------------------------------
--- Cada pergunta é por índice (enable_seqscan). Sem isso, como poucas pessoas conferem e lançam quase tudo, o Postgres supõe que
--- vai achar logo e lê a tabela inteira para cada id que não está nela.
+-- Cada pergunta tem o seu índice, e enable_seqscan = off faz o Postgres usá-lo. Sem isso, como poucas pessoas conferem e lançam
+-- quase tudo, ele supõe que vai achar logo e lê a tabela inteira para cada id que não está nela. A tabela nova que entrar aqui
+-- precisa do índice: sem ele, a leitura é inteira assim mesmo, e o custo estimado vai a 10 bilhões, o que liga o JIT à toa.
 create function interno.nomes_no_financeiro(p_ids uuid[])
 returns table (id uuid, nome text)
 language sql

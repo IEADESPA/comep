@@ -390,6 +390,18 @@ describe('Os nomes do Financeiro e do Conselho Fiscal: o mesmo resultado de ante
     assert.ok(ajustes.includes('enable_seqscan=off'))
   })
 
+  it('cada pergunta da função por ids tem o seu índice: nenhuma tabela é lida inteira', async () => {
+    const { corpo } = await um<{ corpo: string }>("select prosrc as corpo from pg_proc where oid = 'interno.nomes_no_financeiro(uuid[])'::regprocedure")
+    await db.exec('begin; set local enable_seqscan = off')
+    try {
+      const plano = (await db.query<{ 'QUERY PLAN': string }>(`explain ${corpo.replace('p_ids', `'{${INEXISTENTES.join()}}'::uuid[]`)}`)).rows.map((l) => l['QUERY PLAN'])
+      assert.ok(plano.some((l) => l.includes('planos_contribuicao_pessoa')), plano.join('\n'))
+      assert.deepEqual(plano.filter((l) => l.includes('Seq Scan')), [])
+    } finally {
+      await db.exec('rollback')
+    }
+  })
+
   it('só as pessoas pedidas: a conta não passa mais pela lista de todos', async () => {
     const agora = await medirUso()
     // antes: o caixa lia tudo o que dá nome no financeiro (até os planos), e o Conselho Fiscal, o cadastro inteiro
