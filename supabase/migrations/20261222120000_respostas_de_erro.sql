@@ -6,7 +6,6 @@
 --   . Quando a permissão é só do perfil, ela é conferida antes de buscar o registro.
 --   . Quando depende do registro (a igreja da filial, o autor do pedido, o dono da inscrição), o registro é buscado, a
 --     permissão é conferida e só depois vem o "não encontrado".
---   . O "is not true" recusa também quando a comparação dá vazio.
 --
 -- O resto de cada função é, letra por letra, o da versão mais nova dela (o arquivo está em cada uma). O create or replace
 -- guarda as permissões. Nenhuma tabela nem dado muda. A varredura que confere todas: testes/banco/respostas_de_erro.test.ts.

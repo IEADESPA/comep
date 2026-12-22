@@ -8,12 +8,11 @@
 // toda função de `public` que o login executa e que recebe um id (num uuid, numa lista de uuid ou num jsonb), com o id das
 // linhas das tabelas que a função cita e com um id ao acaso. Para cada pessoa:
 //   . a conta comum e o login sem cadastro não têm permissão em nada: as duas respostas têm de ser iguais, sempre;
-//   . quem tem perfil: se alguma linha responde "sem permissão" (42501), o id ao acaso responde a mesma coisa.
-// O que foge disso de propósito está em DE_TODOS e em QUEM_JA_VE, com o motivo.
+//   . quem tem perfil: se uma das duas respostas é "sem permissão" (42501), a outra é igual.
+// O que foge disso de propósito está em DE_TODOS e em QUEM_PODE, com o motivo.
 //
-// O que ela NÃO vê: a diferença que só aparece com outros argumentos certos (um texto no formato pedido, uma linha com um
-// estado que não é a situação). O ARGUMENTOS diz o que mandar às que precisam disso hoje. Os testes do fim conferem que
-// quem pode continua recebendo a resposta de sempre.
+// A função que confere outra coisa antes do registro pede o argumento ou a linha certa: ponha em ARGUMENTOS ou em VALORES.
+// Os testes do fim conferem que quem pode continua recebendo a resposta de sempre.
 
 import type { PGlite } from '@electric-sql/pglite'
 import assert from 'node:assert/strict'
@@ -28,13 +27,14 @@ const DE_TODOS: Record<string, string> = {
   inscrever_no_evento: 'o evento publicado está no site, com o id (eventos_publicos)',
 }
 
-/** Quem tem a permissão de ver o registro e recebe o "não encontrado", mas não faz aquele passo nele. */
-const QUEM_JA_VE: Record<string, { quem: string[]; motivo: string }> = {
+/** Quem faz aquela ação (e por isso recebe a resposta de sempre), mas não em todo registro. */
+const QUEM_PODE: Record<string, { quem: string[]; motivo: string }> = {
   convocar_encontro: { quem: ['secretaria'], motivo: 'convoca as reuniões; a assembleia é do presidente' },
   cancelar_encontro: { quem: ['secretaria'], motivo: 'cancela as reuniões; a assembleia é do presidente' },
   devolver_balanco: { quem: ['presidencia', 'conselho_fiscal'], motivo: 'cada um devolve no seu passo do balanço' },
   cancelar_inscricao: { quem: ['tesouraria'], motivo: 'cancela a inscrição paga; a outra é da secretaria' },
-  gerar_codigo_acesso: { quem: ['secretaria', 'admin_tecnico'], motivo: 'o código de quem é da diretoria é da presidência' },
+  gerar_codigo_acesso: { quem: ['secretaria', 'admin_tecnico'], motivo: 'geram o código de qualquer pessoa, menos o de quem é da diretoria, que é da presidência' },
+  acrescentar_cargos: { quem: ['secretaria', 'presidencia'], motivo: 'acrescentam na ata de qualquer igreja; sem a ata, a resposta é a de todos' },
   registrar_desligamento: { quem: ['secretaria'], motivo: 'o desligamento de quem é da diretoria é da presidência' },
 }
 
@@ -265,9 +265,9 @@ describe('as respostas de erro das funções (#203)', () => {
   for (const perfil of [...PERFIS, 'presidente']) {
     it(`${perfil === 'presidente' ? 'o presidente de uma igreja' : `o perfil ${perfil}`}: sem permissão num registro, a resposta é a mesma para o que não existe`, async () => {
       const diferentes = (await varrer(quem[perfil]))
-        .filter((r) => !DE_TODOS[r.nome] && !QUEM_JA_VE[r.nome]?.quem.includes(perfil))
+        .filter((r) => !DE_TODOS[r.nome] && !QUEM_PODE[r.nome]?.quem.includes(perfil))
         .flatMap((r) =>
-          [...r.existentes].filter((e) => e.startsWith('42501') && e !== r.aoAcaso).map((e) => `${r.assinatura}: existe "${e}" x não existe "${r.aoAcaso}"`),
+          [...r.existentes].filter((e) => e !== r.aoAcaso && [e, r.aoAcaso].some((x) => x.startsWith('42501'))).map((e) => `${r.assinatura}: existe "${e}" x não existe "${r.aoAcaso}"`),
         )
       assert.deepEqual([...new Set(diferentes)], [])
     })
@@ -340,13 +340,15 @@ describe('as respostas de erro das funções (#203)', () => {
       await assert.rejects(cancelar('comum', minha), recusa('P0001', 'Inscrição não encontrada (ou já cancelada).'))
     })
 
-    it('a foto da credencial: o login sem cadastro não a registra', async () => {
+    it('a foto da credencial: só a própria pessoa, a secretaria ou a presidência a registram', async () => {
       const [credencial] = linhas.get('credenciais')!
       const [{ codigo }] = await todas<{ codigo: string }>('select codigo from public.credenciais where id = $1', [credencial])
-      await assert.rejects(
-        chamar('semCadastro', 'select public.registrar_foto_publica($1, $2)', [codigo, `${codigo}/foto.webp`]),
-        recusa('42501', 'Sem permissão para esta credencial.'),
-      )
+      for (const nome of ['comum', 'semCadastro', 'tesouraria']) {
+        await assert.rejects(
+          chamar(nome, 'select public.registrar_foto_publica($1, $2)', [codigo, `${codigo}/foto.webp`]),
+          recusa('42501', 'Sem permissão para esta credencial.'),
+        )
+      }
     })
   })
 })
