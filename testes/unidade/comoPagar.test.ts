@@ -93,7 +93,7 @@ describe('Como pagar (#182)', () => {
     tela = m.montarTela(h(m.ComoPagar))
     await andar()
   }
-  const copias = () => tela.achar((n) => n.tipo === 'button' && JSON.stringify(n.filhos).includes('Copiar'))
+  const copias = () => tela.achar((n) => String(n.props.className).includes('como-pagar-copiar') && JSON.stringify(n.filhos).includes('Copiar'))
   const qr = () => tela.achar((n) => n.tipo === 'svg' && String(n.props['aria-label']).startsWith('QR'))
   const NAO_INFORMADA = 'A chave PIX e a conta do COMEP ainda não foram informadas.'
 
@@ -118,7 +118,7 @@ describe('Como pagar (#182)', () => {
     respostas[PAGAMENTO] = [{ pix_tipo: 'telefone', pix_chave: '+5594900000000', pix_nome: 'COMEP fictício', ...CONTA }]
     await abrir()
     assert.ok(tela.texto().includes('A chave (Telefone)(94) 90000-0000'), tela.texto())
-    const linhas = () => tela.achar((n) => n.tipo === 'button' && /Copia(r|do)/.test(JSON.stringify(n.filhos)))
+    const linhas = () => tela.achar((n) => String(n.props.className).includes('como-pagar-copiar'))
     assert.equal(linhas().length, 4)
     for (const i of [0, 1, 2, 3]) {
       tela.tocar(linhas()[i])
@@ -126,6 +126,34 @@ describe('Como pagar (#182)', () => {
       assert.deepEqual(linhas().map((n) => JSON.stringify(n.filhos).includes('Copiado')), [0, 1, 2, 3].map((n) => n === i), 'só o último diz "Copiado"')
     }
     assert.deepEqual(copiado, ['+5594900000000', 'Banco Exemplo (000)', '0000', '00000-0'])
+  })
+
+  it('no celular, "Copiar o código do PIX" leva o mesmo código do QR (22/12/2026)', async () => {
+    await abrir()
+    const botao = tela.botao('Copiar o código do PIX')
+    assert.match(String(botao.props.className), /\bso-celular\b/)
+    tela.tocar(botao)
+    await andar()
+    assert.deepEqual(copiado, [codigoPix(PIX.pix_chave, PIX.pix_nome)])
+    assert.equal(tela.botoes('Código do PIX copiado').length, 1)
+    assert.ok(tela.texto().includes('O código do PIX: copiado'), tela.texto())
+    // a chave continua com o "Copiar" dela
+    assert.equal(tela.achar((n) => n.tipo === 'button' && JSON.stringify(n.filhos).includes('A chave (CNPJ)')).length, 1)
+  })
+
+  it('não deu para copiar o código do PIX: manda usar a chave', async () => {
+    copiaFalha = true
+    await abrir()
+    tela.tocar(tela.botao('Copiar o código do PIX'))
+    await andar()
+    assert.ok(tela.texto().includes('Não deu para copiar o código. Use a chave, logo abaixo.'), tela.texto())
+    assert.ok(!tela.texto().includes('copiado'), tela.texto())
+  })
+
+  it('sem a chave cadastrada, não há código do PIX para copiar', async () => {
+    respostas[PAGAMENTO] = [{ ...SEM_PIX, ...CONTA }]
+    await abrir()
+    assert.equal(tela.botoes('Copiar o código do PIX').length, 0)
   })
 
   it('não deu para copiar: diz como fazer, e não "Copiado"', async () => {

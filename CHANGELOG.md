@@ -106,6 +106,7 @@ Da Onda 1 (a produção até 23/12/2026, depois da reunião):
 - **O recado mandado pela ficha do ministro se apresenta igual para todos**: o título é "Recado do COMEP", e a mensagem começa com "Aqui é" e o nome de quem manda, "do COMEP", seja a secretaria, a tesouraria ou a presidência. Antes, dizia sempre "a secretaria".
 - **Ao trocar quem preside a igreja, o primeiro passo diz que falta o segundo**: na ficha da igreja, em "Mudou de presidente", junto de "Desmarcar presidente da igreja", aparece "Este aviso vai sumir. Falta marcar o novo presidente."
 - **"Hoje e próximos dias" sai do Início da diretoria até as assembleias ou os eventos abrirem**: o quadro só mostra os dois, que ainda estão "Em breve", e dizia sempre "Nada marcado". Ele volta sozinho quando um deles abrir.
+- **"Copiar o código do PIX", no celular**: em Como pagar, o botão copia o mesmo código do QR, para colar no aplicativo do banco. A chave continua com o "Copiar" dela, e no computador o QR continua como antes.
 
 Mudanças feitas na configuração da produção, sem versão nova (decisões do presidente): a cobrança passou a começar em
 01/04/2027, e a carga inicial dos associados vai até a AGO de 28/04/2027 (07/12/2026).
