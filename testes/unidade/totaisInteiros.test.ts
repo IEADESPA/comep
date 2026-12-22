@@ -111,6 +111,7 @@ describe('os totais e as contagens da lista inteira (#228)', () => {
       pedidos.push({ metodo, url })
       const tabela = url.pathname.replace('/rest/v1/', '')
       if (comErro.includes(tabela) || pedidos.length === falhaNo || falhaSe(url)) return Response.json({ code: 'P0001', message: 'falha de mentira' }, { status: 400 })
+      if (tabela === 'rpc/prazos_dos_perfis') return Response.json({ hoje: '2026-12-22', perfis: [] })
       const achadas = (banco[tabela] ?? []).filter((l) => [...url.searchParams].every(([coluna, filtro]) => atende(l, coluna, filtro)))
         // o encontro que a pessoa não vê (arquivado): com !inner, a linha não vem
         .filter((l) => !url.searchParams.get('select')?.includes('encontros!inner') || l.encontro !== null)
