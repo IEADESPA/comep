@@ -5,9 +5,11 @@
 --   * a regra vive numa função só, que recebe a lista de associados (interno.gerar_cobrancas_das_pessoas): o que é igual para
 --     todos (os meses, os vencimentos e os valores de cada categoria) é calculado uma vez. A troca de plano, que gera para uma
 --     pessoa, usa a mesma função;
+--   * a auditoria das cobranças novas é gravada uma vez por comando, com as mesmas linhas de antes (era mais da metade do
+--     tempo de gravar); a da mudança continua linha a linha;
 --   * a rotina gera todos juntos; se alguém falhar, gera de novo um a um, e a falha de um não desfaz nem para os outros.
--- Nenhuma cobrança que já existe muda. A volta (o plano de volta do PR): as quatro funções voltam à versão de antes, e a
--- função nova e o índice saem.
+-- Nenhuma cobrança que já existe muda. A volta (o plano de volta do PR): as quatro funções e o gatilho da auditoria voltam à
+-- versão de antes, e as duas funções novas e o índice saem.
 
 
 -- ---------------------------------------------------------------------
@@ -194,7 +196,37 @@ $$;
 
 
 -- ---------------------------------------------------------------------
--- 3. A rotina, a liberação e o botão geram todos de uma vez (a última versão é a da 20261215140000; o resto igual, letra por
+-- 3. A auditoria das cobranças novas, num comando só: as mesmas linhas, na mesma ordem. A de quem muda uma cobrança continua no
+--    interno.registrar_auditoria. Nada da cobrança é mascarado lá; se um dia for, é aqui também
+-- ---------------------------------------------------------------------
+create function interno.registrar_auditoria_das_novas()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  insert into public.auditoria (tabela, registro_id, operacao, dados_antes, dados_depois, usuario_id)
+  select tg_table_name, n.id::text, tg_op, null, to_jsonb(n), (select auth.uid())
+  from novas n;
+  return null;
+end;
+$$;
+comment on function interno.registrar_auditoria_das_novas() is
+  'A auditoria do que um comando criou, de uma vez (o gatilho por comando de public.cobrancas). As mesmas linhas de '
+  'interno.registrar_auditoria, que continua com a mudança e a exclusão.';
+revoke all on function interno.registrar_auditoria_das_novas() from public, anon, authenticated;
+
+drop trigger registrar_auditoria on public.cobrancas;
+create trigger registrar_auditoria after update or delete on public.cobrancas
+  for each row execute function interno.registrar_auditoria();
+create trigger registrar_auditoria_das_novas after insert on public.cobrancas
+  referencing new table as novas
+  for each statement execute function interno.registrar_auditoria_das_novas();
+
+
+-- ---------------------------------------------------------------------
+-- 4. A rotina, a liberação e o botão geram todos de uma vez (a última versão é a da 20261215140000; o resto igual, letra por
 --    letra)
 -- ---------------------------------------------------------------------
 create or replace function interno.rodar_cobrancas(p_agora timestamptz default now())
