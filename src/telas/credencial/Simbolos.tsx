@@ -4,6 +4,7 @@
 // fornecer, com a autorização dela. O sistema não copia logotipos da internet.
 import { useState } from 'react'
 import { Mensagem, MostrarCarga } from '../../componentes/Basicos'
+import { enquantoEnvia } from '../../componentes/enquantoEnvia'
 import { Icone } from '../../componentes/Icone'
 import { CabecalhoFuncao } from '../../componentes/MenuDoModulo'
 import { NOME_DA_TRADICAO, type Tradicao } from '../../dados/cadastros'
@@ -134,7 +135,8 @@ function Logotipos({ aoMudar }: { aoMudar: (r: Retorno) => void }) {
   )
 }
 
-function LinhaLogotipo({ d, aoMudar }: { d: LogotipoDenominacao; aoMudar: (r: Retorno) => void }) {
+/** Exportada para o teste do foco no envio (#198). */
+export function LinhaLogotipo({ d, aoMudar }: { d: LogotipoDenominacao; aoMudar: (r: Retorno) => void }) {
   const [enviando, umaVez] = useUmaVez()
   return (
     <>
@@ -159,7 +161,7 @@ function LinhaLogotipo({ d, aoMudar }: { d: LogotipoDenominacao; aoMudar: (r: Re
           accept="image/png,image/jpeg,image/webp"
           className="somente-leitor"
           aria-label={`${d.logotipo ? 'Trocar' : 'Enviar'} o logotipo de ${d.nome}`}
-          disabled={enviando}
+          {...enquantoEnvia(enviando)}
           onChange={(ev) => {
             const arquivo = ev.target.files?.[0]
             ev.target.value = ''

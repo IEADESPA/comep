@@ -41,6 +41,22 @@ const AVISOS = `${REST}/rpc/minhas_preferencias_avisos`
 const PREFERIR = `${REST}/rpc/salvar_preferencias_avisos`
 const TIRAR = `${REST}/rpc/cancelar_inscricao_push`
 const SAIR = '/auth/v1/logout'
+const ENTRAR = '/auth/v1/token'
+const CONTA = '/auth/v1/user'
+/** O login de mentira que a conferência da senha atual devolve (#207). */
+const USUARIO = { id: 'u-ficticia', email: 'ministro@exemplo.invalido', aud: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '2026-12-01T12:00:00Z' }
+function sessaoDeMentira() {
+  const base64 = (valor: unknown) => Buffer.from(JSON.stringify(valor)).toString('base64url')
+  const agora = Math.floor(Date.now() / 1000)
+  return {
+    access_token: `${base64({ alg: 'HS256', typ: 'JWT' })}.${base64({ sub: USUARIO.id, exp: agora + 3600, amr: [{ method: 'password', timestamp: agora }] })}.assinatura`,
+    refresh_token: 'renova-ficticio',
+    token_type: 'bearer',
+    expires_in: 3600,
+    expires_at: agora + 3600,
+    user: USUARIO,
+  }
+}
 
 const WHATSAPP = 'Receber avisos pelo WhatsApp'
 const ANIVERSARIO = 'Aparecer na lista de aniversariantes'
@@ -70,6 +86,10 @@ describe('Meu perfil (#181)', () => {
   let contaRecarregada: number
   /** O que foi ao banco pelo "Salvar meus dados". */
   let salvos: Record<string, unknown>[]
+  /** De onde cada saída pediu para sair (#207: 'others' = todos os outros aparelhos, este continua). */
+  let escopos: (string | null)[]
+  /** Os aparelhos que deixaram de receber os avisos (o id na lista). */
+  let tirados: unknown[]
 
   function responder(metodo: string, caminho: string, corpo: Record<string, unknown>, umSo: boolean): Response {
     const falha = falhas.get(`${metodo} ${caminho}`) ?? falhas.get(caminho)
@@ -82,6 +102,9 @@ describe('Meu perfil (#181)', () => {
     if (falha === 'sem resposta' || falha === 'gravou sem responder') throw new DOMException('[tempo esgotado: gravação]', 'AbortError')
     const json = (dados: unknown, status = 200) => new Response(JSON.stringify(dados), { status, headers: { 'content-type': 'application/json' } })
     if (falha) return json({ code: 'XX000', message: 'falha de mentira' }, 500)
+    if (caminho === TIRAR) tirados.push(corpo.p_id)
+    if (caminho === ENTRAR) return json(sessaoDeMentira())
+    if (caminho === CONTA) return json(USUARIO)
     if (metodo === 'PATCH' || (metodo === 'POST' && caminho === TROCAS) || [ESCOLHER, PREFERIR, TIRAR, SAIR].includes(caminho)) return new Response(null, { status: 204 })
     if (caminho === PRIVACIDADE) return json({ ...escolhas, aceites: [], pedidos: [], quem_mexeu: [] })
     const dados = banco[caminho] ?? []
@@ -101,8 +124,10 @@ describe('Meu perfil (#181)', () => {
     )
     globais.window = { setTimeout, clearTimeout }
     globalThis.fetch = (async (pedido: RequestInfo | URL, init?: RequestInit) => {
-      const caminho = new URL(String(pedido)).pathname
+      const endereco = new URL(String(pedido))
+      const caminho = endereco.pathname
       chegaram.push(caminho)
+      if (caminho === SAIR) escopos.push(endereco.searchParams.get('scope'))
       if (segurar === caminho) await new Promise<void>((solta) => parados.push(solta))
       const corpo = typeof init?.body === 'string' ? (JSON.parse(init.body) as Record<string, unknown>) : {}
       return responder(init?.method ?? 'GET', caminho, corpo, Boolean(new Headers(init?.headers).get('accept')?.includes('pgrst.object')))
@@ -119,6 +144,8 @@ describe('Meu perfil (#181)', () => {
     chegaram = []
     contaRecarregada = 0
     salvos = []
+    escopos = []
+    tirados = []
     escolhas = { receber_whatsapp: true, aparecer_aniversariantes: false }
     banco = {
       [PESSOAS]: [{ id: 'p-ficticia', nome: 'Pb. Fictício da Silva', email: 'ministro@exemplo.invalido', telefone: '(94) 90000-0000', foto_caminho: null }],
@@ -767,6 +794,72 @@ describe('Meu perfil (#181)', () => {
       await abrir('seguranca')
       const [titulo] = aTela().achar((n) => n.tipo === 'h2' && texto(n).trim() === 'Trocar a senha')
       assert.ok(titulo && !String(titulo.props.className ?? '').includes('somente-leitor'), 'o título só aparece para o leitor de tela')
+    })
+  })
+
+  // #207: quem troca a senha sai dos outros aparelhos em que estava conectado (este continua), e os avisos deles param
+  // (#101), como no "Sair de todos os outros aparelhos". Se a saída falhar, a senha nova vale do mesmo jeito.
+  describe('#207: trocar a senha tira os outros aparelhos', () => {
+    const TROCOU = 'Senha trocada. Os outros aparelhos saíram e vão pedir a senha nova. Este continua conectado.'
+    const SEM_SAIR =
+      'Senha trocada, mas não deu para confirmar a saída dos outros aparelhos agora. Toque em "Sair de todos os outros aparelhos", aqui na Segurança.'
+    const SEM_DESLIGAR =
+      'Senha trocada e os outros aparelhos saíram, mas não deu para desligar os avisos deles agora. Toque em "Sair de todos os outros aparelhos" para tentar de novo.'
+
+    async function trocarASenha() {
+      await abrir('seguranca')
+      const senhas = { 'Senha atual': 'SenhaFicticia1', 'Senha nova': 'SenhaFicticia2', 'Repita a senha nova': 'SenhaFicticia2' }
+      for (const [campo, senha] of Object.entries(senhas)) {
+        aTela().escrever(aTela().campo(campo), senha)
+        await andar()
+      }
+      chegaram = []
+      await tocar('Trocar a senha')
+      await andar()
+    }
+    const daConta = () => chegaram.filter((c) => c.startsWith('/auth/'))
+    const camposVazios = () => assert.deepEqual(['Senha atual', 'Senha nova', 'Repita a senha nova'].map((c) => aTela().campo(c).props.value), ['', '', ''])
+
+    it('a troca deu certo: os outros aparelhos saem (este continua), os avisos deles param, e a tela diz', async () => {
+      await trocarASenha()
+      assert.deepEqual(daConta(), [ENTRAR, CONTA, SAIR], 'a saída dos outros vem depois da senha nova gravada')
+      assert.deepEqual(escopos, ['others'], 'só os outros aparelhos: este continua conectado')
+      assert.deepEqual(tirados, ['ap-1'])
+      juntoDo('Trocar a senha', TROCOU)
+      camposVazios()
+    })
+
+    it('a senha atual não confere, ou a nova não foi gravada: ninguém sai, e os avisos ficam como estavam', async () => {
+      for (const [caminho, mensagem] of [
+        [ENTRAR, 'A senha atual não confere.'],
+        [CONTA, 'Não foi possível trocar a senha agora. Tente de novo em instantes.'],
+      ]) {
+        falhas.clear()
+        falhas.set(caminho, 'erro')
+        await trocarASenha()
+        assert.ok(!chegaram.includes(SAIR), `${caminho}: ninguém sai sem a senha nova`)
+        assert.deepEqual(tirados, [])
+        juntoDo('Trocar a senha', mensagem)
+      }
+    })
+
+    it('a senha trocou, mas os outros não saíram: a troca vale, e a tela diz como tirá-los', async () => {
+      falhas.set(SAIR, 'erro')
+      await trocarASenha()
+      assert.deepEqual(daConta(), [ENTRAR, CONTA, SAIR])
+      assert.deepEqual(tirados, [], 'sem a saída, os avisos dos outros ficam como estavam')
+      juntoDo('Trocar a senha', SEM_SAIR)
+      naoMostra(TROCOU)
+      camposVazios()
+    })
+
+    it('os outros saíram, mas os avisos deles não desligaram: a tela não diz que deu tudo certo', async () => {
+      falhas.set(TIRAR, 'erro')
+      await trocarASenha()
+      assert.deepEqual(escopos, ['others'])
+      juntoDo('Trocar a senha', SEM_DESLIGAR)
+      naoMostra(TROCOU)
+      camposVazios()
     })
   })
 })

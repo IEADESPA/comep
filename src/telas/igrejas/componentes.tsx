@@ -1,8 +1,9 @@
 // Peças das telas da igreja (Fase 5.5, partes 5 e 6), usadas pela secretaria (módulo Igrejas) e pelo pastor
 // presidente (Minha igreja): a situação, os documentos com as partes (até 25 MB cada), a diretoria com o mandato
 // ("mesmo mandato para todos", com exceção; vale o MENOR) e o envio de um documento.
-import { useEffect, useId, useState, type ReactNode } from 'react'
+import { useEffect, useId, useState, type ReactNode, type Ref } from 'react'
 import { Link, useLocation } from 'react-router'
+import { enquantoEnvia, useFocoDepoisDoEnvio } from '../../componentes/enquantoEnvia'
 import { Icone } from '../../componentes/Icone'
 import { Chip, Selo } from '../../componentes/Telas'
 import {
@@ -194,7 +195,8 @@ export function EscolherArquivos({
   rotulo?: string
 }) {
   const [erros, setErros] = useState<string[]>([])
-  const [lendo, setLendo] = useState(false)
+  // a trava contra o segundo envio: o arquivo que chega no meio (arrastado até o campo, sem o clique) é descartado (#198)
+  const [lendo, umaVez] = useUmaVez()
   const id = useId()
   return (
     <div className="escolher-arquivos">
@@ -230,22 +232,22 @@ export function EscolherArquivos({
         accept="application/pdf,image/*"
         className="somente-leitor"
         aria-label={`Escolher ${rotulo}`}
-        disabled={lendo}
-        onChange={async (ev) => {
+        {...enquantoEnvia(lendo)}
+        onChange={(ev) => {
           const lista = Array.from(ev.target.files ?? [])
           ev.target.value = ''
           if (lista.length === 0) return
-          setLendo(true)
-          const prontos: ArquivoEscolhido[] = []
-          const novosErros: string[] = []
-          for (const arquivo of lista) {
-            const pronto = await prepararDocumento(arquivo)
-            if ('erro' in pronto) novosErros.push(pronto.erro)
-            else prontos.push({ ...pronto, nome: arquivo.name, tamanhoOriginal: arquivo.size })
-          }
-          setLendo(false)
-          setErros(novosErros)
-          if (prontos.length > 0) aoMudar([...arquivos, ...prontos].slice(0, 20))
+          void umaVez(async () => {
+            const prontos: ArquivoEscolhido[] = []
+            const novosErros: string[] = []
+            for (const arquivo of lista) {
+              const pronto = await prepararDocumento(arquivo)
+              if ('erro' in pronto) novosErros.push(pronto.erro)
+              else prontos.push({ ...pronto, nome: arquivo.name, tamanhoOriginal: arquivo.size })
+            }
+            setErros(novosErros)
+            if (prontos.length > 0) aoMudar([...arquivos, ...prontos].slice(0, 20))
+          })
         }}
       />
       {erros.map((e) => (
@@ -492,10 +494,13 @@ export function FormDiretoria({
 
 /**
  * A ata no alto (9.27 a 9.29): o ícone, o nome, o que ela é e a ação ("Abrir" a que já está lá; "Trocar" a escolhida).
+ * Com `ref`, a caixa recebe o foco do teclado (a ata que acabou de ser escolhida, #199), com o papel de grupo e o nome
+ * dela, para o leitor de tela dizer onde o foco chegou.
  */
-export function CaixaDaAta({ titulo, sub, acao }: { titulo: string; sub: ReactNode; acao?: ReactNode }) {
+export function CaixaDaAta({ titulo, sub, acao, ref }: { titulo: string; sub: ReactNode; acao?: ReactNode; ref?: Ref<HTMLDivElement> }) {
+  const focavel = ref ? { ref, tabIndex: -1, role: 'group', 'aria-label': titulo } : {}
   return (
-    <div className="caixa-ata">
+    <div className="caixa-ata" {...focavel}>
       <span className="caixa-ata-icone" aria-hidden="true">
         <Icone nome="documento" tamanho={18} />
       </span>
@@ -521,9 +526,18 @@ export function AtaEscolhida({
   titulo: string
   rotulo?: string
 }) {
-  if (arquivos.length === 0) return <EscolherArquivos arquivos={arquivos} aoMudar={aoMudar} rotulo={rotulo} />
+  // escolhida por aqui: o foco do teclado vai para a caixa, que toma o lugar do "Escolher" (#199, decisão de 21/12/2026)
+  const [caixa, focarNaCaixa] = useFocoDepoisDoEnvio<HTMLDivElement>()
+  if (arquivos.length === 0) {
+    const escolheu = (a: ArquivoEscolhido[]) => {
+      focarNaCaixa()
+      aoMudar(a)
+    }
+    return <EscolherArquivos arquivos={arquivos} aoMudar={escolheu} rotulo={rotulo} />
+  }
   return (
     <CaixaDaAta
+      ref={caixa}
       titulo={titulo}
       sub={`${textoDePartes(arquivos.length)} · escolhida`}
       acao={

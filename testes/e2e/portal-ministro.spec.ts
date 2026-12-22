@@ -130,7 +130,8 @@ test('o ministro troca a foto e pede troca de igreja, a secretaria aprova; o min
   await page.getByLabel('Senha nova', { exact: true }).fill('NovaSenha789')
   await page.getByLabel('Repita a senha nova').fill('NovaSenha789')
   await page.getByRole('button', { name: 'Trocar a senha' }).click()
-  await expect(mensagemNaTela(page, 'Senha trocada.')).toBeVisible()
+  // #207: os outros aparelhos saem (este continua conectado, e a sessão guardada abaixo é a dele)
+  await expect(mensagemNaTela(page, 'Senha trocada. Os outros aparelhos saíram')).toBeVisible()
   const sessaoDoMinistro = await guardarSessao(page)
 
   // S6-05: a troca vale na data da aprovação. A pedida para daqui a 10 dias espera o dia: a presidência vê o pedido

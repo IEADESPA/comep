@@ -47,7 +47,7 @@ export function BotaoFoto({
   }, [hash, key])
 
   async function novaFoto(arquivo: File | undefined) {
-    // o campo não fica desligado no envio (#195): o arquivo que chega sem o clique (arrastado até ele) espera a vez
+    // o campo não fica desligado no envio (#195): o arquivo que chega no meio, sem o clique (arrastado até ele), é descartado
     if (!arquivo || enviando) return
     setEnviando(true)
     const pronto = await prepararFoto(arquivo)

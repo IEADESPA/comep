@@ -145,6 +145,7 @@ const FORA_DO_ARQUIVO: Record<string, string> = {
   'perfis_acesso.motivo_retirada': SO_A_SECRETARIA,
   'pessoas.arquivado_em': 'com o cadastro arquivado, a pessoa não entra no sistema (tem teste próprio)',
   'recibos.cancelado_por_nome': NOME_DE_OUTRO,
+  'recibos.comep_cnpj': RECIBO_DA_IGREJA,
   'recibos.igreja_cnpj': RECIBO_DA_IGREJA,
   'recibos.igreja_id': RECIBO_DA_IGREJA,
   'recibos.modelo_id': RECIBO_DA_IGREJA,

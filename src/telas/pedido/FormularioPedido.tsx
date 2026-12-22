@@ -1,6 +1,7 @@
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Mensagem } from '../../componentes/Basicos'
+import { enquantoEnvia } from '../../componentes/enquantoEnvia'
 import { Icone } from '../../componentes/Icone'
 import { prazoLigarIgreja, type IgrejaAchada } from '../../dados/buscaDeIgreja'
 import type { IgrejaParaEscolher, Titulo } from '../../dados/cadastros'
@@ -15,6 +16,7 @@ import {
   type Pedido,
 } from '../../dados/pedidos'
 import { useCarregar } from '../../estado/useCarregar'
+import { useUmaVez } from '../../estado/useUmaVez'
 import { pareceCnpj } from '../../utilitarios/buscaDeIgreja'
 import { anoDoDesde, desdeDoAno, erroDoAno } from '../../utilitarios/desdeDoTitulo'
 import { cpfValido, formatarCpf, formatarData, hojeIso } from '../../utilitarios/formatos'
@@ -711,6 +713,9 @@ export function CorrigirOPedido({ pessoaId, pedido, titulos, igrejas, dadosPesso
   const busca = useBuscaDeIgreja(inicial.texto)
   const idDoPresido = useId()
   const [enviando, setEnviando] = useState<string | null>(null)
+  // a trava contra o segundo arquivo, da escolha até o pedido ir de novo: o que chega no meio (arrastado até o campo, sem o
+  // clique) é descartado (#198). O rótulo e o campo ficam ocupados juntos, também enquanto a foto é preparada.
+  const [ocupado, umaVez] = useUmaVez()
   const [erro, setErro] = useState<string | null>(null)
   const idFoto = useId()
   const idDocumento = useId()
@@ -723,13 +728,15 @@ export function CorrigirOPedido({ pessoaId, pedido, titulos, igrejas, dadosPesso
     setErro(mensagem)
   }
 
+  /** O que falta nos campos dos outros itens que voltaram (nada, quando só o arquivo voltou). */
+  const faltaNosCampos = () => (dados || igrejaTitulo ? erroDoPasso2(voce, igreja, busca, cpfTravado, dados) : null)
+
   /** Reenvia o pedido com o que mudou (o resto continua como foi enviado; as declarações já feitas valem). */
   async function reenviar(arquivos: { foto?: string; comprovante?: string }) {
     setErro(null)
-    if (dados || igrejaTitulo) {
-      const problema = erroDoPasso2(voce, igreja, busca, cpfTravado, dados)
-      if (problema) return setErro(problema)
-    }
+    // pelo `falhou`, o "Enviando…" sempre solta (#200)
+    const problema = faltaNosCampos()
+    if (problema) return falhou(problema)
     if (dados) {
       setEnviando('Salvando os seus dados…')
       const identidade = identidadeParaGravar({ cpf: voce.cpf, nome_pai: '', nome_mae: '' }, dadosPessoa, false)
@@ -767,10 +774,13 @@ export function CorrigirOPedido({ pessoaId, pedido, titulos, igrejas, dadosPesso
 
   async function fotografar(tipo: 'foto' | 'comprovante', escolhido: File | undefined) {
     if (!escolhido) return
+    // os campos antes do arquivo: o que falta aparece antes de ele subir, e não sobra arquivo sem uso (#200)
+    const problema = faltaNosCampos()
+    if (problema) return setErro(problema)
     setErro(null)
-    const pronto = tipo === 'foto' ? await prepararFoto(escolhido) : await prepararComprovante(escolhido)
-    if ('erro' in pronto) return setErro(pronto.erro)
     setEnviando(tipo === 'foto' ? 'Enviando a foto…' : 'Enviando o documento…')
+    const pronto = tipo === 'foto' ? await prepararFoto(escolhido) : await prepararComprovante(escolhido)
+    if ('erro' in pronto) return falhou(pronto.erro)
     const r = await enviarArquivo(pessoaId, tipo, pronto.blob, pronto.extensao)
     if (r.erro !== null) return falhou(r.erro)
     await reenviar(tipo === 'foto' ? { foto: r.dados } : { comprovante: r.dados })
@@ -803,8 +813,8 @@ export function CorrigirOPedido({ pessoaId, pedido, titulos, igrejas, dadosPesso
         <>
           <label
             htmlFor={arquivoQueVolta === 'foto' ? idFoto : idDocumento}
-            className={`botao botao-largo-celular${enviando ? ' botao-ocupado' : ''}`}
-            aria-disabled={enviando !== null}
+            className={`botao botao-largo-celular${ocupado ? ' botao-ocupado' : ''}`}
+            aria-disabled={ocupado}
           >
             <Icone nome="camera" tamanho={18} />
             {enviando ??
@@ -814,13 +824,13 @@ export function CorrigirOPedido({ pessoaId, pedido, titulos, igrejas, dadosPesso
             id={arquivoQueVolta === 'foto' ? idFoto : idDocumento}
             className="somente-leitor"
             type="file"
-            disabled={enviando !== null}
+            {...enquantoEnvia(ocupado)}
             accept={arquivoQueVolta === 'foto' ? 'image/*' : 'image/*,application/pdf'}
             capture={arquivoQueVolta === 'foto' ? 'user' : 'environment'}
             onChange={(e) => {
               const escolhido = e.target.files?.[0]
               e.target.value = ''
-              void fotografar(arquivoQueVolta, escolhido)
+              void umaVez(() => fotografar(arquivoQueVolta, escolhido))
             }}
           />
         </>
