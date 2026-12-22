@@ -1,6 +1,6 @@
 -- =====================================================================
--- "Tenho um código" (#112), pela decisão de 26/11/2026 sobre a rodada 37: quem já abriu uma conta e já tem o cadastro feito
--- pela secretaria entra nele, sem ficar com dois cadastros.
+-- "Tenho um código" (#112), pelas telas 13.13 a 13.17 e as oito respostas de 22/12/2026: quem já abriu uma conta e já tem o
+-- cadastro feito pela secretaria entra nele, sem ficar com dois cadastros.
 --
 --   1. A secretaria procura a conta (contas_para_ligar) e a liga ANTES ao cadastro (preparar_ligacao). Ela confere os dados que
 --      brigam e confirma que é a mesma pessoa; só então sai o código, que é daquela conta e de mais nenhuma.
@@ -25,8 +25,12 @@ create table if not exists public.ligacoes_cadastro (
   usuario_id    uuid references auth.users (id) on delete set null,
   -- os dados que brigavam e a secretaria conferiu antes do código: só o nome do campo, nunca o valor
   divergencias  text[] not null default '{}',
+  -- o código foi entregue em mãos, com o documento conferido (a ficha sem telefone, ou com um número antigo)
+  em_maos       boolean not null default false,
   ligado_em     timestamptz,
   arquivado_em  timestamptz,
+  -- quem da secretaria ou da presidência desistiu, com arquivado_em, antes de a pessoa digitar o código
+  desistiu_por  uuid,
   criado_por    uuid default auth.uid(),
   criado_em     timestamptz not null default now(),
   atualizado_em timestamptz not null default now(),
@@ -178,6 +182,16 @@ as $$
   where c.id = p_conta_id and s.id = p_pessoa_id;
 $$;
 
+-- O CPF só com o meio à mostra: dá para conferir com a pessoa, e não vai inteiro para a tela
+create function interno.cpf_para_conferir(p_cpf text)
+returns text
+language sql
+immutable
+set search_path = ''
+as $$
+  select '•••.' || substr(p_cpf, 4, 3) || '.' || substr(p_cpf, 7, 3) || '-••';
+$$;
+
 -- Os campos que brigam, tirados da comparação
 create function interno.campos_que_brigam(p_dados jsonb)
 returns text[]
@@ -191,7 +205,8 @@ $$;
 
 -- ---------------------------------------------------------------------
 -- 4. A secretaria procura a conta: as abertas com o mesmo nome, telefone ou e-mail do cadastro, a que tem mais dados iguais antes
---    [{ conta_id, nome, email, criada_em, dados, impedimentos, pedido }]: dados = interno.comparar_cadastros
+--    [{ conta_id, nome, numero, email, criada_em, dados, impedimentos, pedido }]: dados = interno.comparar_cadastros; numero =
+--    o de associado, quando a conta já é de um
 --    (o CPF não acha: dois cadastros em uso não podem ter o mesmo; a data de nascimento o sistema não guarda)
 -- ---------------------------------------------------------------------
 create function interno.contas_para_ligar(p_pessoa_id uuid)
@@ -214,6 +229,8 @@ begin
   return (
     select coalesce(jsonb_agg(jsonb_build_object(
       'conta_id', x.id, 'nome', x.nome, 'email', x.email, 'criada_em', x.criado_em, 'dados', x.dados,
+      'numero', (select a.numero_registro from public.associados a
+                 where a.pessoa_id = x.id and a.arquivado_em is null order by a.criado_em desc limit 1),
       'impedimentos', to_jsonb(interno.o_que_impede_ligar(x.id)),
       'pedido', (select a.situacao from public.pedidos_associacao a
                  where a.pessoa_id = x.id and a.arquivado_em is null order by a.criado_em desc limit 1)
@@ -232,12 +249,15 @@ $$;
 -- ---------------------------------------------------------------------
 -- 5. A secretaria liga a conta ao cadastro e recebe o código para mandar
 --    { situacao: 'impedida', motivos }
---    { situacao: 'confirmar', campos, dados }: falta a secretaria conferir os dados que brigam (campos, que voltam em
+--    { situacao: 'confirmar', campos, dados, valores }: falta a secretaria conferir os dados que brigam (campos, que voltam em
 --      p_conferidas) ou dizer que confirmou, por outro meio, que é a mesma pessoa (p_confirmo_a_pessoa). Essa confirmação é
---      pedida sempre, ainda que tudo bata. dados = interno.comparar_cadastros, com o que não deu para comparar.
---    { situacao: 'pronta', codigo }
+--      pedida sempre, ainda que tudo bata. dados = interno.comparar_cadastros, com o que não deu para comparar; valores = o
+--      que está escrito em cada lado, { campo: { ficha, conta } }, com o CPF só no meio.
+--    { situacao: 'em_maos' }: o cadastro não tem telefone que sirva; o código só sai com p_em_maos (a secretaria está com a
+--      pessoa e conferiu o documento). Com o telefone antigo, é ela quem escolhe p_em_maos.
+--    { situacao: 'pronta', codigo, expira_em }
 -- ---------------------------------------------------------------------
-create function interno.preparar_ligacao(p_pessoa_id uuid, p_conta_id uuid, p_conferidas text[], p_confirmo_a_pessoa boolean)
+create function interno.preparar_ligacao(p_pessoa_id uuid, p_conta_id uuid, p_conferidas text[], p_confirmo_a_pessoa boolean, p_em_maos boolean)
 returns jsonb
 language plpgsql
 security definer
@@ -259,6 +279,11 @@ begin
   if not exists (select 1 from public.pessoas where id = p_pessoa_id and arquivado_em is null) then
     raise exception 'Pessoa não encontrada.' using errcode = 'P0001';
   end if;
+  -- a mesma regra de gerar o código, aqui antes da comparação
+  if interno.tem_poder_de_direcao(p_pessoa_id) and (select interno.tenho_perfil('presidencia')) is not true then
+    raise exception 'Esta pessoa tem cargo ou perfil da diretoria ou do Conselho Fiscal: só a presidência liga a conta dela.'
+      using errcode = '42501';
+  end if;
 
   v_impede := interno.o_que_impede_ligar(p_conta_id);
   if cardinality(v_impede) > 0 then
@@ -267,7 +292,20 @@ begin
   v_dados := interno.comparar_cadastros(p_conta_id, p_pessoa_id);
   v_campos := interno.campos_que_brigam(v_dados);
   if not v_campos <@ coalesce(p_conferidas, '{}') or p_confirmo_a_pessoa is not true then
-    return jsonb_build_object('situacao', 'confirmar', 'campos', v_campos, 'dados', v_dados);
+    return jsonb_build_object('situacao', 'confirmar', 'campos', v_campos, 'dados', v_dados, 'valores', (
+      select jsonb_build_object(
+        'nome', jsonb_build_object('ficha', s.nome, 'conta', c.nome),
+        'cpf', jsonb_build_object('ficha', interno.cpf_para_conferir(s.cpf), 'conta', interno.cpf_para_conferir(c.cpf)),
+        'nome_mae', jsonb_build_object('ficha', s.nome_mae, 'conta', c.nome_mae),
+        'nome_pai', jsonb_build_object('ficha', s.nome_pai, 'conta', c.nome_pai),
+        'telefone', jsonb_build_object('ficha', s.telefone, 'conta', c.telefone),
+        'email', jsonb_build_object('ficha', s.email, 'conta', c.email))
+      from public.pessoas s, public.pessoas c where s.id = p_pessoa_id and c.id = p_conta_id));
+  end if;
+  -- o número com DDD, como o WhatsApp precisa (numeroDoWhatsApp, em src/utilitarios/whatsapp.ts)
+  if p_em_maos is not true
+     and (select length(regexp_replace(coalesce(telefone, ''), '\D', '', 'g')) from public.pessoas where id = p_pessoa_id) < 10 then
+    return jsonb_build_object('situacao', 'em_maos');
   end if;
 
   -- uma ligação esperando por conta: a de antes cai, com o código dela
@@ -276,11 +314,13 @@ begin
     and id in (select l.codigo_id from public.ligacoes_cadastro l where l.conta_pessoa_id = p_conta_id);
   -- as regras do código (quem dirige, quem já tem login, um por vez) são as de sempre
   v_codigo := interno.gerar_codigo_acesso(p_pessoa_id, 'primeiro_acesso');
-  insert into public.ligacoes_cadastro (codigo_id, pessoa_id, conta_pessoa_id, usuario_id, divergencias)
-  select s.codigo_id, p_pessoa_id, p_conta_id, c.usuario_id, v_campos
+  insert into public.ligacoes_cadastro (codigo_id, pessoa_id, conta_pessoa_id, usuario_id, divergencias, em_maos)
+  select s.codigo_id, p_pessoa_id, p_conta_id, c.usuario_id, v_campos, p_em_maos is true
   from interno.codigos_segredos s, public.pessoas c
   where s.hash = interno.hash_codigo(v_codigo) and c.id = p_conta_id;
-  return jsonb_build_object('situacao', 'pronta', 'codigo', v_codigo);
+  return jsonb_build_object('situacao', 'pronta', 'codigo', v_codigo, 'expira_em', (
+    select k.expira_em from interno.codigos_segredos s join public.codigos_acesso k on k.id = s.codigo_id
+    where s.hash = interno.hash_codigo(v_codigo)));
 end;
 $$;
 
@@ -312,10 +352,91 @@ begin
       using errcode = '42501';
   end if;
 
-  update public.ligacoes_cadastro set arquivado_em = now() where id = v.id and ligado_em is null and arquivado_em is null;
+  update public.ligacoes_cadastro set arquivado_em = now(), desistiu_por = (select auth.uid())
+  where id = v.id and ligado_em is null and arquivado_em is null;
   update public.codigos_acesso set arquivado_em = now() where id = v.codigo_id and usado_em is null and arquivado_em is null;
   select * into v from public.ligacoes_cadastro where id = v.id;
   return jsonb_build_object('situacao', case when v.ligado_em is null then 'desistida' else 'usada' end);
+end;
+$$;
+
+-- A linha do tempo da ficha: { so_presidencia, ligacoes }, a mais nova primeiro. so_presidencia: a pessoa dirige, e quem está
+-- olhando não é da presidência. O código nunca aparece de novo.
+create function interno.ligacoes_da_ficha(p_pessoa_id uuid)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  if (select interno.tenho_perfil('secretaria', 'presidencia')) is not true then
+    raise exception 'Só a secretaria ou a presidência ligam uma conta a um cadastro.' using errcode = '42501';
+  end if;
+  if not exists (select 1 from public.pessoas where id = p_pessoa_id and arquivado_em is null) then
+    raise exception 'Pessoa não encontrada.' using errcode = 'P0001';
+  end if;
+  return jsonb_build_object(
+    'so_presidencia', interno.tem_poder_de_direcao(p_pessoa_id) and (select interno.tenho_perfil('presidencia')) is not true,
+    'ligacoes', (
+      select coalesce(jsonb_agg(jsonb_build_object(
+        'id', l.id, 'estado', e.estado,
+        'conta_id', a.id, 'conta_email', a.email, 'conta_criada_em', a.criado_em,
+        'preparada_em', l.criado_em,
+        'preparada_por', (select q.nome from public.pessoas q where q.usuario_id = l.criado_por limit 1),
+        'conferidos', l.divergencias, 'em_maos', l.em_maos,
+        'expira_em', k.expira_em, 'ligado_em', l.ligado_em,
+        'encerrada_em', case e.estado when 'vencida' then k.expira_em when 'trocada' then k.arquivado_em else l.arquivado_em end,
+        'encerrada_por', (select q.nome from public.pessoas q where q.usuario_id = l.desistiu_por limit 1)
+      ) order by l.criado_em desc, l.id), '[]')
+      from public.ligacoes_cadastro l
+      join public.codigos_acesso k on k.id = l.codigo_id
+      join public.pessoas a on a.id = l.conta_pessoa_id
+      cross join lateral (select case
+        when l.ligado_em is not null and l.arquivado_em is null then 'ligada'
+        when l.ligado_em is not null then 'desfeita'
+        when l.arquivado_em is not null then 'desistida'
+        when k.expira_em <= coalesce(k.arquivado_em, now()) then 'vencida'
+        when k.arquivado_em is not null then 'trocada'
+        else 'esperando' end as estado) e
+      where l.pessoa_id = p_pessoa_id));
+end;
+$$;
+
+-- O cadastro que nasceu com a conta e foi arquivado quando a pessoa digitou o código: só para consulta
+create function interno.cadastro_arquivado(p_ligacao_id uuid)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v public.ligacoes_cadastro;
+begin
+  if (select interno.tenho_perfil('secretaria', 'presidencia')) is not true then
+    raise exception 'Só a secretaria ou a presidência veem o cadastro arquivado.' using errcode = '42501';
+  end if;
+  select * into v from public.ligacoes_cadastro where id = p_ligacao_id and ligado_em is not null and arquivado_em is null;
+  if not found then
+    raise exception 'Ligação não encontrada.' using errcode = 'P0001';
+  end if;
+  return (
+    select jsonb_build_object(
+      'ficha', jsonb_build_object('nome', s.nome, 'numero', (
+        select a.numero_registro from public.associados a
+        where a.pessoa_id = s.id and a.arquivado_em is null order by a.criado_em desc limit 1)),
+      'aberto_em', c.criado_em, 'arquivado_em', c.arquivado_em,
+      'dados', jsonb_build_object('nome', c.nome, 'cpf', interno.cpf_para_conferir(c.cpf), 'nome_mae', c.nome_mae,
+        'nome_pai', c.nome_pai, 'telefone', c.telefone, 'email', c.email),
+      'pedido', (
+        select jsonb_build_object('id', p.id, 'situacao', p.situacao, 'enviado_em', p.enviado_em, 'decisao_em', p.decisao_em)
+        from public.pedidos_associacao p where p.pessoa_id = c.id order by p.criado_em desc limit 1),
+      'tem_foto', c.foto_caminho is not null
+        or exists (select 1 from public.pedidos_associacao p where p.pessoa_id = c.id and p.foto_caminho is not null),
+      'tem_documento', exists (select 1 from public.pedidos_associacao p where p.pessoa_id = c.id and p.comprovante_caminho is not null),
+      'termo_em', (select max(t.criado_em) from public.termo_aceites t where t.pessoa_id = c.id))
+    from public.pessoas c, public.pessoas s where c.id = v.conta_pessoa_id and s.id = v.pessoa_id);
 end;
 $$;
 
@@ -323,8 +444,10 @@ $$;
 -- ---------------------------------------------------------------------
 -- 6. A pessoa digita o código
 --    { situacao: 'invalido' }: não existe, venceu, já foi usado, foi trocado ou não é desta conta. Sempre a mesma resposta.
---    { situacao: 'conferir' }: é desta conta, mas algo mudou depois do preparo; a secretaria confere e prepara de novo.
---    { situacao: 'ligada', nome, numero, pedido }: pedido = havia um pedido de associação aberto, encerrado aqui.
+--    { situacao: 'espera' }: no quinto erro em 15 minutos, e daí até eles passarem, também para o código certo.
+--    { situacao: 'conferir', pedido }: é desta conta, mas algo mudou depois do preparo; a secretaria confere e prepara de novo.
+--      pedido = há um pedido de associação esperando a resposta, que continua como estava.
+--    { situacao: 'ligada', pessoa_id, nome, numero, pedido }: pedido = havia um pedido de associação aberto, encerrado aqui.
 -- ---------------------------------------------------------------------
 create function interno.usar_codigo_ligado(p_codigo text)
 returns jsonb
@@ -337,6 +460,7 @@ declare
   v         public.ligacoes_cadastro;
   v_nome    text;
   v_pedido  boolean;
+  v_erros   integer;
 begin
   if v_usuario is null then
     raise exception 'Entre no sistema para usar o código.' using errcode = '42501';
@@ -354,9 +478,10 @@ begin
     return interno.resposta_da_ligacao(v);
   end if;
 
-  if (select count(*) from public.tentativas_codigo t
-      where t.usuario_id = v_usuario and t.criado_em > now() - interval '15 minutes') >= 5 then
-    raise exception 'Você errou o código 5 vezes. Espere 15 minutos e tente de novo.' using errcode = 'P0001';
+  select count(*) into v_erros from public.tentativas_codigo t
+  where t.usuario_id = v_usuario and t.criado_em > now() - interval '15 minutes';
+  if v_erros >= 5 then
+    return jsonb_build_object('situacao', 'espera');
   end if;
 
   if v.id is not null then
@@ -378,12 +503,14 @@ begin
       and a.usuario_id = v_usuario and a.arquivado_em is null
   ) is not true then
     insert into public.tentativas_codigo (usuario_id) values (v_usuario);
-    return jsonb_build_object('situacao', 'invalido');
+    return jsonb_build_object('situacao', case when v_erros = 4 then 'espera' else 'invalido' end);
   end if;
 
   if cardinality(interno.o_que_impede_ligar(v.conta_pessoa_id)) > 0
      or not interno.campos_que_brigam(interno.comparar_cadastros(v.conta_pessoa_id, v.pessoa_id)) <@ v.divergencias then
-    return jsonb_build_object('situacao', 'conferir');
+    return jsonb_build_object('situacao', 'conferir', 'pedido', exists (
+      select 1 from public.pedidos_associacao
+      where pessoa_id = v.conta_pessoa_id and situacao in ('enviado', 'pendencia', 'aguardando_assembleia') and arquivado_em is null));
   end if;
 
   -- a própria pessoa desiste do pedido de associação aberto: ela já é do COMEP pelo cadastro da secretaria
@@ -425,6 +552,7 @@ set search_path = ''
 as $$
   select jsonb_build_object(
     'situacao', 'ligada',
+    'pessoa_id', p.pessoa_id,
     'nome', (select s.nome from public.pessoas s where s.id = p.pessoa_id),
     'numero', (select a.numero_registro from public.associados a
                where a.pessoa_id = p.pessoa_id and a.arquivado_em is null order by a.criado_em desc limit 1),
@@ -904,8 +1032,15 @@ $$;
 -- ---------------------------------------------------------------------
 create function public.contas_para_ligar(p_pessoa_id uuid)
 returns jsonb language sql stable security invoker set search_path = '' as $$ select interno.contas_para_ligar(p_pessoa_id); $$;
-create function public.preparar_ligacao(p_pessoa_id uuid, p_conta_id uuid, p_conferidas text[], p_confirmo_a_pessoa boolean default false)
-returns jsonb language sql security invoker set search_path = '' as $$ select interno.preparar_ligacao(p_pessoa_id, p_conta_id, p_conferidas, p_confirmo_a_pessoa); $$;
+create function public.preparar_ligacao(
+  p_pessoa_id uuid, p_conta_id uuid, p_conferidas text[], p_confirmo_a_pessoa boolean default false, p_em_maos boolean default false)
+returns jsonb language sql security invoker set search_path = '' as $$
+  select interno.preparar_ligacao(p_pessoa_id, p_conta_id, p_conferidas, p_confirmo_a_pessoa, p_em_maos);
+$$;
+create function public.ligacoes_da_ficha(p_pessoa_id uuid)
+returns jsonb language sql stable security invoker set search_path = '' as $$ select interno.ligacoes_da_ficha(p_pessoa_id); $$;
+create function public.cadastro_arquivado(p_ligacao_id uuid)
+returns jsonb language sql stable security invoker set search_path = '' as $$ select interno.cadastro_arquivado(p_ligacao_id); $$;
 create function public.desistir_ligacao(p_ligacao_id uuid)
 returns jsonb language sql security invoker set search_path = '' as $$ select interno.desistir_ligacao(p_ligacao_id); $$;
 create function public.usar_codigo_ligado(p_codigo text)
@@ -914,23 +1049,32 @@ returns jsonb language sql security invoker set search_path = '' as $$ select in
 revoke all on function interno.o_que_impede_ligar(uuid) from public;
 revoke all on function interno.comparar_cadastros(uuid, uuid) from public;
 revoke all on function interno.campos_que_brigam(jsonb) from public;
+revoke all on function interno.cpf_para_conferir(text) from public;
 revoke all on function interno.resposta_da_ligacao(public.ligacoes_cadastro) from public;
 revoke all on function interno.contas_para_ligar(uuid) from public;
-revoke all on function interno.preparar_ligacao(uuid, uuid, text[], boolean) from public;
+revoke all on function interno.preparar_ligacao(uuid, uuid, text[], boolean, boolean) from public;
+revoke all on function interno.ligacoes_da_ficha(uuid) from public;
+revoke all on function interno.cadastro_arquivado(uuid) from public;
 revoke all on function interno.desistir_ligacao(uuid) from public;
 revoke all on function interno.usar_codigo_ligado(text) from public;
 revoke all on function interno.meus_cadastros() from public;
 grant execute on function interno.contas_para_ligar(uuid) to authenticated;
-grant execute on function interno.preparar_ligacao(uuid, uuid, text[], boolean) to authenticated;
+grant execute on function interno.preparar_ligacao(uuid, uuid, text[], boolean, boolean) to authenticated;
+grant execute on function interno.ligacoes_da_ficha(uuid) to authenticated;
+grant execute on function interno.cadastro_arquivado(uuid) to authenticated;
 grant execute on function interno.desistir_ligacao(uuid) to authenticated;
 grant execute on function interno.usar_codigo_ligado(text) to authenticated;
 grant execute on function interno.meus_cadastros() to authenticated;
 
 revoke all on function public.contas_para_ligar(uuid) from public, anon;
-revoke all on function public.preparar_ligacao(uuid, uuid, text[], boolean) from public, anon;
+revoke all on function public.preparar_ligacao(uuid, uuid, text[], boolean, boolean) from public, anon;
+revoke all on function public.ligacoes_da_ficha(uuid) from public, anon;
+revoke all on function public.cadastro_arquivado(uuid) from public, anon;
 revoke all on function public.desistir_ligacao(uuid) from public, anon;
 revoke all on function public.usar_codigo_ligado(text) from public, anon;
 grant execute on function public.contas_para_ligar(uuid) to authenticated;
-grant execute on function public.preparar_ligacao(uuid, uuid, text[], boolean) to authenticated;
+grant execute on function public.preparar_ligacao(uuid, uuid, text[], boolean, boolean) to authenticated;
+grant execute on function public.ligacoes_da_ficha(uuid) to authenticated;
+grant execute on function public.cadastro_arquivado(uuid) to authenticated;
 grant execute on function public.desistir_ligacao(uuid) to authenticated;
 grant execute on function public.usar_codigo_ligado(text) to authenticated;
