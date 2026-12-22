@@ -1,5 +1,5 @@
 // Fase 4.1 — Assembleias (AGO, AGE) e reuniões mensais: preparar, convocar, cancelar e o site.
-import { cliente, falha, ok, type Resultado } from './cliente'
+import { cliente, contar, falha, ok, type Resultado } from './cliente'
 
 export type TipoEncontro = 'ago' | 'age' | 'reuniao_mensal'
 export type SituacaoEncontro = 'agendado' | 'convocado' | 'realizado' | 'cancelado'
@@ -314,6 +314,20 @@ export async function listarJustificativas(): Promise<Resultado<JustificativaPar
     .limit(200)
     .returns<JustificativaParaDecidir[]>()
   return error ? falha(error) : ok(data)
+}
+
+/**
+ * Quantas justificativas esperam a decisão, também as que já saíram da lista das últimas 200. As de encontro arquivado
+ * (que a pessoa não vê mais) ficam de fora, como na tela.
+ */
+export async function contarJustificativasPendentes(): Promise<Resultado<number>> {
+  return contar(
+    cliente()
+      .from('justificativas_falta')
+      .select('id, encontros!inner(id)', { count: 'exact', head: true })
+      .eq('situacao', 'pendente')
+      .is('arquivado_em', null),
+  )
 }
 
 export async function decidirJustificativa(id: string, aceita: boolean, motivo: string): Promise<Resultado<null>> {

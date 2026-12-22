@@ -80,3 +80,13 @@ export async function porLotes<T>(
   const comErro = respostas.find((r) => r.error)
   return comErro?.error ? falha(comErro.error) : ok(respostas.flatMap((r) => r.data ?? []))
 }
+
+/**
+ * Quantas linhas a consulta tem, contadas no banco (select com count: 'exact' e head: true), sem trazer nenhuma.
+ * Sem o número na resposta, é falha, nunca zero.
+ */
+export async function contar(consulta: PromiseLike<{ count: number | null; error: ErroDoBanco }>): Promise<Resultado<number>> {
+  const { count, error } = await consulta
+  if (error) return falha(error)
+  return count === null ? falha({ message: 'A contagem não veio na resposta.' }) : ok(count)
+}

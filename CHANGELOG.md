@@ -84,6 +84,7 @@ Depois da reunião de 14/12/2026:
 - **As telas de Igrejas e do Financeiro pedem menos do servidor** (issues #220 e #223): a situação das igrejas, a lista de quem está em dia e os números no alto do Financeiro fazem a conta de uma vez, em vez de ministro por ministro, e a situação dos avisos acha mais depressa os da semana. Os números são os mesmos de antes.
 - **O Início e as telas de um ministro pedem menos do servidor** (issue #221): o Início, a ficha, Meu perfil, Como pagar, Minhas mensalidades e os pagamentos do ministro buscam só a situação da contribuição daquela pessoa, e não a de todos. No Início e em Contribuições, o que aparece em dois lugares da tela é buscado uma vez. Nada muda no que cada um vê.
 - **O Caixa, os comprovantes, a prestação de contas e o Conselho Fiscal pedem menos do servidor** (issue #222): essas telas buscam só os nomes que mostram, em vez de passar pela lista de todas as pessoas do Financeiro. Os nomes, e quem pode vê-los, são os mesmos de antes.
+- **"Autorizadas neste mês", em Financeiro › Despesas, soma todas as despesas do mês** (issue #228), e não só as últimas 100. No menu e no Início, os números das justificativas de falta, dos empréstimos e dos pedidos de correção contam também os mais antigos.
 
 Da Onda 1, que não vai à produção na semana da reunião:
 

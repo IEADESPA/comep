@@ -7,11 +7,11 @@ import { emBreve, ITENS_MENU, perfisEfetivos, podeVer } from '../componentes/men
 import { despesasAguardando } from '../dados/caixa'
 import { falha, ok, type Resultado } from '../dados/cliente'
 import { listarEsclarecimentos, mesesDoConselho } from '../dados/conselhoFiscal'
-import { listarEncontros, minhaParticipacao, minhasFaltas, SIGLA_DO_TIPO, listarJustificativas } from '../dados/encontros'
+import { contarJustificativasPendentes, listarEncontros, minhaParticipacao, minhasFaltas, SIGLA_DO_TIPO } from '../dados/encontros'
 import { listarEventos } from '../dados/eventos'
 import { cobrancasEmAbertoDe, exercicioDe, informesPendentes, situacaoDe } from '../dados/financeiro'
-import { listarDuvidasQuemPreside, listarPedidosCorrecao, minhaIgreja } from '../dados/igrejas'
-import { listarEmprestimos } from '../dados/patrimonio'
+import { contarCorrecoesPendentes, listarDuvidasQuemPreside, minhaIgreja } from '../dados/igrejas'
+import { contarEmprestimosParaCuidar } from '../dados/patrimonio'
 import { contarPedidosParaAnalisar } from '../dados/pedidos'
 import { listarPedidosAge } from '../dados/pedidosAge'
 import type { MinhaConta, Perfil } from '../dados/perfis'
@@ -132,9 +132,9 @@ export async function paraVoce(conta: MinhaConta, leituras = leiturasDoInicio(co
     buscar(ministro && vejo('/eventos', perfis), 'os eventos', leituras.eventos),
     buscar(cadastro, 'os pedidos de associação', contarPedidosParaAnalisar),
     buscar(cadastro, 'os pedidos de troca de igreja', trocasPendentes),
-    buscar(cadastro, 'os pedidos de correção no cadastro', () => listarPedidosCorrecao({ pendentes: true })),
-    buscar(cadastro && vejo('/assembleias', perfis), 'as justificativas de falta', listarJustificativas),
-    buscar(cadastro && vejo('/patrimonio', perfis), 'os empréstimos do patrimônio', listarEmprestimos),
+    buscar(cadastro, 'os pedidos de correção no cadastro', () => contarCorrecoesPendentes()),
+    buscar(cadastro && vejo('/assembleias', perfis), 'as justificativas de falta', contarJustificativasPendentes),
+    buscar(cadastro && vejo('/patrimonio', perfis), 'os empréstimos do patrimônio', () => contarEmprestimosParaCuidar(hoje)),
     buscar(tem(perfis, 'presidencia'), 'as despesas para autorizar', despesasAguardando),
     buscar(financas, 'os comprovantes de pagamento', informesPendentes),
     buscar(tem(perfis, 'conselho_fiscal'), 'os meses para o Conselho Fiscal analisar', () => mesesDoConselho(exercicioDe(hoje))),
@@ -186,20 +186,17 @@ export async function paraVoce(conta: MinhaConta, leituras = leiturasDoInicio(co
     contagem('conselho-perguntas', 'financas', 'aviso', n, 'pergunta do Conselho Fiscal para responder', 'perguntas do Conselho Fiscal para responder', '/conselho-fiscal/esclarecimentos')
   }
   if (emprestimos) {
-    const esperando = emprestimos.filter((e) => e.situacao === 'solicitado').length
-    const atrasados = emprestimos.filter((e) => e.situacao === 'retirado' && e.devolucao < hoje).length
-    contagem('emprestimos', 'financas', 'patrimonio', esperando, 'pedido de empréstimo para aprovar', 'pedidos de empréstimo para aprovar', '/patrimonio/pedidos')
-    contagem('devolucoes', 'financas', 'patrimonio', atrasados, 'empréstimo com a devolução atrasada', 'empréstimos com a devolução atrasada', '/patrimonio/pedidos')
+    contagem('emprestimos', 'financas', 'patrimonio', emprestimos.paraAprovar, 'pedido de empréstimo para aprovar', 'pedidos de empréstimo para aprovar', '/patrimonio/pedidos')
+    contagem('devolucoes', 'financas', 'patrimonio', emprestimos.atrasados, 'empréstimo com a devolução atrasada', 'empréstimos com a devolução atrasada', '/patrimonio/pedidos')
   }
   if (trocas) {
     contagem('trocas', 'pessoas', 'igreja', trocas.length, 'pedido de troca de igreja para decidir', 'pedidos de troca de igreja para decidir', '/ministros/correcoes')
   }
-  if (correcoes) {
-    contagem('correcoes', 'pessoas', 'ministros', correcoes.length, 'pedido de correção no cadastro', 'pedidos de correção no cadastro', '/ministros/correcoes')
+  if (correcoes !== null) {
+    contagem('correcoes', 'pessoas', 'ministros', correcoes, 'pedido de correção no cadastro', 'pedidos de correção no cadastro', '/ministros/correcoes')
   }
-  if (justificativas) {
-    const n = justificativas.filter((j) => j.situacao === 'pendente').length
-    contagem('justificativas', 'assembleias', 'assembleia', n, 'justificativa de falta para decidir', 'justificativas de falta para decidir', '/assembleias/faltas')
+  if (justificativas !== null) {
+    contagem('justificativas', 'assembleias', 'assembleia', justificativas, 'justificativa de falta para decidir', 'justificativas de falta para decidir', '/assembleias/faltas')
   }
   if (pedidosAge && cadastro) {
     for (const p of pedidosAge.filter((x) => x.situacao === 'atingido')) {

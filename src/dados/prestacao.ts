@@ -49,14 +49,13 @@ export type ContribuicaoIgreja = {
 }
 
 export async function contribuicoesPorIgreja(exercicio: number): Promise<Resultado<ContribuicaoIgreja[]>> {
-  // a mesma ordem da função do banco: a que mais deve primeiro (uma linha por nome de igreja)
-  return todasAsLinhas<ContribuicaoIgreja>((de, ate) =>
-    cliente()
-      .rpc('contribuicoes_por_igreja', { p_exercicio: exercicio })
-      .order('vencido', { ascending: false })
-      .order('igreja')
-      .range(de, ate),
+  // as páginas saem pelo nome da igreja, que não muda no meio da leitura (o valor vencido muda com um pagamento)
+  const todas = await todasAsLinhas<ContribuicaoIgreja>((de, ate) =>
+    cliente().rpc('contribuicoes_por_igreja', { p_exercicio: exercicio }).order('igreja').range(de, ate),
   )
+  if (todas.erro !== null) return todas
+  // a ordem da função do banco: a que mais deve primeiro
+  return ok(todas.dados.sort((a, b) => Number(b.vencido) - Number(a.vencido)))
 }
 
 /** Lançamentos do exercício inteiro (abril a março), para o mês a mês e a planilha. */

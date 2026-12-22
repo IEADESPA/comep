@@ -1,7 +1,7 @@
 // Fase 5.5.1 — Patrimônio e empréstimo às igrejas (Art. 18; PROJETO.md, seção 4.12).
 // Os bens do COMEP, o pedido da igreja (com o termo de compromisso), a agenda, a aprovação, a retirada e a devolução.
 import { completarPessoa, idsSemPessoa } from '../utilitarios/nomes'
-import { cliente, falha, ok, type Resultado } from './cliente'
+import { cliente, contar, falha, ok, type Resultado } from './cliente'
 import { nomesNoFinanceiro } from './nomesNoFinanceiro'
 
 export type FormaAquisicao = 'compra' | 'doacao' | 'legado' | 'outro'
@@ -183,6 +183,21 @@ export async function listarEmprestimos(): Promise<Resultado<Emprestimo[]>> {
     .limit(300)
     .returns<Emprestimo[]>()
   return error ? falha(error) : comNomeDeQuemPediu(data)
+}
+
+const contarEmprestimos = (situacao: SituacaoEmprestimo) => cliente().from('emprestimos').select('id', { count: 'exact', head: true }).eq('situacao', situacao)
+
+/** Quantos pedidos de empréstimo esperam a aprovação, também os que já saíram da lista dos últimos 300. */
+export async function contarEmprestimosParaAprovar(): Promise<Resultado<number>> {
+  return contar(contarEmprestimos('solicitado'))
+}
+
+/** Os que esperam a aprovação e os retirados que já passaram do dia de devolver. */
+export async function contarEmprestimosParaCuidar(hoje: string): Promise<Resultado<{ paraAprovar: number; atrasados: number }>> {
+  const [paraAprovar, atrasados] = await Promise.all([contarEmprestimosParaAprovar(), contar(contarEmprestimos('retirado').lt('devolucao', hoje))])
+  if (paraAprovar.erro !== null) return paraAprovar
+  if (atrasados.erro !== null) return atrasados
+  return ok({ paraAprovar: paraAprovar.dados, atrasados: atrasados.dados })
 }
 
 export async function buscarEmprestimo(id: string): Promise<Resultado<Emprestimo | null>> {
