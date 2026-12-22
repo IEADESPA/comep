@@ -45,7 +45,7 @@ Organizar a gestão do Conselho em um único sistema gratuito, instalável no no
 | **Tesouraria** | 1º e 2º tesoureiros (Art. 12, §6º e §7º) | Conferir/confirmar pagamentos; lançar entradas e saídas; preparar o balanço anual e os relatórios |
 | **Presidência** | Presidente e vice-presidente (Art. 12, §2º e §3º) | Visualizar tudo; convocar assembleias; **autorizar despesas** (Art. 12, §2º, VI); assinar atas com o 1º secretário; gerenciar perfis de acesso |
 | **Secretário Executivo** | Art. 12, §8º | Expediente: o acesso da secretaria e da tesouraria (14/11/2026); responsável pelos eventos do Conselho (Fase 5) |
-| **Conselho Fiscal** | Membros eleitos (Art. 12 e 14) | Ver todo o financeiro (só leitura) e registrar o **parecer anual sobre as contas** (Art. 14). ✅ Fase 2.3 |
+| **Conselho Fiscal** | Membros eleitos (Art. 12 e 14) | Ver todo o financeiro, com os recibos dos ministros e das igrejas (só leitura), e registrar o **parecer anual sobre as contas** (Art. 14). ✅ Fase 2.3 |
 | **Administrador técnico** | 1–2 pessoas de confiança (da IEADESPA nesta fase) | Configurações, backups e manutenção (sem poder apagar histórico) |
 
 > Uma pessoa pode ter mais de um perfil (ex.: um presidente de igreja que também é tesoureiro do Conselho).
@@ -114,6 +114,7 @@ Organizar a gestão do Conselho em um único sistema gratuito, instalável no no
 
   O sistema pede a confirmação antes de registrar o desligamento ou o falecimento: o registro não se desfaz pela tela.
 - **Readmissão** (decisão da diretoria de 25/11/2026; construída depois do lançamento de 03/12): o desligado que volta pela assembleia fica com o **mesmo número de registro**. Os dados que o processo da LGPD já tiver apagado não voltam.
+- **Quem arquiva a ficha** (decisão da coordenação do projeto, 22/12/2026): a secretaria ou a presidência, sempre outra pessoa, e nunca a própria. A regra é do banco, e a ficha mostra a frase no lugar do botão. Quem é da diretoria e quer sair pede à presidência.
 - **Quem vê o cadastro** (decisão de 25/11/2026, LGPD): a secretaria e a presidência veem a ficha inteira. A tesouraria e o Conselho Fiscal veem **só o nome e o número de registro**, e só de quem aparece no financeiro (quem tem cobrança, pagamento informado ou plano, e quem lançou, conferiu ou assinou alguma coisa do financeiro); nada de e-mail, telefone ou observações da secretaria.
 - Ao cadastrar um ministro, o sistema avisa se já existe alguém com o mesmo nome, e-mail ou telefone, e pede a confirmação antes de gravar (decisão de 25/11/2026). O CPF repetido o banco já recusa.
 - Histórico de igrejas e de títulos; pedido de troca de igreja.
@@ -339,7 +340,7 @@ Decisões de 12/11/2026 (administrador técnico, com base na credencial que já 
 ### 4.9 Auditoria e segurança
 
 - Registro automático de toda criação/alteração/arquivamento.
-- Tela de auditoria para presidência e administrador técnico: a busca por pessoa, igreja ou assunto (acha todo registro que mostra o nome, em qualquer ligação; não procura dentro dos textos compridos), o período (Hoje, Esta semana, que começa no domingo, e Este mês; depois, os mais antigos), cada registro numa frase em português (quando, quem, onde e o que fez) e "O antes e o depois" (aprovada em 21/11/2026; construída na issue #180). Toda área, campo ou código novo que o banco registra precisa de nome em `src/dados/nomesDaAuditoria.ts`: sem ele, um teste falha. Os dados das pessoas aparecem a quem lê o cadastro delas (a presidência); o administrador técnico vê que o dado existe, sem o valor.
+- Tela de auditoria para presidência e administrador técnico: a busca por pessoa, igreja ou assunto (acha todo registro que mostra o nome, em qualquer ligação; não procura dentro dos textos compridos), o período (Hoje, Esta semana, que começa no domingo, e Este mês; depois, os mais antigos), cada registro numa frase em português (quando, quem, onde e o que fez) e "O antes e o depois" (aprovada em 21/11/2026; construída na issue #180). Toda área, campo ou código novo que o banco registra precisa de nome em `src/dados/nomesDaAuditoria.ts`: sem ele, um teste falha. O registro inteiro é da presidência; o administrador técnico vê que houve uma mudança, onde e quando, e procura só pelo assunto (decisão da coordenação do projeto, 22/12/2026).
 - **O termo de uso de dados (LGPD; Fase 5.5, entrega 5.5.16; rodadas 19, 20 e 22):**
   - Quem é do COMEP (tem perfil de acesso) vê o termo **na tela inteira logo depois de entrar**, até aceitar a versão que vale: o resumo em 9 pontos, o termo completo em 10 partes (para ler e baixar) e o **dado sensível** — a fé, que a LGPD protege (art. 11, I) — com o consentimento destacado. Sem marcar o consentimento, não se aceita. "Agora não" deixa usar o sistema e pergunta de novo no próximo acesso, **por 7 dias** contados do primeiro "Agora não" daquela versão (nunca antes de a versão valer há 7 dias); a tela diz até que dia. Depois disso, o sistema só abre com o termo aceito: o "Agora não" vira "Sair do sistema", e a faixa explica que não querer aceitar é pedir o desligamento (rodada 38, termo-lgpd-3, aprovada em 27/11/2026).
   - O opcional é escolha separada: receber avisos pelo WhatsApp e aparecer na lista de aniversariantes. Os dois nascem desmarcados e, sem escolha, valem "não" (11.8). A pessoa muda depois em Meu perfil › Privacidade.
@@ -443,7 +444,7 @@ Pedido do usuário em 17/11/2026: votações e enquetes pelo celular, também du
 - `pedidos_associacao` — pedidos do formulário, análise da diretoria, assembleia que aprovou, aceites do associado e do diretor ✅ criada
 - `codigos_acesso` — códigos de primeiro acesso e de nova senha (o código em si fica só como resumo, numa tabela interna) ✅ criada
 - `desligamentos` — motivo (Art. 8º, I a V), a votação que decidiu (ou o falecimento) e a data ✅ criada
-- Arquivos (fotos e comprovantes): Storage, bucket privado `documentos`, uma pasta por pessoa; ninguém sobrescreve nem apaga ✅ criado
+- Arquivos (fotos e comprovantes): Storage, bucket privado `documentos`, uma pasta por pessoa; ninguém sobrescreve nem apaga ✅ criado. O comprovante de pagamento, veem a própria pessoa, a tesouraria, a presidência e o Conselho Fiscal; a secretaria vê os documentos do cadastro (22/12/2026)
 - `valores_contribuicao` (seção acima) e `config_financeiro` — valores com vigência e dias de vencimento ✅ criadas
 - `planos_contribuicao` — mensal ou anual, por associado e exercício ✅ criada
 - `cobrancas` — mensalidades e anuidades de cada associado (valor, vencimento, situação, pagamento) ✅ criada
