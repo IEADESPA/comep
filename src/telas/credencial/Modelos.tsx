@@ -184,7 +184,7 @@ export function GaleriaModelos() {
   const [novo, setNovo] = useState(false)
   const sub =
     carga.situacao === 'ok'
-      ? `${carga.dados.modelos.length} modelos · ${carga.dados.associados} associados · ${carga.dados.fim_mandato ? `válidas até ${formatarData(carga.dados.fim_mandato)}` : 'válidas enquanto ativo'}`
+      ? `${carga.dados.modelos.length} modelos · ${carga.dados.associados} associados · ${carga.dados.fim_mandato ? `válidas até ${formatarData(carga.dados.fim_mandato)}` : 'válidas enquanto o associado estiver ativo'}`
       : 'Um modelo de credencial para cada grupo'
   return (
     <div className="tela-nova">

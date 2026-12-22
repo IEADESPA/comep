@@ -247,7 +247,12 @@ test('a diretoria preenche os dados do COMEP e o site mostra; o que está vazio 
 test('credencial: corrigir a data do mandato e, à parte, registrar a posse da nova diretoria (com confirmação)', async ({ page }) => {
   test.skip(emBreve('/credenciais'), 'Credenciais: "Em breve" no lançamento (src/componentes/menu.ts)')
   // saiu de Configurações para o módulo Credenciais › Validade e verso (telas novas, Fase 5.5); as Configurações em
-  // cartões (configuracoes-2) não têm mais o atalho
+  // cartões (configuracoes-2) não têm mais o atalho. A posse só aparece com o fim do mandato informado: aqui a resposta
+  // traz uma data fictícia, seja qual for a do comep-teste (nada se grava)
+  await page.route('**/rest/v1/config_credencial*', async (rota) => {
+    const resposta = await rota.fetch()
+    await rota.fulfill({ response: resposta, json: { ...((await resposta.json()) as object), fim_mandato: '2029-12-31' } })
+  })
   await page.goto('credenciais/validade')
   await expect(page).toHaveURL(/\/credenciais\/validade$/)
   const secao = page.getByRole('region', { name: 'Validade das credenciais', exact: true })

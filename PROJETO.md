@@ -197,6 +197,7 @@ Organizar a gestão do Conselho em um único sistema gratuito, instalável no no
   - **o lançamento gravado não muda** (o valor, a conta, a data, a categoria e a origem). Para corrigir, cancela-se com o motivo e lança-se de novo. Nada se apaga;
   - **item pago num módulo tem sempre o lançamento** (restrições no banco): a contribuição paga, a inscrição paga e o modelo exclusivo pago;
   - **cancelar o lançamento devolve a origem para "a pagar"**: a contribuição volta para "em aberto", a inscrição volta a esperar o pagamento, o modelo exclusivo volta a esperar o pagamento e a compra deixa de estar ligada ao bem;
+  - **outra pessoa estorna**: ninguém cancela no Caixa a própria contribuição, nem o pagamento do modelo exclusivo da igreja em que é parte; outra pessoa da tesouraria ou da presidência faz (22/12/2026, a mesma regra de conferir, registrar e cancelar a cobrança);
   - **cancelar a origem paga estorna o lançamento**: a inscrição paga só a tesouraria ou a presidência cancelam, com o motivo;
   - **o evento lança a própria despesa** (para a autorização do presidente, como as outras, só com o orçamento aprovado) **e a própria receita avulsa** (patrocínio, oferta);
   - **o extrato mostra de onde veio cada valor**, com o link para a origem e o filtro por origem. O mês do Conselho Fiscal também mostra a origem. Os números dos módulos são lidos do caixa: a fonte é uma só;
@@ -213,6 +214,7 @@ Decisões de 12/11/2026 (administrador técnico, com base na credencial que já 
   - **física:** impressa em papel e **plastificada**. A de PVC fica para depois (é cara e desnecessária agora).
 - **Validade: o fim do mandato da diretoria em curso** *(revisto em 13/11/2026)*:
   - a credencial traz **"Válida até"** com essa data;
+  - sem a data informada, ela diz **"Válida enquanto associado ativo"** *(22/12/2026, texto a confirmar pela diretoria)*;
   - a **digital** passa sozinha para o mandato seguinte: na posse da nova diretoria, o sistema emite outra, com novo QR Code;
   - a **impressa** vale até a data que está nela. **Depois da posse da nova diretoria, é preciso imprimir de novo**; passada a data, o QR Code da antiga mostra "vencida";
   - o QR Code abre a página pública de validação, que mostra a situação **de agora**:
@@ -1033,7 +1035,7 @@ Criar não basta: cada fase precisa ser **testada, corrigida e aprovada no ambie
 | **1. Verificação automática** | Lint, testes das regras do banco (RLS, nada se apaga, auditoria) e build rodam em todo pull request. O GitHub **bloqueia** a aprovação se algo falhar | Automático (GitHub Actions) | Verificação verde no pull request |
 | **2. Revisão técnica no banco de teste** | Migração aplicada **primeiro** no `comep-teste`; conferência das tabelas, regras e gatilhos; verificador de segurança do Supabase sem alertas; teste de fora como visitante sem login | Claude Code + administrador técnico | Resultado registrado no arquivo de revisão da fase |
 | **3. Teste de uso no ambiente de teste** | **Testes de ponta a ponta automáticos**: um navegador de verdade usa o app ligado ao banco de teste, com usuários **fictícios** de cada perfil, em tamanho de computador e de celular. Rodam em todo pull request, e o GitHub bloqueia a aprovação se falharem. Cada fase acrescenta os testes das suas telas. Junto vem a conferência visual (fotos das telas). Problema encontrado → corrige → testa de novo | Claude Code (não precisa de roteiro manual — decisão de 11/11/2026) | Testes verdes no pull request e lista de problemas em `docs/revisoes/fase-N.md` |
-| **4. Aceite e lançamento** | Aceite registrado; a mesma migração aplicada no `comep-producao`; publicação; conferência rápida em produção (entrar, ver o menu, abrir uma tela de cada perfil) | Administrador técnico + presidência (aceite das regras do estatuto) | Aceite com data no arquivo de revisão e a versão marcada no GitHub (ex.: `v1.0`) |
+| **4. Aceite e lançamento** | Aceite registrado; a mesma migração aplicada no `comep-producao`; publicação; conferência rápida em produção (entrar, ver o menu, abrir uma tela de cada perfil) | Administrador técnico + presidência (aceite das regras do estatuto) | Aceite com data no arquivo de revisão e a versão marcada no GitHub (ex.: `v1.0.0`) |
 
 ### 14.2 Gravidade dos problemas encontrados
 

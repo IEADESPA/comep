@@ -1,6 +1,6 @@
 // Pedido de associação (Art. 7º) e arquivos (foto e comprovante) no Storage.
 import type { Parecido } from './associados'
-import { cliente, falha, ok, type Resultado } from './cliente'
+import { cliente, contar, falha, ok, todasAsLinhas, type Resultado } from './cliente'
 import { gravarIdentidade, lerIdentidade, type IdentidadeGravada } from './credencial'
 import { semInvisiveis } from '../utilitarios/textoLimpo'
 import { erroDaAprovacaoNaCarga } from '../utilitarios/cargaInicial'
@@ -194,28 +194,26 @@ export async function meusDados(pessoaId: string): Promise<Resultado<MeusDadosBa
 // ---------- Secretaria / presidência ----------
 
 export async function listarPedidos(): Promise<Resultado<Pedido[]>> {
-  const { data, error } = await cliente()
-    .from('pedidos_associacao')
-    .select(CAMPOS_PEDIDO)
-    .is('arquivado_em', null)
-    .order('enviado_em', { ascending: true })
-    .returns<Pedido[]>()
-  return error ? falha(error) : ok(data)
+  return todasAsLinhas((de, ate) =>
+    cliente()
+      .from('pedidos_associacao')
+      .select(CAMPOS_PEDIDO)
+      .is('arquivado_em', null)
+      .order('enviado_em', { ascending: true })
+      .order('id')
+      .range(de, ate)
+      .returns<Pedido[]>(),
+  )
 }
 
 /**
  * Quantos pedidos esperam a análise da diretoria (situação "enviado"): o número do menu e do Início. Conta no banco, sem
  * baixar a lista inteira com as pessoas e os itens (no comep-teste, 9 ms em vez de 234 ms, a cada troca de tela).
- * Sem a contagem na resposta, é falha (o número fica em branco), nunca zero.
  */
 export async function contarPedidosParaAnalisar(): Promise<Resultado<number>> {
-  const { count, error } = await cliente()
-    .from('pedidos_associacao')
-    .select('id', { count: 'exact', head: true })
-    .eq('situacao', 'enviado')
-    .is('arquivado_em', null)
-  if (error) return falha(error)
-  return count === null ? falha({ message: 'A contagem dos pedidos não veio na resposta.' }) : ok(count)
+  return contar(
+    cliente().from('pedidos_associacao').select('id', { count: 'exact', head: true }).eq('situacao', 'enviado').is('arquivado_em', null),
+  )
 }
 
 export async function buscarPedido(id: string): Promise<Resultado<Pedido | null>> {

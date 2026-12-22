@@ -2,7 +2,7 @@
 // que veio no pedido e abrir o arquivo para conferir, pela sessão de quem confere (sem link público, sem baixar).
 // As regras valem no banco e nas regras dos baldes (supabase/migrations/20261126160000_correcao_com_prova.sql).
 import { nomeDoArquivoDaIgreja, nomeDoArquivoDaProva, problemaNoArquivo, type DocumentoDaProva } from '../utilitarios/correcao'
-import { cliente, falha, ok, type Resultado } from './cliente'
+import { cliente, falha, ok, porLotes, type Resultado } from './cliente'
 import { CAMPOS_PEDIDO, type PedidoCorrecao } from './igrejas'
 
 /** O arquivo que já subiu e espera ir com o pedido. */
@@ -47,15 +47,15 @@ const CAMPOS_ANEXO = 'id, pedido_id, papel, balde, caminho, documento, nome_arqu
 
 /** Os anexos dos pedidos que eu posso ver (o banco só devolve os dos pedidos que eu leio). */
 export async function anexosDosPedidos(pedidos: readonly string[]): Promise<Resultado<AnexoDoPedido[]>> {
-  if (pedidos.length === 0) return ok([])
-  const { data, error } = await cliente()
-    .from('pedidos_correcao_anexos')
-    .select(CAMPOS_ANEXO)
-    .in('pedido_id', [...pedidos])
-    .is('arquivado_em', null)
-    .order('criado_em')
-    .returns<AnexoDoPedido[]>()
-  return error ? falha(error) : ok(data)
+  return porLotes(pedidos, (lote) =>
+    cliente()
+      .from('pedidos_correcao_anexos')
+      .select(CAMPOS_ANEXO)
+      .in('pedido_id', lote)
+      .is('arquivado_em', null)
+      .order('criado_em')
+      .returns<AnexoDoPedido[]>(),
+  )
 }
 
 /** Um pedido, para a página de conferir. */

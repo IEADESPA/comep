@@ -25,6 +25,7 @@ import {
 import { useCarregar } from '../../estado/useCarregar'
 import { useEscolhas, useEscolhasGravadas } from '../../estado/useEscolhas'
 import { formatarDataDeInstante } from '../../utilitarios/formatos'
+import { NAO_FOI_POSSIVEL } from '../../utilitarios/mensagemDeErro'
 
 // Os avisos no celular (rodada 15, a proposta "notificacoes", aprovada em 18/11/2026; parte 11):
 //   * no primeiro acesso, o Início pergunta "Receber os avisos no celular?" (Sim, ativar · Agora não);
@@ -197,7 +198,8 @@ function Preferencias({
   pastor: boolean
   recarregar: () => void
 }) {
-  const [aparelho, setAparelho] = useState<EstadoNoAparelho | null>(null)
+  // 'erro': o navegador não deixou ver como este aparelho está
+  const [aparelho, setAparelho] = useState<EstadoNoAparelho | 'erro' | null>(null)
   const [enviando, setEnviando] = useState(false)
   // cada mensagem no cartão do botão tocado (issue #181)
   const [retorno, setRetorno] = useState<Retorno>({})
@@ -211,7 +213,9 @@ function Preferencias({
 
   useEffect(() => {
     let ativo = true
-    void estadoNoAparelho(prefs.aparelhos).then((e) => ativo && setAparelho(e))
+    void estadoNoAparelho(prefs.aparelhos)
+      .catch(() => 'erro' as const)
+      .then((e) => ativo && setAparelho(e))
     return () => {
       ativo = false
     }
@@ -248,6 +252,20 @@ function Preferencias({
         <h2 id="titulo-este-aparelho">Neste aparelho</h2>
         {aparelho === null ? (
           <Carregando />
+        ) : aparelho === 'erro' ? (
+          <div className="erro-carga" role="alert">
+            <p>{NAO_FOI_POSSIVEL}</p>
+            <button
+              type="button"
+              className="botao botao-secundario"
+              onClick={() => {
+                setRetorno({})
+                recarregar()
+              }}
+            >
+              Tentar de novo
+            </button>
+          </div>
         ) : (
           <>
             <p className="texto-bloco">
@@ -274,7 +292,7 @@ function Preferencias({
             )}
           </>
         )}
-        <Mensagem sucesso={retorno.sucesso} erro={retorno.erro} />
+        <Mensagem sucesso={retorno.sucesso} erro={aparelho === 'erro' ? null : retorno.erro} />
       </section>
 
       <section className="bloco" aria-labelledby="titulo-o-que-chega">

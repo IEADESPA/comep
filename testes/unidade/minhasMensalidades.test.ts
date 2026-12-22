@@ -20,7 +20,7 @@ type Modulo = {
 type CobrancaFicticia = Record<string, unknown> & { id: string; informes: unknown[] }
 
 const COBRANCAS = '/rest/v1/cobrancas'
-const SITUACAO = '/rest/v1/vw_situacao_contribuicao'
+const SITUACAO = '/rest/v1/rpc/situacao_contribuicao_de'
 
 describe('Minhas mensalidades (#182)', () => {
   let m: Modulo

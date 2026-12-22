@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { Mensagem, MostrarCarga } from '../../componentes/Basicos'
 import { Icone } from '../../componentes/Icone'
@@ -24,8 +24,10 @@ import { ok } from '../../dados/cliente'
 import type { Perfil } from '../../dados/perfis'
 import { formatarReais } from '../../dados/configuracoes'
 import { NINGUEM_DESFAZ_O_PROPRIO, painelModelos } from '../../dados/credencial'
+import { idsDasMinhasPagas } from '../../dados/financeiro'
 import { useCarregar } from '../../estado/useCarregar'
 import { useUmaVez } from '../../estado/useUmaVez'
+import { avisoDoMotivo } from '../../utilitarios/avisosDaMensalidade'
 import { formatarData, hojeIso } from '../../utilitarios/formatos'
 import { prepararComprovante } from '../../utilitarios/imagens'
 import { DICA_VALOR, lerValor, PADRAO_VALOR } from '../../utilitarios/valores'
@@ -213,11 +215,16 @@ function ConteudoExtrato({
     if (categorias.erro !== null) return categorias
     if (lancamentos.erro !== null) return lancamentos
     if (periodo.erro !== null) return periodo
-    // #173: o pagamento do modelo exclusivo de uma igreja em que sou parte, outra pessoa cancela. Sem os modelos, o extrato abre
-    // assim mesmo, e o banco recusa com o mesmo texto.
+    // O meu pagamento, outra pessoa cancela: a minha contribuição e o modelo exclusivo de uma igreja em que sou parte (#173).
+    // Sem conseguir ler as contribuições ou os modelos, o extrato abre assim mesmo, e o banco recusa com o mesmo texto.
+    const temContribuicao = !somenteLeitura && lancamentos.dados.some((l) => l.cobranca_id !== null)
+    const minhas = temContribuicao ? ((await idsDasMinhasPagas(pessoaId)).dados ?? []) : []
     const temModelo = !somenteLeitura && igrejasEmQueSouParte.length > 0 && lancamentos.dados.some((l) => l.origem === 'modelo_exclusivo')
     const modelos = temModelo ? ((await painelModelos()).dados?.modelos ?? []) : []
-    const meus = modelos.filter((m) => m.igreja_id !== null && igrejasEmQueSouParte.includes(m.igreja_id)).map((m) => m.lancamento_id)
+    const meus = [
+      ...lancamentos.dados.filter((l) => l.cobranca_id !== null && minhas.includes(l.cobranca_id)).map((l) => l.id),
+      ...modelos.filter((m) => m.igreja_id !== null && igrejasEmQueSouParte.includes(m.igreja_id)).map((m) => m.lancamento_id),
+    ]
     return ok({ contas: contas.dados, categorias: categorias.dados, lancamentos: lancamentos.dados, periodo: periodo.dados, meus })
   })
   const concluirERecarregar: Concluir = (r, sucesso) => {
@@ -409,13 +416,14 @@ function LinhaDoExtrato({
 }: {
   l: LinhaExtrato
   perfis: readonly Perfil[]
-  /** o pagamento do modelo exclusivo de uma igreja em que sou parte */
+  /** a minha contribuição, ou o modelo exclusivo de uma igreja em que sou parte */
   meu: boolean
   concluir: Concluir
   somenteLeitura: boolean
 }) {
   const [motivo, setMotivo] = useState('')
   const [enviando, umaVez] = useUmaVez()
+  const idAvisoMotivo = useId()
   const lc = l.linha
   const desfeito = lc !== null && ['cancelado', 'recusado'].includes(lc.situacao)
   // parte 12: o lançamento automático também se cancela (com o motivo), e a origem volta para "a pagar"
@@ -432,6 +440,8 @@ function LinhaDoExtrato({
           : lc?.origem === 'patrimonio'
             ? 'A compra deixa de estar ligada ao bem.'
             : null
+  // M-6: o motivo do estorno vai para quem pagou: o associado, ou a igreja do modelo exclusivo
+  const avisoMotivo = avisoDoMotivo(lc?.origem)
   return (
     <li className={desfeito ? 'fin-linha-extrato fin-desfeito' : 'fin-linha-extrato'} aria-label={l.descricao}>
       <span className="linha-corpo">
@@ -471,9 +481,19 @@ function LinhaDoExtrato({
             }}
           >
             {volta && <span className="detalhe">{volta}</span>}
+            {avisoMotivo && (
+              <span className="detalhe" id={idAvisoMotivo}>
+                {avisoMotivo}
+              </span>
+            )}
             <label>
               Motivo *
-              <input required value={motivo} onChange={(e) => setMotivo(e.target.value)} />
+              <input
+                required
+                value={motivo}
+                onChange={(e) => setMotivo(e.target.value)}
+                aria-describedby={avisoMotivo ? idAvisoMotivo : undefined}
+              />
             </label>
             <button type="submit" className="botao botao-perigo-cheio" disabled={enviando}>
               Cancelar
