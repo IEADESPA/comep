@@ -90,3 +90,24 @@ export async function contar(consulta: PromiseLike<{ count: number | null; error
   if (error) return falha(error)
   return count === null ? falha({ message: 'A contagem não veio na resposta.' }) : ok(count)
 }
+
+/**
+ * A lista de decidir: todos os pendentes e só as últimas já decididas (#230). O primeiro pedido traz as últimas de
+ * qualquer situação; se ele não enche o limite, já é tudo. Se enche, vêm os pendentes, de mil em mil, e as `limite`
+ * últimas decididas, nesta ordem. A consulta precisa ter uma ordem estável, como em todasAsLinhas.
+ */
+export async function pendentesEUltimas<T>(
+  pagina: (quais: 'todas' | 'pendentes' | 'decididas', de: number, ate: number) => PromiseLike<{ data: T[] | null; error: ErroDoBanco }>,
+  limite: number,
+): Promise<Resultado<T[]>> {
+  const ultimas = await pagina('todas', 0, limite - 1)
+  if (ultimas.error) return falha(ultimas.error)
+  if (!ultimas.data || ultimas.data.length < limite) return ok(ultimas.data ?? [])
+  const [pendentes, decididas] = await Promise.all([
+    todasAsLinhas((de, ate) => pagina('pendentes', de, ate)),
+    pagina('decididas', 0, limite - 1),
+  ])
+  if (pendentes.erro !== null) return pendentes
+  if (decididas.error) return falha(decididas.error)
+  return ok([...pendentes.dados, ...(decididas.data ?? [])])
+}

@@ -752,12 +752,19 @@ export const CAMPOS_PEDIDO =
   'pessoa:pessoas!pedidos_correcao_pessoa_id_fkey(nome), autor:pessoas!pedidos_correcao_pedido_por_fkey(nome), ' +
   'igreja:igrejas!pedidos_correcao_igreja_id_fkey(nome)'
 
-/** Os pedidos que quem está logado pode ver (os seus, os da sua igreja ou, para a secretaria, todos). */
+/**
+ * Os pedidos que quem está logado pode ver (os seus, os da sua igreja ou, para a secretaria, todos), do mais novo para o
+ * mais velho: os pendentes vêm todos; sem esse filtro, só os últimos 200.
+ */
 export async function listarPedidosCorrecao(filtro: { pessoaId?: string; pendentes?: boolean } = {}): Promise<Resultado<PedidoCorrecao[]>> {
-  let consulta = cliente().from('pedidos_correcao').select(CAMPOS_PEDIDO).is('arquivado_em', null)
-  if (filtro.pessoaId) consulta = consulta.eq('pessoa_id', filtro.pessoaId)
-  if (filtro.pendentes) consulta = consulta.eq('situacao', 'pendente')
-  const { data, error } = await consulta.order('criado_em', { ascending: false }).limit(200).returns<PedidoCorrecao[]>()
+  const pagina = (de: number, ate: number) => {
+    let consulta = cliente().from('pedidos_correcao').select(CAMPOS_PEDIDO).is('arquivado_em', null)
+    if (filtro.pessoaId) consulta = consulta.eq('pessoa_id', filtro.pessoaId)
+    if (filtro.pendentes) consulta = consulta.eq('situacao', 'pendente')
+    return consulta.order('criado_em', { ascending: false }).order('id').range(de, ate).returns<PedidoCorrecao[]>()
+  }
+  if (filtro.pendentes) return todasAsLinhas(pagina)
+  const { data, error } = await pagina(0, 199)
   return error ? falha(error) : ok(data)
 }
 
