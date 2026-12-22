@@ -1,0 +1,107 @@
+{
+  "sintaxe.query": {
+    "saida": 1,
+    "stdout": "{\"target\":{\"kind\":\"linked\",\"project_ref\":\"abcdefghijabcdefghij\",\"environment\":\"unverified\"},\"_tag\":\"Error\",\"error\":{\"code\":\"DbQueryUnexpectedStatusError\",\"message\":\"unexpected status 400: {\\\"message\\\":\\\"Failed to run sql query: ERROR:  42601: syntax error at or near \\\\\\\"perform\\\\\\\"\\\\nLINE 8:     perform vault.create_secret('SEGREDOFICTICIO0123456789abcdefghijklmnopqrstuvw', 'envio_avisos_segredo', 'Cabecalho');\\\\n                ^\\\\n\\\"}\"}}\n",
+    "stderr": "Target: project abcdefghijabcdefghij\nConfirmed by --yes: Run a SQL statement on project abcdefghijabcdefghij\n"
+  },
+  "cortado.query": {
+    "saida": 1,
+    "stdout": "{\"target\":{\"kind\":\"linked\",\"project_ref\":\"abcdefghijabcdefghij\",\"environment\":\"unverified\"},\"_tag\":\"Error\",\"error\":{\"code\":\"DbQueryUnexpectedStatusError\",\"message\":\"unexpected status 400: {\\\"message\\\":\\\"Failed to run sql query: ERROR:  42601: unterminated quoted string at or near \\\\\\\"'SEGREDOFICTICIO0123456789abcdefghijklmnopqrstuvw', 'envio\\\\\\\"\\\\nLINE 8: ...cret('SEGREDOFICTICIO01234...\\\\n   ^\\\"}\"}}\n",
+    "stderr": "Target: project abcdefghijabcdefghij\nConfirmed by --yes: Run a SQL statement on project abcdefghijabcdefghij\n"
+  },
+  "permissao.query": {
+    "saida": 1,
+    "stdout": "{\"target\":{\"kind\":\"linked\",\"project_ref\":\"abcdefghijabcdefghij\",\"environment\":\"unverified\"},\"_tag\":\"Error\",\"error\":{\"code\":\"DbQueryUnexpectedStatusError\",\"message\":\"unexpected status 400: {\\\"message\\\":\\\"Failed to run sql query: ERROR:  42501: permission denied for schema vault\\\\nCONTEXT:  SQL statement \\\\\\\"SELECT vault.create_secret('SEGREDOFICTICIO0123456789abcdefghijklmnopqrstuvw', 'x')\\\\\\\"\\\\nPL/pgSQL function inline_code_block line 6 at PERFORM\\\\n\\\"}\"}}\n",
+    "stderr": "Target: project abcdefghijabcdefghij\nConfirmed by --yes: Run a SQL statement on project abcdefghijabcdefghij\n"
+  },
+  "401.query": {
+    "saida": 1,
+    "stdout": "{\"target\":{\"kind\":\"linked\",\"project_ref\":\"abcdefghijabcdefghij\",\"environment\":\"unverified\"},\"_tag\":\"Error\",\"error\":{\"code\":\"DbQueryUnexpectedStatusError\",\"message\":\"unexpected status 401: {\\\"message\\\":\\\"Unauthorized\\\"}\"}}\n",
+    "stderr": "Target: project abcdefghijabcdefghij\nConfirmed by --yes: Run a SQL statement on project abcdefghijabcdefghij\n"
+  },
+  "500.query": {
+    "saida": 1,
+    "stdout": "{\"target\":{\"kind\":\"linked\",\"project_ref\":\"abcdefghijabcdefghij\",\"environment\":\"unverified\"},\"_tag\":\"Error\",\"error\":{\"code\":\"DbQueryUnexpectedStatusError\",\"message\":\"unexpected status 500: <html>erro</html>\"}}\n",
+    "stderr": "Target: project abcdefghijabcdefghij\nConfirmed by --yes: Run a SQL statement on project abcdefghijabcdefghij\n"
+  },
+  "recusada.query": {
+    "saida": 1,
+    "stdout": "{\"target\":{\"kind\":\"linked\",\"project_ref\":\"abcdefghijabcdefghij\",\"environment\":\"unverified\"},\"_tag\":\"Error\",\"error\":{\"code\":\"DbQueryExecError\",\"message\":\"failed to execute query: HttpClientError: Transport error (POST http://127.0.0.1:8979/v1/projects/abcdefghijabcdefghij/database/query)\"}}\n",
+    "stderr": "Target: project abcdefghijabcdefghij\nConfirmed by --yes: Run a SQL statement on project abcdefghijabcdefghij\n"
+  },
+  "semlogin.query": {
+    "saida": 1,
+    "stdout": "{\"target\":{\"kind\":\"linked\",\"project_ref\":\"abcdefghijabcdefghij\",\"environment\":\"unverified\"},\"_tag\":\"Error\",\"error\":{\"code\":\"DbQueryLoginRequiredError\",\"message\":\"Access token not provided. Supply an access token by running `supabase login` or setting the SUPABASE_ACCESS_TOKEN environment variable.\",\"suggestion\":\"Run supabase login first.\"}}\n",
+    "stderr": "Target: project abcdefghijabcdefghij\n"
+  },
+  "semarquivo.query": {
+    "saida": 1,
+    "stdout": "{\"target\":{\"kind\":\"linked\",\"project_ref\":\"abcdefghijabcdefghij\",\"environment\":\"unverified\"},\"_tag\":\"Error\",\"error\":{\"code\":\"DbQueryReadFileError\",\"message\":\"failed to read SQL file: NotFound: FileSystem.readFile (C:\\\\nao-existe\\\\cron.sql)\"}}\n",
+    "stderr": "Target: project abcdefghijabcdefghij\n"
+  },
+  "certo.query": {
+    "saida": 0,
+    "stdout": "[]\n",
+    "stderr": "Target: project abcdefghijabcdefghij\nConfirmed by --yes: Run a SQL statement on project abcdefghijabcdefghij\nA new version of Supabase CLI is available: v3.7.0 (currently installed v3.1.0)\nWe recommend updating regularly for new features and bug fixes: https://supabase.com/docs/guides/cli/getting-started#updating-the-supabase-cli\n"
+  },
+  "401.set": {
+    "saida": 1,
+    "stdout": "{\"target\":{\"kind\":\"linked\",\"project_ref\":\"abcdefghijabcdefghij\",\"environment\":\"unverified\"},\"_tag\":\"Error\",\"error\":{\"code\":\"SecretsSetUnexpectedStatusError\",\"message\":\"Unexpected error setting project secrets: {\\\"message\\\":\\\"Unauthorized\\\"}\"}}\n",
+    "stderr": "Target: project abcdefghijabcdefghij\nConfirmed by --yes: Set 1 secret on project abcdefghijabcdefghij\n"
+  },
+  "secret400.set": {
+    "saida": 1,
+    "stdout": "{\"target\":{\"kind\":\"linked\",\"project_ref\":\"abcdefghijabcdefghij\",\"environment\":\"unverified\"},\"_tag\":\"Error\",\"error\":{\"code\":\"SecretsSetUnexpectedStatusError\",\"message\":\"Unexpected error setting project secrets: {\\\"message\\\":\\\"Invalid secrets: [{\\\\\\\"name\\\\\\\":\\\\\\\"A_B\\\\\\\",\\\\\\\"value\\\\\\\":\\\\\\\"ficticio123\\\\\\\"}]\\\"}\"}}\n",
+    "stderr": "Target: project abcdefghijabcdefghij\nConfirmed by --yes: Set 1 secret on project abcdefghijabcdefghij\n"
+  },
+  "recusada.set": {
+    "saida": 1,
+    "stdout": "{\"target\":{\"kind\":\"linked\",\"project_ref\":\"abcdefghijabcdefghij\",\"environment\":\"unverified\"},\"_tag\":\"Error\",\"error\":{\"code\":\"SecretsSetNetworkError\",\"message\":\"failed to set secrets: TransportError\"}}\n",
+    "stderr": "Target: project abcdefghijabcdefghij\nConfirmed by --yes: Set 1 secret on project abcdefghijabcdefghij\n"
+  },
+  "semlogin.set": {
+    "saida": 1,
+    "stdout": "{\"_tag\":\"Error\",\"error\":{\"code\":\"AccessTokenRequiredError\",\"message\":\"Access token not provided. Supply an access token by running `supabase login` or setting the SUPABASE_ACCESS_TOKEN environment variable.\"}}\n",
+    "stderr": ""
+  },
+  "certo.set": {
+    "saida": 0,
+    "stdout": "{\"project_ref\":\"abcdefghijabcdefghij\",\"count\":1,\"message\":\"Finished supabase secrets set.\",\"target\":{\"kind\":\"linked\",\"project_ref\":\"abcdefghijabcdefghij\",\"environment\":\"unverified\"}}\n",
+    "stderr": "Target: project abcdefghijabcdefghij\nConfirmed by --yes: Set 1 secret on project abcdefghijabcdefghij\nA new version of Supabase CLI is available: v3.7.0 (currently installed v3.1.0)\nWe recommend updating regularly for new features and bug fixes: https://supabase.com/docs/guides/cli/getting-started#updating-the-supabase-cli\n"
+  },
+  "401.list": {
+    "saida": 1,
+    "stdout": "{\"target\":{\"kind\":\"linked\",\"project_ref\":\"abcdefghijabcdefghij\",\"environment\":\"unverified\"},\"_tag\":\"Error\",\"error\":{\"code\":\"SecretsListUnexpectedStatusError\",\"message\":\"unexpected list secrets status 401: {\\\"message\\\":\\\"Unauthorized\\\"}\"}}\n",
+    "stderr": "Target: project abcdefghijabcdefghij\n"
+  },
+  "recusada.list": {
+    "saida": 1,
+    "stdout": "{\"target\":{\"kind\":\"linked\",\"project_ref\":\"abcdefghijabcdefghij\",\"environment\":\"unverified\"},\"_tag\":\"Error\",\"error\":{\"code\":\"SecretsListNetworkError\",\"message\":\"failed to list secrets: TransportError\"}}\n",
+    "stderr": "Target: project abcdefghijabcdefghij\n"
+  },
+  "semlogin.list": {
+    "saida": 1,
+    "stdout": "{\"_tag\":\"Error\",\"error\":{\"code\":\"AccessTokenRequiredError\",\"message\":\"Access token not provided. Supply an access token by running `supabase login` or setting the SUPABASE_ACCESS_TOKEN environment variable.\"}}\n",
+    "stderr": ""
+  },
+  "tokenruim.list": {
+    "saida": 1,
+    "stdout": "{\"_tag\":\"Error\",\"error\":{\"code\":\"InvalidAccessTokenError\",\"message\":\"Invalid access token format. Must be like `sbp_0102...1920`.\"}}\n",
+    "stderr": ""
+  },
+  "certo.list": {
+    "saida": 0,
+    "stdout": "{\"secrets\":[],\"message\":\"\",\"target\":{\"kind\":\"linked\",\"project_ref\":\"abcdefghijabcdefghij\",\"environment\":\"unverified\"}}\n",
+    "stderr": "Target: project abcdefghijabcdefghij\nA new version of Supabase CLI is available: v3.7.0 (currently installed v3.1.0)\nWe recommend updating regularly for new features and bug fixes: https://supabase.com/docs/guides/cli/getting-started#updating-the-supabase-cli\n"
+  },
+  "ligado.list": {
+    "saida": 0,
+    "stdout": "{\"secrets\":[{\"name\":\"ENVIO_SEGREDO\",\"value\":\"bb22\"},{\"name\":\"VAPID_PUBLICA\",\"value\":\"aa11\"}],\"message\":\"\",\"target\":{\"kind\":\"linked\",\"project_ref\":\"abcdefghijabcdefghij\",\"environment\":\"unverified\"}}\n",
+    "stderr": "Target: project abcdefghijabcdefghij\nA new version of Supabase CLI is available: v3.7.0 (currently installed v3.1.0)\nWe recommend updating regularly for new features and bug fixes: https://supabase.com/docs/guides/cli/getting-started#updating-the-supabase-cli\n"
+  },
+  "permissao.query em texto": {
+    "saida": 1,
+    "stdout": "",
+    "stderr": "Target: project abcdefghijabcdefghij\nConfirmed by --yes: Run a SQL statement on project abcdefghijabcdefghij\nunexpected status 400: {\"message\":\"Failed to run sql query: ERROR:  42501: permission denied for schema vault\\nCONTEXT:  SQL statement \\\"SELECT vault.create_secret('SEGREDOFICTICIO0123456789abcdefghijklmnopqrstuvw', 'x')\\\"\\nPL/pgSQL function inline_code_block line 6 at PERFORM\\n\"}\nTry rerunning the command with --debug to troubleshoot the error.\n"
+  }
+}

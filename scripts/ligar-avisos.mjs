@@ -16,8 +16,8 @@
 //     tem as chaves, pede --trocar-as-chaves e a confirmação digitada.
 // Os segredos passam por dois arquivos temporários (o CLI só lê os Secrets e o SQL de arquivo), numa pasta da conta de
 // quem roda (no Windows, o mode 0o600 não vale; a pasta temporária do usuário já é só dele). A pasta é apagada no fim,
-// também no Ctrl+C; e, se uma rodada anterior caiu no meio, as sobras dela são apagadas antes de começar. O erro do CLI
-// (que pode trazer um trecho do SQL) aparece com os segredos trocados por ****.
+// também no Ctrl+C; e, se uma rodada anterior caiu no meio, as sobras dela são apagadas antes de começar. Se o CLI
+// falhar, a última linha da saída diz o passo e o resumo do erro, sem os segredos.
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -28,8 +28,8 @@ import {
   gerarChaves,
   jaLigado,
   lerArgumentos,
-  mascararSegredos,
   PREFIXO_DA_PASTA,
+  resumoDoErro,
   sobrasDeQueda,
 } from './ligar-avisos-regras.mjs'
 
@@ -55,13 +55,18 @@ async function confirmar(pergunta, palavra) {
 const npx = process.platform === 'win32' ? 'npx.cmd' : 'npx'
 // no Windows o npx é um .cmd e roda pelo shell: o caminho do arquivo vai entre aspas
 const arquivo = (caminho) => (process.platform === 'win32' ? `"${caminho}"` : caminho)
-/** Roda o Supabase CLI. Se falhar, o erro vai para a tela sem os segredos (e o processo para, sem o erro cru). */
+/**
+ * Roda o Supabase CLI e devolve o que ele escreveu. Se falhar, para com o passo e o resumo do erro (sem o erro cru). O --output-format json faz o CLI
+ * escrever o erro num formato só, na saída, em qualquer terminal.
+ */
 function rodar(parametros, segredos) {
   try {
-    execFileSync(npx, parametros, { stdio: ['ignore', 'ignore', 'pipe'], shell: process.platform === 'win32' })
+    return execFileSync(npx, [...parametros, '--output-format', 'json'], {
+      stdio: ['ignore', 'pipe', 'pipe'],
+      shell: process.platform === 'win32',
+    }).toString()
   } catch (e) {
-    console.error(mascararSegredos(e.stderr?.toString() ?? '', segredos).trim() || 'O Supabase CLI falhou, sem mensagem.')
-    throw new Error(`O passo "supabase ${parametros[1]} ${parametros[2]}" falhou (a mensagem do CLI está acima, sem os segredos).`)
+    throw new Error(`O passo "supabase ${parametros[1]} ${parametros[2]}" falhou: ${resumoDoErro(e.stdout ?? '', segredos)}`)
   }
 }
 
@@ -77,10 +82,13 @@ if (args.producao && !(await confirmar(`Isto liga os avisos no celular da PRODU�
   process.exit(1)
 }
 // a lista dos Secrets traz só os nomes e um resumo, nunca o valor; e não vai para a tela
-const lista = execFileSync(npx, ['supabase', 'secrets', 'list', `--remote=${ref}`], {
-  stdio: ['ignore', 'pipe', 'inherit'],
-  shell: process.platform === 'win32',
-}).toString()
+let lista = ''
+try {
+  lista = rodar(['supabase', 'secrets', 'list', `--remote=${ref}`], [])
+} catch (e) {
+  console.error(e.message)
+  process.exit(1)
+}
 if (jaLigado(lista)) {
   if (!args.trocar) {
     console.error(
@@ -108,6 +116,7 @@ for (const sinal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
   })
 }
 const segredos = [privada, segredo]
+let falha = ''
 try {
   // 2. Os Secrets das Edge Functions (por arquivo, para os valores não irem na linha de comando)
   const env = join(pasta, 'segredos.env')
@@ -145,9 +154,16 @@ $cron$);
   )
   rodar(['supabase', 'db', 'query', `--remote=${ref}`, '--file', arquivo(sql), '--yes'], segredos)
   console.log('· segredo no Vault (envio_avisos_segredo) e envio agendado a cada 5 minutos')
+} catch (e) {
+  falha = e instanceof Error ? e.message : String(e)
 } finally {
   rmSync(pasta, { recursive: true, force: true })
   console.log('· arquivos temporários apagados')
+}
+// a falha fica na última linha da saída, sem a pilha do Node
+if (falha) {
+  console.error(falha)
+  process.exit(1)
 }
 
 console.log(`
