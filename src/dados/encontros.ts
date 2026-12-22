@@ -316,10 +316,17 @@ export async function listarJustificativas(): Promise<Resultado<JustificativaPar
   return error ? falha(error) : ok(data)
 }
 
-/** Quantas justificativas esperam a decisão, também as que já saíram da lista das últimas 200. */
+/**
+ * Quantas justificativas esperam a decisão, também as que já saíram da lista das últimas 200. As de encontro arquivado
+ * (que a pessoa não vê mais) ficam de fora, como na tela.
+ */
 export async function contarJustificativasPendentes(): Promise<Resultado<number>> {
   return contar(
-    cliente().from('justificativas_falta').select('id', { count: 'exact', head: true }).eq('situacao', 'pendente').is('arquivado_em', null),
+    cliente()
+      .from('justificativas_falta')
+      .select('id, encontros!inner(id)', { count: 'exact', head: true })
+      .eq('situacao', 'pendente')
+      .is('arquivado_em', null),
   )
 }
 

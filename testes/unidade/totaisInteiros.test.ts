@@ -81,6 +81,8 @@ describe('os totais e as contagens da lista inteira (#228)', () => {
       const tabela = url.pathname.replace('/rest/v1/', '')
       if (comErro.includes(tabela)) return Response.json({ code: 'P0001', message: 'falha de mentira' }, { status: 400 })
       const achadas = (banco[tabela] ?? []).filter((l) => [...url.searchParams].every(([coluna, filtro]) => atende(l, coluna, filtro)))
+        // o encontro que a pessoa não vê (arquivado): com !inner, a linha não vem
+        .filter((l) => !url.searchParams.get('select')?.includes('encontros!inner') || l.encontro !== null)
       if (metodo === 'HEAD') return new Response(null, { headers: semNumero ? {} : { 'content-range': `*/${achadas.length}` } })
       const ordem = (url.searchParams.get('order') ?? '').split(',').filter(Boolean).map((c) => c.split('.'))
       achadas.sort((a, b) => {
@@ -171,6 +173,7 @@ describe('os totais e as contagens da lista inteira (#228)', () => {
       banco.emprestimos = linhas(400, (n) => ({ id: id(n), situacao: situacao(n), retirada: quando(n).slice(0, 10), devolucao: devolucao(n), solicitante: { nome: 'Fulano' } }))
       banco.justificativas_falta = [
         ...linhas(300, (n) => ({ id: id(n), situacao: n <= 4 ? 'pendente' : 'aceita', enviada_em: quando(n), arquivado_em: null })),
+        { id: id(998), situacao: 'pendente', enviada_em: quando(1), arquivado_em: null, encontro: null }, // de um encontro arquivado: a tela não mostra
         { id: id(999), situacao: 'pendente', enviada_em: quando(1), arquivado_em: quando(2) },
       ]
       // 30 dos ministros (os mais antigos) e 210 das igrejas
