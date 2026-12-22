@@ -5,6 +5,8 @@
 //     foi mandado está anotado e o lote seguinte não repete;
 //   - um aviso vai inteiro num grupo (todos os aparelhos da pessoa juntos): o banco conta UMA tentativa por aviso a
 //     cada rodada;
+//   - antes de cada grupo, o banco confere o que ainda vale (push_conferir, issue #225): o aviso tirado do mural ou lido
+//     no sino depois de a lista ser lida não sai, e o corrigido sai com o texto novo;
 //   - quando o tempo da rodada acaba, a função para de começar grupos novos; o resto fica para a rodada seguinte
 //     (o agendamento chama a função de 5 em 5 minutos).
 
@@ -23,6 +25,9 @@ export type Pendente = {
 /** O resultado de um envio. status 0 = não houve resposta do serviço (a rede caiu ou passou o prazo). */
 export type Resultado = { notificacao_id: string; inscricao_id: string; ok: boolean; status: number }
 
+/** O aviso que ainda vale, com o título e o texto de agora. */
+export type Conferido = Pick<Pendente, 'notificacao_id' | 'titulo' | 'texto'>
+
 /** Quantos envios saem ao mesmo tempo (um aviso com mais aparelhos vai inteiro, até 10). */
 export const ENVIOS_POR_GRUPO = 10
 /** O prazo de cada envio. O serviço de push responde em menos de 1 s; 10 s é folga para a rede ruim. */
@@ -39,6 +44,8 @@ export type Opcoes = {
   tempoDaRodadaMs: number
   /** O relógio (o teste usa um de mentira). */
   agora: () => number
+  /** Dos avisos do grupo, os que ainda valem, na hora de mandar. */
+  conferir: (ids: string[]) => Promise<{ valem: Conferido[]; erro: string | null }>
 }
 
 /** O código da resposta do serviço que recusou o envio, ou 0 quando não houve resposta (rede, prazo). */
@@ -88,7 +95,8 @@ export function emGrupos(pendentes: Pendente[], porGrupo: number): Pendente[][] 
 /**
  * Manda o lote em grupos. `enviar` devolve o status da resposta (ou lança o erro do serviço); `gravar` guarda os
  * resultados de um grupo e devolve a mensagem de erro, ou null. Se gravar falhar, para: o que foi mandado e não
- * anotado não deve ser mandado de novo às cegas, e o resto fica para a rodada seguinte.
+ * anotado não deve ser mandado de novo às cegas, e o resto fica para a rodada seguinte. Com `conferir`, o grupo é
+ * conferido na hora de sair; se a conferência falhar, para também, sem mandar.
  */
 export async function enviarEmGrupos(
   pendentes: Pendente[],
@@ -108,8 +116,19 @@ export async function enviarEmGrupos(
 
   for (let i = 0; i < grupos.length; i++) {
     if (agora() - inicio >= tempoDaRodadaMs) return { enviados, falhas, ficaram: restantes(i), erro: null }
+    let grupo = grupos[i]
+    if (opcoes.conferir) {
+      const { valem, erro } = await opcoes.conferir([...new Set(grupo.map((p) => p.notificacao_id))])
+      if (erro !== null) return { enviados, falhas, ficaram: restantes(i), erro }
+      const deAgora = new Map(valem.map((v) => [v.notificacao_id, v]))
+      grupo = grupo.flatMap((p) => {
+        const v = deAgora.get(p.notificacao_id)
+        return v ? [{ ...p, titulo: v.titulo, texto: v.texto }] : []
+      })
+      if (grupo.length === 0) continue
+    }
     const resultados = await Promise.all(
-      grupos[i].map(async (p): Promise<Resultado> => {
+      grupo.map(async (p): Promise<Resultado> => {
         try {
           const status = await comPrazo(enviar(p), tempoPorEnvioMs)
           return { notificacao_id: p.notificacao_id, inscricao_id: p.inscricao_id, ok: true, status }
