@@ -17,8 +17,9 @@
 --     cargo que mudou era o do filho), não abre; se quem preside muda (o filho eleito presidente), abre (decisão da
 --     coordenação de 22/12/2026);
 --   * "Continua com ..." (R3) acerta, com "como você conferiu" (de 3 a 500 letras), que fica na auditoria com quem
---     confirmou e quando. Ninguém confirma o próprio acesso (decisão da coordenação de 22/12/2026). Marcar ou desmarcar o presidente na ficha do ministro (ou qualquer mudança em quem preside: o
---     vínculo que termina, o associado que sai, a parcial seguinte que passa o acesso) acerta como "mudou".
+--     confirmou e quando. Ninguém confirma o próprio acesso (decisão da coordenação de 22/12/2026). Marcar ou desmarcar o
+--     presidente na ficha do ministro (ou qualquer mudança em quem preside: o vínculo que termina, o associado que sai, a
+--     parcial seguinte que passa o acesso) acerta como "mudou".
 --
 -- A regra de quem fica com o acesso não muda: interno.acesso_na_parcial(p_doc) devolve o mesmo de antes (agora pela versão
 -- de dois argumentos, com p_sufixo_separa = false). Nenhum dado existente muda. A volta está no plano de volta do PR.
