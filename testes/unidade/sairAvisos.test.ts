@@ -40,6 +40,8 @@ const PESSOAS = '/rest/v1/pessoas'
 const SAIR = '/auth/v1/logout'
 const RENOVAR = '/auth/v1/token?refresh_token'
 const ENDERECO = 'https://aparelho.invalid/este'
+/** O que a tela já diz quando o banco não responde (src/utilitarios/mensagemDeErro.ts). */
+const NAO_CONCLUIU = 'Não foi possível concluir agora. Tente de novo em instantes.'
 
 const base64 = (valor: unknown) => Buffer.from(JSON.stringify(valor)).toString('base64url')
 
@@ -747,9 +749,45 @@ describe('os avisos deste aparelho: ao sair do sistema (#101) e ao parar de rece
 
   it('"Parar de receber" com o navegador dando erro ao olhar a inscrição: nada mudou, e os avisos seguem aparecendo (#210)', async () => {
     await entrar()
-    await semOlhar(async () => void (await assert.rejects(m.desativarNoAparelho('p-ficticia'))))
+    await semOlhar(async () => assert.equal(await m.desativarNoAparelho('p-ficticia'), NAO_CONCLUIU))
     assert.equal(inscrito, ENDERECO)
     assert.equal(await chegaUmAviso(), 1)
+  })
+
+  it('Meu perfil › Avisos com o navegador dando erro: a tela diz que não deu certo, e o botão volta (#210)', async () => {
+    const NAO_ATIVOU = 'Não foi possível ativar os avisos neste aparelho agora. Tente de novo em instantes.'
+    // "Tirar" olha a inscrição duas vezes: para saber se é este aparelho e para cancelar
+    for (const [texto, olhadasBoas, mensagem] of [
+      ['Parar de receber neste aparelho', 0, NAO_CONCLUIU],
+      ['Tirar', 1, NAO_CONCLUIU],
+      ['Receber os avisos neste aparelho', 0, NAO_ATIVOU],
+    ] as const) {
+      inscrito = ENDERECO
+      respostas[PREFERENCIAS] = texto.startsWith('Receber') ? aparelhos() : aparelhos(['i-este', ENDERECO])
+      await entrar()
+      const avisos = await abrirMeusAvisos()
+      const botao = () => achar(avisos.atual, (e) => e.type === 'button' && e.props.children === texto)[0]
+      const deVerdade = registro.pushManager.getSubscription
+      let vezes = 0
+      registro.pushManager.getSubscription = () => (vezes++ < olhadasBoas ? deVerdade() : Promise.reject(new Error('o navegador recusou')))
+      const soltas: unknown[] = []
+      const anotar = (motivo: unknown) => void soltas.push(motivo)
+      process.on('unhandledRejection', anotar)
+      try {
+        ;(botao().props.onClick as () => void)()
+        await andar()
+      } finally {
+        process.off('unhandledRejection', anotar)
+        registro.pushManager.getSubscription = deVerdade
+      }
+      const mensagens = achar(avisos.atual, (e) => Boolean(e.props.sucesso ?? e.props.erro)).map((e) => e.props.erro)
+      assert.deepEqual(mensagens, [mensagem], texto)
+      assert.ok(!botao().props.disabled, texto)
+      assert.deepEqual(soltas, [], texto)
+      avisos.desmontar()
+      tela?.desmontar()
+      m = await carregar()
+    }
   })
 
   it('quem nunca ligou os avisos neste aparelho sai na hora, sem pedido a mais ao banco', async () => {

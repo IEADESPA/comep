@@ -6,6 +6,7 @@
 // continuam no sino, e a tela diz que o envio para o celular ainda vai ser ligado.
 import type { Resultado } from '../dados/cliente'
 import { cancelarInscricaoPush, minhasPreferenciasAvisos, registrarInscricaoPush, type PreferenciasAvisos } from '../dados/notificacoes'
+import { NAO_FOI_POSSIVEL } from '../utilitarios/mensagemDeErro'
 
 export type EstadoNoAparelho =
   /** o navegador não tem a notificação (no iPhone, só com o aplicativo adicionado à tela de início) */
@@ -247,10 +248,10 @@ async function desinscrever(saindo = false): Promise<string | null> {
   return r.erro
 }
 
-/** "Parar de receber neste aparelho": dura até a pessoa ativar de novo. */
+/** "Parar de receber neste aparelho": dura até a pessoa ativar de novo. Se o navegador dá erro, devolve a mensagem, como o banco. */
 export function desativarNoAparelho(pessoaId: string): Promise<string | null> {
   guardarEscolha(pessoaId, true)
-  return desinscrever()
+  return desinscrever().catch(() => NAO_FOI_POSSIVEL)
 }
 
 /** "Tirar", na lista dos aparelhos que recebem: se é este, é o mesmo que parar de receber aqui. */
