@@ -1,4 +1,4 @@
-// O mural na tela (decisão da coordenação de 22/12/2026): a presidência também tira o aviso do ar, com a mesma confirmação da secretaria, e nada mais:
+// O mural na tela (#236): a presidência também tira o aviso do ar, com a mesma confirmação da secretaria, e nada mais:
 // não publica, não altera. Os outros perfis só leem. A tela é a de verdade, com um servidor e um React de mentira
 // (apoio/reactDeMentira.ts). Quem pode, no banco: testes/banco/mural_quem_tira.test.ts. Dados fictícios. Rodar: npm test
 
@@ -16,7 +16,7 @@ const TIRAR = 'Tirar do mural'
 const CONFIRMAR = 'Confirmar — tirar do mural'
 const AVISO = { id: 'aviso-ficticio', titulo: 'Reunião de oração', texto: 'Quinta, às 19h, na sede.', no_site: true, fixado: false, valido_ate: null, criado_em: '2026-12-20T12:00:00Z' }
 
-describe('Mural: quem tira um aviso do ar, na tela', () => {
+describe('Mural: quem tira um aviso do ar, na tela (#236)', () => {
   let m: Modulo
   let tela: ReturnType<typeof montarTela>
   let gravou: [string, unknown][]

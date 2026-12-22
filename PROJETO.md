@@ -326,7 +326,7 @@ Decisões de 12/11/2026 (administrador técnico, com base na credencial que já 
 
 ### 4.8 Comunicação
 
-- Mural de avisos (geral, por igreja ou por perfil), administrado pela secretaria (Art. 12, §5º). A **presidência** também pode tirar um aviso do ar *(22/12/2026)*: só tirar, sem escrever, corrigir nem trazer de volta. O histórico guarda quem tirou.
+- Mural de avisos (geral, por igreja ou por perfil), administrado pela secretaria (Art. 12, §5º). A **presidência** também pode tirar um aviso do ar *(22/12/2026)*: só tirar, sem escrever, corrigir nem trazer de volta. O histórico guarda quem tirou, e a secretaria recebe um recado no sino com o aviso, quem tirou e quando (#237).
 - Botão de envio por WhatsApp (link gratuito, sem API paga).
 - **As notificações (Fase 5.5, entrega 5.5.14; decisões do usuário de 18/11/2026):**
   - **A principal é a notificação no celular pelo navegador** (push), sem custo e mesmo com o aplicativo fechado: a convocação, os prazos, os documentos e a contribuição. **Sem e-mail e sem SMS.**
