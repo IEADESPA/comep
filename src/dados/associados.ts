@@ -233,6 +233,9 @@ export async function definirPastorPresidente(vinculoId: string, presidente: boo
   return error ? falha(error, MENSAGEM_PRESIDENTE_REPETIDO) : ok(null)
 }
 
+/** O porquê, no lugar do botão, na própria ficha: o texto da recusa do banco (22/12/2026). */
+export const NINGUEM_ARQUIVA_A_PROPRIA_FICHA = 'Ninguém arquiva a própria ficha: outra pessoa da secretaria ou da presidência precisa fazer isso.'
+
 /** Para cadastro feito por engano (duplicado, pessoa errada). Desligamento é outra coisa (Fase 4). */
 export async function arquivarAssociado(associadoId: string): Promise<Resultado<null>> {
   const { error } = await cliente()

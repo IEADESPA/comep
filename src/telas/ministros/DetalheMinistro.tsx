@@ -11,6 +11,7 @@ import { PendenciasCredencial } from '../../componentes/PendenciasCredencial'
 import { AbasDaTela, Chip, type Aba } from '../../componentes/Telas'
 import {
   arquivarAssociado,
+  NINGUEM_ARQUIVA_A_PROPRIA_FICHA,
   atualizarContato,
   buscarFicha,
   definirPastorPresidente,
@@ -31,6 +32,7 @@ import { registrarDesligamento } from '../../dados/encontros'
 import { situacaoDe, type SituacaoContribuicao } from '../../dados/financeiro'
 import { igrejaALigarDe, type MinistroALigar } from '../../dados/ministrosALigar'
 import { fotoDoCadastro } from '../../dados/portal'
+import { useSessao } from '../../estado/contexto'
 import { useCarregar } from '../../estado/useCarregar'
 import { useUmaVez } from '../../estado/useUmaVez'
 import { formatarData, formatarDiaEHora, hojeIso, numeroDoRegistro } from '../../utilitarios/formatos'
@@ -408,7 +410,9 @@ function AbaAcesso({ ficha }: Pick<PropsConteudo, 'ficha'>) {
  */
 function AbaSituacao({ ficha, concluir }: Pick<PropsConteudo, 'ficha' | 'concluir'>) {
   const navigate = useNavigate()
+  const { estado } = useSessao()
   const { associado } = ficha
+  const minha = estado.situacao === 'logado' && estado.conta?.tipo === 'ok' && estado.conta.conta.pessoaId === associado.pessoa_id
 
   async function arquivar() {
     const r = await arquivarAssociado(associado.id)
@@ -461,12 +465,16 @@ function AbaSituacao({ ficha, concluir }: Pick<PropsConteudo, 'ficha' | 'conclui
           Só para cadastro feito <strong>por engano</strong> (pessoa duplicada ou errada). Desligamento e falecimento ficam em
           "Desligamento" (Art. 8º): nada se arquiva nesses casos.
         </p>
-        <BotaoConfirmar
-          texto="Arquivar cadastro"
-          confirmar="Confirmar arquivamento"
-          aviso={`Arquivar o cadastro de ${associado.nome}? Ele perde o perfil de ministro. Nada se apaga.`}
-          aoConfirmar={() => void arquivar()}
-        />
+        {minha ? (
+          <p>{NINGUEM_ARQUIVA_A_PROPRIA_FICHA}</p>
+        ) : (
+          <BotaoConfirmar
+            texto="Arquivar cadastro"
+            confirmar="Confirmar arquivamento"
+            aviso={`Arquivar o cadastro de ${associado.nome}? Ele perde o perfil de ministro. Nada se apaga.`}
+            aoConfirmar={() => void arquivar()}
+          />
+        )}
       </section>
     </div>
   )

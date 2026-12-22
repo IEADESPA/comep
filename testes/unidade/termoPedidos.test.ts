@@ -115,7 +115,7 @@ describe('Termo de uso de dados: os pedidos para quem responde (#204) e o própr
     it(`no próprio pedido (${tipo}), o aviso fica no lugar da resposta, para a secretaria e a presidência (#215)`, () => {
       for (const perfil of ['secretaria', 'presidencia'] as const) {
         const linha = linhaDe(desenhar([perfil], [pedido({ tipo, texto: 'meu-pedido' })]), 'meu-pedido')
-        assert.ok(linha.includes(telas.NINGUEM_RESPONDE_O_PROPRIO_PEDIDO), `${perfil}: o aviso`)
+        assert.ok(linha.includes(telas.NINGUEM_RESPONDE_O_PROPRIO_PEDIDO[tipo]), `${perfil}: o aviso`)
         assert.doesNotMatch(linha, FORMULARIO, `${perfil}: nada para preencher nem para tocar`)
         assert.ok(linha.includes('Responder até 04/01/2027'), `${perfil}: o prazo continua`)
         assert.ok(linha.includes('Esperando'), `${perfil}: a situação continua`)
@@ -130,13 +130,13 @@ describe('Termo de uso de dados: os pedidos para quem responde (#204) e o própr
       const linha = linhaDe(html, 'pedido-do-outro')
       assert.match(linha, FORMULARIO, 'a resposta aparece')
       assert.ok(linha.includes(tipo === 'retirada' ? 'O que fazer com o pedido' : 'Resposta *'))
-      assert.ok(!linha.includes(telas.NINGUEM_RESPONDE_O_PROPRIO_PEDIDO), 'sem o aviso')
+      assert.ok(!linha.includes(telas.NINGUEM_RESPONDE_O_PROPRIO_PEDIDO[tipo]), 'sem o aviso')
     })
 
     it(`o próprio pedido (${tipo}) já respondido mostra a resposta, sem o aviso (#215)`, () => {
       const linha = linhaDe(desenhar(['secretaria'], [pedido({ tipo, texto: 'meu-pedido', situacao: 'atendido', resposta: 'Feito (fictício).' })]), 'meu-pedido')
       assert.ok(linha.includes('Resposta: Feito (fictício).'))
-      assert.ok(!linha.includes(telas.NINGUEM_RESPONDE_O_PROPRIO_PEDIDO), 'sem o aviso')
+      assert.ok(!linha.includes(telas.NINGUEM_RESPONDE_O_PROPRIO_PEDIDO[tipo]), 'sem o aviso')
       assert.doesNotMatch(linha, FORMULARIO)
     })
   }
