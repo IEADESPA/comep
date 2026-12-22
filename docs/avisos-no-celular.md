@@ -86,6 +86,7 @@ Cada rodada do envio também gera os avisos com data: os documentos da igreja 60
 - **O que chega:**
   - os assuntos que a pessoa deixou ligados;
   - o recado da secretaria e o pedido de associação chegam sempre (do pedido: a pendência, o "vai para a Assembleia Ordinária", a aprovação, com o número de associado, e a recusa, sem o motivo, que fica no Meu pedido; issue #154).
+- **Quem mandou** (issue #208): o recado ("Mandar pelo aplicativo", da secretaria, da tesouraria ou da presidência) chega ao celular com o título que tem no sino, e o texto começa com a linha "Mandado por <nome>", a mesma que o sino mostra embaixo do recado. No celular ela vem primeiro porque o fim do texto longo é cortado na notificação fechada. Os avisos automáticos chegam como antes. Quem monta o texto é o banco (`interno.push_pendentes`, migração `20261221180000_recado_remetente.sql`): a função de envio e o service worker não mudaram.
 - **Silêncio à noite (22h às 7h):** só o urgente chega, por exemplo, a igreja suspensa. O resto espera as 7h.
 - **O que não vai:** aviso já lido no sino e aviso com mais de 3 dias.
 - **Aparelho que não existe mais** (o navegador responde 404 ou 410): a inscrição é arquivada.
