@@ -21,7 +21,8 @@ async function arquivarSobrasDoE2e(page: Page, pedidoDoApp: PedidoDoApp | null):
     .post(`${new URL(pedidoDoApp.url).origin}/rest/v1/rpc/arquivar_sobras_e2e`, {
       headers: { apikey: pedidoDoApp.apikey, authorization: pedidoDoApp.autorizacao, 'content-type': 'application/json' },
       data: {},
-      timeout: 30_000,
+      // o Supabase corta a chamada em 8 s; esperar mais que isso só gastaria os 60 s deste teste, que segura todos os specs
+      timeout: 10_000,
     })
     .catch((erro: unknown) => (erro instanceof Error ? erro : new Error(String(erro))))
   // o tempo vai no log: a chamada roda com o limite de tempo de quem tem login no Supabase (8 s)
