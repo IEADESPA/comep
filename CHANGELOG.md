@@ -87,6 +87,7 @@ Depois da reunião de 14/12/2026:
 - **O Caixa, os comprovantes, a prestação de contas e o Conselho Fiscal pedem menos do servidor** (issue #222): essas telas buscam só os nomes que mostram, em vez de passar pela lista de todas as pessoas do Financeiro. Os nomes, e quem pode vê-los, são os mesmos de antes.
 - **"Autorizadas neste mês", em Financeiro › Despesas, soma todas as despesas do mês** (issue #228), e não só as últimas 100. No menu e no Início, os números das justificativas de falta, dos empréstimos e dos pedidos de correção contam também os mais antigos.
 - **O aviso do mural corrigido ou tirado muda também no sino e no celular** (issue #225): quando a secretaria corrige o título, o sino de cada pessoa e o que ainda não foi para o celular passam a levar o título novo, e quem já leu não é avisado de novo. Quando ela tira o aviso, ele sai do sino e não vai mais para o celular. O que já apareceu no celular não volta. O módulo do mural continua em "Em breve".
+- **A ficha do ministro avisa quando a situação da contribuição não carrega** (issue #231): em vez de "Sem cobrança", aparece o aviso das outras telas, com o "Tentar de novo". No Início e em Contribuições, um "Tentar de novo" atualiza de uma vez tudo o que depende da mesma busca.
 
 Da Onda 1, que não vai à produção na semana da reunião:
 

@@ -95,6 +95,9 @@ export const leiturasDoInicio = (pessoaId: string) => ({
 })
 export type LeiturasDoInicio = ReturnType<typeof leiturasDoInicio>
 
+/** Os blocos do Início leem juntos: o "Tentar de novo" de um muda a `versao`, e todos leem de novo (#231). */
+export type BlocosDoInicio = { leituras: LeiturasDoInicio; versao: number; recarregar: () => void }
+
 export async function paraVoce(conta: MinhaConta, leituras = leiturasDoInicio(conta.pessoaId)): Promise<Resultado<Resumo<ItemParaVoce>>> {
   const { perfis, pessoaId } = conta
   const ministro = perfisEfetivos(perfis).has('ministro')
