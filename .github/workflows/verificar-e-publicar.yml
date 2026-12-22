@@ -120,7 +120,8 @@ jobs:
     # O !cancelled() (e não always()) deixa o push novo no PR cancelar esta rodada, como antes.
     if: ${{ !cancelled() && github.event_name != 'push' && needs.mudancas.outputs.codigo != 'false' }}
     runs-on: ubuntu-latest
-    # Cada parte leva de 16 a 27 minutos. O Playwright para sozinho aos 35 (globalTimeout), com o resumo e as fotos.
+    # Previsto pelas medidas de 22/12/2026: de 16 a 27 minutos cada parte.
+    # O Playwright para sozinho aos 35 (globalTimeout), com o resumo e as fotos.
     timeout-minutes: 40
     strategy:
       fail-fast: false
