@@ -50,8 +50,10 @@ describe('o alto da ficha do ministro', () => {
       pendencias,
     }
     const pacote = { fim_mandato: null, texto_verso: '', modelo: null, modelos: {}, credenciais: [{ ...DADOS_EXEMPLO, pendencias }] }
+    // a carga de mentira é a mesma para a tela inteira: aqui vai também a da aba Acesso
+    const acesso = { so_presidencia: false, ligacoes: [], contas: [] }
     telas.desenhados.length = 0
-    telas.cargaPronta.atual = { situacao: 'ok', dados: { ficha, foto, titulos: [], igrejas: [], valores: [], situacao: null, falta: { faltou: [], erro: '' }, aLigar: null, suspensao: null, ...pacote } }
+    telas.cargaPronta.atual = { situacao: 'ok', dados: { ficha, foto, titulos: [], igrejas: [], valores: [], situacao: null, falta: { faltou: [], erro: '' }, aLigar: null, suspensao: null, cargo: null, ...acesso, ...pacote } }
     return renderToStaticMarkup(
       h(
         MemoryRouter,
