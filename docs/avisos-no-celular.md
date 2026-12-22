@@ -28,7 +28,13 @@ O script `scripts/ligar-avisos.mjs` faz tudo o que tem segredo, sem mostrar nada
 4. agenda no **Cron** (`pg_cron` + `pg_net`) a chamada da função a cada 5 minutos, com o cabeçalho `x-comep-envio` lido do Vault;
 5. mostra só a chave **pública**.
 
-Se o Supabase CLI falhar, o script para e a **última linha** da saída diz o passo e o resumo do erro (a primeira linha da mensagem do CLI, sem os segredos): é ela que se copia para pedir ajuda.
+Se o Supabase CLI falhar, o script para e a **última linha** da saída diz o passo e o resumo do erro, sem os segredos: é ela que se copia para pedir ajuda. Por exemplo, sem o login:
+
+```
+O passo "supabase secrets list" falhou: Access token not provided. Supply an access token by running `supabase login`
+```
+
+Se o script não reconhecer o erro, a linha traz só o código dele.
 
 Na pasta do projeto, com o Supabase CLI logado:
 
