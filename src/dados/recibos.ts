@@ -41,6 +41,8 @@ export type ReciboDaIgreja = ReciboComum & {
   igreja_id: string
   /** o CNPJ da igreja no dia do recibo */
   igreja_cnpj: string | null
+  /** o CNPJ do COMEP no dia do recibo (#149); nos recibos da igreja de antes, null: vale o dos Dados do COMEP */
+  comep_cnpj: string | null
   modelo_id: string
 }
 
@@ -50,7 +52,7 @@ const COMUNS =
   'id, ano, numero, codigo, origem, nome, valor, forma, pago_em, confirmado_em, recebido_por_nome, recebido_por_papel, situacao, ' +
   'motivo_cancelamento, cancelado_em, cancelado_por_nome'
 const DO_MINISTRO = 'cobranca_id, pessoa_id, numero_registro, tipo, competencia, exercicio'
-const DA_IGREJA = 'igreja_id, igreja_cnpj, modelo_id'
+const DA_IGREJA = 'igreja_id, igreja_cnpj, comep_cnpj, modelo_id'
 const CAMPOS = `${COMUNS}, ${DO_MINISTRO}, ${DA_IGREJA}`
 
 /** Os recibos de um ministro, do mais novo para o mais antigo (o ministro só recebe os dele; a tesouraria, de quem pedir). */

@@ -102,6 +102,77 @@ describe('estilos.css', () => {
       assert.ok(escondidos.has(seletor), `${seletor} não some na impressão`)
     }
   })
+  it('no celular, os botões de texto, os links, os interruptores e os botões de contorno têm 44 px de altura (#183)', () => {
+    // a altura do toque vem só da regra do celular, na tela: no computador (900 px ou mais) a tela fica como estava, e
+    // no papel também (a folha A4 tem menos de 900 px e pegaria a regra: o recibo impresso cresceria)
+    const doCelular = [...CSS.matchAll(/@media screen and \(max-width: 899\.98px\)\s*\{/g)].flatMap((bloco) =>
+      regrasDeCima(dentroDoBloco(CSS, bloco.index + bloco[0].length)),
+    )
+    const altura = (regras: Regra[], seletor: string) =>
+      regras
+        .filter((r) => r.seletor.split(',').map((s) => s.trim().replace(/\s+/g, ' ')).includes(seletor))
+        .map((r) => r.corpo.match(/(?:^|;)\s*(?:min-)?height\s*:\s*44px\s*(?:;|$)/))
+        .some(Boolean)
+    const ALVOS = [
+      '.botao-texto',
+      '.botao-link',
+      '.link-forte',
+      '.link-pequeno',
+      '.botao-secundario',
+      '.botao-perigo',
+      '.botao-branco',
+      '.botao-linha',
+      '.caixa-marcar',
+      '.aba-tela',
+      '.voltar-celular',
+      '.interruptor',
+      'button.config-item-nome',
+      '.perfis-trocar',
+      '.linha-mes-recibo',
+      '.abas-topo a',
+      '.topo-marca',
+      // "Ver a credencial (digital e impressão)" de Meu perfil e "Enviar a foto do ministro": links sozinhos na linha
+      "[aria-labelledby='titulo-pendencias-credencial'] > p:not(.detalhe) > a",
+    ]
+    const faltam = ALVOS.filter((s) => !altura(doCelular, s))
+    assert.deepEqual(faltam, [], 'sem 44 px no celular')
+    const deCima = regrasDeCima(CSS)
+    const noComputador = ALVOS.filter((s) => altura(deCima, s))
+    assert.deepEqual(noComputador, [], 'os 44 px ficam só no celular')
+    // o interruptor cresce com uma borda transparente, e o fundo fica dentro dela; o ligado também, porque a regra dele
+    // usa o atalho `background:`, que volta o recorte ao padrão (nas fotos de 21/12, o ligado ficou maior que o desligado)
+    for (const seletor of ['.interruptor', ".interruptor[aria-checked='true']"]) {
+      const recorta = doCelular.some(
+        (r) => r.seletor.split(',').map((s) => s.trim()).includes(seletor) && /(?:^|;)\s*background-clip\s*:\s*padding-box/.test(r.corpo),
+      )
+      assert.ok(recorta, `${seletor} sem o background-clip no celular`)
+    }
+  })
+
+  it('no celular, o anel do foco da seta de voltar fica inteiro na tela (#183)', () => {
+    // a seta cresce para a esquerda até a beira da tela (margem negativa do tamanho da calha); o anel de 3 px, afastado
+    // 2 px, saía 5 px para fora e o <main> cortava o lado esquerdo (revisão de 21/12/2026)
+    const doCelular = [...CSS.matchAll(/@media screen and \(max-width: 899\.98px\)\s*\{/g)].flatMap((bloco) =>
+      regrasDeCima(dentroDoBloco(CSS, bloco.index + bloco[0].length)),
+    )
+    const deCima = regrasDeCima(CSS)
+    const valor = (regras: Regra[], seletor: string, propriedade: string) =>
+      regras
+        .filter((r) => r.seletor.split(',').map((s) => s.trim()).includes(seletor))
+        .map((r) => r.corpo.match(new RegExp(`(?:^|;)\\s*${propriedade}\\s*:\\s*([^;]+)`))?.[1].trim())
+        .filter(Boolean)
+        .at(-1)
+    const px = (texto: string | undefined) => Number.parseFloat(String(texto))
+    const calha = px(valor(deCima, '.conteudo', 'padding')?.split(/\s+/)[1])
+    const margens = String(valor(doCelular, '.voltar-celular', 'margin')).split(/\s+/)
+    const margemEsquerda = px(margens[margens.length === 4 ? 3 : margens.length === 1 ? 0 : 1])
+    const largura = px(valor(deCima, 'a:focus-visible', 'outline'))
+    const afastamento = px(valor(doCelular, '.voltar-celular:focus-visible', 'outline-offset') ?? valor(deCima, 'a:focus-visible', 'outline-offset'))
+    for (const n of [calha, margemEsquerda, largura, afastamento]) assert.ok(Number.isFinite(n), 'medida não encontrada')
+    const bordaDoAnel = calha + margemEsquerda - afastamento - largura
+    assert.ok(bordaDoAnel >= 0, `o anel começa em x = ${bordaDoAnel}`)
+  })
+
   it('no papel, a credencial não sai enquanto a foto dela não está pronta, nem pelo Ctrl+P (16/12/2026, #163)', () => {
     const escondem = regrasDaImpressao()
       .filter((r) => /(?:^|;)\s*visibility\s*:\s*hidden/.test(r.corpo))

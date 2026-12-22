@@ -1,7 +1,9 @@
 import { useId, useRef, useState } from 'react'
 import type { Resultado } from '../dados/cliente'
 import type { ArquivoEnviado } from '../dados/correcoes'
+import { useUmaVez } from '../estado/useUmaVez'
 import { tamanhoParaLer } from '../utilitarios/correcao'
+import { enquantoEnvia, useFocoDepoisDoEnvio } from './enquantoEnvia'
 import { Icone } from './Icone'
 
 /**
@@ -29,19 +31,24 @@ export function AnexoDoPedido({
 }) {
   const id = useId()
   const campo = useRef<HTMLInputElement>(null)
-  const [enviando, setEnviando] = useState(false)
+  // no envio, os botões e o campo ficam indisponíveis, não desligados (#198): desligado, o botão perde o foco do teclado.
+  // A trava contra o segundo envio: o arquivo que chega no meio, sem o clique, é descartado.
+  const [enviando, umaVez] = useUmaVez()
   const [erro, setErro] = useState<string | null>(null)
+  // anexado por aqui: o foco do teclado vai para o cartão, que toma o lugar do "Anexar" (#199)
+  const [cartao, focarNoCartao] = useFocoDepoisDoEnvio<HTMLDivElement>()
 
-  async function escolheu(lista: FileList | null) {
+  function escolheu(lista: FileList | null) {
     const escolhido = lista?.[0]
     if (campo.current) campo.current.value = ''
     if (!escolhido) return
-    setEnviando(true)
-    setErro(null)
-    const r = await enviar(escolhido)
-    setEnviando(false)
-    if (r.erro !== null) setErro(r.erro)
-    else aoMudar(r.dados)
+    void umaVez(async () => {
+      setErro(null)
+      const r = await enviar(escolhido)
+      if (r.erro !== null) return setErro(r.erro)
+      focarNoCartao()
+      aoMudar(r.dados)
+    })
   }
 
   return (
@@ -54,10 +61,11 @@ export function AnexoDoPedido({
         accept={aceita}
         aria-label={`Anexar ${rotulo}`}
         tabIndex={-1}
-        onChange={(e) => void escolheu(e.target.files)}
+        {...enquantoEnvia(enviando)}
+        onChange={(e) => escolheu(e.target.files)}
       />
       {arquivo ? (
-        <div className="anexo-pronto">
+        <div className="anexo-pronto" ref={cartao} tabIndex={-1} role="group" aria-label={`Anexado: ${arquivo.nome} (${rotulo})`}>
           <Icone nome="clipe" tamanho={18} />
           <span className="anexo-texto">
             <strong>{arquivo.nome}</strong>
@@ -67,7 +75,7 @@ export function AnexoDoPedido({
           <button
             type="button"
             className="botao-link"
-            disabled={enviando}
+            aria-disabled={enviando}
             onClick={() => campo.current?.click()}
             aria-label={`Trocar ${rotulo}`}
           >
@@ -81,7 +89,7 @@ export function AnexoDoPedido({
           <button
             type="button"
             className="botao-link"
-            disabled={enviando}
+            aria-disabled={enviando}
             onClick={() => campo.current?.click()}
             aria-label={`Anexar ${rotulo}`}
           >

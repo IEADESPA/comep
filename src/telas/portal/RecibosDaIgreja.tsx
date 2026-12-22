@@ -1,8 +1,9 @@
 // Minha igreja › Recibos (rodada 43, tela 10.14, aprovada em 09/12/2026). Todo pagamento da igreja ao COMEP que a
 // tesouraria confirma (hoje, o modelo exclusivo da credencial) ganha um recibo em nome da igreja, com o CNPJ.
 //   * A lista do ano: o número (vale ou cancelado), o que a igreja pagou, o valor e Imprimir (ou Ver, o cancelado).
-//   * Quem vê (R1): quem preside, sempre; e até 2 ministros da igreja com o acesso "Recibos" que quem preside deu, até o
-//     fim do mandato. A página "Quem vê" dá e tira o acesso.
+//   * Quem vê (R1): quem preside, sempre; e até 2 ministros da igreja com o acesso "Recibos" que quem preside deu, até a
+//     data escolhida ou o fim do mandato, o que vier primeiro (#149: a ata que encurta o mandato encurta o acesso). A
+//     página "Quem vê" dá e tira o acesso.
 //   * A tesouraria da igreja (quem tem o acesso) vê só esta aba, com a faixa de quem deu o acesso e o "No sino" (R2).
 //   * O recibo aberto: a folha (FolhaDoRecibo), Baixar PDF e Imprimir; no celular, Baixar PDF e Compartilhar.
 // Só o banco grava e cancela o recibo; aqui só se lê (e quem preside dá e tira o acesso).
@@ -426,7 +427,7 @@ export function QuemVeOsRecibosDaIgreja({ igreja, meuNome }: { igreja: IgrejaDos
                 </li>
                 <li>
                   <Icone nome="relogio" tamanho={18} />
-                  <span>O acesso acaba sozinho na data escolhida (no máximo, o fim do seu mandato). Você pode tirar antes.</span>
+                  <span>O acesso acaba sozinho na data escolhida ou no fim do mandato, o que vier primeiro. Você pode tirar antes.</span>
                 </li>
                 <li>
                   <Icone nome="texto" tamanho={18} />
