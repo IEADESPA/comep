@@ -23,6 +23,7 @@ export const FUNCOES_DE_LEITURA: ReadonlySet<string> = new Set([
   'contribuicoes_por_igreja',
   'convocacoes_publicas',
   'coordeno_a_comissao',
+  'correcoes_de_quem_nao_preside',
   'detalhe_pedido_age',
   'diretoria_publica',
   'efeito_das_regras',

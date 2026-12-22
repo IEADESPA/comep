@@ -109,6 +109,7 @@ Da Onda 1 (a produção até 23/12/2026, depois da reunião):
 - **"Copiar o código do PIX", no celular**: em Como pagar, o botão copia o mesmo código do QR, para colar no aplicativo do banco. A chave continua com o "Copiar" dela, e no computador o QR continua como antes.
 - **Configurações › Pagamentos orienta que chave cadastrar**: embaixo do campo, "Use uma chave do COMEP, de preferência o CNPJ."
 - **O campo da pauta avisa que ela é pública**: ao preparar uma assembleia, juntar uma pauta ou pedir uma Assembleia Extraordinária, a tela diz "O site mostra a pauta: não escreva o nome da pessoa." O módulo Assembleias continua em "Em breve".
+- **A correção no cadastro do ministro também só é aceita se quem pediu ainda preside a igreja dele**, e a página avisa logo ao abrir: "Quem pediu não preside mais a igreja. Recuse o pedido com esse motivo." O aviso aparece também na lista de correções e nos pedidos da igreja. O pedido que o próprio ministro fez não muda.
 
 Mudanças feitas na configuração da produção, sem versão nova (decisões do presidente): a cobrança passou a começar em
 01/04/2027, e a carga inicial dos associados vai até a AGO de 28/04/2027 (07/12/2026).

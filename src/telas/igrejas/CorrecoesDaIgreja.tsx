@@ -4,10 +4,12 @@ import { Mensagem, MostrarCarga } from '../../componentes/Basicos'
 import { Icone } from '../../componentes/Icone'
 import { CabecalhoFuncao } from '../../componentes/MenuDoModulo'
 import { Chip } from '../../componentes/Telas'
+import { ok } from '../../dados/cliente'
+import { correcoesDeQuemNaoPreside } from '../../dados/correcoes'
 import { listarPedidosCorrecao, responderCorrecao, type PedidoCorrecao } from '../../dados/igrejas'
 import { useCarregar } from '../../estado/useCarregar'
 import { useUmaVez } from '../../estado/useUmaVez'
-import { soAGrafia, valorParaLer } from '../../utilitarios/correcao'
+import { NAO_PRESIDE_MAIS, soAGrafia, valorParaLer } from '../../utilitarios/correcao'
 import { cnpjValido, formatarDataDeInstante } from '../../utilitarios/formatos'
 
 /**
@@ -18,8 +20,8 @@ import { cnpjValido, formatarDataDeInstante } from '../../utilitarios/formatos'
 export function CorrecoesDaIgreja() {
   const location = useLocation()
   const [carga, recarregar] = useCarregar(async () => {
-    const r = await listarPedidosCorrecao({ pendentes: true })
-    return r.erro !== null ? r : { dados: r.dados.filter((p) => p.pessoa_id === null && p.campo !== null), erro: null }
+    const [r, naoPresidem] = await Promise.all([listarPedidosCorrecao({ pendentes: true }), correcoesDeQuemNaoPreside()])
+    return r.erro !== null ? r : ok({ pedidos: r.dados.filter((p) => p.pessoa_id === null && p.campo !== null), naoPresidem })
   })
   const [retorno, setRetorno] = useState<{ sucesso?: string; erro?: string }>({
     sucesso: (location.state as { mensagem?: string } | null)?.mensagem,
@@ -37,13 +39,13 @@ export function CorrecoesDaIgreja() {
       />
       <Mensagem sucesso={retorno.sucesso} erro={retorno.erro} />
       <MostrarCarga carga={carga} recarregar={recarregar}>
-        {(pedidos) =>
+        {({ pedidos, naoPresidem }) =>
           pedidos.length === 0 ? (
             <p className="vazio bloco">Nenhuma correção de igreja esperando a conferência.</p>
           ) : (
             <ul className="cartoes-correcao" aria-label="Correções da igreja">
               {pedidos.map((p) => (
-                <CartaoDaCorrecao key={p.id} p={p} aoConcluir={concluir} />
+                <CartaoDaCorrecao key={p.id} p={p} naoPreside={naoPresidem.has(p.id)} aoConcluir={concluir} />
               ))}
             </ul>
           )
@@ -59,7 +61,15 @@ export function CorrecoesDaIgreja() {
 
 const O_DADO = { igreja_cnpj: 'CNPJ', igreja_nome: 'Nome' } as const
 
-function CartaoDaCorrecao({ p, aoConcluir }: { p: PedidoCorrecao; aoConcluir: (r: { erro: string | null }, s: string) => void }) {
+function CartaoDaCorrecao({
+  p,
+  naoPreside,
+  aoConcluir,
+}: {
+  p: PedidoCorrecao
+  naoPreside: boolean
+  aoConcluir: (r: { erro: string | null }, s: string) => void
+}) {
   const [recusando, setRecusando] = useState(false)
   const [motivo, setMotivo] = useState('')
   const [enviando, umaVez] = useUmaVez()
@@ -78,8 +88,14 @@ function CartaoDaCorrecao({ p, aoConcluir }: { p: PedidoCorrecao; aoConcluir: (r
       </div>
       <strong className="cartao-correcao-nome">{nome}</strong>
       <span className="detalhe">
-        {dado} · pedido por {p.autor?.nome ?? 'quem preside'}, que preside a igreja
+        {dado} · pedido por {p.autor?.nome ?? 'quem preside'}
+        {!naoPreside && ', que preside a igreja'}
       </span>
+      {naoPreside && (
+        <p className="aviso-texto">
+          {NAO_PRESIDE_MAIS.igreja}. {NAO_PRESIDE_MAIS.recuse}
+        </p>
+      )}
       <div className="como-esta como-esta-cartao">
         <span className="rotulo-caixa-alta">Como está</span>
         <s>{valorParaLer(p.campo, p.valor_atual)}</s>
