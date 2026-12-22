@@ -20927,10 +20927,38 @@ button.config-item-nome:hover {
   font-size: 14px;
 }
 
-.acesso-lado .bloco p,
+.acesso-lado .bloco p:not([class]),
+.acesso-colunas .bloco p:not([class]),
 .acesso-colunas .definicoes,
 .acesso-tela .definicoes {
   font-size: 14.5px;
+}
+
+/* o nome do dado ao lado do valor, também no celular */
+.acesso-colunas .definicoes,
+.acesso-tela .definicoes {
+  grid-template-columns: minmax(76px, max-content) minmax(0, 1fr);
+  gap: 8px 12px;
+}
+
+.acesso-colunas .definicoes dt,
+.acesso-tela .definicoes dt {
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.acesso-colunas .definicoes dd,
+.acesso-tela .definicoes dd {
+  margin: 0;
+}
+
+/* aqui os passos são o que fazer agora, e não o que ainda vem */
+.acesso-colunas .passo-depois .passo-trilho-texto strong {
+  color: var(--cor-titulo);
+}
+
+.telefone-inteiro {
+  white-space: nowrap;
 }
 
 .em-branco {
@@ -21202,11 +21230,20 @@ button.config-item-nome:hover {
   }
 }
 
-.campo-do-codigo {
+.campo-com-falta {
+  position: relative;
+  display: block;
+}
+
+/* as 14 posições no meio do campo: o que se digita entra no lugar do seu ponto */
+.campo-com-falta .campo-do-codigo,
+.falta-do-codigo {
+  box-sizing: border-box;
+  width: 100%;
   height: 62px;
+  padding: 0 0 0 calc(50% - 7ch - 0.28em - 2px);
   border: 2px solid var(--cor-marca);
   border-radius: 12px;
-  text-align: center;
   text-transform: uppercase;
   font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
   font-size: clamp(1.25rem, 5.8vw, 1.75rem);
@@ -21214,8 +21251,23 @@ button.config-item-nome:hover {
   letter-spacing: 0.04em;
 }
 
-.campo-do-codigo:disabled {
-  border-color: var(--cor-campo-borda);
+.campo-com-falta .campo-do-codigo:disabled {
+  border-color: var(--cor-borda);
+}
+
+.falta-do-codigo {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  border-color: transparent;
+  color: var(--cor-texto-suave);
+  white-space: pre;
+  pointer-events: none;
+}
+
+.falta-do-codigo > span {
+  visibility: hidden;
 }
 
 .resposta-do-codigo:empty {
@@ -21279,5 +21331,15 @@ button.config-item-nome:hover {
 
   .aviso-forte {
     padding: 12px 13px;
+  }
+
+  /* enquanto o código não está inteiro, o que serve é colar: vem primeiro */
+  .acoes-lado-a-lado {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .acoes-lado-a-lado .botao-secundario {
+    order: -1;
   }
 }

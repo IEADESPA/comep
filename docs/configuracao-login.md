@@ -68,3 +68,4 @@ Não usam e-mail: a secretaria, a presidência ou o administrador técnico gera 
 - O código vale **7 dias** e serve **uma vez**. Gerar outro cancela o anterior.
 - No banco fica só o resumo (hash) do código, numa tabela interna, fora da API e da auditoria.
 - A senha nova é gravada pelo próprio banco no formato do Supabase (bcrypt). Ninguém da diretoria fica sabendo a senha.
+- Quem **já abriu uma conta pelo site** não usa o primeiro acesso, que criaria outra: a secretaria liga a conta à ficha (aba Acesso), e a pessoa digita o código em "Tenho um código", com a conta aberta. O e-mail e a senha continuam os mesmos.

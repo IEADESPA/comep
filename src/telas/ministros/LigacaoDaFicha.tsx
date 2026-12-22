@@ -81,7 +81,11 @@ function Desistir({ associado, ligacao }: { associado: Associado; ligacao: Acess
         volta="Acesso"
         titulo="Desistir desta ligação"
         curto="Desistir da ligação"
-        sub={`${associado.nome} · nº ${numeroDoRegistro(associado.numero_registro)}`}
+        sub={
+          <span className="so-computador">
+            {associado.nome} · nº {numeroDoRegistro(associado.numero_registro)}
+          </span>
+        }
       />
       <div className="acesso-colunas">
         <section className="bloco" aria-labelledby="titulo-desistir">
@@ -178,7 +182,11 @@ function Consulta({ pessoaId, arquivado: { ficha, dados, pedido, ...a } }: { pes
         volta={`${ficha.nome}${numero && ` ·${numero}`}`}
         titulo="O cadastro da conta, arquivado"
         curto="Cadastro arquivado"
-        sub={`Aberto em ${formatarDataDeInstante(a.aberto_em)} · arquivado em ${formatarDataDeInstante(a.arquivado_em)}`}
+        sub={
+          <span className="so-computador">
+            Aberto em {formatarDataDeInstante(a.aberto_em)} · arquivado em {formatarDataDeInstante(a.arquivado_em)}
+          </span>
+        }
       />
       <FaixaDeAviso area="assembleias" icone="cadeado">
         <strong>Só para consulta.</strong> A conta passou para a ficha{numero}, que é a que vale. Nada foi apagado, e nada aqui pode ser mudado.

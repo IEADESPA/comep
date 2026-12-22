@@ -279,6 +279,12 @@ function ContaECodigo({ acesso, vigente, pessoaId, nome }: { acesso: AcessoDaFic
 
 /** O login de sempre: o código de primeiro acesso, ou o de nova senha para quem já entra. */
 function Login({ associado, esperando, soPresidencia }: { associado: Associado; esperando: boolean; soPresidencia: boolean }) {
+  const linhas = [
+    ['Telefone', associado.telefone && telefoneFormatado(associado.telefone)],
+    ['E-mail', associado.email],
+  ]
+  // quem já entra, entra pelo e-mail: ele vem primeiro
+  if (associado.tem_login) linhas.reverse()
   return (
     <section className="bloco" aria-labelledby="titulo-login">
       <div className="titulo-com-selo">
@@ -286,10 +292,12 @@ function Login({ associado, esperando, soPresidencia }: { associado: Associado; 
         {associado.tem_login ? <Chip area="financas">Tem acesso</Chip> : <Chip area="eventos">Ainda sem login</Chip>}
       </div>
       <dl className="definicoes">
-        <dt>Telefone</dt>
-        <dd>{associado.telefone ? telefoneFormatado(associado.telefone) : 'Não informado'}</dd>
-        <dt>E-mail</dt>
-        <dd>{associado.email || 'Não informado'}</dd>
+        {linhas.map(([rotulo, valor]) => (
+          <div key={rotulo} className="definicao">
+            <dt>{rotulo}</dt>
+            <dd>{valor || 'Não informado'}</dd>
+          </div>
+        ))}
       </dl>
       {esperando ? (
         <p className="detalhe">Até ele digitar, a ficha e a conta continuam separadas.</p>
@@ -297,10 +305,11 @@ function Login({ associado, esperando, soPresidencia }: { associado: Associado; 
         <p className="detalhe">O código {associado.tem_login ? 'de nova senha' : 'de primeiro acesso'} dele também só a presidência gera, como já é hoje.</p>
       ) : (
         <>
-          <p>
-            <strong>{associado.tem_login ? 'Esqueceu a senha?' : 'Nunca abriu uma conta?'}</strong>{' '}
-            {associado.tem_login ? 'Gere um código de nova senha e entregue a ele (vale por 7 dias).' : 'Gere o código de primeiro acesso, como hoje.'}
-          </p>
+          {!associado.tem_login && (
+            <p>
+              <strong>Nunca abriu uma conta?</strong> Gere o código de primeiro acesso, como hoje.
+            </p>
+          )}
           <GerarCodigo pessoaId={associado.pessoa_id} nome={associado.nome} temLogin={associado.tem_login} telefone={associado.telefone} />
         </>
       )}

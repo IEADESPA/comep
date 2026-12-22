@@ -20,6 +20,8 @@ import { linkDoWhatsApp, numeroDoWhatsApp } from '../../utilitarios/whatsapp'
 import { FaixaDeAviso } from './PecasDoPedido'
 
 const ESPERA = 15 * 60 * 1000
+/** O lugar de cada letra: some conforme a pessoa digita. */
+const VAZIO = '••••-••••-••••'
 
 /** O botão que leva ao campo do código (no Início e em Meu perfil, só para quem ainda não tem ficha). */
 export function BotaoTenhoUmCodigo() {
@@ -118,8 +120,9 @@ function Digitar({ conta }: { conta: MinhaConta }) {
 
   if (situacao.qual === 'conferir') return <FaleComASecretaria nome={conta.nome} whatsapp={whatsapp} pedido={situacao.pedido} />
 
+  const completo = codigoCompleto(codigo)
   const botaoUsar = (
-    <button type="submit" className={codigoCompleto(codigo) ? 'botao botao-largo-celular acesso-botao' : 'botao botao-largo-celular acesso-botao botao-falta'} disabled={!codigoCompleto(codigo) || enviando || espera}>
+    <button type="submit" className={completo ? 'botao botao-largo-celular acesso-botao' : 'botao botao-largo-celular acesso-botao botao-falta'} disabled={!completo || enviando || espera}>
       {enviando ? 'Conferindo…' : 'Usar o código'}
     </button>
   )
@@ -136,25 +139,33 @@ function Digitar({ conta }: { conta: MinhaConta }) {
           <form
             onSubmit={(e) => {
               e.preventDefault()
-              if (codigoCompleto(codigo) && !espera) void usar()
+              if (completo && !espera) void usar()
             }}
           >
             <label>
               O seu código
-              <input
-                ref={campo}
-                type="text"
-                className={`campo-do-codigo${situacao.qual === 'erro' ? ' campo-errado' : ''}`}
-                value={espera ? '••••-••••-••••' : comTracos(codigo)}
-                disabled={espera}
-                autoCapitalize="characters"
-                autoComplete="off"
-                autoCorrect="off"
-                spellCheck={false}
-                aria-invalid={situacao.qual === 'erro' || undefined}
-                aria-describedby="resposta-do-codigo"
-                onChange={(e) => escrever(e.target.value, e.target.selectionStart)}
-              />
+              <span className="campo-com-falta">
+                <input
+                  ref={campo}
+                  type="text"
+                  className={`campo-do-codigo${situacao.qual === 'erro' ? ' campo-errado' : ''}`}
+                  value={espera ? VAZIO : comTracos(codigo)}
+                  disabled={espera}
+                  autoCapitalize="characters"
+                  autoComplete="off"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  aria-invalid={situacao.qual === 'erro' || undefined}
+                  aria-describedby="resposta-do-codigo"
+                  onChange={(e) => escrever(e.target.value, e.target.selectionStart)}
+                />
+                {!espera && (
+                  <span className="falta-do-codigo" aria-hidden="true">
+                    <span>{comTracos(codigo)}</span>
+                    {VAZIO.slice(comTracos(codigo).length)}
+                  </span>
+                )}
+              </span>
             </label>
             <div id="resposta-do-codigo" role="alert" className="resposta-do-codigo">
               {situacao.qual === 'erro' && (
@@ -169,7 +180,7 @@ function Digitar({ conta }: { conta: MinhaConta }) {
               )}
               {falha && <p className="erro">{falha}</p>}
             </div>
-            <div className="acoes acoes-do-codigo">
+            <div className={completo || espera ? 'acoes' : 'acoes acoes-lado-a-lado'}>
               {botaoUsar}
               {espera ? (
                 <FalarComASecretaria whatsapp={whatsapp} mensagem={`Sou ${conta.nome}. Preciso de ajuda com o código.`} secundario>
@@ -230,7 +241,7 @@ function FaleComASecretaria({ nome, whatsapp, pedido }: { nome: string; whatsapp
   useEffect(() => titulo.current?.focus(), [])
   return (
     <div className="tela-nova acesso-tela">
-      <CabecalhoDeVolta para="/painel" volta="Início" titulo="Fale com a secretaria" sub="Tenho um código" refDoTitulo={titulo} />
+      <CabecalhoDeVolta para="/painel" volta="Início" titulo="Fale com a secretaria" sub={<span className="so-computador">Tenho um código</span>} refDoTitulo={titulo} />
       <div className="acesso-colunas">
         <section className="bloco digitar-codigo" aria-label="O que fazer">
           <FaixaDeAviso area="eventos" icone="relogio">
@@ -238,7 +249,9 @@ function FaleComASecretaria({ nome, whatsapp, pedido }: { nome: string; whatsapp
           </FaixaDeAviso>
           <p>Algum dado mudou depois que ela preparou o código. Por segurança, ela confere de novo e manda outro.</p>
           <FalarComASecretaria whatsapp={whatsapp} mensagem={mensagem}>
-            Falar <span className="so-computador">com a secretaria </span>pelo WhatsApp
+            <span>
+              Falar <span className="so-computador">com a secretaria </span>pelo WhatsApp
+            </span>
           </FalarComASecretaria>
           {numeroDoWhatsApp(whatsapp) && (
             <div className="mensagem-escrita">

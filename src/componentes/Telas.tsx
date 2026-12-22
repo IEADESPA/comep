@@ -1,4 +1,4 @@
-import type { ReactNode, RefObject } from 'react'
+import { useEffect, useRef, type ReactNode, type RefObject } from 'react'
 import { Link, NavLink, useLocation } from 'react-router'
 import { Icone, type Area } from './Icone'
 
@@ -79,8 +79,16 @@ export type Aba = {
 /** As abas da tela (submódulos). Cada uma é um link com endereço próprio. */
 export function AbasDaTela({ rotulo, abas }: { rotulo: string; abas: readonly Aba[] }) {
   const { pathname } = useLocation()
+  // no celular as abas não cabem todas: a marcada fica à vista
+  const barra = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const daAba = barra.current?.querySelector('.ativa')?.getBoundingClientRect()
+    if (!barra.current || !daAba) return
+    const daBarra = barra.current.getBoundingClientRect()
+    barra.current.scrollLeft += daAba.left - daBarra.left - (daBarra.width - daAba.width) / 2
+  }, [pathname])
   return (
-    <nav className="abas-tela" aria-label={rotulo}>
+    <nav ref={barra} className="abas-tela" aria-label={rotulo}>
       {abas.map((a, i) => (
         <NavLink
           key={a.para}

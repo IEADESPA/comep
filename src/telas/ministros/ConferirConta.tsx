@@ -56,7 +56,11 @@ function Passos({ associado, contaId, preparo }: { associado: Associado; contaId
   const nome = associado.nome.split(' ')[0]
   useNaTrilha(`${associado.nome} › Acesso`)
   const acesso = `/ministros/${associado.pessoa_id}/acesso`
-  const quem = `${associado.nome} · nº ${numeroDoRegistro(associado.numero_registro)}`
+  const quem = (
+    <span className="so-computador">
+      {associado.nome} · nº {numeroDoRegistro(associado.numero_registro)}
+    </span>
+  )
   const temTelefone = numeroDoWhatsApp(associado.telefone) !== ''
 
   const [comparado, setComparado] = useState(preparo.situacao === 'confirmar' ? preparo : null)
@@ -558,7 +562,12 @@ function Codigo({ pronta: { codigo, expira_em }, nome, telefone, daConta }: { pr
             <Icone nome="alerta" tamanho={18} />
             <span>
               <strong>Não mande para {outroNaConta ? 'o telefone da conta' : 'outro telefone'}</strong>
-              {outroNaConta && `, ${outroNaConta}`}. Se a conta for de outra pessoa, ela entraria na ficha de {nome}.
+              {outroNaConta && (
+                <>
+                  , <span className="telefone-inteiro">{outroNaConta}</span>
+                </>
+              )}
+              . Se a conta for de outra pessoa, ela entraria na ficha de {nome}.
             </span>
           </li>
         </ul>

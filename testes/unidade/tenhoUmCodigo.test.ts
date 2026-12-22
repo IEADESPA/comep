@@ -411,6 +411,7 @@ describe('"Tenho um código" nas telas', () => {
       await digitar('k7pm2q')
       assert.equal(tela.campo('O seu código').props.value, 'K7PM-2Q')
       assert.ok(tela.botao('Usar o código').props.disabled)
+      mostra('••-••••') // o lugar do que falta
       colado = mensagemDoCodigo(CODIGO, '2027-01-22T13:12:00Z')
       await tocar('Colar o código')
       assert.equal(tela.campo('O seu código').props.value, CODIGO)
