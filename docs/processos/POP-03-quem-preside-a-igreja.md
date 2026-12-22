@@ -1,0 +1,37 @@
+# POP 03. Quem preside a igreja
+
+- **Dono do processo:** a definir pela coordenação. **Quem executa:** secretaria ou presidência. **Substituto:** a definir pela coordenação.
+- **Objetivo:** não deixar o acesso de presidente da igreja com quem já deixou o cargo.
+- **Quando:** a ata de uma eleição parcial não deixa claro se quem preside mudou. O Início mostra "Quem preside a igreja …?".
+- **Prazo:** **7 dias, contados da posse escrita na ata**, e não do dia em que a pendência apareceu. Uma posse antiga já chega em atraso.
+- **Entradas:** a ata conferida e o cadastro de quem tem o acesso hoje.
+
+## Passo a passo
+
+1. **Abra a pendência** pelo botão "Acertar". Veja quem tem o acesso, quem foi eleito, para qual cargo e a data da posse.
+2. **Leia a ata.** Procure nomes parecidos: pai e filho, "Júnior", "Neto", nome sem o último sobrenome.
+3. **Se a ata não resolver, fale com a igreja** pelo telefone do cadastro. *Proposta:* confirme com quem tem o acesso e com mais alguém da diretoria que está na ata.
+4. **Acerte por um dos dois caminhos:**
+   - **nada mudou:** confirme que a pessoa continua e escreva como você conferiu;
+   - **mudou:** na ficha dos ministros, tire a marca de quem saiu e ponha em quem entrou. O novo presidente precisa ser ministro associado.
+5. **Volte à ficha da igreja** e confira se o acesso ficou com a pessoa certa.
+
+## O que conferir e registrar
+
+- **Ninguém confirma o próprio acesso.** Se você preside aquela igreja, passe a outra pessoa da secretaria ou da presidência.
+- **Só tirar a marca de quem saiu já fecha a pendência.** Não pare aí: se quem entrou já é associado, marque-o na ficha dele. Se ainda não é, veja a tabela abaixo.
+- Escreva como conferiu em uma frase, por exemplo: "Ata lida e confirmada por telefone com o secretário da igreja". Não escreva CPF nem telefone. Isso fica na auditoria.
+
+## Quando dá errado
+
+| Situação | O que fazer |
+| --- | --- |
+| Passou do prazo | nada muda sozinho: o acesso continua com quem tem. A quem levar o atraso: a definir pela coordenação |
+| Chegou outra ata da mesma igreja | a pendência passa a mostrar a posse mais nova. Confira de novo |
+| O eleito ainda não é associado | ele faz o pedido de associação ([POP 01](POP-01-pedido-de-associacao.md)). Na ficha de quem saiu, toque em **Desmarcar presidente da igreja**. A igreja fica sem o acesso até o novo presidente se associar |
+| A igreja discorda sobre quem preside | não decida pela igreja. Leve à presidência do COMEP |
+| Confirmou a pessoa errada | corrija a marca nas fichas dos ministros |
+
+- **Saídas:** o acesso com a pessoa certa e a pendência fechada.
+- **Indicador (proposta):** pendências em atraso no fim do mês.
+- **Manual:** [secretaria](../manual/secretaria.md). **Última revisão:** 22/12/2026 (minuta).
