@@ -104,6 +104,7 @@ const FORA_DO_ARQUIVO: Record<string, string> = {
   'associados.observacoes': SO_A_SECRETARIA,
   'auth.users.encrypted_password': 'a senha embaralhada: segredo',
   'auth.users.raw_user_meta_data': JA_VEM,
+  'cobrancas.isenta_por': 'qual valor da tabela do COMEP isentou a mensalidade; entra que ela foi isenta',
   'cobrancas.observacao': `${SO_A_SECRETARIA} (o estorno do pagamento, que ela vê, entra: tem teste próprio)`,
   'cobrancas_reajustadas.anual_novo': 'a conta que o banco fez; entram o valor de antes e o de depois',
   'credenciais.motivo_substituicao': SO_A_SECRETARIA,

@@ -379,7 +379,7 @@ export const CAMPOS: Record<string, string> = {
   quem_tem_id: 'a pessoa com o acesso de presidente', eleito_nome: 'o nome do eleito', eleito_id: 'o eleito', posse: 'a posse', acerto: 'o acerto', motivo_acerto: 'a forma como conferiu',
   acertada_em: 'a data do acerto',
   // o financeiro
-  vencimento: 'o vencimento', pago_em: 'a data do pagamento', valor_pago: 'o valor pago', forma_pagamento: 'a forma de pagamento', confirmado_em: 'a data da confirmação', cancelada_como: 'a forma do cancelamento',
+  vencimento: 'o vencimento', pago_em: 'a data do pagamento', valor_pago: 'o valor pago', forma_pagamento: 'a forma de pagamento', confirmado_em: 'a data da confirmação', cancelada_como: 'a forma do cancelamento', isenta_por: 'o valor que isentou',
   meses_do_anual: 'os meses da anuidade', data_pagamento: 'a data do pagamento', forma: 'a forma de pagamento', analisado_em: 'a data da análise', recebido_por_nome: 'a pessoa que recebeu', recebido_por_papel: 'o cargo de quem recebeu',
   cancelado_em: 'a data do cancelamento', cancelado_por_nome: 'a pessoa que cancelou', igreja_cnpj: 'o CNPJ da igreja', comep_cnpj: 'o CNPJ do COMEP', vigente_desde: 'a data em que passa a valer', aprovado_em_assembleia: 'a data da assembleia',
   cobrancas: 'a quantidade de contribuições', associados: 'a quantidade de associados', diferenca: 'a diferença', valor_antes: 'o valor de antes', valor_depois: 'o valor de depois',
