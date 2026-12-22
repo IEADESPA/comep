@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
-import { Aviso, BotaoConfirmar, Mensagem, MostrarCarga } from '../../componentes/Basicos'
+import { Aviso, BotaoConfirmar, Mensagem, MostrarCarga, ParteQueFaltou } from '../../componentes/Basicos'
 import { CamposIdentidade } from '../../componentes/CamposIdentidade'
 import { GerarCodigo } from '../../componentes/GerarCodigo'
 import { Icone } from '../../componentes/Icone'
@@ -11,6 +11,7 @@ import { PendenciasCredencial } from '../../componentes/PendenciasCredencial'
 import { AbasDaTela, Chip, type Aba } from '../../componentes/Telas'
 import {
   arquivarAssociado,
+  NINGUEM_ARQUIVA_A_PROPRIA_FICHA,
   atualizarContato,
   buscarFicha,
   definirPastorPresidente,
@@ -31,6 +32,8 @@ import { registrarDesligamento } from '../../dados/encontros'
 import { situacaoDe, type SituacaoContribuicao } from '../../dados/financeiro'
 import { igrejaALigarDe, type MinistroALigar } from '../../dados/ministrosALigar'
 import { fotoDoCadastro } from '../../dados/portal'
+import { useSessao } from '../../estado/contexto'
+import { buscasDoBloco } from '../../estado/resumos'
 import { useCarregar } from '../../estado/useCarregar'
 import { useUmaVez } from '../../estado/useUmaVez'
 import { formatarData, formatarDiaEHora, hojeIso, numeroDoRegistro } from '../../utilitarios/formatos'
@@ -69,7 +72,9 @@ type DadosTela = {
   titulos: Titulo[]
   igrejas: Igreja[]
   valores: ValorContribuicao[]
+  /** null: não está na lista das contribuições, ou a leitura falhou (o `falta` avisa) */
   situacao: SituacaoContribuicao | null
+  falta: { faltou: string[]; erro: string }
   /** "em regularização": a igreja que ele escreveu e o prazo (só a secretaria e a presidência leem) */
   aLigar: MinistroALigar | null
   /** o título suspenso pela igreja (null = não está suspenso) */
@@ -89,12 +94,13 @@ function Ficha({ pessoaId, aba }: { pessoaId: string; aba: string }) {
   // "Falar pelo WhatsApp" (parte 11): abre embaixo do alto da ficha, em qualquer aba
   const [falar, setFalar] = useState(false)
   const [carga, recarregar] = useCarregar(async () => {
+    const { buscar, falta } = buscasDoBloco()
     const [ficha, titulos, igrejas, valores, situacao, aLigar, suspensao, foto] = await Promise.all([
       buscarFicha(pessoaId),
       listarTitulos(),
       listarIgrejas(),
       listarValores(),
-      situacaoDe(pessoaId),
+      buscar(true, 'a situação da contribuição', () => situacaoDe(pessoaId)),
       igrejaALigarDe(pessoaId),
       suspensaoDoTitulo(pessoaId),
       fotoDoCadastro(pessoaId),
@@ -113,7 +119,8 @@ function Ficha({ pessoaId, aba }: { pessoaId: string; aba: string }) {
       titulos: titulos.dados,
       igrejas: igrejas.dados,
       valores: valores.dados.vigentes,
-      situacao: situacao.erro === null ? situacao.dados : null,
+      situacao,
+      falta: falta(),
       aLigar: aLigar.erro === null ? aLigar.dados : null,
       suspensao: suspensao.dados,
     })
@@ -138,7 +145,7 @@ function Ficha({ pessoaId, aba }: { pessoaId: string; aba: string }) {
         <Link to="/ministros">← Ministros</Link>
       </p>
       <MostrarCarga carga={carga} recarregar={recarregar}>
-        {({ ficha, foto, titulos, igrejas, valores, situacao, aLigar, suspensao }) =>
+        {({ ficha, foto, titulos, igrejas, valores, situacao, falta, aLigar, suspensao }) =>
           !ficha ? (
             <Aviso titulo="Associado não encontrado">
               <p>O cadastro pode ter sido arquivado.</p>
@@ -154,6 +161,7 @@ function Ficha({ pessoaId, aba }: { pessoaId: string; aba: string }) {
                 aoFalar={() => setFalar((f) => !f)}
                 concluir={concluir}
               />
+              <ParteQueFaltou {...falta} recarregar={recarregar} />
               {falar && <FalarPeloWhatsApp ficha={ficha} situacao={situacao} />}
               <AbasDaTela rotulo="Partes da ficha" abas={ABAS(pessoaId)} />
               <Mensagem sucesso={mensagem.sucesso} erro={mensagem.erro} />
@@ -162,7 +170,7 @@ function Ficha({ pessoaId, aba }: { pessoaId: string; aba: string }) {
               ) : aba === 'titulo' ? (
                 <Titulos ficha={ficha} titulos={titulos} suspensao={suspensao} concluir={concluir} />
               ) : aba === 'contribuicao' ? (
-                <Contribuicao ficha={ficha} valores={valores} situacao={situacao} />
+                <Contribuicao ficha={ficha} valores={valores} situacao={situacao} semResposta={falta.faltou.length > 0} />
               ) : aba === 'credencial' ? (
                 emBreve('/credenciais') ? <CredencialEmBreve /> : <AbaCredencial pessoaId={pessoaId} />
               ) : aba === 'acesso' ? (
@@ -408,7 +416,9 @@ function AbaAcesso({ ficha }: Pick<PropsConteudo, 'ficha'>) {
  */
 function AbaSituacao({ ficha, concluir }: Pick<PropsConteudo, 'ficha' | 'concluir'>) {
   const navigate = useNavigate()
+  const { estado } = useSessao()
   const { associado } = ficha
+  const minha = estado.situacao === 'logado' && estado.conta?.tipo === 'ok' && estado.conta.conta.pessoaId === associado.pessoa_id
 
   async function arquivar() {
     const r = await arquivarAssociado(associado.id)
@@ -461,12 +471,16 @@ function AbaSituacao({ ficha, concluir }: Pick<PropsConteudo, 'ficha' | 'conclui
           Só para cadastro feito <strong>por engano</strong> (pessoa duplicada ou errada). Desligamento e falecimento ficam em
           "Desligamento" (Art. 8º): nada se arquiva nesses casos.
         </p>
-        <BotaoConfirmar
-          texto="Arquivar cadastro"
-          confirmar="Confirmar arquivamento"
-          aviso={`Arquivar o cadastro de ${associado.nome}? Ele perde o perfil de ministro. Nada se apaga.`}
-          aoConfirmar={() => void arquivar()}
-        />
+        {minha ? (
+          <p>{NINGUEM_ARQUIVA_A_PROPRIA_FICHA}</p>
+        ) : (
+          <BotaoConfirmar
+            texto="Arquivar cadastro"
+            confirmar="Confirmar arquivamento"
+            aviso={`Arquivar o cadastro de ${associado.nome}? Ele perde o perfil de ministro. Nada se apaga.`}
+            aoConfirmar={() => void arquivar()}
+          />
+        )}
       </section>
     </div>
   )
@@ -716,7 +730,7 @@ function Igrejas({ ficha, igrejas, concluir }: Pick<PropsConteudo, 'ficha' | 'ig
 }
 
 /** Aba "Contribuição": a categoria (automática), os valores e a situação de agora. */
-function Contribuicao({ ficha, valores, situacao }: Pick<PropsConteudo, 'ficha' | 'valores' | 'situacao'>) {
+function Contribuicao({ ficha, valores, situacao, semResposta }: Pick<PropsConteudo, 'ficha' | 'valores' | 'situacao'> & { semResposta: boolean }) {
   const { associado } = ficha
   const categoria = associado.categoria_contribuicao
   const valor = (tipo: ValorContribuicao['tipo']) => valores.find((v) => v.categoria === categoria && v.tipo === tipo)
@@ -751,6 +765,9 @@ function Contribuicao({ ficha, valores, situacao }: Pick<PropsConteudo, 'ficha' 
                   Em atraso: {situacao.cobrancas_vencidas} vencida(s), {formatarReais(situacao.valor_vencido)}
                 </Chip>
               )
+            ) : semResposta ? (
+              // a leitura falhou (#231): não se sabe se ele deve, e o aviso do alto da ficha diz
+              '—'
             ) : (
               <Chip area="assembleias">Sem cobrança</Chip>
             )}

@@ -6,14 +6,15 @@ import type { ChavePendencia, Modulo } from '../componentes/menu'
 import { despesasAguardando } from '../dados/caixa'
 import type { Resultado } from '../dados/cliente'
 import { listarEsclarecimentos, mesesDoConselho } from '../dados/conselhoFiscal'
-import { listarJustificativas } from '../dados/encontros'
+import { contarJustificativasPendentes } from '../dados/encontros'
 import { exercicioDe, informesPendentes } from '../dados/financeiro'
-import { documentosParaConferir, igrejasEmAnalise, listarPedidosCorrecao, situacaoDasIgrejas } from '../dados/igrejas'
-import { listarEmprestimos } from '../dados/patrimonio'
+import { contarCorrecoesPendentes, documentosParaConferir, igrejasEmAnalise, situacaoDasIgrejas } from '../dados/igrejas'
+import { contarEmprestimosParaAprovar } from '../dados/patrimonio'
 import { contarPedidosParaAnalisar } from '../dados/pedidos'
 import type { Perfil } from '../dados/perfis'
 import { trocasPendentes } from '../dados/portal'
 import { hojeIso } from '../utilitarios/formatos'
+import { leituraEmComum } from '../utilitarios/leituraEmComum'
 
 export type Pendencias = Partial<Record<ChavePendencia, number>>
 
@@ -44,24 +45,18 @@ type ContagensDoConferir = { novas: number | null; documentos: number | null; co
  * Igrejas › Para conferir (rodada 33): o número da função e os das 3 subfunções saem das mesmas buscas. As contagens
  * do menu são pedidas juntas; a primeira faz as buscas e as outras esperam a mesma resposta.
  */
-let conferirEmCurso: Promise<ContagensDoConferir> | null = null
-function contarParaConferir(): Promise<ContagensDoConferir> {
-  if (!conferirEmCurso) {
-    conferirEmCurso = Promise.all([
-      quantos(igrejasEmAnalise),
-      // os documentos da igreja nova se conferem na análise dela
-      quantos(documentosParaConferir, (l) => l.filter((d) => d.igreja?.cadastro !== 'em_analise').length),
-      quantos(() => listarPedidosCorrecao({ pendentes: true }), (l) => l.filter((p) => p.pessoa_id === null).length),
-    ])
-      .then(([novas, documentos, correcoes]) => ({ novas, documentos, correcoes }))
-      .finally(() => {
-        conferirEmCurso = null
-      })
-  }
-  return conferirEmCurso
-}
+const contarParaConferir = leituraEmComum(async (): Promise<ContagensDoConferir> => {
+  const [novas, documentos, correcoes] = await Promise.all([
+    quantos(igrejasEmAnalise),
+    // os documentos da igreja nova se conferem na análise dela
+    quantos(documentosParaConferir, (l) => l.filter((d) => d.igreja?.cadastro !== 'em_analise').length),
+    numero(() => contarCorrecoesPendentes('igrejas')),
+  ])
+  return { novas, documentos, correcoes }
+})
 
-const soma = (...numeros: (number | null)[]) => (numeros.every((n) => n === null) ? null : numeros.reduce<number>((t, n) => t + (n ?? 0), 0))
+/** A soma das partes; com uma que falhou, fica sem número (o total sairia menor do que é). */
+const soma = (...numeros: (number | null)[]) => numeros.reduce((t, n) => (t === null || n === null ? null : t + n), 0)
 
 /** Quem decide cada pendência (para os outros, a função aparece sem número). */
 const CONTAGENS: Record<ChavePendencia, { quem: readonly Perfil[]; contar: () => Promise<number | null> }> = {
@@ -74,7 +69,7 @@ const CONTAGENS: Record<ChavePendencia, { quem: readonly Perfil[]; contar: () =>
     quem: ['secretaria', 'presidencia'],
     contar: async () => {
       const [correcoes, trocas] = await Promise.all([
-        quantos(() => listarPedidosCorrecao({ pendentes: true }), (l) => l.filter((p) => p.pessoa_id !== null).length),
+        numero(() => contarCorrecoesPendentes('ministros')),
         quantos(trocasPendentes),
       ])
       return soma(correcoes, trocas)
@@ -84,11 +79,11 @@ const CONTAGENS: Record<ChavePendencia, { quem: readonly Perfil[]; contar: () =>
   despesas: { quem: ['presidencia'], contar: () => quantos(despesasAguardando) },
   emprestimos: {
     quem: ['secretaria', 'presidencia'],
-    contar: () => quantos(listarEmprestimos, (l) => l.filter((e) => e.situacao === 'solicitado').length),
+    contar: () => numero(contarEmprestimosParaAprovar),
   },
   justificativas: {
     quem: ['secretaria', 'presidencia'],
-    contar: () => quantos(listarJustificativas, (l) => l.filter((j) => j.situacao === 'pendente').length),
+    contar: () => numero(contarJustificativasPendentes),
   },
   // Igrejas (Fase 5.5): a igreja nova, os documentos e as correções da igreja para conferir; as suspensas, na Central
   // de regularização

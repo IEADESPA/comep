@@ -12,6 +12,7 @@
 export const FUNCOES_DE_LEITURA: ReadonlySet<string> = new Set([
   'acesso_ao_aceitar_parcial',
   'agenda_patrimonio',
+  'auditoria_resumida',
   'avisos_das_correcoes_da_igreja',
   'avisos_publicos',
   'buscar_igrejas',
@@ -59,6 +60,7 @@ export const FUNCOES_DE_LEITURA: ReadonlySet<string> = new Set([
   'ministros_da_igreja_para_editar',
   'ministros_da_minha_igreja',
   'mudancas_das_igrejas',
+  'nomes_no_financeiro',
   'numeros_do_financeiro',
   'numeros_publicos',
   'painel_modelos',
@@ -76,6 +78,7 @@ export const FUNCOES_DE_LEITURA: ReadonlySet<string> = new Set([
   'resumo_das_igrejas',
   'resumo_exercicio',
   'simular_quem_recebe',
+  'situacao_contribuicao_de',
   'situacao_da_igreja',
   'situacao_da_liberacao',
   'situacao_das_igrejas',

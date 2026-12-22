@@ -4,7 +4,7 @@
 import type { DocumentoDaProva } from '../utilitarios/correcao'
 import { filaDeDocumentos, type FichaNaFila } from '../utilitarios/filaDeDocumentos'
 import type { ItemRegularidade } from '../utilitarios/regularizacao'
-import { cliente, falha, ok, type Resultado } from './cliente'
+import { cliente, contar, falha, ok, porLotes, todasAsLinhas, type Resultado } from './cliente'
 
 export type TipoDocumentoIgreja = 'estatuto' | 'cartao_cnpj' | 'ata_diretoria' | 'alvara' | 'outro'
 export type SituacaoDocumentoIgreja = 'pendente' | 'conferido' | 'recusado'
@@ -287,47 +287,54 @@ export type DocumentoParaConferir = DocumentoIgreja & {
  */
 export async function documentosParaConferir(): Promise<Resultado<DocumentoParaConferir[]>> {
   // o nome da igreja vem junto; o cadastro (em análise ou não) e o arquivamento só pela ficha, que a tabela não abre
-  // (S1-02). Lê só as fichas das igrejas dos documentos: a leitura inteira para em 1000 linhas (o limite do PostgREST),
-  // e o banco de teste já passa disso (07/12/2026: 1727 igrejas, quase todas arquivadas pelos testes)
+  // (S1-02). Lê só as fichas das igrejas dos documentos (07/12/2026: o banco de teste tem 1727 igrejas, quase todas
+  // arquivadas pelos testes)
   const [docs, cargos] = await Promise.all([
+    todasAsLinhas((de, ate) =>
+      cliente()
+        .from('igreja_documentos')
+        .select(`${CAMPOS_DOCUMENTO}, igreja:igrejas(nome), cargos:igreja_diretoria(cargo, ordem, arquivado_em)`)
+        .eq('situacao', 'pendente')
+        .is('arquivado_em', null)
+        .order('criado_em')
+        .order('id')
+        .range(de, ate)
+        .returns<(DocumentoIgreja & { igreja: { nome: string } | null; cargos: DocumentoParaConferir['cargos'] })[]>(),
+    ),
+    todasAsLinhas((de, ate) =>
+      cliente()
+        .from('igreja_diretoria')
+        .select('id, documento_id, ordem, cargo, nome, acrescentado_em')
+        .eq('conferencia', 'pendente')
+        .is('arquivado_em', null)
+        .order('ordem')
+        .order('id')
+        .range(de, ate)
+        .returns<CargoAcrescentado[]>(),
+    ),
+  ])
+  if (docs.erro !== null) return docs
+  if (cargos.erro !== null) return cargos
+  const idsDasAtas = [...new Set(cargos.dados.map((c) => c.documento_id).filter((id): id is string => id !== null))]
+  const atas = await porLotes(idsDasAtas, (lote) =>
     cliente()
       .from('igreja_documentos')
-      .select(`${CAMPOS_DOCUMENTO}, igreja:igrejas(nome), cargos:igreja_diretoria(cargo, ordem, arquivado_em)`)
-      .eq('situacao', 'pendente')
+      .select(`${CAMPOS_DOCUMENTO}, igreja:igrejas(nome)`)
+      .in('id', lote)
       .is('arquivado_em', null)
-      .order('criado_em')
-      .returns<(DocumentoIgreja & { igreja: { nome: string } | null; cargos: DocumentoParaConferir['cargos'] })[]>(),
-    cliente()
-      .from('igreja_diretoria')
-      .select('id, documento_id, ordem, cargo, nome, acrescentado_em')
-      .eq('conferencia', 'pendente')
-      .is('arquivado_em', null)
-      .order('ordem')
-      .returns<CargoAcrescentado[]>(),
-  ])
-  if (docs.error) return falha(docs.error)
-  if (cargos.error) return falha(cargos.error)
-  const idsDasAtas = [...new Set(cargos.data.map((c) => c.documento_id).filter((id): id is string => id !== null))]
-  const atas =
-    idsDasAtas.length === 0
-      ? { data: [], error: null }
-      : await cliente()
-          .from('igreja_documentos')
-          .select(`${CAMPOS_DOCUMENTO}, igreja:igrejas(nome)`)
-          .in('id', idsDasAtas)
-          .is('arquivado_em', null)
-          .returns<(DocumentoIgreja & { igreja: { nome: string } | null })[]>()
-  if (atas.error) return falha(atas.error)
+      .returns<(DocumentoIgreja & { igreja: { nome: string } | null })[]>(),
+  )
+  if (atas.erro !== null) return atas
   const todos: (DocumentoIgreja & Pick<DocumentoParaConferir, 'acrescentados' | 'cargos'> & { igreja: { nome: string } | null })[] = [
-    ...docs.data,
-    ...atas.data.map((a) => ({ ...a, acrescentados: cargos.data.filter((c) => c.documento_id === a.id) })),
+    ...docs.dados,
+    ...atas.dados.map((a) => ({ ...a, acrescentados: cargos.dados.filter((c) => c.documento_id === a.id) })),
   ]
-  const ids = [...new Set(todos.map((d) => d.igreja_id))]
-  if (ids.length === 0) return ok([])
-  const fichas = await cliente().rpc('fichas_das_igrejas').select(CAMPOS_DA_FILA).in('id', ids).returns<FichaNaFila[]>()
-  if (fichas.error) return falha(fichas.error)
+  const fichas = await porLotes([...new Set(todos.map((d) => d.igreja_id))], (lote) =>
+    cliente().rpc('fichas_das_igrejas').select(CAMPOS_DA_FILA).in('id', lote).returns<FichaNaFila[]>(),
+  )
+  if (fichas.erro !== null) return fichas
   return ok(
-    filaDeDocumentos(todos, fichas.data).map((d) => ({
+    filaDeDocumentos(todos, fichas.dados).map((d) => ({
       ...emOrdem(d),
       igreja: d.igreja,
       acrescentados: d.acrescentados,
@@ -473,8 +480,7 @@ export type SituacaoNaLista = {
 
 /** A situação de todas as igrejas (secretaria e presidência). */
 export async function situacaoDasIgrejas(): Promise<Resultado<SituacaoNaLista[]>> {
-  const { data, error } = await cliente().rpc('situacao_das_igrejas')
-  return error ? falha(error) : ok((data ?? []) as SituacaoNaLista[])
+  return todasAsLinhas<SituacaoNaLista>((de, ate) => cliente().rpc('situacao_das_igrejas').order('igreja_id').range(de, ate))
 }
 
 /** As regras da regularização (decisões do presidente de 26/11/2026), em dias. Só a presidência muda. */
@@ -746,13 +752,26 @@ export const CAMPOS_PEDIDO =
   'pessoa:pessoas!pedidos_correcao_pessoa_id_fkey(nome), autor:pessoas!pedidos_correcao_pedido_por_fkey(nome), ' +
   'igreja:igrejas!pedidos_correcao_igreja_id_fkey(nome)'
 
-/** Os pedidos que quem está logado pode ver (os seus, os da sua igreja ou, para a secretaria, todos). */
+/**
+ * Os pedidos que quem está logado pode ver (os seus, os da sua igreja ou, para a secretaria, todos), do mais novo para o
+ * mais velho: os pendentes vêm todos; sem esse filtro, só os últimos 200.
+ */
 export async function listarPedidosCorrecao(filtro: { pessoaId?: string; pendentes?: boolean } = {}): Promise<Resultado<PedidoCorrecao[]>> {
-  let consulta = cliente().from('pedidos_correcao').select(CAMPOS_PEDIDO).is('arquivado_em', null)
-  if (filtro.pessoaId) consulta = consulta.eq('pessoa_id', filtro.pessoaId)
-  if (filtro.pendentes) consulta = consulta.eq('situacao', 'pendente')
-  const { data, error } = await consulta.order('criado_em', { ascending: false }).limit(200).returns<PedidoCorrecao[]>()
+  const pagina = (de: number, ate: number) => {
+    let consulta = cliente().from('pedidos_correcao').select(CAMPOS_PEDIDO).is('arquivado_em', null)
+    if (filtro.pessoaId) consulta = consulta.eq('pessoa_id', filtro.pessoaId)
+    if (filtro.pendentes) consulta = consulta.eq('situacao', 'pendente')
+    return consulta.order('criado_em', { ascending: false }).order('id').range(de, ate).returns<PedidoCorrecao[]>()
+  }
+  if (filtro.pendentes) return todasAsLinhas(pagina)
+  const { data, error } = await pagina(0, 199)
   return error ? falha(error) : ok(data)
+}
+
+/** Quantos pedidos de correção esperam a secretaria: os dos ministros ou os das igrejas (cada um tem a sua tela). */
+export async function contarCorrecoesPendentes(de: 'ministros' | 'igrejas'): Promise<Resultado<number>> {
+  const consulta = cliente().from('pedidos_correcao').select('id', { count: 'exact', head: true }).eq('situacao', 'pendente').is('arquivado_em', null)
+  return contar(de === 'ministros' ? consulta.not('pessoa_id', 'is', null) : consulta.is('pessoa_id', null))
 }
 
 /**

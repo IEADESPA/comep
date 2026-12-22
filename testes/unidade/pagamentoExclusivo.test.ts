@@ -1,6 +1,7 @@
 // O pagamento do modelo exclusivo da credencial nas telas (issue #173): quem preside a igreja que paga, ou tem o acesso
 // "Recibos" dela, vê no lugar do botão por que não registra nem desfaz (o texto da recusa do banco, o mesmo das
 // contribuições). São três telas: Caixa › Modelos exclusivos, o extrato do Caixa e Credenciais › Modelos.
+// No extrato, também a contribuição da própria pessoa.
 // O teste monta as telas e o cliente de verdade (apoio/montar.ts), faz a busca que a tela pede num servidor de mentira e
 // desenha a tela com a resposta. Dados fictícios. Rodar: npm test
 
@@ -49,7 +50,7 @@ const modelo = (id: string, igreja: string, pago: boolean) => ({
 })
 const MODELOS = [modelo('meu-a-pagar', 'minha', false), modelo('outro-a-pagar', 'outra', false), modelo('meu-pago', 'minha', true), modelo('outro-pago', 'outra', true)]
 
-const lancamento = (id: string, origem: string) => ({
+const lancamento = (id: string, origem: string, cobranca: string | null = null) => ({
   id,
   conta_id: 'c-banco',
   tipo: 'entrada',
@@ -64,9 +65,22 @@ const lancamento = (id: string, origem: string) => ({
   conta_nome: 'Banco',
   categoria_nome: 'Modelos exclusivos',
   no_saldo: true,
+  cobranca_id: cobranca,
   origem,
   origem_texto: 'de mentira',
   origem_link: null,
+})
+
+const recibo = (id: string, numero: number, situacao: 'valido' | 'cancelado') => ({
+  id,
+  ano: 2026,
+  numero,
+  origem: 'modelo_exclusivo',
+  nome: `Igreja Fictícia do ${id}`,
+  valor: 300,
+  forma: 'PIX',
+  confirmado_em: '2026-12-10T12:00:00Z',
+  situacao,
 })
 
 describe('o pagamento do modelo exclusivo de uma igreja minha, nas telas (#173)', () => {
@@ -74,6 +88,8 @@ describe('o pagamento do modelo exclusivo de uma igreja minha, nas telas (#173)'
   const fetchDeVerdade = globalThis.fetch
   let pedidos: string[]
   let lancamentos: unknown[]
+  let recibos: unknown[]
+  let buscaDasMinhas: URLSearchParams | null
   /** O caminho que responde com erro. */
   let comErro: string | null
 
@@ -90,9 +106,11 @@ describe('o pagamento do modelo exclusivo de uma igreja minha, nas telas (#173)'
     globalThis.fetch = ((endereco: RequestInfo | URL) => {
       const caminho = new URL(String(endereco)).pathname.replace('/rest/v1/', '')
       pedidos.push(caminho)
+      if (caminho === 'cobrancas') buscaDasMinhas = new URL(String(endereco)).searchParams
       const respostas: Record<string, unknown> = {
         'rpc/painel_modelos': { fim_mandato: null, dias_readequacao: null, associados: 0, modelos: MODELOS },
-        recibos: [],
+        recibos,
+        cobrancas: [{ id: 'cobranca-minha' }],
         vw_saldos_contas: [],
         categorias_financeiras: [],
         vw_lancamentos: lancamentos,
@@ -109,6 +127,8 @@ describe('o pagamento do modelo exclusivo de uma igreja minha, nas telas (#173)'
   beforeEach(() => {
     pedidos = []
     lancamentos = []
+    recibos = []
+    buscaDasMinhas = null
     comErro = null
   })
 
@@ -171,6 +191,23 @@ describe('o pagamento do modelo exclusivo de uma igreja minha, nas telas (#173)'
     })
   })
 
+  describe('Caixa › Modelos exclusivos, para o Conselho Fiscal', () => {
+    it('vê os recibos das igrejas, o que vale e o cancelado, sem receber, sem desfazer e sem ler os modelos', async () => {
+      recibos = [recibo('r-2', 2, 'valido'), recibo('r-1', 1, 'cancelado')]
+      const html = await abrir('/financeiro/caixa/modelos', [], ['conselho_fiscal'])
+      assert.ok(html.includes('Igreja Fictícia do r-2') && html.includes('aria-label="Imprimir o recibo nº 0002/2026"'))
+      assert.ok(html.includes('href="/financeiro/caixa/modelos/recibos/r-2"'))
+      assert.ok(html.includes('aria-label="Recibo nº 0001/2026, cancelado"'))
+      assert.equal(vezes(html, '<form') + vezes(html, 'Desfazer o pagamento') + vezes(html, 'Receber o pagamento'), 0)
+      assert.ok(!pedidos.includes('rpc/painel_modelos'), 'o painel dos modelos é de quem recebe')
+      assert.ok(html.includes('Você vê o financeiro como Conselho Fiscal: só leitura.'))
+    })
+
+    it('sem recibo ainda, diz isso', async () => {
+      assert.ok((await abrir('/financeiro/caixa/modelos', [], ['conselho_fiscal'])).includes('Nenhum pagamento confirmado com recibo ainda.'))
+    })
+  })
+
   describe('o extrato do Caixa', () => {
     beforeEach(() => {
       lancamentos = [lancamento('lancamento-meu-pago', 'modelo_exclusivo'), lancamento('lancamento-outro-pago', 'modelo_exclusivo'), lancamento('avulso', 'avulso')]
@@ -196,6 +233,38 @@ describe('o pagamento do modelo exclusivo de uma igreja minha, nas telas (#173)'
       lancamentos = [lancamento('avulso', 'avulso')]
       assert.equal(vezes(await abrir('/financeiro/caixa', ['minha']), '<summary>Cancelar lançamento</summary>'), 1)
       assert.ok(!pedidos.includes('rpc/painel_modelos'))
+    })
+
+    describe('a minha contribuição, que outra pessoa estorna', () => {
+      beforeEach(() => {
+        lancamentos = [
+          lancamento('minha', 'contribuicao', 'cobranca-minha'),
+          lancamento('de-outro', 'contribuicao', 'cobranca-de-outro'),
+          lancamento('avulso', 'avulso'),
+        ]
+      })
+
+      it('mostra o porquê no lugar do "Cancelar lançamento"; a dos outros e a avulsa continuam iguais', async () => {
+        const html = await abrir('/financeiro/caixa', [])
+        assert.equal(vezes(html, PORQUE_AO_DESFAZER), 1)
+        assert.equal(vezes(html, '<summary>Cancelar lançamento</summary>'), 2)
+        const minha = html.slice(html.indexOf('aria-label="Entrada minha"')).split('</li>')[0]
+        assert.ok(minha.includes(PORQUE_AO_DESFAZER) && !minha.includes('Cancelar lançamento'))
+        assert.deepEqual([buscaDasMinhas?.get('pessoa_id'), buscaDasMinhas?.get('situacao')], ['eq.p-ficticia', 'eq.paga'])
+      })
+
+      it('sem conseguir ler as minhas, o extrato abre assim mesmo (o banco recusa com o mesmo texto)', async () => {
+        comErro = 'cobrancas'
+        assert.equal(vezes(await abrir('/financeiro/caixa', []), '<summary>Cancelar lançamento</summary>'), 3)
+        assert.ok(pedidos.includes('cobrancas'))
+      })
+
+      it('o Conselho Fiscal, que só lê, e o mês sem contribuição: nada a mais é lido', async () => {
+        assert.equal(vezes(await abrir('/financeiro/caixa', [], ['conselho_fiscal']), PORQUE_AO_DESFAZER), 0)
+        lancamentos = [lancamento('avulso', 'avulso')]
+        await abrir('/financeiro/caixa', [])
+        assert.ok(!pedidos.includes('cobrancas'))
+      })
     })
   })
 

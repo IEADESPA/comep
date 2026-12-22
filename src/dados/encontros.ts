@@ -1,5 +1,5 @@
 // Fase 4.1 — Assembleias (AGO, AGE) e reuniões mensais: preparar, convocar, cancelar e o site.
-import { cliente, falha, ok, type Resultado } from './cliente'
+import { cliente, contar, falha, ok, pendentesEUltimas, type Resultado } from './cliente'
 
 export type TipoEncontro = 'ago' | 'age' | 'reuniao_mensal'
 export type SituacaoEncontro = 'agendado' | 'convocado' | 'realizado' | 'cancelado'
@@ -304,16 +304,31 @@ export type JustificativaParaDecidir = {
   pessoa: { nome: string } | null
 }
 
-/** Justificativas de falta (o 1º secretário decide). */
+/** Justificativas de falta (o 1º secretário decide), da mais nova para a mais velha: todas as pendentes e as últimas decididas. */
 export async function listarJustificativas(): Promise<Resultado<JustificativaParaDecidir[]>> {
-  const { data, error } = await cliente()
-    .from('justificativas_falta')
-    .select('id, texto, enviada_em, situacao, motivo_decisao, encontro:encontros(id, titulo, inicio), pessoa:pessoas(nome)')
-    .is('arquivado_em', null)
-    .order('enviada_em', { ascending: false })
-    .limit(200)
-    .returns<JustificativaParaDecidir[]>()
-  return error ? falha(error) : ok(data)
+  return pendentesEUltimas((quais, de, ate) => {
+    let consulta = cliente()
+      .from('justificativas_falta')
+      .select('id, texto, enviada_em, situacao, motivo_decisao, encontro:encontros(id, titulo, inicio), pessoa:pessoas(nome)')
+      .is('arquivado_em', null)
+    if (quais === 'pendentes') consulta = consulta.eq('situacao', 'pendente')
+    if (quais === 'decididas') consulta = consulta.neq('situacao', 'pendente')
+    return consulta.order('enviada_em', { ascending: false }).order('id').range(de, ate).returns<JustificativaParaDecidir[]>()
+  }, 200)
+}
+
+/**
+ * Quantas justificativas esperam a decisão. As de encontro arquivado (que a pessoa não vê mais) ficam de fora, como na
+ * tela.
+ */
+export async function contarJustificativasPendentes(): Promise<Resultado<number>> {
+  return contar(
+    cliente()
+      .from('justificativas_falta')
+      .select('id, encontros!inner(id)', { count: 'exact', head: true })
+      .eq('situacao', 'pendente')
+      .is('arquivado_em', null),
+  )
 }
 
 export async function decidirJustificativa(id: string, aceita: boolean, motivo: string): Promise<Resultado<null>> {
