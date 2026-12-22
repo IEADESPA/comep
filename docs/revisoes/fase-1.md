@@ -405,7 +405,7 @@ O site oficial continua no banco de teste até o passo 1 do roteiro de lançamen
 - [ ] Termo da seção 8 assinado
 - [ ] Migrações aplicadas no `comep-producao`
 - [ ] Publicado e conferido em produção (entrar, menu, uma tela de cada perfil)
-- [ ] Versão marcada no GitHub: `v1.0`
+- [ ] Versão marcada no GitHub: `v1.0.0`
 
 Decisões registradas:
 
