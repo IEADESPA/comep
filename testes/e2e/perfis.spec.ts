@@ -76,7 +76,7 @@ test('a presidência dá um perfil com o motivo, vê quem deu e quando, e tira',
   await expect(page.getByRole('radio', { name: /Administrador técnico/ })).toHaveCount(0)
   // até quando: com o fim do mandato registrado no banco de teste, "Fim do mandato" ou "Outra data"; sem ele, só a data
   const outraData = dar.getByRole('button', { name: 'Outra data' })
-  await expect(outraData.or(dar.getByLabel('A data')).first()).toBeVisible()
+  await expect(outraData.or(dar.getByLabel('A data', { exact: true })).first()).toBeVisible()
   if (await outraData.isVisible()) await outraData.click()
 
   // quem entra no sistema mas não é associado não aparece no "Para quem"
@@ -94,9 +94,9 @@ test('a presidência dá um perfil com o motivo, vê quem deu e quando, e tira',
   // sem a data, não vai; ela não passa da máxima que a tela diz
   await page.getByRole('button', { name: 'Dar o perfil', exact: true }).click()
   await expect(page.getByRole('alert')).toContainText('Escolha a data.')
-  await expect(page.getByLabel('A data')).toHaveAccessibleDescription(/no máximo, \d{2}\/\d{2}\/\d{4}.*Escolha a data/)
+  await expect(page.getByLabel('A data', { exact: true })).toHaveAccessibleDescription(/no máximo, \d{2}\/\d{2}\/\d{4}.*Escolha a data/)
   const ate = daquiA(10)
-  await page.getByLabel('A data').fill(ate.iso)
+  await page.getByLabel('A data', { exact: true }).fill(ate.iso)
 
   // sem o motivo, não vai; o campo diz que é obrigatório e o leitor de tela lê o erro nele
   const motivo = page.getByLabel('O motivo')
@@ -123,7 +123,7 @@ test('a presidência dá um perfil com o motivo, vê quem deu e quando, e tira',
   await expect(page).toHaveURL(/\/acessos\?perfil=/)
   await expect(janelaDaData(page)).toContainText(`Hoje: até ${ate.br}.`)
   const novaData = daquiA(5)
-  await janelaDaData(page).getByLabel('A data').fill(novaData.iso)
+  await janelaDaData(page).getByLabel('A data', { exact: true }).fill(novaData.iso)
   await janelaDaData(page).getByLabel('O motivo').fill('A reunião foi antecipada (teste)')
   await janelaDaData(page).getByRole('button', { name: 'Guardar a data' }).click()
   await expect(mensagemNaTela(page, `Agora o perfil Secretaria de ${MINISTRO} vai até ${novaData.br}.`)).toBeVisible()
@@ -136,7 +136,7 @@ test('a presidência dá um perfil com o motivo, vê quem deu e quando, e tira',
   await page.getByRole('list', { name: 'Pessoas encontradas' }).getByRole('button', { name: new RegExp(`^${MINISTRO}`) }).click()
   await page.getByRole('radio', { name: /^Secretaria/ }).check()
   if (await page.getByRole('button', { name: 'Outra data' }).isVisible()) await page.getByRole('button', { name: 'Outra data' }).click()
-  await page.getByLabel('A data').fill(ate.iso)
+  await page.getByLabel('A data', { exact: true }).fill(ate.iso)
   await page.getByLabel('O motivo').fill('Repetido (teste)')
   await page.getByRole('button', { name: 'Dar o perfil', exact: true }).click()
   await expect(page.getByRole('alert')).toContainText('já tem o perfil Secretaria')
