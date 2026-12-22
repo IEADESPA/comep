@@ -78,6 +78,7 @@ Depois da reunião de 14/12/2026:
 - **Sair do sistema desliga os avisos do aparelho mesmo sem internet** (issue #210): ao sair, o aparelho deixa de mostrar os avisos mesmo que a internet falhe nessa hora. Quem entra de novo nele volta a receber os seus, como antes.
 - **O prazo de 30 dias conectado vale também no servidor** (issue #206): passados 30 dias da entrada num aparelho, o servidor também encerra a conexão. Para quem usa, nada muda: a tela "Entrar" explica, e é só entrar de novo.
 - **As respostas de erro do sistema ficam iguais em todos os módulos** (issue #203): quem não tem permissão para uma ação (como mudar uma filial, encerrar um mandato ou cancelar uma inscrição) recebe sempre a mesma resposta, que diz quem pode fazê-la. Quem tem a permissão continua vendo o motivo de sempre, como "Filial não encontrada.".
+- **O aviso do mural corrigido ou tirado muda também no sino e no celular** (issue #225): quando a secretaria corrige o título, o sino de cada pessoa e o que ainda não foi para o celular passam a levar o título novo, e quem já leu não é avisado de novo. Quando ela tira o aviso, ele sai do sino e não vai mais para o celular. O que já apareceu no celular não volta. O módulo do mural continua em "Em breve".
 
 Da Onda 1, que não vai à produção na semana da reunião:
 

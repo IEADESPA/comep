@@ -237,7 +237,7 @@ describe('Mural: o sino e o celular acompanham o aviso (#225)', () => {
   })
 
   describe('as colunas do aviso que a API entrega', () => {
-    it('a tela lê as dela; quem escreveu (autor_id e criado_por) não sai pela API, nem para a secretaria', async () => {
+    it('a tela lê as dela, e só elas saem pela API, para qualquer perfil', async () => {
       const id = await c.publicar('As colunas')
       const fonte = readFileSync(join(import.meta.dirname, '..', '..', 'src', 'dados', 'avisos.ts'), 'utf8')
       const daTela = /from\('avisos'\)\s*\.select\('([^']+)'\)/.exec(fonte)![1]
