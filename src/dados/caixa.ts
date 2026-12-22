@@ -286,6 +286,32 @@ export async function despesasPorSituacao(
   return error ? falha(error) : ok(data)
 }
 
+export type DespesaAutorizada = { valor: number; data: string; descricao: string }
+
+/**
+ * Todas as despesas que o presidente autorizou no mês (AAAA-MM), a última autorizada primeiro. O mês é o de Parauapebas
+ * (UTC−3, sem horário de verão), qualquer que seja o fuso da resposta do banco.
+ */
+export async function despesasAutorizadasNoMes(mes: string): Promise<Resultado<DespesaAutorizada[]>> {
+  const [ano, m] = mes.split('-').map(Number)
+  const mesSeguinte = new Date(Date.UTC(ano, m, 1)).toISOString().slice(0, 7)
+  return todasAsLinhas((de, ate) =>
+    cliente()
+      .from('lancamentos')
+      .select('valor, data, descricao')
+      .eq('tipo', 'saida')
+      .eq('situacao', 'efetivado')
+      .not('autorizado_por', 'is', null)
+      .gte('autorizado_em', `${mes}-01T00:00:00-03:00`)
+      .lt('autorizado_em', `${mesSeguinte}-01T00:00:00-03:00`)
+      .is('arquivado_em', null)
+      .order('autorizado_em', { ascending: false })
+      .order('id')
+      .range(de, ate)
+      .returns<DespesaAutorizada[]>(),
+  )
+}
+
 /** As transferências entre contas (o lado que sai), as últimas primeiro. */
 export async function listarTransferencias(limite = 200): Promise<Resultado<LinhaCaixa[]>> {
   const { data, error } = await cliente()

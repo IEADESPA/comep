@@ -114,7 +114,7 @@ describe('quem vê e quem faz, nas telas (22/12/2026)', () => {
       }
       const ficha = { associado, titulos: [], vinculos: [], identidade: { cpf: null, nome_pai: null, nome_mae: null }, pendencias: [] }
       // a mesma resposta serve à ficha e à lista (vazia) das notas da secretaria
-      const dados = Object.assign([], { ficha, titulos: [], igrejas: [], valores: [], situacao: null, aLigar: null, suspensao: null })
+      const dados = Object.assign([], { ficha, titulos: [], igrejas: [], valores: [], situacao: null, aLigar: null, suspensao: null, falta: { faltou: [], erro: '' } })
       telas.cargaPronta.atual = { situacao: 'ok', dados }
       return desenhar(['secretaria'], `/ministros/${pessoaId}/situacao`)
     }

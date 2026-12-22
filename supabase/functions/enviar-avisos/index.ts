@@ -5,7 +5,7 @@
 // devolve o resultado de cada envio (public.push_resultado: o aparelho que não existe mais é arquivado). Sem custo:
 // quem entrega é o serviço do próprio navegador (Google, Mozilla, Apple, Microsoft).
 // Os envios saem em grupos, cada um com prazo, e o resultado é gravado a cada grupo (envio.ts; revisão de segurança
-// de 25/11/2026, achado S1-01).
+// de 25/11/2026, achado S1-01). Antes de cada grupo, o banco confere o que ainda vale (public.push_conferir, #225).
 //
 // Segredos (nunca no repositório; ficam em Supabase › Edge Functions › Secrets):
 //   VAPID_PUBLICA, VAPID_PRIVADA  o par de chaves do envio (npx web-push generate-vapid-keys)
@@ -16,7 +16,7 @@
 
 import { createClient } from 'npm:@supabase/supabase-js@2.119.0'
 import webpush from 'npm:web-push@3.6.7'
-import { enviarEmGrupos, TEMPO_POR_ENVIO_MS, type Pendente } from './envio.ts'
+import { enviarEmGrupos, TEMPO_POR_ENVIO_MS, type Conferido, type Pendente } from './envio.ts'
 
 const resposta = (corpo: unknown, status = 200) =>
   new Response(JSON.stringify(corpo), { status, headers: { 'Content-Type': 'application/json; charset=utf-8' } })
@@ -67,14 +67,23 @@ Deno.serve(async (pedido: Request) => {
     },
     async (resultados) => {
       const gravado = await banco.rpc('push_resultado', { p_resultados: resultados })
-      return gravado.error ? gravado.error.message : null
+      return gravado.error ? `o resultado de um grupo não foi guardado: ${gravado.error.message}` : null
+    },
+    {
+      conferir: async (ids) => {
+        const conferido = await banco.rpc('push_conferir', { p_ids: ids })
+        return {
+          valem: (conferido.data ?? []) as Conferido[],
+          erro: conferido.error ? `a conferência de um grupo falhou: ${conferido.error.message}` : null,
+        }
+      },
     },
   )
 
   if (envio.erro !== null) {
     return resposta(
       {
-        erro: `Parte dos avisos foi mandada, mas o resultado de um grupo não foi guardado: ${envio.erro}`,
+        erro: `O envio parou antes do fim: ${envio.erro}`,
         enviados: envio.enviados,
         falhas: envio.falhas,
         ficaram: envio.ficaram,
