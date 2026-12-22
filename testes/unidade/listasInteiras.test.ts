@@ -47,6 +47,9 @@ describe('as listas que passam de mil linhas (#224)', () => {
   let pedidos: URL[]
   /** o pedido (o 1º é 1) que falha */
   let falhaNo: number | null
+  /** o que acontece no banco logo depois de cada resposta (alguém paga enquanto a lista carrega) */
+  let depois: () => void
+  let corpos: string[]
 
   /** A ordem do endereço (`nome.asc,id.asc`); no empate, a página par vem ao contrário da ímpar. */
   function ordenar(linhas: Linha[], ordem: string | null, pagina: number): Linha[] {
@@ -64,9 +67,10 @@ describe('as listas que passam de mil linhas (#224)', () => {
   }
 
   before(async () => {
-    globalThis.fetch = (async (alvo: string | URL | Request) => {
+    globalThis.fetch = (async (alvo: string | URL | Request, init?: RequestInit) => {
       const url = new URL(typeof alvo === 'string' || alvo instanceof URL ? alvo : alvo.url)
       pedidos.push(url)
+      corpos.push(String(init?.body ?? ''))
       if (pedidos.length === falhaNo) return Response.json({ message: 'fora do ar', code: 'XX000' }, { status: 500 })
       let linhas = banco[url.pathname.replace('/rest/v1/', '')] ?? []
       for (const [coluna, filtro] of url.searchParams) {
@@ -78,7 +82,9 @@ describe('as listas que passam de mil linhas (#224)', () => {
       }
       const pular = Number(url.searchParams.get('offset') ?? 0)
       const quantas = Math.min(Number(url.searchParams.get('limit') ?? MAXIMO), MAXIMO)
-      return Response.json(ordenar(linhas, url.searchParams.get('order'), pular / MAXIMO).slice(pular, pular + quantas))
+      const resposta = Response.json(ordenar(linhas, url.searchParams.get('order'), pular / MAXIMO).slice(pular, pular + quantas))
+      depois()
+      return resposta
     }) as typeof fetch
     m = await montar<Leituras>(
       'listas-inteiras',
@@ -101,6 +107,8 @@ describe('as listas que passam de mil linhas (#224)', () => {
     banco = {}
     pedidos = []
     falhaNo = null
+    depois = () => {}
+    corpos = []
   })
 
   const linhasDe = (quantas: number, linha: (n: number) => Linha) => Array.from({ length: quantas }, (_, i) => linha(i + 1))
@@ -137,6 +145,20 @@ describe('as listas que passam de mil linhas (#224)', () => {
     assert.ok(r.erro)
   })
 
+  it('contribuições por igreja: quem mais deve vem primeiro, e o pagamento feito entre as páginas não tira nem repete igreja', async () => {
+    const igreja = LEITURAS.find((l) => l.funcao === 'contribuicoesPorIgreja')
+    banco['rpc/contribuicoes_por_igreja'] = linhasDe(1500, (n) => ({ ...igreja?.linha(n), vencido: n }))
+    depois = () => {
+      // depois da 1ª página, a igreja que mais devia paga tudo
+      banco['rpc/contribuicoes_por_igreja'][1499] = { ...banco['rpc/contribuicoes_por_igreja'][1499], vencido: 0 }
+    }
+    const r = await m.contribuicoesPorIgreja(2026)
+    assert.equal(new Set(r.dados?.map((l) => l.igreja)).size, 1500)
+    const vencidos = r.dados?.map((l) => Number(l.vencido)) ?? []
+    assert.deepEqual(vencidos, [...vencidos].sort((a, b) => b - a))
+    assert.deepEqual(corpos.map((c) => JSON.parse(c)), [{ p_exercicio: 2026 }, { p_exercicio: 2026 }])
+  })
+
   describe('os documentos para conferir', () => {
     const encher = (igrejas: number, documentos: number, cargos: number) => {
       banco['rpc/fichas_das_igrejas'] = linhasDe(igrejas, (n) => ({ id: id(n), nome: `Igreja de Teste ${n}`, cadastro: 'ativo', arquivado_em: null }))
@@ -156,6 +178,22 @@ describe('as listas que passam de mil linhas (#224)', () => {
       const acrescentados = r.dados?.flatMap((d) => (d.acrescentados as Linha[] | undefined) ?? []) ?? []
       assert.equal(new Set(acrescentados.map((c) => c.id)).size, 1200)
       for (const u of pedidos) for (const v of u.searchParams.values()) if (v.startsWith('in.')) assert.ok(v.split(',').length <= 100)
+    })
+
+    it('um lote das fichas ou das atas que falha é erro na tela, e não a fila pela metade', async () => {
+      for (const [cargos, pedido] of [[0, 4], [800, 5]]) {
+        encher(150, 200, cargos)
+        pedidos = []
+        falhaNo = null
+        assert.equal((await m.documentosParaConferir()).erro, null)
+        // os 2 primeiros pedidos são dos documentos e dos cargos; depois, os lotes das atas e os das fichas
+        assert.match(pedidos[pedido - 1].search, /in\./)
+        pedidos = []
+        falhaNo = pedido
+        const r = await m.documentosParaConferir()
+        assert.equal(r.dados, null)
+        assert.ok(r.erro)
+      }
     })
 
     it('poucos: um pedido a cada tabela, como antes', async () => {
