@@ -69,6 +69,17 @@ describe('Os achados IMPORTANTES do Financeiro (S4-01, S4-02, S4-07)', () => {
   })
 
   describe('S4-01: o saldo inicial', () => {
+    it('só a tesouraria e a presidência criam e alteram contas', async () => {
+      const antes = await db.query('select id, nome, saldo_inicial::text, saldo_inicial_em::text from public.contas_financeiras order by id')
+      for (const quem of [secretaria, conselheiro, ministro, null]) {
+        const nome = quem === null ? 'visitante' : quem
+        await assert.rejects(chamar(quem, "select public.criar_conta('Conta de outro', 'banco', 0, '2025-06-01')"), erroComCodigo('42501'), nome)
+        await assert.rejects(chamar(quem, "select public.alterar_conta($1, 'Outro nome', 100, '2024-04-01')", [caixa]), erroComCodigo('42501'), nome)
+      }
+      const depois = await db.query('select id, nome, saldo_inicial::text, saldo_inicial_em::text from public.contas_financeiras order by id')
+      assert.deepEqual(depois.rows, antes.rows)
+    })
+
     it('não é negativo (nem "NaN"), na conta nova nem no ajuste', async () => {
       await assert.rejects(alterarConta(tesouraria, banco, 'Conta bancária', -300, '2024-04-01'), recusa(/negativo|saldo inicial/))
       await assert.rejects(alterarConta(tesouraria, banco, 'Conta bancária', 'NaN', '2024-04-01'), recusa(/negativo|saldo inicial/))
