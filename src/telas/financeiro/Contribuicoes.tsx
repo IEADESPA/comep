@@ -12,7 +12,7 @@ import {
   informesPendentes,
   nomeDaCobranca,
   nomeDoExercicio,
-  numerosDoFinanceiro,
+  type numerosDoFinanceiro,
   planosDoExercicio,
   registrarPagamento,
   situacaoDeTodos,
@@ -54,13 +54,15 @@ export function PainelContribuicoes({
   pessoaId,
   opera,
   concluir,
+  lerNumeros,
 }: {
   pessoaId: string
   opera: boolean
   concluir: Concluir
+  lerNumeros: typeof numerosDoFinanceiro
 }) {
   const [carga, recarregar] = useCarregar(async () => {
-    const [todos, informes, numeros] = await Promise.all([situacaoComIsentos(), opera ? informesPendentes() : ok([]), numerosDoFinanceiro()])
+    const [todos, informes, numeros] = await Promise.all([situacaoComIsentos(), opera ? informesPendentes() : ok([]), lerNumeros()])
     if (todos.erro !== null) return todos
     if (informes.erro !== null) return informes
     if (numeros.erro !== null) return numeros

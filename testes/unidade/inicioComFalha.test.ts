@@ -55,7 +55,7 @@ const TODAS = [
   '/rest/v1/lancamentos',
   '/rest/v1/informes_pagamento',
   '/rest/v1/esclarecimentos',
-  '/rest/v1/vw_situacao_contribuicao',
+  '/rest/v1/rpc/situacao_contribuicao_de',
   '/rest/v1/cobrancas',
   '/rest/v1/rpc/minha_igreja',
   '/rest/v1/rpc/listar_duvidas_quem_preside',
@@ -171,7 +171,7 @@ describe('o Início quando a busca falha', () => {
     })
 
     it('o ministro em dia, com as cobranças que não chegaram: não afirma "Nenhuma contribuição em aberto"', async () => {
-      respostas = { '/rest/v1/vw_situacao_contribuicao': [{ em_dia: true, jubilado: false, cobrancas_vencidas: 0 }] }
+      respostas = { '/rest/v1/rpc/situacao_contribuicao_de': [{ em_dia: true, jubilado: false, cobrancas_vencidas: 0 }] }
       const certo = await abrir(paraVoceDe(ministro))
       assert.ok(certo.includes('Você está em dia.') && certo.includes('Nenhuma contribuição em aberto'), certo)
       comErro = ['/rest/v1/cobrancas']

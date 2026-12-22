@@ -19,6 +19,7 @@ import { trocasPendentes } from '../dados/portal'
 import { listarVotacoes } from '../dados/votacoes'
 import { erroDaLeitura } from '../utilitarios/carga'
 import { diaMes, formatarData, horaCurta, hojeIso } from '../utilitarios/formatos'
+import { leituraEmComum } from '../utilitarios/leituraEmComum'
 import { emAtraso, igrejaComArtigo } from '../utilitarios/quemPreside'
 import { diasEntre, documentoDoItem, fraseParaMandar, listaCurta, NOME_DO_ITEM, pendenciaDaAtivacao, vencimentoMaisProximo } from '../utilitarios/regularizacao'
 
@@ -86,7 +87,15 @@ export type ItemParaVoce = {
   contagem?: boolean
 }
 
-export async function paraVoce(conta: MinhaConta): Promise<Resultado<Resumo<ItemParaVoce>>> {
+/** O que mais de um bloco do Início usa (#221): os blocos que abrem juntos recebem a mesma resposta. */
+export const leiturasDoInicio = (pessoaId: string) => ({
+  situacao: leituraEmComum(() => situacaoDe(pessoaId)),
+  encontros: leituraEmComum(listarEncontros),
+  eventos: leituraEmComum(listarEventos),
+})
+export type LeiturasDoInicio = ReturnType<typeof leiturasDoInicio>
+
+export async function paraVoce(conta: MinhaConta, leituras = leiturasDoInicio(conta.pessoaId)): Promise<Resultado<Resumo<ItemParaVoce>>> {
   const { perfis, pessoaId } = conta
   const ministro = perfisEfetivos(perfis).has('ministro')
   const cadastro = tem(perfis, 'secretaria', 'presidencia')
@@ -117,10 +126,10 @@ export async function paraVoce(conta: MinhaConta): Promise<Resultado<Resumo<Item
     buscar(vejo('/votacoes', perfis), 'as votações', listarVotacoes),
     buscar(vejo('/assembleias', perfis), 'os pedidos de AGE', listarPedidosAge),
     buscar(ministro && vejo('/assembleias', perfis), 'as suas faltas nas assembleias', minhasFaltas),
-    buscar(ministro && vejo('/assembleias', perfis), 'as próximas assembleias', listarEncontros),
-    buscar(ministro, 'a situação da sua contribuição', () => situacaoDe(pessoaId)),
+    buscar(ministro && vejo('/assembleias', perfis), 'as próximas assembleias', leituras.encontros),
+    buscar(ministro, 'a situação da sua contribuição', leituras.situacao),
     buscar(ministro, 'a sua próxima contribuição', () => cobrancasEmAbertoDe(pessoaId)),
-    buscar(ministro && vejo('/eventos', perfis), 'os eventos', listarEventos),
+    buscar(ministro && vejo('/eventos', perfis), 'os eventos', leituras.eventos),
     buscar(cadastro, 'os pedidos de associação', contarPedidosParaAnalisar),
     buscar(cadastro, 'os pedidos de troca de igreja', trocasPendentes),
     buscar(cadastro, 'os pedidos de correção no cadastro', () => listarPedidosCorrecao({ pendentes: true })),
@@ -356,13 +365,16 @@ export async function paraVoce(conta: MinhaConta): Promise<Resultado<Resumo<Item
 
 export type ItemAgenda = { chave: string; area: Area; inicio: string; titulo: string; detalhe: string; para: string }
 
-export async function agendaProxima(perfis: readonly Perfil[]): Promise<Resultado<Resumo<ItemAgenda>>> {
+export async function agendaProxima(
+  perfis: readonly Perfil[],
+  leituras: Pick<LeiturasDoInicio, 'encontros' | 'eventos'> = { encontros: listarEncontros, eventos: listarEventos },
+): Promise<Resultado<Resumo<ItemAgenda>>> {
   const agora = new Date()
   const inicioDoDia = new Date(agora.getTime() - 6 * 3_600_000).toISOString() // o que começou hoje ainda aparece
   const { buscar, resumo } = buscasDoBloco()
   const [encontros, eventos] = await Promise.all([
-    buscar(vejo('/assembleias', perfis), 'as assembleias', listarEncontros),
-    buscar(vejo('/eventos', perfis), 'os eventos', listarEventos),
+    buscar(vejo('/assembleias', perfis), 'as assembleias', leituras.encontros),
+    buscar(vejo('/eventos', perfis), 'os eventos', leituras.eventos),
   ])
   const itens: ItemAgenda[] = [
     ...(encontros ?? [])

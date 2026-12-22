@@ -14,6 +14,7 @@ import { contarPedidosParaAnalisar } from '../dados/pedidos'
 import type { Perfil } from '../dados/perfis'
 import { trocasPendentes } from '../dados/portal'
 import { hojeIso } from '../utilitarios/formatos'
+import { leituraEmComum } from '../utilitarios/leituraEmComum'
 
 export type Pendencias = Partial<Record<ChavePendencia, number>>
 
@@ -44,22 +45,15 @@ type ContagensDoConferir = { novas: number | null; documentos: number | null; co
  * Igrejas › Para conferir (rodada 33): o número da função e os das 3 subfunções saem das mesmas buscas. As contagens
  * do menu são pedidas juntas; a primeira faz as buscas e as outras esperam a mesma resposta.
  */
-let conferirEmCurso: Promise<ContagensDoConferir> | null = null
-function contarParaConferir(): Promise<ContagensDoConferir> {
-  if (!conferirEmCurso) {
-    conferirEmCurso = Promise.all([
-      quantos(igrejasEmAnalise),
-      // os documentos da igreja nova se conferem na análise dela
-      quantos(documentosParaConferir, (l) => l.filter((d) => d.igreja?.cadastro !== 'em_analise').length),
-      quantos(() => listarPedidosCorrecao({ pendentes: true }), (l) => l.filter((p) => p.pessoa_id === null).length),
-    ])
-      .then(([novas, documentos, correcoes]) => ({ novas, documentos, correcoes }))
-      .finally(() => {
-        conferirEmCurso = null
-      })
-  }
-  return conferirEmCurso
-}
+const contarParaConferir = leituraEmComum(async (): Promise<ContagensDoConferir> => {
+  const [novas, documentos, correcoes] = await Promise.all([
+    quantos(igrejasEmAnalise),
+    // os documentos da igreja nova se conferem na análise dela
+    quantos(documentosParaConferir, (l) => l.filter((d) => d.igreja?.cadastro !== 'em_analise').length),
+    quantos(() => listarPedidosCorrecao({ pendentes: true }), (l) => l.filter((p) => p.pessoa_id === null).length),
+  ])
+  return { novas, documentos, correcoes }
+})
 
 const soma = (...numeros: (number | null)[]) => (numeros.every((n) => n === null) ? null : numeros.reduce<number>((t, n) => t + (n ?? 0), 0))
 
