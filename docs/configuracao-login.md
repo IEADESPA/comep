@@ -51,6 +51,15 @@ O Supabase aceita **30 logins ou cadastros a cada 5 minutos por endereço de int
 
 Nos testes automáticos, cada usuário fictício entra **uma vez** no começo (`testes/e2e/autenticacao.setup.ts`), e os testes reaproveitam a sessão. Assim a bateria fica bem abaixo do limite sem precisar mexer nele.
 
+## O prazo de 30 dias conectado
+
+A pessoa fica conectada em cada aparelho por **30 dias, contados da entrada**; depois, entra de novo. O prazo vale nos dois lados:
+
+- **No aplicativo:** ele confere a hora da entrada e sai sozinho, com a mensagem na tela "Entrar".
+- **No servidor:** de hora em hora, a rotina `encerrar-sessoes-vencidas` (`interno.encerrar_sessoes_vencidas`, pelo `pg_cron`) encerra as sessões com mais de 30 dias, e o login delas não se renova mais. No comep-teste, a rotina não é agendada.
+
+O tempo máximo da sessão do próprio Supabase Auth faz o mesmo, mas só existe no plano pago. Se o plano mudar, dá para usá-lo no lugar da rotina.
+
 ## Senha esquecida e primeiro acesso
 
 Não usam e-mail: a secretaria, a presidência ou o administrador técnico gera um **código** na ficha da pessoa e manda pelo WhatsApp. (A tela "Perfis de acesso" nova, da rodada 38, não gera código.)
