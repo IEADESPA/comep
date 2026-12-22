@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { Navigate, useParams, useSearchParams } from 'react-router'
 import { Carregando, Mensagem } from '../../componentes/Basicos'
 import { Chip } from '../../componentes/Telas'
@@ -10,7 +10,8 @@ import { useSessao } from '../../estado/contexto'
 import { useTelaLarga } from '../../estado/useTelaLarga'
 import { ContasESaldos, ExtratoCaixa, Transferencias } from './Caixa'
 import { CabecalhoFinanceiro } from './comum'
-import { nomeDoExercicio } from '../../dados/financeiro'
+import { nomeDoExercicio, numerosDoFinanceiro } from '../../dados/financeiro'
+import { leituraEmComum } from '../../utilitarios/leituraEmComum'
 import { useExercicio, type Concluir } from './util'
 import { ComprovantesConferidos, ComprovantesParaConferir } from './Comprovantes'
 import { CobrancasDoAno } from './CobrancasDoAno'
@@ -43,7 +44,7 @@ const COLUNA_DO_CONSELHO = {
   },
 }
 
-type Contexto = { pessoaId: string; perfis: Perfil[]; igrejasEmQueSouParte: string[]; opera: boolean; concluir: Concluir }
+type Contexto = { pessoaId: string; perfis: Perfil[]; igrejasEmQueSouParte: string[]; opera: boolean; concluir: Concluir; lerNumeros: typeof numerosDoFinanceiro }
 
 type Tela = {
   funcao: string
@@ -67,7 +68,7 @@ const TELAS: Record<string, Tela> = {
   contribuicoes: {
     funcao: 'Contribuições',
     titulo: 'Situação dos ministros',
-    conteudo: (c) => <PainelContribuicoes pessoaId={c.pessoaId} opera={c.opera} concluir={c.concluir} />,
+    conteudo: (c) => <PainelContribuicoes pessoaId={c.pessoaId} opera={c.opera} concluir={c.concluir} lerNumeros={c.lerNumeros} />,
   },
   'contribuicoes/igrejas': { funcao: 'Contribuições', titulo: 'Por igreja', conteudo: () => <ContribuicoesPorIgreja /> },
   'contribuicoes/cobrancas': {
@@ -169,10 +170,14 @@ export function Financeiro() {
   return <TelaDoFinanceiro key={chave} tela={tela} pessoaId={pessoaId} perfis={perfis} igrejasEmQueSouParte={igrejasEmQueSouParte} opera={opera} />
 }
 
-function TelaDoFinanceiro({ tela, ...quem }: { tela: Tela } & Omit<Contexto, 'concluir'>) {
+function TelaDoFinanceiro({ tela, ...quem }: { tela: Tela } & Omit<Contexto, 'concluir' | 'lerNumeros'>) {
   const { opera } = quem
   const [retorno, setRetorno] = useState<{ sucesso?: string; erro?: string }>({})
   const [versao, setVersao] = useState(0)
+  // o alto e o painel de Contribuições mostram os números: uma busca para os dois (#221), e outra depois de cada ação (a
+  // que ainda está no caminho é de antes dela)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const lerNumeros = useMemo(() => leituraEmComum(numerosDoFinanceiro), [versao])
   const [exercicio] = useExercicio()
   const [parametros] = useSearchParams()
   const larga = useTelaLarga()
@@ -181,7 +186,7 @@ function TelaDoFinanceiro({ tela, ...quem }: { tela: Tela } & Omit<Contexto, 'co
     if (r.erro === null) setVersao((v) => v + 1)
     return r.erro === null
   }
-  const conteudo = tela.conteudo({ ...quem, concluir })
+  const conteudo = tela.conteudo({ ...quem, concluir, lerNumeros })
   if (!larga && (tela.cheiaNoCelular === true || (tela.cheiaNoCelular && parametros.has(tela.cheiaNoCelular))))
     return <div className="tela-nova fin-tela">{conteudo}</div>
   const avisoDoConselho =
@@ -193,6 +198,7 @@ function TelaDoFinanceiro({ tela, ...quem }: { tela: Tela } & Omit<Contexto, 'co
           funcao={tela.altoDoExercicio ? `${tela.funcao} · exercício ${nomeDoExercicio(exercicio)}` : tela.funcao}
           titulo={tela.titulo}
           versao={versao}
+          lerNumeros={lerNumeros}
           semNumeros={tela.altoDoExercicio}
           sub={[tela.sub, avisoDoConselho].filter(Boolean).join(' ') || undefined}
         />

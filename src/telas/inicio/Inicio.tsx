@@ -5,7 +5,6 @@ import { Icone, Ladrilho } from '../../componentes/Icone'
 import { ehDaDiretoria, perfisEfetivos } from '../../componentes/menu'
 import { ok } from '../../dados/cliente'
 import { buscarConfigCredencial } from '../../dados/credencial'
-import { situacaoDe } from '../../dados/financeiro'
 import { jaTemIgreja } from '../../dados/igrejas'
 import { meuPedido } from '../../dados/pedidos'
 import { notaQueVale, notasDaPessoa } from '../../dados/notasDaSecretaria'
@@ -13,7 +12,7 @@ import { NOME_DO_PERFIL, type MinhaConta } from '../../dados/perfis'
 import { useSessao } from '../../estado/contexto'
 import { useCargaInicial } from '../../estado/useCargaInicial'
 import { useCarregar } from '../../estado/useCarregar'
-import { agendaProxima, paraVoce, type ItemParaVoce } from '../../estado/resumos'
+import { agendaProxima, leiturasDoInicio, paraVoce, type ItemParaVoce, type LeiturasDoInicio } from '../../estado/resumos'
 import { dataPorExtenso, diaEMes, formatarData, hojeIso, saudacaoDaHora } from '../../utilitarios/formatos'
 import { aprovadoHaPouco } from '../../utilitarios/passosDoPedido'
 import { AtivarAvisos } from '../avisos/AvisosNoCelular'
@@ -59,6 +58,7 @@ function InicioDaConta({ conta }: { conta: MinhaConta }) {
   const ministro = perfisEfetivos(conta.perfis).has('ministro')
   const semPerfil = conta.perfis.length === 0
   const boasVindas = useBoasVindasRecentes(ministro ? conta.pessoaId : null)
+  const [leituras] = useState(() => leiturasDoInicio(conta.pessoaId))
 
   return (
     <div className="inicio">
@@ -91,8 +91,8 @@ function InicioDaConta({ conta }: { conta: MinhaConta }) {
         <>
           {ministro && !conta.perfis.includes('presidente_igreja') && <ConviteIgreja pessoaId={conta.pessoaId} />}
           <div className="inicio-blocos">
-            <ParaVoce conta={conta} titulo={diretoria ? 'Precisa de você' : 'Para você'} />
-            {diretoria ? <Agenda conta={conta} /> : ministro ? <CredencialNoInicio conta={conta} /> : null}
+            <ParaVoce conta={conta} titulo={diretoria ? 'Precisa de você' : 'Para você'} leituras={leituras} />
+            {diretoria ? <Agenda conta={conta} leituras={leituras} /> : ministro ? <CredencialNoInicio conta={conta} leituras={leituras} /> : null}
           </div>
           <SecaoModulos perfis={conta.perfis} />
         </>
@@ -152,8 +152,8 @@ export function ConviteIgreja({ pessoaId }: { pessoaId: string }) {
 
 // ---------------------------------------------------------------------
 
-export function ParaVoce({ conta, titulo }: { conta: MinhaConta; titulo: string }) {
-  const [carga, recarregar] = useCarregar(() => paraVoce(conta), { manterNaFalhaDaRecarga: true })
+export function ParaVoce({ conta, titulo, leituras }: { conta: MinhaConta; titulo: string; leituras?: LeiturasDoInicio }) {
+  const [carga, recarregar] = useCarregar(() => paraVoce(conta, leituras), { manterNaFalhaDaRecarga: true })
   return (
     <section className="bloco bloco-pv" aria-labelledby="titulo-para-voce">
       <h2 id="titulo-para-voce">{titulo}</h2>
@@ -192,8 +192,8 @@ function LinhaParaVoce({ item }: { item: ItemParaVoce }) {
   )
 }
 
-export function Agenda({ conta }: { conta: MinhaConta }) {
-  const [carga, recarregar] = useCarregar(() => agendaProxima(conta.perfis), { manterNaFalhaDaRecarga: true })
+export function Agenda({ conta, leituras }: { conta: MinhaConta; leituras?: LeiturasDoInicio }) {
+  const [carga, recarregar] = useCarregar(() => agendaProxima(conta.perfis, leituras), { manterNaFalhaDaRecarga: true })
   return (
     <section className="bloco" aria-labelledby="titulo-agenda">
       <h2 id="titulo-agenda">Hoje e próximos dias</h2>
@@ -225,9 +225,9 @@ export function Agenda({ conta }: { conta: MinhaConta }) {
   )
 }
 
-function CredencialNoInicio({ conta }: { conta: MinhaConta }) {
+function CredencialNoInicio({ conta, leituras }: { conta: MinhaConta; leituras: LeiturasDoInicio }) {
   const [carga] = useCarregar(async () => {
-    const [situacao, config] = await Promise.all([situacaoDe(conta.pessoaId), buscarConfigCredencial()])
+    const [situacao, config] = await Promise.all([leituras.situacao(), buscarConfigCredencial()])
     return ok({ situacao: situacao.dados, fim: config.dados?.fim_mandato ?? null })
   })
   const dados = carga.situacao === 'ok' ? carga.dados : null

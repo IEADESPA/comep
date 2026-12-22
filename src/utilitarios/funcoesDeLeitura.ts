@@ -76,6 +76,7 @@ export const FUNCOES_DE_LEITURA: ReadonlySet<string> = new Set([
   'resumo_das_igrejas',
   'resumo_exercicio',
   'simular_quem_recebe',
+  'situacao_contribuicao_de',
   'situacao_da_igreja',
   'situacao_da_liberacao',
   'situacao_das_igrejas',

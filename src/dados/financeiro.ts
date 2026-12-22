@@ -112,11 +112,13 @@ export async function idsDasMinhasPagas(pessoaId: string): Promise<Resultado<str
   return error ? falha(error) : ok(data.map((c) => c.id))
 }
 
+/**
+ * A situação de uma pessoa, calculada só para ela (#221); a de todos é a `situacaoDeTodos`. Por GET, como as leituras das
+ * tabelas: sem internet, o cliente do banco tenta de novo sozinho.
+ */
 export async function situacaoDe(pessoaId: string): Promise<Resultado<SituacaoContribuicao | null>> {
   const { data, error } = await cliente()
-    .from('vw_situacao_contribuicao')
-    .select('*')
-    .eq('pessoa_id', pessoaId)
+    .rpc('situacao_contribuicao_de', { p_pessoa_id: pessoaId }, { get: true })
     .maybeSingle<SituacaoContribuicao>()
   return error ? falha(error) : ok(data)
 }
