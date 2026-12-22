@@ -79,23 +79,27 @@ function paraBytes(base64: string): Uint8Array<ArrayBuffer> {
   return bytes
 }
 
+/** Quanto o sistema espera o navegador: a pessoa nunca fica presa. */
+const ESPERA_MS = 3000
+
+/** O navegador que não responde a tempo é como o que dá erro. */
+function semDemorar<T>(pedido: Promise<T>): Promise<T> {
+  const demorou = new Promise<never>((_, desistir) => setTimeout(() => desistir(new Error('O navegador não respondeu.')), ESPERA_MS))
+  return Promise.race([pedido, demorou])
+}
+
 /** O registro do aplicativo (service worker); null se não houver (por exemplo, no modo de desenvolvimento). */
 async function registro(): Promise<ServiceWorkerRegistration | null> {
   if (!temSuporte()) return null
-  const atual = await navigator.serviceWorker.getRegistration()
+  const atual = await semDemorar(navigator.serviceWorker.getRegistration())
   if (atual) return atual
   return Promise.race([navigator.serviceWorker.ready, new Promise<null>((fim) => setTimeout(() => fim(null), 4000))])
 }
 
-/** Quanto o sistema espera o navegador: a pessoa nunca fica presa. */
-const ESPERA_MS = 3000
-
-/** A inscrição deste aparelho no navegador (null = não está inscrito). O navegador que não responde a tempo é como o que dá erro. */
+/** A inscrição deste aparelho no navegador (null = não está inscrito). */
 async function inscricaoAtual(): Promise<PushSubscription | null> {
   const reg = await registro()
-  if (!reg) return null
-  const demorou = new Promise<never>((_, desistir) => setTimeout(() => desistir(new Error('O navegador não respondeu.')), ESPERA_MS))
-  return Promise.race([reg.pushManager.getSubscription(), demorou])
+  return reg && semDemorar(reg.pushManager.getSubscription())
 }
 
 // "Parar de receber neste aparelho" é uma escolha guardada no aparelho, separada por pessoa (quem divide o computador não
@@ -131,18 +135,24 @@ const chaveDaSaida = (reg: ServiceWorkerRegistration) => new URL('avisos-saiu', 
 /** Quantas vezes alguém saiu nesta página: o registro que ainda estava a caminho não desfaz a saída que veio depois dele. */
 let saidas = 0
 
-/** Guarda a saída de quem estava inscrito neste aparelho. */
-async function guardarASaida(endpoint: string): Promise<void> {
+/** Quantas vezes o banco registrou quem está conectado: a saída que ainda estava a caminho não mexe nos avisos de quem entrou depois. */
+let registros = 0
+
+/** Guarda a saída de quem estava inscrito neste aparelho. `antes`: os registros de quando ela começou. */
+async function guardarASaida(endpoint: string, antes: number): Promise<void> {
   const reg = await registro()
-  if (reg) await (await caches.open(CAIXA_DA_SAIDA)).put(chaveDaSaida(reg), new Response(endpoint))
+  if (!reg) return
+  const caixa = await caches.open(CAIXA_DA_SAIDA)
+  if (registros === antes) await caixa.put(chaveDaSaida(reg), new Response(endpoint))
 }
 
 /** A inscrição de quem está saindo. Se o navegador não deixa olhá-la, a saída fica guardada para qualquer inscrição daqui. */
-async function inscricaoDeQuemSai(): Promise<PushSubscription | null> {
+async function inscricaoDeQuemSai(antes: number): Promise<PushSubscription | null> {
   try {
-    return await inscricaoAtual()
+    const inscricao = await inscricaoAtual()
+    return registros === antes ? inscricao : null
   } catch (erro) {
-    await guardarASaida('').catch(() => {})
+    await guardarASaida('', antes).catch(() => {})
     throw erro
   }
 }
@@ -208,9 +218,17 @@ async function guardar(inscricao: PushSubscription, aindaVale: () => boolean): P
   const auth = json.keys?.auth
   if (!json.endpoint || !p256dh || !auth) return 'O navegador não deu os dados da inscrição. Tente de novo.'
   const r = await registrarInscricaoPush({ endpoint: json.endpoint, p256dh, auth, aparelho: nomeDoAparelho() })
-  if (r.erro === null) await noMaximo(esquecerASaida(aindaVale).catch(() => {}))
+  if (r.erro === null && aindaVale()) {
+    registros++
+    await noMaximo(esquecerASaida(aindaVale).catch(() => {}))
+  }
   return r.erro
 }
+
+const NAO_ATIVOU = 'Não foi possível ativar os avisos neste aparelho agora. Tente de novo em instantes.'
+
+/** O navegador ainda está cancelando a inscrição daqui: a que fosse registrada agora sairia junto. */
+let cancelando = false
 
 /**
  * "Sim, ativar": pede a permissão do navegador e inscreve este aparelho.
@@ -222,6 +240,7 @@ export async function ativarNoAparelho(pessoaId: string): Promise<{ estado: Esta
   const permissao = Notification.permission === 'default' ? await Notification.requestPermission() : Notification.permission
   if (permissao === 'denied') return { estado: 'bloqueado', erro: null }
   if (permissao !== 'granted') return { estado: 'perguntar', erro: null }
+  if (cancelando) return { estado: 'parado', erro: NAO_ATIVOU }
   guardarEscolha(pessoaId, false)
   const chave = chavePublicaDoEnvio()
   if (!chave) return { estado: 'sem_envio', erro: null }
@@ -235,20 +254,26 @@ export async function ativarNoAparelho(pessoaId: string): Promise<{ estado: Esta
     const erro = await guardar(inscricao, () => saidas === antes)
     return { estado: erro ? 'parado' : 'ativo', erro }
   } catch {
-    return { estado: 'parado', erro: 'Não foi possível ativar os avisos neste aparelho agora. Tente de novo em instantes.' }
+    return { estado: 'parado', erro: NAO_ATIVOU }
   }
 }
 
 /** Tira a inscrição deste aparelho, no banco e no navegador. `saindo`: a pessoa sai do sistema, e o aparelho guarda (#210). */
 async function desinscrever(saindo = false): Promise<string | null> {
   conferencia = null
-  const inscricao = await (saindo ? inscricaoDeQuemSai() : inscricaoAtual())
+  const antes = registros
+  const inscricao = await (saindo ? inscricaoDeQuemSai(antes) : inscricaoAtual())
   if (!inscricao) return null
+  cancelando = true
+  const cancelou = inscricao
+    .unsubscribe()
+    .catch(() => false)
+    .finally(() => (cancelando = false))
   // ao mesmo tempo: com o banco lento ou fora do ar, o navegador já não recebe
   const [r] = await Promise.all([
     cancelarInscricaoPush({ endpoint: inscricao.endpoint }),
-    noMaximo(inscricao.unsubscribe().catch(() => false)),
-    saindo ? guardarASaida(inscricao.endpoint).catch(() => {}) : null,
+    noMaximo(cancelou),
+    saindo ? guardarASaida(inscricao.endpoint, antes).catch(() => {}) : null,
   ])
   return r.erro
 }
@@ -289,8 +314,9 @@ export async function desligarNoNavegador(): Promise<void> {
   conferencia = null
   if (!temSuporte() || Notification.permission !== 'granted') return
   try {
-    const inscricao = await inscricaoDeQuemSai()
-    if (inscricao) await Promise.all([guardarASaida(inscricao.endpoint).catch(() => {}), inscricao.unsubscribe()])
+    const antes = registros
+    const inscricao = await inscricaoDeQuemSai(antes)
+    if (inscricao) await Promise.all([guardarASaida(inscricao.endpoint, antes).catch(() => {}), inscricao.unsubscribe()])
   } catch {
     // o navegador recusou: sem o login, fica a saída guardada no aparelho (#210)
   }

@@ -255,7 +255,14 @@ function Preferencias({
         ) : aparelho === 'erro' ? (
           <div className="erro-carga" role="alert">
             <p>{NAO_FOI_POSSIVEL}</p>
-            <button type="button" className="botao botao-secundario" onClick={recarregar}>
+            <button
+              type="button"
+              className="botao botao-secundario"
+              onClick={() => {
+                setRetorno({})
+                recarregar()
+              }}
+            >
               Tentar de novo
             </button>
           </div>
