@@ -57,12 +57,12 @@ test('a secretaria liga a conta antes; o código só vale nela, e as duas abas r
       const presidencia = await comoQuemEstaNaAba(page)
       const contas = await presidencia('contas_para_ligar', { p_pessoa_id: cadastro })
       expect(contas).toHaveLength(1)
-      expect(contas[0]).toMatchObject({ nome, impedimentos: [] })
-      const preparo = await presidencia('preparar_ligacao', {
-        p_pessoa_id: cadastro,
-        p_conta_id: contas[0].conta_id,
-        p_conferidas: contas[0].divergencias,
-      })
+      expect(contas[0]).toMatchObject({ nome, impedimentos: [], dados: { nome: 'igual' } })
+      const ligar = { p_pessoa_id: cadastro, p_conta_id: contas[0].conta_id }
+      // só o nome bate: sem a confirmação, não sai código
+      const antes = await presidencia('preparar_ligacao', { ...ligar, p_conferidas: [] })
+      expect(antes).toMatchObject({ situacao: 'confirmar', so_o_nome: true })
+      const preparo = await presidencia('preparar_ligacao', { ...ligar, p_conferidas: antes.campos, p_confirmo_so_o_nome: true })
       expect(preparo.situacao).toBe('pronta')
 
       // repassado, não serve
