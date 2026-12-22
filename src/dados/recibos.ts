@@ -1,5 +1,6 @@
 // O recibo do pagamento (rodada 39, tela 10.11). Só o banco grava o recibo (junto com a entrada da contribuição no
-// caixa) e só o estorno no Caixa o cancela; aqui só se lê. Quem lê: o próprio ministro, a tesouraria e a presidência.
+// caixa) e só o estorno no Caixa o cancela; aqui só se lê. Quem lê: o próprio ministro, a tesouraria, a
+// presidência e o Conselho Fiscal (só ver, 22/12/2026).
 // A página pública "Conferir recibo" (o QR) recebe só o número, o ano, a data, o valor e se vale; no recibo da igreja
 // (rodada 43), também o nome dela. O recibo da igreja, leem quem preside a igreja e quem tem o acesso "Recibos".
 import { cliente, falha, ok, type Resultado } from './cliente'
@@ -91,6 +92,18 @@ export async function recibosDaIgreja(igrejaId: string): Promise<Resultado<Recib
     .from('recibos')
     .select(CAMPOS)
     .eq('igreja_id', igrejaId)
+    .order('ano', { ascending: false })
+    .order('numero', { ascending: false })
+    .returns<ReciboDaIgreja[]>()
+  return error ? falha(error) : ok(data)
+}
+
+/** Os recibos de todas as igrejas, do mais novo para o mais antigo (Financeiro › Caixa › Modelos exclusivos, para o Conselho Fiscal). */
+export async function recibosDasIgrejas(): Promise<Resultado<ReciboDaIgreja[]>> {
+  const { data, error } = await cliente()
+    .from('recibos')
+    .select(CAMPOS)
+    .eq('origem', 'modelo_exclusivo')
     .order('ano', { ascending: false })
     .order('numero', { ascending: false })
     .returns<ReciboDaIgreja[]>()

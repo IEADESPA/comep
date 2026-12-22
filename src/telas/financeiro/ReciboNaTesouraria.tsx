@@ -58,7 +58,7 @@ function Conteudo({ id }: { id: string }) {
             <>
               <CabecalhoDoRecibo voltarPara="/financeiro/contribuicoes" voltarTexto="Contribuições" titulo="Recibo" />
               <Aviso titulo="Recibo não encontrado">
-                <p>Este recibo não existe, ou o seu perfil não vê os recibos (só a tesouraria e a presidência).</p>
+                <p>Este recibo não existe, ou o seu perfil não vê os recibos (só a tesouraria, a presidência e o Conselho Fiscal).</p>
               </Aviso>
             </>
           )

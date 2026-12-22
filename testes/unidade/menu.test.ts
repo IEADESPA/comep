@@ -137,17 +137,12 @@ describe('o menu do módulo', () => {
     )
   })
 
-  it('as subfunções com perfis próprios: o Caixa › Modelos exclusivos é da tesouraria e da presidência (D-07)', () => {
+  it('o Caixa › Modelos exclusivos: quem recebe o pagamento (D-07) e o Conselho Fiscal, que só vê os recibos (22/12/2026)', () => {
     const financeiro = MODULOS.find((m) => m.chave === 'financeiro')!
     const subsDoCaixa = (perfis: Parameters<typeof funcoesVisiveis>[1]) =>
       (funcoesVisiveis(financeiro, perfis).find((f) => f.chave === 'caixa')?.subfuncoes ?? []).map((s) => s.caminho)
-    assert.ok(subsDoCaixa(['tesouraria']).includes('/financeiro/caixa/modelos'))
-    assert.ok(subsDoCaixa(['presidencia']).includes('/financeiro/caixa/modelos'))
-    // o Conselho Fiscal vê o Caixa (só leitura), mas não a subfunção de receber o pagamento
-    assert.ok(subsDoCaixa(['conselho_fiscal']).includes('/financeiro/caixa'))
-    assert.ok(!subsDoCaixa(['conselho_fiscal']).includes('/financeiro/caixa/modelos'))
-    // a lista do módulo não muda (a cópia filtrada é só de quem vê)
-    assert.ok(financeiro.funcoes.find((f) => f.chave === 'caixa')!.subfuncoes!.some((s) => s.caminho === '/financeiro/caixa/modelos'))
+    for (const perfil of ['tesouraria', 'presidencia', 'conselho_fiscal'] as const) assert.ok(subsDoCaixa([perfil]).includes('/financeiro/caixa/modelos'), perfil)
+    for (const perfil of ['secretaria', 'ministro', 'admin_tecnico'] as const) assert.deepEqual(subsDoCaixa([perfil]), [], perfil)
   })
 })
 

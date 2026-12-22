@@ -2,8 +2,8 @@
 // que não abre o módulo Credenciais. A presidência FICTÍCIA cria um modelo exclusivo (rascunho, para a igreja fictícia
 // A, R$ 1,00); a tesouraria FICTÍCIA recebe o pagamento em Financeiro › Caixa › Modelos exclusivos, vê a entrada no
 // extrato com o "De onde veio" levando a essa tela (antes, ao "Sem acesso" de Credenciais) e desfaz o pagamento (a
-// entrada é cancelada). No fim, o modelo é arquivado (nada se apaga). O Conselho Fiscal vê o Caixa, mas não essa
-// subfunção. O modelo nunca fica em uso: os ministros da igreja A continuam com a credencial de sempre.
+// entrada é cancelada). No fim, o modelo é arquivado (nada se apaga). O Conselho Fiscal vê ali os recibos das
+// igrejas, sem receber nem desfazer (22/12/2026). O modelo nunca fica em uso: os ministros da igreja A continuam com a credencial de sempre.
 // Rodada 43 (#141): receber o pagamento dá o recibo em nome da igreja (a faixa verde com o nº, "Imprimir o recibo" no
 // pago), e desfazer o pagamento cancela o recibo, com o motivo.
 import { expect, test, type Page } from './base'
@@ -110,14 +110,16 @@ test('a tesouraria recebe e desfaz o pagamento do modelo exclusivo no Caixa; o "
     await expect(mensagemNaTela(page, `Pagamento de ${nome} desfeito`)).toContainText(`o recibo nº ${numero} foi cancelado`)
     await expect(page.getByRole('list', { name: 'Modelos esperando o pagamento' }).getByRole('listitem', { name: nome, exact: true })).toBeVisible()
 
-    // 5. O Conselho Fiscal vê o Caixa (só leitura), mas não a subfunção; pelo endereço, volta à prestação de contas
+    // 5. O Conselho Fiscal vê os recibos das igrejas (22/12/2026), sem receber nem desfazer; o cancelado acima está lá
     await trocarPara(page, 'conselho')
     await page.goto('financeiro/caixa')
     const menu = await funcoesDoModulo(page)
     await expect(menu.getByRole('link', { name: nomeDaFuncao('Contas e saldos') })).toBeVisible()
-    await expect(menu.getByRole('link', { name: nomeDaFuncao('Modelos exclusivos') })).toHaveCount(0)
-    await page.goto('financeiro/caixa/modelos')
-    await expect(page).toHaveURL(/\/financeiro\/prestacao$/)
+    await menu.getByRole('link', { name: nomeDaFuncao('Modelos exclusivos') }).click()
+    await expect(page).toHaveURL(/\/financeiro\/caixa\/modelos$/)
+    await expect(page.getByRole('heading', { name: 'Pagamentos e recibos' })).toBeVisible()
+    await expect(page.getByRole('link', { name: `Recibo nº ${numero}, cancelado` })).toBeVisible()
+    await expect(page.getByRole('button', { name: /Receber o pagamento|Desfazer o pagamento/ })).toHaveCount(0)
   } finally {
     await trocarPara(page, 'presidencia')
     await desfazerEArquivar(page, nome)

@@ -14,11 +14,12 @@ describe('"De onde veio" no Caixa (D-05)', () => {
     assert.equal(linkDaOrigem(link, ['conselho_fiscal']), `/financeiro/contribuicoes?ministro=${ID}`)
   })
 
-  it('o modelo exclusivo: a presidência abre Credenciais; a tesouraria, o Caixa › Modelos exclusivos; o Conselho Fiscal, só o texto', () => {
+  it('o modelo exclusivo: a presidência abre Credenciais; a tesouraria e o Conselho Fiscal, o Caixa › Modelos exclusivos', () => {
     const link = `/credenciais/modelos/${ID}/quem-recebe`
     assert.equal(linkDaOrigem(link, ['presidencia']), link)
     assert.equal(linkDaOrigem(link, ['tesouraria']), '/financeiro/caixa/modelos')
-    assert.equal(linkDaOrigem(link, ['conselho_fiscal']), null)
+    assert.equal(linkDaOrigem(link, ['conselho_fiscal']), '/financeiro/caixa/modelos')
+    assert.equal(linkDaOrigem(link, ['ministro']), null, 'quem não abre nenhuma das duas vê só o texto')
   })
 
   it('o que já abre continua igual, e sem link fica sem link', () => {
@@ -33,9 +34,10 @@ describe('"De onde veio" no Caixa (D-05)', () => {
     }
   })
 
-  it('a subfunção com perfis próprios conta: o Conselho Fiscal não abre o Caixa › Modelos exclusivos', () => {
+  it('cada perfil, com o que ele abre', () => {
     assert.equal(podeAbrir('/financeiro/caixa/modelos', ['tesouraria']), true)
-    assert.equal(podeAbrir('/financeiro/caixa/modelos', ['conselho_fiscal']), false)
+    assert.equal(podeAbrir('/financeiro/caixa/modelos', ['conselho_fiscal']), true)
+    assert.equal(podeAbrir('/financeiro/comprovantes', ['conselho_fiscal']), false)
     assert.equal(podeAbrir('/financeiro/caixa', ['conselho_fiscal']), true)
     // o endereço com ?parâmetros vale pelo caminho
     assert.equal(podeAbrir(`/financeiro/contribuicoes?ministro=${ID}`, ['conselho_fiscal']), true)
