@@ -12,6 +12,7 @@ import { MemoryRouter } from 'react-router'
 import type { ITENS_MENU, Modulo as ModuloDoMenu } from '../../src/componentes/menu.ts'
 import type { MinhaConta } from '../../src/dados/perfis.ts'
 import type { Pendencias, usePendencias } from '../../src/estado/pendencias.ts'
+import type { contarTodasAsCorrecoes } from '../../src/dados/igrejas.ts'
 import type { paraVoce } from '../../src/estado/resumos.ts'
 import { proximaCarga } from '../../src/utilitarios/carga.ts'
 import { montar } from './apoio/montar.ts'
@@ -28,6 +29,7 @@ type Telas = {
   listarJustificativas: () => Promise<Lista>
   listarEmprestimos: () => Promise<Lista>
   listarPedidosCorrecao: () => Promise<Lista>
+  contarTodasAsCorrecoes: typeof contarTodasAsCorrecoes
   paraVoce: typeof paraVoce
   ITENS_MENU: typeof ITENS_MENU
   buscaPedida: typeof buscaPedida
@@ -78,7 +80,7 @@ describe('os totais e as contagens da lista inteira (#228)', () => {
        export { CorrecoesDaIgreja } from './src/telas/igrejas/CorrecoesDaIgreja'
        export { listarJustificativas } from './src/dados/encontros'
        export { listarEmprestimos } from './src/dados/patrimonio'
-       export { listarPedidosCorrecao } from './src/dados/igrejas'
+       export { listarPedidosCorrecao, contarTodasAsCorrecoes } from './src/dados/igrejas'
        export { paraVoce } from './src/estado/resumos'
        export { ITENS_MENU } from './src/componentes/menu'
        export { buscaPedida, cargaPronta } from './testes/unidade/apoio/useCarregarDeMentira'`,
@@ -252,6 +254,17 @@ describe('os totais e as contagens da lista inteira (#228)', () => {
       const linha = (chave: string) => r.dados?.itens.filter((i) => i.chave === chave).map((i) => `${i.forte} ${i.texto} → ${i.para}`)
       assert.deepEqual(linha('correcoes'), ['30 pedidos de correção no cadastro → /ministros/correcoes'])
       assert.deepEqual(linha('correcoes-igreja'), ['210 correções da igreja para conferir → /igrejas/conferir/correcoes'])
+    })
+
+    it('uma das duas contas das correções que falha é erro, e não um número a menos', async () => {
+      encher()
+      for (const n of [1, 2]) {
+        pedidos = []
+        falhaNo = n
+        const r = await telas.contarTodasAsCorrecoes()
+        assert.equal(r.dados, null, `pedido ${n}`)
+        assert.ok(r.erro)
+      }
     })
 
     it('no menu, a soma com uma parte que falhou fica sem número, e não com o número menor', async () => {
