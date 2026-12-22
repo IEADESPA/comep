@@ -107,8 +107,9 @@ function sortear(semente: number) {
       if (cancelada_como === 'isenta') reajustadas.push({ cobranca_id: id, reajuste: r.um([1, 2]), valor_depois: r.um([0, 0, 30]) })
     }
     const categoria = r.um(CATEGORIAS)
-    for (const mes of meses) if (r.chance(0.35)) ter('mensal', mes, categoria)
-    if (r.chance(0.3)) ter('anual', r.um([meses[0], meses[0], meses[3], meses[8]]), categoria)
+    const soAnual = r.chance(0.25)
+    for (const mes of meses) if (!soAnual && r.chance(0.35)) ter('mensal', mes, categoria)
+    if (soAnual || r.chance(0.3)) ter('anual', r.um([meses[0], meses[0], meses[3], meses[8]]), categoria)
   }
   const semNada = !virada && r.chance(0.35) // sem cobrança nenhuma antes, como na primeira liberação
 
