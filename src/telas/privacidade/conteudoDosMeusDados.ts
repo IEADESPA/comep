@@ -27,7 +27,7 @@ import { NOME_DA_SITUACAO_DO_TITULAR, NOME_DO_PEDIDO_DO_TITULAR, type MeusDados 
 import { nomeDoAparelho } from '../../estado/avisosNoAparelho'
 import { NOME_DO_DOCUMENTO } from '../../utilitarios/correcao'
 import { formatarDesde } from '../../utilitarios/desdeDoTitulo'
-import { formatarCnpj, formatarCpf, formatarData, numeroDoRegistro } from '../../utilitarios/formatos'
+import { formatarCnpj, formatarCpf, formatarData, formatarDataDeInstante, numeroDoRegistro } from '../../utilitarios/formatos'
 import { historicoParaMostrar } from '../../utilitarios/historicoDosDados'
 import { numeroDoRecibo, oQuePagou } from '../../utilitarios/recibo'
 import { telefoneFormatado } from '../../utilitarios/whatsapp'
@@ -95,27 +95,29 @@ const nomeDoItem = (item: string) => ITENS_DO_PEDIDO.find((i) => i.chave === ite
 /** As fichas de várias listas numa seção só. */
 const fichas = (...grupos: Ficha[][]): Ficha[] => grupos.flat()
 
+const doCadastro = (c: MeusDados['cadastro']): Linha[] => [
+  ['Telefone', telefoneFormatado(c.telefone)],
+  ['E-mail', c.email],
+  ['CPF', formatarCpf(c.cpf)],
+  ['Nome da mãe', c.nome_mae],
+  ['Nome do pai', c.nome_pai],
+]
+
 function todasAsSecoes(d: MeusDados): Secao[] {
   const c = d.cadastro
   return [
     {
       titulo: 'O seu cadastro',
       fichas: fichas(
-        [
-          ficha(
-            c.nome,
-            ['Telefone', telefoneFormatado(c.telefone)],
-            ['E-mail', c.email],
-            ['CPF', formatarCpf(c.cpf)],
-            ['Nome da mãe', c.nome_mae],
-            ['Nome do pai', c.nome_pai],
-            ['Foto', c.tem_foto ? 'guardada (você a vê em Meu perfil)' : 'sem foto'],
-            ['Cadastro feito em', hora(c.criado_em)],
-          ),
-        ],
+        [ficha(c.nome, ...doCadastro(c), ['Foto', c.tem_foto ? 'guardada (você a vê em Meu perfil)' : 'sem foto'], ['Cadastro feito em', hora(c.criado_em)])],
         d.conta ? [ficha('A conta para entrar', ['E-mail', d.conta.email], ['Criada em', hora(d.conta.criada_em)], ['Último acesso', hora(d.conta.ultimo_acesso)])] : [],
       ),
     },
+    ...d.cadastros_anteriores.map((x) => ({
+      titulo: 'O seu cadastro anterior',
+      nota: `Nasceu quando você abriu a conta no site, em ${formatarDataDeInstante(x.criado_em)}. Foi arquivado em ${formatarDataDeInstante(x.arquivado_em)}, quando a conta foi ligada à sua ficha.`,
+      fichas: [ficha(x.nome, ...doCadastro(x), ['Foto', x.tem_foto ? 'guardada' : 'sem foto'])],
+    })),
     {
       titulo: 'A sua associação',
       fichas: d.associacao.flatMap((a) => [

@@ -46,6 +46,12 @@ export async function listarMandatos(): Promise<Resultado<Mandato[]>> {
   return error ? falha(error) : ok(data)
 }
 
+/** O cargo que a pessoa tem hoje na diretoria ou no Conselho Fiscal (null: nenhum). */
+export async function cargoDeHoje(pessoaId: string): Promise<Resultado<Cargo | null>> {
+  const { data, error } = await cliente().from('vw_mandatos').select('cargo').eq('pessoa_id', pessoaId).eq('vigente', true).limit(1).returns<{ cargo: Cargo }[]>()
+  return error ? falha(error) : ok(data[0]?.cargo ?? null)
+}
+
 export type NovaDiretoria = {
   inicio: string
   fim: string

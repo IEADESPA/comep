@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { ReactNode, RefObject } from 'react'
 import { Link, NavLink, useLocation } from 'react-router'
 import { Icone, type Area } from './Icone'
 
@@ -19,6 +19,52 @@ export function CabecalhoTela({ titulo, sub, visivel = true }: { titulo: ReactNo
       </div>
       {sub && <p className="sub-tela">{sub}</p>}
     </div>
+  )
+}
+
+/**
+ * O alto da página que fica abaixo de outra: no computador, "← Acesso" e o título; no celular, a seta ao lado do título (o
+ * `curto`, se tiver). O título recebe o foco quando a página troca de passo sem trocar de endereço (`refDoTitulo`).
+ */
+export function CabecalhoDeVolta({
+  para,
+  volta,
+  titulo,
+  curto,
+  sub,
+  refDoTitulo,
+}: {
+  para: string
+  volta: string
+  titulo: string
+  curto?: string
+  sub?: ReactNode
+  refDoTitulo?: RefObject<HTMLHeadingElement | null>
+}) {
+  return (
+    <>
+      <p className="trilha so-computador">
+        <Link to={para}>← {volta}</Link>
+      </p>
+      <div className="cabecalho-nova">
+        <div className="titulo-com-voltar">
+          <Link to={para} className="voltar-celular so-celular" aria-label={`Voltar: ${volta}`}>
+            <Icone nome="voltar" tamanho={24} traco={2.4} />
+          </Link>
+          <h1 ref={refDoTitulo} tabIndex={refDoTitulo ? -1 : undefined}>
+            {curto ? (
+              <>
+                <span className="so-computador">{titulo}</span>
+                <span className="so-celular">{curto}</span>
+              </>
+            ) : (
+              titulo
+            )}
+          </h1>
+        </div>
+        {sub && <p className="sub-tela">{sub}</p>}
+      </div>
+    </>
   )
 }
 

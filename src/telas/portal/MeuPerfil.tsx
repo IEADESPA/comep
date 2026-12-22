@@ -24,6 +24,7 @@ import { igrejaALigarDe, type MinistroALigar } from '../../dados/ministrosALigar
 import { PreferenciasDeAvisos } from '../avisos/AvisosNoCelular'
 import { plural } from '../financeiro/util'
 import { FaixaDeAviso } from '../pedido/PecasDoPedido'
+import { BotaoTenhoUmCodigo } from '../pedido/TenhoUmCodigo'
 import { MinhaPrivacidadeAba, MinhaSeguranca, SAIR_DOS_OUTROS } from '../privacidade/Privacidade'
 import { FormCorrecao, QueDadoPedeDocumento, type DadoCorrigivel } from './FormCorrecao'
 import { ResumoDaCorrecao, SeloDaCorrecao } from './PedidosCorrecao'
@@ -55,6 +56,7 @@ import { formatarDesde } from '../../utilitarios/desdeDoTitulo'
 import { prazoDoSelo, regularizacaoNoPerfil } from '../../utilitarios/ministroEmRegularizacao'
 import { semInvisiveis, TAMANHO_DO_NOME, TAMANHO_DO_TELEFONE } from '../../utilitarios/textoLimpo'
 import { funcaoSemRepetir } from '../../utilitarios/funcaoNoVinculo'
+import { telefoneFormatado } from '../../utilitarios/whatsapp'
 
 // /meu-perfil — telas novas (Fase 5.5): a ficha com abas (aprovada: "a ficha com todas as abas").
 // Cada aba tem endereço próprio: /meu-perfil (Meus dados), /meu-perfil/comep, /igreja, /senha, /avisos e /correcoes.
@@ -133,7 +135,7 @@ function Conteudo({ pessoaId, perfis, email, aba }: { pessoaId: string; perfis: 
       <MostrarCarga carga={carga} recarregar={recarregar}>
         {({ dados, ficha, situacao, aLigar, falta }) => (
           <>
-            <CabecalhoPerfil dados={dados} ficha={ficha} situacao={situacao} aLigar={aLigar} concluir={concluir} />
+            <CabecalhoPerfil dados={dados} email={email} ficha={ficha} situacao={situacao} aLigar={aLigar} concluir={concluir} />
             <Mensagem sucesso={mensagem.sucesso} erro={mensagem.erro} />
             <ParteQueFaltou {...falta} recarregar={recarregar} />
             {aLigar && (
@@ -188,25 +190,56 @@ function AbaDoCadastro({
   if (ficha && aba === 'comep') return <NoComep ficha={ficha} situacao={situacao} perfis={perfis} />
   if (ficha && aba === 'igreja') return <MinhaIgrejaEHistorico ficha={ficha} />
   if (ficha && aba === 'correcoes') return <MinhasCorrecoes dados={dados} ficha={ficha} />
+  if (!ficha) return <AindaSemFicha dados={dados} email={email} formulario={formulario} />
   return (
     <>
-      <MeusDados
-        dados={dados}
-        email={email}
-        nomeTravado={ficha?.associado.situacao === 'ativo'}
-        temCorrecoes={ficha !== null}
-        formulario={formulario}
-      />
-      {ficha ? (
-        <PendenciasCredencial pendencias={ficha.pendencias} propria verEm="/minha-credencial" />
-      ) : (
-        <Aviso titulo="Você ainda não é associado">
-          <p>
-            Quer se associar? <Link to="/meu-pedido">Faça ou acompanhe o seu pedido</Link>. Já é associado e este login não mostra o
-            seu cadastro? Peça à secretaria um código de primeiro acesso.
-          </p>
-        </Aviso>
-      )}
+      <MeusDados dados={dados} email={email} nomeTravado={ficha.associado.situacao === 'ativo'} temCorrecoes formulario={formulario} />
+      <PendenciasCredencial pendencias={ficha.pendencias} propria verEm="/minha-credencial" />
+    </>
+  )
+}
+
+/**
+ * "Meus dados" de quem ainda não é associado (13.15): primeiro o convite e o "Tenho um código", de quem já é associado e abriu
+ * uma conta sozinho; ao lado, o resumo dos dados, que abre o formulário.
+ */
+function AindaSemFicha({ dados, email, formulario }: { dados: MeusDadosCompletos; email: string | null; formulario: FormularioDosDados }) {
+  // a gravação a caminho, ou o que não deu certo, fica à vista também depois de trocar de aba e voltar
+  const [mudando, setMudando] = useState(formulario.enviando || formulario.retorno.erro !== undefined)
+  return (
+    <>
+      {mudando && <MeusDados dados={dados} email={email} nomeTravado={false} temCorrecoes={false} formulario={formulario} />}
+      <div className={mudando ? undefined : 'acesso-colunas'}>
+        <section className="bloco" aria-labelledby="titulo-ainda-nao">
+          <h2 id="titulo-ainda-nao">Você ainda não é associado</h2>
+          <p>Quer se associar? Faça ou acompanhe o seu pedido.</p>
+          <Link to="/meu-pedido" className="link-forte">
+            Ver o meu pedido →
+          </Link>
+          <div className="ja-e-associado">
+            <p>
+              <strong>Já é associado, e a sua ficha não aparece aqui?</strong> Peça um código à secretaria e use neste botão.
+            </p>
+            <BotaoTenhoUmCodigo />
+          </div>
+        </section>
+        {!mudando && (
+          <section className="bloco" aria-labelledby="titulo-resumo">
+            <h2 id="titulo-resumo">Meus dados</h2>
+            <dl className="definicoes">
+              <dt>Nome</dt>
+              <dd>{dados.nome}</dd>
+              <dt>Telefone</dt>
+              <dd>{dados.telefone ? telefoneFormatado(dados.telefone) : 'Não informado'}</dd>
+              <dt>E-mail</dt>
+              <dd>{email ?? 'Não informado'}</dd>
+            </dl>
+            <button type="button" className="botao botao-secundario botao-largo-celular acesso-botao" onClick={() => setMudando(true)}>
+              Mudar os meus dados
+            </button>
+          </section>
+        )}
+      </div>
     </>
   )
 }
@@ -217,12 +250,14 @@ function AbaDoCadastro({
 
 function CabecalhoPerfil({
   dados,
+  email,
   ficha,
   situacao,
   aLigar,
   concluir,
 }: {
   dados: MeusDadosCompletos
+  email: string | null
   ficha: FichaAssociado | null
   situacao: SituacaoContribuicao | null
   /** a igreja que ele escreveu no pedido e a secretaria ainda não ligou (null quando não está em regularização) */
@@ -237,6 +272,7 @@ function CabecalhoPerfil({
       <div className="cabecalho-perfil-texto">
         <strong className="cabecalho-perfil-nome">{dados.nome}</strong>
         {linhaIgreja && <span className="cabecalho-perfil-igreja">{linhaIgreja}</span>}
+        {!ficha && email && <span className="cabecalho-perfil-igreja">{email}</span>}
         {ficha && (
           <span className="chips">
             {situacao && (situacao.em_dia ? <Chip area="financas">Em dia</Chip> : <Chip area="pessoas">Em atraso</Chip>)}

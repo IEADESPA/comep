@@ -226,7 +226,7 @@ const FORA_DO_ARQUIVO: Record<string, string> = {
 
   // a conta que a pessoa abriu e a secretaria ligou ao cadastro dela (#112; a prova está em codigo_ligado.test.ts)
   ligacoes_cadastro: `liga dois cadastros da mesma pessoa; ${JA_VEM}: o código, com as datas, e o que a conta tinha`,
-  'ligacoes_cadastro.conta_pessoa_id': 'o cadastro da conta vem em cadastros_anteriores (a folha ainda espera o texto dele)',
+  'ligacoes_cadastro.conta_pessoa_id': 'o cadastro da conta vem em cadastros_anteriores',
   'ligacoes_cadastro.pessoa_id': `${JA_VEM}: é o próprio cadastro`,
   'ligacoes_cadastro.usuario_id': `${JA_VEM}: é a própria conta`,
   tentativas_codigo: 'a contagem de códigos errados, só para a espera de 15 minutos: não diz qual código nem de quem',

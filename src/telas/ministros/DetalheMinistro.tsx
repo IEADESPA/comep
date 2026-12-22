@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { Aviso, BotaoConfirmar, Mensagem, MostrarCarga, ParteQueFaltou } from '../../componentes/Basicos'
 import { CamposIdentidade } from '../../componentes/CamposIdentidade'
-import { GerarCodigo } from '../../componentes/GerarCodigo'
 import { Icone } from '../../componentes/Icone'
 import { BotaoFoto, FotoDaPessoa } from '../../componentes/FotoDaPessoa'
 import { emBreve } from '../../componentes/menu'
@@ -27,6 +26,7 @@ import { listarIgrejas, listarTitulos, type Igreja, type Titulo } from '../../da
 import { ok } from '../../dados/cliente'
 import { formatarReais, listarValores, NOME_DA_CATEGORIA, type ValorContribuicao } from '../../dados/configuracoes'
 import { dadosCredenciais } from '../../dados/credencial'
+import { cargoDeHoje, NOME_DO_CARGO, type Cargo } from '../../dados/diretoria'
 import { registrarDesligamento } from '../../dados/encontros'
 import { situacaoDe, type SituacaoContribuicao } from '../../dados/financeiro'
 import { igrejaALigarDe, type MinistroALigar } from '../../dados/ministrosALigar'
@@ -41,6 +41,7 @@ import { CredencialNaTela, SituacaoAgora } from '../credencial/Credenciais'
 import { MioloEmBreve } from '../Simples'
 import { formatarDesde } from '../../utilitarios/desdeDoTitulo'
 import { regularizacaoNaFicha } from '../../utilitarios/ministroEmRegularizacao'
+import { AbaAcesso } from './AcessoDoMinistro'
 import { FalarPeloWhatsApp } from './FalarPeloWhatsApp'
 import { funcaoSemRepetir } from '../../utilitarios/funcaoNoVinculo'
 
@@ -77,6 +78,8 @@ type DadosTela = {
   aLigar: MinistroALigar | null
   /** o título suspenso pela igreja (null = não está suspenso) */
   suspensao: SuspensaoDoTitulo | null
+  /** o cargo de hoje na diretoria ou no Conselho Fiscal (null: nenhum, ou a leitura falhou) */
+  cargo: Cargo | null
 }
 
 type Retorno = { sucesso?: string; erro?: string }
@@ -93,7 +96,7 @@ function Ficha({ pessoaId, aba }: { pessoaId: string; aba: string }) {
   const [falar, setFalar] = useState(false)
   const [carga, recarregar] = useCarregar(async () => {
     const { buscar, falta } = buscasDoBloco()
-    const [ficha, titulos, igrejas, valores, situacao, aLigar, suspensao, foto] = await Promise.all([
+    const [ficha, titulos, igrejas, valores, situacao, aLigar, suspensao, foto, cargo] = await Promise.all([
       buscarFicha(pessoaId),
       listarTitulos(),
       listarIgrejas(),
@@ -102,6 +105,7 @@ function Ficha({ pessoaId, aba }: { pessoaId: string; aba: string }) {
       igrejaALigarDe(pessoaId),
       suspensaoDoTitulo(pessoaId),
       fotoDoCadastro(pessoaId),
+      buscar(true, 'o cargo na diretoria', () => cargoDeHoje(pessoaId)),
     ])
     if (ficha.erro !== null) return ficha
     if (titulos.erro !== null) return titulos
@@ -121,6 +125,7 @@ function Ficha({ pessoaId, aba }: { pessoaId: string; aba: string }) {
       falta: falta(),
       aLigar: aLigar.erro === null ? aLigar.dados : null,
       suspensao: suspensao.dados,
+      cargo,
     })
   }, { manterNaFalhaDaRecarga: true })
 
@@ -143,7 +148,7 @@ function Ficha({ pessoaId, aba }: { pessoaId: string; aba: string }) {
         <Link to="/ministros">← Ministros</Link>
       </p>
       <MostrarCarga carga={carga} recarregar={recarregar}>
-        {({ ficha, foto, titulos, igrejas, valores, situacao, falta, aLigar, suspensao }) =>
+        {({ ficha, foto, titulos, igrejas, valores, situacao, falta, aLigar, suspensao, cargo }) =>
           !ficha ? (
             <Aviso titulo="Associado não encontrado">
               <p>O cadastro pode ter sido arquivado.</p>
@@ -155,6 +160,7 @@ function Ficha({ pessoaId, aba }: { pessoaId: string; aba: string }) {
                 foto={foto}
                 situacao={situacao}
                 aLigar={aLigar}
+                cargo={cargo}
                 falar={falar}
                 aoFalar={() => setFalar((f) => !f)}
                 concluir={concluir}
@@ -172,7 +178,7 @@ function Ficha({ pessoaId, aba }: { pessoaId: string; aba: string }) {
               ) : aba === 'credencial' ? (
                 emBreve('/credenciais') ? <CredencialEmBreve /> : <AbaCredencial pessoaId={pessoaId} />
               ) : aba === 'acesso' ? (
-                <AbaAcesso ficha={ficha} />
+                <AbaAcesso key={String(ficha.associado.tem_login)} ficha={ficha} naDiretoria={cargo !== null && cargo !== 'conselheiro_fiscal'} />
               ) : aba === 'situacao' ? (
                 <AbaSituacao ficha={ficha} concluir={concluir} />
               ) : (
@@ -204,12 +210,14 @@ function CabecalhoFicha({
   foto,
   situacao,
   aLigar,
+  cargo,
   falar,
   aoFalar,
   concluir,
 }: Pick<PropsConteudo, 'ficha' | 'situacao' | 'concluir'> & {
   foto: string | null
   aLigar: MinistroALigar | null
+  cargo: Cargo | null
   falar: boolean
   aoFalar: () => void
 }) {
@@ -230,6 +238,7 @@ function CabecalhoFicha({
           )}
           {associado.titulo && <Chip area="assembleias">{associado.titulo}</Chip>}
           <Chip area="pessoas">Nº {numeroDoRegistro(associado.numero_registro)}</Chip>
+          {cargo && <Chip area="assembleias">{NOME_DO_CARGO[cargo]}</Chip>}
           {associado.pastor_presidente && <Chip area="pessoas">Presidente da igreja</Chip>}
           {!associado.tem_login && <Chip area="eventos">Sem login</Chip>}
           {aLigar && <Chip area="eventos">Em regularização</Chip>}
@@ -364,47 +373,6 @@ function AbaCredencial({ pessoaId }: { pessoaId: string }) {
         )
       }}
     </MostrarCarga>
-  )
-}
-
-/** Aba "Acesso": o login no sistema e o código de primeiro acesso (ou de nova senha). */
-function AbaAcesso({ ficha }: Pick<PropsConteudo, 'ficha'>) {
-  const { associado } = ficha
-  return (
-    <div className="dois-blocos">
-      <section className="bloco" aria-labelledby="titulo-login">
-        <h2 id="titulo-login">Login no sistema</h2>
-        <span className="chips">
-          {associado.tem_login ? <Chip area="financas">Tem acesso</Chip> : <Chip area="eventos">Ainda sem login</Chip>}
-        </span>
-        <dl className="definicoes">
-          <dt>E-mail</dt>
-          <dd>{associado.email || 'Não informado'}</dd>
-          <dt>Telefone</dt>
-          <dd>{associado.telefone || 'Não informado'}</dd>
-        </dl>
-        <p className="detalhe">
-          {associado.tem_login
-            ? 'Esqueceu a senha? Gere um código de nova senha e entregue a ele (vale por 7 dias).'
-            : 'Ainda não entrou no sistema? Gere um código de primeiro acesso e entregue a ele (vale por 7 dias).'}
-        </p>
-        <GerarCodigo pessoaId={associado.pessoa_id} nome={associado.nome} temLogin={associado.tem_login} telefone={associado.telefone} />
-      </section>
-      <section className="bloco" aria-labelledby="titulo-perfis">
-        <h2 id="titulo-perfis">Perfis de acesso</h2>
-        <p>
-          Todo associado ativo tem o perfil <strong>Ministro</strong>
-          {associado.pastor_presidente && (
-            <>
-              {' '}
-              e, como presidente da igreja, o de <strong>Presidente de igreja</strong>
-            </>
-          )}
-          .
-        </p>
-        <p className="detalhe">Os perfis da diretoria (secretaria, tesouraria…) a presidência concede em Administração › Perfis de acesso.</p>
-      </section>
-    </div>
   )
 }
 

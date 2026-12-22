@@ -17,7 +17,7 @@ const SEM_NADA = Object.fromEntries(
     'trocas_de_igreja', 'diretorias', 'acessos_da_igreja', 'pontos_de_encontro', 'igrejas_cadastradas', 'mandatos', 'comissoes',
     'eventos_responsavel', 'assinaturas', 'planos', 'contribuicoes', 'pagamentos_informados', 'recibos', 'credenciais', 'presencas',
     'justificativas', 'pauta_sobre_mim', 'deliberacoes_sobre_mim', 'votos', 'pedidos_age', 'assinaturas_age', 'inscricoes', 'emprestimos',
-    'correcoes', 'pedidos_titular', 'termos', 'termos_adiados', 'escolhas', 'preferencias', 'aparelhos', 'avisos', 'arquivos', 'historico',
+    'cadastros_anteriores', 'correcoes', 'pedidos_titular', 'termos', 'termos_adiados', 'escolhas', 'preferencias', 'aparelhos', 'avisos', 'arquivos', 'historico',
   ].map((lista) => [lista, []]),
 ) as unknown as MeusDados
 
@@ -83,6 +83,15 @@ describe('a folha dos meus dados', () => {
   it('a data em dd/mm/aaaa, o dinheiro em reais com vírgula, e o que saiu de uso diz desde quando', () => {
     const texto = folha(DADOS).replaceAll(' ', ' ')
     assert.match(texto, /Abril de 2027 · exercício 2027\/2028 · [^\n]+ \(só no histórico desde 01\/05\/2027, 09h00\)\n10\/04\/2027\nR\$ 1\.234,50\nPaga\n09\/04\/2027 · R\$ 1\.234,50 · PIX/)
+  })
+
+  it('quem ligou a conta à ficha leva também o cadastro que nasceu com ela, com o título aprovado (#112); os outros não veem a parte', () => {
+    const anterior = { ...DADOS.cadastro, nome: 'Mateus da Conta', telefone: '94900001122', tem_foto: true, criado_em: '2027-01-10T12:00:00Z', arquivado_em: '2027-01-17T01:00:00Z' }
+    assert.match(
+      folha({ ...DADOS, cadastros_anteriores: [anterior] }),
+      /O seu cadastro anterior\nNasceu quando você abriu a conta no site, em 10\/01\/2027\. Foi arquivado em 16\/01\/2027, quando a conta foi ligada à sua ficha\.\nMateus da Conta\nTelefone\n\(94\) 90000-1122\n/,
+    )
+    assert.ok(!folha(DADOS).includes('cadastro anterior'))
   })
 
   it('a cobrança cancelada diz por quê, também a que passou a R$ 0,00 (#172)', () => {

@@ -10,6 +10,7 @@ import { meuPedido } from '../../dados/pedidos'
 import { notaQueVale, notasDaPessoa } from '../../dados/notasDaSecretaria'
 import { NOME_DO_PERFIL, type MinhaConta } from '../../dados/perfis'
 import { useSessao } from '../../estado/contexto'
+import { useDepoisDoCodigo } from '../../estado/depoisDoCodigo'
 import { useCargaInicial } from '../../estado/useCargaInicial'
 import { useCarregar } from '../../estado/useCarregar'
 import { agendaProxima, leiturasDoInicio, paraVoce, type BlocosDoInicio, type ItemParaVoce } from '../../estado/resumos'
@@ -19,6 +20,7 @@ import { AtivarAvisos } from '../avisos/AvisosNoCelular'
 import { BoasVindas } from '../pedido/MeuPedido'
 import { PassosDoPedido } from '../pedido/PassosDoPedido'
 import { FaixaDaFundacao } from '../pedido/PecasDoPedido'
+import { BotaoTenhoUmCodigo, ContaLigadaNoInicio } from '../pedido/TenhoUmCodigo'
 import { Selo } from '../../componentes/Telas'
 import { SecaoModulos } from './Modulos'
 
@@ -58,9 +60,13 @@ function InicioDaConta({ conta }: { conta: MinhaConta }) {
   const ministro = perfisEfetivos(conta.perfis).has('ministro')
   const semPerfil = conta.perfis.length === 0
   const boasVindas = useBoasVindasRecentes(ministro ? conta.pessoaId : null)
+  const depoisDoCodigo = useDepoisDoCodigo(conta.pessoaId)
   const [leituras] = useState(() => leiturasDoInicio(conta.pessoaId))
   const [versao, setVersao] = useState(0)
   const juntos: BlocosDoInicio = { leituras, versao, recarregar: () => setVersao((v) => v + 1) }
+
+  // o código acabou de ser usado, e a sessão ainda é a do cadastro antigo: a ficha está chegando
+  if (depoisDoCodigo === 'esperando') return <Carregando texto="Abrindo a sua ficha…" />
 
   return (
     <div className="inicio">
@@ -82,6 +88,9 @@ function InicioDaConta({ conta }: { conta: MinhaConta }) {
           )}
         </div>
       )}
+
+      {/* a conta acabou de passar para a ficha ("Tenho um código", 13.16) */}
+      {depoisDoCodigo && <ContaLigadaNoInicio ligada={depoisDoCodigo} />}
 
       {/* quem ainda não tem perfil vê primeiro o pedido em passos (rodada 38, 13.10) */}
       {semPerfil && <InicioSemPerfil pessoaId={conta.pessoaId} />}
@@ -302,6 +311,12 @@ export function InicioSemPerfil({ pessoaId }: { pessoaId: string }) {
       </section>
       <div className="inicio-pedido-lado">
         {cargaAberta && fimDaCarga && <FaixaDaFundacao ate={fimDaCarga} />}
+        {/* quem já é associado e abriu uma conta sozinho no site (13.15, P5) */}
+        <section className="bloco" aria-labelledby="titulo-ja-associado">
+          <h2 id="titulo-ja-associado">Já é associado do COMEP?</h2>
+          <p className="texto-bloco">Se a secretaria mandou um código pelo WhatsApp, use aqui: esta conta passa a abrir a sua ficha.</p>
+          <BotaoTenhoUmCodigo />
+        </section>
         <section className="bloco" aria-labelledby="titulo-enquanto-isso">
           <h2 id="titulo-enquanto-isso">Enquanto isso</h2>
           <p className="texto-bloco">Conheça o COMEP: o estatuto, quem somos e a agenda, no site.</p>

@@ -20864,3 +20864,404 @@ button.config-item-nome:hover {
     font-size: 16px;
   }
 }
+
+/* ---------- "Tenho um código" (#112): a aba Acesso, conferir a conta, o código e o campo de quem digita ----------
+   Telas 13.13 a 13.17, aprovadas em 22/12/2026. */
+.acesso-colunas,
+.acesso-lado {
+  display: grid;
+  gap: 16px;
+  align-items: start;
+}
+
+.acesso-colunas > *,
+.acesso-lado > * {
+  min-width: 0;
+}
+
+@media (min-width: 900px) {
+  .acesso-colunas {
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  }
+
+  .acesso-colunas-codigo {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  }
+}
+
+.acesso-colunas .faixa-aviso,
+.acesso-tela .faixa-aviso {
+  padding: 12px 14px;
+  font-size: 14px;
+}
+
+.acesso-sub,
+.acesso-dica {
+  font-size: 14px;
+  color: var(--cor-texto-suave);
+}
+
+.acesso-dica {
+  margin: 0;
+  font-size: 13.5px;
+}
+
+.acesso-forte {
+  font-size: 14.5px;
+}
+
+.acesso-antes {
+  margin: 6px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--cor-borda);
+  font-size: 15px;
+}
+
+.acesso-botao {
+  align-self: flex-start;
+  padding: 0.55rem 1rem;
+  font-size: 14px;
+}
+
+.em-branco {
+  color: var(--cor-texto-suave);
+}
+
+.definicao {
+  display: contents;
+}
+
+/* cada conta achada */
+.contas-achadas {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 11px;
+}
+
+.conta-achada {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 15px;
+  background: var(--cor-fundo);
+  border: 1px solid var(--cor-borda);
+  border-radius: 14px;
+}
+
+.conta-achada-alto {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.conta-achada-texto {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  font-size: 13.5px;
+  line-height: 1.35;
+  color: var(--cor-texto-suave);
+  overflow-wrap: anywhere;
+}
+
+.conta-achada-texto strong {
+  font-size: 15px;
+  color: var(--cor-titulo);
+}
+
+/* os dados dos dois lados */
+.tabela-da-conta {
+  padding: 4px 18px;
+}
+
+.tabela-da-conta table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 14.5px;
+}
+
+.tabela-da-conta th,
+.tabela-da-conta td {
+  height: 40px;
+  padding: 0 14px 0 0;
+  text-align: left;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+
+.tabela-da-conta tr > :first-child {
+  width: 134px;
+}
+
+.tabela-da-conta tr > :last-child {
+  width: 172px;
+  padding-right: 0;
+}
+
+.tabela-da-conta thead th {
+  height: 32px;
+  font-size: 13px;
+  color: var(--cor-texto-suave);
+}
+
+.tabela-da-conta tbody tr {
+  border-top: 1px solid var(--cor-borda);
+}
+
+.conferi {
+  align-items: center;
+  gap: 9px;
+  font-weight: 700;
+}
+
+.conferi input,
+.aviso-forte .caixa-marcar input {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+}
+
+.falta-conferir {
+  color: var(--area-eventos);
+}
+
+/* no celular, um cartão por dado diferente */
+.dado-diferente {
+  gap: 8px;
+  padding: 12px 14px;
+}
+
+.dado-diferente.falta {
+  border-color: var(--area-eventos);
+}
+
+.dado-diferente dl {
+  margin: 0;
+  padding-bottom: 10px;
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  gap: 6px 10px;
+  border-bottom: 1px solid var(--cor-borda);
+  font-size: 14.5px;
+}
+
+.dado-diferente dt {
+  font-size: 13px;
+  color: var(--cor-texto-suave);
+}
+
+.dado-diferente dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.outros-dados {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.outros-dados li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 0;
+  font-size: 14.5px;
+}
+
+.outros-dados li + li {
+  border-top: 1px solid var(--cor-borda);
+}
+
+.outros-dados li > span:first-child {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-wrap: anywhere;
+}
+
+.outros-dados-rotulo {
+  font-size: 12.5px;
+  color: var(--cor-texto-suave);
+}
+
+.outros-dados .chip {
+  flex: none;
+}
+
+/* a confirmação que é pedida sempre */
+.aviso-forte {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 13px 16px;
+  background: var(--area-fundo);
+  border: 2px solid var(--area-cor);
+  border-radius: 16px;
+}
+
+.aviso-forte h2 {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 17px;
+}
+
+.aviso-forte h2 > svg {
+  flex: none;
+  color: var(--area-cor);
+}
+
+.aviso-forte p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.aviso-forte .caixa-marcar {
+  gap: 12px;
+  padding: 11px 13px;
+  background: var(--cor-superficie);
+  border: 1px solid var(--cor-borda);
+  border-radius: 12px;
+  font-size: 14.5px;
+}
+
+.acesso-gerar {
+  align-items: center;
+  gap: 16px;
+}
+
+/* o botão que ainda não pode ser tocado, dizendo o que falta: legível, sem parecer que está carregando */
+.botao-falta:disabled {
+  background: var(--area-assembleias-fundo);
+  color: var(--cor-texto-suave);
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+/* o código para mandar */
+.bloco .codigo-da-conta {
+  padding: 16px 10px;
+  border: 2px solid var(--cor-marca);
+  border-radius: 14px;
+  background: var(--cor-campo);
+  text-align: center;
+  font-size: clamp(1.35rem, 6.4vw, 1.9rem);
+  letter-spacing: 0.04em;
+  overflow-wrap: normal;
+  white-space: nowrap;
+}
+
+.bloco .codigo-para {
+  display: flex;
+  flex-direction: column;
+  font-size: 13.5px;
+  color: var(--cor-texto-suave);
+}
+
+.codigo-para strong {
+  font-size: 20px;
+  color: var(--cor-titulo);
+}
+
+.bloco .mensagem-do-codigo {
+  padding: 11px 14px;
+  background: var(--cor-fundo);
+  border-radius: 12px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* quem digita */
+@media (min-width: 900px) {
+  .digitar-codigo {
+    padding: 20px 22px;
+  }
+}
+
+.campo-do-codigo {
+  height: 62px;
+  border: 2px solid var(--cor-marca);
+  border-radius: 12px;
+  text-align: center;
+  text-transform: uppercase;
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: clamp(1.25rem, 5.8vw, 1.75rem);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.campo-do-codigo:disabled {
+  border-color: var(--cor-campo-borda);
+}
+
+.resposta-do-codigo:empty {
+  display: none;
+}
+
+.resposta-do-codigo .erro {
+  margin: 0;
+}
+
+.mensagem-escrita {
+  padding: 10px 14px;
+  background: var(--cor-fundo);
+  border-radius: 12px;
+  font-size: 13px;
+  color: var(--cor-texto-suave);
+}
+
+.mensagem-escrita p {
+  font-size: 14px;
+  color: var(--cor-texto);
+}
+
+/* "Já é associado, e a sua ficha não aparece aqui?", em Meu perfil */
+.ja-e-associado {
+  padding-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-top: 1px solid var(--cor-borda);
+}
+
+/* "Pronto", no Início */
+.conta-ligada {
+  display: grid;
+  gap: 16px;
+}
+
+.conta-ligada-faixa {
+  padding: 14px 16px;
+  font-size: 14.5px;
+}
+
+.conta-ligada-faixa > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.conta-ligada-faixa strong {
+  font-size: 16px;
+}
+
+@media (max-width: 899.98px) {
+  .acesso-colunas .botao-largo-celular,
+  .acesso-tela .botao-largo-celular,
+  .acesso-lado .gerar-codigo .botao {
+    width: 100%;
+    font-size: 15px;
+  }
+
+  .aviso-forte {
+    padding: 12px 13px;
+  }
+}
