@@ -21,8 +21,8 @@ import { VALIDADE_SEM_DATA } from '../../utilitarios/modeloCredencial'
 export function ValidarCredencial() {
   const { codigo = '' } = useParams()
   const [carga, recarregar] = useCarregar(() => validarCredencial(codigo))
-  // sem a data do fim do mandato, a credencial não vence com ele (#163)
-  const semData = carga.situacao === 'ok' && carga.dados.situacao === 'valida' && !carga.dados.valida_ate
+  // só a credencial com a data do fim do mandato vence com ele (#163)
+  const comData = carga.situacao === 'ok' && Boolean(carga.dados.valida_ate)
   return (
     <div className="validacao-nova">
       <header className="topo-publico">
@@ -38,7 +38,7 @@ export function ValidarCredencial() {
         <MarcarPresenca codigo={codigo} />
         <p className="detalhe validacao-nota">
           Esta página mostra a situação no momento da consulta.
-          {!semData &&
+          {comData &&
             ' A credencial vale até o fim do mandato da diretoria; a impressa precisa ser impressa de novo a cada novo mandato.'}
         </p>
       </main>

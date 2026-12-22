@@ -55,9 +55,11 @@ function Validade({ config, aoMudar }: { config: ConfigCredencial; aoMudar: (r: 
   return (
     <section className="painel" id="credencial" aria-labelledby="titulo-validade-credenciais">
       <h2 id="titulo-validade-credenciais">Validade das credenciais</h2>
-      <p>
-        Todas valem até o <strong>fim do mandato da diretoria</strong>.
-      </p>
+      {config.fim_mandato && (
+        <p>
+          Todas valem até o <strong>fim do mandato da diretoria</strong>.
+        </p>
+      )}
       <dl className="dados-curtos">
         <dt>{config.fim_mandato ? 'Válidas até' : 'Válidas'}</dt>
         <dd>{config.fim_mandato ? formatarData(config.fim_mandato) : 'enquanto o associado estiver ativo'}</dd>
