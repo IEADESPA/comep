@@ -116,6 +116,25 @@ describe('Mural: o sino e o celular acompanham o aviso (#225)', () => {
     await c.tirar(id)
   })
 
+  it('a cópia já arquivada não volta com a correção do título, e outra notificação com a mesma chave não muda', async () => {
+    const id = await c.publicar('Antes da correção')
+    await db.query('update public.notificacoes set arquivado_em = now() where chave = $1 and pessoa_id = $2', [`aviso:${id}`, c.pessoas[0]])
+    // quem publicou não recebe a cópia: a dela, com a mesma chave, é de outro assunto
+    await db.query(
+      "select interno.notificar(array(select id from public.pessoas where usuario_id = $1), 'recado', 'Recado', 'Um recado.', null, $2)",
+      [c.secretaria, `aviso:${id}`],
+    )
+    const antes = await c.copias(id)
+    assert.equal(antes.length, 4)
+    await c.corrigir(id, 'Depois da correção')
+    assert.deepEqual(
+      await c.copias(id),
+      antes.map((n) => (n.arquivado_em === null && n.texto !== 'Um recado.' ? { ...n, texto: 'Depois da correção' } : n)),
+    )
+    await c.tirar(id)
+    assert.deepEqual((await c.copias(id)).filter((n) => n.arquivado_em === null).map((n) => n.texto), ['Um recado.'])
+  })
+
   it('aviso tirado: sai do sino e da fila do celular, e nada é apagado; os outros avisos ficam', async () => {
     const fica = await c.publicar('Mesmo título')
     const sai = await c.publicar('Mesmo título')
@@ -262,6 +281,13 @@ describe('Mural: os avisos corrigidos ou tirados antes da migração (#225)', ()
     const corrigido = await c.publicar('Corrigido antes')
     const igual = await c.publicar('Sem mudança')
     await db.query("select interno.notificar($1::uuid[], 'mural', 'Aviso no mural', 'Tirado antes', '/avisos', null)", [[c.pessoas[0]]])
+    // outro assunto com a mesma chave, em quem publicou (que não recebe a cópia): também fica como está
+    await db.query(
+      "select interno.notificar(array(select id from public.pessoas where usuario_id = $1), 'recado', 'Recado', 'Um recado.', null, $2)",
+      [c.secretaria, `aviso:${tirado}`],
+    )
+    const recado = async () => (await db.query("select * from public.notificacoes where tipo = 'recado'")).rows
+    const recadoAntes = await recado()
     await como(db, c.ministros[0], () => db.query('select public.marcar_notificacoes_lidas(null)'))
     await c.tirar(tirado)
     await c.corrigir(corrigido, 'Corrigido')
@@ -270,9 +296,11 @@ describe('Mural: os avisos corrigidos ou tirados antes da migração (#225)', ()
 
     await aplicarMigracao(db, MIGRACAO)
 
-    const tiradas = await c.copias(tirado)
-    assert.ok(tiradas.every((n) => n.arquivado_em !== null))
-    assert.deepEqual(tiradas.map((n) => ({ ...n, arquivado_em: null })), antes.tirado)
+    const doMural = (lista: Copia[]) => lista.filter((n) => n.texto !== 'Um recado.')
+    const tiradas = doMural(await c.copias(tirado))
+    assert.ok(tiradas.length === 3 && tiradas.every((n) => n.arquivado_em !== null))
+    assert.deepEqual(tiradas.map((n) => ({ ...n, arquivado_em: null })), doMural(antes.tirado))
+    assert.deepEqual(await recado(), recadoAntes)
     assert.deepEqual(await c.copias(corrigido), antes.corrigido.map((n) => ({ ...n, texto: 'Corrigido' })))
     assert.deepEqual(await c.copias(igual), antes.igual)
     const solta = await db.query<{ arquivado_em: string | null }>("select arquivado_em from public.notificacoes where tipo = 'mural' and chave is null")
