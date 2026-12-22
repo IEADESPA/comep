@@ -1,6 +1,5 @@
 -- A Auditoria do administrador técnico (decisão da coordenação do projeto de 22/12/2026, pergunta 13): ele vê que houve
--- uma mudança, onde e quando, sem nomes nem valores. O PROJETO.md já dizia que ele vê que o dado existe, sem o valor; a
--- regra passa a ser do banco, e não só da tela.
+-- uma mudança, onde e quando, sem nomes nem valores. A regra é do banco, e a tela segue o que ele entrega.
 --
 --   1. A tabela da auditoria só a presidência lê.
 --   2. public.auditoria_resumida, só para o administrador técnico, devolve o número do registro, a área e a hora. Quem fez,
@@ -8,6 +7,10 @@
 --
 -- Os gatilhos que gravam a auditoria e as funções que a leem por dentro (quem mexeu nos meus dados, quem liberou a
 -- cobrança) não mudam: elas rodam com o dono do banco e têm as próprias regras. Nenhum dado muda.
+
+-- A troca da regra pede a tabela só para si por um instante. Se ela estiver ocupada, a migração desiste em 5 s, sem mudar nada, e é só
+-- repetir: assim, quem está usando o sistema não fica esperando atrás dela.
+set local lock_timeout = '5s';
 
 
 -- ---------------------------------------------------------------------

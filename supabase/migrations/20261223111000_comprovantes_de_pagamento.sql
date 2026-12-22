@@ -6,6 +6,10 @@
 -- src/dados/pedidos.ts). A parte da tesouraria e do Conselho Fiscal é a de antes (20261125133434). O secretário executivo,
 -- que tem os dois perfis, vê pela tesouraria. Nenhum arquivo muda.
 
+-- A troca da regra pede a tabela só para si por um instante. Se ela estiver ocupada, a migração desiste em 5 s, sem mudar nada, e é só
+-- repetir: assim, quem está usando o sistema não fica esperando atrás dela.
+set local lock_timeout = '5s';
+
 drop policy "documentos: ver os próprios, ser da secretaria/presidência ou comprovante para a tesouraria e o Conselho Fiscal" on storage.objects;
 create policy "documentos: os próprios, e os de cada perfil"
   on storage.objects for select to authenticated
