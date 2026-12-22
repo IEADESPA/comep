@@ -434,7 +434,7 @@ function LinhaDoExtrato({
           : lc?.origem === 'patrimonio'
             ? 'A compra deixa de estar ligada ao bem.'
             : null
-  // M-6: o motivo do estorno da contribuição vai para o associado (no sino e em "Minhas mensalidades")
+  // M-6: o motivo do estorno vai para quem pagou: o associado, ou a igreja do modelo exclusivo
   const avisoMotivo = avisoDoMotivo(lc?.origem)
   return (
     <li className={desfeito ? 'fin-linha-extrato fin-desfeito' : 'fin-linha-extrato'} aria-label={l.descricao}>

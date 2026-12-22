@@ -71,8 +71,12 @@ describe('M-6: o aviso do campo "Motivo" ao cancelar o lançamento no Caixa', ()
     }
   })
 
+  it('o modelo exclusivo avisa que o motivo vai para a igreja que pagou, no sino e no recibo (#141)', () => {
+    assert.match(avisoDoMotivo('modelo_exclusivo') ?? '', /vai para quem preside a igreja que pagou e a tesouraria dela, no sino e no recibo/)
+  })
+
   it('o resto não avisa ninguém: o motivo fica na tesouraria', () => {
-    for (const origem of [null, 'avulso', 'transferencia', 'inscricao_evento', 'modelo_exclusivo', 'patrimonio']) {
+    for (const origem of [null, 'avulso', 'transferencia', 'inscricao_evento', 'patrimonio']) {
       assert.equal(avisoDoMotivo(origem), null, String(origem))
     }
   })
