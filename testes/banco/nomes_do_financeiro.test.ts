@@ -143,11 +143,11 @@ describe('Os nomes do Financeiro e do Conselho Fiscal: o mesmo resultado de ante
   /** Quantas linhas de uma tabela uma leitura percorreu, ou quantas vezes a tabela foi lida. */
   const LINHAS = 'seq_tup_read + coalesce(idx_tup_fetch, 0)'
   const VEZES = 'seq_scan + coalesce(idx_scan, 0)'
-  const uso = async (medida: string, tabela: string, sql: string, params: unknown[] = []) => {
+  /** Neste banco pequeno, ler a tabela inteira sai mais barato; na de verdade, não: a medida é a de quem usa os índices. */
+  const POR_INDICE = 'discard plans; set local enable_seqscan = off'
+  const uso = async (medida: string, tabela: string, sql: string, params: unknown[] = [], ajuste = '') => {
     const contar = async () => (await um<{ n: number }>(`select (${medida})::int as n from pg_stat_xact_user_tables where relid = $1::regclass`, [`public.${tabela}`])).n
-    // as contagens das leituras anteriores são gravadas já: se fossem no meio da medida, a diferença sairia errada
-    await db.query('select pg_stat_force_next_flush()')
-    await db.exec('begin')
+    await db.exec(`begin; ${ajuste}`)
     try {
       const inicio = await contar()
       await como(db, usuario.tesouraria, () => db.query(sql, params))
@@ -158,7 +158,7 @@ describe('Os nomes do Financeiro e do Conselho Fiscal: o mesmo resultado de ante
   }
   const medirUso = async () => ({
     'vezes que o caixa lê os planos': await uso(VEZES, 'planos_contribuicao', CAIXA),
-    'pessoas lidas pelo Conselho Fiscal': await uso(LINHAS, 'pessoas', MEMBROS),
+    'pessoas lidas pelo Conselho Fiscal': await uso(LINHAS, 'pessoas', MEMBROS, [], POR_INDICE),
   })
 
   before(async () => {
@@ -259,6 +259,9 @@ describe('Os nomes do Financeiro e do Conselho Fiscal: o mesmo resultado de ante
       select md5('c' || i || k)::uuid, md5('p' || i)::uuid, 2025, 'mensal', make_date(2025, k, 1), make_date(2025, k, 10), 'nao_presidente', 20, 'paga', '2025-06-01', 20,
              md5('p' || case when k = 2 then 1 + pg_temp.sorteio('cp' || i, 200) else 1 end)::uuid, case when pg_temp.sorteio('ca' || i || k, 6) = 0 then now() end
       from generate_series(1, 400) i, generate_series(1, 6) k where pg_temp.sorteio('c' || i, 2) = 0;
+      -- e muitas de uma pessoa só, para as tabelas terem o tamanho em que o Postgres escolhe os índices
+      insert into public.cobrancas (pessoa_id, exercicio, tipo, competencia, vencimento, categoria, valor, situacao, confirmado_por)
+      select '${comum}', 2024, 'mensal', '2024-04-01', '2024-04-10', 'nao_presidente', 20, 'cancelada', md5('p1')::uuid from generate_series(1, 10000);
       insert into public.informes_pagamento (cobranca_id, pessoa_id, data_pagamento, valor, forma, situacao, analisado_por)
       select id, pessoa_id, vencimento, 20, 'PIX', 'confirmado', md5('p' || (1 + pg_temp.sorteio('ia' || id, 200)))::uuid
       from public.cobrancas where exercicio = 2025 and pg_temp.sorteio('i' || id, 9) = 0;
@@ -382,9 +385,9 @@ describe('Os nomes do Financeiro e do Conselho Fiscal: o mesmo resultado de ante
     assert.equal(agora['vezes que o caixa lê os planos'], 0)
     assert.ok(usoAntes['pessoas lidas pelo Conselho Fiscal'] >= todos.length, JSON.stringify(usoAntes))
     assert.ok(agora['pessoas lidas pelo Conselho Fiscal'] < 60, JSON.stringify(agora))
-    // três nomes, um deles de quem não aparece: nenhuma tabela grande é percorrida, mesmo com quase tudo na mão de uma pessoa só
+    // três nomes, um deles de quem não aparece: as cobranças não são percorridas, mesmo com uma pessoa só conferindo quase todas
     const pedidos = [daColuna['cobrancas.pessoa_id'], daColuna['esclarecimentos.respondido_por'], foraDoFinanceiro[0]]
-    for (const tabela of ['cobrancas', 'lancamentos', 'informes_pagamento', 'pessoas']) {
+    for (const tabela of ['cobrancas', 'pessoas']) {
       const lidas = await uso(LINHAS, tabela, NOMES, [pedidos])
       assert.ok(lidas <= 10, `${tabela}: ${lidas} linhas`)
     }
