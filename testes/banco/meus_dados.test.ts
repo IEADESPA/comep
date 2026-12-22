@@ -224,6 +224,14 @@ const FORA_DO_ARQUIVO: Record<string, string> = {
   'duvidas_quem_preside.motivo_acerto': `${SO_A_SECRETARIA}; a folha avisa que há anotações assim e como pedir por elas`,
   'duvidas_quem_preside.quem_tem_id': `a fila de trabalho da secretaria; ${JA_VEM}: a pessoa preside a igreja, com as datas`,
 
+  // a conta que a pessoa abriu e a secretaria ligou ao cadastro dela (#112; a prova está em codigo_ligado.test.ts)
+  ligacoes_cadastro: `liga dois cadastros da mesma pessoa; ${JA_VEM}: o código, com as datas, e o que a conta tinha`,
+  'ligacoes_cadastro.conta_pessoa_id': 'o cadastro da conta vem em cadastros_anteriores (a folha ainda espera o texto dele)',
+  'ligacoes_cadastro.pessoa_id': `${JA_VEM}: é o próprio cadastro`,
+  'ligacoes_cadastro.usuario_id': `${JA_VEM}: é a própria conta`,
+  tentativas_codigo: 'a contagem de códigos errados, só para a espera de 15 minutos: não diz qual código nem de quem',
+  'tentativas_codigo.usuario_id': 'a contagem de códigos errados, só para a espera de 15 minutos: não diz qual código nem de quem',
+
   // tabelas inteiras ligadas a uma linha da pessoa
   'auth.refresh_tokens': 'a chave da conta aberta: segredo (a conta aberta entra)',
   'interno.codigos_segredos': 'o código embaralhado: segredo (o código gerado entra, sem o número)',

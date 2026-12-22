@@ -97,6 +97,8 @@ export const AREAS: Record<string, AreaDaAuditoria> = {
   pedidos_correcao_anexos: { onde: 'Ministros', nome: 'Documentos dos pedidos de correção', coisa: 'o documento[ ({documento})] de um pedido de correção', criar: 'Enviou {}', quando: { apagado_em: 'Apagou o arquivo d{}, no prazo' } },
   codigos_acesso: { onde: 'Ministros', nome: 'Códigos de acesso', coisa: `o código de acesso${daPessoa}`, criar: 'Gerou {}', quando: { usado_em: 'Usou {}' } },
   tentativas_cpf: { onde: 'Ministros', nome: 'Tentativas de gravar o CPF', coisa: `uma tentativa de gravar o CPF${daPessoa}` },
+  ligacoes_cadastro: { onde: 'Ministros', nome: 'Contas ligadas a um cadastro', coisa: `a ligação de uma conta ao cadastro${daPessoa}`, criar: 'Preparou {}', quando: { ligado_em: 'Concluiu {}' } },
+  tentativas_codigo: { onde: 'Ministros', nome: 'Tentativas de usar um código', coisa: 'uma tentativa de usar um código' },
   numeracao_associados: { onde: 'Ministros', nome: 'Numeração dos associados', coisa: 'a numeração dos associados' },
 
   // ---------- as inscrições ----------
@@ -357,6 +359,7 @@ export const CAMPOS: Record<string, string> = {
   autor_id: 'o autor', responsavel_id: 'o responsável', solicitante_id: 'a pessoa que pediu', igreja_pedida_id: 'a igreja pedida', titulo_pedido_id: 'o título pedido', pedido_id: 'o pedido',
   conta_banco_id: 'a conta do banco', conta_dinheiro_id: 'a conta do dinheiro', exclusivo_igreja_id: 'a igreja do modelo', orcamento_encontro_id: 'a assembleia do orçamento',
   desligamento_pessoa_id: 'o associado do desligamento', jubilacao_pessoa_id: 'o associado da jubilação',
+  conta_pessoa_id: 'o cadastro da conta',
   // as pessoas e os ministros
   cpf: 'o CPF', nome_mae: 'o nome da mãe', nome_pai: 'o nome do pai', foto_caminho: 'a foto', numero_registro: 'o número de registro', forma_admissao: 'a forma de entrada',
   admitido_em: 'a data de admissão', assembleia_data: 'a data da assembleia', assembleia_ata: 'a ata da assembleia', jubilado: 'a marca de jubilado', suspenso_em: 'a suspensão do título',
@@ -437,6 +440,7 @@ export const SO_DO_SISTEMA = new Set([
   'transferencia_id', 'cobranca_id', 'lancamento_id', 'exclusivo_lancamento_id', 'vinculo_id', 'titulo_pessoa_id', 'termo_id', 'versao_id', 'modelo_id', 'documento_id', 'recompoe_id', 'substitui_id',
   'diretoria_id', 'deliberacao_id', 'pauta_id', 'reajuste_id', 'orcamento_id', 'balanco_id', 'mes_id', 'emprestimo_id', 'pedidos_associacao.associado_id', 'balancos.resumo',
   'pedidos_correcao_anexos.pedido_id', 'pedido_age_assinaturas.pedido_id', 'notas_da_secretaria.pedido_id', 'ministros_a_ligar.pedido_id',
+  'codigo_id', 'ligacoes_cadastro.divergencias',
 ])
 export const escondido = (tabela: string, coluna: string) => SO_DO_SISTEMA.has(coluna) || SO_DO_SISTEMA.has(`${tabela}.${coluna}`) || coluna.endsWith('_por')
 
@@ -564,7 +568,7 @@ export const ARQUIVOS = new Set(['foto_caminho', 'foto_publica', 'comprovante_ca
  */
 export const LIGACOES: Record<string, string> = {
   pessoa_id: 'pessoas', autor_id: 'pessoas', responsavel_id: 'pessoas', solicitante_id: 'pessoas', desligamento_pessoa_id: 'pessoas', jubilacao_pessoa_id: 'pessoas',
-  quem_tem_id: 'pessoas', eleito_id: 'pessoas',
+  quem_tem_id: 'pessoas', eleito_id: 'pessoas', conta_pessoa_id: 'pessoas',
   igreja_id: 'igrejas', igreja_pedida_id: 'igrejas', exclusivo_igreja_id: 'igrejas',
   titulo_id: 'titulos_ministeriais', titulo_pedido_id: 'titulos_ministeriais', bairro_id: 'bairros', denominacao_id: 'denominacoes', categoria_id: 'categorias_financeiras',
   conta_id: 'contas_financeiras', conta_banco_id: 'contas_financeiras', conta_dinheiro_id: 'contas_financeiras', comissao_id: 'comissoes', item_id: 'patrimonio_itens', filial_id: 'igreja_filiais',
@@ -581,7 +585,7 @@ export const NOMES_ESCRITOS = [
 export const SO_NAS_AREAS: Record<string, string[]> = {
   autor_id: ['avisos', 'comissao_registros', 'pedidos_age'], responsavel_id: ['eventos', 'igreja_filiais'], solicitante_id: ['emprestimos'], associado_id: ['desligamentos'],
   desligamento_pessoa_id: ['deliberacoes', 'encontro_pauta'], jubilacao_pessoa_id: ['encontro_pauta'], pedido_id: ['pedidos_associacao_itens'], igreja_pedida_id: ['pedidos_correcao'],
-  exclusivo_igreja_id: ['credencial_modelos'], presidente_nome: ['igrejas'], nomes_conhecidos: ['igrejas'], recebido_por_nome: ['recibos'], cancelado_por_nome: ['recibos'],
+  conta_pessoa_id: ['ligacoes_cadastro'], exclusivo_igreja_id: ['credencial_modelos'], presidente_nome: ['igrejas'], nomes_conhecidos: ['igrejas'], recebido_por_nome: ['recibos'], cancelado_por_nome: ['recibos'],
   retirado_por_nome: ['emprestimos'], responsavel: ['plano_atividades'], igreja: ['evento_inscricoes'], igreja_informada: ['ministros_a_ligar', 'pedidos_associacao', 'pedidos_troca_igreja'],
 }
 
