@@ -193,6 +193,10 @@ describe('"Tenho um código": a secretaria liga antes, a pessoa só digita', () 
       // a conta saiu do cadastro por outro caminho: o código velho não a traz de volta
       await db.query('update public.pessoas set usuario_id = null where id = $1', [c.cadastro])
       assert.deepEqual(await usar(c.login, c.codigo), INVALIDO)
+      // nem se a ligação foi desfeita à mão, com a conta de volta como era
+      await db.query('update public.pessoas set usuario_id = $1, arquivado_em = null where id = $2', [c.login, c.conta])
+      assert.deepEqual(await usar(c.login, c.codigo), INVALIDO)
+      assert.equal(await pessoaDe(c.login), c.conta)
     })
 
     it('o Primeiro acesso não aceita o código ligado, nem diz que ele existe', async () => {
@@ -437,6 +441,10 @@ describe('"Tenho um código": a secretaria liga antes, a pessoa só digita', () 
       const p = await pronto()
       assert.deepEqual((await chamar<{ cadastros_anteriores: unknown[] }>(p.login, 'select public.meus_dados() as v')).cadastros_anteriores, [])
       assert.equal(await chamar(p.login, 'select count(*)::int as v from public.associados'), 0)
+      // nem ao cadastro nada da conta: a secretaria desistiu da ligação, e a pessoa entrou com o código comum
+      const dono = await criarUsuario(db, 'codigo.comum@teste.local', undefined, { codigo_acesso: await gerarComum(p.cadastro) })
+      assert.equal(await pessoaDe(dono), p.cadastro)
+      assert.deepEqual((await chamar<{ cadastros_anteriores: unknown[] }>(dono, 'select public.meus_dados() as v')).cadastros_anteriores, [])
     })
 
     it('ninguém apaga o registro da ligação', async () => {
