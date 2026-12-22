@@ -1,9 +1,23 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link, Navigate, useLocation } from 'react-router'
 import { Icone } from '../componentes/Icone'
 import { entrarComEmail, sessaoVenceu } from '../dados/autenticacao'
 import { useSessao } from '../estado/contexto'
 import { CampoAcesso, TelaAcesso } from './acesso/TelaAcesso'
+
+/**
+ * A sessão vale 30 dias no aparelho (parte 13): passou disso, a tela avisa, uma vez só. Só aparece com a sessão terminada: aberto
+ * direto em "Entrar", o sistema só sabe disso depois de o servidor recusar a sessão (#206).
+ */
+function AvisoDosTrintaDias() {
+  const [venceu] = useState(sessaoVenceu)
+  if (!venceu) return null
+  return (
+    <p className="sucesso" role="status">
+      Por segurança, a conexão neste aparelho vale 30 dias. Entre de novo.
+    </p>
+  )
+}
 
 /** /entrar — aprovada: Opção 3, "Vermelho forte" (telas novas, Fase 5.5). */
 export function Entrar() {
@@ -13,13 +27,6 @@ export function Entrar() {
   const [senha, setSenha] = useState('')
   const [erro, setErro] = useState<string | null>(null)
   const [enviando, setEnviando] = useState(false)
-  // a sessão vale 30 dias no aparelho (parte 13): passou disso, o sistema avisa aqui. Aberto direto nesta tela, só se sabe
-  // depois de o servidor recusar a sessão (#206)
-  const [venceu, setVenceu] = useState(false)
-  const deslogado = estado.situacao === 'deslogado'
-  useEffect(() => {
-    if (deslogado && sessaoVenceu()) setVenceu(true)
-  }, [deslogado])
 
   if (estado.situacao === 'logado') {
     const destino = (location.state as { voltarPara?: string } | null)?.voltarPara ?? '/painel'
@@ -40,11 +47,7 @@ export function Entrar() {
         <h1>Entrar</h1>
         <p className="acesso-explica so-computador">Use o e-mail e a senha do seu cadastro no COMEP.</p>
       </div>
-      {venceu && (
-        <p className="sucesso" role="status">
-          Por segurança, a conexão neste aparelho vale 30 dias. Entre de novo.
-        </p>
-      )}
+      {estado.situacao === 'deslogado' && <AvisoDosTrintaDias />}
 
       <form
         onSubmit={(e) => {

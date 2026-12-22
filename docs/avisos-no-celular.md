@@ -75,7 +75,8 @@ Cada rodada do envio também gera os avisos com data: os documentos da igreja 60
 
 - **Quem recebe:** só quem ativou, e só no aparelho em que ativou.
 - **Quem sai do sistema num aparelho para de receber ali** (issue #101), e os outros aparelhos da pessoa continuam:
-  - no "Sair", e quando acabam os 30 dias conectado, o aparelho sai da lista dos que recebem e o navegador cancela a inscrição;
+  - no "Sair", o aparelho sai da lista dos que recebem e o navegador cancela a inscrição;
+  - quando acabam os 30 dias conectado (issue #206), o mesmo, se é o aplicativo que sai. Se o servidor encerrou a sessão antes, é como a sessão encerrada em outro lugar, abaixo: o navegador cancela a inscrição quando o sistema é aberto ali, e o envio seguinte a tira da lista (404 ou 410). Até lá, o aparelho ainda aparece nela, e pode aparecer duas vezes se a pessoa entrar de novo antes;
   - sem internet, ou com o banco sem responder em 3 segundos, a pessoa sai do mesmo jeito: a inscrição cancelada no navegador basta, e o envio seguinte a arquiva (404 ou 410);
   - em "Sair de todos os outros aparelhos" (Meu perfil › Segurança), os outros saem da lista, e este continua recebendo. Se desligar os avisos falhar, a saída deles vale do mesmo jeito, e a tela avisa para tentar de novo;
   - ao trocar a senha em Meu perfil › Segurança (issue #207), o mesmo: os outros aparelhos saem e deixam de receber, e este continua. Se a saída ou o desligamento falhar, a senha nova vale do mesmo jeito, e a tela pede para tocar em "Sair de todos os outros aparelhos";

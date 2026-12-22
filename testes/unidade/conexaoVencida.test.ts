@@ -3,33 +3,33 @@
 // ProvedorSessao, a tela e o cliente do Supabase de verdade, com um servidor e um navegador de mentira. Rodar: npm test
 
 import assert from 'node:assert/strict'
-import { after, afterEach, before, beforeEach, describe, it } from 'node:test'
+import { after, afterEach, before, beforeEach, describe, it, mock } from 'node:test'
 import type { ValorSessao } from '../../src/estado/contexto.ts'
 import type { cliente } from '../../src/dados/cliente.ts'
-import type { sair } from '../../src/dados/autenticacao.ts'
 import { montar } from './apoio/montar.ts'
-import type { montarGancho } from './apoio/reactDeMentira.ts'
+import type { montarGancho, montarTela } from './apoio/reactDeMentira.ts'
 
-type Elemento = { type: unknown; props: { value?: ValorSessao; children?: unknown } }
 type Modulo = {
-  ProvedorSessao: (props: { children: null }) => Elemento
-  Entrar: () => Elemento
+  ProvedorSessao: (props: { children: null }) => { props: { value: ValorSessao } }
+  Entrar: () => unknown
   ContextoSessao: { valor: unknown }
-  sair: typeof sair
   cliente: typeof cliente
   montarGancho: typeof montarGancho
+  montarTela: typeof montarTela
 }
 
 const DIA = 86_400
 const MENSAGEM = 'a conexão neste aparelho vale 30 dias'
+/** Onde o cliente do Supabase guarda a sessão no aparelho. */
+const GUARDADA = 'sb-exemplo-auth-token'
 const base64 = (valor: unknown) => Buffer.from(JSON.stringify(valor)).toString('base64url')
 
-/** Uma sessão de quem digitou a senha há `dias`, com o token valendo por mais `validade` segundos. */
+/** Uma sessão de quem digitou a senha há `dias`, com o token renovado agora (`iat`) e valendo por mais `validade` segundos. */
 function sessao(dias: number, validade: number) {
   const agora = Math.floor(Date.now() / 1000)
   const exp = agora + validade
   return {
-    access_token: `${base64({ alg: 'HS256', typ: 'JWT' })}.${base64({ sub: 'u-ficticia', exp, amr: [{ method: 'password', timestamp: agora - dias * DIA }] })}.assinatura`,
+    access_token: `${base64({ alg: 'HS256', typ: 'JWT' })}.${base64({ sub: 'u-ficticia', iat: agora, exp, amr: [{ method: 'password', timestamp: agora - dias * DIA }] })}.assinatura`,
     refresh_token: 'renova-ficticio',
     token_type: 'bearer',
     expires_in: validade,
@@ -37,10 +37,6 @@ function sessao(dias: number, validade: number) {
     user: { id: 'u-ficticia', email: 'ministro@exemplo.invalido', aud: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '2026-11-01T12:00:00Z' },
   }
 }
-
-/** Todo o texto de uma tela, sem desenhar os componentes de dentro. */
-const texto = (no: unknown): string =>
-  Array.isArray(no) ? no.map(texto).join('') : no && typeof no === 'object' ? texto((no as Elemento).props?.children) : typeof no === 'string' ? no : ''
 
 describe('a sessão que o servidor encerrou por passar dos 30 dias (#206)', () => {
   const nomes = ['window', 'document', 'localStorage', 'sessionStorage', 'fetch', 'BroadcastChannel'] as const
@@ -79,6 +75,7 @@ describe('a sessão que o servidor encerrou por passar dos 30 dias (#206)', () =
   afterEach(async () => {
     for (const t of telas.splice(0)) t.desmontar()
     await m?.cliente().auth.stopAutoRefresh()
+    mock.timers.reset()
     m = null
   })
   after(() => {
@@ -99,96 +96,91 @@ describe('a sessão que o servidor encerrou por passar dos 30 dias (#206)', () =
       `export { ProvedorSessao } from './src/estado/ProvedorSessao'
        export { ContextoSessao } from './src/estado/contexto'
        export { Entrar } from './src/telas/Entrar'
-       export { sair } from './src/dados/autenticacao'
        export { cliente } from './src/dados/cliente'
-       export { montarGancho } from 'react'`,
+       export { montarGancho, montarTela } from 'react'`,
       { VITE_SUPABASE_URL: 'https://exemplo.invalido', VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_ficticia' },
-      { react: 'testes/unidade/apoio/reactDeMentira.ts', 'react-router': 'testes/unidade/apoio/rotasDeMentira.ts' },
+      {
+        react: 'testes/unidade/apoio/reactDeMentira.ts',
+        'react-router': 'testes/unidade/apoio/rotasDeMentira.ts',
+        'src/componentes/AvisoVersaoNova.tsx': 'testes/unidade/apoio/semAvisoDaVersao.ts',
+      },
     )
     const provedor = m.montarGancho(m.ProvedorSessao, { children: null })
     telas.push(provedor)
-    return () => (provedor.atual.props.value as ValorSessao).estado.situacao
+    return () => provedor.atual.props.value.estado.situacao
   }
-  /** O texto da tela "Entrar", para quem está sem login. */
-  async function entrar(): Promise<string> {
+  /** A tela "Entrar", na situação dada. */
+  function telaDeEntrar(situacao: 'carregando' | 'deslogado') {
     const modulo = m as Modulo
-    modulo.ContextoSessao.valor = { estado: { situacao: 'deslogado' } }
-    const tela = modulo.montarGancho(modulo.Entrar)
+    modulo.ContextoSessao.valor = { estado: { situacao } }
+    const tela = modulo.montarTela({ type: modulo.Entrar, props: {} })
     telas.push(tela)
-    await andar()
-    return texto(tela.atual)
+    return tela
   }
-  const guardar = (s: ReturnType<typeof sessao>) => localStorage.setItem('sb-exemplo-auth-token', JSON.stringify(s))
+  const guardar = (s: ReturnType<typeof sessao>) => localStorage.setItem(GUARDADA, JSON.stringify(s))
 
-  /** A pessoa usou o sistema no 29º dia; volta depois, com o token já vencido. */
-  async function usouEVoltou(diasNaVolta: number) {
-    guardar(sessao(29, 3600))
-    const antes = await abrir()
-    await andar()
-    assert.equal(antes(), 'logado')
-    for (const t of telas.splice(0)) t.desmontar()
-    await (m as Modulo).cliente().auth.stopAutoRefresh()
-    // o tempo passa: a entrada fica mais longe
-    const guardada = Number(localStorage.getItem('comep:entrou-em'))
-    if (guardada) localStorage.setItem('comep:entrou-em', String(guardada - (diasNaVolta - 29) * DIA * 1000))
-    guardar(sessao(diasNaVolta, -60))
-  }
-
-  it('passados os 30 dias, vai para "Entrar" com a mensagem, uma vez só', async () => {
-    await usouEVoltou(31)
+  it('aberto depois dos 30 dias, com o token vencido: vai para "Entrar" com a mensagem, uma vez só', async () => {
+    guardar(sessao(31, -60))
     const situacao = await abrir()
     await andar()
     assert.equal(situacao(), 'deslogado')
-    assert.ok((await entrar()).includes(MENSAGEM))
-    assert.ok(!(await entrar()).includes(MENSAGEM), 'na segunda vez, não aparece mais')
+    assert.equal(localStorage.getItem(GUARDADA), null)
+    assert.ok(telaDeEntrar('deslogado').texto().includes(MENSAGEM))
+    assert.ok(!telaDeEntrar('deslogado').texto().includes(MENSAGEM), 'na segunda vez, não aparece mais')
   })
 
   it('aberto direto em "Entrar", a mensagem aparece quando a sessão termina', async () => {
-    await usouEVoltou(31)
+    guardar(sessao(31, -60))
     let responder = () => {}
     renovar = () => new Promise((pronto) => (responder = () => void recusada().then(pronto)))
     const situacao = await abrir()
-    const modulo = m as Modulo
-    modulo.ContextoSessao.valor = { estado: { situacao: 'carregando' } }
-    const tela = modulo.montarGancho(modulo.Entrar)
-    telas.push(tela)
+    const tela = telaDeEntrar('carregando')
     await andar()
-    assert.ok(!texto(tela.atual).includes(MENSAGEM))
+    assert.ok(!tela.texto().includes(MENSAGEM))
     responder()
     await andar()
     assert.equal(situacao(), 'deslogado')
-    modulo.ContextoSessao.valor = { estado: { situacao: 'deslogado' } }
+    ;(m as Modulo).ContextoSessao.valor = { estado: { situacao: 'deslogado' } }
     tela.redesenhar()
     await andar()
-    assert.ok(texto(tela.atual).includes(MENSAGEM))
+    assert.ok(tela.texto().includes(MENSAGEM))
   })
 
   it('a sessão encerrada antes dos 30 dias (por exemplo, em outro aparelho) não mostra a mensagem', async () => {
-    await usouEVoltou(29.5)
+    guardar(sessao(29.5, -60))
     const situacao = await abrir()
     await andar()
     assert.equal(situacao(), 'deslogado')
-    assert.ok(!(await entrar()).includes(MENSAGEM))
+    assert.ok(!telaDeEntrar('deslogado').texto().includes(MENSAGEM))
   })
 
-  it('com o servidor ainda aceitando, o aplicativo sai sozinho aos 30 dias, com a mensagem', async () => {
+  it('com o servidor ainda aceitando, o aplicativo sai sozinho aos 30 dias da entrada, com a mensagem, mesmo com o token novo', async () => {
     guardar(sessao(31, 3600))
     const situacao = await abrir()
     await andar()
     assert.equal(situacao(), 'deslogado')
-    assert.ok((await entrar()).includes(MENSAGEM))
+    assert.ok(telaDeEntrar('deslogado').texto().includes(MENSAGEM))
   })
 
-  it('sem internet, ninguém sai nem vê a mensagem; ela vem quando a rede volta', { timeout: 20_000 }, async () => {
-    await usouEVoltou(31)
+  it('sem internet, a sessão continua guardada e a mensagem não aparece; ela vem quando a rede volta', async () => {
+    mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: Date.now() })
+    guardar(sessao(31, -60))
     renovar = () => Promise.reject(new TypeError('Failed to fetch'))
-    await abrir()
-    await andar()
-    assert.ok(localStorage.getItem('sb-exemplo-auth-token'), 'a sessão continua guardada')
-    assert.equal(sessionStorage.getItem('comep:sessao-venceu'), null)
-    // a rede volta: a próxima tentativa recebe a recusa, e aí a sessão termina, com a mensagem
+    const situacao = await abrir()
+    /** Anda com o relógio, de segundo em segundo. */
+    const passar = async (segundos: number) => {
+      for (let i = 0; i < segundos; i++) {
+        mock.timers.tick(1000)
+        await andar()
+      }
+    }
+    await passar(60) // o cliente desiste de tentar, e o aplicativo abre sem login
+    assert.equal(situacao(), 'deslogado')
+    assert.ok(localStorage.getItem(GUARDADA))
+    assert.ok(!telaDeEntrar('deslogado').texto().includes(MENSAGEM))
     renovar = recusada
-    while (localStorage.getItem('sb-exemplo-auth-token')) await andar()
-    assert.ok((await entrar()).includes(MENSAGEM))
+    await passar(120)
+    assert.equal(localStorage.getItem(GUARDADA), null)
+    assert.ok(telaDeEntrar('deslogado').texto().includes(MENSAGEM))
   })
 })

@@ -130,8 +130,6 @@ export function montarGancho<A extends unknown[], R>(gancho: (...args: A) => R, 
     get atual(): R {
       return resultado as R
     },
-    /** Desenha de novo: mudou algo de fora do gancho (o valor de um contexto, por exemplo). */
-    redesenhar: instancia.pedirDesenho,
     desmontar() {
       montado = false
       for (const celula of instancia.celulas) if (typeof celula.limpar === 'function') celula.limpar()

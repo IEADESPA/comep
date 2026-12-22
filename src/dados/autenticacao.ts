@@ -75,25 +75,27 @@ export async function entrouEm(): Promise<Date | null> {
   return data.session ? entradaNoToken(data.session.access_token) : null
 }
 
-const ENTROU_EM = 'comep:entrou-em'
 const VENCEU = 'comep:sessao-venceu'
 
-// O fim da sessão não diz o motivo, e o token já foi apagado: a hora da entrada fica guardada no aparelho para a tela de
-// entrar saber se foram os 30 dias, tenha o aplicativo saído sozinho ou o servidor encerrado a sessão antes (#206). Escuta
-// desde a carga da página: ao abrir o sistema com a sessão já encerrada, o aviso do fim pode vir antes das telas.
+// O fim da sessão não diz o motivo, e o token já foi apagado: a hora da entrada fica na memória para a tela de entrar saber
+// se foram os 30 dias, tenha o aplicativo saído sozinho ou o servidor encerrado a sessão antes (#206). Tudo desde a carga da
+// página: ao abrir o sistema com a sessão já encerrada, o cliente do Supabase apaga o token vencido do aparelho antes das telas.
 if (bancoConfigurado) {
+  let entrada: Date | null = null
+  try {
+    // onde o cliente do Supabase guarda a sessão (o nome padrão dele)
+    const guardada = localStorage.getItem(`sb-${new URL(import.meta.env.VITE_SUPABASE_URL ?? '').hostname.split('.')[0]}-auth-token`)
+    if (guardada) entrada = entradaNoToken((JSON.parse(guardada) as Session).access_token)
+  } catch {
+    // sem armazenamento: só não mostra o aviso na tela de entrar
+  }
   cliente().auth.onAuthStateChange((evento, s) => {
+    if (s) entrada = entradaNoToken(s.access_token)
     try {
-      if (s) {
-        const entrada = entradaNoToken(s.access_token)
-        if (entrada) localStorage.setItem(ENTROU_EM, String(entrada.getTime()))
-        sessionStorage.removeItem(VENCEU)
-      } else if (evento === 'SIGNED_OUT') {
-        const guardada = localStorage.getItem(ENTROU_EM)
-        if (guardada && passouDoPrazo(new Date(Number(guardada)))) sessionStorage.setItem(VENCEU, '1')
-      }
+      if (s) sessionStorage.removeItem(VENCEU)
+      else if (evento === 'SIGNED_OUT' && entrada && passouDoPrazo(entrada)) sessionStorage.setItem(VENCEU, '1')
     } catch {
-      // sem armazenamento: só não mostra o aviso na tela de entrar
+      // idem
     }
   })
 }
