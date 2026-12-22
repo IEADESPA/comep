@@ -4016,9 +4016,10 @@ fieldset .caixa-marcar + .caixa-marcar {
   height: 100%;
 }
 
-/* Crachá em pé (ou outro cartão mais alto que largo): mais estreito na tela */
+/* Crachá em pé (ou outro cartão mais alto que largo): mais estreito na tela, com os mesmos cantos */
 .credencial-em-pe {
   max-width: 280px;
+  border-radius: 6.3% / 4%;
 }
 
 /* A marca d'água (o símbolo do COMEP bem claro, no meio do lado) */
