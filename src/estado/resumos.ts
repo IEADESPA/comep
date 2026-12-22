@@ -118,6 +118,7 @@ export async function paraVoce(conta: MinhaConta, leituras = leiturasDoInicio(co
     inscricoes,
     trocas,
     correcoes,
+    correcoesDaIgreja,
     justificativas,
     emprestimos,
     despesas,
@@ -135,7 +136,8 @@ export async function paraVoce(conta: MinhaConta, leituras = leiturasDoInicio(co
     buscar(ministro && vejo('/eventos', perfis), 'os eventos', leituras.eventos),
     buscar(cadastro, 'os pedidos de associação', contarPedidosParaAnalisar),
     buscar(cadastro, 'os pedidos de troca de igreja', trocasPendentes),
-    buscar(cadastro, 'os pedidos de correção no cadastro', () => contarCorrecoesPendentes()),
+    buscar(cadastro, 'os pedidos de correção no cadastro', () => contarCorrecoesPendentes('ministros')),
+    buscar(cadastro, 'as correções da igreja para conferir', () => contarCorrecoesPendentes('igrejas')),
     buscar(cadastro && vejo('/assembleias', perfis), 'as justificativas de falta', contarJustificativasPendentes),
     buscar(cadastro && vejo('/patrimonio', perfis), 'os empréstimos do patrimônio', () => contarEmprestimosParaCuidar(hoje)),
     buscar(tem(perfis, 'presidencia'), 'as despesas para autorizar', despesasAguardando),
@@ -197,6 +199,10 @@ export async function paraVoce(conta: MinhaConta, leituras = leiturasDoInicio(co
   }
   if (correcoes !== null) {
     contagem('correcoes', 'pessoas', 'ministros', correcoes, 'pedido de correção no cadastro', 'pedidos de correção no cadastro', '/ministros/correcoes')
+  }
+  if (correcoesDaIgreja !== null) {
+    // a frase é a do painel de Igrejas (ListaIgrejas.tsx), que leva à mesma tela
+    contagem('correcoes-igreja', 'eventos', 'igreja', correcoesDaIgreja, 'correção da igreja para conferir', 'correções da igreja para conferir', '/igrejas/conferir/correcoes')
   }
   if (justificativas !== null) {
     contagem('justificativas', 'assembleias', 'assembleia', justificativas, 'justificativa de falta para decidir', 'justificativas de falta para decidir', '/assembleias/faltas')
