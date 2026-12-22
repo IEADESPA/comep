@@ -197,6 +197,7 @@ Organizar a gestão do Conselho em um único sistema gratuito, instalável no no
   - **o lançamento gravado não muda** (o valor, a conta, a data, a categoria e a origem). Para corrigir, cancela-se com o motivo e lança-se de novo. Nada se apaga;
   - **item pago num módulo tem sempre o lançamento** (restrições no banco): a contribuição paga, a inscrição paga e o modelo exclusivo pago;
   - **cancelar o lançamento devolve a origem para "a pagar"**: a contribuição volta para "em aberto", a inscrição volta a esperar o pagamento, o modelo exclusivo volta a esperar o pagamento e a compra deixa de estar ligada ao bem;
+  - **outra pessoa estorna**: ninguém cancela no Caixa a própria contribuição, nem o pagamento do modelo exclusivo da igreja em que é parte; outra pessoa da tesouraria ou da presidência faz (22/12/2026, a mesma regra de conferir, registrar e cancelar a cobrança);
   - **cancelar a origem paga estorna o lançamento**: a inscrição paga só a tesouraria ou a presidência cancelam, com o motivo;
   - **o evento lança a própria despesa** (para a autorização do presidente, como as outras, só com o orçamento aprovado) **e a própria receita avulsa** (patrocínio, oferta);
   - **o extrato mostra de onde veio cada valor**, com o link para a origem e o filtro por origem. O mês do Conselho Fiscal também mostra a origem. Os números dos módulos são lidos do caixa: a fonte é uma só;
