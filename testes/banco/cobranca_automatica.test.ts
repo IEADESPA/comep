@@ -874,7 +874,7 @@ describe('A cobrança automática — a rotina diária (Onda 1, entrega 1)', () 
   describe('a trava entre o botão, a rotina e a liberação (o portão)', () => {
     const TRAVA = "pg_advisory_xact_lock(hashtext('comep: gerar cobranças'))"
 
-    it('os três pegam a mesma trava antes de percorrer os associados, e na mesma ordem', async () => {
+    it('os três pegam a mesma trava antes de ler os associados, e geram na mesma ordem', async () => {
       const m = await montar()
       for (const funcao of [
         'interno.gerar_cobrancas(integer)',
@@ -883,9 +883,11 @@ describe('A cobrança automática — a rotina diária (Onda 1, entrega 1)', () 
       ]) {
         const fonte = (await m.db.query<{ f: string }>(`select pg_get_functiondef('${funcao}'::regprocedure) as f`)).rows[0].f
         const trava = fonte.indexOf(TRAVA)
-        const laco = fonte.indexOf('for v_pessoa in')
-        assert.ok(trava > 0 && laco > trava, `${funcao}: a trava antes do laço`)
-        assert.match(fonte, /order by a[.]numero_registro/, funcao)
+        // todos de uma vez, desde a #219: a lista sai em ordem para a geração, que pega a trava de cada um nessa ordem
+        const lista = fonte.indexOf('from public.associados a')
+        assert.ok(trava > 0 && lista > trava, `${funcao}: a trava antes da lista`)
+        assert.match(fonte, /interno[.]gerar_cobrancas_das_pessoas\(/, funcao)
+        assert.match(fonte, /array_agg\(a[.]pessoa_id order by a[.]numero_registro\)/, funcao)
       }
       // na liberação, a trava das cobranças vem antes da linha da configuração (a mesma ordem da rotina, que lê a linha
       // depois da trava)
