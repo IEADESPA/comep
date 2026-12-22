@@ -3,7 +3,7 @@
 //   1. A igualdade: a função de antes e a de agora sobre a mesma base de mentira, sorteada (sempre os mesmos sorteios), com
 //      jubilados, desligados, planos, valores, admissões e cadastros no meio do ano, cobranças que já existem, a rotina duas
 //      vezes e a virada do dia. Compara cada coluna de cada cobrança, a auditoria (na ordem), os avisos e o que se devolve.
-//      Mais sorteios: SORTEIOS=60 node --test testes/banco/cobranca_rapida.test.ts
+//      Mais sorteios: SORTEIOS=200 node --test testes/banco/cobranca_rapida.test.ts
 //   2. O que não pode voltar: a conta repetida a cada associado, e a leitura de todas as cobranças do exercício.
 // Rodar: npm test
 
@@ -13,7 +13,7 @@ import { before, describe, it } from 'node:test'
 import { aplicarMigracao, criarBanco, criarUsuario, darPerfil } from './ambiente.ts'
 
 const MIGRACAO = '20261222150000'
-const SORTEIOS = Number(process.env.SORTEIOS ?? 12)
+const SORTEIOS = Number(process.env.SORTEIOS ?? 30)
 
 type Linha = Record<string, unknown>
 type Passo = { nome: string; sql: string; valores: unknown[]; dia: string }
@@ -47,17 +47,19 @@ function sortear(semente: number) {
   const meses = mesesDe(exercicio)
   const ano = (dia: string) => dia.replace('A', String(exercicio)).replace('B', String(exercicio + 1))
   const DIAS = ['A-04-01', 'A-04-05', 'A-04-10', 'A-04-11', 'A-04-30', 'A-05-10', 'A-05-11', 'A-08-15', 'A-12-31', 'B-01-01', 'B-03-10', 'B-03-11', 'B-03-31'].map(ano)
-  const liberada = r.um(DIAS.slice(0, 7))
+  // a virada do dia: a geração de 10/05, 23h59, encontra as cobranças que outra, à meia-noite, já gravou
+  const virada = r.chance(0.25)
+  const liberada = virada ? DIAS[0] : r.um(DIAS.slice(0, 7))
 
   const valores: Linha[] = []
-  for (const categoria of CATEGORIAS) {
+  for (const categoria of [...CATEGORIAS, 'jubilado']) {
     for (const tipo of ['mensal', 'anual']) {
       const desdes = [ano('A-04-01'), ...[ano('A-07-01'), ano('A-08-15'), ano('B-01-01')].filter(() => r.chance(0.3))]
       if (tipo === 'anual' && r.chance(0.15)) desdes.shift()
       for (const desde of desdes) {
         valores.push({
           categoria, tipo, vigente_desde: desde,
-          valor: r.um([0, 20, 37.77, 50.01, 333.33, 400, 1000]),
+          valor: r.um([0, 0, 20, 37.77, 50.01, 333.33, 1000]),
           ata: r.chance(0.92) ? 'Ata de mentira' : null,
         })
       }
@@ -68,7 +70,12 @@ function sortear(semente: number) {
   const cobrancas: Linha[] = []
   const planos: Linha[] = []
   const reajustadas: Linha[] = []
-  for (let n = 1; n <= 24; n++) {
+  const nascimentos = virada
+    ? [ano('A-05-11 00:00:01-03')]
+    : r.um([[ano('A-04-01 03:00-03')], [ano('A-05-11 03:00-03')], [ano('A-04-01 03:00-03'), ano('A-05-11 03:00-03'), ano('B-03-11 00:00:01-03')]])
+  // poucas pessoas num sorteio deixam ver o que muitas escondem (só um isento, só quem já tem o anual)
+  const quantos = r.um([2, 4, 8, 24])
+  for (let n = 1; n <= quantos; n++) {
     const pessoa_id = uuid(1, n)
     associados.push({
       pessoa_id, nome: `Ministro Fictício ${n}`,
@@ -92,7 +99,7 @@ function sortear(semente: number) {
         id, pessoa_id, exercicio, tipo, competencia, vencimento: `${competencia.slice(0, 8)}10`, categoria, valor: 20, situacao, cancelada_como,
         arquivado: r.chance(0.07),
         meses_do_anual: tipo === 'anual' && r.chance(0.8) ? meses.filter((m) => m >= competencia && r.chance(0.9)) : null,
-        criado_em: r.um([ano('A-04-01 03:00-03'), ano('A-05-11 03:00-03'), ano('A-05-11 03:00-03'), ano('B-03-11 00:00:01-03')]),
+        criado_em: r.um(nascimentos),
       })
       if (cancelada_como === 'isenta') reajustadas.push({ cobranca_id: id, reajuste: r.um([1, 2]), valor_depois: r.um([0, 0, 30]) })
     }
@@ -100,7 +107,7 @@ function sortear(semente: number) {
     for (const mes of meses) if (r.chance(0.35)) ter('mensal', mes, categoria)
     if (r.chance(0.3)) ter('anual', r.um([meses[0], meses[0], meses[3], meses[8]]), categoria)
   }
-  const soNascidas = r.chance(0.35) // um terço dos sorteios sem cobrança nenhuma antes, como na primeira liberação
+  const semNada = !virada && r.chance(0.35) // sem cobrança nenhuma antes, como na primeira liberação
 
   const passos: Passo[] = []
   const rodar = (dia: string, hora: string) =>
@@ -108,8 +115,9 @@ function sortear(semente: number) {
   const pessoa = () => uuid(1, r.um(associados.map((_, i) => i + 1)))
   if (r.chance(0.75)) passos.push({ nome: `a liberação em ${liberada}`, sql: 'select interno.liberar_cobranca_automatica($1::date) as r', valores: [liberada], dia: liberada })
   else passos.push({ nome: 'sem a trava da liberação', sql: 'update public.config_financeiro set cobranca_automatica_desde = $1 where id returning 1 as r', valores: [liberada], dia: liberada })
-  const dia = r.um(DIAS)
-  rodar(dia, '03:00')
+  const dias = [virada ? ano('A-05-10') : r.um(DIAS), r.um(DIAS), r.um(DIAS)].sort()
+  const dia = virada ? ano('A-05-10') : dias[0]
+  rodar(dia, '23:59:59')
   rodar(dia, '23:59:59')
   if (exercicio === 2026) {
     passos.push({ nome: 'o "Gerar agora"', sql: 'select interno.gerar_cobrancas($1) as r', valores: [exercicio], dia: '2026-12-22' })
@@ -119,13 +127,21 @@ function sortear(semente: number) {
     }
   }
   passos.push({ nome: 'uma pessoa, sem o dia', sql: 'select interno.gerar_cobrancas_pessoa($1, $2, null) as r', valores: [pessoa(), exercicio], dia })
-  rodar(r.um(DIAS), '00:00:01')
+  rodar(dias[1], '00:00:01')
+  // também os desligados, os falecidos e os arquivados, que a rotina nem procura
+  passos.push({
+    nome: 'todos, um a um',
+    sql: `select sum(interno.gerar_cobrancas_pessoa(a.pessoa_id, $1, $2::date))::int as r
+      from (select pessoa_id from public.associados where numero_registro >= 5000 order by numero_registro offset 0) a`,
+    valores: [exercicio, dias[2]],
+    dia: dias[2],
+  })
   return {
     exercicio, valores, associados, planos, passos,
-    cobrancas: soNascidas ? [] : cobrancas,
-    reajustadas: soNascidas ? [] : reajustadas,
+    cobrancas: semNada ? [] : cobrancas,
+    reajustadas: semNada ? [] : reajustadas,
     ago: r.chance(0.5) ? ano(`A-04-${r.um(['03', '20'])} 09:00-03`) : null,
-    isentas: r.chance(0.15) ? r.um(DIAS) : null,
+    isentas: !virada && r.chance(0.35) ? r.um(DIAS) : null,
     vencimento: r.um([10, 10, 28]),
   }
 }
