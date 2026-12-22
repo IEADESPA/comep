@@ -98,11 +98,11 @@ const SELO_DOC = {
  * O "Conferir" que abre a página Conferir a diretoria (os cargos acrescentados e a eleição parcial) e leva junto de onde a
  * pessoa veio: decidido, a página volta para cá (M1 do portão da #177). Da fila, ela volta para a fila.
  */
-export function ConferirNaPagina({ id }: { id: string }) {
+export function ConferirNaPagina({ id, texto = 'Conferir' }: { id: string; texto?: string }) {
   const { pathname } = useLocation()
   return (
     <Link to={`/igrejas/conferir/documentos/diretoria/${id}`} state={{ voltarPara: pathname }} className="botao">
-      Conferir
+      {texto}
     </Link>
   )
 }
@@ -140,7 +140,8 @@ export function LinhaDocumento({ d, podeConferir, aoConcluir }: { d: DocumentoIg
         </span>
         {podeConferir && d.situacao === 'pendente' && naPagina && (
           <span className="acoes-item">
-            <ConferirNaPagina id={d.id} />
+            {/* R6 da rodada 160: os outros documentos conferem ali mesmo; a parcial abre outra página */}
+            <ConferirNaPagina id={d.id} texto="Conferir na página" />
           </span>
         )}
         {podeConferir && d.situacao === 'pendente' && !naPagina && !recusando && (

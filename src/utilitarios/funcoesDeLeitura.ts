@@ -40,6 +40,7 @@ export const FUNCOES_DE_LEITURA: ReadonlySet<string> = new Set([
   'igrejas_publicas',
   'lista_credenciais',
   'lista_presenca',
+  'listar_duvidas_quem_preside',
   'listar_pedidos_age',
   'listar_votacoes',
   'livres_no_periodo',

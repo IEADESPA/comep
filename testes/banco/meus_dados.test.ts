@@ -165,6 +165,7 @@ const FORA_DO_ARQUIVO: Record<string, string> = {
   'comissao_registros.autor_id': ATO_DO_CARGO,
   'conselho_meses.decidido_por': `${ATO_DO_CARGO} (a assinatura das contas entra, por conselho_assinaturas)`,
   'credencial_modelos.exclusivo_pedido_por': ATO_DO_CARGO,
+  'duvidas_quem_preside.acertada_por': ATO_DO_CARGO,
   'emprestimos.decidido_por': NOME_DE_OUTRO,
   'emprestimos.entregue_por': NOME_DE_OUTRO,
   'emprestimos.recebido_por': NOME_DE_OUTRO,
@@ -215,6 +216,13 @@ const FORA_DO_ARQUIVO: Record<string, string> = {
   'cobrancas_reajustadas.reajuste_id': 'o reajuste é do COMEP; entram a data e os valores',
   'desligamentos.deliberacao_id': `${JA_VEM}: a votação sobre o desligamento`,
   'evento_inscricoes.lancamento_id': `a contabilidade do COMEP; ${JA_VEM}`,
+
+  // a dúvida sobre quem preside a igreja (#160): só a secretaria e a presidência do COMEP veem. A pessoa chega a ela pedindo à
+  // secretaria: a folha avisa que há anotações de trabalho que não vêm no arquivo (FolhaDosMeusDados.tsx)
+  'duvidas_quem_preside.eleito_id': `a fila de trabalho da secretaria; ${JA_VEM}: o cargo da pessoa na diretoria`,
+  'duvidas_quem_preside.eleito_nome': `${SO_NOME}; quando há a ligação, vale o motivo de cima`,
+  'duvidas_quem_preside.motivo_acerto': `${SO_A_SECRETARIA}; a folha avisa que há anotações assim e como pedir por elas`,
+  'duvidas_quem_preside.quem_tem_id': `a fila de trabalho da secretaria; ${JA_VEM}: a pessoa preside a igreja, com as datas`,
 
   // tabelas inteiras ligadas a uma linha da pessoa
   'auth.refresh_tokens': 'a chave da conta aberta: segredo (a conta aberta entra)',

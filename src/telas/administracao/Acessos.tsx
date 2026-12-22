@@ -1,7 +1,8 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import { Mensagem, MostrarCarga } from '../../componentes/Basicos'
 import { Icone } from '../../componentes/Icone'
+import { CampoMotivo, Janela } from '../../componentes/Janela'
 import { CabecalhoFuncao } from '../../componentes/MenuDoModulo'
 import { Chip } from '../../componentes/Telas'
 import { darPerfil, listarPerfisDadosAMao, listarQuemPodeReceber, tirarPerfil } from '../../dados/acessos'
@@ -238,55 +239,6 @@ function LinhaDoPerfil({ l, minha, aoTirar }: { l: LinhaPerfil; minha: boolean; 
           </button>
         )}
       </span>
-    </div>
-  )
-}
-
-/** A janela por cima da tela (o <dialog> do navegador: prende o foco e fecha com o Esc). */
-function Janela({ tituloId, classe, aoFechar, children }: { tituloId: string; classe: string; aoFechar: () => void; children: ReactNode }) {
-  const ref = useRef<HTMLDialogElement>(null)
-  useLayoutEffect(() => {
-    const janela = ref.current
-    if (janela && !janela.open) janela.showModal()
-    return () => janela?.close()
-  }, [])
-  return (
-    <dialog
-      ref={ref}
-      className={`janela-perfil ${classe}`}
-      aria-labelledby={tituloId}
-      onCancel={(e) => {
-        e.preventDefault()
-        aoFechar()
-      }}
-    >
-      {children}
-    </dialog>
-  )
-}
-
-/**
- * O "O motivo", com o "fica na auditoria" à direita. Cresce com o texto (o motivo pode ter até 500 letras).
- * Obrigatório; com `erroId` (o alerta do formulário, quando o erro é do motivo), o leitor de tela lê o erro no campo.
- */
-function CampoMotivo({ valor, mudar, erroId }: { valor: string; mudar: (v: string) => void; erroId?: string }) {
-  const id = useId()
-  return (
-    <div className="perfis-campo">
-      <div className="perfis-campo-rotulo">
-        <label htmlFor={id}>O motivo</label>
-        <span id={`${id}-dica`}>fica na auditoria</span>
-      </div>
-      <textarea
-        id={id}
-        rows={2}
-        maxLength={500}
-        aria-required="true"
-        aria-invalid={erroId ? true : undefined}
-        aria-describedby={erroId ? `${id}-dica ${erroId}` : `${id}-dica`}
-        value={valor}
-        onChange={(e) => mudar(e.target.value)}
-      />
     </div>
   )
 }

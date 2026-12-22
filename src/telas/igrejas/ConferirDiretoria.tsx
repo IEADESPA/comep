@@ -5,7 +5,7 @@
 //     aceita, quem sai deixa o cargo na véspera da posse.
 // Passou do mandato máximo do estatuto da igreja? A secretaria vê o aviso aqui (só avisa; resposta 1 da rodada 40).
 // Recusou? O motivo vai no sino para quem preside, que corrige ali mesmo. No celular, como no desenho: a seta de voltar
-// à fila no alto, sem o "Ao aceitar" do lado, e os dois botões numa linha. Na parcial do cargo de presidente, o "Ao
+// no alto (à fila, ou à ficha de onde a pessoa veio: R7 da rodada 160), sem o "Ao aceitar" do lado, e os dois botões numa linha. Na parcial do cargo de presidente, o "Ao
 // aceitar" diz o que acontece com o acesso de presidente da igreja (N16 da #147; o banco decide). Decidido, volta para a
 // ficha da igreja quando a pessoa veio de lá (o "Conferir" da ficha leva a origem; M1 do portão da #177); senão, para a fila.
 import { useState, type ReactNode } from 'react'
@@ -63,6 +63,8 @@ function paraOndeVoltar(estado: unknown): string {
 /** /igrejas/conferir/documentos/diretoria/:id */
 export function ConferirDiretoria() {
   const { id = '' } = useParams()
+  // R7 da rodada 160: no celular, a seta do alto volta para onde a decisão volta (a ficha de onde a pessoa veio, ou a fila)
+  const volta = paraOndeVoltar(useLocation().state)
   const [carga, recarregar] = useCarregar(async () => {
     const doc = await documentoIgreja(id)
     if (doc.erro !== null) return doc
@@ -102,7 +104,7 @@ export function ConferirDiretoria() {
         <CabecalhoFuncao modulo="Igrejas › Para conferir" titulo="Conferir a diretoria" />
       </div>
       <div className="titulo-com-voltar so-celular">
-        <Link to={FILA} className="voltar-celular" aria-label="Voltar à fila">
+        <Link to={volta} className="voltar-celular" aria-label={volta === FILA ? 'Voltar à fila' : 'Voltar à igreja'}>
           <Icone nome="voltar" tamanho={24} traco={2.4} />
         </Link>
         <h1>Conferir a diretoria</h1>
