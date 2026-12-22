@@ -23,10 +23,18 @@ Sem o envio ligado, os avisos aparecem só no **sino**. Com ele, chegam também 
 O script `scripts/ligar-avisos.mjs` faz tudo o que tem segredo, sem mostrar nada:
 
 1. gera, com o `crypto` do Node, o par de chaves do envio (VAPID, curva P-256; a pública no formato não comprimido, em base64url) e o segredo do envio (48 caracteres aleatórios);
-2. grava nos **Secrets das Edge Functions**: `VAPID_PUBLICA`, `VAPID_PRIVADA`, `VAPID_CONTATO` e `ENVIO_SEGREDO` (por um arquivo temporário, que apaga no fim e também no Ctrl+C; se uma rodada anterior caiu no meio, as sobras dela são apagadas antes de começar; o erro do Supabase CLI aparece com os segredos trocados por `****`);
+2. grava nos **Secrets das Edge Functions**: `VAPID_PUBLICA`, `VAPID_PRIVADA`, `VAPID_CONTATO` e `ENVIO_SEGREDO` (por um arquivo temporário, que apaga no fim e também no Ctrl+C; se uma rodada anterior caiu no meio, as sobras dela são apagadas antes de começar);
 3. grava o segredo no **Vault** do banco, com o nome `envio_avisos_segredo`;
 4. agenda no **Cron** (`pg_cron` + `pg_net`) a chamada da função a cada 5 minutos, com o cabeçalho `x-comep-envio` lido do Vault;
 5. mostra só a chave **pública**.
+
+Se o Supabase CLI falhar, o script para e a **última linha** da saída diz o passo e o resumo do erro, sem os segredos: é ela que se copia para pedir ajuda. Por exemplo, sem o login:
+
+```
+O passo "supabase secrets list" falhou: Access token not provided. Supply an access token by running `supabase login`
+```
+
+Se o script não reconhecer o erro, a linha traz só o código dele.
 
 Na pasta do projeto, com o Supabase CLI logado:
 
@@ -75,17 +83,20 @@ Cada rodada do envio também gera os avisos com data: os documentos da igreja 60
 
 - **Quem recebe:** só quem ativou, e só no aparelho em que ativou.
 - **Quem sai do sistema num aparelho para de receber ali** (issue #101), e os outros aparelhos da pessoa continuam:
-  - no "Sair", e quando acabam os 30 dias conectado, o aparelho sai da lista dos que recebem e o navegador cancela a inscrição;
+  - no "Sair", o aparelho sai da lista dos que recebem e o navegador cancela a inscrição;
+  - quando acabam os 30 dias conectado (issue #206), o mesmo, se é o aplicativo que sai. Se o servidor encerrou a sessão antes, é como a sessão encerrada em outro lugar, abaixo: o navegador cancela a inscrição quando o sistema é aberto ali, e o envio seguinte a tira da lista (404 ou 410). Até lá, o aparelho ainda aparece nela, e pode aparecer duas vezes se a pessoa entrar de novo antes;
   - sem internet, ou com o banco sem responder em 3 segundos, a pessoa sai do mesmo jeito: a inscrição cancelada no navegador basta, e o envio seguinte a arquiva (404 ou 410);
+  - o aparelho guarda que a pessoa saiu (issue #210). Se o navegador não cancelar a inscrição na hora, o aviso que ainda chegar não aparece, e a inscrição é cancelada ali mesmo, sem precisar de internet. Quem entra depois nesse aparelho tenta esse cancelamento de novo, e a marca só sai quando o banco registra o aparelho para quem entrou: até lá, nenhum aviso de quem saiu aparece, e daí em diante os de quem entrou aparecem. O Chrome pode mostrar, no lugar do aviso escondido, uma frase dele mesmo, dizendo que o site foi atualizado em segundo plano: ela não traz nada do aviso. A marca fica no armazenamento do navegador que o service worker (`public/avisos-sw.js`) lê, uma para cada endereço do sistema (o site oficial e o de teste dividem o mesmo armazenamento), e guarda, no máximo, o endereço da inscrição, que o próprio navegador já tem: nenhum dado da pessoa;
   - em "Sair de todos os outros aparelhos" (Meu perfil › Segurança), os outros saem da lista, e este continua recebendo. Se desligar os avisos falhar, a saída deles vale do mesmo jeito, e a tela avisa para tentar de novo;
   - ao trocar a senha em Meu perfil › Segurança (issue #207), o mesmo: os outros aparelhos saem e deixam de receber, e este continua. Se a saída ou o desligamento falhar, a senha nova vale do mesmo jeito, e a tela pede para tocar em "Sair de todos os outros aparelhos";
-  - a sessão encerrada em outro lugar: o navegador cancela a inscrição quando o sistema é aberto naquele aparelho, ou na hora em que o login de uma aba aberta seria renovado;
+  - a sessão encerrada em outro lugar: o navegador cancela a inscrição quando o sistema é aberto naquele aparelho, ou na hora em que o login de uma aba aberta seria renovado, e o aparelho guarda a saída do mesmo jeito;
   - ao entrar de novo, em qualquer tela, quem tinha ativado volta a receber naquele aparelho, menos quem tinha parado de receber ali. O sistema confere isso uma vez, quando a pessoa entra ou abre o sistema já conectada, e nunca pede a permissão do navegador sem um toque dela. Se a conferência falhar (sem internet, por exemplo), o Início tenta de novo. Meu perfil › Avisos mostra como está e tem o botão "Receber os avisos neste aparelho";
   - registrar o aparelho pede o login aberto (issue #166). Se o banco não aceitar o registro, ninguém vê erro ao entrar: Meu perfil › Avisos diz que o aparelho não está recebendo, e o botão pede para entrar de novo no sistema. A tela só diz que os avisos chegam quando o aparelho está na lista do banco.
 - **"Parar de receber neste aparelho" dura** (issue #159): a escolha fica guardada no aparelho, separada por pessoa. Abrir o sistema, ou sair e entrar de novo, não liga os avisos; "Receber os avisos neste aparelho" liga. Os outros aparelhos da pessoa, e quem mais usa aquele aparelho, não mudam. "Tirar" este aparelho da lista é o mesmo que parar nele. Com os dados do site apagados ou bloqueados no navegador, a escolha se perde.
 - **O que chega:**
   - os assuntos que a pessoa deixou ligados;
   - o recado da secretaria e o pedido de associação chegam sempre (do pedido: a pendência, o "vai para a Assembleia Ordinária", a aprovação, com o número de associado, e a recusa, sem o motivo, que fica no Meu pedido; issue #154).
+- **Quem mandou** (issue #208): o recado ("Mandar pelo aplicativo", da secretaria, da tesouraria ou da presidência) chega ao celular com o título que tem no sino, e o texto começa com a linha "Mandado por <nome>", a mesma que o sino mostra embaixo do recado. No celular ela vem primeiro porque o fim do texto longo é cortado na notificação fechada. Os avisos automáticos chegam como antes. Quem monta o texto é o banco (`interno.push_pendentes`, migração `20261221180000_recado_remetente.sql`): a função de envio e o service worker não mudaram.
 - **Silêncio à noite (22h às 7h):** só o urgente chega, por exemplo, a igreja suspensa. O resto espera as 7h.
 - **O que não vai:** aviso já lido no sino e aviso com mais de 3 dias.
 - **Aparelho que não existe mais** (o navegador responde 404 ou 410): a inscrição é arquivada.

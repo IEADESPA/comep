@@ -14,6 +14,7 @@ import type * as AvisosNoAparelho from '../../src/estado/avisosNoAparelho.ts'
 import type { aoMudarSessao, entrarComEmail } from '../../src/dados/autenticacao.ts'
 import type { cliente } from '../../src/dados/cliente.ts'
 import { montar } from './apoio/montar.ts'
+import { caixasDeMentira, serviceWorkerDeMentira } from './apoio/serviceWorkerDeMentira.ts'
 import type { montarGancho } from './apoio/reactDeMentira.ts'
 
 type Modulo = typeof AvisosNoAparelho & {
@@ -80,6 +81,7 @@ describe('os avisos deste aparelho: ao sair do sistema (#101) e ao parar de rece
     unsubscribe: () => cancelarNoNavegador(),
   })
   const registro = {
+    scope: 'https://exemplo.invalido/comep/',
     pushManager: {
       getSubscription: async () => (inscrito ? inscricao(inscrito) : null),
       subscribe: async (): Promise<ReturnType<typeof inscricao>> => inscricao((inscrito = `${ENDERECO}-de-novo`)),
@@ -145,6 +147,7 @@ describe('os avisos deste aparelho: ao sair do sistema (#101) e ao parar de rece
     globalThis.fetch = fetchDeVerdade
     delete globais.Notification
     delete globais.window
+    delete globais.caches
     if (navegadorDeVerdade) Object.defineProperty(globalThis, 'navigator', navegadorDeVerdade)
     if (guardadoDeVerdade) Object.defineProperty(globalThis, 'localStorage', guardadoDeVerdade)
     else delete globais.localStorage
@@ -156,6 +159,8 @@ describe('os avisos deste aparelho: ao sair do sistema (#101) e ao parar de rece
     permissao = 'granted'
     pedidosDePermissao = 0
     guardado = new Map()
+    // o armazenamento de arquivos do navegador, que o service worker também lê (#210)
+    globais.caches = caixasDeMentira()
     cancelarNoNavegador = async () => {
       inscrito = null
       return true
@@ -329,6 +334,29 @@ describe('os avisos deste aparelho: ao sair do sistema (#101) e ao parar de rece
     await auth._notifyAllSubscribers(evento, sessao, false)
     await andar()
   }
+  /** Chega um aviso a este aparelho, pelo service worker de verdade: quantos ele mostrou? */
+  async function chegaUmAviso(): Promise<number> {
+    const sw = serviceWorkerDeMentira(registro, globais.caches)
+    await sw.receber({ titulo: 'Recado da secretaria', texto: 'Texto fictício do recado.', link: '/painel', id: 'n-ficticia', urgente: false })
+    return sw.mostrados.length
+  }
+  const recusar = () => Promise.reject(new Error('o navegador recusou'))
+  const aceitar = async () => {
+    inscrito = null
+    return true
+  }
+  /** Sai sem internet, com o navegador sem cancelar a inscrição na hora; depois a internet volta. */
+  async function sairSemInternet(navegador: () => Promise<boolean> = recusar) {
+    respostas[CANCELAR] = respostas[SAIR] = 'sem internet'
+    cancelarNoNavegador = navegador
+    mock.timers.enable({ apis: ['setTimeout'] })
+    void tela?.atual.props.value.sair()
+    await passar(3000)
+    mock.timers.reset()
+    assert.equal(situacao(), 'deslogado')
+    assert.equal(inscrito, ENDERECO)
+    respostas[CANCELAR] = respostas[SAIR] = { status: 204, corpo: null }
+  }
   async function entrarESair() {
     await entrar()
     assert.equal(situacao(), 'logado')
@@ -391,6 +419,297 @@ describe('os avisos deste aparelho: ao sair do sistema (#101) e ao parar de rece
     await semOlhar(async () => void (await tela?.atual.props.value.sair()))
     await andar()
     assert.equal(situacao(), 'deslogado')
+  })
+
+  it('sem internet e com o navegador sem cancelar na hora: o aviso que ainda chega não aparece, e a inscrição é cancelada no aparelho (#210)', async () => {
+    for (const navegador of [recusar, () => new Promise<boolean>(() => {})]) {
+      inscrito = ENDERECO
+      globais.caches = caixasDeMentira()
+      await entrar()
+      await sairSemInternet(navegador)
+      cancelarNoNavegador = aceitar
+      assert.equal(await chegaUmAviso(), 0)
+      assert.equal(inscrito, null)
+      tela?.desmontar()
+    }
+  })
+
+  it('a sessão encerrada em outro lugar, com o navegador sem cancelar na hora: o mesmo (#210)', async () => {
+    respostas[RENOVAR] = { status: 400, corpo: { code: 'refresh_token_not_found', error_code: 'refresh_token_not_found', msg: 'Invalid Refresh Token' } }
+    cancelarNoNavegador = recusar
+    await entrar(sessao(-10))
+    await andar()
+    assert.equal(situacao(), 'deslogado')
+    assert.equal(inscrito, ENDERECO)
+    cancelarNoNavegador = aceitar
+    assert.equal(await chegaUmAviso(), 0)
+    assert.equal(inscrito, null)
+  })
+
+  it('quem entra depois: o cancelamento que ficou por fazer termina antes, e os avisos de quem entrou aparecem (#210)', async () => {
+    await entrar()
+    await sairSemInternet()
+    cancelarNoNavegador = aceitar
+    // outra pessoa, que não ligou os avisos, entra neste aparelho
+    respostas[PREFERENCIAS] = { status: 200, corpo: { ...aparelhos().corpo, ativou_em: null } }
+    assert.equal(await entrarDeNovo('u-outra'), false)
+    assert.equal(inscrito, null)
+    // ela sai, e quem tinha ligado os avisos entra de novo: volta a receber, e o aviso aparece
+    respostas[PREFERENCIAS] = aparelhos(['i-este', ENDERECO])
+    assert.equal(await trocarDePessoa('u-ficticia'), true)
+    assert.equal(inscrito, `${ENDERECO}-de-novo`)
+    assert.equal(await chegaUmAviso(), 1)
+  })
+
+  // Até 22/12, este teste fixava que o aviso de quem entrou também não aparecia, até o cancelamento dar certo. Era um defeito: com
+  // o navegador sempre recusando, ela ficava sem avisos, e a tela dizia que o aparelho recebia. Ao registrar o aparelho para ela, o
+  // banco já arquiva a inscrição de quem saiu: só daí em diante os avisos aparecem
+  it('quem entra com o navegador ainda sem cancelar: nada aparece até o banco registrar o aparelho para ela, e depois os avisos aparecem (#210)', async () => {
+    await entrar()
+    await sairSemInternet()
+    respostas[REGISTRAR] = { status: 500, corpo: { code: 'XX000', message: 'fora do ar' } }
+    await entrarDeNovo('u-outra')
+    assert.equal(inscrito, ENDERECO)
+    assert.equal(await chegaUmAviso(), 0)
+    respostas[REGISTRAR] = { status: 200, corpo: 'i-ficticia' }
+    assert.equal(await abrirOInicio('p-outra'), true)
+    assert.equal(inscrito, ENDERECO)
+    for (let i = 0; i < 3; i++) assert.equal(await chegaUmAviso(), 1)
+    assert.equal(inscrito, ENDERECO)
+  })
+
+  it('quem entra com o navegador ainda sem cancelar e toca em ativar: os avisos aparecem desde o primeiro (#210)', async () => {
+    await entrar()
+    await sairSemInternet()
+    respostas[PREFERENCIAS] = { status: 200, corpo: { ...aparelhos().corpo, ativou_em: null } }
+    assert.equal(await entrarDeNovo('u-outra'), false)
+    assert.equal(await chegaUmAviso(), 0)
+    assert.equal((await m.ativarNoAparelho('p-outra')).estado, 'ativo')
+    cancelarNoNavegador = aceitar
+    assert.equal(await chegaUmAviso(), 1)
+    assert.equal(inscrito, ENDERECO)
+  })
+
+  it('o registro que só responde depois de a pessoa sair não desfaz a saída dela: o aviso não aparece (#210)', async () => {
+    // a volta sozinha, ao entrar, e o toque em ativar; o "Sair", ainda esperando o banco, e a sessão encerrada de fora
+    for (const [tocouEmAtivar, deFora] of [[false, false], [true, false], [false, true], [true, true]]) {
+      inscrito = ENDERECO
+      globais.caches = caixasDeMentira()
+      cancelarNoNavegador = recusar
+      let registrou = () => {}
+      let cancelou = () => {}
+      respostas[PREFERENCIAS] = tocouEmAtivar ? { status: 200, corpo: { ...aparelhos().corpo, ativou_em: null } } : aparelhos(['i-este', ENDERECO])
+      respostas[REGISTRAR] = { status: 200, corpo: 'i-ficticia', depoisDe: new Promise<void>((r) => (registrou = r)) }
+      respostas[CANCELAR] = { status: 204, corpo: null, depoisDe: new Promise<void>((r) => (cancelou = r)) }
+      pedidos = []
+      await entrar()
+      if (tocouEmAtivar) void m.ativarNoAparelho('p-ficticia')
+      await andar()
+      assert.equal(registros().length, 1)
+      if (deFora) await m.cliente().auth.signOut({ scope: 'local' })
+      else void tela?.atual.props.value.sair()
+      await andar()
+      registrou()
+      await andar()
+      assert.equal(await chegaUmAviso(), 0)
+      cancelou()
+      await andar()
+      assert.equal(situacao(), 'deslogado')
+      assert.equal(await chegaUmAviso(), 0)
+      tela?.desmontar()
+      m = await carregar()
+    }
+  })
+
+  it('com o armazenamento do navegador sem responder, ativar e sair terminam em até 3 segundos (#210)', async () => {
+    globais.caches = { open: () => new Promise(() => {}) }
+    respostas[PREFERENCIAS] = { status: 200, corpo: { ...aparelhos().corpo, ativou_em: null } }
+    await entrar()
+    mock.timers.enable({ apis: ['setTimeout'] })
+    let estado = ''
+    void m.ativarNoAparelho('p-ficticia').then((r) => (estado = r.estado))
+    // o teto conta a partir da resposta do banco
+    await andar()
+    assert.equal(registros().length, 1)
+    await passar(3000)
+    assert.equal(estado, 'ativo')
+    void tela?.atual.props.value.sair()
+    await passar(3000)
+    assert.equal(situacao(), 'deslogado')
+  })
+
+  it('o navegador que dá erro ao olhar a inscrição na saída: o aviso não aparece, e quem entra depois recebe (#210)', async () => {
+    const outraAba = { status: 400, corpo: { code: 'refresh_token_not_found', error_code: 'refresh_token_not_found', msg: 'Invalid Refresh Token' } }
+    for (const encerradaDeFora of [false, true]) {
+      inscrito = ENDERECO
+      globais.caches = caixasDeMentira()
+      if (encerradaDeFora) respostas[RENOVAR] = outraAba
+      else respostas[CANCELAR] = respostas[SAIR] = 'sem internet'
+      await semOlhar(async () => {
+        await entrar(encerradaDeFora ? sessao(-10) : sessao(3600))
+        if (!encerradaDeFora) await tela?.atual.props.value.sair()
+        await andar()
+      })
+      assert.equal(situacao(), 'deslogado')
+      assert.equal(inscrito, ENDERECO)
+      respostas[CANCELAR] = respostas[SAIR] = { status: 204, corpo: null }
+      // um aviso chega: não aparece, e a inscrição é cancelada ali mesmo
+      assert.equal(await chegaUmAviso(), 0)
+      assert.equal(inscrito, null)
+      // quem entra depois encontra a inscrição de quem saiu, se nenhum aviso chegou antes: ela é cancelada, e a nova recebe
+      inscrito = ENDERECO
+      assert.equal(await entrarDeNovo('u-outra'), true)
+      assert.equal(inscrito, `${ENDERECO}-de-novo`)
+      assert.equal(await chegaUmAviso(), 1)
+      tela?.desmontar()
+      m = await carregar()
+    }
+  })
+
+  it('o navegador que dá erro ao olhar a inscrição no toque do "Sair", com a sessão demorando a terminar: o aviso já não aparece (#210)', async () => {
+    // o login por renovar e o servidor sem responder: a biblioteca do Supabase espera a renovação antes de sair
+    let responder = () => {}
+    respostas[RENOVAR] = { status: 200, corpo: sessao(3600), depoisDe: new Promise<void>((r) => (responder = r)) }
+    await entrar(sessao(30))
+    await semOlhar(async () => {
+      void tela?.atual.props.value.sair()
+      await andar()
+    })
+    cancelarNoNavegador = recusar
+    assert.equal(situacao(), 'logado')
+    assert.equal(await chegaUmAviso(), 0)
+    responder()
+    await andar()
+    assert.equal(situacao(), 'deslogado')
+  })
+
+  it('com o armazenamento do navegador indisponível, o "Sair" ainda espera o banco tirar o aparelho da lista (#210)', async () => {
+    globais.caches = { open: () => Promise.reject(new DOMException('O armazenamento está bloqueado.', 'SecurityError')) }
+    let responder = () => {}
+    await entrar()
+    pedidos = []
+    respostas[CANCELAR] = { status: 204, corpo: null, depoisDe: new Promise<void>((r) => (responder = r)) }
+    void tela?.atual.props.value.sair()
+    await andar()
+    assert.deepEqual(nomes(), [CANCELAR])
+    assert.equal(situacao(), 'logado')
+    responder()
+    await andar()
+    assert.deepEqual(nomes(), [CANCELAR, SAIR])
+    assert.equal(situacao(), 'deslogado')
+    // e quem entra volta a receber, também pelo botão
+    assert.equal(await entrarDeNovo(), true)
+    assert.equal(await chegaUmAviso(), 1)
+    assert.deepEqual(await m.ativarNoAparelho('p-ficticia'), { estado: 'ativo', erro: null })
+  })
+
+  it('quem entra e tinha parado de receber aqui: a inscrição de quem saiu é cancelada do mesmo jeito (#210)', async () => {
+    await entrar()
+    await sairSemInternet()
+    cancelarNoNavegador = aceitar
+    guardado?.set('comep-avisos-parados:p-outra', 'sim')
+    assert.equal(await entrarDeNovo('u-outra'), false)
+    assert.equal(inscrito, null)
+  })
+
+  it('a saída no site de teste não esconde os avisos do site oficial, que divide o armazenamento do navegador (#210)', async () => {
+    const oficial = registro.scope
+    registro.scope = `${oficial}teste/`
+    try {
+      await entrar()
+      await sairSemInternet()
+      assert.equal(await chegaUmAviso(), 0)
+      registro.scope = oficial
+      assert.equal(await chegaUmAviso(), 1)
+    } finally {
+      registro.scope = oficial
+    }
+  })
+
+  it('a inscrição nova que o banco ainda não registrou não é cancelada no lugar da de quem saiu (#210)', async () => {
+    await entrar()
+    await sairSemInternet()
+    let cancelamentos = 0
+    cancelarNoNavegador = () => {
+      cancelamentos++
+      return aceitar()
+    }
+    respostas[REGISTRAR] = { status: 500, corpo: { code: 'XX000', message: 'fora do ar' } }
+    await entrarDeNovo('u-outra')
+    assert.equal(inscrito, `${ENDERECO}-de-novo`)
+    assert.equal(cancelamentos, 1)
+    respostas[REGISTRAR] = { status: 200, corpo: 'i-ficticia' }
+    assert.equal(await abrirOInicio('p-outra'), true)
+    assert.equal(cancelamentos, 1)
+    assert.equal(await chegaUmAviso(), 1)
+  })
+
+  it('a saída vale desde o toque no "Sair": o aviso que chega enquanto o banco não responde não aparece (#210)', async () => {
+    await entrar()
+    respostas[CANCELAR] = 'sem resposta'
+    cancelarNoNavegador = recusar
+    mock.timers.enable({ apis: ['setTimeout'] })
+    void tela?.atual.props.value.sair()
+    await andar()
+    assert.equal(situacao(), 'logado')
+    assert.equal(await chegaUmAviso(), 0)
+    await passar(3000)
+    assert.equal(situacao(), 'deslogado')
+  })
+
+  it('quem entra com o navegador lento para cancelar: volta a receber só depois do cancelamento, com a inscrição nova (#210)', async () => {
+    await entrar()
+    await sairSemInternet()
+    cancelarNoNavegador = async () => {
+      await andar()
+      return aceitar()
+    }
+    await entrarDeNovo()
+    for (let i = 0; i < 5; i++) await andar()
+    assert.deepEqual(registros().map((p) => p.corpo.p_endpoint), [`${ENDERECO}-de-novo`])
+    assert.equal(inscrito, `${ENDERECO}-de-novo`)
+    assert.equal(await chegaUmAviso(), 1)
+  })
+
+  it('quem entra com o navegador que não responde ao cancelamento: a volta dos avisos espera no máximo 3 segundos (#210)', async () => {
+    await entrar()
+    const semResposta = () => new Promise<boolean>(() => {})
+    await sairSemInternet(semResposta)
+    mock.timers.enable({ apis: ['setTimeout'] })
+    assert.equal(await entrarDeNovo(), false)
+    await passar(3000)
+    assert.equal(registros().length, 1)
+  })
+
+  it('quem entra de novo e o navegador devolve o mesmo endereço de antes: os avisos aparecem (#210)', async () => {
+    const deVerdade = registro.pushManager.subscribe
+    registro.pushManager.subscribe = async () => inscricao((inscrito = ENDERECO))
+    try {
+      await entrarESair()
+      assert.equal(inscrito, null)
+      assert.equal(await entrarDeNovo(), true)
+      assert.equal(inscrito, ENDERECO)
+      assert.equal(await chegaUmAviso(), 1)
+    } finally {
+      registro.pushManager.subscribe = deVerdade
+    }
+  })
+
+  it('"Parar de receber" não é sair: quem para com o navegador recusando e ativa de novo vê os avisos (#210)', async () => {
+    await entrar()
+    cancelarNoNavegador = recusar
+    await tocar('Parar de receber neste aparelho')
+    assert.equal(inscrito, ENDERECO)
+    assert.equal((await m.ativarNoAparelho('p-ficticia')).estado, 'ativo')
+    assert.equal(await chegaUmAviso(), 1)
+  })
+
+  it('"Parar de receber" que falhou no banco e no navegador: a tela diz que não deu certo, e os avisos seguem aparecendo (#210)', async () => {
+    await entrar()
+    cancelarNoNavegador = recusar
+    respostas[CANCELAR] = { status: 500, corpo: { code: 'XX000', message: 'fora do ar' } }
+    assert.ok((await tocar('Parar de receber neste aparelho')).erro)
+    assert.equal(await chegaUmAviso(), 1)
   })
 
   it('quem nunca ligou os avisos neste aparelho sai na hora, sem pedido a mais ao banco', async () => {

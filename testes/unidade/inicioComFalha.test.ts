@@ -58,6 +58,7 @@ const TODAS = [
   '/rest/v1/vw_situacao_contribuicao',
   '/rest/v1/cobrancas',
   '/rest/v1/rpc/minha_igreja',
+  '/rest/v1/rpc/listar_duvidas_quem_preside',
 ]
 
 describe('o Início quando a busca falha', () => {

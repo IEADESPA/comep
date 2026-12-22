@@ -2,7 +2,7 @@
 // Aqui não se grava nada nem se chama o Supabase.
 import { REF_PRODUCAO } from './ligar-avisos-regras.mjs'
 
-export { REF_PRODUCAO, mascararSegredos } from './ligar-avisos-regras.mjs'
+export { REF_PRODUCAO, resumoDoErro } from './ligar-avisos-regras.mjs'
 
 /** Uma vez por dia, às 06h30 UTC (03h30 em Parauapebas, America/Belem, sem horário de verão). */
 export const AGENDA = '30 6 * * *'

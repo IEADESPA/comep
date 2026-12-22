@@ -5,6 +5,7 @@ import { CabecalhoFuncao } from '../../componentes/MenuDoModulo'
 import { Chip } from '../../componentes/Telas'
 import {
   lembrarTermo,
+  NINGUEM_RESPONDE_O_PROPRIO_PEDIDO,
   publicarTermo,
   responderPedidoTitular,
   salvarRascunhoTermo,
@@ -40,7 +41,8 @@ function situacaoDa(v: VersaoDoTermo, hoje: string, vigente: number | null): { a
 
 export function TermoSecretaria() {
   const { estado } = useSessao()
-  const perfis = estado.situacao === 'logado' && estado.conta?.tipo === 'ok' ? estado.conta.conta.perfis : []
+  const conta = estado.situacao === 'logado' && estado.conta?.tipo === 'ok' ? estado.conta.conta : null
+  const perfis = conta?.perfis ?? []
   const escreve = perfis.includes('secretaria') || perfis.includes('presidencia')
   const [carga, recarregar] = useCarregar(versoesDoTermo)
   const [retorno, setRetorno] = useState<Retorno>({})
@@ -128,7 +130,8 @@ export function TermoSecretaria() {
                       uma <strong>minuta</strong>: a diretoria e um advogado conferem antes da versão final.
                     </p>
                   </section>
-                  <PedidosDosTitulares pedidos={d.pedidos} escreve={escreve} concluir={concluir} />
+                  {/* os pedidos dos titulares são de quem os responde: a secretaria e a presidência (#204) */}
+                  {escreve && <PedidosDosTitulares pedidos={d.pedidos} eu={conta?.pessoaId} concluir={concluir} />}
                 </div>
                 {emFoco && (
                   <div className="termo-secretaria-lado">
@@ -268,11 +271,11 @@ function NovaVersao({
 
 function PedidosDosTitulares({
   pedidos,
-  escreve,
+  eu,
   concluir,
 }: {
   pedidos: PedidoDoTitular[]
-  escreve: boolean
+  eu: string | undefined
   concluir: (r: { erro: string | null }, s: string) => boolean
 }) {
   return (
@@ -283,7 +286,7 @@ function PedidosDosTitulares({
       ) : (
         <ul className="lista-linhas" aria-label="Pedidos de exclusão">
           {pedidos.map((p) => (
-            <PedidoTitular key={p.id} p={p} escreve={escreve} concluir={concluir} />
+            <PedidoTitular key={p.id} p={p} meu={p.pessoa_id === eu} concluir={concluir} />
           ))}
         </ul>
       )}
@@ -291,12 +294,14 @@ function PedidosDosTitulares({
   )
 }
 
-function PedidoTitular({ p, escreve, concluir }: { p: PedidoDoTitular; escreve: boolean; concluir: (r: { erro: string | null }, s: string) => boolean }) {
+function PedidoTitular({ p, meu, concluir }: { p: PedidoDoTitular; meu: boolean; concluir: (r: { erro: string | null }, s: string) => boolean }) {
   const [resposta, setResposta] = useState('')
   const [enviando, setEnviando] = useState(false)
   const retirada = p.tipo === 'retirada'
   const atrasado = p.situacao === 'pendente' && p.responder_ate < hojeIso()
-  const respondeRetirada = p.situacao === 'pendente' && escreve && retirada
+  // ninguém responde o próprio pedido (#205): o banco recusa, e aqui fica o porquê no lugar da resposta (#215)
+  const responde = p.situacao === 'pendente' && !meu
+  const respondeRetirada = responde && retirada
   async function responder(atendido: boolean, texto: string) {
     setEnviando(true)
     const aviso = !retirada
@@ -323,12 +328,13 @@ function PedidoTitular({ p, escreve, concluir }: { p: PedidoDoTitular; escreve: 
             {atrasado && ' (passou do prazo)'}
           </span>
         )}
-        {retirada && p.em_aberto !== null && (
+        {retirada && (
           <span>{p.em_aberto > 0 ? `Mensalidades em aberto: ${reais(p.em_aberto)} (não impede a saída)` : 'Mensalidades: em dia'}</span>
         )}
         {p.resposta && <span>Resposta: {p.resposta}</span>}
         {respondeRetirada && <ResponderRetirada p={p} enviando={enviando} responder={responder} />}
-        {p.situacao === 'pendente' && escreve && !retirada && (
+        {p.situacao === 'pendente' && meu && <span className="detalhe">{NINGUEM_RESPONDE_O_PROPRIO_PEDIDO}</span>}
+        {responde && !retirada && (
           <span className="form-linha">
             <label>
               Resposta *

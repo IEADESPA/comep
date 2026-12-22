@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { aoMudarSessao, DIAS_CONECTADO, entrouEm, sair as encerrarSessao, sessaoAtual, type Sessao } from '../dados/autenticacao'
+import { aoMudarSessao, entrouEm, passouDoPrazo, sair as encerrarSessao, sessaoAtual, type Sessao } from '../dados/autenticacao'
 import { buscarMinhaConta, type ResultadoConta } from '../dados/perfis'
 import { conferirInscricao, desligarAoSair, desligarNoNavegador } from './avisosNoAparelho'
 import { ContextoSessao, type EstadoSessao, type ValorSessao } from './contexto'
@@ -55,15 +55,7 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
     if (!usuarioId) return
     let ativo = true
     void entrouEm().then(async (quando) => {
-      if (!ativo || !quando) return
-      if (Date.now() - quando.getTime() > DIAS_CONECTADO * 86_400_000) {
-        try {
-          sessionStorage.setItem('comep:sessao-venceu', '1')
-        } catch {
-          // sem armazenamento: só não mostra o aviso na tela de entrar
-        }
-        await sair()
-      }
+      if (ativo && quando && passouDoPrazo(quando)) await sair()
     })
     return () => {
       ativo = false

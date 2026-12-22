@@ -10,7 +10,7 @@ import { listarEsclarecimentos, mesesDoConselho } from '../dados/conselhoFiscal'
 import { listarEncontros, minhaParticipacao, minhasFaltas, SIGLA_DO_TIPO, listarJustificativas } from '../dados/encontros'
 import { listarEventos } from '../dados/eventos'
 import { cobrancasEmAbertoDe, exercicioDe, informesPendentes, situacaoDe } from '../dados/financeiro'
-import { listarPedidosCorrecao, minhaIgreja } from '../dados/igrejas'
+import { listarDuvidasQuemPreside, listarPedidosCorrecao, minhaIgreja } from '../dados/igrejas'
 import { listarEmprestimos } from '../dados/patrimonio'
 import { contarPedidosParaAnalisar } from '../dados/pedidos'
 import { listarPedidosAge } from '../dados/pedidosAge'
@@ -19,6 +19,7 @@ import { trocasPendentes } from '../dados/portal'
 import { listarVotacoes } from '../dados/votacoes'
 import { erroDaLeitura } from '../utilitarios/carga'
 import { diaMes, formatarData, horaCurta, hojeIso } from '../utilitarios/formatos'
+import { emAtraso, igrejaComArtigo } from '../utilitarios/quemPreside'
 import { diasEntre, documentoDoItem, fraseParaMandar, listaCurta, NOME_DO_ITEM, pendenciaDaAtivacao, vencimentoMaisProximo } from '../utilitarios/regularizacao'
 
 /** O que um bloco do Início mostra: o que chegou e, se uma parte falhou, o nome do que não chegou e o erro. */
@@ -111,6 +112,7 @@ export async function paraVoce(conta: MinhaConta): Promise<Resultado<Resumo<Item
     informes,
     mesesConselho,
     perguntasConselho,
+    duvidasQuemPreside,
   ] = await Promise.all([
     buscar(vejo('/votacoes', perfis), 'as votações', listarVotacoes),
     buscar(vejo('/assembleias', perfis), 'os pedidos de AGE', listarPedidosAge),
@@ -128,11 +130,30 @@ export async function paraVoce(conta: MinhaConta): Promise<Resultado<Resumo<Item
     buscar(financas, 'os comprovantes de pagamento', informesPendentes),
     buscar(tem(perfis, 'conselho_fiscal'), 'os meses para o Conselho Fiscal analisar', () => mesesDoConselho(exercicioDe(hoje))),
     buscar(financas, 'as perguntas do Conselho Fiscal', () => listarEsclarecimentos()),
+    buscar(cadastro, 'as dúvidas sobre quem preside as igrejas', () => listarDuvidasQuemPreside()),
   ])
 
   const itens: ItemParaVoce[] = []
   const contagem = (chave: string, area: Area, icone: NomeIcone, n: number, um: string, varios: string, para: string) => {
     if (n > 0) itens.push({ chave, area, icone, forte: String(n), texto: n === 1 ? um : varios, acao: 'Abrir', para, contagem: true })
+  }
+
+  // Quem preside a igreja? (#160, tela 9.31): uma igreja = um item, no alto da lista, porque tem prazo (em ordem de prazo)
+  for (const d of duvidasQuemPreside ?? []) {
+    const atraso = emAtraso(d.prazo, hoje)
+    const dias = diasEntre(d.prazo, hoje)
+    itens.push({
+      chave: `quem-preside-${d.igreja_id}`,
+      area: 'pessoas',
+      icone: atraso ? 'alerta' : 'igreja',
+      forte: `Quem preside ${igrejaComArtigo(d.igreja)}?`,
+      texto: atraso
+        ? `o prazo era ${formatarData(d.prazo)} (atrasado há ${plural(dias, 'dia', 'dias')}) · o acesso continua com ${d.quem_tem}`
+        : `a eleição parcial conferida em ${formatarData(d.conferida_em)} não deixa claro · acertar até ${formatarData(d.prazo)}`,
+      acao: 'Acertar',
+      para: `/igrejas/${d.igreja_id}/diretoria`,
+      principal: atraso,
+    })
   }
 
   // A diretoria: o que espera a decisão de alguém da secretaria, da presidência ou da tesouraria

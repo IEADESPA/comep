@@ -51,6 +51,9 @@ A rotina que apaga o documento da correção 30 dias depois da resposta (LGPD, r
 LANÇAMENTO digitada). Ela roda às 03h30 de Parauapebas. Sem ela, o documento já não abre depois do dia (a regra do balde
 bloqueia), mas o arquivo continua guardado: ligar no mesmo dia do lançamento.
 
+Se um dos dois scripts falhar, a última linha da saída diz o passo e o resumo do erro, sem segredo nenhum: é ela que
+se copia para pedir ajuda.
+
 Depois, rodar de novo o fluxo **Verificar e publicar** (Actions → Run workflow, na `main`). Conferir que `https://ieadespa.github.io/comep/` abre **sem** a faixa amarela e que `/comep/teste/` continua **com** ela.
 
 ### 2. Primeiros acessos e o "dia um"
@@ -137,7 +140,7 @@ Com as migrações `20261127113000` (S9-03) e `20261127170000`, a auditoria guar
 
 #### Passo 6. O Conselho Fiscal só depois do saldo inicial
 
-O Conselho Fiscal só aperta "Aprovar os meses sem movimento" depois de a tesouraria acertar o saldo inicial das contas (S4-01). A tesouraria acerta o saldo inicial de cada conta **antes do primeiro lançamento dela**: desde a migração `20261129200000`, o saldo inicial não muda depois do primeiro lançamento da conta nem dentro de um mês que o Conselho Fiscal já aprovou (a correção, depois disso, é um lançamento no Caixa).
+O Conselho Fiscal só aperta "Aprovar os meses sem movimento" depois de a tesouraria acertar o saldo inicial das contas (S4-01). A tesouraria acerta o saldo inicial de cada conta **antes do primeiro lançamento dela**: desde a migração `20261129200000`, o saldo inicial não muda depois do primeiro lançamento da conta nem dentro de um mês que o Conselho Fiscal já aprovou (a correção, depois disso, é um lançamento no Caixa). O lançamento cancelado ou recusado não conta como o primeiro (migração `20261129210000`).
 
 A partir daí, tudo é feito pelo sistema:
 
@@ -161,9 +164,9 @@ Faz parte da trava 4.
 
 ### 4. Marcar a versão
 
-O Claude Code faz: cria a marca `v1.0` no GitHub e registra o aceite e a data em `docs/revisoes/fase-1.md`.
+O Claude Code faz: cria a marca `v1.0.0` no GitHub (issue #92) e registra o aceite e a data em `docs/revisoes/fase-1.md`.
 
-*Não feito: a marca `v1.0` não foi criada (em 21/12/2026, o GitHub só tem a `v1.0-teste`); o `CHANGELOG.md` registra
+*Não feito: a marca `v1.0.0` não foi criada (em 21/12/2026, o GitHub só tem a `v1.0-teste`); o `CHANGELOG.md` registra
 que ela falta.*
 
 ## Se algo der errado

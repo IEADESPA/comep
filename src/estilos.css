@@ -10513,6 +10513,193 @@ p.nota-com-icone:not(.bloco) > svg {
   border-color: var(--area-pessoas);
 }
 
+/* Quem preside a igreja? (#160, tela 9.32 da rodada 160): o bloco no alto da ficha › Diretoria, só enquanto há a dúvida.
+   No notebook, os dois caminhos lado a lado; no celular, só os dois botões, na largura toda. */
+.quem-preside-cabeca {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+
+.quem-preside-texto {
+  font-size: 14.5px;
+  line-height: 1.5;
+}
+
+.quem-preside-caminhos,
+.quem-preside-casos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.quem-preside-caminho,
+.quem-preside-caso {
+  display: flex;
+  padding: 13px 15px;
+  border: 1px solid var(--cor-borda);
+  border-radius: 12px;
+  background: var(--cor-fundo);
+}
+
+.quem-preside-caminho {
+  flex-direction: column;
+  gap: 8px;
+}
+
+.quem-preside-caso {
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.quem-preside-caso > .so-computador {
+  flex: none;
+  display: flex;
+}
+
+.quem-preside-caso-corpo {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.quem-preside-caminho > strong,
+.quem-preside-caso-corpo > strong {
+  font-size: 15px;
+  line-height: 1.3;
+  color: var(--cor-titulo);
+}
+
+.quem-preside-caminho > span,
+.quem-preside-caso-corpo > span,
+.quem-preside-caso-corpo > ol {
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+.quem-preside-caso-corpo > ol {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding-left: 1.25em;
+}
+
+.quem-preside-caminho > .botao,
+.quem-preside-caso-corpo > .botao {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 10px;
+  font-size: 14px;
+}
+
+.quem-preside .botao-secundario {
+  color: var(--cor-texto);
+}
+
+.quem-preside-mudou {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.quem-preside-mudou-cabeca {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.quem-preside-mudou-titulo {
+  flex: 1;
+  font-size: 15.5px;
+  color: var(--cor-titulo);
+}
+
+.quem-preside-mudou-cabeca .botao-texto {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.quem-preside-nota {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--cor-texto-suave);
+}
+
+.quem-preside-nota svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+.janela-quem-preside .quem-preside-janela-titulo {
+  font-size: 21px;
+  line-height: 1.25;
+}
+
+/* no meio do envio (o botão fica aria-disabled, e não perde o foco do teclado): a cara do .botao:disabled */
+.janela-quem-preside .botao[aria-disabled='true'] {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.quem-preside-janela-texto {
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+@media (max-width: 899.98px) {
+  .quem-preside .quem-preside-titulo {
+    font-size: 17px;
+  }
+
+  .quem-preside-caminhos,
+  .quem-preside-casos {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .quem-preside-caminho {
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  .quem-preside-caso {
+    padding: 12px 13px;
+  }
+
+  .quem-preside-caminho > .botao,
+  .quem-preside-caso-corpo > .botao {
+    align-self: stretch;
+    min-height: 46px;
+    font-size: 15px;
+  }
+
+  /* o alvo do toque com 44 px, como os outros botões do bloco, sem mudar a altura da linha do título */
+  .quem-preside-mudou-cabeca .botao-texto {
+    min-height: 44px;
+    margin: -10px -8px -10px 0;
+    padding: 0 8px;
+  }
+
+  .janela-quem-preside .quem-preside-janela-titulo {
+    font-size: 19px;
+  }
+
+  /* no celular, o "Sim, continua com …" em cima e o "Voltar" embaixo, na largura toda */
+  .janela-quem-preside .perfis-botoes {
+    flex-direction: column-reverse;
+  }
+}
+
 /* A ata no alto: o ícone, o nome, o que ela é e a ação ("Abrir", "Trocar") */
 .caixa-ata {
   display: flex;
@@ -19108,8 +19295,10 @@ button.config-item-nome:hover {
   }
 
   /* A seta de voltar, o interruptor, o nome do item e o "trocar a pessoa": o alvo cresce para fora do desenho, com a
-     margem negativa, e nada na tela sai do lugar */
+     margem negativa, e nada na tela sai do lugar. A seta passa 2 px do vão até o título (8 px): posicionada (sem
+     z-index), ela fica por cima, e o título não sai do lugar */
   .voltar-celular {
+    position: relative;
     min-width: 44px;
     min-height: 44px;
     align-items: center;
@@ -19150,6 +19339,47 @@ button.config-item-nome:hover {
     width: 44px;
     height: 44px;
     margin: -4px;
+  }
+
+  /* As outras telas (#202) */
+
+  /* "Eu presido esta igreja" do Meu pedido: de 41 para 44 px, com o texto no meio */
+  .opcao-pedido {
+    min-height: 44px;
+  }
+
+  /* os "abrir e fechar" (Configurações › Mensalidade e as outras telas): 10 px em cima e embaixo do texto; o de cima
+     sai da margem, e o texto fica onde estava */
+  .acao-recolhida > summary {
+    min-height: 44px;
+    padding-block: 10px;
+    margin-top: -10px;
+  }
+
+  /* a trilha ("← Ministros" da ficha, "← Igrejas"…) e o "← Voltar para o site" de Entrar: links sozinhos na linha */
+  .trilha > a,
+  .acesso-voltar a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  /* as pílulas de filtro (Ministros, Credenciais, Filiais): o desenho fica com 34 px, e o toque cresce 5 px em cima e
+     embaixo por um ::after. A faixa das pílulas rola para o lado e cortaria o que passa da borda dela: ela ganha o
+     espaço por dentro, e a margem negativa devolve o lugar */
+  .pilulas {
+    padding-block: 5px;
+    margin-block: -5px;
+  }
+
+  .pilula {
+    position: relative;
+  }
+
+  .pilula::after {
+    content: '';
+    position: absolute;
+    inset: -6px -1px;
   }
 }
 
