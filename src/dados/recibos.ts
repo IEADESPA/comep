@@ -3,7 +3,7 @@
 // presidência e o Conselho Fiscal (só ver, 22/12/2026).
 // A página pública "Conferir recibo" (o QR) recebe só o número, o ano, a data, o valor e se vale; no recibo da igreja
 // (rodada 43), também o nome dela. O recibo da igreja, leem quem preside a igreja e quem tem o acesso "Recibos".
-import { cliente, falha, ok, type Resultado } from './cliente'
+import { cliente, falha, ok, todasAsLinhas, type Resultado } from './cliente'
 import type { TipoCobranca } from './financeiro'
 
 type ReciboComum = {
@@ -100,14 +100,16 @@ export async function recibosDaIgreja(igrejaId: string): Promise<Resultado<Recib
 
 /** Os recibos de todas as igrejas, do mais novo para o mais antigo (Financeiro › Caixa › Modelos exclusivos, para o Conselho Fiscal). */
 export async function recibosDasIgrejas(): Promise<Resultado<ReciboDaIgreja[]>> {
-  const { data, error } = await cliente()
-    .from('recibos')
-    .select(CAMPOS)
-    .eq('origem', 'modelo_exclusivo')
-    .order('ano', { ascending: false })
-    .order('numero', { ascending: false })
-    .returns<ReciboDaIgreja[]>()
-  return error ? falha(error) : ok(data)
+  return todasAsLinhas((de, ate) =>
+    cliente()
+      .from('recibos')
+      .select(CAMPOS)
+      .eq('origem', 'modelo_exclusivo')
+      .order('ano', { ascending: false })
+      .order('numero', { ascending: false })
+      .range(de, ate)
+      .returns<ReciboDaIgreja[]>(),
+  )
 }
 
 /** Os recibos válidos dos modelos exclusivos (Financeiro › Caixa › Modelos exclusivos: o nº de cada modelo pago). */

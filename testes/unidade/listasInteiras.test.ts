@@ -37,6 +37,7 @@ const LEITURAS: { funcao: string; args?: unknown[]; caminho: string; unica: stri
     unica: 'igreja',
     linha: (n) => ({ igreja: `Igreja de Teste ${String(n).padStart(4, '0')}`, vencido: n % 5 }),
   },
+  { funcao: 'recibosDasIgrejas', caminho: 'recibos', unica: 'id', linha: (n) => ({ id: id(n), ano: 2026 + (n % 3), numero: Math.ceil(n / 3) }) },
   { funcao: 'listarInscricoes', args: [id(1)], caminho: 'evento_inscricoes', unica: 'numero', linha: (n) => ({ id: id(n), numero: n }) },
 ]
 
@@ -96,6 +97,7 @@ describe('as listas que passam de mil linhas (#224)', () => {
        export { listarIgrejas, igrejasParaEscolher } from './src/dados/cadastros'
        export { situacaoDasIgrejas, documentosParaConferir } from './src/dados/igrejas'
        export { contribuicoesPorIgreja } from './src/dados/prestacao'
+       export { recibosDasIgrejas } from './src/dados/recibos'
        export { listarInscricoes } from './src/dados/eventos'`,
       { VITE_SUPABASE_URL: 'https://aaaaaaaaaaaaaaaaaaaa.supabase.co', VITE_SUPABASE_PUBLISHABLE_KEY: 'chave-de-mentira' },
     )
