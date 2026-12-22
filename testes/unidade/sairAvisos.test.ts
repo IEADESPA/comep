@@ -475,6 +475,66 @@ describe('os avisos deste aparelho: ao sair do sistema (#101) e ao parar de rece
     assert.equal(await chegaUmAviso(), 1)
   })
 
+  it('a saída vale desde o toque no "Sair": o aviso que chega enquanto o banco não responde não aparece (#210)', async () => {
+    await entrar()
+    respostas[CANCELAR] = 'sem resposta'
+    cancelarNoNavegador = recusar
+    mock.timers.enable({ apis: ['setTimeout'] })
+    void tela?.atual.props.value.sair()
+    await andar()
+    assert.equal(situacao(), 'logado')
+    assert.equal(await chegaUmAviso(), 0)
+    await passar(3000)
+    assert.equal(situacao(), 'deslogado')
+  })
+
+  it('quem entra com o navegador lento para cancelar: volta a receber só depois do cancelamento, com a inscrição nova (#210)', async () => {
+    await entrar()
+    await sairSemInternet()
+    cancelarNoNavegador = async () => {
+      await andar()
+      return aceitar()
+    }
+    await entrarDeNovo()
+    for (let i = 0; i < 5; i++) await andar()
+    assert.deepEqual(registros().map((p) => p.corpo.p_endpoint), [`${ENDERECO}-de-novo`])
+    assert.equal(inscrito, `${ENDERECO}-de-novo`)
+    assert.equal(await chegaUmAviso(), 1)
+  })
+
+  it('quem entra com o navegador que não responde ao cancelamento: a volta dos avisos espera no máximo 3 segundos (#210)', async () => {
+    await entrar()
+    const semResposta = () => new Promise<boolean>(() => {})
+    await sairSemInternet(semResposta)
+    mock.timers.enable({ apis: ['setTimeout'] })
+    assert.equal(await entrarDeNovo(), false)
+    await passar(3000)
+    assert.equal(registros().length, 1)
+  })
+
+  it('quem entra de novo e o navegador devolve o mesmo endereço de antes: os avisos aparecem (#210)', async () => {
+    const deVerdade = registro.pushManager.subscribe
+    registro.pushManager.subscribe = async () => inscricao((inscrito = ENDERECO))
+    try {
+      await entrarESair()
+      assert.equal(inscrito, null)
+      assert.equal(await entrarDeNovo(), true)
+      assert.equal(inscrito, ENDERECO)
+      assert.equal(await chegaUmAviso(), 1)
+    } finally {
+      registro.pushManager.subscribe = deVerdade
+    }
+  })
+
+  it('"Parar de receber" não é sair: quem para com o navegador recusando e ativa de novo vê os avisos (#210)', async () => {
+    await entrar()
+    cancelarNoNavegador = recusar
+    await tocar('Parar de receber neste aparelho')
+    assert.equal(inscrito, ENDERECO)
+    assert.equal((await m.ativarNoAparelho('p-ficticia')).estado, 'ativo')
+    assert.equal(await chegaUmAviso(), 1)
+  })
+
   it('quem nunca ligou os avisos neste aparelho sai na hora, sem pedido a mais ao banco', async () => {
     permissao = 'default'
     inscrito = null

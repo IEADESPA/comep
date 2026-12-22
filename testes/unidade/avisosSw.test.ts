@@ -88,6 +88,10 @@ describe('o service worker dos avisos no celular', () => {
     await sw.receber(AVISO)
     assert.equal(sw.mostrados.length, 1)
     assert.equal(inscrito, ESTE)
+    // no próprio site de teste, ela vale
+    const swDeTeste = serviceWorkerDeMentira(registro(TESTE), caixas)
+    await swDeTeste.receber(AVISO)
+    assert.deepEqual(swDeTeste.mostrados, [])
   })
 
   it('a inscrição nova, de quem entrou depois, recebe normalmente', async () => {
