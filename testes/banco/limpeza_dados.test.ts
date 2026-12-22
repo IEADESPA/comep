@@ -348,6 +348,7 @@ describe('A limpeza dos dados de quem saiu (#97)', () => {
       ['a retirada foi arquivada', "update public.pedidos_titular set arquivado_em = now() where pessoa_id = $1 and tipo = 'retirada'", 'sem_retirada'],
       ['pediu a retirada outra vez, sem resposta', titular('retirada', 'pendente'), 'pedido_pendente'],
       ['pediu outra vez e desistiu', titular('retirada', 'desistiu'), 'desistiu'],
+      ['tinha desistido de um pedido mais antigo', `insert into public.pedidos_titular (pessoa_id, tipo, texto, situacao, resposta, respondido_em, criado_em) values ($1, 'retirada', 'Texto', 'desistiu', 'Resposta', ${antes}, ${antes})`, null],
       ['pediu depois a exclusão, e foi recusada', titular('exclusao', 'recusado'), 'desistiu'],
       ['pediu depois a exclusão, e foi atendida', titular('exclusao', 'atendido'), null],
       ['tem pedido de exclusão sem resposta', titular('exclusao', 'pendente'), 'pedido_pendente'],
@@ -402,12 +403,14 @@ describe('A limpeza dos dados de quem saiu (#97)', () => {
     it('quem tinha um pedido de associação aberto, foi aprovado depois da retirada e saiu por outro motivo: nunca', async () => {
       await seFosse(async () => {
         const c = await pessoa()
-        await direto("update public.associados set situacao = 'desligado', arquivado_em = null where pessoa_id = $1", [c.id])
+        // dentro de uma transação, now() não anda: tudo o que veio até a resposta passa para antes de hoje
+        await direto("update public.pedidos_titular set respondido_em = now() - interval '1 day' where id = $1", [c.retirada])
+        for (const [tabela, quando] of [['associados', 'criado_em'], ['perfis_acesso', 'criado_em'], ['auditoria', 'ocorrido_em']])
+          await direto(`update public.${tabela} set ${quando} = '2021-01-01'`)
+        assert.deepEqual(await impedimentos(c.id), [], 'antes de voltar, estava pronta')
         // voltou e saiu pela tela: os gatilhos gravam na auditoria
         await db.query("update public.associados set situacao = 'ativo' where pessoa_id = $1", [c.id])
         await db.query("update public.associados set situacao = 'desligado' where pessoa_id = $1", [c.id])
-        // dentro de uma transação, now() não anda: a resposta foi antes
-        await direto("update public.pedidos_titular set respondido_em = now() - interval '1 day' where id = $1", [c.retirada])
         assert.deepEqual(await impedimentos(c.id, 4000), ['voltou'])
       })
     })
@@ -595,6 +598,20 @@ describe('A limpeza dos dados de quem saiu (#97)', () => {
         assert.deepEqual(avisos.map((x) => x.pessoa_id).sort(), [await pessoaDe(presidencia), await pessoaDe(secretaria)].sort())
         assert.match(avisos[0].texto, /para 1 pessoa\b/)
         for (const s of [c.id, ...c.segredos, 'Fictício']) assert.ok(!JSON.stringify(avisos[0].texto).includes(s))
+      })
+    })
+
+    it('a conferência que o banco deixa para o fim da transação também conta como falha daquela pessoa, e não derruba a rodada', async () => {
+      await seFosse(async () => {
+        const [c, d] = [await pessoa(), await pessoa()]
+        await db.exec(`
+          create function interno.tardia() returns trigger language plpgsql as $$ begin raise exception 'tarde demais'; end $$;
+          create constraint trigger tardia after update on public.evento_inscricoes deferrable initially deferred
+            for each row when (old.pessoa_id = '${c.id}') execute function interno.tardia()`)
+        const r = await rodar()
+        assert.deepEqual([r.apagadas, r.falhas], [1, 1])
+        assert.notDeepEqual(await dadosDe(c.id), {})
+        assert.deepEqual(await dadosDe(d.id), {})
       })
     })
 

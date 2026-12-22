@@ -376,6 +376,8 @@ begin
      where t.pessoa_id = p_pessoa and t.tipo = 'retirada' and t.situacao = 'atendido' and t.arquivado_em is null
      order by t.criado_em desc, t.id desc limit 1),
     v_dados);
+  -- as conferências que o banco guarda para o fim da transação rodam já: se uma falhar, só esta pessoa volta atrás
+  set constraints all immediate;
   perform set_config('comep.limpeza_de', '', true);
   return v_dados;
 end;
