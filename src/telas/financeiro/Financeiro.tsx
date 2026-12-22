@@ -18,7 +18,7 @@ import { CobrancasDoAno } from './CobrancasDoAno'
 import { ReajustarCobrancas } from './ReajustarCobrancas'
 import { ContribuicoesPorIgreja, PainelContribuicoes, ValoresEPlanos } from './Contribuicoes'
 import { DespesasDecididas, DespesasEsperando } from './Despesas'
-import { ModelosExclusivosNoCaixa } from './ModelosExclusivos'
+import { ModelosExclusivosNoCaixa, RecibosDosModelosExclusivos } from './ModelosExclusivos'
 import { OrcamentoPorCategoria, PlanoAnual } from './Orcamento'
 import { PrestacaoBalanco, PrestacaoExercicio, PrestacaoMesAMes } from './PrestacaoContas'
 
@@ -127,8 +127,8 @@ const TELAS: Record<string, Tela> = {
     funcao: 'Caixa',
     titulo: 'Modelos exclusivos',
     // sem a linha de baixo, como no desenho da rodada 43 (tela 10.15): o cartão "De onde sai o recibo da igreja" explica
-    soQuemOpera: true,
-    conteudo: (c) => <ModelosExclusivosNoCaixa igrejasEmQueSouParte={c.igrejasEmQueSouParte} concluir={c.concluir} />,
+    conteudo: (c) =>
+      c.opera ? <ModelosExclusivosNoCaixa igrejasEmQueSouParte={c.igrejasEmQueSouParte} concluir={c.concluir} /> : <RecibosDosModelosExclusivos />,
   },
   despesas: {
     funcao: 'Despesas a autorizar',

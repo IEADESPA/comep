@@ -16,6 +16,7 @@ const OUTROS_CPFS = ['12345678909', '98765432100', '39053344705', '71428793860',
 describe('Revisão geral da Fase 3 — correções', () => {
   let db: PGlite
   let secretaria: string
+  let presidencia: string
   let ministro: string
   let outro: string
   let fiscal: string
@@ -52,6 +53,8 @@ describe('Revisão geral da Fase 3 — correções', () => {
     admin = await criarUsuario(db, 'admin@teste.local', 'Administrador Técnico')
     estranho = await criarUsuario(db, 'estranho@teste.local', 'Login Novo Sem Perfil')
     await darPerfil(db, secretaria, 'secretaria')
+    presidencia = await criarUsuario(db, 'presidencia@teste.local', 'Presidência de Teste')
+    await darPerfil(db, presidencia, 'presidencia')
     await darPerfil(db, fiscal, 'conselho_fiscal')
     await darPerfil(db, tesoureiro, 'tesouraria')
     await darPerfil(db, admin, 'admin_tecnico')
@@ -88,8 +91,10 @@ describe('Revisão geral da Fase 3 — correções', () => {
 
     it('a auditoria guarda CPF e filiação mascarados (mostra que mudou, não o valor)', async () => {
       assert.equal(await gravar(secretaria, pessoaMinistro, { cpf: CPF_B }), 'ok')
+      // quem lê a auditoria é a presidência; o administrador técnico, nem a linha (22/12/2026)
+      assert.deepEqual((await chamar(admin, "select id from public.auditoria where tabela = 'pessoas'")).rows, [])
       const r = await chamar(
-        admin,
+        presidencia,
         "select dados_antes ->> 'cpf' as antes, dados_depois ->> 'cpf' as depois, dados_depois ->> 'nome_mae' as mae from public.auditoria where tabela = 'pessoas' and registro_id = $1 order by id",
         [pessoaMinistro],
       )

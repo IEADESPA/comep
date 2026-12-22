@@ -45,6 +45,8 @@ describe('O recibo do pagamento (10.11)', () => {
   let tesouraria: string
   let presidencia: string
   let secretaria: string
+  let conselho: string
+  let tecnico: string
   let ministro: string
   let outroMinistro: string
   let pessoaMinistro: string
@@ -84,6 +86,10 @@ describe('O recibo do pagamento (10.11)', () => {
     await darPerfil(db, tesouraria, 'tesouraria')
     await darPerfil(db, presidencia, 'presidencia')
     await darPerfil(db, secretaria, 'secretaria')
+    conselho = await criarUsuario(db, 'conselho@recibo.local', 'Conselheiro Fictício do Recibo')
+    await darPerfil(db, conselho, 'conselho_fiscal')
+    tecnico = await criarUsuario(db, 'tecnico@recibo.local', 'Técnico Fictício do Recibo')
+    await darPerfil(db, tecnico, 'admin_tecnico')
     pessoaMinistro = (await um<{ id: string }>('select id from public.pessoas where usuario_id = $1', [ministro])).id
     pessoaOutro = (await um<{ id: string }>('select id from public.pessoas where usuario_id = $1', [outroMinistro])).id
     for (const p of [pessoaMinistro, pessoaOutro]) {
@@ -242,13 +248,14 @@ describe('O recibo do pagamento (10.11)', () => {
   })
 
   describe('quem lê e quem mexe', () => {
-    it('o ministro lê os dele; a tesouraria e a presidência leem todos; outro ministro e a secretaria, nenhum', async () => {
+    it('o ministro lê os dele; a tesouraria, a presidência e o Conselho Fiscal leem todos; outro ministro, a secretaria e o administrador técnico, nenhum', async () => {
       const dele = await linhas<{ pessoa_id: string }>(ministro, 'select pessoa_id from public.recibos')
       assert.ok(dele.length > 0 && dele.every((x) => x.pessoa_id === pessoaMinistro))
       const total = (await um<{ n: number }>('select count(*)::int as n from public.recibos')).n
       assert.equal((await linhas(tesouraria, 'select id from public.recibos')).length, total)
       assert.equal((await linhas(presidencia, 'select id from public.recibos')).length, total)
-      assert.equal((await linhas(secretaria, 'select id from public.recibos')).length, 0)
+      assert.equal((await linhas(conselho, 'select id from public.recibos')).length, total)
+      for (const quem of [secretaria, tecnico]) assert.equal((await linhas(quem, 'select id from public.recibos')).length, 0)
       const doOutro = await linhas<{ pessoa_id: string }>(outroMinistro, 'select pessoa_id from public.recibos')
       assert.ok(doOutro.every((x) => x.pessoa_id === pessoaOutro))
       await assert.rejects(chamar(null, 'select id from public.recibos'), erroComCodigo(SEM_PERMISSAO))
@@ -258,6 +265,10 @@ describe('O recibo do pagamento (10.11)', () => {
       const r = (await um<{ id: string }>('select id from public.recibos limit 1')).id
       await assert.rejects(chamar(tesouraria, "update public.recibos set valor = 1 where id = $1", [r]), erroComCodigo(SEM_PERMISSAO))
       await assert.rejects(chamar(tesouraria, 'delete from public.recibos where id = $1', [r]), erroComCodigo(SEM_PERMISSAO))
+      // o Conselho Fiscal só vê (22/12/2026)
+      await assert.rejects(chamar(conselho, 'update public.recibos set valor = 1 where id = $1', [r]), erroComCodigo(SEM_PERMISSAO))
+      await assert.rejects(chamar(conselho, 'delete from public.recibos where id = $1', [r]), erroComCodigo(SEM_PERMISSAO))
+      await assert.rejects(chamar(conselho, 'insert into public.recibos (ano, numero) values (2026, 9999)'), erroComCodigo(SEM_PERMISSAO))
       await assert.rejects(db.query('update public.recibos set numero = 999 where id = $1', [r]), erroComCodigo(BLOQUEADO_PELO_BANCO))
       await assert.rejects(db.query('update public.recibos set valor = 1 where id = $1', [r]), erroComCodigo(BLOQUEADO_PELO_BANCO))
       await assert.rejects(db.query("update public.recibos set nome = 'Outro' where id = $1", [r]), erroComCodigo(BLOQUEADO_PELO_BANCO))
