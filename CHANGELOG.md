@@ -76,6 +76,7 @@ Depois da reunião de 14/12/2026:
 - **As ferramentas que montam o site foram atualizadas** (manutenção das dependências): nada muda nas telas nem no uso.
 - **Sair do sistema desliga os avisos do aparelho mesmo sem internet** (issue #210): ao sair, o aparelho deixa de mostrar os avisos mesmo que a internet falhe nessa hora. Quem entra de novo nele volta a receber os seus, como antes.
 - **O prazo de 30 dias conectado vale também no servidor** (issue #206): passados 30 dias da entrada num aparelho, o servidor também encerra a conexão. Para quem usa, nada muda: a tela "Entrar" explica, e é só entrar de novo.
+- **A explicação dos 30 dias também com a tela "Entrar" já aberta** (issue #206): quem abre "Entrar" sem internet, depois de passados os 30 dias, vê a explicação assim que a internet volta, sem precisar recarregar a tela.
 
 Da Onda 1, que não vai à produção na semana da reunião:
 
