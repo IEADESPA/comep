@@ -772,8 +772,10 @@ begin
                'nome', p.nome,
                'perfil', pa.perfil,
                'valido_ate', pa.valido_ate,
-               -- o último de Presidência: chega a data, e ele continua
-               'nao_sai', pa.valido_ate is not null and interno.perfil_vale(pa, greatest(pa.valido_ate, current_date) + 1),
+               -- chega a data, e o acesso continua: o último de Presidência, ou o cargo em vigor que dá o mesmo perfil
+               'nao_sai', pa.valido_ate is not null
+                 and (interno.perfil_vale(pa, greatest(pa.valido_ate, current_date) + 1)
+                      or interno.cargo_da_o_perfil(pa.pessoa_id, pa.perfil, greatest(pa.valido_ate, current_date) + 1)),
                'deixou', case when m.id is not null and not pa.saida_revista
                               then jsonb_build_object('cargo', interno.nome_do_cargo(m.cargo), 'em', coalesce(m.encerrado_em, m.fim)) end
              ) order by pa.valido_ate nulls last, p.nome, pa.id)

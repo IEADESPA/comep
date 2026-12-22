@@ -4,7 +4,7 @@
 //   * só a presidência dá e tira (como antes); só a quem já tem acesso ao sistema; os 4 perfis da tela;
 //   * o "Administrador técnico" não se dá nem se tira pela tela nem pela API: só a IEADESPA, pelo banco (Q11, S9-06;
 //     o tirar, decisão de 28/11/2026);
-//   * o perfil dado à mão entra sem prazo (Q10): nada de "até quando" no banco por enquanto;
+//   * o perfil dado à mão entrava sem prazo (Q10); desde a #102, tem data (testes/banco/perfis_com_data.test.ts);
 //   * quem sai do COMEP (desligamento ou falecimento) perde as linhas dos perfis dados à mão (S9-10), sem derrubar o
 //     último perfil de Presidência;
 //   * o portão de 28/11/2026: a API não grava direto em perfis_acesso (dar e tirar só pelas funções, I-1 e T-1), e o

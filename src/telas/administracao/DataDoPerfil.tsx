@@ -188,7 +188,7 @@ export function JanelaDeixouOCargo({ linha, prazo, prazos, aoFechar, aoGuardar }
         <p className="perfis-saida">
           O cargo terminou em {formatarData(prazo.deixou?.em)}. O perfil <strong>{nome}</strong> foi dado à mão e não sai com o cargo
           {prazo.nao_sai ? (
-            ': é o último de Presidência e não sai sozinho.'
+            ': ele não sai sozinho.'
           ) : (
             <>
               : vai até <strong>{formatarData(prazo.valido_ate)}</strong> e sai sozinho.

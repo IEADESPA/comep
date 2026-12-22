@@ -1420,6 +1420,7 @@ sim e foi corrigido).
 
 **Decisões do presidente (27/11/2026) e como ficaram na tela:**
 
+- (Até a issue #102, de 22/12/2026, que pôs a data em todo perfil dado à mão: tela 32.3.)
 - O perfil dado à mão fica SEM prazo no lançamento, e a presidência revê a lista em 31/01/2027 (o "até quando"
   obrigatório vem depois). A coluna "Até quando" diz "sem prazo"; no "Dar um perfil", o lugar do "Até quando" diz
   "Sem prazo por enquanto: a presidência revê esta lista em 31/01/2027."; o cartão do lado e a nota do celular dizem

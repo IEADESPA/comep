@@ -14,7 +14,7 @@ export type PrazoDoPerfil = {
   perfil: Perfil
   /** o último dia em que vale; null = ainda sem data */
   valido_ate: string | null
-  /** o último de Presidência: chega a data, e ele continua */
+  /** chega a data, e o acesso continua: o último de Presidência, ou o cargo em vigor que dá o mesmo perfil */
   nao_sai: boolean
   /** deixou o cargo, e a presidência ainda não decidiu */
   deixou: { cargo: string; em: string } | null
@@ -191,7 +191,7 @@ export function avisosDosPerfis(prazos: Pick<PrazosDosPerfis, 'hoje' | 'perfis'>
     const ate = formatarData(p.valido_ate)
     const vence = venceEm(p.valido_ate, prazos.hoje)
     if (p.deixou) {
-      const texto = `O perfil ${NOME[p.perfil]}, dado à mão, ${p.nao_sai ? 'é o último e não sai sozinho' : `sai sozinho em ${ate}`}.`
+      const texto = `O perfil ${NOME[p.perfil]}, dado à mão, ${p.nao_sai ? 'não sai sozinho' : `sai sozinho em ${ate}`}.`
       itens.push({ id: p.id, deixou: true, forte: `${p.nome} deixou o cargo de ${p.deixou.cargo}.`, texto })
     } else if (vence && !p.nao_sai) {
       itens.push({ id: p.id, deixou: false, forte: `O perfil de ${p.nome} ${vence}.`, texto: `${NOME[p.perfil]}, até ${ate}. A pessoa também foi avisada.` })

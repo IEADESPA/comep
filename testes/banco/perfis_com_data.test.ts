@@ -526,10 +526,14 @@ describe('Os perfis com data (#102)', () => {
       await c.instalar('lucas', 'secretaria', dia(-1))
       await c.instalar('tecnico', 'admin_tecnico')
       await c.encerrar(await c.mandato('carlos', 'primeiro_tesoureiro', dia(-300), dia(100)), dia(0))
+      // o cargo em vigor dá o mesmo perfil: chega a data, e o acesso continua
+      const u = await c.instalar('rute', 'secretaria', dia(5))
+      await c.mandato('rute', 'primeiro_secretario', dia(-10), dia(100))
       type Prazos = { hoje: string; marcar_ate: string; fim_do_mandato: string; data_maxima: string; perfis: Record<string, unknown>[] }
       const { r } = await c.chamar<{ r: Prazos }>('paulo', 'select public.prazos_dos_perfis() as r')
       assert.deepEqual([r.hoje, r.marcar_ate, r.fim_do_mandato, r.data_maxima], [dia(0), '2027-01-31', dia(100), dia(100)])
       assert.deepEqual(r.perfis.map((x) => [x.id, x.nome, x.perfil, x.valido_ate, x.nao_sai, x.deixou]), [
+        [u, 'Rute Fictícia', 'secretaria', dia(5), true, null],
         [t, 'Carlos Fictício', 'tesouraria', dia(7), false, { cargo: '1º tesoureiro', em: dia(0) }],
         [p, 'Paulo Fictício', 'presidencia', dia(30), true, null],
         [s, 'José Inventado', 'conselho_fiscal', null, false, null],

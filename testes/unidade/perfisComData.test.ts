@@ -131,6 +131,6 @@ describe('o que aparece no Início da presidência', () => {
   })
   it('quem deixou o cargo e tem o último de Presidência: o Início não promete que ele sai sozinho', () => {
     const [item] = avisosDosPerfis(prazos([prazo({ perfil: 'presidencia', valido_ate: '2027-01-17', nao_sai: true, deixou: { cargo: 'presidente', em: '2027-01-10' } })]), 'p-eu')
-    assert.equal(item.texto, 'O perfil Presidência, dado à mão, é o último e não sai sozinho.')
+    assert.equal(item.texto, 'O perfil Presidência, dado à mão, não sai sozinho.')
   })
 })

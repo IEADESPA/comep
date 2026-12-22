@@ -122,6 +122,7 @@ Da Onda 1 (a produção até 23/12/2026, depois da reunião):
 - **A Auditoria do administrador técnico** mostra que houve uma mudança, onde e quando, e procura pelo assunto. A presidência continua com o registro inteiro.
 - **Quem arquiva a ficha de um ministro é sempre outra pessoa:** na própria ficha, uma frase explica isso no lugar do botão.
 - **Quem é da diretoria e quer sair** lê a quem pedir: à presidência.
+- **Todo perfil de acesso dado à mão tem data** (issue #102): em Administração › Perfis de acesso, a presidência escolhe até quando vai o perfil, no máximo até o fim do mandato, e pode mudar a data depois, com o motivo. No dia seguinte à data, o perfil deixa de valer sozinho; a pessoa e a presidência são avisadas 7 dias antes, no sino e no Início. Quem deixa um cargo da Diretoria perde em até 7 dias o perfil dado à mão, se a presidência não decidir antes. Ninguém perde o acesso com esta mudança: quem já tem perfil fica sem data até a presidência marcar, até 31/01/2027; depois disso, vale o fim do mandato. O último perfil de Presidência nunca sai sozinho.
 
 Mudanças feitas na configuração da produção, sem versão nova (decisões do presidente): a cobrança passou a começar em
 01/04/2027, e a carga inicial dos associados vai até a AGO de 28/04/2027 (07/12/2026).
