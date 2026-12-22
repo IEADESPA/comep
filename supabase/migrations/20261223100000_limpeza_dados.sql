@@ -141,6 +141,7 @@ set search_path = ''
 as $$
 declare
   v_retirada public.pedidos_titular;
+  v_desde    timestamptz;
   v_hoje     date := interno.hoje_comep(p_agora);
   v_lista    text[] := '{}';
 begin
@@ -154,33 +155,37 @@ begin
   elsif v_retirada.situacao is distinct from 'atendido' then
     v_lista := v_lista || 'sem_retirada'::text;
   else
+    -- Os 30 dias contam da resposta; de quem nunca foi associado (só tem o pedido de associação), do dia em que pediu, porque não há
+    -- desligamento a decidir (coordenação, 22/12/2026)
+    v_desde := case when exists (select 1 from public.associados a where a.pessoa_id = p_pessoa)
+                    then v_retirada.respondido_em else v_retirada.criado_em end;
     if exists (
       select 1 from public.pedidos_titular t
-      where t.pessoa_id = p_pessoa and t.arquivado_em is null and t.situacao in ('desistiu', 'recusado') and t.respondido_em > v_retirada.respondido_em
+      where t.pessoa_id = p_pessoa and t.arquivado_em is null and t.situacao in ('desistiu', 'recusado') and t.respondido_em > v_desde
     ) then
       v_lista := v_lista || 'desistiu'::text;
     end if;
-    if interno.hoje_comep(v_retirada.respondido_em) + 30 > v_hoje then
+    if interno.hoje_comep(v_desde) + 30 > v_hoje then
       v_lista := v_lista || 'prazo'::text;
     end if;
-    -- Voltou: o que aconteceu DEPOIS da resposta, e não só a situação de hoje. Quem voltou e saiu outra vez, por outro motivo, não
+    -- Voltou: o que aconteceu DEPOIS desse dia, e não só a situação de hoje. Quem voltou e saiu outra vez, por outro motivo, não
     -- pediu para apagar os dados dessa volta. (O desligamento da própria retirada tem a mesma hora da resposta: por isso o ">".)
-    if exists (select 1 from public.associados a where a.pessoa_id = p_pessoa and a.criado_em > v_retirada.respondido_em)
+    if exists (select 1 from public.associados a where a.pessoa_id = p_pessoa and a.criado_em > v_desde)
        or exists (
          select 1 from public.auditoria x
          where x.tabela = 'associados'
            and coalesce(x.dados_depois ->> 'pessoa_id', x.dados_antes ->> 'pessoa_id') = p_pessoa::text
            and x.dados_depois ->> 'situacao' = 'ativo'
-           and x.ocorrido_em > v_retirada.respondido_em)
-       or exists (select 1 from public.perfis_acesso f where f.pessoa_id = p_pessoa and f.criado_em > v_retirada.respondido_em)
-       or exists (select 1 from public.mandatos m where m.pessoa_id = p_pessoa and m.criado_em > v_retirada.respondido_em)
-       or exists (select 1 from public.termo_aceites t where t.pessoa_id = p_pessoa and t.aceito_em > v_retirada.respondido_em)
+           and x.ocorrido_em > v_desde)
+       or exists (select 1 from public.perfis_acesso f where f.pessoa_id = p_pessoa and f.criado_em > v_desde)
+       or exists (select 1 from public.mandatos m where m.pessoa_id = p_pessoa and m.criado_em > v_desde)
+       or exists (select 1 from public.termo_aceites t where t.pessoa_id = p_pessoa and t.aceito_em > v_desde)
        or exists (
          select 1 from public.pedidos_associacao p
          where p.pessoa_id = p_pessoa
-           and (p.criado_em > v_retirada.respondido_em
-                or p.enviado_em > v_retirada.respondido_em
-                or (p.situacao = 'aprovado' and p.decisao_em > v_retirada.respondido_em))) then
+           and (p.criado_em > v_desde
+                or p.enviado_em > v_desde
+                or (p.situacao = 'aprovado' and p.decisao_em > v_desde))) then
       v_lista := v_lista || 'voltou'::text;
     end if;
   end if;

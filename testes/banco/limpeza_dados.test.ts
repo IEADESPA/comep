@@ -412,6 +412,52 @@ describe('A limpeza dos dados de quem saiu (#97)', () => {
         await db.query("update public.associados set situacao = 'ativo' where pessoa_id = $1", [c.id])
         await db.query("update public.associados set situacao = 'desligado' where pessoa_id = $1", [c.id])
         assert.deepEqual(await impedimentos(c.id, 4000), ['voltou'])
+        // a volta também dá o perfil de ministro; sem contar com ele, a auditoria sozinha prova a volta
+        await direto("update public.perfis_acesso set criado_em = '2021-01-01'")
+        assert.deepEqual(await impedimentos(c.id, 4000), ['voltou'])
+      })
+    })
+
+    it('até o 29º dia, mesmo ligada, nada muda, nem o login: dá para entrar e voltar atrás', async () => {
+      await seFosse(async () => {
+        await db.exec('update interno.limpeza_config set ligada = true')
+        const antes = await fotografia()
+        assert.equal((await rodar(29)).apagadas, 0)
+        assert.deepEqual(diferenca(antes, await fotografia()), { novas: [], sumiram: [], mudou: [] })
+      })
+    })
+
+    it('voltou atrás nos 30 dias: a exclusão para na hora, antes de a secretaria desfazer o desligamento; um pedido novo, depois, vale', async () => {
+      await seFosse(async () => {
+        await db.exec('update interno.limpeza_config set ligada = true')
+        // "Mudei de ideia": o pedido atendido vira desistência
+        await db.query("update public.pedidos_titular set situacao = 'desistiu' where id = $1", [a.retirada])
+        assert.deepEqual(await impedimentos(a.id, 4000), ['desistiu'])
+        // a secretaria desfaz o desligamento: volta a ser associado ativo, com o mesmo número
+        await db.query("update public.associados set situacao = 'ativo' where pessoa_id = $1", [a.id])
+        assert.equal((await rodar(4000)).apagadas, 0)
+        assert.notDeepEqual(await dadosDe(a.id), {})
+        // meses depois, pede outra vez, e o pedido é atendido: valem os 30 dias deste
+        const nova = await retirar(a)
+        await responder(nova, true)
+        await direto("update public.pedidos_titular set criado_em = now() + interval '100 days', respondido_em = now() + interval '101 days' where id = $1", [nova])
+        assert.deepEqual(await impedimentos(a.id, 130), ['prazo'])
+        assert.deepEqual(await impedimentos(a.id, 131), [])
+      })
+    })
+
+    it('quem está só no pedido de associação: os 30 dias contam do dia em que pediu, e não do dia da resposta', async () => {
+      await seFosse(async () => {
+        await direto('delete from public.associados where pessoa_id = $1', [a.id])
+        await direto('delete from public.perfis_acesso where pessoa_id = $1', [a.id])
+        await direto("update public.auditoria set ocorrido_em = '2021-01-01'")
+        await direto("update public.pedidos_associacao set criado_em = '2021-01-01', enviado_em = '2021-01-01', decisao_em = '2021-01-01' where pessoa_id = $1", [a.id])
+        await direto("update public.pedidos_titular set criado_em = now() - interval '12 days' where id = $1", [a.retirada])
+        assert.deepEqual(await impedimentos(a.id, 17), ['prazo'])
+        assert.deepEqual(await impedimentos(a.id, 18), [])
+        // mandou o pedido de associação de novo entre os dois dias: voltou atrás
+        await direto("update public.pedidos_associacao set enviado_em = now() - interval '5 days' where pessoa_id = $1", [a.id])
+        assert.deepEqual(await impedimentos(a.id, 18), ['voltou'])
       })
     })
   })
