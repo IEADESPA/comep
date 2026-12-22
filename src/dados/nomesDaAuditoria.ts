@@ -254,6 +254,7 @@ export const AREAS: Record<string, AreaDaAuditoria> = {
   pedidos_age: { onde: 'Assembleias', nome: 'Pedidos de assembleia', coisa: 'o pedido de assembleia[ “{titulo}”]', criar: 'Abriu {}', quando: daSituacao({ atingido: 'Completou as assinaturas d{}', atendido: 'Atendeu {}', cancelado: 'Cancelou {}' }) },
   pedido_age_assinaturas: { onde: 'Assembleias', nome: 'Assinaturas dos pedidos de assembleia', coisa: `a assinatura${daPessoa} no pedido de assembleia`, criar: 'Assinou o pedido de assembleia', quando: { retirada_em: 'Retirou {}', 'retirada_em=': 'Assinou de novo o pedido de assembleia' } },
   mandatos: { onde: 'Diretoria', nome: 'Mandatos', coisa: `o mandato${daPessoa}[ como {cargo}]`, quando: { encerrado_em: 'Encerrou {}' } },
+  mandatos_encerrados_vistos: { onde: 'Perfis de acesso', nome: 'Saídas de cargo já vistas', coisa: 'a saída de um cargo, para rever os perfis dados à mão' },
   comissoes: { onde: 'Comissões', nome: 'Comissões', coisa: 'a comissão[ {nome}]', criar: 'Criou {}', quando: { encerrada_em: 'Encerrou {}' } },
   comissao_membros: { onde: 'Comissões', nome: 'Membros das comissões', coisa: `a participação${daPessoa}[ na comissão {comissao_id}]`, quando: { ate: `Registrou a saída${daPessoa}[ da comissão {comissao_id}]` } },
   comissao_registros: { onde: 'Comissões', nome: 'Registros das comissões', coisa: 'o registro[ “{titulo}”][ da comissão {comissao_id}]', criar: 'Escreveu {}' },
@@ -299,8 +300,8 @@ export const AREAS: Record<string, AreaDaAuditoria> = {
     onde: 'Perfis de acesso',
     nome: 'Perfis de acesso',
     coisa: `o perfil[ {perfil}]${daPessoa}`,
-    criar: 'Deu o perfil[ {perfil}][ a {pessoa_id}]',
-    quando: { arquivado_em: 'Tirou {}', 'arquivado_em=': 'Devolveu o perfil[ {perfil}][ a {pessoa_id}]' },
+    criar: 'Deu o perfil[ {perfil}][ a {pessoa_id}][, até {valido_ate}]',
+    quando: { arquivado_em: 'Tirou {}', 'arquivado_em=': 'Devolveu o perfil[ {perfil}][ a {pessoa_id}]', valido_ate: 'Mudou a data d{} para {valido_ate}' },
   },
   dados_pagamento: { onde: 'Configurações', nome: 'Dados para pagar', coisa: 'os dados para pagar', unica: true },
   dados_comep: { onde: 'Configurações', nome: 'Dados do COMEP', coisa: 'o COMEP' },
@@ -410,7 +411,7 @@ export const CAMPOS: Record<string, string> = {
   prioridade: 'a ordem', regra: 'a regra de quem recebe', em_uso: 'a marca de modelo em uso', exclusivo_valor: 'o valor do modelo exclusivo', exclusivo_pago_em: 'a data do pagamento', modelo: 'o desenho',
   fim_mandato: 'o fim do mandato da diretoria', texto_verso: 'o texto do verso da credencial',
   // a administração
-  perfil: 'o perfil', motivo_retirada: 'o motivo da retirada', endereco_sede: 'o endereço da sede', whatsapp: 'o WhatsApp', instagram: 'o Instagram', facebook: 'o Facebook', youtube: 'o YouTube',
+  perfil: 'o perfil', 'perfis_acesso.valido_ate': 'a data em que o perfil acaba', motivo_data: 'o motivo da data', motivo_retirada: 'o motivo da retirada', endereco_sede: 'o endereço da sede', whatsapp: 'o WhatsApp', instagram: 'o Instagram', facebook: 'o Facebook', youtube: 'o YouTube',
   reunioes_mensais: 'o dia das reuniões mensais', assembleia_informada_em: 'a data em que a assembleia foi informada', dia_vencimento_mensal: 'o dia de vencimento da mensalidade', dia_vencimento_anual: 'o dia de vencimento da anuidade',
   prazo_taxa_inscricao: 'o prazo da taxa de inscrição', cobranca_automatica_desde: 'a data da cobrança automática', antecedencia_dias: 'a antecedência da convocação', meses_ago: 'os meses da assembleia ordinária',
   dia_minimo_ago: 'o primeiro dia da assembleia ordinária', minutos_segunda_chamada: 'o tempo até a segunda chamada', faltas_aviso: 'as faltas para avisar o associado', faltas_pauta: 'as faltas para o desligamento',
@@ -436,7 +437,7 @@ export const SO_DO_SISTEMA = new Set([
   'falhas', 'push_tentativas', 'conta_no_atingimento', 'atingido_por', 'valor_anterior', 'valor_novo', 'opcoes', 'roteiro_atual', 'evento_inscricoes.origem', 'sistema',
   'transferencia_id', 'cobranca_id', 'lancamento_id', 'exclusivo_lancamento_id', 'vinculo_id', 'titulo_pessoa_id', 'termo_id', 'versao_id', 'modelo_id', 'documento_id', 'recompoe_id', 'substitui_id',
   'diretoria_id', 'deliberacao_id', 'pauta_id', 'reajuste_id', 'orcamento_id', 'balanco_id', 'mes_id', 'emprestimo_id', 'pedidos_associacao.associado_id', 'balancos.resumo',
-  'pedidos_correcao_anexos.pedido_id', 'pedido_age_assinaturas.pedido_id', 'notas_da_secretaria.pedido_id', 'ministros_a_ligar.pedido_id',
+  'saida_mandato_id', 'saida_revista', 'mandatos_encerrados_vistos.mandato_id', 'pedidos_correcao_anexos.pedido_id', 'pedido_age_assinaturas.pedido_id', 'notas_da_secretaria.pedido_id', 'ministros_a_ligar.pedido_id',
 ])
 export const escondido = (tabela: string, coluna: string) => SO_DO_SISTEMA.has(coluna) || SO_DO_SISTEMA.has(`${tabela}.${coluna}`) || coluna.endsWith('_por')
 

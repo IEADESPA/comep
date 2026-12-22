@@ -74,10 +74,11 @@ export async function buscarMinhaConta(usuarioId: string): Promise<ResultadoCont
   }
   if (!data) return { tipo: 'sem_cadastro' }
 
-  // Os perfis do cargo (mandato em vigor) entram também; se o banco ainda não tiver a função, ficam os dados à mão.
+  // Os que valem hoje, dados à mão (na data) e do cargo (mandato em vigor), quem diz é o banco (#102); se ele ainda não tiver
+  // a função, ficam os dados à mão.
   // O secretário da igreja com o acesso de quem preside (rodada 36) ganha o perfil calculado `secretario_igreja`; quem
   // tem o acesso "Recibos" (rodada 43), o `tesouraria_igreja`.
-  const [doMandato, editar, recibos, parte] = await Promise.all([
+  const [osQueValem, editar, recibos, parte] = await Promise.all([
     cliente().rpc('meus_perfis'),
     cliente().rpc('minhas_igrejas_para_editar'),
     cliente().rpc('minhas_igrejas_dos_recibos'),
@@ -85,9 +86,9 @@ export async function buscarMinhaConta(usuarioId: string): Promise<ResultadoCont
   ])
   // Outro erro (sem internet, ou o servidor não respondeu a tempo): a conta fica em erro, com o "Tentar de novo". Com os
   // perfis a menos, o menu encolheria e o módulo aberto mostraria "Sem acesso" de engano (portão do tempo limite, I-2).
-  if ([doMandato.error, editar.error, recibos.error, parte.error].some((e) => e && !ehFuncaoQueFalta(e.code))) return { tipo: 'erro', mensagem: CADASTRO_NAO_CHEGOU }
-  const perfis = new Set<Perfil>(data.perfis_acesso.map((p) => p.perfil))
-  if (!doMandato.error) for (const p of (doMandato.data as string[] | null) ?? []) if ((PERFIS as readonly string[]).includes(p)) perfis.add(p as Perfil)
+  if ([osQueValem.error, editar.error, recibos.error, parte.error].some((e) => e && !ehFuncaoQueFalta(e.code))) return { tipo: 'erro', mensagem: CADASTRO_NAO_CHEGOU }
+  const valem = osQueValem.error ? data.perfis_acesso.map((p) => p.perfil) : ((osQueValem.data as string[] | null) ?? [])
+  const perfis = new Set<Perfil>(PERFIS.filter((p) => valem.includes(p)))
   if (!editar.error && ((editar.data as { papel: string }[] | null) ?? []).some((i) => i.papel === 'secretario')) perfis.add('secretario_igreja')
   if (!recibos.error && ((recibos.data as { papel: string }[] | null) ?? []).some((i) => i.papel === 'recibos')) perfis.add('tesouraria_igreja')
 

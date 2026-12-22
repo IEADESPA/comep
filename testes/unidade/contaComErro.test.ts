@@ -272,7 +272,8 @@ describe('com o cliente do aplicativo e um servidor de mentira: a conta de quem 
     pedidos = []
     respostas = {
       '/rest/v1/pessoas': { status: 200, corpo: [{ id: 'p-ficticia', nome: 'Irmã Fictícia', perfis_acesso: [{ perfil: 'secretaria' }] }] },
-      '/rest/v1/rpc/meus_perfis': { status: 200, corpo: ['presidencia'] },
+      // a função já soma os dados à mão e os do cargo
+      '/rest/v1/rpc/meus_perfis': { status: 200, corpo: ['presidencia', 'secretaria'] },
       '/rest/v1/rpc/minhas_igrejas_para_editar': { status: 200, corpo: [{ papel: 'secretario' }] },
       // a tesouraria da igreja (rodada 43, R1): o acesso "Recibos" que quem preside deu
       '/rest/v1/rpc/minhas_igrejas_dos_recibos': { status: 200, corpo: [{ papel: 'recibos' }] },
@@ -301,6 +302,12 @@ describe('com o cliente do aplicativo e um servidor de mentira: a conta de quem 
     const conta = await dados.buscarMinhaConta('u-ficticio')
     assert.equal(conta.tipo, 'ok')
     assert.deepEqual(conta.tipo === 'ok' && [...conta.conta.perfis].sort(), ['presidencia', 'secretaria', 'secretario_igreja', 'tesouraria_igreja'])
+  })
+
+  it('o perfil que venceu some da conta na hora: valem os que o banco diz, e não os da tabela (#102)', async () => {
+    respostas['/rest/v1/rpc/meus_perfis'] = { status: 200, corpo: ['ministro'] }
+    const conta = await dados.buscarMinhaConta('u-ficticio')
+    assert.deepEqual(conta.tipo === 'ok' && [...conta.conta.perfis].sort(), ['ministro', 'secretario_igreja', 'tesouraria_igreja'])
   })
 
   it('quem preside a igreja não ganha o perfil da tesouraria da igreja (ele já é presidente de igreja)', async () => {

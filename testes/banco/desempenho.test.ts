@@ -30,6 +30,9 @@ const atributos = async (db: PGlite, funcao: string) =>
     )
   ).rows[0]
 
+/** Quem gera o dia pega duas: a dos avisos e, desde a 20261223161000 (#102), a dos perfis de acesso, que também vencem na rotina. */
+const TRAVAS_DA_GERACAO = 2
+
 describe('Desempenho — o sino não pega a trava dos avisos do dia quando o dia já foi gerado', () => {
   let db: PGlite
   let ministro: string
@@ -60,7 +63,7 @@ describe('Desempenho — o sino não pega a trava dos avisos do dia quando o dia
   it('a primeira chamada do dia gera os avisos (com a trava) e marca o dia', async () => {
     await db.exec('update public.config_notificacoes set ultimo_dia_gerado = null where id')
     const r = await sino(ministro)
-    assert.equal(r.travas, 1)
+    assert.equal(r.travas, TRAVAS_DA_GERACAO)
     assert.equal(await diaGerado(), await hoje())
   })
 
@@ -76,7 +79,7 @@ describe('Desempenho — o sino não pega a trava dos avisos do dia quando o dia
   it('no dia seguinte (o dia gerado ficou para trás), a primeira chamada gera de novo, com a trava', async () => {
     await db.exec("update public.config_notificacoes set ultimo_dia_gerado = current_date - 1 where id")
     const r = await sino(ministro)
-    assert.equal(r.travas, 1)
+    assert.equal(r.travas, TRAVAS_DA_GERACAO)
     assert.equal(await diaGerado(), await hoje())
   })
 
@@ -84,7 +87,7 @@ describe('Desempenho — o sino não pega a trava dos avisos do dia quando o dia
     // a geração só pula o dia IGUAL ao de hoje; o sino tem de pensar do mesmo jeito
     await db.exec("update public.config_notificacoes set ultimo_dia_gerado = current_date + 1 where id")
     const r = await sino(ministro)
-    assert.equal(r.travas, 1)
+    assert.equal(r.travas, TRAVAS_DA_GERACAO)
     assert.equal(await diaGerado(), await hoje())
   })
 

@@ -61,6 +61,9 @@ test('o motivo de dar e de tirar um perfil aparece à parte', () => {
 })
 
 test('devolver um perfil é "a" alguém, como dar; tirar é "de" alguém', () => {
+  // a data (#102): dar com data, mudar a data e a data que o sistema marcou
+  assert.equal(frase(criou('perfis_acesso', { perfil: 'secretaria', pessoa_id: LUCAS, valido_ate: '2027-05-01' })), 'Deu o perfil Secretaria a Lucas Moraes, até 01/05/2027')
+  assert.equal(frase(mudou('perfis_acesso', { perfil: 'secretaria', pessoa_id: LUCAS }, { valido_ate: null }, { valido_ate: '2027-02-28' })), 'Mudou a data do perfil Secretaria de Lucas Moraes para 28/02/2027')
   const volta = mudou('perfis_acesso', { perfil: 'secretaria', pessoa_id: LUCAS }, { arquivado_em: '2026-12-01T12:00:00Z' }, { arquivado_em: null })
   assert.equal(frase(volta), 'Devolveu o perfil Secretaria a Lucas Moraes')
   assert.equal(frase(volta, {}), 'Devolveu o perfil Secretaria')
