@@ -365,6 +365,15 @@ describe('Os nomes do Financeiro e do Conselho Fiscal: o mesmo resultado de ante
     assert.deepEqual(await feitio(), feitioAntes)
   })
 
+  it('os nomes do caixa, pedidos direto à função: só para quem os via, e só quem lançou ou autorizou', async () => {
+    const doCaixa = new Set(linhas(antes, 'o caixa', 'o banco').flatMap((l) => [l.lancado_por_id, l.autorizado_por_id]).filter(Boolean))
+    for (const quem of quemLe().filter((q) => q !== 'visitante')) {
+      const r = (await lerComo(quem, 'select id from interno.pessoas_do_caixa()')) as { id: string }[]
+      if (VEEM_OS_NOMES.includes(quem) || quem === 'o banco') assert.ok([...doCaixa].every((id) => r.some((p) => p.id === id)), quem)
+      else assert.deepEqual(r, [], quem)
+    }
+  })
+
   it('as funções novas: só quem tem login executa, com o search_path vazio, e só leem', async () => {
     const r = await db.query(`
       select p.oid::regprocedure::text as nome, p.prosecdef as como_dono, p.provolatile as v, 'search_path=""' = any (p.proconfig) as caminho,
@@ -376,6 +385,9 @@ describe('Os nomes do Financeiro e do Conselho Fiscal: o mesmo resultado de ante
       { nome: 'interno.pessoas_do_caixa()', como_dono: true, ...nova },
       { nome: 'nomes_no_financeiro(uuid[])', como_dono: false, ...nova },
     ])
+    // com uma pessoa conferindo quase tudo, sem isto o Postgres percorre a tabela inteira para cada id que não está nela
+    const { ajustes } = await um<{ ajustes: string[] }>("select proconfig as ajustes from pg_proc where oid = 'interno.nomes_no_financeiro(uuid[])'::regprocedure")
+    assert.ok(ajustes.includes('enable_seqscan=off'))
   })
 
   it('só as pessoas pedidas: a conta não passa mais pela lista de todos', async () => {

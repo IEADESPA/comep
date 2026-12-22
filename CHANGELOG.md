@@ -78,6 +78,7 @@ Depois da reunião de 14/12/2026:
 - **Sair do sistema desliga os avisos do aparelho mesmo sem internet** (issue #210): ao sair, o aparelho deixa de mostrar os avisos mesmo que a internet falhe nessa hora. Quem entra de novo nele volta a receber os seus, como antes.
 - **O prazo de 30 dias conectado vale também no servidor** (issue #206): passados 30 dias da entrada num aparelho, o servidor também encerra a conexão. Para quem usa, nada muda: a tela "Entrar" explica, e é só entrar de novo.
 - **As respostas de erro do sistema ficam iguais em todos os módulos** (issue #203): quem não tem permissão para uma ação (como mudar uma filial, encerrar um mandato ou cancelar uma inscrição) recebe sempre a mesma resposta, que diz quem pode fazê-la. Quem tem a permissão continua vendo o motivo de sempre, como "Filial não encontrada.".
+- **O Caixa, os comprovantes, a prestação de contas e o Conselho Fiscal pedem menos do servidor** (issue #222): essas telas buscam só os nomes que mostram, em vez de passar pela lista de todas as pessoas do Financeiro. Os nomes, e quem pode vê-los, são os mesmos de antes.
 
 Da Onda 1, que não vai à produção na semana da reunião:
 
