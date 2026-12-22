@@ -161,9 +161,9 @@ Faz parte da trava 4.
 
 ### 4. Marcar a versão
 
-O Claude Code faz: cria a marca `v1.0` no GitHub e registra o aceite e a data em `docs/revisoes/fase-1.md`.
+O Claude Code faz: cria a marca `v1.0.0` no GitHub (issue #92) e registra o aceite e a data em `docs/revisoes/fase-1.md`.
 
-*Não feito: a marca `v1.0` não foi criada (em 21/12/2026, o GitHub só tem a `v1.0-teste`); o `CHANGELOG.md` registra
+*Não feito: a marca `v1.0.0` não foi criada (em 21/12/2026, o GitHub só tem a `v1.0-teste`); o `CHANGELOG.md` registra
 que ela falta.*
 
 ## Se algo der errado
