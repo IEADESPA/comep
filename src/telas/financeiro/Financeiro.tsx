@@ -44,7 +44,15 @@ const COLUNA_DO_CONSELHO = {
   },
 }
 
-type Contexto = { pessoaId: string; perfis: Perfil[]; igrejasEmQueSouParte: string[]; opera: boolean; concluir: Concluir; lerNumeros: typeof numerosDoFinanceiro }
+type Contexto = {
+  pessoaId: string
+  perfis: Perfil[]
+  igrejasEmQueSouParte: string[]
+  opera: boolean
+  concluir: Concluir
+  lerNumeros: typeof numerosDoFinanceiro
+  renovarNumeros: () => void
+}
 
 type Tela = {
   funcao: string
@@ -68,7 +76,9 @@ const TELAS: Record<string, Tela> = {
   contribuicoes: {
     funcao: 'Contribuições',
     titulo: 'Situação dos ministros',
-    conteudo: (c) => <PainelContribuicoes pessoaId={c.pessoaId} opera={c.opera} concluir={c.concluir} lerNumeros={c.lerNumeros} />,
+    conteudo: (c) => (
+      <PainelContribuicoes pessoaId={c.pessoaId} opera={c.opera} concluir={c.concluir} lerNumeros={c.lerNumeros} renovarNumeros={c.renovarNumeros} />
+    ),
   },
   'contribuicoes/igrejas': { funcao: 'Contribuições', titulo: 'Por igreja', conteudo: () => <ContribuicoesPorIgreja /> },
   'contribuicoes/cobrancas': {
@@ -170,23 +180,24 @@ export function Financeiro() {
   return <TelaDoFinanceiro key={chave} tela={tela} pessoaId={pessoaId} perfis={perfis} igrejasEmQueSouParte={igrejasEmQueSouParte} opera={opera} />
 }
 
-function TelaDoFinanceiro({ tela, ...quem }: { tela: Tela } & Omit<Contexto, 'concluir' | 'lerNumeros'>) {
+function TelaDoFinanceiro({ tela, ...quem }: { tela: Tela } & Omit<Contexto, 'concluir' | 'lerNumeros' | 'renovarNumeros'>) {
   const { opera } = quem
   const [retorno, setRetorno] = useState<{ sucesso?: string; erro?: string }>({})
   const [versao, setVersao] = useState(0)
-  // o alto e o painel de Contribuições mostram os números: uma busca para os dois (#221), e outra depois de cada ação (a
-  // que ainda está no caminho é de antes dela)
+  // o alto e o painel de Contribuições mostram os números: uma busca para os dois (#221), e outra depois de cada ação
+  // (a que ainda está no caminho é de antes dela) e do "Tentar de novo" do painel (#231)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const lerNumeros = useMemo(() => leituraEmComum(numerosDoFinanceiro), [versao])
   const [exercicio] = useExercicio()
   const [parametros] = useSearchParams()
   const larga = useTelaLarga()
+  const renovarNumeros = () => setVersao((v) => v + 1)
   const concluir: Concluir = (r, sucesso) => {
     setRetorno(r.erro !== null ? { erro: r.erro } : { sucesso })
-    if (r.erro === null) setVersao((v) => v + 1)
+    if (r.erro === null) renovarNumeros()
     return r.erro === null
   }
-  const conteudo = tela.conteudo({ ...quem, concluir, lerNumeros })
+  const conteudo = tela.conteudo({ ...quem, concluir, lerNumeros, renovarNumeros })
   if (!larga && (tela.cheiaNoCelular === true || (tela.cheiaNoCelular && parametros.has(tela.cheiaNoCelular))))
     return <div className="tela-nova fin-tela">{conteudo}</div>
   const avisoDoConselho =

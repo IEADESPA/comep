@@ -55,11 +55,14 @@ export function PainelContribuicoes({
   opera,
   concluir,
   lerNumeros,
+  renovarNumeros,
 }: {
   pessoaId: string
   opera: boolean
   concluir: Concluir
   lerNumeros: typeof numerosDoFinanceiro
+  /** os números de novo também no alto da tela, com a mesma leitura (#231) */
+  renovarNumeros: () => void
 }) {
   const [carga, recarregar] = useCarregar(async () => {
     const [todos, informes, numeros] = await Promise.all([situacaoComIsentos(), opera ? informesPendentes() : ok([]), lerNumeros()])
@@ -75,12 +78,16 @@ export function PainelContribuicoes({
     if (certo) recarregar()
     return certo
   }
+  const tentarDeNovo = () => {
+    renovarNumeros()
+    recarregar()
+  }
   // D-05: o "De onde veio" do Caixa traz a pessoa do lançamento (?ministro=<id>), que aparece em cima
   const [parametros] = useSearchParams()
   const doLancamento = parametros.get('ministro')
 
   return (
-    <MostrarCarga carga={carga} recarregar={recarregar}>
+    <MostrarCarga carga={carga} recarregar={tentarDeNovo}>
       {({ pessoas, numeros, paraConferir }) => {
         const pagantes = pessoas.filter((p) => !p.isento)
         const isentos = pessoas.length - pagantes.length

@@ -1,7 +1,7 @@
 // Fase 5.5.1 — Patrimônio e empréstimo às igrejas (Art. 18; PROJETO.md, seção 4.12).
 // Os bens do COMEP, o pedido da igreja (com o termo de compromisso), a agenda, a aprovação, a retirada e a devolução.
 import { completarPessoa, idsSemPessoa } from '../utilitarios/nomes'
-import { cliente, contar, falha, ok, type Resultado } from './cliente'
+import { cliente, contar, falha, ok, pendentesEUltimas, type Resultado } from './cliente'
 import { nomesNoFinanceiro } from './nomesNoFinanceiro'
 
 export type FormaAquisicao = 'compra' | 'doacao' | 'legado' | 'outro'
@@ -174,20 +174,26 @@ async function comNomeDeQuemPediu(emprestimos: Emprestimo[]): Promise<Resultado<
   return ok(completarPessoa(emprestimos, 'solicitante', 'solicitante_id', nomes.dados))
 }
 
-/** O banco mostra a cada um só o que pode ver: a equipe e o Conselho Fiscal, todos; o pastor, os da sua igreja. */
+/** Os que ainda pedem alguma coisa: a aprovação, a retirada ou a devolução. */
+const EM_ANDAMENTO: SituacaoEmprestimo[] = ['solicitado', 'aprovado', 'retirado']
+const ENCERRADOS: SituacaoEmprestimo[] = ['recusado', 'cancelado', 'devolvido']
+
+/**
+ * Todos os empréstimos em andamento e os últimos 300 encerrados. O banco mostra a cada um só o que pode ver: a equipe e o
+ * Conselho Fiscal, todos; o pastor, os da sua igreja.
+ */
 export async function listarEmprestimos(): Promise<Resultado<Emprestimo[]>> {
-  const { data, error } = await cliente()
-    .from('emprestimos')
-    .select(CAMPOS_EMPRESTIMO)
-    .order('retirada', { ascending: false })
-    .limit(300)
-    .returns<Emprestimo[]>()
-  return error ? falha(error) : comNomeDeQuemPediu(data)
+  const r = await pendentesEUltimas((quais, de, ate) => {
+    let consulta = cliente().from('emprestimos').select(CAMPOS_EMPRESTIMO)
+    if (quais !== 'todas') consulta = consulta.in('situacao', quais === 'pendentes' ? EM_ANDAMENTO : ENCERRADOS)
+    return consulta.order('retirada', { ascending: false }).order('id').range(de, ate).returns<Emprestimo[]>()
+  }, 300)
+  return r.erro !== null ? r : comNomeDeQuemPediu(r.dados)
 }
 
 const contarEmprestimos = (situacao: SituacaoEmprestimo) => cliente().from('emprestimos').select('id', { count: 'exact', head: true }).eq('situacao', situacao)
 
-/** Quantos pedidos de empréstimo esperam a aprovação, também os que já saíram da lista dos últimos 300. */
+/** Quantos pedidos de empréstimo esperam a aprovação. */
 export async function contarEmprestimosParaAprovar(): Promise<Resultado<number>> {
   return contar(contarEmprestimos('solicitado'))
 }

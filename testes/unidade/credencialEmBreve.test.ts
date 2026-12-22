@@ -50,7 +50,7 @@ describe('a aba Credencial da ficha do ministro', () => {
   function aba(aberto: boolean): string {
     telas.ITENS_MENU.find((i) => i.caminho === '/credenciais')!.pronto = aberto
     // a mesma resposta serve à busca da ficha e à da credencial
-    telas.cargaPronta.atual = { situacao: 'ok', dados: { ficha, titulos: [], igrejas: [], valores: [], situacao: null, aLigar: null, suspensao: null, ...pacote } }
+    telas.cargaPronta.atual = { situacao: 'ok', dados: { ficha, titulos: [], igrejas: [], valores: [], situacao: null, falta: { faltou: [], erro: '' }, aLigar: null, suspensao: null, ...pacote } }
     return renderToStaticMarkup(
       h(MemoryRouter, { initialEntries: [`/ministros/${PESSOA}/credencial`] }, h(Routes, null, h(Route, { path: '/ministros/:pessoaId/:aba', element: h(telas.DetalheMinistro) }))),
     )
