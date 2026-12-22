@@ -51,6 +51,18 @@ A rotina que apaga o documento da correção 30 dias depois da resposta (LGPD, r
 LANÇAMENTO digitada). Ela roda às 03h30 de Parauapebas. Sem ela, o documento já não abre depois do dia (a regra do balde
 bloqueia), mas o arquivo continua guardado: ligar no mesmo dia do lançamento.
 
+A limpeza dos dados de quem retirou o consentimento (issue #97) vem **desligada** com a migração `20261223100000`. Para
+ligar, no banco, depois do sim da coordenação e com a `apagar-anexos` publicada de novo e a rotina dela ligada:
+
+1. `select interno.ensaiar_limpeza_dados();` só conta: quantas pessoas e quantos registros de cada tipo sairiam hoje, sem
+   nomes, e quem espera, por motivo.
+2. `select interno.ligar_limpeza_dados(<o número "prontas" do ensaio>);` recusa se o número não for o de agora.
+
+A rotina roda às 03h10 de Parauapebas, antes da `apagar-anexos`. O que sai não volta. Para parar na hora:
+`select interno.desligar_limpeza_dados();`. Depois de cada rodada que apagou, guardar fora do banco o resultado de
+`select interno.exclusoes_feitas();` (só códigos e dias): ele serve para refazer as exclusões se uma cópia antiga for
+restaurada (`select interno.refazer_exclusoes('<a lista>');`, antes de reabrir o sistema).
+
 Se um dos dois scripts falhar, a última linha da saída diz o passo e o resumo do erro, sem segredo nenhum: é ela que
 se copia para pedir ajuda.
 
