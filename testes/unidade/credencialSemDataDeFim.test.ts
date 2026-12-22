@@ -9,7 +9,6 @@ import { before, describe, it } from 'node:test'
 import { createElement as h, type ComponentType } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter, Route, Routes } from 'react-router'
-import { emBreve } from '../../src/componentes/menu.ts'
 import type { DadosCredencial, PacoteCredenciais, Validacao } from '../../src/dados/credencial.ts'
 import type { ContextoSessao } from '../../src/estado/contexto.ts'
 import {
@@ -194,25 +193,22 @@ describe('as telas sem a data do fim do mandato', () => {
     for (const situacao of ['inativa', 'substituida', 'inexistente'] as const) assert.doesNotMatch(conferir({ situacao }), /mandato/, situacao)
   })
 
-  // O verso que o banco traz diz "válida até o fim do mandato da diretoria", e a frente, sem a data, "Válida enquanto
-  // associado ativo". O texto novo espera a aprovação (#163): a falha só é tolerada ("todo") com o módulo em "Em breve".
-  // Aberto o módulo, a contradição derruba a suíte.
-  const ATE_ABRIR = emBreve('/minha-credencial') ? { todo: 'o texto novo do verso espera a aprovação (#163)' } : {}
+  // O verso que o banco traz não fala da validade (#163): ela está na frente, com ou sem a data, e um não contradiz o outro.
   const comVersoPadrao = (mudancas: Partial<DadosCredencial>) => ({ ...pacote(mudancas), texto_verso: versoPadraoDoBanco() })
 
   it('com o verso padrão do banco e com a data, a frente e o verso dizem o mesmo', () => {
     const minha = desenhar('MinhaCredencial', comVersoPadrao({ valida_ate: '2099-12-31' }))
     assert.match(minha, /Válida até 31\/12\/2099/)
-    assert.match(minha, /Credencial pessoal e intransferível de associado/)
+    assert.match(minha, /Credencial pessoal e intransferível de associado [^.]*\(COMEP\)\. A situação atual/)
     assert.doesNotMatch(minha, /enquanto associado ativo/)
   })
 
   // um caso por tela: a digital que falha não esconde a impressa
   for (const [tela, qual] of [['MinhaCredencial', 'digital'], ['ImprimirMinhaCredencial', 'impressa']] as const) {
-    it(`a ${qual}, com o verso padrão do banco e sem a data: o verso não contradiz a frente`, ATE_ABRIR, () => {
+    it(`a ${qual}, com o verso padrão do banco e sem a data: o verso não contradiz a frente`, () => {
       const texto = desenhar(tela, comVersoPadrao({}))
       assert.ok(texto.includes(FRASE), texto)
-      assert.doesNotMatch(texto, /até o fim do mandato/)
+      assert.doesNotMatch(texto, /mandato/)
     })
   }
 

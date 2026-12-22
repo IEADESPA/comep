@@ -1,4 +1,5 @@
-// Fase 5.4 — Mural de avisos (todos com login leem; só a secretaria publica, e escolhe se vai para o site)
+// Fase 5.4 — Mural de avisos (todos com login leem; só a secretaria publica, e escolhe se vai para o site; a presidência
+// também tira do ar)
 // e o painel da presidência.
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
@@ -29,6 +30,7 @@ const vencido = (a: Pick<Aviso, 'valido_ate'>) => a.valido_ate !== null && a.val
 export function MuralDeAvisos() {
   const perfis = usePerfis()
   const secretaria = perfis.includes('secretaria')
+  const tira = secretaria || perfis.includes('presidencia')
   const [carga, recarregar] = useCarregar(listarAvisos)
   const [retorno, setRetorno] = useState<{ sucesso?: string; erro?: string }>({})
   const [editando, setEditando] = useState<Aviso | null>(null)
@@ -54,7 +56,7 @@ export function MuralDeAvisos() {
           ) : (
             <ul className="lista" aria-label="Avisos">
               {avisos.map((a) => (
-                <LinhaAviso key={a.id} a={a} secretaria={secretaria} aoEditar={() => setEditando(a)} aoConcluir={concluir} />
+                <LinhaAviso key={a.id} a={a} secretaria={secretaria} tira={tira} aoEditar={() => setEditando(a)} aoConcluir={concluir} />
               ))}
             </ul>
           )
@@ -67,11 +69,13 @@ export function MuralDeAvisos() {
 function LinhaAviso({
   a,
   secretaria,
+  tira,
   aoEditar,
   aoConcluir,
 }: {
   a: Aviso
   secretaria: boolean
+  tira: boolean
   aoEditar: () => void
   aoConcluir: (r: { erro: string | null }, s: string) => void
 }) {
@@ -93,17 +97,17 @@ function LinhaAviso({
           Enviar pelo WhatsApp
         </a>
         {secretaria && (
-          <>
-            <button type="button" className="botao-texto" onClick={aoEditar}>
-              Alterar
-            </button>
-            <BotaoConfirmarNaLinha
-              texto="Tirar do mural"
-              confirmar="Confirmar — tirar do mural"
-              desabilitado={enviando}
-              aoConfirmar={() => void umaVez(async () => aoConcluir(await arquivarAviso(a.id), 'Aviso tirado do mural (fica guardado).'))}
-            />
-          </>
+          <button type="button" className="botao-texto" onClick={aoEditar}>
+            Alterar
+          </button>
+        )}
+        {tira && (
+          <BotaoConfirmarNaLinha
+            texto="Tirar do mural"
+            confirmar="Confirmar — tirar do mural"
+            desabilitado={enviando}
+            aoConfirmar={() => void umaVez(async () => aoConcluir(await arquivarAviso(a.id), 'Aviso tirado do mural (fica guardado).'))}
+          />
         )}
       </span>
     </li>
