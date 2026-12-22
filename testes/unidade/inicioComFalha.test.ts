@@ -20,6 +20,7 @@ import type { buscaPedida, cargaPronta } from './apoio/useCarregarDeMentira.ts'
 type Modulo = {
   ParaVoce: ComponentType<{ conta: MinhaConta; titulo: string }>
   Agenda: ComponentType<{ conta: MinhaConta }>
+  Inicio: ComponentType
   InicioSemPerfil: ComponentType<{ pessoaId: string }>
   ContextoSessao: React.Context<ValorSessao | null>
   ITENS_MENU: typeof ITENS_MENU
@@ -74,7 +75,7 @@ describe('o Início quando a busca falha', () => {
   before(async () => {
     m = await montar<Modulo>(
       'inicio-com-falha',
-      `export { ParaVoce, Agenda, InicioSemPerfil } from './src/telas/inicio/Inicio'
+      `export { ParaVoce, Agenda, Inicio, InicioSemPerfil } from './src/telas/inicio/Inicio'
        export { ContextoSessao } from './src/estado/contexto'
        export { ITENS_MENU } from './src/componentes/menu'
        export { paraVoce, agendaProxima } from './src/estado/resumos'
@@ -238,6 +239,20 @@ describe('o Início quando a busca falha', () => {
         assert.ok(!nada.includes('Nada marcado') && nada.includes(NAO_FOI_POSSIVEL), nada)
         assert.match(nada, DE_NOVO)
       })
+    })
+
+    it('"Hoje e próximos dias" só aparece no Início da diretoria quando as assembleias ou os eventos abrirem (22/12/2026)', async () => {
+      const inicio = (de: MinhaConta) =>
+        renderToStaticMarkup(
+          h(MemoryRouter, null, h(m.ContextoSessao.Provider, { value: { ...sessao, estado: { ...sessao.estado, conta: { tipo: 'ok', conta: de } } as never } }, h(m.Inicio))),
+        )
+      const tem = (de: MinhaConta) => inicio(de).includes('Hoje e próximos dias')
+      const fechados = () => assert.deepEqual([presidencia, conta('secretaria'), conta('tesouraria', 'ministro')].map(tem), [false, false, false])
+      fechados()
+      assert.ok(inicio(presidencia).includes('Precisa de você'), 'o resto do Início continua')
+      await comAbertos(['/assembleias'], async () => assert.equal(tem(presidencia), true))
+      await comAbertos(['/eventos'], async () => assert.equal(tem(presidencia), true))
+      fechados()
     })
 
     it('a presença na assembleia que não chegou não vira "Confirme a presença"', async () => {
