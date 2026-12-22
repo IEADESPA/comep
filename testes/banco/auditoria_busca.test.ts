@@ -70,9 +70,18 @@ function campo(c: string): string {
     : `(select coalesce(jsonb_agg(jsonb_build_object('${dentro}', x.${dentro})), '[]') from public.${tabela} x where x.pessoa_id = t.id) as ${tabela}`
 }
 
-async function servidor(alvo: string | URL | Request): Promise<Response> {
+async function servidor(alvo: string | URL | Request, pedido?: RequestInit): Promise<Response> {
   const url = new URL(typeof alvo === 'string' || alvo instanceof URL ? alvo : alvo.url)
   enderecos.push(url.href)
+  if (url.pathname.endsWith('/rpc/auditoria_resumida')) {
+    const p = JSON.parse(String(pedido?.body)) as Record<string, unknown>
+    try {
+      const { rows } = await como(db, conta, () => db.query('select * from public.auditoria_resumida($1, $2, $3, $4)', [p.p_desde, p.p_antes_de, p.p_areas, p.p_limite]))
+      return Response.json(rows)
+    } catch (e) {
+      return Response.json({ code: (e as { code: string }).code, message: (e as Error).message }, { status: 403 })
+    }
+  }
   const tabela = url.pathname.split('/').at(-1)!
   const onde: string[] = []
   let campos = '*'
@@ -133,14 +142,14 @@ afterEach(() => db.exec('delete from public.auditoria where id > 1000'))
 
 const buscar = async (texto: string, desde: string | null = null, quem = 'presidencia'): Promise<RegistroLido[]> => {
   conta = contas[quem]
-  const r = await m.listarAuditoria({ texto, desde, vePessoas: quem !== 'administrador' })(null)
+  const r = await m.listarAuditoria({ texto, desde })(null)
   assert.equal(r.erro, null)
   return r.dados!.itens
 }
 /** a busca até o fim, como quem toca em "Carregar mais" */
-const tudo = async (texto: string, quem = 'presidencia'): Promise<RegistroLido[]> => {
-  conta = contas[quem]
-  const parte = m.listarAuditoria({ texto, desde: null, vePessoas: quem !== 'administrador' })
+const tudo = async (texto: string): Promise<RegistroLido[]> => {
+  conta = contas.presidencia
+  const parte = m.listarAuditoria({ texto, desde: null })
   const lista: RegistroLido[] = []
   for (let mais = true; mais; ) {
     const r = await parte(lista.at(-1) ?? null)
@@ -322,73 +331,63 @@ test('hoje, esta semana (do domingo) e este mês (do dia 1º), também na virada
   assert.equal(m.comecoDoPeriodo('mes', '2026-12-17'), '2026-12-01')
 })
 
-test('quem vê o quê não muda: a presidência e o administrador técnico; ninguém mais', async () => {
-  for (const papel of ['secretaria', 'tesouraria', 'ministro']) {
+test('o registro inteiro é só da presidência (22/12/2026): ninguém mais lê nem acha pela busca, nem o administrador técnico', async () => {
+  for (const papel of ['administrador', 'secretaria', 'tesouraria', 'ministro']) {
     assert.deepEqual(await numeros('', null, papel), [], papel)
     assert.deepEqual(await numeros('rute', null, papel), [], papel)
   }
-  const tecnico = await buscar('', null, 'administrador')
-  assert.equal(tecnico.length, 6)
-  assert.deepEqual(tecnico.map((r) => r.quem), Array(6).fill(null), 'o administrador técnico continua sem ver os nomes (A7)')
-  assert.deepEqual(Object.keys(tecnico[0].nomes), [])
 })
 
-test('quem não lê o cadastro das pessoas vê que o dado existe, e não o valor: na criação, no antes e no depois; nem o acha pela busca', async () => {
-  const { rows } = await db.query<{ tabela: string; coluna: string; tipo: string }>(`
-    select c.relname::text as tabela, a.attname::text as coluna, format_type(a.atttypid, null) as tipo
-      from pg_trigger g join pg_class c on c.oid = g.tgrelid join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
-     where g.tgname = 'registrar_auditoria' order by 1, a.attnum`)
-  const textos = rows.filter((c) => ['text', 'text[]'].includes(c.tipo) && !m.escondido(c.tabela, c.coluna) && !m.codigosDe(c.tabela, c.coluna) && !m.ARQUIVOS.has(c.coluna))
-  const livre = (c: { tabela: string; coluna: string }) => m.SEM_DADO_DE_PESSOA.has(c.tabela) || m.SEM_DADO_DE_PESSOA.has(`${c.tabela}.${c.coluna}`)
-  assert.ok(textos.filter((c) => !livre(c)).length > 80, 'o texto novo nasce protegido: só fica à vista o que está na lista')
-  assert.deepEqual(
-    rows.filter((c) => m.SEM_DADO_DE_PESSOA.has(c.tabela) && ['pessoas', 'associados', 'pedidos_associacao'].includes(m.ligacaoDe(c.tabela, c.coluna) ?? '')).map((c) => `${c.tabela}.${c.coluna}`),
-    [],
-    'a área inteira só fica à vista quando não se liga a pessoa nenhuma',
-  )
-  const deQuem = new Map<number, { tabela: string; coluna: string }>()
-  for (const c of textos) {
-    const [um, dois] = ['Segredo Um', 'Segredo Dois'].map((v) => (c.tipo === 'text[]' ? [v] : v))
-    deQuem.set(await registro(c.tabela, { [c.coluna]: um }), c)
-    deQuem.set(await registro(c.tabela, { [c.coluna]: dois }, { [c.coluna]: um }), c)
-  }
-  const semMudar = await registro('igrejas', { nomes_conhecidos: ['Segredo'], telefone: '94999990000', membros: 2 }, { nomes_conhecidos: ['Segredo'], telefone: '94999990000', membros: 1 })
-  const numero = await registro('associados', { numero_registro: 4321, jubilado: true }, { numero_registro: 4320, jubilado: false })
+const resumida = (texto: string, desde: string | null = null, quem = 'administrador') => {
+  conta = contas[quem]
+  return m.listarAuditoriaResumida({ texto, desde })
+}
 
-  const vistos = await tudo('', 'administrador')
-  for (const r of vistos) {
-    const c = deQuem.get(r.id)
-    if (!c) continue
-    assert.equal(JSON.stringify([r.dados_antes, r.dados_depois]).includes('Segredo'), livre(c), `${c.tabela}.${c.coluna}`)
-    if (livre(c)) continue
-    assert.deepEqual([r.dados_antes?.[c.coluna], r.dados_depois?.[c.coluna]], r.operacao === 'INSERT' ? [undefined, '(protegido)'] : ['(protegido)', '(protegido — alterado)'])
-  }
-  const igual = vistos.find((r) => r.id === semMudar)!
-  assert.deepEqual([igual.dados_antes, igual.dados_depois], [1, 2].map((membros) => ({ nomes_conhecidos: '(protegido)', telefone: '(protegido)', membros })), 'o que não mudou não aparece como mudado')
-  const doNumero = vistos.find((r) => r.id === numero)!
-  assert.deepEqual([doNumero.dados_antes, doNumero.dados_depois], [{ numero_registro: '(protegido)', jubilado: false }, { numero_registro: '(protegido — alterado)', jubilado: true }])
+test('o administrador técnico: que houve a mudança, onde e quando, do mais novo ao mais antigo, com o período', async () => {
+  const lista = (await resumida('')(null)).dados!.itens
+  assert.deepEqual(lista.map((r) => [r.id, r.tabela]), [[6, 'notificacoes'], [5, 'lancamentos'], [4, 'eventos'], [3, 'cobrancas'], [2, 'pessoas'], [1, 'perfis_acesso']])
+  for (const r of lista) assert.deepEqual(Object.keys(r), ['id', 'tabela', 'ocorrido_em'])
+  assert.deepEqual((await resumida('', '2026-12-13')(null)).dados!.itens.map((r) => r.id), [6, 5, 4], 'o período começa à meia-noite de Parauapebas')
+})
 
-  const achados = (await tudo('segredo', 'administrador')).map((r) => deQuem.get(r.id)!)
-  assert.ok(achados.length > 0 && achados.every(livre), 'a busca não confirma o que a tela esconde')
-  assert.equal((await tudo('segredo', 'presidencia')).length, textos.filter((c) => m.NOMES_ESCRITOS.includes(c.coluna)).length * 2 + 1, 'quem lê o cadastro acha e vê tudo')
+test('o administrador técnico procura pelo assunto; pelo nome ou pelo valor, nada', async () => {
+  const ids = async (texto: string) => (await resumida(texto)(null)).dados!.itens.map((r) => r.id)
+  assert.deepEqual(await ids('financeiro'), [5, 3])
+  assert.deepEqual(await ids('mensalidades'), [3])
+  for (const texto of ['rute', 'José D’Ávila', 'luz', '380', 'perfil secretaria']) assert.deepEqual(await ids(texto), [], texto)
+})
+
+test('o administrador técnico, em partes: o "Carregar mais" continua do último, sem pular nem repetir', async () => {
+  const novos: number[] = []
+  for (let i = 0; i < 65; i++) novos.unshift(await registro('igrejas', {}))
+  const parte = resumida('igrejas')
+  const um = (await parte(null)).dados!
+  const dois = (await parte(um.itens.at(-1)!)).dados!
+  const tres = (await parte(dois.itens.at(-1)!)).dados!
+  assert.deepEqual([um.temMais, dois.temMais, tres.temMais], [true, true, false])
+  assert.deepEqual([...um.itens, ...dois.itens, ...tres.itens].map((r) => r.id), novos)
+})
+
+test('quem não é administrador técnico recebe o erro do banco, e não uma lista vazia', async () => {
+  for (const papel of ['presidencia', 'secretaria', 'ministro']) assert.ok((await resumida('', null, papel)(null)).erro, papel)
 })
 
 test('muitos nomes com o mesmo pedaço: a busca por assunto continua, com o aviso de que falta parte', async () => {
   await semRegras(() => db.exec(`insert into public.pessoas (nome) select 'Financeiro de Mentira ' || g from generate_series(1, 51) g`))
   conta = contas.presidencia
-  const r = await m.listarAuditoria({ texto: 'financeiro', desde: null, vePessoas: true })(null)
+  const r = await m.listarAuditoria({ texto: 'financeiro', desde: null })(null)
   assert.equal(r.erro, null)
   assert.match(r.dados!.aviso ?? '', /Muitos nomes têm “financeiro”.*[Ee]screva mais/)
   assert.ok([5, 3].every((id) => r.dados!.itens.some((i) => i.id === id)), 'o assunto continua achando')
-  const poucos = await m.listarAuditoria({ texto: 'rute', desde: null, vePessoas: true })(null)
+  const poucos = await m.listarAuditoria({ texto: 'rute', desde: null })(null)
   assert.equal(poucos.dados!.aviso ?? null, null)
 })
 
-test('as duas contas leem, sem erro do banco, a tabela de onde vem cada nome', async () => {
+test('a presidência lê, sem erro do banco, a tabela de onde vem cada nome', async () => {
   for (const tabela of new Set(Object.values(m.LIGACOES))) {
     const coluna = Object.keys(m.LIGACOES).find((c) => m.LIGACOES[c] === tabela)!
     const [deQuem, so] = coluna.includes('.') ? coluna.split('.') : ['credencial_modelos', coluna]
     await db.query(`insert into public.auditoria (tabela, operacao, dados_depois) values ($1, 'INSERT', $2)`, [deQuem, JSON.stringify({ [so]: pessoas.ministro })])
-    for (const papel of ['presidencia', 'administrador']) assert.ok((await buscar('', null, papel)).length > 0, `${papel} · ${tabela}`)
+    assert.ok((await buscar('')).length > 0, tabela)
   }
 })
