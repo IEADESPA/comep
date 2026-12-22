@@ -284,6 +284,41 @@ begin
 end;
 $$;
 
+-- A secretaria desiste da ligação que preparou, enquanto a pessoa não digitou o código: a ligação e o código são arquivados.
+--    { situacao: 'desistida' }: também a que já não valia (vencida, trocada, desistida antes)
+--    { situacao: 'usada' }: a pessoa já digitou o código; nada muda
+create function interno.desistir_ligacao(p_ligacao_id uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v public.ligacoes_cadastro;
+begin
+  if (select interno.tenho_perfil('secretaria', 'presidencia')) is not true then
+    raise exception 'Só a secretaria ou a presidência desistem de uma ligação.' using errcode = '42501';
+  end if;
+  select * into v from public.ligacoes_cadastro where id = p_ligacao_id;
+  if not found then
+    raise exception 'Ligação não encontrada.' using errcode = 'P0001';
+  end if;
+  -- as travas do preparo, na mesma ordem; se a pessoa está usando o código agora, espera, e o que vale é lido depois
+  perform 1 from public.pessoas where id in (v.pessoa_id, v.conta_pessoa_id) order by id for no key update;
+  perform pg_advisory_xact_lock(hashtext('codigo_acesso'), hashtext(v.pessoa_id::text));
+  -- a mesma regra de gerar o código
+  if interno.tem_poder_de_direcao(v.pessoa_id) and (select interno.tenho_perfil('presidencia')) is not true then
+    raise exception 'Esta pessoa tem cargo ou perfil da diretoria ou do Conselho Fiscal: só a presidência desiste da ligação dela.'
+      using errcode = '42501';
+  end if;
+
+  update public.ligacoes_cadastro set arquivado_em = now() where id = v.id and ligado_em is null and arquivado_em is null;
+  update public.codigos_acesso set arquivado_em = now() where id = v.codigo_id and usado_em is null and arquivado_em is null;
+  select * into v from public.ligacoes_cadastro where id = v.id;
+  return jsonb_build_object('situacao', case when v.ligado_em is null then 'desistida' else 'usada' end);
+end;
+$$;
+
 
 -- ---------------------------------------------------------------------
 -- 6. A pessoa digita o código
@@ -871,6 +906,8 @@ create function public.contas_para_ligar(p_pessoa_id uuid)
 returns jsonb language sql stable security invoker set search_path = '' as $$ select interno.contas_para_ligar(p_pessoa_id); $$;
 create function public.preparar_ligacao(p_pessoa_id uuid, p_conta_id uuid, p_conferidas text[], p_confirmo_a_pessoa boolean default false)
 returns jsonb language sql security invoker set search_path = '' as $$ select interno.preparar_ligacao(p_pessoa_id, p_conta_id, p_conferidas, p_confirmo_a_pessoa); $$;
+create function public.desistir_ligacao(p_ligacao_id uuid)
+returns jsonb language sql security invoker set search_path = '' as $$ select interno.desistir_ligacao(p_ligacao_id); $$;
 create function public.usar_codigo_ligado(p_codigo text)
 returns jsonb language sql security invoker set search_path = '' as $$ select interno.usar_codigo_ligado(p_codigo); $$;
 
@@ -880,16 +917,20 @@ revoke all on function interno.campos_que_brigam(jsonb) from public;
 revoke all on function interno.resposta_da_ligacao(public.ligacoes_cadastro) from public;
 revoke all on function interno.contas_para_ligar(uuid) from public;
 revoke all on function interno.preparar_ligacao(uuid, uuid, text[], boolean) from public;
+revoke all on function interno.desistir_ligacao(uuid) from public;
 revoke all on function interno.usar_codigo_ligado(text) from public;
 revoke all on function interno.meus_cadastros() from public;
 grant execute on function interno.contas_para_ligar(uuid) to authenticated;
 grant execute on function interno.preparar_ligacao(uuid, uuid, text[], boolean) to authenticated;
+grant execute on function interno.desistir_ligacao(uuid) to authenticated;
 grant execute on function interno.usar_codigo_ligado(text) to authenticated;
 grant execute on function interno.meus_cadastros() to authenticated;
 
 revoke all on function public.contas_para_ligar(uuid) from public, anon;
 revoke all on function public.preparar_ligacao(uuid, uuid, text[], boolean) from public, anon;
+revoke all on function public.desistir_ligacao(uuid) from public, anon;
 revoke all on function public.usar_codigo_ligado(text) from public, anon;
 grant execute on function public.contas_para_ligar(uuid) to authenticated;
 grant execute on function public.preparar_ligacao(uuid, uuid, text[], boolean) to authenticated;
+grant execute on function public.desistir_ligacao(uuid) to authenticated;
 grant execute on function public.usar_codigo_ligado(text) to authenticated;

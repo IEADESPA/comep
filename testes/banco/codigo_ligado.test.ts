@@ -40,6 +40,11 @@ describe('"Tenho um código": a secretaria liga antes, a pessoa só digita', () 
   const preparar = (cadastro: string, conta: string, conferidas: string[] | null = [], quem: string | null = secretaria, confirmo: boolean | null = true) =>
     chamar<Preparo>(quem, 'select public.preparar_ligacao($1, $2, $3, $4) as v', cadastro, conta, conferidas, confirmo)
   const usar = (login: string | null, codigo: string | null) => chamar<Uso>(login, 'select public.usar_codigo_ligado($1) as v', codigo)
+  const desistir = (ligacao: string | null, quem: string | null = secretaria) =>
+    chamar<{ situacao: 'desistida' | 'usada' }>(quem, 'select public.desistir_ligacao($1) as v', ligacao)
+  /** A ligação deste código. */
+  const ligacaoDe = (codigo: string) =>
+    um<string>('select l.id as v from public.ligacoes_cadastro l join interno.codigos_segredos s using (codigo_id) where s.hash = interno.hash_codigo($1)', codigo)
   const contas = (cadastro: string, quem: string | null = secretaria) => chamar<Conta[]>(quem, 'select public.contas_para_ligar($1) as v', cadastro)
   const gerarComum = (cadastro: string, quem = secretaria) =>
     chamar<string>(quem, "select public.gerar_codigo_acesso($1, 'primeiro_acesso') as v", cadastro)
@@ -395,6 +400,72 @@ describe('"Tenho um código": a secretaria liga antes, a pessoa só digita', () 
         assert.equal(await um('select count(*)::int as v from public.codigos_acesso where pessoa_id = $1', c.cadastro), 0)
         assert.equal((await preparar(c.cadastro, c.conta)).situacao, 'pronta')
       }
+    })
+  })
+
+  describe('desistir da ligação, enquanto a pessoa não digitou o código', () => {
+    it('o código deixa de valer, os dois cadastros ficam como estavam, e dá para preparar de novo', async () => {
+      const c = await pronto()
+      const id = await ligacaoDe(c.codigo)
+      assert.deepEqual(await desistir(id), { situacao: 'desistida' })
+      assert.deepEqual(await usar(c.login, c.codigo), INVALIDO)
+      assert.equal(await chamar(null, "select public.conferir_codigo_acesso($1, 'primeiro_acesso') as v", c.codigo), false)
+      await nadaMudou(c)
+      const estado = () => db.query('select l.*, k.arquivado_em as codigo_arquivado, k.usado_em from public.ligacoes_cadastro l join public.codigos_acesso k on k.id = l.codigo_id where l.id = $1', [id])
+      const antes = (await estado()).rows
+      const [linha] = antes as { arquivado_em: Date | null; codigo_arquivado: Date | null; ligado_em: Date | null; usado_em: Date | null }[]
+      assert.ok(linha.arquivado_em && linha.codigo_arquivado)
+      assert.deepEqual([linha.ligado_em, linha.usado_em], [null, null])
+      // de novo: a mesma resposta, e nada muda
+      assert.deepEqual(await desistir(id, presidencia), { situacao: 'desistida' })
+      assert.deepEqual((await estado()).rows, antes)
+      const r = await preparar(c.cadastro, c.conta)
+      // a desistência é daquela ligação: a nova continua valendo
+      await desistir(id)
+      assert.equal((await usar(c.login, r.codigo!)).situacao, 'ligada')
+    })
+
+    it('fica na auditoria, com quem desistiu, na ligação e no código', async () => {
+      const c = await pronto()
+      const id = await ligacaoDe(c.codigo)
+      await desistir(id, presidencia)
+      const a = await db.query<{ tabela: string; usuario_id: string }>(
+        `select a.tabela, a.usuario_id from public.auditoria a
+          where a.operacao = 'UPDATE' and a.dados_depois ->> 'arquivado_em' is not null
+            and a.registro_id in ($1, (select codigo_id::text from public.ligacoes_cadastro where id::text = $1)) order by a.tabela`,
+        [id],
+      )
+      assert.deepEqual(a.rows, [
+        { tabela: 'codigos_acesso', usuario_id: presidencia },
+        { tabela: 'ligacoes_cadastro', usuario_id: presidencia },
+      ])
+    })
+
+    it('depois de usada, recusa: a pessoa segue no cadastro e com o que estava na conta', async () => {
+      const c = await pronto()
+      const id = await ligacaoDe(c.codigo)
+      await usar(c.login, c.codigo)
+      assert.deepEqual(await desistir(id), { situacao: 'usada' })
+      assert.equal(await pessoaDe(c.login), c.cadastro)
+      assert.equal(await um('select arquivado_em as v from public.ligacoes_cadastro where id = $1', id), null)
+      assert.equal((await chamar<{ cadastros_anteriores: unknown[] }>(c.login, 'select public.meus_dados() as v')).cadastros_anteriores.length, 1)
+    })
+
+    it('só quem pode preparar: a secretaria e a presidência, com a mesma recusa exista a ligação ou não; a de quem dirige, só a presidência', async () => {
+      const c = await pronto()
+      const id = await ligacaoDe(c.codigo)
+      const nenhuma = '00000000-0000-4000-8000-000000000000'
+      for (const quem of [null, c.login, ministro, tesouraria, tecnico, fiscal])
+        for (const qual of [id, nenhuma, null]) await assert.rejects(desistir(qual, quem), erroComCodigo(SEM_PERMISSAO))
+      for (const qual of [nenhuma, null]) await assert.rejects(desistir(qual), /Ligação não encontrada/)
+      assert.equal((await usar(c.login, c.codigo)).situacao, 'ligada')
+      const d = await caso()
+      await db.query("insert into public.perfis_acesso (pessoa_id, perfil) values ($1, 'tesouraria')", [d.cadastro])
+      const r = await preparar(d.cadastro, d.conta, [], presidencia)
+      const dele = await ligacaoDe(r.codigo!)
+      await assert.rejects(desistir(dele), erroComCodigo(SEM_PERMISSAO))
+      assert.deepEqual(await desistir(dele, presidencia), { situacao: 'desistida' })
+      assert.deepEqual(await usar(d.login, r.codigo!), INVALIDO)
     })
   })
 
