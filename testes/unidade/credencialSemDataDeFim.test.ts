@@ -4,6 +4,7 @@
 // "até" sai ao desenhar. As telas são as de verdade, com a busca já respondida. Dados fictícios. Rodar: npm test
 
 import assert from 'node:assert/strict'
+import { readdirSync, readFileSync } from 'node:fs'
 import { before, describe, it } from 'node:test'
 import { createElement as h, type ComponentType } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -55,6 +56,8 @@ describe('o cartão sem a data do fim do mandato', () => {
       ['VÁLIDA ATÉ: {validade}', 'VÁLIDA enquanto associado ativo', 'VÁLIDA ATÉ: 31/12/2029'],
       ['Nº {numero} · válido até {validade} · {igreja}', 'Nº 1234 · válido enquanto associado ativo · IEADMEP', 'Nº 1234 · válido até 31/12/2029 · IEADMEP'],
       ['Validade: {validade}', 'Validade: enquanto associado ativo', 'Validade: 31/12/2029'],
+      ['Validade até {validade}', 'Validade enquanto associado ativo', 'Validade até 31/12/2029'],
+      ['Vale até {validade}', 'Vale enquanto associado ativo', 'Vale até 31/12/2029'],
       ['Válida até', 'Válida', 'Válida até'],
       ['Válida até:', 'Válida', 'Válida até:'],
       // não é a validade: fica como está
@@ -73,7 +76,18 @@ describe('o cartão sem a data do fim do mandato', () => {
   })
 })
 
-type Tela = 'MinhaCredencial' | 'ImprimirMinhaCredencial' | 'CredencialDe' | 'ImprimirCredenciais' | 'ValidarCredencial' | 'ValidadeEVerso'
+/** O texto do verso que o banco traz de fábrica: o último "set default" das migrações. */
+function versoPadraoDoBanco(): string {
+  const pasta = new URL('../../supabase/migrations/', import.meta.url)
+  const achados = readdirSync(pasta)
+    .sort()
+    .flatMap((f) => [...readFileSync(new URL(f, pasta), 'utf8').matchAll(/alter column texto_verso set default\s+((?:'[^']*'(?:\s*\|\|\s*)?)+);/g)])
+  const ultimo = achados.at(-1)
+  assert.ok(ultimo, 'o texto padrão do verso não foi achado nas migrações')
+  return [...ultimo[1].matchAll(/'([^']*)'/g)].map((parte) => parte[1]).join('')
+}
+
+type Tela = 'GaleriaModelos' | 'MinhaCredencial' | 'ImprimirMinhaCredencial' | 'CredencialDe' | 'ImprimirCredenciais' | 'ValidarCredencial' | 'ValidadeEVerso'
 type Telas = Record<Tela, ComponentType> & { cargaPronta: typeof cargaPronta; ContextoSessao: typeof ContextoSessao }
 
 const PESSOA = DADOS_EXEMPLO.pessoa_id
@@ -95,6 +109,7 @@ describe('as telas sem a data do fim do mandato', () => {
       'credencial-sem-data',
       `export { MinhaCredencial, ImprimirMinhaCredencial, CredencialDe, ImprimirCredenciais } from './src/telas/credencial/Credenciais'
        export { ValidarCredencial } from './src/telas/credencial/ValidarCredencial'
+       export { GaleriaModelos } from './src/telas/credencial/Modelos'
        export { ValidadeEVerso } from './src/telas/credencial/ValidadeEVerso'
        export { ContextoSessao } from './src/estado/contexto'
        export { cargaPronta } from './testes/unidade/apoio/useCarregarDeMentira'`,
@@ -106,7 +121,7 @@ describe('as telas sem a data do fim do mandato', () => {
 
   /** O texto da tela, sem as marcas do HTML. */
   function desenhar(tela: Tela, dados: unknown, rota = '/', endereco = '/'): string {
-    telas.cargaPronta.atual = { situacao: 'ok', dados }
+    telas.cargaPronta.atual = dados === undefined ? { situacao: 'carregando' } : { situacao: 'ok', dados }
     const sessao = { estado: { situacao: 'logado', sessao: {}, conta: { tipo: 'ok', conta: { pessoaId: PESSOA, nome: DADOS_EXEMPLO.nome, perfis: ['ministro'] } } }, sair: async () => {}, recarregarConta: () => {} }
     return renderToStaticMarkup(
       h(
@@ -164,8 +179,37 @@ describe('as telas sem a data do fim do mandato', () => {
   }
 
   it('a Minha credencial e a página do QR Code não falam de uma data que não existe', () => {
-    assert.doesNotMatch(desenhar('MinhaCredencial', pacote({})), /mandato/)
+    const minha = desenhar('MinhaCredencial', pacote({}))
+    assert.doesNotMatch(minha, /mandato/)
+    // a linha abaixo do cartão, e não só o cartão
+    assert.match(minha, /Válida enquanto associado ativo · emitida em 13\/11\/2026/)
     assert.doesNotMatch(conferir(publica()), /mandato/)
+  })
+
+  it('a página do QR Code só explica o mandato quando há data: nem ao carregar, nem na que não vale', () => {
+    const carregando = desenhar('ValidarCredencial', undefined, '/validar/:codigo', `/validar/${DADOS_EXEMPLO.codigo}`)
+    assert.match(carregando, /Esta página mostra a situação no momento da consulta/)
+    assert.doesNotMatch(carregando, /mandato/)
+    for (const situacao of ['inativa', 'substituida', 'inexistente'] as const) assert.doesNotMatch(conferir({ situacao }), /mandato/, situacao)
+  })
+
+  // O verso que o banco traz diz "válida até o fim do mandato da diretoria", e a frente, sem a data, "Válida enquanto
+  // associado ativo". O texto novo espera a aprovação (#163): com ele, tirar o "todo".
+  const comVersoPadrao = (mudancas: Partial<DadosCredencial>) => ({ ...pacote(mudancas), texto_verso: versoPadraoDoBanco() })
+
+  it('com o verso padrão do banco e com a data, a frente e o verso dizem o mesmo', () => {
+    const minha = desenhar('MinhaCredencial', comVersoPadrao({ valida_ate: '2099-12-31' }))
+    assert.match(minha, /Válida até 31\/12\/2099/)
+    assert.match(minha, /Credencial pessoal e intransferível de associado/)
+    assert.doesNotMatch(minha, /enquanto associado ativo/)
+  })
+
+  it('com o verso padrão do banco e sem a data, o verso não contradiz a frente', { todo: 'o texto novo do verso espera a aprovação (#163)' }, () => {
+    for (const tela of ['MinhaCredencial', 'ImprimirMinhaCredencial'] as const) {
+      const texto = desenhar(tela, comVersoPadrao({}))
+      assert.ok(texto.includes(FRASE), tela)
+      assert.doesNotMatch(texto, /até o fim do mandato/, tela)
+    }
   })
 
   it('quem não é mais associado ativo, e a credencial trocada ou que não existe: não vale, e a frase não aparece', () => {
@@ -196,7 +240,17 @@ describe('as telas sem a data do fim do mandato', () => {
   })
 
   it('Validade e verso: "Válidas" enquanto ativo, sem data; "Válidas até", com ela', () => {
-    assert.match(desenhar('ValidadeEVerso', { fim_mandato: null, texto_verso: 'Texto' }), /Válidas enquanto o associado estiver ativo/)
-    assert.match(desenhar('ValidadeEVerso', { fim_mandato: '2099-12-31', texto_verso: 'Texto' }), /Válidas até 31\/12\/2099/)
+    const sem = desenhar('ValidadeEVerso', { fim_mandato: null, texto_verso: 'Texto' })
+    assert.match(sem, /Válidas enquanto o associado estiver ativo/)
+    assert.doesNotMatch(sem, /Todas valem até/)
+    const com = desenhar('ValidadeEVerso', { fim_mandato: '2099-12-31', texto_verso: 'Texto' })
+    assert.match(com, /Todas valem até o fim do mandato da diretoria ?\./)
+    assert.match(com, /Válidas até 31\/12\/2099/)
+  })
+
+  it('Modelos: "válidas enquanto o associado estiver ativo", sem data; "válidas até", com ela', () => {
+    const galeria = (fim_mandato: string | null) => desenhar('GaleriaModelos', { modelos: [], associados: 3, fim_mandato })
+    assert.match(galeria(null), /3 associados · válidas enquanto o associado estiver ativo/)
+    assert.match(galeria('2099-12-31'), /3 associados · válidas até 31\/12\/2099/)
   })
 })
