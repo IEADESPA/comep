@@ -74,6 +74,7 @@ Depois da reunião de 14/12/2026:
 - **A correção do nome ou do CNPJ da igreja só é aceita se quem pediu ainda preside a igreja** (issue #212): se ele deixou de presidir enquanto o pedido esperava, o sistema avisa a secretaria para recusar com esse motivo, que vai para o sino de quem pediu. O presidente de agora pode fazer um pedido novo depois disso. Com a igreja suspensa, o pedido de quem a preside continua valendo.
 - **O ambiente de teste volta a ficar rápido** (issue #131): o que os testes automáticos deixam aberto quando uma rodada é interrompida (igrejas, ministros e cobranças com "E2E" no nome) passa a ser arquivado sozinho no começo das rodadas seguintes, um pouco de cada vez para não atrasar o teste, sem apagar nada. Só no banco de teste: na produção, nada muda.
 - **As ferramentas que montam o site foram atualizadas** (manutenção das dependências): nada muda nas telas nem no uso.
+- **Sair do sistema desliga os avisos do aparelho mesmo sem internet** (issue #210): ao sair, o aparelho deixa de mostrar os avisos mesmo que a internet falhe nessa hora. Quem entra de novo nele volta a receber os seus, como antes.
 
 Da Onda 1, que não vai à produção na semana da reunião:
 
