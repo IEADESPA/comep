@@ -28,11 +28,12 @@ async function montar(o: { demais: Valores; presidente?: Valores; soMensais?: bo
   const db = await criarBanco()
   await db.query('update public.config_financeiro set cobranca_automatica_desde = null where id')
   await db.query('update public.valores_contribuicao set arquivado_em = now() where arquivado_em is null')
-  const lancar = (categoria: Categoria, tipo: 'mensal' | 'anual', valor: number, desde: string) =>
+  /** `em`: o dia em que a tesouraria lançou; sem ele, agora (o reajuste compara com a hora em que a cobrança nasceu). */
+  const lancar = (categoria: Categoria, tipo: 'mensal' | 'anual', valor: number, desde: string, em: string | null = null) =>
     db.query(
-      `insert into public.valores_contribuicao (categoria, tipo, valor, vigente_desde, aprovado_em_assembleia, ata)
-       values ($1, $2, $3, $4, '2027-03-20', 'Ata 01/2027 (de mentira)')`,
-      [categoria, tipo, valor, desde],
+      `insert into public.valores_contribuicao (categoria, tipo, valor, vigente_desde, aprovado_em_assembleia, ata, criado_em)
+       values ($1, $2, $3, $4, '2027-03-20', 'Ata 01/2027 (de mentira)', coalesce($5::date + time '15:00', now()))`,
+      [categoria, tipo, valor, desde, em],
     )
   for (const [categoria, valores] of [
     ['nao_presidente', o.demais],
@@ -51,7 +52,8 @@ async function montar(o: { demais: Valores; presidente?: Valores; soMensais?: bo
        values ($1, 'cadastro_inicial', '2015-03-10', $2, 'ativo', $3::timestamptz)`,
       [pessoa[nome], p.jubilado ?? false, p.cadastrado ?? '2026-11-01 10:00:00-03'],
     )
-    await db.query('insert into public.vinculos_igreja (pessoa_id, igreja_id, funcao, pastor_presidente) values ($1, $2, $3, $4)', [
+    // o dia do vínculo conta (desde quando a pessoa não paga): fixo, para o teste não depender do dia em que roda
+    await db.query("insert into public.vinculos_igreja (pessoa_id, igreja_id, funcao, pastor_presidente, criado_em, atualizado_em) values ($1, $2, $3, $4, '2026-11-01 13:00+00', '2026-11-01 13:00+00')", [
       pessoa[nome],
       igreja,
       p.preside ? null : 'Pastor auxiliar',
@@ -604,9 +606,16 @@ describe('A mensalidade de R$ 0,00 isenta de verdade (#172)', () => {
     /** Liberada em 05/04; quem preside paga R$ 40,00 e os demais são isentos. Os anuais não entram. */
     const comeca = async (demais: Valores = [0, 0]) => {
       const m = await montar({ demais, soMensais: true })
+      await m.db.query("update public.valores_contribuicao set criado_em = '2027-03-21 15:00+00' where arquivado_em is null")
       await m.liberarEm('2027-04-05')
-      const preside = (nome: string, sim: boolean) =>
-        m.db.query('update public.vinculos_igreja set pastor_presidente = $2, funcao = $3 where pessoa_id = $1', [m.pessoa[nome], sim, sim ? null : 'Pastor auxiliar'])
+      /** Passa a presidir, ou deixa: no dia dito, às 15h (o carimbo do banco seria o de hoje, de verdade). */
+      const preside = async (nome: string, sim: boolean, dia: string) => {
+        await m.db.exec('alter table public.vinculos_igreja disable trigger tocar_atualizado_em')
+        await m.db.query("update public.vinculos_igreja set pastor_presidente = $2, funcao = $3, atualizado_em = $4::date + time '15:00' where pessoa_id = $1", [
+          m.pessoa[nome], sim, sim ? null : 'Pastor auxiliar', dia,
+        ])
+        await m.db.exec('alter table public.vinculos_igreja enable trigger tocar_atualizado_em')
+      }
       /** A rotina das isenções e, em seguida, a que gera, como na madrugada. Devolve [quantas saíram, quantas nasceram]. */
       const madrugada = async (dia: string) => {
         const n = (await m.db.query<{ n: number }>('select interno.isentar_meses_seguintes($1::timestamptz) as n', [`${dia} 05:50:00+00`])).rows[0].n
@@ -626,15 +635,24 @@ describe('A mensalidade de R$ 0,00 isenta de verdade (#172)', () => {
            select id, pessoa_id, '2027-08-01', valor, 'PIX' from public.cobrancas where pessoa_id = $1 and to_char(competencia, 'YYYY-MM') = $2`,
           [m.pessoa[nome], mes],
         )
-      return { ...m, preside, madrugada, canceladas, informar }
+      const recusar = (nome: string) =>
+        m.db.query("update public.informes_pagamento set situacao = 'recusado', motivo_recusa = 'Outro valor' where pessoa_id = $1 and situacao = 'pendente'", [m.pessoa[nome]])
+      const estornar = (nome: string, mes: string) =>
+        m.db.query(
+          `update public.cobrancas set situacao = 'aberta', pago_em = null, valor_pago = null, forma_pagamento = null
+            where pessoa_id = $1 and situacao = 'paga' and to_char(competencia, 'YYYY-MM') = $2`,
+          [m.pessoa[nome], mes],
+        )
+      return { ...m, preside, madrugada, canceladas, informar, recusar, estornar }
     }
     const TODAS = mensais(MESES, '40.00')
-    const isentas = (meses: string[], valor = '40.00') => meses.map((mes) => [mes, 'isenta', valor, 'Isenta: a mensalidade passou a R$ 0,00.'])
+    const isentas = (meses: string[], valor = '40.00') =>
+      meses.map((mes) => [mes, 'isenta', valor, 'Isenta: para "Os demais ministros", a mensalidade é de R$ 0,00 desde 01/04/2027.'])
 
     it('as vencidas e a do mês continuam; as dos meses seguintes são canceladas, com o valor que tinham', async () => {
       const m = await comeca()
       assert.deepEqual(await m.madrugada('2027-08-04'), [0, 0])
-      await m.preside('presidente', false)
+      await m.preside('presidente', false, '2027-08-04')
       assert.deepEqual(await m.madrugada('2027-08-05'), [7, 0])
       assert.deepEqual(await m.cobrancas('presidente'), TODAS.slice(0, 5))
       assert.deepEqual(await m.canceladas('presidente'), isentas(MESES.slice(5)))
@@ -649,7 +667,7 @@ describe('A mensalidade de R$ 0,00 isenta de verdade (#172)', () => {
 
     it('a mudança do último dia do mês conta nele: na madrugada do dia 1º, o mês que começa já é isento', async () => {
       const m = await comeca()
-      await m.preside('presidente', false)
+      await m.preside('presidente', false, '2027-08-31')
       assert.deepEqual(await m.madrugada('2027-09-01'), [7, 0])
       assert.deepEqual(await m.cobrancas('presidente'), TODAS.slice(0, 5))
     })
@@ -657,15 +675,11 @@ describe('A mensalidade de R$ 0,00 isenta de verdade (#172)', () => {
     it('a paga adiantada não muda; estornada depois, volta a aberto e sai na madrugada seguinte', async () => {
       const m = await comeca()
       await m.pagar('presidente', '2027-10')
-      await m.preside('presidente', false)
+      await m.preside('presidente', false, '2027-08-04')
       assert.deepEqual(await m.madrugada('2027-08-05'), [6, 0])
       const paga = async () => (await m.db.query("select situacao, valor_pago::text, forma_pagamento, cancelada_como from public.cobrancas where pessoa_id = $1 and competencia = '2027-10-01'", [m.pessoa.presidente])).rows
       assert.deepEqual(await paga(), [{ situacao: 'paga', valor_pago: '40.00', forma_pagamento: 'PIX', cancelada_como: null }])
-      await m.db.query(
-        `update public.cobrancas set situacao = 'aberta', pago_em = null, valor_pago = null, forma_pagamento = null
-          where pessoa_id = $1 and competencia = '2027-10-01'`,
-        [m.pessoa.presidente],
-      )
+      await m.estornar('presidente', '2027-10')
       assert.deepEqual(await m.madrugada('2027-08-20'), [1, 0])
       assert.deepEqual(await m.canceladas('presidente'), isentas(MESES.slice(5)))
     })
@@ -674,7 +688,7 @@ describe('A mensalidade de R$ 0,00 isenta de verdade (#172)', () => {
       const m = await comeca()
       await m.informar('presidente', '2027-10')
       await m.informar('presidente', '2027-11')
-      await m.preside('presidente', false)
+      await m.preside('presidente', false, '2027-08-04')
       assert.deepEqual(await m.madrugada('2027-08-05'), [5, 0])
       assert.deepEqual(await m.cobrancas('presidente'), [...TODAS.slice(0, 5), TODAS[6], TODAS[7]])
       const pendentes = await m.db.query<{ n: number }>("select count(*)::int as n from public.informes_pagamento where situacao = 'pendente'")
@@ -688,9 +702,9 @@ describe('A mensalidade de R$ 0,00 isenta de verdade (#172)', () => {
 
     it('volta a pagar: os meses que ainda não venceram nascem de novo; os isentos que passaram não viram dívida', async () => {
       const m = await comeca()
-      await m.preside('presidente', false)
+      await m.preside('presidente', false, '2027-08-04')
       await m.madrugada('2027-08-05')
-      await m.preside('presidente', true)
+      await m.preside('presidente', true, '2027-11-04')
       // setembro e outubro passaram isentos; novembro vence dia 10
       assert.deepEqual(await m.madrugada('2027-11-05'), [0, 5])
       assert.deepEqual(await m.cobrancas('presidente'), [...TODAS.slice(0, 5), ...TODAS.slice(7)])
@@ -700,7 +714,7 @@ describe('A mensalidade de R$ 0,00 isenta de verdade (#172)', () => {
     it('a assembleia aprova R$ 0,00 desde outubro: só saem os meses em que ele vale; quem paga por ano não muda', async () => {
       const m = await montar({ demais: [20, 240] })
       await m.liberarEm('2027-04-05')
-      await m.lancar('nao_presidente', 'mensal', 0, '2027-10-01')
+      await m.lancar('nao_presidente', 'mensal', 0, '2027-10-01', '2027-08-04')
       const isentar = async (dia: string) => (await m.db.query<{ n: number }>('select interno.isentar_meses_seguintes($1::timestamptz) as n', [`${dia} 05:50:00+00`])).rows[0].n
       assert.equal(await isentar('2027-08-05'), 6)
       assert.deepEqual(await m.cobrancas('demais'), mensais(MESES.slice(0, 6), '20.00'))
@@ -718,25 +732,26 @@ describe('A mensalidade de R$ 0,00 isenta de verdade (#172)', () => {
     it('o R$ 0,00 foi engano e é arquivado: as que ele cancelou voltam, também as vencidas, sem repetir', async () => {
       const m = await comeca([20, 240])
       const antes = await m.cobrancas('demais')
-      await m.lancar('nao_presidente', 'mensal', 0, '2027-08-01')
+      await m.lancar('nao_presidente', 'mensal', 0, '2027-08-01', '2027-08-04')
       assert.deepEqual(await m.madrugada('2027-08-05'), [7, 0])
       await m.arquivarOZero('mensal')
-      assert.deepEqual(await m.madrugada('2027-10-15'), [0, 7])
+      // setembro e outubro, já vencidos, voltam; os outros nascem na geração
+      assert.deepEqual(await m.madrugada('2027-10-15'), [0, 5])
       assert.deepEqual(await m.cobrancas('demais'), antes)
       assert.deepEqual(await m.madrugada('2027-10-16'), [0, 0])
       // lançado de novo (só a ata corrigida), a isenção vale
       const outro = await comeca([20, 240])
-      await outro.lancar('nao_presidente', 'mensal', 0, '2027-08-01')
+      await outro.lancar('nao_presidente', 'mensal', 0, '2027-08-01', '2027-08-04')
       await outro.madrugada('2027-08-05')
       await outro.arquivarOZero('mensal')
-      await outro.lancar('nao_presidente', 'mensal', 0, '2027-08-01')
+      await outro.lancar('nao_presidente', 'mensal', 0, '2027-08-01', '2027-08-04')
       assert.deepEqual(await outro.madrugada('2027-10-15'), [0, 0])
       assert.equal((await outro.cobrancas('demais')).length, 5)
     })
 
     it('antes da liberação e no desligado, nada muda; a taxa de inscrição também não', async () => {
       const m = await comeca()
-      await m.preside('presidente', false)
+      await m.preside('presidente', false, '2027-08-04')
       const abertas = () => m.db.query('select id, situacao from public.cobrancas order by id')
       const antes = (await abertas()).rows
       await m.db.query("update public.associados set situacao = 'desligado' where pessoa_id = $1", [m.pessoa.presidente])
@@ -754,10 +769,301 @@ describe('A mensalidade de R$ 0,00 isenta de verdade (#172)', () => {
       assert.deepEqual((await m.cobrancas('presidente')).at(-1), ['inscricao', '2027-10', '2027-10-30', '50.00'])
     })
 
+    it('o mês que volta a aberto no próprio mês ainda sai: o comprovante recusado e o estorno (portão, 22/12/2026)', async () => {
+      const m = await comeca()
+      await m.informar('presidente', '2027-10')
+      await m.pagar('presidente', '2027-11')
+      await m.preside('presidente', false, '2027-08-04')
+      assert.deepEqual(await m.madrugada('2027-08-05'), [5, 0])
+      await m.recusar('presidente')
+      assert.deepEqual(await m.madrugada('2027-10-05'), [1, 0])
+      // no dia do vencimento, ainda não venceu; no dia seguinte, venceu, e a vencida não muda
+      await m.estornar('presidente', '2027-11')
+      assert.deepEqual(await m.madrugada('2027-11-10'), [1, 0])
+      assert.deepEqual(await m.cobrancas('presidente'), TODAS.slice(0, 5))
+
+      const tarde = await comeca()
+      await tarde.pagar('presidente', '2027-11')
+      await tarde.preside('presidente', false, '2027-08-04')
+      await tarde.madrugada('2027-08-05')
+      await tarde.estornar('presidente', '2027-11')
+      assert.deepEqual(await tarde.madrugada('2027-11-11'), [0, 0])
+      assert.deepEqual(await tarde.cobrancas('presidente'), [...TODAS.slice(0, 5), TODAS[7]])
+    })
+
+    it('a noite em que a rotina não rodou: vale o dia em que a pessoa deixou de pagar, e não o da rotina', async () => {
+      const m = await comeca()
+      await m.preside('presidente', false, '2027-08-31')
+      assert.deepEqual(await m.madrugada('2027-09-02'), [7, 0])
+      assert.deepEqual(await m.cobrancas('presidente'), TODAS.slice(0, 5))
+      // parada na virada do mês, com a mudança já no mês novo: ele é o mês da mudança, e continua
+      const n = await comeca()
+      await n.madrugada('2027-08-30')
+      await n.preside('presidente', false, '2027-09-02')
+      assert.deepEqual(await n.madrugada('2027-09-04'), [6, 0])
+      assert.deepEqual(await n.cobrancas('presidente'), TODAS.slice(0, 6))
+      // mexer depois no cadastro não muda o dia anotado
+      await n.informar('presidente', '2027-09')
+      await n.preside('presidente', false, '2027-10-02')
+      await n.db.query("update public.cobrancas set situacao = 'aberta', cancelada_como = null, isenta_por = null, observacao = null where pessoa_id = $1 and competencia = '2027-10-01'", [n.pessoa.presidente])
+      assert.deepEqual(await n.madrugada('2027-10-03'), [1, 0])
+    })
+
+    it('corrigir a data do R$ 0,00 não traz como dívida o mês que continua isento', async () => {
+      const m = await comeca()
+      await m.preside('presidente', false, '2027-08-04')
+      await m.madrugada('2027-08-05')
+      await m.preside('presidente', true, '2027-11-04')
+      await m.madrugada('2027-11-05')
+      const antes = await m.cobrancas('presidente')
+      await m.arquivarOZero('mensal')
+      await m.lancar('nao_presidente', 'mensal', 0, '2027-04-02', '2027-11-19')
+      assert.deepEqual(await m.madrugada('2027-11-20'), [0, 0])
+      assert.deepEqual(await m.cobrancas('presidente'), antes)
+      assert.deepEqual(await m.cobrancas('demais'), [])
+      // a data nova deixa setembro de fora: só ele era devido
+      await m.arquivarOZero('mensal')
+      await m.lancar('nao_presidente', 'mensal', 20, '2027-04-03', '2027-11-20')
+      await m.lancar('nao_presidente', 'mensal', 0, '2027-10-01', '2027-11-20')
+      await m.madrugada('2027-11-21')
+      assert.deepEqual(await m.cobrancas('presidente'), [...antes.slice(0, 5), ['mensal', '2027-09', '2027-09-10', '20.00'], ...antes.slice(5)])
+    })
+
+    it('o R$ 0,00 era engano e a pessoa já voltou a presidir: os meses vencidos voltam pelo valor da categoria que os isentou', async () => {
+      const m = await comeca()
+      await m.preside('presidente', false, '2027-08-04')
+      await m.madrugada('2027-08-05')
+      await m.preside('presidente', true, '2027-11-04')
+      await m.madrugada('2027-11-05')
+      await m.arquivarOZero('mensal')
+      await m.lancar('nao_presidente', 'mensal', 20, '2027-04-02', '2027-11-19')
+      await m.madrugada('2027-11-20')
+      assert.deepEqual(await m.cobrancas('presidente'), [...TODAS.slice(0, 5), ...mensais(MESES.slice(5, 7), '20.00'), ...TODAS.slice(7)])
+      assert.deepEqual((await m.madrugada('2027-11-21')), [0, 0])
+    })
+
+    it('a falha de um não para os outros, avisa quem cuida, e a noite seguinte termina', async () => {
+      const m = await comeca()
+      await m.associar('outro', { preside: true })
+      await m.rodar('2027-04-06')
+      await m.preside('presidente', false, '2027-08-31')
+      await m.preside('outro', false, '2027-08-31')
+      await m.db.exec(`create function interno.quebra() returns trigger language plpgsql as $$ begin
+          if new.cancelada_como = 'isenta' and new.pessoa_id = '${m.pessoa.presidente}' then raise exception 'quebra de mentira'; end if; return new; end $$;
+        create trigger quebra before update on public.cobrancas for each row execute function interno.quebra()`)
+      assert.deepEqual(await m.madrugada('2027-09-01'), [7, 0])
+      const avisos = await m.db.query<{ titulo: string; texto: string }>("select titulo, texto from public.notificacoes where titulo = 'A rotina das isenções falhou'")
+      assert.equal(avisos.rows.length, 1)
+      assert.match(avisos.rows[0].texto, /de 1 associado hoje/)
+      assert.ok(!/quebra|Ministro/.test(avisos.rows[0].texto))
+      await m.db.exec('drop trigger quebra on public.cobrancas')
+      assert.deepEqual(await m.madrugada('2027-09-02'), [7, 0])
+      assert.deepEqual(await m.cobrancas('presidente'), TODAS.slice(0, 5))
+    })
+
+    // Um ano inteiro, noite por noite, com um sorteio de semente fixa. A conta ao lado não usa a rotina nem o banco: guarda o que
+    // aconteceu em cada dia e, para cada mês em aberto, olha se a pessoa já não pagava na véspera dele e não voltou a pagar desde lá.
+    it('um ano, dia a dia, com todos os casos misturados: igual a uma conta feita à parte', async () => {
+      for (const semente of (process.env.SEMENTES ?? '7').split(',').map(Number)) await umAno(semente)
+    })
+    const umAno = async (semente: number) => {
+      const m = await comeca()
+      let x = semente
+      const sorteio = (n: number) => {
+        x = (x * 1103515245 + 12345) % 2147483648
+        return Math.floor((x / 2147483648) * n)
+      }
+      const soma = (dia: string, n: number) => new Date(Date.parse(dia) + n * 86400000).toISOString().slice(0, 10)
+      const vence = (mes: string) => `${mes}-10`
+
+      type Situacao = 'aberta' | 'esperando' | 'paga' | 'isenta'
+      type Cobranca = { mes: string; valor: number; situacao: Situacao; porque?: Preco }
+      type Preco = { valor: number; desde: string; em: string; ate: string }
+      /** preside: o que a pessoa era no fim de cada dia. */
+      type Pessoa = { nome: string; anual: boolean; vaiAoAnual?: string; preside: Map<string, boolean>; mudou: string; cobrancas: Cobranca[] }
+
+      // o preço dos demais, com o dia em que foi lançado e o dia em que foi arquivado; quem preside paga R$ 40,00 o ano todo
+      const precos: Preco[] = [{ valor: 0, desde: '2027-04-01', em: '2027-03-21', ate: '9999' }]
+      const precoDosDemais = (mes: string, noDia: string) =>
+        precos.filter((v) => v.em <= noDia && noDia < v.ate && v.desde <= `${mes}-01`).sort((a, b) => (a.desde < b.desde ? 1 : -1))[0]
+      const preco = (p: Pessoa, mes: string, noDia: string) => (p.preside.get(noDia) ? 40 : precoDosDemais(mes, noDia)?.valor)
+
+      const pessoas: Pessoa[] = []
+      for (const [nome, o] of [
+        ['presidente', {}], ['a', {}], ['b', {}], ['c', {}], ['d', {}], ['e', {}], ['f', {}],
+        ['noAnual', { anual: true }], ['vaiAoAnual', { vaiAoAnual: '2027-07-20' }],
+      ] as [string, { anual?: boolean; vaiAoAnual?: string }][]) {
+        if (nome !== 'presidente') await m.associar(nome, { preside: true, anual: o.anual })
+        pessoas.push({ nome, anual: o.anual ?? false, vaiAoAnual: o.vaiAoAnual, preside: new Map([['2027-04-04', true]]), mudou: '', cobrancas: [] })
+      }
+      pessoas.push({ nome: 'demais', anual: false, preside: new Map([['2027-04-04', false]]), mudou: '', cobrancas: [] })
+      // os que entraram agora nascem já na primeira noite, como o da liberação
+      const semRotina = new Set(['2027-05-31', '2027-06-01', '2027-08-31', '2027-09-01', '2027-09-02', '2027-12-01', '2028-02-29', '2028-03-01'])
+      const semGeracao = new Set(['2027-09-01', '2028-03-01'])
+      const contagem: Record<string, number> = {}
+      const conta = (o: string, n = 1) => (contagem[o] = (contagem[o] ?? 0) + n)
+
+      let ultimaRotina = '2027-04-04'
+      let doAnual = 0
+      for (let dia = '2027-04-05'; dia <= '2028-03-31'; dia = soma(dia, 1)) {
+        const ontem = soma(dia, -1)
+        // 1. a madrugada, no banco
+        if (!semRotina.has(dia)) await m.db.query('select interno.isentar_meses_seguintes($1::timestamptz)', [`${dia} 05:50:00+00`])
+        if (!semGeracao.has(dia)) await m.rodar(dia)
+
+        // 2. a madrugada, na conta à parte
+        for (const p of pessoas) {
+          const viva = (mes: string) => p.cobrancas.some((c) => c.mes === mes && c.situacao !== 'isenta')
+          if (!semRotina.has(dia)) {
+            for (const c of p.cobrancas) {
+              if (c.situacao !== 'aberta' || vence(c.mes) < dia || preco(p, c.mes, ontem) !== 0) continue
+              const vespera = soma(`${c.mes}-01`, -1)
+              let naoPagava = true
+              for (let d = vespera; d <= ontem; d = soma(d, 1)) naoPagava &&= preco(p, soma(d, 1).slice(0, 7), d) === 0
+              if (!naoPagava) continue
+              c.situacao = 'isenta'
+              c.porque = precoDosDemais(c.mes, ontem)
+              conta('isentas')
+            }
+            for (const mes of MESES) {
+              const ultima = p.cobrancas.filter((c) => c.mes === mes && c.situacao === 'isenta').at(-1)
+              const certo = precoDosDemais(mes, ontem)?.valor ?? 0
+              if (!ultima || vence(mes) >= dia || ultima.porque!.ate > ontem || certo === 0 || viva(mes) || p.anual) continue
+              p.cobrancas.push({ mes, valor: certo, situacao: 'aberta' })
+              conta('voltaram vencidas')
+            }
+          }
+          if (!semGeracao.has(dia) && !p.anual) {
+            for (const mes of MESES) {
+              const valor = preco(p, mes, ontem) ?? 0
+              if (vence(mes) < dia || valor === 0 || viva(mes)) continue
+              if (p.cobrancas.some((c) => c.mes === mes)) conta('nasceram de novo')
+              p.cobrancas.push({ mes, valor, situacao: 'aberta' })
+            }
+          }
+        }
+
+        // 3. as duas têm de dizer o mesmo
+        const noBanco = (
+          await m.db.query<{ nome: string; l: string }>(
+            `select pe.nome, coalesce(string_agg(to_char(c.competencia, 'YYYY-MM') || ' ' || c.valor::float8 || ' ' ||
+                      case when c.cancelada_como = 'isenta' then 'isenta' when i.id is not null then 'esperando' else c.situacao::text end, ', '
+                      order by to_char(c.competencia, 'YYYY-MM') || ' ' || c.valor::float8 || ' ' ||
+                      case when c.cancelada_como = 'isenta' then 'isenta' when i.id is not null then 'esperando' else c.situacao::text end collate "C"), '') as l
+               from public.pessoas pe
+               left join public.cobrancas c on c.pessoa_id = pe.id and c.tipo = 'mensal' and c.cancelada_como is distinct from 'plano'
+               left join public.informes_pagamento i on i.cobranca_id = c.id and i.situacao = 'pendente'
+              where pe.id = any ($1::uuid[]) group by pe.id, pe.nome order by pe.nome collate "C"`,
+            [pessoas.map((p) => m.pessoa[p.nome])],
+          )
+        ).rows.map((r) => `${r.nome}: ${r.l}`)
+        const naConta = pessoas
+          .map((p) => `Ministro ${p.nome} de Teste: ${p.cobrancas.map((c) => `${c.mes} ${c.valor} ${c.situacao}`).sort().join(', ')}`)
+          .sort()
+        assert.deepEqual(noBanco, naConta, `semente ${semente}, noite de ${dia}`)
+        if (!semRotina.has(dia)) ultimaRotina = dia
+
+        // 4. o que acontece no dia
+        for (const p of pessoas) p.preside.set(dia, p.preside.get(ontem)!)
+        const lancarODosDemais = async (valor: number, desde: string, troca: boolean) => {
+          if (troca) {
+            await m.db.query("update public.valores_contribuicao set arquivado_em = now() where arquivado_em is null and categoria = 'nao_presidente' and tipo = 'mensal'")
+            for (const v of precos) if (v.ate === '9999') v.ate = dia
+          }
+          await m.lancar('nao_presidente', 'mensal', valor, desde, dia)
+          precos.push({ valor, desde, em: dia, ate: '9999' })
+        }
+        // a data do R$ 0,00 corrigida; o R$ 0,00 que era engano; e o aprovado de verdade, marcado para fevereiro
+        if (dia === '2027-07-14') await lancarODosDemais(0, '2027-04-02', true)
+        if (dia === '2027-10-15') await lancarODosDemais(20, '2027-04-03', true)
+        if (dia === '2028-01-12') await lancarODosDemais(0, '2028-02-01', false)
+
+        for (const p of pessoas) {
+          if (p.vaiAoAnual === dia) {
+            await m.hojeE(dia)
+            await m.trocar(p.nome, 'anual')
+            p.anual = true
+            // os R$ 480,00 do ano, pelos meses que ela ainda não pagou, com os vencidos: a dívida vai para a anuidade
+            doAnual = 40 * MESES.filter((mes) => !p.cobrancas.some((c) => c.mes === mes && c.situacao === 'paga')).length
+            p.cobrancas = p.cobrancas.filter((c) => c.situacao !== 'aberta')
+            conta('foi ao anual')
+            continue
+          }
+          if (p.nome === 'demais' || sorteio(13) > 0) continue
+          const umDe = (s: Situacao) => {
+            const lista = p.cobrancas.filter((c) => c.situacao === s)
+            return lista[sorteio(lista.length)]
+          }
+          const o = sorteio(8)
+          if (o < 2) {
+            // uma mudança por pessoa entre duas rotinas: ela só vê a última (o limite está no PROJETO.md)
+            if (p.mudou >= ultimaRotina || (p.vaiAoAnual && !p.anual)) continue
+            const preside = !p.preside.get(dia)
+            await m.preside(p.nome, preside, dia)
+            p.preside.set(dia, preside)
+            p.mudou = dia
+            conta(preside ? 'voltou a presidir' : 'deixou de presidir')
+          } else if (o < 4) {
+            const c = umDe('aberta')
+            if (!c) continue
+            await m.pagar(p.nome, c.mes)
+            c.situacao = 'paga'
+            conta(vence(c.mes) >= dia ? 'pagou adiantado' : 'pagou')
+          } else if (o === 4) {
+            const c = umDe('paga')
+            if (!c) continue
+            await m.estornar(p.nome, c.mes)
+            c.situacao = 'aberta'
+            conta('estorno')
+          } else if (o === 5) {
+            const c = umDe('aberta')
+            if (!c || p.cobrancas.some((y) => y.situacao === 'esperando') || (p.vaiAoAnual && !p.anual)) continue
+            await m.db.query(
+              `insert into public.informes_pagamento (cobranca_id, pessoa_id, data_pagamento, valor, forma)
+               select id, pessoa_id, '2027-04-05', valor, 'PIX' from public.cobrancas
+                where pessoa_id = $1 and tipo = 'mensal' and situacao = 'aberta' and to_char(competencia, 'YYYY-MM') = $2`,
+              [m.pessoa[p.nome], c.mes],
+            )
+            c.situacao = 'esperando'
+            conta('comprovante')
+          } else {
+            const c = p.cobrancas.find((y) => y.situacao === 'esperando')
+            if (!c) continue
+            if (o === 6) {
+              await m.recusar(p.nome)
+              c.situacao = 'aberta'
+              conta('recusado')
+            } else {
+              await m.db.query("update public.informes_pagamento set situacao = 'confirmado' where pessoa_id = $1 and situacao = 'pendente'", [m.pessoa[p.nome]])
+              await m.pagar(p.nome, c.mes)
+              c.situacao = 'paga'
+              conta('confirmado')
+            }
+          }
+        }
+      }
+      // a anuidade: a de quem sempre foi do anual, inteira; a de quem passou em 20/07, pelos meses que faltava pagar; e ninguém mais tem
+      const anuais = await m.db.query<{ l: string[] }>(
+        "select array[pe.nome, c.valor::text, c.situacao::text] as l from public.cobrancas c join public.pessoas pe on pe.id = c.pessoa_id where c.tipo = 'anual' order by 1",
+      )
+      assert.deepEqual(anuais.rows.map((r) => r.l), [
+        ['Ministro noAnual de Teste', '480.00', 'aberta'],
+        ['Ministro vaiAoAnual de Teste', `${doAnual}.00`, 'aberta'],
+      ])
+      // o sorteio passou por tudo
+      for (const o of ['isentas', 'voltaram vencidas', 'nasceram de novo', 'deixou de presidir', 'voltou a presidir', 'pagou adiantado', 'estorno', 'comprovante', 'recusado', 'confirmado', 'foi ao anual'])
+        assert.ok(contagem[o], `semente ${semente}: nunca aconteceu "${o}"`)
+      if (process.env.SEMENTES) console.log(semente, JSON.stringify(contagem))
+    }
+
     it('é só do sistema: ninguém chama pela API', async () => {
       const m = await comeca()
       for (const quem of [m.tesouraria, null]) {
-        await assert.rejects(como(m.db, quem, () => m.db.query('select interno.isentar_meses_seguintes()')), erroComCodigo('42501'))
+        for (const o of ['select interno.isentar_meses_seguintes()', "select interno.anotar_isencoes('2027-08-05')", 'select * from interno.isencoes',
+          "select * from interno.mensalidades_a_isentar('2027-08-05')", "select * from interno.mensalidades_que_voltam('2027-08-05')",
+          "select interno.valor_do_plano(null, 'nao_presidente', '2027-08-01')"]) {
+          await assert.rejects(como(m.db, quem, () => m.db.query(o)), erroComCodigo('42501'), o)
+        }
       }
     })
   })
