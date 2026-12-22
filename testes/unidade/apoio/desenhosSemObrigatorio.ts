@@ -1,6 +1,6 @@
 // Os jeitos de um obrigatório sair da credencial pelo editor (PROJETO.md, 4.5), para o teste do editor e o do banco
 // conferirem a mesma lista. Desenhos de mentira, tirados dos modelos do sistema.
-import { MODELO_PADRAO, MODELO_READEQUACAO, PRONTOS, TAMANHOS, type ChaveObrigatorio, type Elemento, type ModeloCredencial, type TipoModelo } from '../../../src/utilitarios/modeloCredencial.ts'
+import { MODELO_PADRAO, MODELO_READEQUACAO, PRONTOS, prontoNoCartao, TAMANHOS, type ChaveObrigatorio, type Elemento, type ModeloCredencial, type TipoModelo } from '../../../src/utilitarios/modeloCredencial.ts'
 
 /** O modelo com cada item passado pela função (null tira o item). */
 export function mudar(m: ModeloCredencial, fn: (e: Elemento) => Elemento | null): ModeloCredencial {
@@ -52,10 +52,14 @@ export const RECUSADOS: Record<string, Caso> = {
   'a readequação sem a foto e sem a faixa': readequacao((e) => (e.tipo === 'faixa' || e.tipo === 'foto' ? null : e), 'foto', 'faixa'),
 }
 
+const CRACHA = { ...MODELO_PADRAO.cartao, largura: TAMANHOS[1].largura, altura: TAMANHOS[1].altura }
+
 /** O que os dois aceitam. */
 export const ACEITOS: Record<string, { tipo: TipoModelo; desenho: ModeloCredencial }> = {
   ...Object.fromEntries(PRONTOS.map((p) => [`o pronto "${p.nome}"`, { tipo: 'grupo' as const, desenho: p.modelo }])),
+  ...Object.fromEntries(PRONTOS.map((p) => [`o crachá em pé "${p.nome}"`, { tipo: 'grupo' as const, desenho: prontoNoCartao(p.modelo, CRACHA) }])),
   'o de readequação': { tipo: 'readequacao', desenho: MODELO_READEQUACAO },
+  'o crachá em pé de readequação': { tipo: 'readequacao', desenho: prontoNoCartao(MODELO_READEQUACAO, CRACHA) },
   'a faixa antiga, gravada com a frase que saiu': { tipo: 'readequacao', desenho: mudar(MODELO_READEQUACAO, no('faixa', { texto: 'Em readequação · sem direito a voto' })) },
   'o padrão sem faixa nenhuma': { tipo: 'padrao', desenho: MODELO_PADRAO },
   'sem o tamanho do cartão (o modelo antigo)': { tipo: 'padrao', desenho: { versao: 1, frente: MODELO_PADRAO.frente, verso: MODELO_PADRAO.verso } as ModeloCredencial },

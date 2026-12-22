@@ -477,6 +477,9 @@ export function limitesDo(c: Cartao) {
 /** Limites do cartão padrão (CR80). */
 export const LIMITES = limitesDo(CARTAO_PADRAO)
 
+/** Arredonda para o passo (mm). */
+export const arredondar = (valor: number, passo: number) => Math.round(Math.round(valor / passo) * passo * 100) / 100
+
 /** Põe a posição e o tamanho dentro dos limites (o editor usa ao arrastar). */
 export function limitarCaixa<T extends { x: number; y: number; w: number; h: number }>(e: T, c: Cartao = CARTAO_PADRAO): T {
   const l = limitesDo(c)
@@ -1086,3 +1089,183 @@ export const PRONTOS: readonly { chave: string; nome: string; modelo: ModeloCred
   },
   { chave: 'branco', nome: 'Em branco', modelo: MODELO_EM_BRANCO },
 ]
+
+// ---------------------------------------------------------------------
+// Trocar o tamanho do cartão (no editor)
+// ---------------------------------------------------------------------
+
+/** O lugar de um item no crachá em pé: a posição, o tamanho e, se for outro, o lado do texto. */
+type Lugar = Partial<Pick<ElementoTexto, 'x' | 'y' | 'w' | 'h' | 'alinhamento'>>
+
+const em = (x: number, y: number, w: number, h: number, alinhamento?: Alinhamento): Lugar => ({ x, y, w, h, ...(alinhamento && { alinhamento }) })
+
+// O crachá em pé: 53,98 × 85,6 mm, com 3 mm de área segura
+const CRACHA = TAMANHOS[1]
+const MEIO = CRACHA.largura / 2
+const UTIL = 48
+const COL_1 = 3
+const COL_2 = 27.8
+const LARG_COL = 23.2
+const RODAPE = CRACHA.altura - 5.58
+const FILETE_TOPO = em(0, 0, CRACHA.largura, 2.4)
+const RODAPE_EM_PE = { rodape: em(0, RODAPE, CRACHA.largura, 5.58), 'rodape-texto': em(3, RODAPE + 0.7, UTIL, 4.2) }
+const ASSINATURA_EM_PE = { 'assinatura-linha': em(MEIO - 17.5, 73.6, 35, 0.25), assinatura: em(3, 74.2, UTIL, 2.9) }
+
+/**
+ * O lugar de cada item dos desenhos do sistema no crachá em pé (#243): deitado, os dados ficam ao lado da foto; em pé, por
+ * baixo dela. A foto, o logo e o QR Code têm o mesmo tamanho nos dois. Os prontos coloridos são o padrão com outras cores.
+ */
+const EM_PE: readonly { deitado: ModeloCredencial; frente: Record<string, Lugar>; verso: Record<string, Lugar> }[] = [
+  {
+    deitado: MODELO_PADRAO,
+    frente: {
+      'faixa-topo': em(0, 0, CRACHA.largura, 17.2),
+      logo: em(3, 2.2, 9, 9),
+      sigla: em(14, 2.2, 37, 6.4),
+      tipo: em(14, 8.6, 37, 2.8, 'esquerda'),
+      divisoria: em(3, 12.6, UTIL, 0.25),
+      conselho: em(3, 13.4, UTIL, 2.7),
+      foto: em(MEIO - 9.75, 19.6, 19.5, 26),
+      nome: em(3, 47, UTIL, 4.6, 'centro'),
+      titulo: em(3, 51.6, UTIL, 3.4, 'centro'),
+      'rotulo-cpf': em(COL_1, 57, LARG_COL, 2.3),
+      cpf: em(COL_1, 59.2, LARG_COL, 3.4),
+      'rotulo-numero': em(COL_2, 57, LARG_COL, 2.3),
+      numero: em(COL_2, 59.2, LARG_COL, 3.4),
+      'rotulo-desde': em(COL_1, 64, LARG_COL, 2.3),
+      desde: em(COL_1, 66.2, LARG_COL, 3.4),
+      'rotulo-validade': em(COL_2, 64, LARG_COL, 2.3),
+      validade: em(COL_2, 66.2, LARG_COL, 3.4),
+      'rotulo-igreja': em(COL_1, 71, LARG_COL, 2.3),
+      igreja: em(COL_1, 73.2, LARG_COL, 3.4),
+      'rotulo-cnpj': em(COL_2, 71, LARG_COL, 2.3),
+      cnpj: em(COL_2, 73.2, LARG_COL, 3.4),
+      'rodape-linha': em(0, RODAPE, CRACHA.largura, 0.25),
+      ...RODAPE_EM_PE,
+    },
+    verso: {
+      'faixa-topo': FILETE_TOPO,
+      qr: em(MEIO - 12.5, 5.6, 25, 25),
+      'qr-legenda': em(MEIO - 18, 31.4, 36, 5),
+      'rotulo-filiacao': em(3, 38.6, UTIL, 2.3),
+      mae: em(3, 40.9, UTIL, 3.3),
+      pai: em(3, 44.2, UTIL, 3.3),
+      'texto-verso': em(3, 49.4, UTIL, 18.8),
+      ...ASSINATURA_EM_PE,
+      ...RODAPE_EM_PE,
+    },
+  },
+  {
+    deitado: MODELO_READEQUACAO,
+    frente: {
+      'faixa-topo': em(0, 0, CRACHA.largura, 11.4),
+      logo: em(3, 1.6, 8.2, 8.2),
+      sigla: em(13, 1.6, 38, 5),
+      conselho: em(13, 6.4, 38, 2.8),
+      foto: em(MEIO - 9, 14, 18, 24),
+      nome: em(3, 39.6, UTIL, 4.6, 'centro'),
+      categoria: em(3, 44.4, UTIL, 3.4, 'centro'),
+      igreja: em(3, 48.4, UTIL, 3, 'centro'),
+      numero: em(3, 51.6, UTIL, 3, 'centro'),
+      validade: em(3, 54.8, UTIL, 3, 'centro'),
+      qr: em(MEIO - 8.2, 60, 16.4, 16.4),
+    },
+    verso: {
+      'faixa-topo': FILETE_TOPO,
+      'rotulo-cpf': em(3, 7, 36, 2.3),
+      cpf: em(3, 9.2, 36, 3.4),
+      'rotulo-filiacao': em(3, 16, UTIL, 2.3),
+      mae: em(3, 18.3, UTIL, 3.3),
+      pai: em(3, 21.6, UTIL, 3.3),
+      'texto-verso': em(3, 29.4, UTIL, 22.8),
+      ...ASSINATURA_EM_PE,
+      ...RODAPE_EM_PE,
+    },
+  },
+  {
+    deitado: MODELO_EM_BRANCO,
+    frente: {
+      logo: em(4, 3.6, 7, 7),
+      sigla: em(12.6, 4.4, 38, 5),
+      foto: em(MEIO - 9.75, 16, 19.5, 26),
+      nome: em(3, 46, UTIL, 4.6, 'centro'),
+      numero: em(3, 52, UTIL, 3.4, 'centro'),
+      validade: em(3, 56, UTIL, 3.4, 'centro'),
+    },
+    verso: { qr: em(MEIO - 12.5, 30.3, 25, 25) },
+  },
+]
+
+/** O item está neste lugar (com a folga do arredondamento)? */
+function noLugar(e: Elemento, l: Lugar): boolean {
+  const item = e as Lugar
+  return (Object.keys(l) as (keyof Lugar)[]).every((k) => (k === 'alinhamento' ? item[k] === l[k] : Math.abs(item[k]! - l[k]!) < 0.1))
+}
+
+/** O desenho do sistema com mais itens do lado no lugar de saída: diz para onde vai cada um. */
+function mudancaDeLugar(elementos: Elemento[], lado: Lado, paraEmPe: boolean): (e: Elemento) => Lugar | null {
+  const destinos = EM_PE.map((d) => (e: Elemento) => {
+    const emPe = d[lado][e.id]
+    const original = d.deitado[lado].elementos.find((o) => o.id === e.id && o.tipo === e.tipo)
+    if (!emPe || !original) return null
+    const deitado = Object.fromEntries(Object.keys(emPe).map((k) => [k, (original as Record<string, unknown>)[k]])) as Lugar
+    return noLugar(e, paraEmPe ? deitado : emPe) ? (paraEmPe ? emPe : deitado) : null
+  })
+  const quantos = destinos.map((destino) => elementos.filter(destino).length)
+  return destinos[quantos.indexOf(Math.max(...quantos))]
+}
+
+/** A foto, o QR Code, o símbolo, o círculo e a imagem inteira esticam se a largura e a altura mudam cada uma por si. */
+const esticaria = (e: Elemento) =>
+  e.tipo === 'foto' || e.tipo === 'qr' || e.tipo === 'simbolo' || (e.tipo === 'imagem' && e.ajuste === 'conter') || (e.tipo === 'forma' && e.forma === 'elipse')
+
+const ehCracha = (c: { largura: number; altura: number }) => Math.abs(c.largura - CRACHA.largura) < 0.05 && Math.abs(c.altura - CRACHA.altura) < 0.05
+
+/**
+ * Novo tamanho: os itens acompanham na mesma proporção (a faixa continua no lado dela). Do cartão deitado para o crachá em
+ * pé, e de volta, os itens do sistema que estão no lugar deles vão para o lugar do outro desenho, e os que esticariam ficam do
+ * mesmo tamanho (#243). O item que a secretaria mudou de lugar segue a proporção: ela confere antes de salvar.
+ */
+export function trocarTamanho(m: ModeloCredencial, novo: Cartao): ModeloCredencial {
+  const antes = cartaoDe(m)
+  if (antes.largura === novo.largura && antes.altura === novo.altura) return { ...m, cartao: novo }
+  const paraEmPe = ehCracha(novo) && antes.largura >= antes.altura
+  const viraDeLado = paraEmPe || (ehCracha(antes) && novo.largura >= novo.altura)
+  const proporcao = (e: Elemento, de: { largura: number; altura: number }, ate: Cartao): Elemento => {
+    const fx = ate.largura / de.largura
+    const fy = ate.altura / de.altura
+    return limitarCaixa(
+      { ...e, x: arredondar(e.x * fx, 0.1), y: arredondar(e.y * fy, 0.1), w: arredondar(e.w * fx, 0.1), h: arredondar(e.h * fy, 0.1) },
+      ate,
+    )
+  }
+  const semEsticar = (e: Elemento): Elemento => {
+    const escala = Math.min(1, novo.largura / e.w, novo.altura / e.h)
+    const [w, h] = [e.w * escala, e.h * escala]
+    const centro = (inicio: number, tamanho: number, de: number, ate: number, novoTamanho: number) =>
+      Math.min(ate - novoTamanho, Math.max(0, ((inicio + tamanho / 2) * ate) / de - novoTamanho / 2))
+    return limitarCaixa({ ...e, x: centro(e.x, e.w, antes.largura, novo.largura, w), y: centro(e.y, e.h, antes.altura, novo.altura, h), w, h }, novo)
+  }
+  const ajustar = (lado: Lado): Face => {
+    // o lugar de cada item é o do cartão padrão: o de outro tamanho deitado passa por ele
+    const noPadrao = (e: Elemento) => (paraEmPe ? proporcao(e, antes, CARTAO_PADRAO) : e)
+    const destino = viraDeLado ? mudancaDeLugar(m[lado].elementos.map(noPadrao), lado, paraEmPe) : () => null
+    return {
+      ...m[lado],
+      elementos: m[lado].elementos.map((e) => {
+        const posicao = e.tipo === 'faixa' ? posicaoDaFaixa(e, antes) : null
+        if (posicao) return posicionarFaixa(e, posicao, novo, posicao === 'rodape' || posicao === 'topo' ? e.h : e.w)
+        const lugar = destino(noPadrao(e))
+        if (lugar) {
+          const mudado = { ...e, ...lugar } as Elemento
+          return paraEmPe ? limitarCaixa(mudado, novo) : novo.largura === LARGURA_MM && novo.altura === ALTURA_MM ? mudado : proporcao(mudado, CARTAO_PADRAO, novo)
+        }
+        return viraDeLado && esticaria(e) ? semEsticar(e) : proporcao(e, antes, novo)
+      }),
+    }
+  }
+  return { ...m, cartao: novo, frente: ajustar('frente'), verso: ajustar('verso') }
+}
+
+/** Um desenho pronto aberto no cartão que está no editor: no crachá em pé, já com os itens no lugar (#243). */
+export const prontoNoCartao = (pronto: ModeloCredencial, c: Cartao): ModeloCredencial => (ehCracha(c) ? trocarTamanho(pronto, c) : { ...pronto, cartao: c })

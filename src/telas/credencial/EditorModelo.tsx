@@ -31,6 +31,7 @@ import { useUmaVez } from '../../estado/useUmaVez'
 import { formatarDataHora } from '../../utilitarios/formatos'
 import { prepararImagemModelo } from '../../utilitarios/imagens'
 import {
+  arredondar,
   CAMPOS,
   cartaoDe,
   conferirModelo,
@@ -55,7 +56,9 @@ import {
   posicaoDaFaixa,
   posicionarFaixa,
   PRONTOS,
+  prontoNoCartao,
   TAMANHOS,
+  trocarTamanho,
   valoresDaCredencial,
   type Cartao,
   type Elemento,
@@ -76,7 +79,6 @@ const FOTO_EXEMPLO = `data:image/svg+xml,${encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 40"><rect width="30" height="40" fill="#cbd5e1"/><circle cx="15" cy="15" r="7" fill="#94a3b8"/><path d="M2 40c0-9 6-14 13-14s13 5 13 14z" fill="#94a3b8"/></svg>',
 )}`
 
-const arredondar = (valor: number, passo: number) => Math.round(Math.round(valor / passo) * passo * 100) / 100
 /** 1 mm em pixels de CSS (96 por polegada): 100% = tamanho real */
 const PX_POR_MM = 96 / 25.4
 
@@ -331,27 +333,7 @@ export function Editor({ m, aoMudar }: { m: ModeloGrupo; aoMudar: () => void }) 
     setRetorno({ sucesso: aviso })
   }
 
-  /** Novo tamanho: os itens acompanham na mesma proporção (a faixa continua no lado dela). */
-  function mudarCartao(novo: Cartao) {
-    mudar((atual) => {
-      const antes = cartaoDe(atual)
-      if (antes.largura === novo.largura && antes.altura === novo.altura) return { ...atual, cartao: novo }
-      const fx = novo.largura / antes.largura
-      const fy = novo.altura / antes.altura
-      const ajustar = (f: Face): Face => ({
-        ...f,
-        elementos: f.elementos.map((e) => {
-          const posicao = e.tipo === 'faixa' ? posicaoDaFaixa(e, antes) : null
-          if (posicao) return posicionarFaixa(e, posicao, novo, posicao === 'rodape' || posicao === 'topo' ? e.h : e.w)
-          return limitarCaixa(
-            { ...e, x: arredondar(e.x * fx, 0.1), y: arredondar(e.y * fy, 0.1), w: arredondar(e.w * fx, 0.1), h: arredondar(e.h * fy, 0.1) },
-            novo,
-          )
-        }),
-      })
-      return { ...atual, cartao: novo, frente: ajustar(atual.frente), verso: ajustar(atual.verso) }
-    })
-  }
+  const mudarCartao = (novo: Cartao) => mudar((atual) => trocarTamanho(atual, novo))
 
   const avisos = useMemo(() => conferirModelo(modelo, m.tipo), [modelo, m.tipo])
   const nomeDoTipo = m.tipo === 'readequacao' ? 'MODELO_READEQUACAO' : 'MODELO_PADRAO'
@@ -433,7 +415,7 @@ export function Editor({ m, aoMudar }: { m: ModeloGrupo; aoMudar: () => void }) 
 
         <aside className="editor-gaveta" aria-label={FERRAMENTAS.find((f) => f.chave === ferramenta)?.nome}>
           {ferramenta === 'prontos' && (
-            <GavetaProntos tipo={m.tipo} aoUsar={(novo, nome) => abrir({ ...novo, cartao: cartao }, `Desenho "${nome}" aberto no editor. Dá para desfazer.`)} />
+            <GavetaProntos tipo={m.tipo} aoUsar={(novo, nome) => abrir(prontoNoCartao(novo, cartao), `Desenho "${nome}" aberto no editor. Dá para desfazer.`)} />
           )}
           {ferramenta === 'textos' && <GavetaTextos adicionar={adicionar} lado={lado} />}
           {ferramenta === 'dados' && <GavetaDados modelo={modelo} adicionar={adicionar} lado={lado} />}
