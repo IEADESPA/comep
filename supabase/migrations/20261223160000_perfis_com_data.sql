@@ -406,6 +406,8 @@ declare
   v_id     uuid;
   v_velho  public.perfis_acesso;
 begin
+  -- uma mudança de cada vez: quem esperou só segue se o perfil dele ainda vale
+  perform pg_advisory_xact_lock(hashtext('comep: perfis de acesso'));
   -- quem não é da presidência recebe o mesmo erro, a pessoa existindo ou não
   if v_eu is null or not (select interno.tenho_perfil('presidencia')) then
     raise exception 'Só a presidência dá perfis de acesso.' using errcode = '42501';
@@ -430,7 +432,6 @@ begin
   end if;
 
   -- o que venceu e a rotina do dia ainda não arrumou não impede de dar de novo
-  perform pg_advisory_xact_lock(hashtext('comep: perfis de acesso'));
   for v_velho in
     select * from public.perfis_acesso pa
     where pa.pessoa_id = p_pessoa_id and pa.arquivado_em is null and not interno.perfil_vale(pa, current_date)
@@ -483,6 +484,8 @@ declare
   v_motivo text := nullif(interno.sem_invisiveis(p_motivo), '');
   v_linha  public.perfis_acesso;
 begin
+  -- uma mudança de cada vez: quem esperou só segue se o perfil dele ainda vale
+  perform pg_advisory_xact_lock(hashtext('comep: perfis de acesso'));
   -- quem não é da presidência recebe o mesmo erro, a linha existindo ou não
   if v_eu is null or not (select interno.tenho_perfil('presidencia')) then
     raise exception 'Só a presidência muda a data dos perfis de acesso.' using errcode = '42501';
@@ -492,7 +495,6 @@ begin
   end if;
   perform interno.conferir_data_do_perfil(p_ate);
 
-  perform pg_advisory_xact_lock(hashtext('comep: perfis de acesso'));
   select * into v_linha from public.perfis_acesso where id = p_perfil_id for update;
   if v_linha.pessoa_id = v_eu then
     raise exception 'Ninguém muda a data do próprio perfil: outra pessoa da presidência precisa fazer isso.' using errcode = '42501';
