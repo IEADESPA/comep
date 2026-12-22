@@ -3,7 +3,7 @@
 //   1. A igualdade: a função de antes e a de agora sobre a mesma base de mentira, sorteada (sempre os mesmos sorteios), com
 //      jubilados, desligados, planos, valores, admissões e cadastros no meio do ano, cobranças que já existem, a rotina duas
 //      vezes e a virada do dia. Compara cada coluna de cada cobrança, a auditoria (na ordem), os avisos e o que se devolve.
-//      Mais sorteios: SORTEIOS=200 node --test testes/banco/cobranca_rapida.test.ts
+//      Mais sorteios: SORTEIOS=400 node --test testes/banco/cobranca_rapida.test.ts
 //   2. O que não pode voltar: a conta repetida a cada associado, e a leitura de todas as cobranças do exercício.
 // Rodar: npm test
 
@@ -13,7 +13,7 @@ import { before, describe, it } from 'node:test'
 import { aplicarMigracao, criarBanco, criarUsuario, darPerfil } from './ambiente.ts'
 
 const MIGRACAO = '20261222150000'
-const SORTEIOS = Number(process.env.SORTEIOS ?? 30)
+const SORTEIOS = Number(process.env.SORTEIOS ?? 100)
 
 type Linha = Record<string, unknown>
 type Passo = { nome: string; sql: string; valores: unknown[]; dia: string }
@@ -73,6 +73,8 @@ function sortear(semente: number) {
   const nascimentos = virada
     ? [ano('A-05-11 00:00:01-03')]
     : r.um([[ano('A-04-01 03:00-03')], [ano('A-05-11 03:00-03')], [ano('A-04-01 03:00-03'), ano('A-05-11 03:00-03'), ano('B-03-11 00:00:01-03')]])
+  // em parte dos sorteios, tudo o que a pessoa tinha foi cancelado pela troca de plano ou pela jubilação: é o que volta
+  const tudoCancelado = r.chance(0.4)
   // poucas pessoas num sorteio deixam ver o que muitas escondem (só um isento, só quem já tem o anual)
   const quantos = r.um([2, 4, 8, 24])
   for (let n = 1; n <= quantos; n++) {
@@ -93,8 +95,9 @@ function sortear(semente: number) {
     // o que a pessoa já tem: a aberta, a paga, a arquivada e a cancelada por cada motivo, por mês ou por ano
     const ter = (tipo: string, competencia: string, categoria: string) => {
       const id = uuid(2, cobrancas.length + 1)
-      const situacao = r.um(['aberta', 'paga', 'cancelada', 'cancelada', 'cancelada'])
-      const cancelada_como = situacao === 'cancelada' ? r.um(['manual', 'plano', 'jubilado', 'isenta', 'isenta', null]) : null
+      const situacao = tudoCancelado ? 'cancelada' : r.um(['aberta', 'paga', 'cancelada', 'cancelada', 'cancelada'])
+      const motivos = tudoCancelado ? ['plano', 'plano', 'jubilado'] : ['manual', 'plano', 'jubilado', 'isenta', 'isenta', null]
+      const cancelada_como = situacao === 'cancelada' ? r.um(motivos) : null
       cobrancas.push({
         id, pessoa_id, exercicio, tipo, competencia, vencimento: `${competencia.slice(0, 8)}10`, categoria, valor: 20, situacao, cancelada_como,
         arquivado: r.chance(0.07),
