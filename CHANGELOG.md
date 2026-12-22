@@ -108,6 +108,7 @@ Da Onda 1 (a produção até 23/12/2026, depois da reunião):
 - **"Hoje e próximos dias" sai do Início da diretoria até as assembleias ou os eventos abrirem**: o quadro só mostra os dois, que ainda estão "Em breve", e dizia sempre "Nada marcado". Ele volta sozinho quando um deles abrir.
 - **"Copiar o código do PIX", no celular**: em Como pagar, o botão copia o mesmo código do QR, para colar no aplicativo do banco. A chave continua com o "Copiar" dela, e no computador o QR continua como antes.
 - **Configurações › Pagamentos orienta que chave cadastrar**: embaixo do campo, "Use uma chave do COMEP, de preferência o CNPJ."
+- **O campo da pauta avisa que ela é pública**: ao preparar uma assembleia, juntar uma pauta ou pedir uma Assembleia Extraordinária, a tela diz "O site mostra a pauta: não escreva o nome da pessoa." O módulo Assembleias continua em "Em breve".
 
 Mudanças feitas na configuração da produção, sem versão nova (decisões do presidente): a cobrança passou a começar em
 01/04/2027, e a carga inicial dos associados vai até a AGO de 28/04/2027 (07/12/2026).
