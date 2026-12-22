@@ -51,7 +51,7 @@ A rotina que apaga o documento da correção 30 dias depois da resposta (LGPD, r
 LANÇAMENTO digitada). Ela roda às 03h30 de Parauapebas. Sem ela, o documento já não abre depois do dia (a regra do balde
 bloqueia), mas o arquivo continua guardado: ligar no mesmo dia do lançamento.
 
-A limpeza dos dados de quem retirou o consentimento (issue #97) vem **desligada** com a migração `20261223100000`. Para
+A limpeza dos dados de quem retirou o consentimento (issue #97) vem **desligada** com a migração `20261223170000`. Para
 ligar, no banco, depois do sim da coordenação e com a `apagar-anexos` publicada de novo e a rotina dela ligada:
 
 1. `select interno.ensaiar_limpeza_dados();` só conta: quantas pessoas e quantos registros de cada tipo sairiam hoje, sem
@@ -60,8 +60,15 @@ ligar, no banco, depois do sim da coordenação e com a `apagar-anexos` publicad
 
 A rotina roda às 03h10 de Parauapebas, antes da `apagar-anexos`. O que sai não volta. Para parar na hora:
 `select interno.desligar_limpeza_dados();`. Depois de cada rodada que apagou, guardar fora do banco o resultado de
-`select interno.exclusoes_feitas();` (só códigos e dias): ele serve para refazer as exclusões se uma cópia antiga for
-restaurada (`select interno.refazer_exclusoes('<a lista>');`, antes de reabrir o sistema).
+`select interno.exclusoes_feitas();` (só códigos e horas). Se a lei manda guardar os dados de alguém, segurar antes:
+`select interno.segurar_limpeza('<código>', '<motivo, sem dado pessoal>');` (e `soltar_limpeza` quando acabar).
+
+**Depois de restaurar uma cópia do banco**, a limpeza volta desligada sozinha. Antes de reabrir o sistema:
+
+1. `select interno.desligar_limpeza_dados();`, para não depender só da trava.
+2. `select interno.refazer_exclusoes('<a lista guardada>');` apaga de novo quem já tinha saído, menos quem voltou depois.
+3. Registrar de novo as desistências e as voltas feitas depois da cópia: ela não as tem.
+4. Só então o ensaio e o `ligar_limpeza_dados`, com o sim da coordenação.
 
 Se um dos dois scripts falhar, a última linha da saída diz o passo e o resumo do erro, sem segredo nenhum: é ela que
 se copia para pedir ajuda.

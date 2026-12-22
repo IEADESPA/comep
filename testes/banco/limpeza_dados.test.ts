@@ -19,15 +19,16 @@ const TUDO_DO_LOGIN = ['auth.sessions', 'auth.refresh_tokens', 'auth.identities'
 type Pessoa = { usuario: string; id: string; codigo: string; retirada: string; segredos: string[] }
 type Ensaio = {
   ligada: boolean
-  por_rodada: number
+  por_dia: number
   prontas: number
   dados: Record<string, number>
   arquivos: Record<string, number>
   esperando: Record<string, number>
   sairam_sem_retirada: number
   pedidos_de_exclusao: number
+  recusas_a_conferir: number
 }
-type Rodada = { ligada: boolean; apagadas?: number; falhas?: number; presas?: number; arquivos_parados?: number }
+type Rodada = { ligada: boolean; copia_restaurada?: boolean; apagadas?: number; falhas?: number; presas?: number; arquivos_parados?: number }
 
 describe('A limpeza dos dados de quem saiu (#97)', () => {
   let db: PGlite
@@ -41,15 +42,24 @@ describe('A limpeza dos dados de quem saiu (#97)', () => {
   const um = async <T>(sql: string, params: unknown[] = []) => (await db.query<T>(sql, params)).rows[0]
   const muitos = async <T>(sql: string, params: unknown[] = []) => (await db.query<T>(sql, params)).rows
   const pessoaDe = async (usuario: string) => (await um<{ id: string }>('select id from public.pessoas where usuario_id = $1', [usuario])).id
-  const rodar = async (dias = 30) =>
-    (await um<{ r: Rodada }>('select interno.rodar_limpeza_dados(now() + make_interval(days => $1)) as r', [dias])).r
+  /** O relógio da limpeza é uma função só, sem parâmetro de data em quem apaga: aqui ele anda, e depois volta ao normal. */
+  const relogio = (dias: number) =>
+    db.exec(`create or replace function interno.limpeza_agora() returns timestamptz language sql stable set search_path = ''
+             as $$ select now() + make_interval(days => ${dias}) $$`)
+  async function daquiA<T>(dias: number, acao: () => Promise<T>): Promise<T> {
+    await relogio(dias)
+    const r = await acao() // se falhar, o "seFosse" desfaz o relógio também
+    await relogio(0)
+    return r
+  }
+  const rodar = (dias = 30) => daquiA(dias, async () => (await um<{ r: Rodada }>('select interno.rodar_limpeza_dados() as r')).r)
+  const ligar = () => db.exec('update interno.limpeza_config set ligada = true, marca = interno.marca_do_banco()')
   const ensaiar = async (dias = 30) =>
     (await um<{ r: Ensaio }>('select interno.ensaiar_limpeza_dados(now() + make_interval(days => $1)) as r', [dias])).r
   const impedimentos = async (pessoa: string, dias = 30) =>
     (await um<{ r: string[] }>('select interno.limpeza_impedimentos($1, now() + make_interval(days => $2)) as r', [pessoa, dias])).r
   const dadosDe = async (pessoa: string) => (await um<{ r: Record<string, number> }>('select interno.limpeza_dados_de($1) as r', [pessoa])).r
-  const apagar = (pessoa: string, dias = 30) =>
-    db.query('select interno.apagar_dados_da_pessoa($1, now() + make_interval(days => $2))', [pessoa, dias])
+  const apagar = (pessoa: string, dias = 30) => daquiA(dias, () => db.query('select interno.apagar_dados_da_pessoa($1)', [pessoa]))
   const arquivo = (balde: string, caminho: string) => db.query('insert into storage.objects (bucket_id, name) values ($1, $2)', [balde, caminho])
 
   /** Faz, olha e desfaz: cada caso parte do mesmo banco. */
@@ -268,13 +278,33 @@ describe('A limpeza dos dados de quem saiu (#97)', () => {
   describe('desligada, como nasce', () => {
     it('a rotina não faz nada e nenhum arquivo entra na lista', async () => {
       const antes = await fotografia()
-      assert.deepEqual(await rodar(400), { ligada: false })
+      assert.deepEqual(await rodar(400), { ligada: false, arquivos_parados: 0 })
       assert.deepEqual(diferenca(antes, await fotografia()), { novas: [], sumiram: [], mudou: [] })
-      const lista = await seFosse(async () => {
-        await apagar(a.id)
-        return muitos('select * from interno.arquivos_da_limpeza(500)')
+    })
+
+    it('nem a função que apaga uma pessoa funciona, e ela não aceita uma data', async () => {
+      await seFosse(async () => {
+        await assert.rejects(apagar(a.id), /desligada/)
       })
-      assert.deepEqual(lista, [])
+      const f = await muitos<{ f: string }>(
+        `select p.oid::regprocedure::text as f from pg_proc p where p.pronamespace = 'interno'::regnamespace
+         and p.proname in ('apagar_dados_da_pessoa', 'rodar_limpeza_dados') order by 1`,
+      )
+      assert.deepEqual(f.map((x) => x.f), ['interno.apagar_dados_da_pessoa(uuid,timestamp with time zone)', 'interno.rodar_limpeza_dados()'])
+    })
+
+    it('desligada depois de apagar alguém: os arquivos param, e o aviso continua', async () => {
+      await seFosse(async () => {
+        await ligar()
+        assert.equal((await rodar()).apagadas, 1)
+        await db.query('select interno.desligar_limpeza_dados()')
+        assert.deepEqual(await muitos('select * from interno.arquivos_da_limpeza(500)'), [])
+        assert.deepEqual(await rodar(31), { ligada: false, arquivos_parados: 0 })
+        assert.deepEqual(await rodar(33), { ligada: false, arquivos_parados: 4 })
+        const avisos = await muitos<{ texto: string }>("select texto from public.notificacoes where chave like 'limpeza-arquivos:%' and pessoa_id = $1", [await pessoaDe(presidencia)])
+        assert.equal(avisos.length, 1)
+        assert.match(avisos[0].texto, /A limpeza está desligada/)
+      })
     })
 
     it('o ensaio conta as pessoas e os tipos de dado, sem nome, sem código e sem escrever nada', async () => {
@@ -282,7 +312,7 @@ describe('A limpeza dos dados de quem saiu (#97)', () => {
       const e = await ensaiar()
       assert.deepEqual(diferenca(antes, await fotografia()), { novas: [], sumiram: [], mudou: [] })
       assert.equal(e.ligada, false)
-      assert.equal(e.por_rodada, 5)
+      assert.equal(e.por_dia, 5)
       assert.equal(e.prontas, 1)
       assert.deepEqual(e.dados, await dadosDe(a.id))
       const tipos = new Set((await muitos<{ dado: string }>('select dado from interno.limpeza_o_que_sai()')).map((x) => x.dado))
@@ -349,7 +379,9 @@ describe('A limpeza dos dados de quem saiu (#97)', () => {
       ['pediu a retirada outra vez, sem resposta', titular('retirada', 'pendente'), 'pedido_pendente'],
       ['pediu outra vez e desistiu', titular('retirada', 'desistiu'), 'desistiu'],
       ['tinha desistido de um pedido mais antigo', `insert into public.pedidos_titular (pessoa_id, tipo, texto, situacao, resposta, respondido_em, criado_em) values ($1, 'retirada', 'Texto', 'desistiu', 'Resposta', ${antes}, ${antes})`, null],
-      ['pediu depois a exclusão, e foi recusada', titular('exclusao', 'recusado'), 'desistiu'],
+      ['pediu depois a exclusão, e foi recusada', titular('exclusao', 'recusado'), null],
+      ['a recusa tem um motivo da lei, e a equipe técnica segurou', "insert into interno.limpeza_guardas (pessoa_id, motivo) values ($1, 'Processo em andamento (fictício)')", 'guarda'],
+      ['a guarda acabou', "insert into interno.limpeza_guardas (pessoa_id, motivo, arquivado_em) values ($1, 'Processo em andamento (fictício)', now())", null],
       ['pediu depois a exclusão, e foi atendida', titular('exclusao', 'atendido'), null],
       ['tem pedido de exclusão sem resposta', titular('exclusao', 'pendente'), 'pedido_pendente'],
       ['voltou a ser associado ativo', "update public.associados set situacao = 'ativo' where pessoa_id = $1", 'associado_ativo'],
@@ -383,10 +415,46 @@ describe('A limpeza dos dados de quem saiu (#97)', () => {
           if (esperado === null) return assert.deepEqual(lista, [])
           assert.ok(lista.includes(esperado), `veio ${JSON.stringify(lista)}`)
           // quem chama a função direto também é barrado: ela confere de novo, com a pessoa travada
+          await ligar()
           await assert.rejects(apagar(a.id), new RegExp(esperado))
         })
       })
     }
+
+    it('exclusão recusada depois da retirada: a secretaria é avisada uma vez, com a ficha, e tem 3 dias para segurar; depois os dados saem', async () => {
+      await seFosse(async () => {
+        const recusar = (dias: number) =>
+          direto(
+            `insert into public.pedidos_titular (pessoa_id, tipo, texto, situacao, resposta, respondido_em, criado_em)
+             values ($1, 'exclusao', 'Quando saem os meus dados?', 'recusado', 'Já está em andamento.', now() + make_interval(days => $2), now() + make_interval(days => $2))`,
+            [a.id, dias],
+          )
+        await recusar(28)
+        assert.deepEqual(await impedimentos(a.id, 30), ['recusa_recente'])
+        assert.equal((await ensaiar(30)).recusas_a_conferir, 1)
+        await ligar()
+        assert.equal((await rodar(30)).apagadas, 0)
+        const avisos = await muitos<{ link: string; texto: string }>("select link, texto from public.notificacoes where chave like 'limpeza-recusa:%' and pessoa_id = $1", [await pessoaDe(secretaria)])
+        assert.equal(avisos.length, 1)
+        assert.equal(avisos[0].link, `/ministros/${a.id}`)
+        assert.ok(!avisos[0].texto.includes('Fictício'))
+        assert.equal((await rodar(31)).apagadas, 1)
+        assert.deepEqual(await dadosDe(a.id), {})
+      })
+    })
+
+    it('segurar por um motivo da lei e soltar: só com o motivo escrito, e uma guarda por pessoa', async () => {
+      await seFosse(async () => {
+        await db.query('select interno.segurar_limpeza($1, $2)', [a.id, 'Processo em andamento (fictício)'])
+        assert.deepEqual(await impedimentos(a.id), ['guarda'])
+        await db.query('select interno.soltar_limpeza($1)', [a.id])
+        assert.deepEqual(await impedimentos(a.id), [])
+        await db.exec('savepoint s')
+        await assert.rejects(db.query('select interno.soltar_limpeza($1)', [a.id]), /não está segura/)
+        await db.exec('rollback to s')
+        await assert.rejects(db.query('select interno.segurar_limpeza($1, $2)', [a.id, ' ']), erroComCodigo('P0001'))
+      })
+    })
 
     it('o prazo: no 29º dia não; no 30º, sim', async () => {
       assert.deepEqual(await impedimentos(a.id, 29), ['prazo'])
@@ -420,7 +488,7 @@ describe('A limpeza dos dados de quem saiu (#97)', () => {
 
     it('até o 29º dia, mesmo ligada, nada muda, nem o login: dá para entrar e voltar atrás', async () => {
       await seFosse(async () => {
-        await db.exec('update interno.limpeza_config set ligada = true')
+        await ligar()
         const antes = await fotografia()
         assert.equal((await rodar(29)).apagadas, 0)
         assert.deepEqual(diferenca(antes, await fotografia()), { novas: [], sumiram: [], mudou: [] })
@@ -429,7 +497,7 @@ describe('A limpeza dos dados de quem saiu (#97)', () => {
 
     it('voltou atrás nos 30 dias: a exclusão para na hora, antes de a secretaria desfazer o desligamento; um pedido novo, depois, vale', async () => {
       await seFosse(async () => {
-        await db.exec('update interno.limpeza_config set ligada = true')
+        await ligar()
         // "Mudei de ideia": o pedido atendido vira desistência
         await db.query("update public.pedidos_titular set situacao = 'desistiu' where id = $1", [a.retirada])
         assert.deepEqual(await impedimentos(a.id, 4000), ['desistiu'])
@@ -458,6 +526,92 @@ describe('A limpeza dos dados de quem saiu (#97)', () => {
         // mandou o pedido de associação de novo entre os dois dias: voltou atrás
         await direto("update public.pedidos_associacao set enviado_em = now() - interval '5 days' where pessoa_id = $1", [a.id])
         assert.deepEqual(await impedimentos(a.id, 18), ['voltou'])
+        // e não fica calado: a secretaria recebe um aviso só, com a ficha
+        await ligar()
+        for (const dia of [18, 19, 60]) assert.equal((await rodar(dia)).apagadas, 0)
+        const avisos = await muitos<{ link: string }>("select link from public.notificacoes where chave like 'limpeza-conferir:%' and pessoa_id = $1", [await pessoaDe(secretaria)])
+        assert.deepEqual(avisos, [{ link: `/ministros/${a.id}` }])
+      })
+    })
+
+    it('quem voltou e está ativo não vira aviso', async () => {
+      await seFosse(async () => {
+        await ligar()
+        await direto("update public.associados set situacao = 'ativo', criado_em = now() + interval '1 day' where pessoa_id = $1", [a.id])
+        assert.equal((await rodar(60)).presas, 0)
+        assert.deepEqual(await muitos("select 1 from public.notificacoes where chave like 'limpeza-%'"), [])
+      })
+    })
+  })
+
+  describe('a mesma pessoa em duas fichas (a conta que foi ligada ao cadastro da secretaria, #112)', () => {
+    /** A ligação deixa a ficha da conta arquivada e sem login, e o login vai para o cadastro da secretaria. */
+    async function ligadas() {
+      await db.exec(`create table if not exists public.ligacoes_cadastro (
+        id uuid primary key default gen_random_uuid(), codigo_id uuid, pessoa_id uuid not null, conta_pessoa_id uuid not null, usuario_id uuid,
+        ligado_em timestamptz, arquivado_em timestamptz, criado_em timestamptz not null default now())`)
+      const conta = await pessoa('nenhuma')
+      await direto('delete from public.associados where pessoa_id = $1', [conta.id])
+      await direto('delete from public.perfis_acesso where pessoa_id = $1', [conta.id])
+      await direto("delete from public.auditoria where tabela = 'associados' and dados_depois ->> 'pessoa_id' = $1", [conta.id])
+      await direto("update public.pedidos_associacao set situacao = 'desistiu' where pessoa_id = $1", [conta.id])
+      await direto('update public.pessoas set usuario_id = null, arquivado_em = now() where id = $1', [conta.id])
+      await direto(
+        `insert into public.ligacoes_cadastro (codigo_id, pessoa_id, conta_pessoa_id, usuario_id, ligado_em)
+         values ((select id from public.codigos_acesso limit 1), $1, $2, $3, now() - interval '10 days')`,
+        [a.id, conta.id, a.usuario],
+      )
+      return conta
+    }
+
+    it('a limpeza alcança as duas fichas, com os arquivos das duas, e a lista das exclusões leva as duas', async () => {
+      await seFosse(async () => {
+        const conta = await ligadas()
+        const e = await ensaiar()
+        assert.equal(e.prontas, 1, 'é uma pessoa só')
+        assert.equal(e.dados.telefone, 2)
+        assert.deepEqual(e.arquivos, { credenciais: 2, documentos: 6 })
+        await ligar()
+        assert.equal((await rodar()).apagadas, 1)
+        assert.deepEqual(await dadosDe(a.id), {})
+        assert.deepEqual(await dadosDe(conta.id), {})
+        const arquivos = await muitos<{ caminho: string }>('select caminho from interno.arquivos_da_limpeza(500)')
+        assert.equal(arquivos.filter((x) => x.caminho.startsWith(`pessoas/${conta.id}/`)).length, 3)
+        const lista = (await um<{ l: { pessoa_id: string }[] }>('select interno.exclusoes_feitas() as l')).l
+        assert.deepEqual(lista.map((x) => x.pessoa_id).sort(), [a.id, conta.id].sort())
+      })
+    })
+
+    it('o que segura uma das fichas segura a pessoa', async () => {
+      await seFosse(async () => {
+        const conta = await ligadas()
+        await direto("insert into public.pedidos_troca_igreja (pessoa_id, igreja_informada) values ($1, 'Outra')", [conta.id])
+        assert.deepEqual(await impedimentos(a.id), ['pedido_pendente'])
+      })
+    })
+
+    it('a ligação desfeita, a de outro login e a ficha que voltou a ser usada ficam de fora', async () => {
+      for (const sql of [
+        'update public.ligacoes_cadastro set arquivado_em = now() where conta_pessoa_id = $1',
+        'update public.ligacoes_cadastro set ligado_em = null where conta_pessoa_id = $1',
+        'update public.ligacoes_cadastro set usuario_id = gen_random_uuid() where conta_pessoa_id = $1',
+        'update public.pessoas set arquivado_em = null where id = $1',
+      ])
+        await seFosse(async () => {
+          const conta = await ligadas()
+          await direto(sql, [conta.id])
+          await ligar()
+          assert.equal((await rodar()).apagadas, 1)
+          assert.notDeepEqual(await dadosDe(conta.id), {}, sql)
+        })
+    })
+
+    it('quem pediu a retirada pela conta e depois a ligou ao cadastro: voltou', async () => {
+      await seFosse(async () => {
+        const conta = await ligadas()
+        await direto('update public.pedidos_titular set pessoa_id = $1 where id = $2', [conta.id, a.retirada])
+        await direto("update public.pedidos_titular set criado_em = now() - interval '20 days', respondido_em = now() - interval '20 days' where id = $1", [a.retirada])
+        assert.ok((await impedimentos(conta.id, 4000)).includes('voltou'))
       })
     })
   })
@@ -467,10 +621,9 @@ describe('A limpeza dos dados de quem saiu (#97)', () => {
     let depois: Foto
 
     before(async () => {
-      await db.exec('update interno.limpeza_config set ligada = true')
+      await ligar()
       antes = await fotografia()
-      // o relógio da rodada está 30 dias à frente: os arquivos que acabaram de entrar na lista já contam como parados
-      assert.deepEqual(await rodar(), { ligada: true, apagadas: 1, falhas: 0, presas: 0, arquivos_parados: 4 })
+      assert.deepEqual(await rodar(), { ligada: true, apagadas: 1, falhas: 0, presas: 0, arquivos_parados: 0 })
       depois = await fotografia()
     })
 
@@ -486,8 +639,7 @@ describe('A limpeza dos dados de quem saiu (#97)', () => {
       // as linhas ficam: só somem as chaves do login
       assert.deepEqual([...new Set(sumiram.map((s) => s.tabela))].sort(), [...TUDO_DO_LOGIN].sort())
       assert.ok(sumiram.every((s) => s.linha.user_id === a.usuario))
-      assert.deepEqual([...new Set(novas.map((l) => l.onde))].sort(), ['interno.limpezas_dados', 'public.auditoria', 'public.notificacoes'])
-      assert.ok(novas.every((l) => l.onde !== 'public.notificacoes' || String(l.chave).startsWith('limpeza-arquivos:')))
+      assert.deepEqual([...new Set(novas.map((l) => l.onde))].sort(), ['interno.limpezas_dados', 'public.auditoria'])
     })
 
     it('nenhum dado apagado sobra no banco, fora do histórico de antes', async () => {
@@ -597,19 +749,37 @@ describe('A limpeza dos dados de quem saiu (#97)', () => {
 
     it('o arquivo que não sai em 2 dias vira aviso para a presidência', async () => {
       await seFosse(async () => {
-        assert.equal((await rodar(1)).arquivos_parados, 0)
-        assert.equal((await rodar(3)).arquivos_parados, 4)
-        const aviso = await muitos<{ titulo: string; texto: string }>("select titulo, texto from public.notificacoes where chave = 'limpeza-arquivos:' || interno.hoje_comep(now() + interval '3 days') and pessoa_id = $1", [
+        assert.equal((await rodar(31)).arquivos_parados, 0)
+        assert.equal((await rodar(33)).arquivos_parados, 4)
+        const aviso = await muitos<{ titulo: string; texto: string }>("select titulo, texto from public.notificacoes where chave = 'limpeza-arquivos:' || interno.hoje_comep(now() + interval '33 days') and pessoa_id = $1", [
           await pessoaDe(presidencia),
         ])
         assert.equal(aviso.length, 1)
         assert.match(aviso[0].texto, /^4 arquivos /)
       })
     })
+
+    it('o arquivo de nome diferente na pasta da pessoa não é apagado sozinho, mas é avisado; o de pagamento, não', async () => {
+      await seFosse(async () => {
+        await arquivo('documentos', `pessoas/${a.id}/identidade.pdf`)
+        await direto("delete from storage.objects where name ~ ('^pessoas/' || $1 || '/(foto|comprovante)-') or bucket_id = 'credenciais'", [a.id])
+        assert.deepEqual(await muitos('select * from interno.arquivos_da_limpeza(500)'), [])
+        assert.equal((await rodar(31)).arquivos_parados, 1)
+      })
+    })
+
+    it('o arquivo que chegou depois da limpeza não entra na lista', async () => {
+      await seFosse(async () => {
+        await direto("insert into storage.objects (bucket_id, name, created_at) values ('documentos', $1, now() + interval '31 days')", [`pessoas/${a.id}/foto-9.jpg`])
+        const lista = await muitos<{ caminho: string }>('select * from interno.arquivos_da_limpeza(500)')
+        assert.equal(lista.length, 4)
+        assert.ok(!lista.some((x) => x.caminho.endsWith('foto-9.jpg')))
+      })
+    })
   })
 
   describe('os limites e as falhas', () => {
-    it('no máximo tantas pessoas por rodada, da resposta mais antiga para a mais nova; o resto fica para a seguinte', async () => {
+    it('no máximo tantas pessoas por dia, mesmo com duas rodadas no dia, da resposta mais antiga para a mais nova; o resto fica para a seguinte', async () => {
       await seFosse(async () => {
         const [c, d, e] = [await pessoa(), await pessoa(), await pessoa()]
         for (const [p, dias] of [[d, 3], [c, 2], [e, 1]] as const)
@@ -617,13 +787,14 @@ describe('A limpeza dos dados de quem saiu (#97)', () => {
         await direto("update public.associados set criado_em = '2021-01-01'")
         await direto("update public.perfis_acesso set criado_em = '2021-01-01'")
         await direto("update public.auditoria set ocorrido_em = '2021-01-01'")
-        await db.exec('update interno.limpeza_config set por_rodada = 2')
-        assert.equal((await rodar()).apagadas, 2)
+        await db.exec('update interno.limpeza_config set por_dia = 2')
+        assert.equal((await rodar(40)).apagadas, 2)
         assert.deepEqual([await dadosDe(c.id), await dadosDe(d.id)], [{}, {}])
         assert.notDeepEqual(await dadosDe(e.id), {})
-        assert.equal((await rodar()).apagadas, 1)
+        assert.equal((await rodar(40)).apagadas, 0, 'no mesmo dia, mais ninguém')
+        assert.equal((await rodar(41)).apagadas, 1)
       })
-      for (const fora of [0, 21]) await assert.rejects(db.query('update interno.limpeza_config set por_rodada = $1', [fora]), erroComCodigo('23514'))
+      for (const fora of [0, 21]) await assert.rejects(db.query('update interno.limpeza_config set por_dia = $1', [fora]), erroComCodigo('23514'))
     })
 
     it('a falha numa pessoa: ela fica inteira, as outras saem, e o aviso só tem números', async () => {
@@ -667,6 +838,7 @@ describe('A limpeza dos dados de quem saiu (#97)', () => {
         await db.exec(`
           create function interno.teimosa() returns trigger language plpgsql as $$ begin new.nome_mae := old.nome_mae; return new; end $$;
           create trigger zz_teimosa before update on public.pessoas for each row execute function interno.teimosa()`)
+        await ligar()
         await db.exec('savepoint s')
         await assert.rejects(apagar(c.id), /sobrou/i)
         await db.exec('rollback to s')
@@ -674,36 +846,95 @@ describe('A limpeza dos dados de quem saiu (#97)', () => {
       })
     })
 
-    it('quem passou do prazo e está preso por uma pendência vira um aviso por mês', async () => {
+    it('quem passou do prazo e está preso por uma pendência: um aviso por mês, que abre a ficha e diz o que falta, sem o nome', async () => {
       await seFosse(async () => {
         const c = await pessoa()
         await direto("insert into public.pedidos_troca_igreja (pessoa_id, igreja_informada) values ($1, 'Outra')", [c.id])
-        assert.equal((await rodar()).presas, 1)
-        assert.equal((await rodar()).presas, 1)
-        const avisos = await muitos<{ texto: string }>("select texto from public.notificacoes where chave like 'limpeza-presas:%' and pessoa_id = $1", [await pessoaDe(presidencia)])
-        assert.equal(avisos.length, 1)
-        assert.match(avisos[0].texto, /^1 pessoa /)
+        const mes = async (dias: number) => (await um<{ m: string }>("select to_char(now() + make_interval(days => $1), 'YYYY-MM') as m", [dias])).m
+        assert.equal((await rodar(30)).presas, 1)
+        assert.equal((await rodar(30)).presas, 1)
+        await rodar(65)
+        const avisos = await muitos<{ link: string; texto: string; chave: string }>(
+          "select link, texto, chave from public.notificacoes where chave like 'limpeza-presa:%' and pessoa_id = $1 order by chave",
+          [await pessoaDe(presidencia)],
+        )
+        assert.equal(avisos.length, new Set([await mes(30), await mes(65)]).size)
+        assert.equal(avisos[0].link, `/ministros/${c.id}`)
+        assert.match(avisos[0].texto, /pedido sem resposta/)
+        for (const x of [...c.segredos, 'Fictício']) assert.ok(!avisos[0].texto.includes(x))
       })
     })
   })
 
   describe('depois de restaurar uma cópia antiga', () => {
-    it('a lista das exclusões só tem códigos e dias; refazer apaga de novo, e recusa quem lá consta ativo', async () => {
-      const lista = (await um<{ l: { pessoa_id: string; dia: string }[] }>('select interno.exclusoes_feitas() as l')).l
-      assert.deepEqual(lista.map((x) => Object.keys(x).sort()), [['dia', 'pessoa_id']])
+    type Refeitas = { refeitas: number; sem_dado: number; nao_encontradas: number; recusadas: { pessoa_id: string; impedimentos: string[] }[] }
+    const listaFeita = async () => (await um<{ l: { pessoa_id: string; em: string }[] }>('select interno.exclusoes_feitas() as l')).l
+    const refazer = async (l: unknown) => (await um<{ r: Refeitas }>('select interno.refazer_exclusoes($1::jsonb) as r', [JSON.stringify(l)])).r
+
+    it('a lista das exclusões só tem códigos e a hora; refazer apaga de novo, mesmo desligada, e recusa quem lá consta ativo', async () => {
+      const lista = await listaFeita()
+      assert.deepEqual(lista.map((x) => Object.keys(x).sort()), [['em', 'pessoa_id']])
       assert.equal(lista[0].pessoa_id, a.id)
-      type Refeitas = { refeitas: number; sem_dado: number; nao_encontradas: number; recusadas: { pessoa_id: string; impedimentos: string[] }[] }
-      const refazer = async (l: unknown) => (await um<{ r: Refeitas }>('select interno.refazer_exclusoes($1::jsonb) as r', [JSON.stringify(l)])).r
+      const em = lista[0].em
       await seFosse(async () => {
+        await db.query('select interno.desligar_limpeza_dados()')
         // no banco restaurado, c já tinha saído, mas a retirada ainda não estava lá; b ainda era associado ativo
         const c = await pessoa('nenhuma')
         await db.query("update public.associados set situacao = 'desligado' where pessoa_id = $1", [c.id])
-        const r = await refazer([...lista, { pessoa_id: c.id, dia: '2026-12-01' }, { pessoa_id: b.id }, { pessoa_id: crypto.randomUUID() }])
+        const r = await refazer([...lista, { pessoa_id: c.id, em }, { pessoa_id: b.id, em }, { pessoa_id: crypto.randomUUID(), em }])
         assert.deepEqual(r, { refeitas: 1, sem_dado: 1, nao_encontradas: 1, recusadas: [{ pessoa_id: b.id, impedimentos: ['associado_ativo', 'perfil'] }] })
         assert.deepEqual(await dadosDe(c.id), {})
         assert.notDeepEqual(await dadosDe(b.id), {})
       })
-      for (const errada of [null, {}, [{ nome: 'x' }]]) await assert.rejects(refazer(errada), erroComCodigo('P0001'))
+      for (const errada of [null, {}, [{ nome: 'x' }], [{ pessoa_id: a.id }], [{ pessoa_id: a.id, em: null }]])
+        await assert.rejects(refazer(errada), erroComCodigo('P0001'))
+    })
+
+    it('refazer não apaga quem voltou depois do dia da lista, mesmo que já tenha saído outra vez', async () => {
+      const lista = await listaFeita()
+      const depois = "now() + interval '40 days'"
+      for (const volta of [
+        `insert into public.perfis_acesso (pessoa_id, perfil, criado_em, arquivado_em) values ($1, 'secretaria', ${depois}, ${depois})`,
+        `insert into public.termo_aceites (termo_id, pessoa_id, aceito_em, dado_sensivel) values (gen_random_uuid(), $1, ${depois}, true)`,
+        `insert into public.pedidos_titular (pessoa_id, tipo, texto, situacao, resposta, respondido_em, criado_em) values ($1, 'retirada', 'Texto', 'desistiu', 'Resposta', ${depois}, ${depois})`,
+      ])
+        await seFosse(async () => {
+          await direto(volta, [a.id])
+          await direto("update public.pessoas set telefone = '94991113333' where id = $1", [a.id])
+          assert.deepEqual((await refazer(lista)).recusadas, [{ pessoa_id: a.id, impedimentos: ['voltou'] }])
+          assert.equal((await dadosDe(a.id)).telefone, 1)
+        })
+    })
+
+    it('a carga de uma cópia nunca deixa a limpeza ligada', async () => {
+      await seFosse(async () => {
+        const linha = (await um<{ l: unknown }>('select to_jsonb(c) as l from interno.limpeza_config c')).l
+        // como no roteiro da restauração: sem os gatilhos comuns, esvazia e carrega
+        await db.exec("set session_replication_role = replica; truncate interno.limpeza_config")
+        await db.query('insert into interno.limpeza_config select * from jsonb_populate_record(null::interno.limpeza_config, $1::jsonb)', [JSON.stringify(linha)])
+        await db.exec('set session_replication_role = origin')
+        assert.deepEqual(await um('select ligada, marca from interno.limpeza_config'), { ligada: false, marca: null })
+      })
+    })
+
+    it('ligada em outro banco (a cópia inteira): a primeira rodada não apaga ninguém, desliga e avisa; nem os arquivos saem', async () => {
+      await seFosse(async () => {
+        const c = await pessoa()
+        await db.exec("update interno.limpeza_config set marca = 'outro-banco'")
+        assert.deepEqual(await muitos('select * from interno.arquivos_da_limpeza(500)'), [])
+        await db.exec('savepoint s')
+        await assert.rejects(apagar(c.id), /desligada/)
+        await db.exec('rollback to s')
+        const r = await rodar()
+        assert.deepEqual([r.ligada, r.copia_restaurada], [false, true])
+        assert.notDeepEqual(await dadosDe(c.id), {})
+        assert.equal((await um<{ l: boolean }>('select ligada as l from interno.limpeza_config')).l, false)
+        const avisos = await muitos<{ titulo: string }>("select titulo from public.notificacoes where chave like 'limpeza-copia:%' and pessoa_id = $1", [await pessoaDe(presidencia)])
+        assert.equal(avisos.length, 1)
+        // ligar de novo, com o número do ensaio, põe a marca deste banco
+        await db.query('select interno.ligar_limpeza_dados((interno.ensaiar_limpeza_dados() ->> \'prontas\')::integer)')
+        assert.equal((await rodar()).apagadas, 1)
+      })
     })
   })
 
@@ -713,13 +944,13 @@ describe('A limpeza dos dados de quem saiu (#97)', () => {
         `select p.oid::regprocedure::text as f, has_function_privilege('anon', p.oid, 'execute') as anon,
                 has_function_privilege('authenticated', p.oid, 'execute') as logado, has_function_privilege('service_role', p.oid, 'execute') as servidor
          from pg_proc p join pg_namespace s on s.oid = p.pronamespace
-         where s.nspname in ('public', 'interno') and p.proname ~ 'limpeza|exclusoes|apagar_dados'`,
+         where s.nspname in ('public', 'interno') and p.proname ~ 'limpeza|exclusoes|apagar_dados|marca_do_banco'`,
       )
-      assert.ok(funcoes.length >= 12, `${funcoes.length}`)
+      assert.ok(funcoes.length >= 20, `${funcoes.length}`)
       assert.deepEqual(funcoes.filter((f) => f.anon || f.logado), [])
       assert.deepEqual(funcoes.filter((f) => f.servidor).map((f) => f.f).sort(), ['arquivos_da_limpeza(integer)', 'interno.arquivos_da_limpeza(integer)'])
       for (const quem of [null, a.usuario, secretaria, presidencia])
-        for (const sql of ['select * from public.arquivos_da_limpeza(10)', 'select interno.rodar_limpeza_dados()', 'select * from interno.limpezas_dados', 'update interno.limpeza_config set ligada = true'])
+        for (const sql of ['select * from public.arquivos_da_limpeza(10)', 'select interno.rodar_limpeza_dados()', 'select * from interno.limpezas_dados', 'select * from interno.limpeza_guardas', 'update interno.limpeza_config set ligada = true'])
           await assert.rejects(como(db, quem, () => db.query(sql)), erroComCodigo('42501'))
     })
 

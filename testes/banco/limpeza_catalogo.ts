@@ -15,7 +15,7 @@ export const FICA: Grupo[] = [
     motivo: 'não é de uma pessoa: é regra, conta, igreja, evento, bem ou documento da entidade',
     colunas: {
       'interno.geracoes_isentas': 'exercicio gerado_em',
-      'interno.limpeza_config': 'por_rodada ligada_em',
+      'interno.limpeza_config': 'por_dia ligada_em marca',
       'interno.numeracao_associados': 'ultimo',
       'interno.numeracao_recibos': 'ano ultimo',
       avisos: 'titulo texto valido_ate',
@@ -99,16 +99,17 @@ export const FICA: Grupo[] = [
     },
   },
   {
-    motivo: 'a prova do consentimento e do pedido atendido (LGPD, art. 8º, § 2º)',
+    motivo: 'a prova do consentimento, do pedido atendido e do dever de guardar (LGPD, arts. 8º, § 2º, e 16)',
     colunas: {
       'interno.limpezas_dados': 'o_que',
+      'interno.limpeza_guardas': 'motivo',
       pedidos_titular: 'tipo situacao resposta respondido_em responder_ate',
       termo_aceites: 'aceito_em aparelho',
       termo_adiamentos: 'primeiro_em',
     },
   },
   {
-    motivo: 'a contabilidade: o prazo é pergunta para o advogado',
+    motivo: 'a contabilidade: o prazo ainda vai ser definido',
     colunas: {
       cobrancas:
         'exercicio tipo competencia vencimento categoria valor situacao pago_em valor_pago forma_pagamento confirmado_em observacao cancelada_como meses_do_anual',
@@ -123,7 +124,7 @@ export const FICA: Grupo[] = [
     },
   },
   {
-    motivo: 'o título, as igrejas e a função (mostram a fé e são a história do COMEP): pergunta para o advogado',
+    motivo: 'o título, as igrejas e a função (mostram a fé e são a história do COMEP): o prazo ainda vai ser definido',
     colunas: {
       duvidas_quem_preside: 'eleito_nome cargo posse prazo acerto motivo_acerto acertada_em',
       igreja_acessos_recibos: 'ate retirado_em',
@@ -136,7 +137,7 @@ export const FICA: Grupo[] = [
     },
   },
   {
-    motivo: 'o que a secretaria e a presidência escreveram ou decidiram: pergunta para o advogado',
+    motivo: 'o que a secretaria e a presidência escreveram ou decidiram: o prazo ainda vai ser definido',
     colunas: {
       notas_da_secretaria: 'tipo texto',
       pedidos_associacao:
@@ -148,7 +149,7 @@ export const FICA: Grupo[] = [
     },
   },
   {
-    motivo: 'o histórico de mudanças de antes da limpeza: pergunta para o advogado (a gravação da limpeza vai sem o valor apagado)',
+    motivo: 'o histórico de mudanças de antes da limpeza: o prazo ainda vai ser definido (a gravação da limpeza vai sem o valor apagado)',
     colunas: { auditoria: 'tabela registro_id operacao dados_antes dados_depois usuario_id ocorrido_em' },
   },
   {

@@ -329,6 +329,7 @@ export const AREAS: Record<string, AreaDaAuditoria> = {
   },
   limpeza_config: { onde: 'Privacidade', nome: 'Limpeza dos dados de quem saiu', coisa: 'a limpeza dos dados de quem saiu', unica: true },
   limpezas_dados: { onde: 'Privacidade', nome: 'Dados apagados a pedido', coisa: `os dados${daPessoa}`, criar: 'Apagou, a pedido, {}' },
+  limpeza_guardas: { onde: 'Privacidade', nome: 'Dados guardados por um motivo da lei', coisa: `a guarda dos dados${daPessoa}`, criar: 'Abriu {}', quando: { arquivado_em: 'Encerrou {}' } },
   notificacoes: { onde: 'Avisos', nome: 'Avisos no sino', coisa: 'o aviso[ “{titulo}”][ a {pessoa_id}]', criar: 'Mandou {}', quando: { lida_em: 'Leu o aviso[ “{titulo}”]', push_enviado_em: 'Mandou ao celular {}' } },
   notificacao_preferencias: { onde: 'Avisos', nome: 'O que chega no celular', coisa: `as escolhas de avisos no celular${daPessoa}` },
   inscricoes_push: { onde: 'Avisos', nome: 'Aparelhos que recebem avisos', coisa: `os avisos no aparelho${daPessoa}`, criar: 'Ligou {}', quando: { arquivado_em: 'Desligou {}', 'arquivado_em=': 'Ligou de novo {}' } },
@@ -426,7 +427,7 @@ export const CAMPOS: Record<string, string> = {
   dado_sensivel: 'a autorização do dado sobre a fé', primeiro_em: 'a primeira vez', receber_whatsapp: 'os avisos pelo WhatsApp', aparecer_aniversariantes: 'a presença na lista de aniversariantes',
   responder_ate: 'o prazo da resposta', urgente: 'a marca de urgente', quando: 'a data do aviso', lida_em: 'a data da leitura', push_enviado_em: 'o envio ao celular', ativou_em: 'a data em que ligou os avisos',
   recusou_em: 'a data em que não quis os avisos', tipos_desligados: 'os avisos desligados', silencio_noite: 'o silêncio à noite', ultimo_envio_em: 'o último aviso enviado', motivo_arquivo: 'o motivo de parar',
-  ultimo_dia_gerado: 'o dia dos últimos avisos', ligada: 'a limpeza ligada', por_rodada: 'o máximo de pessoas por dia', ligada_em: 'a data em que ligou',
+  ultimo_dia_gerado: 'o dia dos últimos avisos', ligada: 'a limpeza ligada', por_dia: 'o máximo de pessoas por dia', marca: 'o banco em que ligou', ligada_em: 'a data em que ligou',
 }
 
 /**

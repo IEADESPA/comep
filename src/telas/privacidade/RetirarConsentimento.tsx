@@ -19,7 +19,7 @@ const PASSOS = [
   { titulo: 'Você pede hoje', detalhe: 'o pedido vai para a secretaria do COMEP' },
   { titulo: 'A secretaria responde em até 15 dias', detalhe: 'se precisar de mais tempo, avisa o motivo e o novo prazo' },
   { titulo: 'Você sai do COMEP', detalhe: 'o desligamento (Estatuto, Art. 8º); o acesso ao sistema fecha' },
-  { titulo: '30 dias depois, os dados começam a sumir', detalhe: 'em etapas: a foto, o CPF, o telefone e o endereço primeiro' },
+  { titulo: '30 dias depois, os dados começam a sumir', detalhe: 'a foto, o CPF, o nome dos pais, o telefone, o e-mail e o seu login' },
 ] as const
 
 export function RetirarConsentimento() {
@@ -67,8 +67,15 @@ export function RetirarConsentimento() {
                   <p>
                     <Icone nome="ministros" tamanho={18} />
                     <span>
-                      Para sempre: só o <strong>nome</strong> e o <strong>número de associado</strong>, que é o registro do COMEP. O número
+                      Para sempre: o <strong>nome</strong> e o <strong>número de associado</strong>, que é o registro do COMEP. O número
                       não é dado a outra pessoa.
+                    </span>
+                  </p>
+                  <p>
+                    <Icone nome="relogio" tamanho={18} />
+                    <span>
+                      Até o COMEP definir o prazo: o título, as igrejas, as atas e o histórico de mudanças, que guarda também o que estava
+                      escrito antes, como um telefone antigo.
                     </span>
                   </p>
                   <p>
