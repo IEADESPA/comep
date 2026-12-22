@@ -68,7 +68,12 @@ describe('os avisos deste aparelho: ao sair do sistema (#101) e ao parar de rece
   const guardadoDeVerdade = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
   let m: Modulo
   let tela: { readonly atual: { props: { value: ValorSessao } }; desmontar: () => void } | null = null
+  /** Os pedidos da página que o teste abriu por último: cada uma tem a sua chave pública. */
   let pedidos: Pedido[] = []
+  let chaveDaPagina = ''
+  let paginas = 0
+  /** Quantos pedidos vieram de páginas já fechadas: não contam em `pedidos` e ficam sem o servidor (#242). */
+  let atrasados = 0
   let respostas: Record<string, Resposta> = {}
   /** O navegador: a inscrição deste aparelho (null = não recebe), a permissão e o que cada passo faz. */
   let inscrito: string | null = null
@@ -128,6 +133,10 @@ describe('os avisos deste aparelho: ao sair do sistema (#101) e ao parar de rece
       const url = new URL(String(endereco))
       const tipo = url.searchParams.get('grant_type')
       const caminho = tipo ? `${url.pathname}?${tipo}` : url.pathname
+      if (new Headers(init?.headers).get('apikey') !== chaveDaPagina) {
+        atrasados++
+        return Promise.reject(new TypeError('Failed to fetch'))
+      }
       pedidos.push({
         caminho,
         corpo: typeof init?.body === 'string' ? JSON.parse(init.body) : {},
@@ -159,6 +168,7 @@ describe('os avisos deste aparelho: ao sair do sistema (#101) e ao parar de rece
 
   beforeEach(async () => {
     pedidos = []
+    atrasados = 0
     inscrito = ENDERECO
     permissao = 'granted'
     pedidosDePermissao = 0
@@ -189,8 +199,9 @@ describe('os avisos deste aparelho: ao sair do sistema (#101) e ao parar de rece
   })
 
   /** O aplicativo acabado de carregar, com o seu cliente (a sessão fica na memória dele). */
-  const carregar = () =>
-    montar<Modulo>(
+  const carregar = () => {
+    chaveDaPagina = `sb_publishable_ficticia_${++paginas}`
+    return montar<Modulo>(
       'sair-avisos',
       `export { ProvedorSessao } from './src/estado/ProvedorSessao'
        export * from './src/estado/avisosNoAparelho'
@@ -201,11 +212,12 @@ describe('os avisos deste aparelho: ao sair do sistema (#101) e ao parar de rece
        export { montarGancho, montarTela } from 'react'`,
       {
         VITE_SUPABASE_URL: 'https://exemplo.invalido',
-        VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_ficticia',
+        VITE_SUPABASE_PUBLISHABLE_KEY: chaveDaPagina,
         VITE_VAPID_PUBLICA: 'QUJD',
       },
       { react: 'testes/unidade/apoio/reactDeMentira.ts' },
     )
+  }
 
   const andar = async () => {
     for (let i = 0; i < 20; i++) await new Promise<void>((pronto) => setImmediate(pronto))
@@ -1057,6 +1069,20 @@ describe('os avisos deste aparelho: ao sair do sistema (#101) e ao parar de rece
     // e quem abre o sistema já conectado também é conferido (a inscrição pode ter mudado)
     inscrito = null
     assert.equal(await abrirOSistema(), true)
+  })
+
+  // a conferência espera até 3 segundos o navegador terminar a saída de antes, e só então pede as preferências: a página de um
+  // teste pedia no meio de outro, conforme a velocidade da máquina (#242)
+  it('o pedido atrasado de uma página já fechada não entra na conta da que o teste abriu', async () => {
+    globais.caches = { open: semResposta }
+    mock.timers.enable({ apis: ['setTimeout'] })
+    await entrar()
+    assert.ok(!nomes().includes(PREFERENCIAS), 'a conferência espera')
+    permissao = 'default'
+    assert.equal(await abrirOSistema(), false)
+    await passar(3000)
+    assert.equal(atrasados, 1)
+    assert.ok(!nomes().includes(PREFERENCIAS), nomes().join(' → '))
   })
 
   it('entrar nunca pede a permissão do navegador, nem inscreve quem não ligou os avisos', async () => {
