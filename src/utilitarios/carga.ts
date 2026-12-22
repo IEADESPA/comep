@@ -15,6 +15,8 @@ export type OpcoesDaCarga = {
    * não se perde (a ficha do ministro, reconferência do título suspenso, R-1, 28/11/2026).
    */
   manterNaFalhaDaRecarga?: boolean
+  /** Quando este número muda, a busca se repete: os blocos que usam a mesma leitura recarregam juntos (o Início, #231). */
+  versao?: number
 }
 
 /**

@@ -90,6 +90,16 @@ describe('cada leitura uma vez por tela (#221)', () => {
   }
   const repetidas = () => leituras.filter((l, i) => leituras.indexOf(l) !== i)
   const vezes = (caminho: string) => pedidos.filter((p) => p === caminho).length
+  /** Com todos os módulos abertos, como no dia em que o "Em breve" acabar. */
+  async function comTudoAberto(acao: () => Promise<void>) {
+    const fechados = m.ITENS_MENU.filter((i) => !i.pronto)
+    fechados.forEach((i) => (i.pronto = true))
+    try {
+      await acao()
+    } finally {
+      fechados.forEach((i) => (i.pronto = false))
+    }
+  }
   async function abrir(qual: ComponentType, ...perfis: Perfil[]) {
     m.ContextoSessao.valor = {
       estado: { situacao: 'logado', sessao: { usuarioId: 'u-ficticio', email: 'ministro@exemplo.invalido' } as never, conta: { tipo: 'ok', conta: { pessoaId: 'p-ficticia', nome: 'Irmão Fictício', perfis } } },
@@ -107,25 +117,39 @@ describe('cada leitura uma vez por tela (#221)', () => {
     assert.equal(vezes(SITUACAO), 1)
   })
 
-  it('o "Tentar de novo" do Início lê a situação de novo', async () => {
+  it('o "Tentar de novo" do Início lê a situação de novo, uma vez, e a credencial também a recebe (#231)', async () => {
     comErro = [SITUACAO]
     await abrir(m.Inicio, 'ministro')
     assert.equal(vezes(SITUACAO), 1)
+    assert.ok(!tela.texto().includes('Nº 0007'), tela.texto())
     comErro = []
     tela.tocar(tela.botao('Tentar de novo'))
     await andar()
-    assert.ok(tela.texto().includes('Contribuição em atraso:'), tela.texto())
+    assert.ok(tela.texto().includes('Contribuição em atraso:') && tela.texto().includes('Nº 0007'), tela.texto())
     assert.equal(vezes(SITUACAO), 2)
   })
 
+  for (const qual of [0, 1]) {
+    it(`as assembleias que falharam nos dois blocos: o "Tentar de novo" do ${qual + 1}º conserta os dois, com uma leitura (#231)`, async () => {
+      await comTudoAberto(async () => {
+        comErro = [ENCONTROS]
+        await abrir(m.Inicio, 'presidencia', 'ministro')
+        assert.equal(tela.botoes('Tentar de novo').length, 2, tela.texto())
+        comErro = []
+        pedidos = []
+        tela.tocar(tela.botoes('Tentar de novo')[qual])
+        // enquanto a resposta não chega, os dois blocos ficam na tela
+        await Promise.resolve()
+        assert.ok(!tela.texto().includes('Carregando'), tela.texto())
+        await andar()
+        assert.equal(tela.botoes('Tentar de novo').length, 0, tela.texto())
+        assert.equal(vezes(ENCONTROS), 1)
+      })
+    })
+  }
+
   it('o Início de quem é da diretoria e ministro, com todos os módulos abertos: nenhuma leitura repetida', async () => {
-    const fechados = m.ITENS_MENU.filter((i) => !i.pronto)
-    fechados.forEach((i) => (i.pronto = true))
-    try {
-      await abrir(m.Inicio, 'presidencia', 'ministro')
-    } finally {
-      fechados.forEach((i) => (i.pronto = false))
-    }
+    await comTudoAberto(() => abrir(m.Inicio, 'presidencia', 'ministro'))
     assert.deepEqual([vezes(SITUACAO), vezes(ENCONTROS), vezes(EVENTOS)], [1, 1, 1])
     assert.deepEqual(repetidas(), [])
   })
@@ -181,14 +205,15 @@ describe('cada leitura uma vez por tela (#221)', () => {
       assert.ok(tela.texto().includes('960,00') && !tela.texto().includes('980,00'), tela.texto())
     })
 
-    it('o "Tentar de novo" do painel lê os números de novo', async () => {
+    it('o "Tentar de novo" do painel lê os números de novo, uma vez, e o alto também os recebe (#231)', async () => {
       comErro = [NUMEROS]
       await abrir(m.Financeiro, 'tesouraria')
+      assert.ok(!tela.texto().includes('Saldo de hoje'), tela.texto())
       comErro = []
       pedidos = []
       tela.tocar(tela.botao('Tentar de novo'))
       await andar()
-      assert.ok(tela.texto().includes('de R$ 100,00 previstos'), tela.texto())
+      assert.ok(tela.texto().includes('de R$ 100,00 previstos') && tela.texto().includes('Saldo de hoje'), tela.texto())
       assert.equal(vezes(NUMEROS), 1)
     })
   })

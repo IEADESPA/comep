@@ -26,10 +26,10 @@ export function useCarregar<T>(
     return () => {
       ativo = false
     }
-    // `buscar` e `opcoes` são recriadas a cada render; a busca só se repete quando `versao` muda.
+    // `buscar` e `opcoes` são recriadas a cada render; a busca só se repete quando uma das `versao` muda.
     // Telas com parâmetro na rota (ex.: :id) são remontadas com key={id}.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [versao])
+  }, [versao, opcoes.versao])
 
   const recarregar = useCallback(() => setVersao((v) => v + 1), [])
   const ajustar = useCallback((mudar: (dados: T) => T) => setCarga((c) => (c.situacao === 'ok' ? { ...c, dados: mudar(c.dados) } : c)), [])
