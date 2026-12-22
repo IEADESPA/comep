@@ -610,8 +610,10 @@ describe('A limpeza dos dados de quem saiu (#97)', () => {
       await seFosse(async () => {
         const conta = await ligadas()
         await direto('update public.pedidos_titular set pessoa_id = $1 where id = $2', [conta.id, a.retirada])
-        await direto("update public.pedidos_titular set criado_em = now() - interval '20 days', respondido_em = now() - interval '20 days' where id = $1", [a.retirada])
-        assert.ok((await impedimentos(conta.id, 4000)).includes('voltou'))
+        await direto("update public.pedidos_titular set criado_em = now() - interval '5 days', respondido_em = now() - interval '5 days' where id = $1", [a.retirada])
+        assert.deepEqual(await impedimentos(conta.id, 4000), [], 'a ligação foi antes do pedido')
+        await direto("update public.ligacoes_cadastro set ligado_em = now() - interval '3 days' where conta_pessoa_id = $1", [conta.id])
+        assert.deepEqual(await impedimentos(conta.id, 4000), ['voltou'])
       })
     })
   })
