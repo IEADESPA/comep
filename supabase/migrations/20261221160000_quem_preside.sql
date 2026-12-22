@@ -9,12 +9,15 @@
 --     passam por interno.efeitos_da_parcial, R4b), com o prazo de 7 dias contados da POSSE escrita na ata (R2: a posse
 --     antiga já nasce em atraso). Nada muda sozinho no prazo (R1): o acesso continua com quem tem, e o Início mostra o
 --     atraso;
---   * a igreja sem ninguém com o acesso não tem dúvida (já era assim, R4a); uma igreja = uma pendência aberta;
---   * R5: os nomes que só diferem por "Filho", "Júnior" ("Jr.") ou "Neto" não abrem a pendência. A decisão do acesso e o
+--   * a igreja sem ninguém com o acesso não tem dúvida (já era assim, R4a); uma igreja = uma pendência aberta: a dúvida
+--     seguinte da mesma igreja atualiza a que está aberta (os dados da posse mais nova, o prazo que vence antes);
+--   * R5: os nomes que só diferem por "Filho", "Júnior" ("Jr.") ou "Neto" são de pessoas diferentes. A decisão do acesso e o
 --     aviso continuam os mesmos de antes (a dúvida no sino): só a pendência confere de novo a parcial, contando o nome com
---     esse sufixo como outra pessoa (interno.acesso_na_parcial com p_sufixo_separa);
+--     esse sufixo como outra pessoa (interno.acesso_na_parcial com p_sufixo_separa). Se assim nada muda em quem preside (o
+--     cargo que mudou era o do filho), não abre; se quem preside muda (o filho eleito presidente), abre (decisão da
+--     coordenação de 22/12/2026);
 --   * "Continua com ..." (R3) acerta, com "como você conferiu" (de 3 a 500 letras), que fica na auditoria com quem
---     confirmou e quando. Marcar ou desmarcar o presidente na ficha do ministro (ou qualquer mudança em quem preside: o
+--     confirmou e quando. Ninguém confirma o próprio acesso (decisão da coordenação de 22/12/2026). Marcar ou desmarcar o presidente na ficha do ministro (ou qualquer mudança em quem preside: o
 --     vínculo que termina, o associado que sai, a parcial seguinte que passa o acesso) acerta como "mudou".
 --
 -- A regra de quem fica com o acesso não muda: interno.acesso_na_parcial(p_doc) devolve o mesmo de antes (agora pela versão
@@ -39,7 +42,7 @@ as $$
     from unnest(regexp_split_to_array(
            btrim(regexp_replace(coalesce(interno.nome_para_comparar(normalize(p_nome, NFC)), ''), '[^a-z0-9]+', ' ', 'g')), ' '))
          with ordinality as u(t, i)
-    where t <> all ('{"",da,de,do,das,dos,e,pr,pra,pastor,pastora}'::text[])
+    where t <> '' and t !~ '^(da|de|do|das|dos|e|pra?|pastora?)$'
     order by i);
 $$;
 comment on function interno.partes_do_nome(text) is
@@ -51,14 +54,16 @@ language sql
 immutable
 set search_path = ''
 as $$
-  select x.um <> x.outro
-         and cardinality(array_remove(array_remove(array_remove(x.um, 'filho'), 'junior'), 'neto')) > 0
-         and array_remove(array_remove(array_remove(x.um, 'filho'), 'junior'), 'neto')
-           = array_remove(array_remove(array_remove(x.outro, 'filho'), 'junior'), 'neto')
-  from (select interno.partes_do_nome(p_um) as um, interno.partes_do_nome(p_outro) as outro) x;
+  select x.um <> x.outro and cardinality(y.um) > 0 and y.um = y.outro
+  from (select interno.partes_do_nome(p_um) as um, interno.partes_do_nome(p_outro) as outro) x
+  -- o sufixo é só a última palavra: em "Antônio Neto Souza", "Neto" é sobrenome
+  cross join lateral (
+    select case when x.um[cardinality(x.um)] in ('filho', 'junior', 'neto') then trim_array(x.um, 1) else x.um end as um,
+           case when x.outro[cardinality(x.outro)] in ('filho', 'junior', 'neto') then trim_array(x.outro, 1) else x.outro end as outro
+  ) y;
 $$;
 comment on function interno.so_difere_pelo_sufixo(text, text) is
-  'Os dois nomes só diferem por "Filho", "Júnior" ("Jr.") ou "Neto" (pai e filho com o mesmo nome): R5 da #160.';
+  'Os dois nomes só diferem por "Filho", "Júnior" ("Jr.") ou "Neto" no fim (pai e filho com o mesmo nome): R5 da #160.';
 
 -- A linha da diretoria pode ser da pessoa (a regra de 20261216110000); com p_sufixo_separa, a linha só pelo nome que só
 -- difere do nome dela pelo sufixo é de outra pessoa.
@@ -226,7 +231,7 @@ create table public.duvidas_quem_preside (
   acertada_em   timestamptz,
   criado_em     timestamptz not null default now(),
   atualizado_em timestamptz not null default now(),
-  constraint duvidas_quem_preside_prazo check (prazo = posse + 7),
+  constraint duvidas_quem_preside_prazo check (prazo <= posse + 7),
   constraint duvidas_quem_preside_acerto check ((acerto is null) = (acertada_em is null)),
   constraint duvidas_quem_preside_como check (
     case acerto when 'continua' then char_length(motivo_acerto) between 3 and 500 else motivo_acerto is null end)
@@ -238,11 +243,11 @@ comment on column public.duvidas_quem_preside.eleito_nome is 'O eleito, como a a
 comment on column public.duvidas_quem_preside.eleito_id is 'O eleito, quando a linha da ata é ligada ao cadastro.';
 comment on column public.duvidas_quem_preside.cargo is 'O cargo do eleito na eleição parcial.';
 comment on column public.duvidas_quem_preside.posse is 'A posse do eleito, escrita na ata.';
-comment on column public.duvidas_quem_preside.prazo is 'Acertar até: 7 dias depois da posse (R2). Passado o prazo, nada muda sozinho (R1).';
+comment on column public.duvidas_quem_preside.prazo is 'Acertar até: 7 dias depois da posse (R2); com mais de uma parcial em dúvida, o que vence antes. Passado o prazo, nada muda sozinho (R1).';
 comment on column public.duvidas_quem_preside.acerto is 'continua: alguém confirmou que quem tem o acesso continua; mudou: quem preside a igreja mudou na ficha do ministro.';
 comment on column public.duvidas_quem_preside.motivo_acerto is 'Como quem confirmou "Continua com ..." conferiu (fica na auditoria).';
 create index duvidas_quem_preside_igreja on public.duvidas_quem_preside (igreja_id);
--- uma igreja = uma pendência aberta (a primeira fica; a dúvida seguinte da mesma igreja não abre outra)
+-- uma igreja = uma pendência aberta (a dúvida seguinte da mesma igreja atualiza a aberta)
 create unique index duvidas_quem_preside_uma_aberta on public.duvidas_quem_preside (igreja_id) where acertada_em is null;
 select interno.aplicar_padroes('public.duvidas_quem_preside');
 
@@ -257,8 +262,8 @@ create policy "dúvidas de quem preside: a secretaria e a presidência veem"
 -- ---------------------------------------------------------------------
 -- 4. A pendência nasce na conferência da parcial em dúvida
 -- ---------------------------------------------------------------------
--- p_mudanca: o que interno.acesso_na_parcial(p_doc, false) decidiu (o que vale para o acesso). Só abre quando é a dúvida
--- também contando o nome com "Filho", "Júnior" ou "Neto" como outra pessoa (R5).
+-- p_mudanca: o que interno.acesso_na_parcial(p_doc, false) decidiu (o que vale para o acesso). Na dúvida, só não abre quando,
+-- contando o nome com "Filho", "Júnior" ou "Neto" como outra pessoa, nada muda em quem preside (R5: o cargo era do filho).
 create function interno.abrir_duvida_quem_preside(p_doc public.igreja_documentos, p_mudanca jsonb)
 returns void
 language plpgsql
@@ -269,17 +274,25 @@ declare
   v_posse date := coalesce((p_mudanca ->> 'posse')::date, p_doc.valido_de);
 begin
   if p_mudanca ->> 'efeito' is distinct from 'duvida'
-     or interno.acesso_na_parcial(p_doc, true) ->> 'efeito' is distinct from 'duvida' then
+     or interno.acesso_na_parcial(p_doc, true) is null then
     return;
   end if;
-  insert into public.duvidas_quem_preside (igreja_id, documento_id, quem_tem_id, eleito_nome, eleito_id, cargo, posse, prazo)
+  insert into public.duvidas_quem_preside as d (igreja_id, documento_id, quem_tem_id, eleito_nome, eleito_id, cargo, posse, prazo)
   values (p_doc.igreja_id, p_doc.id, (p_mudanca ->> 'de_id')::uuid, p_mudanca ->> 'para', (p_mudanca ->> 'para_id')::uuid,
           p_mudanca ->> 'cargo', v_posse, v_posse + 7)
-  on conflict (igreja_id) where acertada_em is null do nothing;
+  on conflict (igreja_id) where acertada_em is null do update
+  -- a mesma igreja com outra parcial em dúvida: quem acerta confere a de posse mais nova, no prazo que vence antes
+  set (documento_id, quem_tem_id, eleito_nome, eleito_id, cargo, posse) = (
+        select n.documento_id, n.quem_tem_id, n.eleito_nome, n.eleito_id, n.cargo, n.posse
+        from (values (excluded.documento_id, excluded.quem_tem_id, excluded.eleito_nome, excluded.eleito_id, excluded.cargo, excluded.posse, 1),
+                     (d.documento_id, d.quem_tem_id, d.eleito_nome, d.eleito_id, d.cargo, d.posse, 2))
+             as n(documento_id, quem_tem_id, eleito_nome, eleito_id, cargo, posse, vez)
+        order by n.posse desc, n.vez limit 1),
+      prazo = least(d.prazo, excluded.prazo);
 end;
 $$;
 comment on function interno.abrir_duvida_quem_preside(public.igreja_documentos, jsonb) is
-  'Abre a pendência "Quem preside a igreja?" da parcial conferida em dúvida (#160): prazo de 7 dias da posse; uma por igreja.';
+  'Abre a pendência "Quem preside a igreja?" da parcial conferida em dúvida (#160): prazo de 7 dias da posse; uma por igreja (a seguinte atualiza a aberta).';
 
 -- A versão de 20261214120000_diretoria_menores.sql, igual, com duas diferenças: o acesso pela versão de dois argumentos e,
 -- na dúvida, a pendência.
@@ -432,7 +445,8 @@ $$;
 comment on function interno.listar_duvidas_quem_preside(uuid) is
   'As pendências "Quem preside a igreja?" abertas (de uma igreja, ou de todas), em ordem de prazo: secretaria e presidência.';
 
--- R3: quem tem o acesso continua presidindo a igreja. "Como você conferiu" fica na auditoria, com quem e quando.
+-- R3: quem tem o acesso continua presidindo a igreja. "Como você conferiu" fica na auditoria, com quem e quando. Quem
+-- confirma é sempre outra pessoa: ninguém confirma o próprio acesso.
 create function interno.continua_quem_preside(p_id uuid, p_como text)
 returns void
 language plpgsql
@@ -444,6 +458,10 @@ declare
 begin
   if (select interno.minha_pessoa_id()) is null or not (select interno.tenho_perfil('secretaria', 'presidencia')) then
     raise exception 'Só a secretaria ou a presidência do COMEP acertam quem preside a igreja.' using errcode = '42501';
+  end if;
+  if exists (select 1 from public.duvidas_quem_preside
+             where id = p_id and acertada_em is null and quem_tem_id = (select interno.minha_pessoa_id())) then
+    raise exception 'Ninguém confirma o próprio acesso: outra pessoa da secretaria ou da presidência precisa fazer isso.' using errcode = '42501';
   end if;
   if v_como is null or char_length(v_como) not between 3 and 500 then
     raise exception 'Escreva como você conferiu (de 3 a 500 letras): fica na auditoria.' using errcode = 'P0001';

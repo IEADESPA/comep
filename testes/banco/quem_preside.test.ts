@@ -2,10 +2,11 @@
 //   - a eleição parcial conferida que deixa a dúvida (o acesso continua com quem tem) abre a pendência, com o prazo de 7 dias
 //     contados da posse escrita na ata (R2: a posse antiga já nasce em atraso); lançada pela secretaria na ficha, também
 //     (R4b); nada muda sozinho (R1): o acesso continua com quem tem, mesmo em atraso;
-//   - a igreja sem ninguém com o acesso não abre (R4a); os nomes que só diferem por "Filho", "Júnior", "Jr." ou "Neto" não
-//     abrem (R5); uma igreja = uma pendência;
-//   - "Continua com ..." acerta (R3) e deixa na auditoria quem confirmou, quando e como conferiu; marcar ou desmarcar o
-//     presidente na ficha do ministro também acerta;
+//   - a igreja sem ninguém com o acesso não abre (R4a); os nomes que só diferem por "Filho", "Júnior", "Jr." ou "Neto" são de
+//     pessoas diferentes (R5): não abrem quando assim ninguém muda, e abrem quando o eleito para presidente é o outro
+//     (decisão de 22/12/2026); uma igreja = uma pendência, com os dados da parcial de posse mais nova;
+//   - "Continua com ..." acerta (R3) e deixa na auditoria quem confirmou, quando e como conferiu, e ninguém confirma o próprio
+//     acesso (decisão de 22/12/2026); marcar ou desmarcar o presidente na ficha do ministro também acerta;
 //   - só a secretaria e a presidência do COMEP veem e acertam, com o mesmo erro para a pendência que existe e a que não existe.
 
 import type { PGlite } from '@electric-sql/pglite'
@@ -255,27 +256,42 @@ describe('#160: a dúvida sobre quem preside a igreja vira pendência da secreta
       assert.deepEqual(await linhas(ig), [])
     })
 
-    it('uma igreja = uma pendência: a segunda parcial em dúvida não abre outra', async () => {
-      const { ig, ata, pastor, nome } = await cenario('Uma')
-      const [primeira] = await pendencias(ig)
-      const segunda = await mandarAta(
-        pastor,
-        ig,
-        [{ cargo: 'Presidente', nome: `Pr. ${nome}`, inicio: somar(hoje, -1), fim, substitui_id: await linhaAtual(ig, 'Presidente') }],
-        false,
-        { recompoe_id: ata },
-      )
-      await conferir(secretaria, segunda)
-      assert.match(await avisoDaParcial(pastor), DUVIDA(nome))
-      assert.deepEqual(await pendencias(ig), [primeira])
-      assert.equal((await linhas(ig)).length, 1)
+    /** A segunda parcial da mesma ata, mandada por quem preside e conferida pela secretaria: troca o cargo pelo nome escrito. */
+    const segundaParcial = async (c: { ig: string; ata: string; pastor: string }, cargo: string, eleito: string, posseEm: number) => {
+      const doc = await mandarAta(c.pastor, c.ig, [{ cargo, nome: eleito, inicio: somar(hoje, posseEm), fim, substitui_id: await linhaAtual(c.ig, cargo) }], false, { recompoe_id: c.ata })
+      await conferir(secretaria, doc)
+      return doc
+    }
+
+    it('uma igreja = uma pendência: a segunda parcial em dúvida atualiza a aberta, sem adiar o prazo, e o acerto vale para as duas', async () => {
+      const c = await cenario('Uma')
+      const [primeira] = await pendencias(c.ig)
+      const segunda = await segundaParcial(c, 'Presidente', `Pr. ${c.nome}`, -1)
+      assert.match(await avisoDaParcial(c.pastor), DUVIDA(c.nome))
+      const abertas = await pendencias(c.ig)
+      // o eleito, o cargo e a posse são os da parcial mais nova; o prazo continua o da primeira
+      assert.deepEqual(abertas, [{ ...primeira, eleito: `Pr. ${c.nome}`, posse: somar(hoje, -1), prazo: somar(hoje, 5), conferida_em: abertas[0].conferida_em }])
+      const { documento_id } = await um<{ documento_id: string }>('select documento_id from public.duvidas_quem_preside where igreja_id = $1', [c.ig])
+      assert.equal(documento_id, segunda)
+      await continua(secretaria, abertas[0].id)
+      assert.deepEqual(await pendencias(c.ig), [])
+      assert.deepEqual((await linhas(c.ig)).map((l) => l.acerto), ['continua'])
+    })
+
+    it('a segunda parcial em dúvida com a posse mais antiga: ficam os dados da posse mais nova, e o prazo encurta', async () => {
+      const nome = 'Presidente Fictício Antiga'
+      const c = await cenario('Antiga', { nome, outras: [{ cargo: 'Pastor titular', nome }] })
+      const [primeira] = await pendencias(c.ig)
+      await segundaParcial(c, 'Pastor titular', 'Titular Novo Fictício Antiga', -10)
+      assert.match(await avisoDaParcial(c.pastor), DUVIDA(nome))
+      assert.deepEqual(await pendencias(c.ig), [{ ...primeira, prazo: somar(hoje, -3) }])
     })
   })
 
   // -------------------------------------------------------------------
   // R5: pai e filho com o mesmo nome
   // -------------------------------------------------------------------
-  describe('R5: os nomes que só diferem por "Filho", "Júnior", "Jr." ou "Neto" não abrem a pendência', () => {
+  describe('R5: os nomes que só diferem por "Filho", "Júnior", "Jr." ou "Neto" são de pessoas diferentes', () => {
     const PAI = 'Elias Barbosa Fictício'
     const FILHOS: [string, string][] = [
       ['Filho', `${PAI} Filho`],
@@ -319,11 +335,43 @@ describe('#160: a dúvida sobre quem preside a igreja vira pendência da secreta
       assert.deepEqual(await linhas(ig), [])
     })
 
-    it('o filho eleito presidente só pelo nome: não abre; o acesso continua com o pai, como já era (#176)', async () => {
-      const { ig, pastor } = await cenario('R5Eleito', { nome: PAI, eleito: `${PAI} Filho` })
+    // a decisão da coordenação de 22/12/2026: contando o "Filho" como outra pessoa, quem preside mudou, e isso não se perde
+    it('o filho eleito presidente só pelo nome abre a pendência (o caso da tela 9.32); o acesso continua com o pai (#176)', async () => {
+      for (const [rotulo, filho] of FILHOS) {
+        const { ig, pastor } = await cenario(`R5Eleito${rotulo}`, { nome: PAI, eleito: filho })
+        assert.deepEqual(await quemPreside(ig), [PAI], rotulo)
+        assert.match(await avisoDaParcial(pastor), DUVIDA(PAI), rotulo)
+        assert.deepEqual((await pendencias(ig)).map((d) => [d.cargo, d.eleito, d.eleito_ligado, d.quem_tem]), [['Presidente', filho, false, PAI]], rotulo)
+      }
+    })
+
+    it('ao contrário, o cadastro é o "Filho" e a ata elege o nome do pai: também abre', async () => {
+      const { ig } = await cenario('R5Contrario', { nome: `${PAI} Filho`, eleito: PAI })
+      assert.deepEqual(await quemPreside(ig), [`${PAI} Filho`])
+      assert.deepEqual((await pendencias(ig)).map((d) => [d.eleito, d.quem_tem]), [[PAI, `${PAI} Filho`]])
+    })
+
+    it('o pai "Pastor titular" escrito só pelo nome sai para um associado: abre, com o filho tesoureiro na diretoria ou não', async () => {
+      const { ig } = await cenario('R5Titular', {
+        nome: PAI,
+        cargoDele: 'Pastor titular',
+        outras: [{ cargo: 'Tesoureiro', nome: `${PAI} Filho` }],
+        eleito: 'Eleito Fictício R5Titular',
+        eleitoLigado: true,
+      })
       assert.deepEqual(await quemPreside(ig), [PAI])
-      assert.match(await avisoDaParcial(pastor), DUVIDA(PAI))
-      assert.deepEqual(await linhas(ig), [])
+      assert.deepEqual((await pendencias(ig)).map((d) => [d.eleito, d.quem_tem]), [['Eleito Fictício R5Titular', PAI]])
+    })
+
+    it('"Neto", "Filho" e "Júnior" só são sufixo no fim do nome: no meio, são sobrenome, e a dúvida abre', async () => {
+      const { ig } = await cenario('R5Meio', {
+        nome: 'Antônio Neto Fictício',
+        cargoDele: 'Pastor titular',
+        outras: [{ cargo: 'Tesoureiro', nome: 'Antônio Fictício' }],
+        sai: 'Tesoureiro',
+        eleito: 'Tesoureiro Novo Fictício R5Meio',
+      })
+      assert.equal((await pendencias(ig)).length, 1)
     })
 
     it('o controle: um sobrenome a mais de verdade ou o mesmo "Filho" dos dois lados abrem a pendência', async () => {
@@ -408,6 +456,25 @@ describe('#160: a dúvida sobre quem preside a igreja vira pendência da secreta
       await assert.rejects(continua(presidencia, d.id), /Esta pendência já foi acertada\. Atualize a página\./)
       await assert.rejects(continua(secretaria, '00000000-0000-4000-8000-000000000000'), /Esta pendência já foi acertada\. Atualize a página\./)
       assert.equal((await linhas(ig))[0].acertada_por, pessoa[secretaria])
+    })
+
+    it('ninguém confirma o próprio acesso: quem é da secretaria e preside a igreja não acerta a dela, e outra pessoa acerta', async () => {
+      for (const perfil of ['secretaria', 'presidencia']) {
+        const { ig, pastor } = await cenario(`Proprio${perfil}`)
+        await darPerfil(db, pastor, perfil)
+        const [d] = await pendencias(ig, pastor)
+        assert.equal(d.quem_tem_id, pessoa[pastor])
+        await assert.rejects(continua(pastor, d.id), (e: Error & { code?: string }) => {
+          assert.equal(`${e.code} ${e.message}`, '42501 Ninguém confirma o próprio acesso: outra pessoa da secretaria ou da presidência precisa fazer isso.')
+          return true
+        })
+        assert.deepEqual(await pendencias(ig), [d])
+        // a pendência de outra igreja, a mesma pessoa acerta
+        const outra = await cenario(`Proprio${perfil}Outra`)
+        await continua(pastor, (await pendencias(outra.ig))[0].id)
+        await continua(secretaria, d.id)
+        assert.deepEqual((await linhas(ig)).map((l) => [l.acerto, l.acertada_por]), [['continua', pessoa[secretaria]]])
+      }
     })
 
     it('quem não é da secretaria nem da presidência recebe o mesmo erro, a pendência existindo ou não', async () => {
