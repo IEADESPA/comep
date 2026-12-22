@@ -167,21 +167,25 @@ export type InformePendente = {
 }
 
 export async function informesPendentes(): Promise<Resultado<InformePendente[]>> {
-  const { data, error } = await cliente()
-    .from('informes_pagamento')
-    .select(
-      `id, pessoa_id, data_pagamento, valor, forma, comprovante_caminho, observacao, criado_em,
-       cobranca:cobrancas(tipo, competencia, exercicio, vencimento)`,
-    )
-    .eq('situacao', 'pendente')
-    .is('arquivado_em', null)
-    .order('criado_em')
-    .returns<Omit<InformePendente, 'pessoa'>[]>()
-  if (error) return falha(error)
+  const todos = await todasAsLinhas((de, ate) =>
+    cliente()
+      .from('informes_pagamento')
+      .select(
+        `id, pessoa_id, data_pagamento, valor, forma, comprovante_caminho, observacao, criado_em,
+         cobranca:cobrancas(tipo, competencia, exercicio, vencimento)`,
+      )
+      .eq('situacao', 'pendente')
+      .is('arquivado_em', null)
+      .order('criado_em')
+      .order('id')
+      .range(de, ate)
+      .returns<Omit<InformePendente, 'pessoa'>[]>(),
+  )
+  if (todos.erro !== null) return todos
   // S6-04: o nome vem da visão do financeiro (a tesouraria não lê a tabela das pessoas)
-  const nomes = await nomesNoFinanceiro(idsDasLinhas(data, ['pessoa_id']))
+  const nomes = await nomesNoFinanceiro(idsDasLinhas(todos.dados, ['pessoa_id']))
   if (nomes.erro !== null) return nomes
-  return ok(data.map((i) => ({ ...i, pessoa: pessoaDoMapa(nomes.dados, i.pessoa_id) })))
+  return ok(todos.dados.map((i) => ({ ...i, pessoa: pessoaDoMapa(nomes.dados, i.pessoa_id) })))
 }
 
 export async function analisarInforme(id: string, confirmar: boolean, motivo: string): Promise<Resultado<null>> {
@@ -195,12 +199,15 @@ export async function gerarCobrancas(exercicio: number): Promise<Resultado<numbe
 }
 
 export async function situacaoDeTodos(): Promise<Resultado<SituacaoContribuicao[]>> {
-  const { data, error } = await cliente()
-    .from('vw_situacao_contribuicao')
-    .select('*')
-    .order('nome')
-    .returns<SituacaoContribuicao[]>()
-  return error ? falha(error) : ok(data)
+  return todasAsLinhas((de, ate) =>
+    cliente()
+      .from('vw_situacao_contribuicao')
+      .select('*')
+      .order('nome')
+      .order('pessoa_id')
+      .range(de, ate)
+      .returns<SituacaoContribuicao[]>(),
+  )
 }
 
 /**

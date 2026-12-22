@@ -1,7 +1,7 @@
 // Credencial do associado — Fase 3.1: dados (CPF, filiação, sigla da igreja) e pendências.
 // Fase 5.5 (parte 7): os modelos por grupo (quem recebe, a ordem, o exclusivo de igreja e a readequação).
 import type { TipoModelo } from '../utilitarios/modeloCredencial'
-import { cliente, falha, ok, type Resultado } from './cliente'
+import { cliente, falha, ok, todasAsLinhas, type Resultado } from './cliente'
 
 /** CPF (só números) e filiação, como estão gravados no cadastro da pessoa. */
 export type IdentidadeGravada = { cpf: string | null; nome_pai: string | null; nome_mae: string | null }
@@ -38,12 +38,15 @@ export type PendenciaCredencial = {
 
 /** Todos os associados ativos e o que falta na credencial de cada um (a diretoria vê todos; o associado, o seu). */
 export async function listarPendencias(): Promise<Resultado<PendenciaCredencial[]>> {
-  const { data, error } = await cliente()
-    .from('vw_pendencias_credencial')
-    .select('*')
-    .order('nome')
-    .returns<PendenciaCredencial[]>()
-  return error ? falha(error) : ok(data)
+  return todasAsLinhas((de, ate) =>
+    cliente()
+      .from('vw_pendencias_credencial')
+      .select('*')
+      .order('nome')
+      .order('pessoa_id')
+      .range(de, ate)
+      .returns<PendenciaCredencial[]>(),
+  )
 }
 
 /** O que falta na credencial de uma pessoa (null = não é associado ativo). */

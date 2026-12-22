@@ -1,6 +1,6 @@
 // Pedido de associação (Art. 7º) e arquivos (foto e comprovante) no Storage.
 import type { Parecido } from './associados'
-import { cliente, falha, ok, type Resultado } from './cliente'
+import { cliente, falha, ok, todasAsLinhas, type Resultado } from './cliente'
 import { gravarIdentidade, lerIdentidade, type IdentidadeGravada } from './credencial'
 import { semInvisiveis } from '../utilitarios/textoLimpo'
 import { erroDaAprovacaoNaCarga } from '../utilitarios/cargaInicial'
@@ -194,13 +194,16 @@ export async function meusDados(pessoaId: string): Promise<Resultado<MeusDadosBa
 // ---------- Secretaria / presidência ----------
 
 export async function listarPedidos(): Promise<Resultado<Pedido[]>> {
-  const { data, error } = await cliente()
-    .from('pedidos_associacao')
-    .select(CAMPOS_PEDIDO)
-    .is('arquivado_em', null)
-    .order('enviado_em', { ascending: true })
-    .returns<Pedido[]>()
-  return error ? falha(error) : ok(data)
+  return todasAsLinhas((de, ate) =>
+    cliente()
+      .from('pedidos_associacao')
+      .select(CAMPOS_PEDIDO)
+      .is('arquivado_em', null)
+      .order('enviado_em', { ascending: true })
+      .order('id')
+      .range(de, ate)
+      .returns<Pedido[]>(),
+  )
 }
 
 /**

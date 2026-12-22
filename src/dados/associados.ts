@@ -1,6 +1,6 @@
 // Associados (ministros): lista, ficha, cadastro direto e históricos de título e igreja.
 import type { CampoParecido, SituacaoDoParecido } from '../utilitarios/parecidos'
-import { cliente, falha, ok, type Resultado } from './cliente'
+import { cliente, falha, ok, todasAsLinhas, type Resultado } from './cliente'
 import { lerIdentidade, gravarIdentidade, pendenciasDe, type IdentidadeGravada } from './credencial'
 import type { CategoriaContribuicao } from './configuracoes'
 import { semInvisiveis } from '../utilitarios/textoLimpo'
@@ -75,8 +75,9 @@ export type FichaAssociado = {
 }
 
 export async function listarAssociados(): Promise<Resultado<Associado[]>> {
-  const { data, error } = await cliente().from('vw_associados').select('*').order('nome').returns<Associado[]>()
-  return error ? falha(error) : ok(data)
+  return todasAsLinhas((de, ate) =>
+    cliente().from('vw_associados').select('*').order('nome').order('id').range(de, ate).returns<Associado[]>(),
+  )
 }
 
 export async function buscarFicha(pessoaId: string): Promise<Resultado<FichaAssociado | null>> {
