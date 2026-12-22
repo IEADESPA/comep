@@ -131,3 +131,13 @@ test('quem não pode ver o nome da pessoa não o vê: a frase fica sem ele', () 
   assert.equal(frase(criou('perfis_acesso', { perfil: 'secretaria', pessoa_id: LUCAS }), {}), 'Deu o perfil Secretaria')
   assert.deepEqual(m.antesEDepois(criou('perfis_acesso', { perfil: 'secretaria', pessoa_id: LUCAS }), {}).pares[0].depois, [{ campo: 'Pessoa', valor: 'Nome não disponível' }, { campo: 'Perfil', valor: 'Secretaria' }])
 })
+
+test('a dúvida sobre quem preside a igreja (#160): abrir, a eleição parcial mais nova e os dois acertos', () => {
+  const linha = { igreja_id: IGREJA, documento_id: LUCAS, quem_tem_id: PAULO, eleito_nome: 'Eleito Fictício', cargo: 'Presidente', posse: '2026-12-14', prazo: '2026-12-21', acerto: null }
+  assert.equal(frase(criou('duvidas_quem_preside', linha)), 'Abriu a dúvida sobre quem preside a Igreja Vida Nova')
+  const outra = mudou('duvidas_quem_preside', linha, {}, { documento_id: PAULO, eleito_nome: 'Outro Eleito Fictício', posse: '2026-12-18' })
+  assert.equal(frase(outra), 'Atualizou a dúvida sobre quem preside a Igreja Vida Nova com a eleição parcial mais nova')
+  const acerto = { acertada_em: '2026-12-22T12:00:00Z', acertada_por: LUCAS }
+  assert.equal(frase(mudou('duvidas_quem_preside', linha, {}, { ...acerto, acerto: 'continua', motivo_acerto: 'Conferi com a igreja' })), 'Acertou a dúvida sobre quem preside a Igreja Vida Nova: continua quem tinha o acesso')
+  assert.equal(frase(mudou('duvidas_quem_preside', linha, {}, { ...acerto, acerto: 'mudou' })), 'Acertou a dúvida sobre quem preside a Igreja Vida Nova: mudou quem preside')
+})

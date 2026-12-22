@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
-import { Aviso, BotaoConfirmar, Carregando, Mensagem, MostrarCarga } from '../../componentes/Basicos'
+import { Aviso, BotaoConfirmar, Carregando, Mensagem, MostrarCarga, ParteQueFaltou } from '../../componentes/Basicos'
 import { Ladrilho } from '../../componentes/Icone'
 import { AbasDaTela, Chip, Selo, type Aba } from '../../componentes/Telas'
 import { listarAssociados } from '../../dados/associados'
@@ -25,6 +25,8 @@ import {
   type SituacaoIgreja,
 } from '../../dados/igrejas'
 import { listarEmprestimos, type SituacaoEmprestimo } from '../../dados/patrimonio'
+import { useSessao } from '../../estado/contexto'
+import { buscasDoBloco } from '../../estado/resumos'
 import { useCarregar } from '../../estado/useCarregar'
 import { useUmaVez } from '../../estado/useUmaVez'
 import { avisoDoEstatutoAoConferir, cargosDaAtaPrincipal, ehParcial, estatutoParaConferir, mudancasEsperando } from '../../utilitarios/diretoria'
@@ -64,8 +66,9 @@ export function FichaIgreja() {
 type DadosFicha = {
   igreja: Igreja | null
   situacao: SituacaoIgreja | null
-  /** a dúvida sobre quem preside a igreja, aberta (#160); null também quando a lista não chegou */
+  /** a dúvida sobre quem preside a igreja, aberta (#160); null também quando a lista não chegou (o `falta` avisa) */
   duvida: DuvidaQuemPreside | null
+  falta: { faltou: string[]; erro: string }
   documentos: DocumentoIgreja[]
   diretoria: MembroDiretoriaIgreja[]
   ministros: MinistroDaIgreja[]
@@ -78,11 +81,14 @@ function Ficha({ id, aba }: { id: string; aba: string }) {
   const [retorno, setRetorno] = useState<{ sucesso?: string; erro?: string }>({ sucesso: (location.state as { mensagem?: string } | null)?.mensagem })
   const [abaDaMensagem, setAbaDaMensagem] = useState(aba)
   const mensagem = abaDaMensagem === aba ? retorno : {}
+  const { estado } = useSessao()
+  const eu = estado.situacao === 'logado' && estado.conta?.tipo === 'ok' ? estado.conta.conta.pessoaId : null
   const [carga, recarregar] = useCarregar(async () => {
+    const { buscar, falta } = buscasDoBloco()
     const [igreja, situacao, duvidas, documentos, diretoria, ministros, denominacoes, bairros] = await Promise.all([
       buscarIgreja(id),
       situacaoDaIgreja(id),
-      listarDuvidasQuemPreside(id),
+      buscar(true, 'a dúvida sobre quem preside a igreja', () => listarDuvidasQuemPreside(id)),
       listarDocumentosIgreja(id),
       listarDiretoriaIgreja(id),
       ministrosDaIgreja(id),
@@ -93,7 +99,8 @@ function Ficha({ id, aba }: { id: string; aba: string }) {
     return ok<DadosFicha>({
       igreja: igreja.dados,
       situacao: situacao.erro === null ? situacao.dados : null,
-      duvida: duvidas.erro === null ? (duvidas.dados[0] ?? null) : null,
+      duvida: duvidas?.[0] ?? null,
+      falta: falta(),
       documentos: documentos.dados ?? [],
       diretoria: diretoria.dados ?? [],
       ministros: ministros.dados ?? [],
@@ -150,10 +157,11 @@ function Ficha({ id, aba }: { id: string; aba: string }) {
               </section>
               <AbasDaTela rotulo="Partes da igreja" abas={ABAS(igreja.id)} />
               <Mensagem sucesso={mensagem.sucesso} erro={mensagem.erro} />
+              <ParteQueFaltou {...d.falta} recarregar={recarregar} />
               {aba === 'documentos' ? (
                 <AbaDocumentos igreja={igreja} documentos={d.documentos} diretoria={d.diretoria} ministros={d.ministros} concluir={concluir} />
               ) : aba === 'diretoria' ? (
-                <AbaDiretoria igreja={igreja} documentos={d.documentos} diretoria={d.diretoria} duvida={d.duvida} concluir={concluir} />
+                <AbaDiretoria igreja={igreja} documentos={d.documentos} diretoria={d.diretoria} duvida={d.duvida} eu={eu} concluir={concluir} />
               ) : aba === 'ministros' ? (
                 <AbaMinistros ministros={d.ministros} />
               ) : aba === 'filiais' ? (
@@ -416,12 +424,14 @@ function AbaDiretoria({
   documentos,
   diretoria,
   duvida,
+  eu,
   concluir,
 }: {
   igreja: Igreja
   documentos: DocumentoIgreja[]
   diretoria: MembroDiretoriaIgreja[]
   duvida: DuvidaQuemPreside | null
+  eu: string | null
   concluir: Concluir
 }) {
   const [associados] = useCarregar(async () => {
@@ -442,7 +452,7 @@ function AbaDiretoria({
   }
   return (
     <div className="aba-conteudo">
-      {duvida && <BlocoQuemPreside key={duvida.id} duvida={duvida} concluir={concluir} />}
+      {duvida && <BlocoQuemPreside key={duvida.id} duvida={duvida} eu={eu} concluir={concluir} />}
       {pendentes.map((ata) => (
         <MudancaParaConferir
           key={ata.id}

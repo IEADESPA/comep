@@ -3,19 +3,25 @@
 //   * 9.31: o item a mais no "Precisa de você" do Início, só para a secretaria e a presidência, no alto da lista: no prazo,
 //     "acertar até"; em atraso, o ladrilho de alerta, "atrasado há N dias" e o botão vermelho. Uma igreja = um item.
 //   * 9.32: na ficha da igreja › Diretoria, o bloco no alto (o que a parcial diz, quem tem o acesso, a faixa e os dois
-//     caminhos), o selo no cabeçalho da ficha, a janela do "Continua com ..." (com "Como você conferiu") e o "Mudou".
+//     caminhos), o selo no cabeçalho da ficha, a janela do "Continua com ..." (com "Como você conferiu") e o "Mudou". Quem tem
+//     o acesso não confirma o próprio (22/12/2026): no lugar do botão, a frase.
 // As telas e o cliente de verdade (testes/unidade/apoio/montar.ts), com o React, o roteador e o servidor de mentira.
 // Dados fictícios. Rodar: npm test
 
 import assert from 'node:assert/strict'
 import { after, before, beforeEach, describe, it } from 'node:test'
 import { createElement as h, type ComponentType } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { MemoryRouter, Route, Routes } from 'react-router'
 import type { DuvidaQuemPreside } from '../../src/dados/igrejas.ts'
 import type { MinhaConta } from '../../src/dados/perfis.ts'
+import type { ContextoSessao, ValorSessao } from '../../src/estado/contexto.ts'
 import type { ItemParaVoce, paraVoce } from '../../src/estado/resumos.ts'
 import type { Concluir } from '../../src/telas/igrejas/componentes.tsx'
+import { proximaCarga } from '../../src/utilitarios/carga.ts'
 import { montar } from './apoio/montar.ts'
 import type { montarTela } from './apoio/reactDeMentira.ts'
+import type { buscaPedida, cargaPronta } from './apoio/useCarregarDeMentira.ts'
 
 const ENV = { VITE_SUPABASE_URL: 'https://exemplo.invalido', VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_ficticia' }
 const hoje = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Belem' })
@@ -38,6 +44,7 @@ const duvida = (campos: Partial<DuvidaQuemPreside> = {}): DuvidaQuemPreside => (
   ...campos,
 })
 const NO_PRAZO = duvida({ prazo: somar(hoje, 6), posse: somar(hoje, -1) })
+const NINGUEM = 'Ninguém confirma o próprio acesso: outra pessoa da secretaria ou da presidência precisa fazer isso.'
 const ATRASADA = duvida({ id: 'duvida-atrasada', igreja_id: 'igreja-atrasada', igreja: 'Ministério Fictício Vida Nova', prazo: somar(hoje, -2), posse: somar(hoje, -9), quem_tem: 'Pr. Natan Ficticio' })
 
 // ---------------------------------------------------------------------
@@ -143,7 +150,7 @@ describe('9.31: a pendência no "Precisa de você" do Início', () => {
 // ---------------------------------------------------------------------
 
 type Ficha = {
-  BlocoQuemPreside: ComponentType<{ duvida: DuvidaQuemPreside; concluir: Concluir }>
+  BlocoQuemPreside: ComponentType<{ duvida: DuvidaQuemPreside; eu: string | null; concluir: Concluir }>
   SeloQuemPreside: ComponentType<{ duvida: DuvidaQuemPreside }>
   montarTela: typeof montarTela
 }
@@ -183,8 +190,8 @@ describe('9.32: o bloco "Quem preside a igreja?" na ficha › Diretoria', () => 
   const andar = async () => {
     for (let i = 0; i < 30; i++) await new Promise<void>((pronto) => setImmediate(pronto))
   }
-  const abrir = (d: DuvidaQuemPreside) => {
-    tela = m.montarTela(h(m.BlocoQuemPreside, { duvida: d, concluir: (r, sucesso) => void concluiu.push({ erro: r.erro, sucesso }) }))
+  const abrir = (d: DuvidaQuemPreside, eu = 'outra-pessoa') => {
+    tela = m.montarTela(h(m.BlocoQuemPreside, { duvida: d, eu, concluir: (r, sucesso) => void concluiu.push({ erro: r.erro, sucesso }) }))
     return tela
   }
   const textoDe = (t: ReturnType<typeof montarTela>, classe: string) =>
@@ -237,24 +244,35 @@ describe('9.32: o bloco "Quem preside a igreja?" na ficha › Diretoria', () => 
     assert.doesNotMatch(nb, /escrito só pelo nome/)
   })
 
-  it('"Mudou de presidente": os dois casos ali mesmo, e o "Voltar"', async () => {
+  it('quem tem o acesso não confirma o próprio: no lugar do botão, a frase; o "Mudou de presidente" continua', () => {
+    const t = abrir(NO_PRAZO, 'pessoa-ficticia')
+    assert.deepEqual(textoDe(t, 'quem-preside-caminho'), [
+      `Nada mudouElias Barbosa continua presidindo a igreja. Confira na ata ou com a igreja antes.${NINGUEM}`,
+      'MudouPasse o acesso pela ficha do ministro. Marcar ou desmarcar ali já acerta esta pendência.Mudou de presidente',
+    ])
+    assert.equal(t.botoes('Continua com Elias Barbosa').length, 0)
+  })
+
+  it('"Mudou de presidente": os dois casos ali mesmo, e o "Voltar", com o foco do teclado junto', async () => {
     const t = abrir(NO_PRAZO)
     t.tocar(t.botao('Mudou de presidente'))
     await andar()
     assert.deepEqual(textoDe(t, 'quem-preside-mudou-titulo'), ['Mudou: quem preside a igreja agora?'])
+    assert.equal(t.foco, 'Mudou: quem preside a igreja agora?')
     assert.equal(t.achar((n) => String(n.props.className).includes('faixa-resultado')).length, 0)
     assert.deepEqual(links(t), [
       { para: '/ministros', texto: 'Procurar nos ministros' },
       { para: '/ministros/pessoa-ficticia/igreja', texto: 'Abrir a ficha de Elias Barbosa' },
     ])
     assert.deepEqual(textoDe(t, 'quem-preside-caso'), [
-      'Já é ministro associado ao COMEPNa ficha dele, toque em "Marcar como presidente desta igreja". O acesso passa para ele e sai de Elias Barbosa.Procurar nos ministros',
+      'Já é ministro associado ao COMEPPrimeiro, na ficha de Elias Barbosa, toque em "Desmarcar presidente da igreja".Depois, na ficha do novo presidente, toque em "Marcar como presidente desta igreja". Se ele está em outra igreja, registre ali a troca de igreja, com "Presidente da nova igreja" marcado.Procurar nos ministros',
       'Ainda não é associadoNa ficha de Elias Barbosa, toque em "Desmarcar presidente da igreja". A igreja fica sem o acesso até o novo presidente se associar.Abrir a ficha de Elias Barbosa',
     ])
     assert.deepEqual(textoDe(t, 'quem-preside-nota'), ['Marcou ou desmarcou na ficha do ministro: esta pendência some sozinha, aqui e no Início.'])
     t.tocar(t.botao('Voltar'))
     await andar()
     assert.equal(t.botoes('Continua com Elias Barbosa').length, 1)
+    assert.equal(t.foco, 'Mudou de presidente')
     assert.deepEqual(gravou, [])
   })
 
@@ -292,6 +310,23 @@ describe('9.32: o bloco "Quem preside a igreja?" na ficha › Diretoria', () => 
   })
 
   it('o banco recusa: o erro fica na janela, e a ficha não muda', async () => {
+    responder = () => new Response(JSON.stringify({ code: '42501', message: NINGUEM }), { status: 403, headers: { 'content-type': 'application/json' } })
+    const t = abrir(NO_PRAZO)
+    t.tocar(t.botao('Continua com Elias Barbosa'))
+    await andar()
+    t.escrever(t.achar((n) => n.tipo === 'textarea')[0], 'Conferi com a igreja.')
+    await andar()
+    t.tocar(t.botao('Sim, continua com Elias Barbosa'))
+    await andar()
+    assert.ok(t.texto().includes(NINGUEM))
+    assert.deepEqual(concluiu, [])
+    assert.equal(t.achar((n) => n.tipo === 'dialog').length, 1)
+    t.tocar(t.botao('Voltar'))
+    await andar()
+    assert.equal(t.achar((n) => n.tipo === 'dialog').length, 0)
+  })
+
+  it('outra pessoa acertou antes: a janela fecha, e a ficha carrega de novo com a mensagem', async () => {
     responder = () => new Response('{"code":"P0001","message":"Esta pendência já foi acertada. Atualize a página."}', { status: 400, headers: { 'content-type': 'application/json' } })
     const t = abrir(NO_PRAZO)
     t.tocar(t.botao('Continua com Elias Barbosa'))
@@ -300,12 +335,38 @@ describe('9.32: o bloco "Quem preside a igreja?" na ficha › Diretoria', () => 
     await andar()
     t.tocar(t.botao('Sim, continua com Elias Barbosa'))
     await andar()
-    assert.match(t.texto(), /Esta pendência já foi acertada\. Atualize a página\./)
-    assert.deepEqual(concluiu, [])
-    assert.equal(t.achar((n) => n.tipo === 'dialog').length, 1)
-    t.tocar(t.botao('Voltar'))
-    await andar()
-    assert.equal(t.achar((n) => n.tipo === 'dialog').length, 0)
+    assert.equal(t.achar((n) => n.tipo === 'dialog').length, 0, 'a janela fechou')
+    assert.deepEqual(concluiu, [{ erro: null, sucesso: 'Esta pendência já foi acertada.' }])
+  })
+
+  it('no meio do envio, o botão não perde o foco do teclado, e o segundo toque não manda de novo', async () => {
+    let soltar = () => {}
+    const espera = new Promise<void>((pronto) => (soltar = pronto))
+    const deMentira = globalThis.fetch
+    globalThis.fetch = (async (...a: Parameters<typeof fetch>) => {
+      const r = await deMentira(...a)
+      await espera
+      return r
+    }) as typeof fetch
+    try {
+      const t = abrir(NO_PRAZO)
+      t.tocar(t.botao('Continua com Elias Barbosa'))
+      await andar()
+      t.escrever(t.achar((n) => n.tipo === 'textarea')[0], 'Conferi com a igreja.')
+      await andar()
+      t.tocar(t.botao('Sim, continua com Elias Barbosa'))
+      await andar()
+      assert.equal(t.foco, 'Sim, continua com Elias Barbosa')
+      assert.equal(t.botao('Sim, continua com Elias Barbosa').props['aria-disabled'], true)
+      t.tocar(t.botao('Sim, continua com Elias Barbosa'))
+      await andar()
+      soltar()
+      await andar()
+      assert.equal(gravou.length, 1)
+      assert.equal(concluiu.length, 1)
+    } finally {
+      globalThis.fetch = deMentira
+    }
   })
 
   it('o selo no cabeçalho da ficha: "acertar até dd/mm" no prazo, "atrasado" depois', () => {
@@ -320,5 +381,85 @@ describe('9.32: o bloco "Quem preside a igreja?" na ficha › Diretoria', () => 
       tela.achar((n) => n.tipo === 'span').map((n) => [n.props.className, texto(n)]),
       [['chip area-pessoas', 'Quem preside: atrasado']],
     )
+  })
+})
+
+// ---------------------------------------------------------------------
+// A ficha inteira: a dúvida que não chegou, e quem está vendo
+// ---------------------------------------------------------------------
+
+type FichaInteira = {
+  FichaIgreja: ComponentType
+  ContextoSessao: typeof ContextoSessao
+  buscaPedida: typeof buscaPedida
+  cargaPronta: typeof cargaPronta
+}
+
+describe('9.32: a ficha da igreja com a dúvida', () => {
+  let m: FichaInteira
+  const fetchDeVerdade = globalThis.fetch
+  let lista: () => Response
+
+  const json = (corpo: unknown, status = 200) => new Response(JSON.stringify(corpo), { status, headers: { 'content-type': 'application/json' } })
+
+  before(async () => {
+    m = await montar<FichaInteira>(
+      'quem-preside-ficha-inteira',
+      `export { FichaIgreja } from './src/telas/igrejas/FichaIgreja'
+       export { ContextoSessao } from './src/estado/contexto'
+       export { buscaPedida, cargaPronta } from './testes/unidade/apoio/useCarregarDeMentira'`,
+      ENV,
+      { 'src/estado/useCarregar.ts': 'testes/unidade/apoio/useCarregarDeMentira.ts' },
+    )
+    globalThis.fetch = (async (endereco: RequestInfo | URL) => {
+      const caminho = new URL(String(endereco)).pathname.replace('/rest/v1/', '')
+      if (caminho === 'rpc/listar_duvidas_quem_preside') return lista()
+      if (caminho === 'rpc/fichas_das_igrejas') return json([{ id: 'igreja-ficticia', nome: 'Igreja Missão Rio Verde', cadastro: 'completo', nomes_conhecidos: [], denominacao: null, bairro: null }])
+      return json(caminho === 'rpc/situacao_da_igreja' ? { situacao: 'regular', vencidos: [], pendencias: [], perfil_bloqueado: false, mandato_ate: null } : [])
+    }) as typeof fetch
+  })
+  after(() => {
+    globalThis.fetch = fetchDeVerdade
+  })
+
+  /** Abre a ficha da igreja numa aba, como a secretaria: a tela pede a busca, o servidor de mentira responde, e ela se desenha. */
+  async function abrir(aba: string, pessoaId = 'outra-pessoa'): Promise<string> {
+    const sessao: ValorSessao = {
+      estado: { situacao: 'logado', sessao: { usuarioId: 'u-ficticio', email: 'secretaria@exemplo.invalido' } as never, conta: { tipo: 'ok', conta: { ...conta('secretaria'), pessoaId } } },
+      sair: async () => {},
+      saindo: false,
+      recarregarConta: () => {},
+    }
+    const desenhar = () =>
+      renderToStaticMarkup(
+        h(MemoryRouter, { initialEntries: [`/igrejas/igreja-ficticia/${aba}`] }, h(m.ContextoSessao.Provider, { value: sessao }, h(Routes, null, h(Route, { path: '/igrejas/:id/:aba', element: h(m.FichaIgreja) })))),
+      )
+    m.cargaPronta.atual = { situacao: 'carregando' }
+    desenhar()
+    const carga = proximaCarga({ situacao: 'carregando' }, await m.buscaPedida.atual())
+    assert.equal(carga.situacao, 'ok')
+    // a mesma carga vai para todas as buscas da tela: aqui ela serve também às listas (vazias) da aba Diretoria
+    m.cargaPronta.atual = { ...carga, dados: Object.assign([], (carga as { dados: object }).dados) } as typeof carga
+    return desenhar()
+  }
+
+  it('a dúvida que não chegou: a ficha abre e diz o que não carregou, com o "Tentar de novo"', async () => {
+    lista = () => json({ code: 'XX000', message: 'falha de mentira' }, 500)
+    const html = await abrir('ministros')
+    assert.match(html, /Não carregou: a dúvida sobre quem preside a igreja\./)
+    assert.match(html, />Tentar de novo<\/button>/)
+    assert.match(html, /Igreja Missão Rio Verde/)
+    lista = () => json([])
+    assert.doesNotMatch(await abrir('ministros'), /Não carregou/)
+  })
+
+  it('na aba Diretoria, quem tem o acesso vê a frase no lugar do botão; outra pessoa vê o botão', async () => {
+    lista = () => json([NO_PRAZO])
+    const minha = await abrir('diretoria', 'pessoa-ficticia')
+    assert.ok(minha.includes(NINGUEM))
+    assert.doesNotMatch(minha, /<button[^>]*>Continua com Elias Barbosa<\/button>/)
+    const deOutra = await abrir('diretoria')
+    assert.equal(deOutra.includes(NINGUEM), false)
+    assert.match(deOutra, /<button[^>]*>Continua com Elias Barbosa<\/button>/)
   })
 })

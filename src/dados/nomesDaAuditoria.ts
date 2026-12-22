@@ -162,7 +162,7 @@ export const AREAS: Record<string, AreaDaAuditoria> = {
     nome: 'Quem preside as igrejas',
     coisa: 'a dúvida sobre quem preside[ {a:igreja_id}]',
     criar: 'Abriu {}',
-    quando: { 'acerto=continua': 'Acertou {}: continua quem tinha o acesso', 'acerto=mudou': 'Acertou {}: mudou quem preside' },
+    quando: { 'acerto=continua': 'Acertou {}: continua quem tinha o acesso', 'acerto=mudou': 'Acertou {}: mudou quem preside', documento_id: 'Atualizou {} com a eleição parcial mais nova' },
   },
   mudancas_igreja: { onde: 'Igrejas', nome: 'Mudanças feitas pelas igrejas', coisa: 'a mudança da igreja[ nos dados de {pessoa_id}][ ({campo})]', quando: { desfeita_em: 'Desfez {}' } },
   pedidos_troca_igreja: {
