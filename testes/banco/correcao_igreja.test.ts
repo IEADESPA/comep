@@ -280,6 +280,80 @@ describe('D-10 — a correção do nome e do CNPJ da igreja', () => {
     })
   })
 
+  describe('o pedido pendente de quem deixou de presidir (issue #212)', () => {
+    const NAO_PRESIDE_MAIS = `${BLOQUEADO_PELO_BANCO}: Quem pediu não preside mais esta igreja. Recuse o pedido com esse motivo.`
+    let n = 0
+    /** Uma igreja só do teste, com quem a preside e um pedido pendente do nome e outro do CNPJ. */
+    async function igrejaComPedidos() {
+      const k = ++n
+      const cnpjDeHoje = cnpjCom(`55666777000${k}`)
+      const igreja = (await um<{ id: string }>('insert into public.igrejas (nome, cnpj) values ($1, $2) returning id', [`Igreja Fictícia do Vale ${k}`, cnpjDeHoje])).id
+      const pastor = await usuarioAssociado(`vale${k}@teste.local`, `Pastor do Vale ${k}`, igreja, true)
+      const cnpjNovo = cnpjCom(`66777888000${k}`)
+      const nome = await pedir(pastor, igreja, 'igreja_nome', `Igreja Fictícia do Vale Novo ${k}`)
+      const cnpj = await pedir(pastor, igreja, 'igreja_cnpj', cnpjNovo)
+      return { k, igreja, pastor, nome, cnpj, cnpjDeHoje, cnpjNovo }
+    }
+    const cadastro = (igreja: string) => um<{ nome: string; cnpj: string }>('select nome, cnpj from public.igrejas where id = $1', [igreja])
+    const situacao = async (id: string) =>
+      (await um<{ situacao: string }>('select situacao from public.pedidos_correcao where id = $1 and arquivado_em is null', [id])).situacao
+
+    const saidas: [string, (pastor: string) => Promise<unknown>][] = [
+      ['a marca de presidente saiu dele', (pastor) => db.query('update public.vinculos_igreja set pastor_presidente = false where pessoa_id = $1', [pessoa[pastor]])],
+      ['o vínculo com a igreja terminou', (pastor) => db.query('update public.vinculos_igreja set fim = current_date where pessoa_id = $1', [pessoa[pastor]])],
+      [
+        'ele trocou de igreja e preside outra',
+        async (pastor) => {
+          const outra = (await um<{ id: string }>("insert into public.igrejas (nome) values ('Igreja Fictícia de Destino') returning id")).id
+          await db.query('update public.vinculos_igreja set fim = current_date where pessoa_id = $1', [pessoa[pastor]])
+          await db.query('insert into public.vinculos_igreja (pessoa_id, igreja_id, pastor_presidente) values ($1, $2, true)', [pessoa[pastor], outra])
+          assert.equal((await um<{ q: string }>('select interno.quem_preside_a_igreja($1) as q', [outra])).q, pessoa[pastor])
+        },
+      ],
+      ['ele não é mais associado ativo', (pastor) => db.query("update public.associados set situacao = 'desligado' where pessoa_id = $1", [pessoa[pastor]])],
+    ]
+    for (const [saida, sair] of saidas) {
+      it(`${saida}: aceitar é recusado com a explicação, e nada muda no cadastro nem no sino`, async () => {
+        const c = await igrejaComPedidos()
+        await sair(c.pastor)
+        assert.equal(await mensagemDoErro(responder(secretaria, c.nome, true)), NAO_PRESIDE_MAIS)
+        assert.equal(await mensagemDoErro(responder(presidencia, c.cnpj, true, 'Conferido.')), NAO_PRESIDE_MAIS)
+        assert.deepEqual(await cadastro(c.igreja), { nome: `Igreja Fictícia do Vale ${c.k}`, cnpj: c.cnpjDeHoje })
+        assert.deepEqual([await situacao(c.nome), await situacao(c.cnpj)], ['pendente', 'pendente'])
+        assert.equal(
+          (await um<{ n: number }>('select count(*)::int as n from public.notificacoes where chave in ($1, $2)', [`correcao:${c.nome}`, `correcao:${c.cnpj}`])).n,
+          0,
+        )
+      })
+    }
+
+    it('recusar continua valendo, com o motivo no sino de quem pediu; e quem preside agora pede de novo e é aceito', async () => {
+      const c = await igrejaComPedidos()
+      await db.query('update public.vinculos_igreja set pastor_presidente = false where pessoa_id = $1', [pessoa[c.pastor]])
+      const novo = await usuarioAssociado('vale-novo@teste.local', 'Pastor Novo do Vale', c.igreja, true)
+      // o pedido é de quem o fez: outro presidir agora não faz o pedido antigo valer
+      assert.equal(await mensagemDoErro(responder(secretaria, c.nome, true)), NAO_PRESIDE_MAIS)
+      await responder(secretaria, c.nome, false, 'Quem pediu não preside mais a igreja.')
+      const aviso = await um<{ pessoa_id: string; titulo: string }>('select pessoa_id, titulo from public.notificacoes where chave = $1', [`correcao:${c.nome}`])
+      assert.deepEqual(aviso, { pessoa_id: pessoa[c.pastor], titulo: 'Pedido de correção recusado' })
+      const deNovo = await pedir(novo, c.igreja, 'igreja_nome', 'Igreja Fictícia do Vale Certo')
+      await responder(secretaria, deNovo, true)
+      assert.equal((await cadastro(c.igreja)).nome, 'Igreja Fictícia do Vale Certo')
+    })
+
+    it('quem continua presidindo não perde o pedido: nem com a igreja suspensa, nem quando voltou a presidir', async () => {
+      const c = await igrejaComPedidos()
+      await db.query('update public.vinculos_igreja set pastor_presidente = false where pessoa_id = $1', [pessoa[c.pastor]])
+      await db.query('update public.vinculos_igreja set pastor_presidente = true where pessoa_id = $1', [pessoa[c.pastor]])
+      await responder(secretaria, c.nome, true)
+      // suspensa (sem os documentos depois do prazo): a presidência continua sendo dele, e o CNPJ pode ser o que falta acertar
+      await db.query('update public.igrejas set ativada_em = current_date - 60 where id = $1', [c.igreja])
+      assert.equal((await um<{ s: string }>("select interno.situacao_igreja($1) ->> 'situacao' as s", [c.igreja])).s, 'suspensa')
+      await responder(presidencia, c.cnpj, true)
+      assert.deepEqual(await cadastro(c.igreja), { nome: `Igreja Fictícia do Vale Novo ${c.k}`, cnpj: c.cnpjNovo })
+    })
+  })
+
   it('nada se apaga: os pedidos da igreja não se excluem', async () => {
     await assert.rejects(chamar(secretaria, 'delete from public.pedidos_correcao where pessoa_id is null'), erroComCodigo(SEM_PERMISSAO))
   })
