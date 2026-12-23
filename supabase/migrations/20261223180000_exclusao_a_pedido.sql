@@ -579,6 +579,8 @@ begin
     'saiu_em', case when v_pagina then (select d.data from public.desligamentos d where d.id = interno.desligamento_da_retirada(v_ultima)) end,
     'voltar_ate', case when v_dentro then interno.limpeza_dia(v_ultima) - 1 end,
     'sai_em', case when v_situacao = 'nos_30_dias' and v_ligada and not v_confere then interno.limpeza_dia(v_ultima) end,
+    -- quem ainda não pediu vê, antes de confirmar, o dia em que sairia
+    'se_pedir_hoje', case when v_situacao = 'nenhuma' and v_ligada then interno.hoje_comep(interno.limpeza_agora()) + 30 end,
     'limpeza_ligada', v_ligada,
     'conferindo', v_confere,
     'tem_pedido', v_situacao <> 'nenhuma' and v_ultima.pedido_associacao_id is not null
@@ -625,6 +627,7 @@ begin
     'numero', interno.o_numero(p_pedido.pessoa_id),
     'em_aberto', interno.valor_em_aberto(p_pedido.pessoa_id),
     'do_pedido', p_pedido.tipo = 'retirada' and p_pedido.respondido_em is not null and p_pedido.respondido_por is null,
+    'tem_pedido', p_pedido.pedido_associacao_id is not null,
     'etapa', v_etapa,
     'voltar_ate', case when v_etapa in ('nos_30_dias', 'voltando') then v_dia - 1 end,
     'sai_em', case when v_etapa = 'nos_30_dias' and v_ligada then v_dia end,
@@ -684,6 +687,9 @@ begin
     'respondido_por', (select p.nome from public.pessoas p where p.id = v_pedido.respondido_por),
     'desistiu_por', (select p.nome from public.pessoas p where p.id = v_pedido.desistiu_por),
     'como_desistiu', v_pedido.como_desistiu,
+    -- o último dia para voltar atrás, também depois que ele passou
+    'prazo_ate', case when v_pedido.tipo = 'retirada' and (v_pedido.situacao = 'atendido' or v_pedido.respondido_por is distinct from v_pedido.pessoa_id)
+                           and v_pedido.respondido_em is not null then interno.limpeza_dia(v_pedido) - 1 end,
     'saiu_do_comep', exists (
       select 1 from public.desligamentos d join public.associados a on a.id = d.associado_id
       where a.pessoa_id = v_pedido.pessoa_id and d.criado_em = v_pedido.respondido_em),

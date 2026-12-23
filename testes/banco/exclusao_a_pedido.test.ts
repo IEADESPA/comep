@@ -20,6 +20,7 @@ type Exclusao = {
   limpeza_ligada: boolean
   conferindo: boolean
   tem_pedido: boolean
+  se_pedir_hoje: string | null
 }
 type Linha = {
   id: string; pessoa_id: string; etapa: string; sai_em: string | null; voltar_ate: string | null; falta: string | null
@@ -403,7 +404,12 @@ describe('A exclusão a pedido (#213 e #97)', () => {
 
     it('com a limpeza ligada, devolve o dia: 30 dias do pedido', async () => {
       const c = await candidato()
-      await comLimpeza(async () => assert.equal(await apagarPedido(c), daqui(30)))
+      assert.equal((await exclusao(c)).se_pedir_hoje, null)
+      await comLimpeza(async () => {
+        assert.equal((await exclusao(c)).se_pedir_hoje, daqui(30))
+        assert.equal(await apagarPedido(c), daqui(30))
+        assert.equal((await exclusao(c)).se_pedir_hoje, null)
+      })
     })
 
     it('"Continuar com o pedido" devolve o pedido ao ponto em que estava', async () => {
@@ -492,9 +498,10 @@ describe('A exclusão a pedido (#213 e #97)', () => {
       const l = await linhaDe(p)
       assert.equal(l?.etapa, 'apagado')
       assert.ok(l?.apagado_em)
-      const etapas = await rpc<{ o_que_saiu: string[]; saiu_do_comep: boolean }>(secretaria, 'etapas_da_exclusao($1)', [l!.id])
+      const etapas = await rpc<{ o_que_saiu: string[]; saiu_do_comep: boolean; prazo_ate: string }>(secretaria, 'etapas_da_exclusao($1)', [l!.id])
       assert.deepEqual(etapas.o_que_saiu, ['telefone'])
       assert.equal(etapas.saiu_do_comep, true)
+      assert.equal(etapas.prazo_ate, daqui(29))
       assert.equal((await rpc<{ pedido_id: string }>(secretaria, 'dados_apagados_de($1)', [p.id])).pedido_id, l!.id)
       assert.equal(await rpc(secretaria, 'dados_apagados_de($1)', [(await associado()).id]), null)
     })
