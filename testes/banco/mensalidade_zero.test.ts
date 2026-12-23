@@ -848,6 +848,78 @@ describe('A mensalidade de R$ 0,00 isenta de verdade (#172)', () => {
       assert.deepEqual((await m.cobrancas('demais')).map((c) => c[1]), [...MESES.slice(0, 6), ...MESES.slice(7)])
     })
 
+    // A data do R$ 0,00 foi corrigida em novembro; o valor de janeiro só foi lançado em janeiro (issue #247)
+    it('corrigida a data do R$ 0,00, o valor lançado depois do vencimento não cobra o mês que estava isento (#247)', async () => {
+      const m = await comeca()
+      await m.preside('presidente', false, '2027-08-04')
+      await m.madrugada('2027-08-05')
+      await m.arquivarOZero('mensal')
+      await m.lancar('nao_presidente', 'mensal', 0, '2027-04-02', '2027-11-19')
+      assert.deepEqual(await m.madrugada('2027-11-20'), [0, 0])
+      await m.lancar('nao_presidente', 'mensal', 20, '2028-01-01', '2028-01-20')
+      // o presidente e o demais, cada um com fevereiro e março
+      assert.deepEqual(await m.madrugada('2028-01-21'), [0, 4])
+      assert.deepEqual(await m.cobrancas('presidente'), [...TODAS.slice(0, 5), ...mensais(MESES.slice(10), '20.00')])
+      assert.deepEqual(await m.madrugada('2028-01-22'), [0, 0])
+      // arquivado também o R$ 0,00 da correção, ele era engano: os vencidos voltam
+      await m.arquivarOZero('mensal')
+      await m.lancar('nao_presidente', 'mensal', 20, '2027-04-03', '2028-01-22')
+      await m.madrugada('2028-01-23')
+      assert.deepEqual(await m.cobrancas('presidente'), [...TODAS.slice(0, 5), ...mensais(MESES.slice(5), '20.00')])
+    })
+
+    it('também no R$ 0,00 aplicado pelo reajuste, na mensalidade e na anuidade (#247)', async () => {
+      const m = await montar({ demais: [20, 240] })
+      await m.liberarEm('2027-04-05')
+      const corrigir = async (valor: number, desde: string, em: string) => {
+        await m.lancar('nao_presidente', 'mensal', valor, desde, em)
+        await m.lancar('nao_presidente', 'anual', valor * 12, desde, em)
+      }
+      await corrigir(0, '2027-04-01', '2027-04-06')
+      // os do começo saem do caminho: o R$ 0,00 é do exercício inteiro
+      await m.db.query("update public.valores_contribuicao set arquivado_em = '2027-04-06 16:00+00' where categoria = 'nao_presidente' and valor > 0 and arquivado_em is null")
+      await m.db.query("update public.valores_contribuicao set criado_em = now() where valor = 0 and arquivado_em is null")
+      await m.reajustar('2027-04-01', '2027-04-01')
+      assert.deepEqual([await m.cobrancas('demais'), await m.cobrancas('demaisAnual')], [[], []])
+      await m.arquivarOZero('mensal')
+      await m.arquivarOZero('anual')
+      await corrigir(0, '2027-03-31', '2027-11-19')
+      assert.equal(await m.rodar('2027-11-20'), 0)
+      await corrigir(20, '2028-01-01', '2028-01-20')
+      assert.equal(await m.rodar('2028-01-21'), 3)
+      assert.deepEqual(await m.cobrancas('demais'), mensais(MESES.slice(10), '20.00'))
+      assert.deepEqual(await m.cobrancas('demaisAnual'), [['anual', '2028-02', '2028-02-10', '40.00']])
+      assert.equal(await m.rodar('2028-01-22'), 0)
+    })
+
+    it('o valor lançado na véspera do vencimento cobra o mês; no dia dele, não, como na geração (#247)', async () => {
+      for (const [em, primeiro] of [['2028-01-09', 9], ['2028-01-10', 10]] as const) {
+        const m = await comeca()
+        await m.preside('presidente', false, '2027-08-04')
+        await m.madrugada('2027-08-05')
+        await m.arquivarOZero('mensal')
+        await m.lancar('nao_presidente', 'mensal', 0, '2027-04-02', '2027-11-19')
+        await m.lancar('nao_presidente', 'mensal', 20, '2028-01-01', em)
+        // a noite do dia 10 não rodou
+        await m.madrugada('2028-01-11')
+        assert.deepEqual(await m.cobrancas('presidente'), [...TODAS.slice(0, 5), ...mensais(MESES.slice(primeiro), '20.00')], em)
+      }
+    })
+
+    it('o R$ 0,00 de um exercício antigo não segura o que era devido: arquivado o engano, os vencidos voltam (#247)', async () => {
+      const m = await comeca([20, 240])
+      const antes = await m.cobrancas('demais')
+      await m.lancar('nao_presidente', 'mensal', 0, '2026-04-01', '2026-03-21')
+      await m.lancar('nao_presidente', 'mensal', 0, '2027-08-01', '2027-08-04')
+      await m.madrugada('2027-08-05')
+      assert.equal((await m.cobrancas('demais')).length, 5)
+      // na correção, a tesouraria troca também o valor do começo do ano, só pela ata
+      await m.db.query("update public.valores_contribuicao set arquivado_em = '2027-10-14 15:00+00' where arquivado_em is null and categoria = 'nao_presidente' and tipo = 'mensal' and vigente_desde >= '2027-04-01'")
+      await m.lancar('nao_presidente', 'mensal', 20, '2027-04-01', '2027-10-14')
+      assert.deepEqual(await m.madrugada('2027-10-15'), [0, 5])
+      assert.deepEqual(await m.cobrancas('demais'), antes)
+    })
+
     it('o R$ 0,00 era engano e a pessoa já voltou a presidir: os meses vencidos voltam pelo valor da categoria que os isentou', async () => {
       const m = await comeca()
       await m.preside('presidente', false, '2027-08-04')
@@ -970,6 +1042,12 @@ describe('A mensalidade de R$ 0,00 isenta de verdade (#172)', () => {
               const ultima = p.cobrancas.filter((c) => c.mes === mes && c.situacao === 'isenta').at(-1)
               const certo = precoDosDemais(mes, ontem)?.valor ?? 0
               if (!ultima || vence(mes) >= dia || ultima.porque!.ate > ontem || certo === 0 || viva(mes) || p.anual) continue
+              // sem os valores que só chegaram do vencimento em diante, ele segue isento? Então não é dívida (#247)
+              const semOsDepois = precos.filter((v) => v.em <= ontem && ontem < v.ate && v.desde <= `${mes}-01` && (v.valor === 0 || v.em < vence(mes)))
+              if (semOsDepois.sort((x, y) => (x.desde < y.desde ? 1 : -1))[0]?.valor === 0) {
+                conta('seguem isentos')
+                continue
+              }
               p.cobrancas.push({ mes, valor: certo, situacao: 'aberta' })
               conta('voltaram vencidas')
             }
@@ -1016,6 +1094,11 @@ describe('A mensalidade de R$ 0,00 isenta de verdade (#172)', () => {
         }
         // a data do R$ 0,00 corrigida; o R$ 0,00 que era engano; e o aprovado de verdade, marcado para fevereiro
         if (dia === '2027-07-14') await lancarODosDemais(0, '2027-04-02', true)
+        // junho e julho, já vencidos, ganham um valor: quem estava isento deles continua
+        if (dia === '2027-07-21') {
+          await lancarODosDemais(20, '2027-06-01', false)
+          await lancarODosDemais(0, '2027-08-01', false)
+        }
         if (dia === '2027-10-15') await lancarODosDemais(20, '2027-04-03', true)
         if (dia === '2028-01-12') await lancarODosDemais(0, '2028-02-01', false)
 
@@ -1092,7 +1175,7 @@ describe('A mensalidade de R$ 0,00 isenta de verdade (#172)', () => {
         ['Ministro vaiAoAnual de Teste', `${doAnual}.00`, 'aberta'],
       ])
       // o sorteio passou por tudo
-      for (const o of ['isentas', 'voltaram vencidas', 'nasceram de novo', 'deixou de presidir', 'voltou a presidir', 'pagou adiantado', 'estorno', 'comprovante', 'recusado', 'confirmado', 'foi ao anual'])
+      for (const o of ['isentas', 'voltaram vencidas', 'seguem isentos', 'nasceram de novo', 'deixou de presidir', 'voltou a presidir', 'pagou adiantado', 'estorno', 'comprovante', 'recusado', 'confirmado', 'foi ao anual'])
         assert.ok(contagem[o], `semente ${semente}: nunca aconteceu "${o}"`)
       if (process.env.SEMENTES) console.log(semente, JSON.stringify(contagem))
     }
