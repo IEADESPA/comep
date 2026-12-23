@@ -10,7 +10,7 @@
 | O que é | Canal |
 | --- | --- |
 | Resposta de pedido, documento, comprovante, recibo ou perfil | nenhum: **o sistema já avisa** no sino |
-| Assunto de uma pessoa | "Mandar pelo aplicativo", na ficha do ministro (secretaria ou presidência) |
+| Assunto de uma pessoa | "Mandar pelo aplicativo", na ficha do ministro (secretaria ou presidência). Chega como "Recado do COMEP", com o nome de quem mandou |
 | O mesmo, pelo WhatsApp | só para quem ligou os avisos por WhatsApp. O botão só aparece nesse caso |
 | Contribuição em atraso | **Lembrar todos**, em Financeiro › Contribuições › Situação dos ministros (tesouraria ou presidência), depois que as mensalidades começarem |
 | Notícia para todos | o mural, quando entrar em uso. Até lá, o canal é a definir pela coordenação |
@@ -25,7 +25,7 @@ Não há envio de e-mail nem de SMS.
 4. **Se a pessoa precisa responder,** diga por onde. O recado do sino não recebe resposta.
 5. **Sem retorno no prazo,** telefone.
 
-No mural, quem publica é só a secretaria. Ela escolhe, aviso a aviso, se ele também vai para o site público, e pode dar uma data de validade.
+No mural, quem publica é só a secretaria. Ela escolhe, aviso a aviso, se ele também vai para o site público, e pode dar uma data de validade. A presidência também pode tirar um aviso do ar, e cada pessoa da secretaria é avisada no sino.
 
 ## O que conferir e registrar
 

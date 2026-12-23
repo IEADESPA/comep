@@ -2,7 +2,7 @@
 
 - **Dono do processo:** a definir pela coordenação. **Quem executa:** secretaria. **Substituto:** a definir pela coordenação.
 - **Objetivo:** manter as igrejas e os ministros com os dados certos, provados por documento.
-- **Quando:** as correções dos ministros aparecem no Início. As igrejas novas, os documentos e as correções das igrejas ficam em **Igrejas › Para conferir**: abra essa tela também.
+- **Quando:** as correções dos ministros e das igrejas aparecem no Início. As igrejas novas e os documentos ficam em **Igrejas › Para conferir**: abra essa tela também.
 - **Prazo:** documento de igreja suspensa, **até 3 dias úteis**, como a tela já diz à igreja. Os outros prazos, e de quanto em quanto tempo abrir Para conferir: a definir pela coordenação.
 - **Entradas:** a igreja nova, o documento da igreja ou o pedido de correção.
 
@@ -13,7 +13,7 @@
 3. **Aceite ou recuse.** Na recusa, diga o que falta para a pessoa acertar na primeira volta.
 4. **Igreja nova:** para ativar, bastam os dados e o endereço aprovados, quem preside e o Cartão CNPJ conferido. O estatuto, a ata e o alvará podem vir em até 30 dias depois da ativação.
 5. **Ata da diretoria:** leia o que a página diz sobre o acesso de presidente antes de aceitar. Se ficar dúvida, siga o [POP 03](POP-03-quem-preside-a-igreja.md).
-6. **Correção de dado de ministro:** marque cada item visto no documento. Sem isso, o sistema não deixa aceitar.
+6. **Correção de dado de ministro:** marque cada item visto no documento. Sem isso, o sistema não deixa aceitar. Se o pedido veio de quem presidia a igreja dele e não preside mais, a tela avisa: recuse com esse motivo.
 7. **Correção do nome ou do CNPJ da igreja:** compare com o Cartão CNPJ. Se quem pediu já não preside a igreja, recuse com esse motivo. Quem preside agora pede de novo.
 
 ## Os prazos da igreja

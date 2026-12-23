@@ -79,4 +79,4 @@ Os prazos das igrejas ficam em **Igrejas** › **Central de regularização**, n
 2. Procure por pessoa ou assunto e escolha o período.
 3. Toque num registro para ver **O antes e o depois**.
 
-A auditoria só se lê. Ninguém muda nem apaga.
+A auditoria só se lê. Ninguém muda nem apaga. O registro inteiro é da presidência: o administrador técnico vê só que houve uma mudança, onde e quando.

@@ -27,6 +27,7 @@ Dali em diante, o sistema gera sozinho as cobranças que faltam, também nos ano
 
 - O que já foi pago não muda. O comprovante ainda não conferido fica de fora: confira antes ([POP 06](POP-06-pagamento-recibo-e-estorno.md)).
 - O jubilado é isento.
+- **Quem passa a R$ 0,00 no meio do ano** (mudou de categoria, ou a assembleia aprovou): o sistema cancela sozinho, na madrugada, as mensalidades dos meses seguintes. As vencidas, a do mês da mudança e a anuidade em aberto ficam com a tesouraria.
 - Categoria que paga precisa ter a mensalidade já em vigor. Senão, o sistema não libera e diz o que falta.
 
 ## Quando dá errado
@@ -34,6 +35,7 @@ Dali em diante, o sistema gera sozinho as cobranças que faltam, também nos ano
 | Situação | O que fazer |
 | --- | --- |
 | Lançou o valor errado e ainda não liberou | arquive o valor e lance o certo |
+| O R$ 0,00 está certo, mas a data ou a ata saiu errada | arquive o valor e lance o certo **no mesmo dia**. Com uma madrugada no meio, os meses isentos voltam a ser cobrados, já vencidos |
 | Já liberou com o valor errado | pare, avise a presidência e a equipe técnica, e não cancele cobrança uma a uma. A cobrança cancelada não volta a ser gerada |
 | A ata não diz desde quando vale | pergunte à presidência antes de lançar |
 | O sistema avisou que a geração falhou para alguém | avise a equipe técnica |

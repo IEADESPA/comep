@@ -46,3 +46,5 @@ Antes, os 12 meses precisam estar aprovados, e o balanço precisa ter passado pe
 
 - Os pareceres para apresentar: **Conselho Fiscal** › **Documentos**.
 - O caixa, o orçamento e o balanço: **Financeiro**.
+- Os recibos de um ministro: em **Financeiro** › **Contribuições** › **Situação dos ministros**, toque no nome dele.
+- Os recibos das igrejas: em **Financeiro** › **Caixa** › **Modelos exclusivos**.

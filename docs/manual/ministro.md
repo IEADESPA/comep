@@ -15,7 +15,7 @@ O exercício vai de abril a março. Associado jubilado não paga.
 ## Pagar por PIX ou depósito
 
 1. Em **Minhas mensalidades**, toque em **Como pagar**.
-2. Toque em **Copiar**, ao lado da chave PIX ou da conta. No computador, a tela mostra também o QR Code do PIX.
+2. No celular, toque em **Copiar o código do PIX** e cole no aplicativo do seu banco. No computador, aponte a câmera do celular para o QR Code. Se preferir, toque em **Copiar**, ao lado da chave PIX ou da conta.
 3. Pague no aplicativo do seu banco e guarde o comprovante.
 4. Volte ao sistema e siga "Informar um pagamento", logo abaixo.
 
@@ -115,4 +115,4 @@ Leia tudo antes: é o pedido de desligamento.
 
 **O que fica guardado:** o seu nome e o número de associado e, pelo prazo da lei, os pagamentos. Mensalidade em aberto não impede o pedido.
 
-**O que acontece:** a secretaria responde em até 15 dias. Se precisar de mais tempo, ela avisa o motivo e o novo prazo. Se você mudar de ideia antes da resposta, fale com ela.
+**O que acontece:** a secretaria responde em até 15 dias. Se precisar de mais tempo, ela avisa o motivo e o novo prazo. Se você mudar de ideia antes da resposta, fale com ela. Se você é da diretoria, quem responde é a presidência.

@@ -19,7 +19,7 @@
 ## O que conferir e registrar
 
 - **Ninguém confirma o próprio acesso.** Se você preside aquela igreja, passe a outra pessoa da secretaria ou da presidência.
-- **Só tirar a marca de quem saiu já fecha a pendência.** Não pare aí: se quem entrou já é associado, marque-o na ficha dele. Se ainda não é, veja a tabela abaixo.
+- **Só tirar a marca de quem saiu já fecha a pendência**, e a tela lembra que falta marcar o novo presidente. Não pare aí: se quem entrou já é associado, marque-o na ficha dele. Se ainda não é, veja a tabela abaixo.
 - Escreva como conferiu em uma frase, por exemplo: "Ata lida e confirmada por telefone com o secretário da igreja". Não escreva CPF nem telefone. Isso fica na auditoria.
 
 ## Quando dá errado

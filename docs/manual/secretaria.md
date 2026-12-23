@@ -8,8 +8,8 @@ A presidência também pode fazer tudo o que está aqui.
 
 ## Começar o dia
 
-1. Abra o **Início** e olhe **Precisa de você**. Ali estão os pedidos de associação, as correções e as trocas de igreja dos ministros e a pergunta sobre quem preside uma igreja. Toque numa linha para abrir.
-2. Abra **Igrejas** e **Para conferir**. Ali estão as igrejas novas, os documentos e as correções das igrejas.
+1. Abra o **Início** e olhe **Precisa de você**. Ali estão os pedidos de associação, as correções dos ministros e das igrejas, as trocas de igreja e a pergunta sobre quem preside uma igreja. Toque numa linha para abrir.
+2. Abra **Igrejas** e **Para conferir**. Ali estão as igrejas novas e os documentos das igrejas. As correções das igrejas também abrem por aqui.
 3. Abra **Configurações** e, na lista das funções, **Termo de uso de dados**. Ali estão os pedidos de exclusão de dados, com o prazo de cada um. Veja [como chegar](#lembrar-quem-ainda-não-aceitou-o-termo).
 
 **Atenção:** faça sempre os três passos. Os documentos das igrejas e os pedidos de exclusão têm prazo.
@@ -76,6 +76,8 @@ Só funciona enquanto a carga inicial está aberta, e a igreja dele precisa esta
 
 **O que acontece:** aceita, a correção entra sozinha no cadastro. O motivo da recusa vai para o sino de quem pediu.
 
+Se quem pediu presidia a igreja do ministro e não preside mais, a tela avisa. Recuse com esse motivo. O pedido do próprio ministro não muda.
+
 ## Aprovar uma troca de igreja
 
 1. Em **Correções pedidas**, desça até **Trocas de igreja**.
@@ -95,7 +97,7 @@ O aviso aparece no **Início** e na ficha da igreja, em **Diretoria**, quando um
 
 1. Confira na ata ou com a igreja.
 2. Se é a mesma pessoa, toque em **Continua com** (o botão termina com o nome). Escreva como você conferiu e toque em **Sim, continua com**.
-3. Se mudou, toque em **Mudou de presidente** e siga o que a tela diz.
+3. Se mudou, toque em **Mudou de presidente** e siga o que a tela diz. Depois de desmarcar quem saiu, o aviso some: falta ainda marcar o novo presidente.
 
 **O que acontece:** nada muda sozinho. O acesso fica com quem já tinha até alguém acertar.
 
@@ -120,7 +122,16 @@ Na ficha, aba **Título**, escolha o título e a data e toque em **Registrar o t
 2. Escolha a **Mensagem pronta** e mude o texto, se quiser.
 3. Toque em **Mandar pelo aplicativo** ou em **Abrir no WhatsApp**.
 
-**O que acontece:** pelo aplicativo, a mensagem chega no sino com o seu nome. O WhatsApp só aparece para quem aceitou receber por ele.
+**O que acontece:** pelo aplicativo, a mensagem chega no sino com o título **Recado do COMEP** e o seu nome. O WhatsApp só aparece para quem aceitou receber por ele.
+
+## Arquivar um cadastro feito por engano
+
+Serve para a pessoa duplicada ou errada. Quem saiu do COMEP não se arquiva: veja o desligamento, logo abaixo.
+
+1. Na ficha, abra a aba **Situação** e a parte **Arquivar cadastro**.
+2. Toque em **Arquivar cadastro** e em **Confirmar arquivamento**.
+
+**O que acontece:** a pessoa perde o perfil de ministro. Nada se apaga. Ninguém arquiva a própria ficha: outra pessoa da secretaria ou da presidência faz isso.
 
 ## Registrar um desligamento ou falecimento
 

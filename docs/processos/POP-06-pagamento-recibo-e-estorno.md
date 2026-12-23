@@ -24,7 +24,7 @@
 
 ## O que conferir e registrar
 
-- Ninguém confere, registra nem dispensa a própria contribuição. Outra pessoa da tesouraria ou da presidência faz.
+- Ninguém confere, registra, dispensa nem estorna a própria contribuição. Outra pessoa da tesouraria ou da presidência faz.
 - O pagamento informado até o vencimento conta como em dia até a conferência. Se for recusado, volta ao atraso. Antes de uma assembleia, isso decide quem vota: não deixe comprovante parado.
 - **Mudança na chave PIX ou na conta do COMEP:** o sistema avisa a presidência. *Proposta:* ela confere a chave no mesmo dia.
 

@@ -4,7 +4,7 @@
 
 Tudo fica em **Financeiro**. A presidência também pode fazer o que está aqui.
 
-**Regra geral:** ninguém confere nem registra o próprio pagamento. Outra pessoa da tesouraria ou da presidência faz isso.
+**Regra geral:** ninguém confere, registra nem cancela o próprio pagamento. Outra pessoa da tesouraria ou da presidência faz isso.
 
 > **Quando começam as mensalidades?** Depois da liberação aprovada em assembleia (veja [Liberar a cobrança automática](#liberar-a-cobrança-automática)). Até lá, os ministros não têm botão de pagar, e **Registrar pagamento recebido** mostra **Nenhuma contribuição em aberto.**
 
@@ -92,7 +92,7 @@ Em **Situação dos ministros**, na parte **Precisam de atenção**, toque em **
 3. Preencha o banco, a agência e a conta.
 4. Toque em **Salvar**.
 
-**O que acontece:** o ministro vê os dados em **Como pagar**, e a presidência recebe um aviso. Não use a chave do CPF de uma pessoa: o sistema recusa.
+**O que acontece:** o ministro vê os dados em **Como pagar**, e a presidência recebe um aviso. Use uma chave do COMEP, de preferência o CNPJ. A chave do CPF de uma pessoa o sistema recusa.
 
 ## Lançar o valor da mensalidade
 
@@ -124,6 +124,16 @@ Faça depois que a assembleia decidir.
 4. Siga até a confirmação, marque que conferiu e confirme.
 
 **O que acontece:** o que já foi pago não muda. Cada associado recebe um aviso. O reajuste não se desfaz por aqui.
+
+## Quando alguém deixa de pagar no meio do ano
+
+Acontece quando a pessoa passa a uma categoria de R$ 0,00 ou quando a assembleia aprova R$ 0,00 para a categoria dela.
+
+**O que acontece:** na madrugada, o sistema cancela sozinho as mensalidades dos meses seguintes, como isentas. Você não precisa cancelar uma a uma. Se a pessoa voltar a pagar, nascem de novo só os meses que ainda não venceram.
+
+**O que fica com você:** o que já venceu, a mensalidade do mês da mudança e a anuidade em aberto continuam iguais. A mensalidade com comprovante espera a sua resposta.
+
+**Lançou o R$ 0,00 com a data ou a ata errada?** Arquive o valor e lance o certo **no mesmo dia**. Se passar uma madrugada no meio, os meses isentos voltam a ser cobrados.
 
 ## Preparar o orçamento do ano
 

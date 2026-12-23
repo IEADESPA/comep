@@ -38,7 +38,7 @@ A data que vale está em Configurações › Carga inicial dos associados. Só a
 | A pessoa já é associada | recuse o pedido, com esse motivo |
 | A igreja está em análise | confira a igreja antes ([POP 02](POP-02-documentos-e-correcoes.md)) |
 | A igreja já tem presidente, e o candidato também se marcou | tire a marca do pedido e aprove. Se a presidência mudou, acerte depois na ficha |
-| Cadastro aprovado em duplicidade ou por engano | a secretaria arquiva o cadastro errado. Não é desligamento |
+| Cadastro aprovado em duplicidade ou por engano | a secretaria arquiva o cadastro errado. Não é desligamento. Ninguém arquiva a própria ficha: outra pessoa faz |
 | O candidato não corrige o item | prazo de espera a definir pela coordenação |
 
 - **Saídas:** o associado com número, ou o pedido recusado com o motivo.
