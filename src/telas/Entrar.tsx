@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react'
 import { Link, Navigate, useLocation } from 'react-router'
 import { Icone } from '../componentes/Icone'
 import { aoMudarSessao, entrarComEmail, sessaoVenceu } from '../dados/autenticacao'
+import { digitalLigada, entrarComDigital } from '../dados/digital'
 import { useSessao } from '../estado/contexto'
+import { esquecerDigitalAdiada } from '../estado/digitalAdiada'
 import { CampoAcesso, TelaAcesso } from './acesso/TelaAcesso'
 
 /**
@@ -29,16 +31,22 @@ export function Entrar() {
   const [senha, setSenha] = useState('')
   const [erro, setErro] = useState<string | null>(null)
   const [enviando, setEnviando] = useState(false)
+  // a digital (#99): o botão só aparece com ela ligada no banco
+  const [digital, setDigital] = useState(false)
+  useEffect(() => {
+    void digitalLigada().then(setDigital)
+  }, [])
 
   if (estado.situacao === 'logado') {
     const destino = (location.state as { voltarPara?: string } | null)?.voltarPara ?? '/painel'
     return <Navigate to={destino} replace />
   }
 
-  async function enviar() {
+  async function enviar(entrar: () => Promise<{ erro: string | null }>) {
     setErro(null)
     setEnviando(true)
-    const resultado = await entrarComEmail(email, senha)
+    esquecerDigitalAdiada()
+    const resultado = await entrar()
     setEnviando(false)
     if (resultado.erro !== null) setErro(resultado.erro)
   }
@@ -54,7 +62,7 @@ export function Entrar() {
       <form
         onSubmit={(e) => {
           e.preventDefault()
-          void enviar()
+          void enviar(() => entrarComEmail(email, senha))
         }}
       >
         <CampoAcesso
@@ -90,6 +98,16 @@ export function Entrar() {
           {enviando ? 'Entrando…' : 'Entrar'}
         </button>
       </form>
+      {digital && (
+        <>
+          <p className="separador">ou</p>
+          <button type="button" className="botao botao-secundario botao-cheio botao-com-icone" disabled={enviando} onClick={() => void enviar(entrarComDigital)}>
+            <Icone nome="digital" tamanho={20} />
+            Entrar com a digital ou o rosto
+          </button>
+          <p className="digital-nota acesso-centro">Para quem cadastrou a chave de acesso.</p>
+        </>
+      )}
 
       <Link to="/nova-senha" className="link-forte acesso-centro so-celular">
         Esqueci a senha

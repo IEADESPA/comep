@@ -53,20 +53,28 @@ export function passouDoPrazo(entrada: Date): boolean {
   return Date.now() - entrada.getTime() > DIAS_CONECTADO * 86_400_000
 }
 
-/**
- * A hora da entrada, que vem no próprio token do login (o "amr" guarda a hora de cada jeito de entrar, e a renovação do
- * token não muda essa hora).
- */
-function entradaNoToken(token: string): Date | null {
+/** O conteúdo do token do login: o "amr" guarda cada jeito de entrar, com a hora. */
+function conteudoDoToken(token: string): { amr?: { method?: string; timestamp?: number }[]; iat?: number } | null {
   try {
     const parte = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')
-    const conteudo = JSON.parse(atob(parte + '='.repeat((4 - (parte.length % 4)) % 4))) as { amr?: { timestamp?: number }[]; iat?: number }
-    const horas = (conteudo.amr ?? []).map((a) => a.timestamp).filter((t): t is number => typeof t === 'number')
-    const segundos = horas.length > 0 ? Math.min(...horas) : conteudo.iat
-    return typeof segundos === 'number' ? new Date(segundos * 1000) : null
+    return JSON.parse(atob(parte + '='.repeat((4 - (parte.length % 4)) % 4)))
   } catch {
     return null
   }
+}
+
+/** A hora da entrada, que vem no próprio token do login (a renovação do token não muda essa hora). */
+function entradaNoToken(token: string): Date | null {
+  const conteudo = conteudoDoToken(token)
+  const horas = (conteudo?.amr ?? []).map((a) => a.timestamp).filter((t): t is number => typeof t === 'number')
+  const segundos = horas.length > 0 ? Math.min(...horas) : conteudo?.iat
+  return typeof segundos === 'number' ? new Date(segundos * 1000) : null
+}
+
+/** A pessoa entrou neste aparelho com a digital (#99), e não com a senha? Quem confirma é o banco (confirmar_digital). */
+export async function entrouComDigital(): Promise<boolean> {
+  const { data } = await cliente().auth.getSession()
+  return Boolean(data.session && conteudoDoToken(data.session.access_token)?.amr?.some((a) => a.method === 'passkey'))
 }
 
 /** Quando a pessoa entrou neste aparelho (a senha, ou outro jeito de entrar). */

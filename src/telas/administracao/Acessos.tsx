@@ -3,13 +3,17 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import { Mensagem, MostrarCarga } from '../../componentes/Basicos'
 import { Icone } from '../../componentes/Icone'
 import { CampoMotivo, Janela } from '../../componentes/Janela'
+import { JanelaLiberarDigital } from '../../componentes/LiberarDigital'
 import { CabecalhoFuncao } from '../../componentes/MenuDoModulo'
 import { Chip } from '../../componentes/Telas'
 import { darPerfil, listarPerfisDadosAMao, listarQuemPodeReceber, tirarPerfil } from '../../dados/acessos'
+import { ok, type Resultado } from '../../dados/cliente'
+import { situacaoDasDigitais, type SituacaoDaDigital } from '../../dados/digital'
 import { NOME_DO_PERFIL, type Perfil } from '../../dados/perfis'
 import { useSessao } from '../../estado/contexto'
 import { useCarregar, type Carga } from '../../estado/useCarregar'
 import { useTelaLarga } from '../../estado/useTelaLarga'
+import { faixaDaDigital } from '../../utilitarios/digital'
 import { formatarDataDeInstante, iniciaisDe, numeroDoRegistro } from '../../utilitarios/formatos'
 import {
   acessoQuePerde,
@@ -33,6 +37,18 @@ import {
 // não corta sem avisar e o perfil Ministro não a enche (S9-05); só a presidência dá e tira (o banco garante).
 // No computador, "Dar um perfil" é uma janela sobre a lista; no celular, uma tela própria (?dar=1: o "voltar" do
 // telefone fecha). "Tirar" é uma janela nos dois.
+// Com a digital ligada no banco (#99, tela 23.10), "A digital" entra no lugar de "Quem deu", com a faixa de quem falta e o
+// "Perdeu o celular?"; desligada, a tela não muda.
+
+type Lista = { linhas: LinhaPerfil[]; /** null: a digital está desligada */ digitais: SituacaoDaDigital[] | null }
+
+async function listar(comDigital: boolean): Promise<Resultado<Lista>> {
+  const r = await listarPerfisDadosAMao()
+  if (r.erro !== null) return r
+  if (!comDigital) return ok({ linhas: r.dados, digitais: null })
+  const digitais = await situacaoDasDigitais(r.dados.map((l) => l.pessoa.id))
+  return digitais.erro !== null ? digitais : ok({ linhas: r.dados, digitais: digitais.dados })
+}
 
 /** Quantas pessoas o "Para quem" mostra de uma vez (com o aviso "Mostrando 6 de 9"). */
 const ACHADOS_NA_TELA = 6
@@ -41,15 +57,20 @@ const MOTIVO_CURTO = 'Escreva o motivo (de 3 a 500 letras): ele fica na auditori
 
 export function Acessos() {
   const { estado } = useSessao()
-  const eu = estado.situacao === 'logado' && estado.conta?.tipo === 'ok' ? estado.conta.conta.pessoaId : null
+  const conta = estado.situacao === 'logado' && estado.conta?.tipo === 'ok' ? estado.conta.conta : null
+  const eu = conta?.pessoaId ?? null
+  const comDigital = conta?.digital?.ligada === true
   const larga = useTelaLarga()
   const [parametros, setParametros] = useSearchParams()
   const navigate = useNavigate()
   const location = useLocation()
   const dando = parametros.get('dar') === '1'
-  const [carga, recarregar] = useCarregar(listarPerfisDadosAMao)
+  const [carga, recarregar] = useCarregar(() => listar(comDigital))
   const [busca, setBusca] = useState('')
   const [tirando, setTirando] = useState<LinhaPerfil | null>(null)
+  const [liberando, setLiberando] = useState<LinhaPerfil | null>(null)
+  /** no celular, a pessoa tocada, com o que dá para fazer */
+  const [escolhendo, setEscolhendo] = useState<LinhaPerfil | null>(null)
   const [sucesso, setSucesso] = useState<string | null>(null)
 
   function abrirDar() {
@@ -67,6 +88,8 @@ export function Acessos() {
     setSucesso(mensagem)
     recarregar()
   }
+
+  const faixa = carga.situacao === 'ok' && carga.dados.digitais ? faixaDaDigital(carga.dados.digitais, conta?.digital) : null
 
   const formulario = (
     <FormularioDar
@@ -103,14 +126,30 @@ export function Acessos() {
         </button>
       </div>
       <Mensagem sucesso={sucesso} />
+      {faixa && (
+        <p className="faixa-icone area-eventos perfis-faixa-digital">
+          <Icone nome="digital" tamanho={18} />
+          <span>
+            <strong>{faixa.forte}</strong> {faixa.texto}
+          </span>
+        </p>
+      )}
 
-      <div className="perfis-corpo">
+      <div className={comDigital ? 'perfis-corpo com-digital' : 'perfis-corpo'}>
         <MostrarCarga carga={carga} recarregar={recarregar}>
-          {(linhas) => (
-            <ListaDePerfis linhas={linhas} termo={larga ? busca : ''} eu={eu} aoTirar={setTirando} />
+          {({ linhas, digitais }) => (
+            <ListaDePerfis
+              linhas={linhas}
+              digitais={digitais}
+              termo={larga ? busca : ''}
+              eu={eu}
+              aoTirar={setTirando}
+              aoLiberar={setLiberando}
+              aoEscolher={setEscolhendo}
+            />
           )}
         </MostrarCarga>
-        <aside className="bloco perfis-lado so-computador" aria-labelledby="perfis-lado-titulo">
+        {!comDigital && <aside className="bloco perfis-lado so-computador" aria-labelledby="perfis-lado-titulo">
           <h2 id="perfis-lado-titulo">Por enquanto, tudo à mão</h2>
           <p>
             A Diretoria ainda não está registrada no sistema. Até ela entrar, cada perfil é dado aqui,{' '}
@@ -124,20 +163,76 @@ export function Acessos() {
             <Icone nome="relogio" tamanho={18} />
             <span>Sem prazo por enquanto: a presidência revê esta lista em {REVISAO_DA_LISTA}.</span>
           </p>
-        </aside>
+        </aside>}
       </div>
-      <p className="perfis-nota-celular so-celular">
-        <Icone nome="relogio" tamanho={18} />
-        <span>
-          Por enquanto, todo perfil é dado à mão, sem prazo: a presidência revê a lista em {REVISAO_DA_LISTA}. Quando a
-          Diretoria for registrada, ele vem do cargo.
-        </span>
-      </p>
+      {comDigital ? (
+        <>
+          <p className="perfis-nota-celular so-computador">
+            <Icone nome="igreja" tamanho={18} />
+            <span>
+              Quem preside uma igreja também cadastra a digital, mas não aparece aqui: o acesso dele vem da igreja, e o "Perdeu o celular?"
+              fica na ficha do ministro.
+            </span>
+          </p>
+          <p className="perfis-nota-celular so-celular">
+            <Icone nome="digital" tamanho={18} />
+            <span>Toque na pessoa para tirar o perfil ou liberar um cadastro novo da digital.</span>
+          </p>
+        </>
+      ) : (
+        <p className="perfis-nota-celular so-celular">
+          <Icone nome="relogio" tamanho={18} />
+          <span>
+            Por enquanto, todo perfil é dado à mão, sem prazo: a presidência revê a lista em {REVISAO_DA_LISTA}. Quando a
+            Diretoria for registrada, ele vem do cargo.
+          </span>
+        </p>
+      )}
 
       {dando && larga && (
         <Janela tituloId="dar-perfil-titulo" classe="janela-dar" aoFechar={fecharDar}>
           {formulario}
         </Janela>
+      )}
+      {escolhendo && (
+        <Janela tituloId="mexer-perfil-titulo" classe="janela-tirar" aoFechar={() => setEscolhendo(null)}>
+          <div className="perfis-form">
+            <h2 id="mexer-perfil-titulo">{escolhendo.pessoa.nome}</h2>
+            <button
+              type="button"
+              className="botao botao-secundario"
+              onClick={() => {
+                setLiberando(escolhendo)
+                setEscolhendo(null)
+              }}
+            >
+              Perdeu o celular?
+            </button>
+            <button
+              type="button"
+              className="botao botao-secundario"
+              onClick={() => {
+                setTirando(escolhendo)
+                setEscolhendo(null)
+              }}
+            >
+              Tirar o perfil {NOME_DO_PERFIL[escolhendo.perfil]}
+            </button>
+            <button type="button" className="botao botao-secundario" onClick={() => setEscolhendo(null)}>
+              Cancelar
+            </button>
+          </div>
+        </Janela>
+      )}
+      {liberando && (
+        <JanelaLiberarDigital
+          pessoa={liberando.pessoa}
+          aoFechar={() => setLiberando(null)}
+          aoLiberar={(mensagem) => {
+            setLiberando(null)
+            concluido(mensagem)
+          }}
+        />
       )}
       {tirando && (
         <JanelaTirar
@@ -154,17 +249,15 @@ export function Acessos() {
   )
 }
 
+type AcoesDaLinha = Record<'aoTirar' | 'aoLiberar' | 'aoEscolher', (l: LinhaPerfil) => void>
+
 function ListaDePerfis({
   linhas,
+  digitais,
   termo,
   eu,
-  aoTirar,
-}: {
-  linhas: LinhaPerfil[]
-  termo: string
-  eu: string | null
-  aoTirar: (l: LinhaPerfil) => void
-}) {
+  ...acoes
+}: Lista & { termo: string; eu: string | null } & AcoesDaLinha) {
   const todas = ordenarPerfis(linhas)
   const visiveis = filtrarPerfis(todas, termo)
   if (todas.length === 0) return <p className="vazio">Nenhum perfil dado à mão por enquanto.</p>
@@ -177,14 +270,15 @@ function ListaDePerfis({
           <div className="tabela-perfis-cabecalho so-computador" aria-hidden="true">
             <span>Quem</span>
             <span>Perfil</span>
-            <span>Quem deu</span>
+            {!digitais && <span>Quem deu</span>}
             <span>Até quando</span>
+            {digitais && <span>A digital</span>}
             <span />
           </div>
           <ul aria-label="Perfis dados à mão">
             {visiveis.map((l) => (
               <li key={l.id} aria-label={`${l.pessoa.nome}, ${NOME_DO_PERFIL[l.perfil]}`}>
-                <LinhaDoPerfil l={l} minha={l.pessoa.id === eu} aoTirar={aoTirar} />
+                <LinhaDoPerfil l={l} digital={digitais?.find((d) => d.pessoa_id === l.pessoa.id)} minha={l.pessoa.id === eu} {...acoes} />
               </li>
             ))}
           </ul>
@@ -199,36 +293,59 @@ function ListaDePerfis({
   )
 }
 
-function LinhaDoPerfil({ l, minha, aoTirar }: { l: LinhaPerfil; minha: boolean; aoTirar: (l: LinhaPerfil) => void }) {
+function LinhaDoPerfil({ l, digital, minha, aoTirar, aoLiberar, aoEscolher }: { l: LinhaPerfil; digital?: SituacaoDaDigital; minha: boolean } & AcoesDaLinha) {
   const nome = NOME_DO_PERFIL[l.perfil]
   // o Administrador técnico fica na lista, mas só a IEADESPA o tira, pelo banco: no lugar do botão, o porquê
   const fixo = !tiraPelaTela(l.perfil)
+  const tira = !minha && !fixo
+  const libera = digital?.posso_liberar === true
   return (
-    <div className={minha || fixo ? 'linha-perfil' : 'linha-perfil com-acao'}>
+    <div className={tira || libera ? 'linha-perfil com-acao' : 'linha-perfil'}>
       <span className="linha-perfil-quem">
         <span className="avatar-ministro" aria-hidden="true">
           {iniciaisDe(l.pessoa.nome)}
         </span>
         <span className="linha-perfil-nome">
           <strong>{l.pessoa.nome}</strong>
-          <span className="so-celular">{nome} · sem prazo</span>
+          <span className="so-celular">{digital ? nome : `${nome} · sem prazo`}</span>
         </span>
       </span>
       <span className="so-computador">
         <Chip area="assembleias">{nome}</Chip>
       </span>
-      <span className="linha-perfil-quem-deu so-computador">
-        <span className="somente-leitor">{quemDeuLido(l)}</span>
-        <span aria-hidden="true">{quemDeuTexto(l)}</span>
-      </span>
+      {!digital && (
+        <span className="linha-perfil-quem-deu so-computador">
+          <span className="somente-leitor">{quemDeuLido(l)}</span>
+          <span aria-hidden="true">{quemDeuTexto(l)}</span>
+        </span>
+      )}
       <span className="linha-perfil-prazo so-computador">sem prazo</span>
+      {digital && (
+        <span>
+          <span className="somente-leitor">A digital: </span>
+          {digital.cadastrada ? <Chip area="financas">Cadastrada</Chip> : <Chip area="eventos">Falta</Chip>}
+        </span>
+      )}
       <span className="linha-perfil-acao">
         {fixo && <span className="linha-perfil-fixo">Dado na instalação</span>}
         {/* a tela não oferece o "Tirar" no próprio perfil; o banco só barra o último perfil de Presidência */}
-        {!minha && !fixo && (
+        {libera && (
           <button
             type="button"
-            className="linha-perfil-tirar"
+            className={tira ? 'linha-perfil-tirar so-computador' : 'linha-perfil-tirar'}
+            aria-label={`Perdeu o celular? Liberar a digital de ${l.pessoa.nome}`}
+            onClick={() => aoLiberar(l)}
+          >
+            <span className="so-computador">Perdeu o celular?</span>
+            <span className="so-celular">
+              <Icone nome="seta" tamanho={18} />
+            </span>
+          </button>
+        )}
+        {tira && (
+          <button
+            type="button"
+            className={libera ? 'linha-perfil-tirar so-computador' : 'linha-perfil-tirar'}
             aria-label={`Tirar o perfil ${nome} de ${l.pessoa.nome}`}
             onClick={() => aoTirar(l)}
           >
@@ -236,6 +353,12 @@ function LinhaDoPerfil({ l, minha, aoTirar }: { l: LinhaPerfil; minha: boolean; 
             <span className="so-celular">
               <Icone nome="seta" tamanho={18} />
             </span>
+          </button>
+        )}
+        {/* no celular, a linha inteira é um toque só: com as duas ações, a pessoa escolhe */}
+        {tira && libera && (
+          <button type="button" className="linha-perfil-tirar so-celular" aria-label={`Mexer no acesso de ${l.pessoa.nome}`} onClick={() => aoEscolher(l)}>
+            <Icone nome="seta" tamanho={18} />
           </button>
         )}
       </span>

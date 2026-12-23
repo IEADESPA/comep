@@ -40,6 +40,7 @@ import { MuralDeAvisos, PainelDaPresidencia } from './telas/avisos/Avisos'
 import { SituacaoDosAvisosPagina } from './telas/avisos/SituacaoDosAvisos'
 import { ComoFuncionaADigital } from './telas/privacidade/Privacidade'
 import { RetirarConsentimento } from './telas/privacidade/RetirarConsentimento'
+import { PortaoDaDigitalRota } from './telas/acesso/Digital'
 import { PortaoDoTermoRota, TermoCompleto } from './telas/privacidade/Termo'
 import { TermoSecretaria } from './telas/privacidade/TermoSecretaria'
 import { DetalheEmprestimo, Patrimonio } from './telas/patrimonio/Patrimonio'
@@ -140,6 +141,7 @@ export default function App() {
 
           {/* Portal do membro (exige login); logo depois de entrar, o termo de uso de dados (parte 13) */}
           <Route element={<RotaProtegida />}>
+          <Route element={<PortaoDaDigitalRota />}>
           <Route element={<PortaoDoTermoRota />}>
             {/* o termo completo (para ler e baixar), na tela inteira */}
             <Route path="termo-de-uso" element={<TermoCompleto />} />
@@ -354,6 +356,7 @@ export default function App() {
               <Route path="educacao" element={<Area caminho="/educacao" />} />
               <Route path="assessoria" element={<Area caminho="/assessoria" />} />
             </Route>
+          </Route>
           </Route>
 
           </Route>

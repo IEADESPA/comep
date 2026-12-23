@@ -17,11 +17,13 @@ import {
 import { historicoDosMeusDados } from '../../dados/igrejaEdita'
 import { buscarDadosComep, type DadosComep } from '../../dados/site'
 import { desligarOsOutros, tipoDesteAparelho } from '../../estado/avisosNoAparelho'
+import { useSessao } from '../../estado/contexto'
 import { useCarregar } from '../../estado/useCarregar'
 import { useEscolhas, useEscolhasGravadas } from '../../estado/useEscolhas'
 import { formatarData, formatarDataDeInstante, formatarDiaEHora, hojeIso, horaCurta } from '../../utilitarios/formatos'
 import { historicoParaMostrar } from '../../utilitarios/historicoDosDados'
 import { imprimirRecibo } from '../financeiro/imprimirRecibo'
+import { CartaoDaDigital } from './CartaoDaDigital'
 import { FolhaDosMeusDados } from './FolhaDosMeusDados'
 
 // Meu perfil › Privacidade e Meu perfil › Segurança (rodadas 19, 20 e 22; parte 13).
@@ -212,14 +214,22 @@ function QuemMexeuNosMeusDados() {
 // ---------------------------------------------------------------------
 
 const A_DIGITAL_VEM = 'Entrar com a digital chega numa próxima atualização. Por enquanto, entre com o seu e-mail e a sua senha.'
+/** A digital ligada no banco (#99); null: ainda "Em breve". */
+function useDigitalLigada() {
+  const { estado } = useSessao()
+  const digital = estado.situacao === 'logado' && estado.conta?.tipo === 'ok' ? estado.conta.conta.digital : undefined
+  return digital?.ligada ? digital : null
+}
+
 /** O botão dos aparelhos; a troca da senha (#207) o indica quando não consegue tirar os outros. */
 export const SAIR_DOS_OUTROS = 'Sair de todos os outros aparelhos'
 
 /**
- * A digital (a chave de acesso) vem depois do lançamento: até lá, a parte dela mostra "Em breve" e todos entram com o
- * e-mail e a senha. Ao lado, os aparelhos em que a pessoa entrou; embaixo, a troca da senha.
+ * A digital (a chave de acesso): enquanto está desligada no banco, a parte dela mostra "Em breve" e todos entram com o
+ * e-mail e a senha; ligada (#99, tela 23.10), os aparelhos com ela. Ao lado, os aparelhos em que a pessoa entrou; embaixo, a troca da senha.
  */
 export function MinhaSeguranca({ trocarSenha }: { trocarSenha: ReactNode }) {
+  const digital = useDigitalLigada()
   const [desde, setDesde] = useState<Date | null>(null)
   const [retorno, setRetorno] = useState<{ sucesso?: string; erro?: string | null }>({})
   const [enviando, setEnviando] = useState(false)
@@ -230,16 +240,20 @@ export function MinhaSeguranca({ trocarSenha }: { trocarSenha: ReactNode }) {
   return (
     <div className="seguranca">
       <div className="seguranca-grade">
-        <section className="bloco" aria-label="A digital: em breve">
-          <MioloEmBreve
-            area="pessoas"
-            icone="digital"
-            nome="A digital"
-            titulo="h2"
-            tamanho="menor"
-            frase={A_DIGITAL_VEM}
-          />
-        </section>
+        {digital ? (
+          <CartaoDaDigital digital={digital} />
+        ) : (
+          <section className="bloco" aria-label="A digital: em breve">
+            <MioloEmBreve
+              area="pessoas"
+              icone="digital"
+              nome="A digital"
+              titulo="h2"
+              tamanho="menor"
+              frase={A_DIGITAL_VEM}
+            />
+          </section>
+        )}
 
         <section className="bloco" aria-labelledby="titulo-aparelhos">
           <h2 id="titulo-aparelhos" className="titulo-bloco-menor">
@@ -249,7 +263,7 @@ export function MinhaSeguranca({ trocarSenha }: { trocarSenha: ReactNode }) {
             <Icone nome="aparelho" />
             <span>
               <strong>Este {tipoDesteAparelho().toLowerCase()}</strong>
-              <small>{desde ? `entrou em ${formatarDataDeInstante(desde.toISOString())}, às ${horaCurta(desde.toISOString())}` : 'conectado agora'}</small>
+              <small>{desde ? `entrou em ${formatarDataDeInstante(desde.toISOString())}, às ${horaCurta(desde.toISOString())}${digital ? ` · conectado por ${DIAS_CONECTADO} dias` : ''}` : 'conectado agora'}</small>
             </span>
           </p>
           <button
@@ -280,10 +294,11 @@ export function MinhaSeguranca({ trocarSenha }: { trocarSenha: ReactNode }) {
 }
 
 /**
- * /meu-perfil/seguranca/como-funciona (rodada 22, "seguranca-3"): no celular e no computador. Sem link até a digital ser
- * ligada (#99): quem chega pelo endereço lê primeiro que ela ainda não existe.
+ * /meu-perfil/seguranca/como-funciona (rodada 22, "seguranca-3"): no celular e no computador. Com a digital desligada, sem
+ * link: quem chega pelo endereço lê primeiro que ela ainda não existe.
  */
 export function ComoFuncionaADigital() {
+  const ligada = useDigitalLigada() !== null
   const coluna = (icone: 'aparelho' | 'grade', titulo: string, sub: string, passos: ReactNode[], nota: ReactNode) => (
     <section className="bloco como-funciona" aria-label={titulo}>
       <span className="como-funciona-topo">
@@ -308,9 +323,11 @@ export function ComoFuncionaADigital() {
       </p>
       <h1>Como funciona a digital</h1>
       <p className="sub-tela">Para quem tem perfil de acesso e para o presidente da igreja</p>
-      <Aviso titulo="Em breve">
-        <p>{A_DIGITAL_VEM} Quando ela chegar, vai funcionar assim:</p>
-      </Aviso>
+      {!ligada && (
+        <Aviso titulo="Em breve">
+          <p>{A_DIGITAL_VEM} Quando ela chegar, vai funcionar assim:</p>
+        </Aviso>
+      )}
       <div className="como-funciona-colunas">
         {coluna(
           'aparelho',
@@ -340,10 +357,17 @@ export function ComoFuncionaADigital() {
           'É o caso da secretaria, que trabalha no computador da sede.',
         )}
       </div>
-      <p>
-        <strong>O ministro comum</strong> vai continuar entrando só com o e-mail e a senha. A digital vai ser obrigatória apenas para quem tem
-        perfil de acesso e para o presidente da igreja, porque ela também vai assinar os documentos.
-      </p>
+      {ligada ? (
+        <p>
+          <strong>O ministro comum</strong> continua entrando só com o e-mail e a senha. A digital é obrigatória apenas para quem tem perfil
+          de acesso e para o presidente da igreja.
+        </p>
+      ) : (
+        <p>
+          <strong>O ministro comum</strong> vai continuar entrando só com o e-mail e a senha. A digital vai ser obrigatória apenas para quem
+          tem perfil de acesso e para o presidente da igreja, porque ela também vai assinar os documentos.
+        </p>
+      )}
     </div>
   )
 }

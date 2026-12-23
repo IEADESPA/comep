@@ -18560,6 +18560,125 @@ button.busca-igreja-linha:hover {
   color: var(--cor-texto-suave);
 }
 
+/* ---------- A digital de quem tem perfil de acesso (#99, tela 23.10) ----------
+   O convite, o prazo terminado e a confirmação, na moldura da entrada; o cartão em Meu perfil › Segurança; e a coluna "A
+   digital" nos Perfis de acesso (sem a coluna do lado, para caber o "Perdeu o celular?"). */
+.digital-tela {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+
+.digital-tela p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.digital-tela h1 {
+  font-size: 24px;
+  line-height: 1.2;
+}
+
+.digital-passos {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 14.5px;
+}
+
+.digital-passos li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.digital-passos li:first-child .numero-passo {
+  border-color: var(--cor-marca);
+  background: var(--cor-marca);
+  color: #ffffff;
+}
+
+.digital-tela .digital-botao {
+  height: 56px;
+  border-radius: 14px;
+}
+
+.digital-nota,
+.digital-tela .digital-nota {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--cor-texto-suave);
+}
+
+.digital-topo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.digital-topo > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.digital-topo h2 {
+  font-size: 17px;
+}
+
+.digital-cartao .lista-linhas > li {
+  justify-content: space-between;
+}
+
+.digital-cartao .lista-linhas {
+  border-top: 1px solid var(--cor-borda);
+}
+
+.digital-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.digital-acoes .botao {
+  color: var(--cor-marca-texto);
+}
+
+.perfis-faixa-digital {
+  font-size: 14px;
+}
+
+@media (max-width: 899.98px) {
+  .digital-acoes {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+@media (min-width: 900px) {
+  .digital-tela h1 {
+    font-size: 27px;
+  }
+
+  .perfis-corpo.com-digital {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .com-digital .tabela-perfis-cabecalho,
+  .com-digital .linha-perfil {
+    grid-template-columns: minmax(0, 1.2fr) 150px 110px 120px 200px;
+  }
+
+  .com-digital .linha-perfil-acao {
+    gap: 14px;
+  }
+}
+
 /* o site: a diretoria ainda não registrada */
 .site-em-breve {
   gap: 18px;

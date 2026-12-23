@@ -277,6 +277,7 @@ describe('com o cliente do aplicativo e um servidor de mentira: a conta de quem 
       // a tesouraria da igreja (rodada 43, R1): o acesso "Recibos" que quem preside deu
       '/rest/v1/rpc/minhas_igrejas_dos_recibos': { status: 200, corpo: [{ papel: 'recibos' }] },
       '/rest/v1/rpc/igrejas_em_que_sou_parte': { status: 200, corpo: [] },
+      '/rest/v1/rpc/minha_digital': { status: 200, corpo: { ligada: false } },
     }
     mock.timers.enable({ apis: ['setTimeout'] })
   })
@@ -344,6 +345,7 @@ describe('com o cliente do aplicativo e um servidor de mentira: a conta de quem 
     respostas['/rest/v1/rpc/minhas_igrejas_para_editar'] = semFuncao
     respostas['/rest/v1/rpc/minhas_igrejas_dos_recibos'] = semFuncao
     respostas['/rest/v1/rpc/igrejas_em_que_sou_parte'] = semFuncao
+    respostas['/rest/v1/rpc/minha_digital'] = semFuncao
     const conta = await dados.buscarMinhaConta('u-ficticio')
     assert.deepEqual(conta.tipo === 'ok' && conta.conta.perfis, ['secretaria'])
     assert.deepEqual(conta.tipo === 'ok' && conta.conta.igrejasEmQueSouParte, [])

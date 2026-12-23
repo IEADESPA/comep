@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { Aviso, BotaoConfirmar, Mensagem, MostrarCarga, ParteQueFaltou } from '../../componentes/Basicos'
 import { CamposIdentidade } from '../../componentes/CamposIdentidade'
 import { GerarCodigo } from '../../componentes/GerarCodigo'
+import { JanelaLiberarDigital } from '../../componentes/LiberarDigital'
 import { Icone } from '../../componentes/Icone'
 import { BotaoFoto, FotoDaPessoa } from '../../componentes/FotoDaPessoa'
 import { emBreve } from '../../componentes/menu'
@@ -28,9 +29,11 @@ import { ok } from '../../dados/cliente'
 import { formatarReais, listarValores, NOME_DA_CATEGORIA, type ValorContribuicao } from '../../dados/configuracoes'
 import { dadosCredenciais } from '../../dados/credencial'
 import { registrarDesligamento } from '../../dados/encontros'
+import { situacaoDasDigitais } from '../../dados/digital'
 import { situacaoDe, type SituacaoContribuicao } from '../../dados/financeiro'
 import { igrejaALigarDe, type MinistroALigar } from '../../dados/ministrosALigar'
 import { fotoDoCadastro } from '../../dados/portal'
+import { useSessao } from '../../estado/contexto'
 import { buscasDoBloco } from '../../estado/resumos'
 import { useCarregar } from '../../estado/useCarregar'
 import { useUmaVez } from '../../estado/useUmaVez'
@@ -404,7 +407,55 @@ function AbaAcesso({ ficha }: Pick<PropsConteudo, 'ficha'>) {
         </p>
         <p className="detalhe">Os perfis da diretoria (secretaria, tesouraria…) a presidência concede em Administração › Perfis de acesso.</p>
       </section>
+      <DigitalNaFicha pessoa={{ id: associado.pessoa_id, nome: associado.nome }} />
     </div>
+  )
+}
+
+/** A digital na ficha (#99, tela 23.10): se cadastrou e o "Perdeu o celular?", para a secretaria e a presidência. */
+function DigitalNaFicha({ pessoa }: { pessoa: { id: string; nome: string } }) {
+  const { estado } = useSessao()
+  const conta = estado.situacao === 'logado' && estado.conta?.tipo === 'ok' ? estado.conta.conta : null
+  const vejo = Boolean(conta?.digital?.ligada && conta.perfis.some((p) => p === 'secretaria' || p === 'presidencia'))
+  const [carga, recarregar] = useCarregar(() => (vejo ? situacaoDasDigitais([pessoa.id]) : Promise.resolve(ok([]))))
+  const [liberando, setLiberando] = useState(false)
+  const [sucesso, setSucesso] = useState<string | null>(null)
+  if (!vejo) return null
+  return (
+    <section className="bloco" aria-labelledby="titulo-digital-ficha">
+      <h2 id="titulo-digital-ficha">A digital ou o rosto</h2>
+      <MostrarCarga carga={carga} recarregar={recarregar}>
+        {([s]) =>
+          s && (
+            <>
+              <span className="chips">
+                {s.cadastrada ? <Chip area="financas">Cadastrada</Chip> : s.obrigatoria ? <Chip area="eventos">Falta</Chip> : <Chip area="assembleias">Opcional</Chip>}
+              </span>
+              {s.posso_liberar && (
+                <button type="button" className="botao botao-secundario alinhar-esquerda" onClick={() => setLiberando(true)}>
+                  Perdeu o celular?
+                </button>
+              )}
+              {s.cadastrada && !s.posso_liberar && pessoa.id !== conta?.pessoaId && (
+                <p className="detalhe">Perdeu o celular? A digital de quem é da presidência, só outra pessoa da presidência libera.</p>
+              )}
+            </>
+          )
+        }
+      </MostrarCarga>
+      <Mensagem sucesso={sucesso} />
+      {liberando && (
+        <JanelaLiberarDigital
+          pessoa={pessoa}
+          aoFechar={() => setLiberando(false)}
+          aoLiberar={(mensagem) => {
+            setLiberando(false)
+            setSucesso(mensagem)
+            recarregar()
+          }}
+        />
+      )}
+    </section>
   )
 }
 
