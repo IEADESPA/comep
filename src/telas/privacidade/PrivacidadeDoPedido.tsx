@@ -252,7 +252,7 @@ function Apagar({ pessoaId }: { pessoaId: string }) {
                           <strong>Do cadastro, nada:</strong> você ainda não tem número de associado.
                         </>,
                       ],
-                      ['relogio', 'Até o COMEP definir o prazo: o histórico de mudanças, que guarda também o que estava escrito antes.'],
+                      ['relogio', 'Até o COMEP definir o prazo: as anotações da secretaria (que podem ter um telefone), o aceite do termo e o histórico de mudanças, que guarda também o que estava escrito antes.'],
                       ['financeiro', 'Se você já pagou a taxa de inscrição, esse pagamento fica, pelo prazo que a lei contábil manda.'],
                     ]}
                   />

@@ -491,6 +491,16 @@ describe('A exclusão a pedido (#213 e #97)', () => {
       assert.equal((await linhaDe(p))?.etapa, 'voltando')
       assert.equal((await lista(secretaria))[0].etapa.match(/pendente|voltando/) !== null, true, 'o que espera alguém vem primeiro')
     })
+    it('um impedimento que a limpeza ganhe depois não some da lista: vira "algo a conferir"', async () => {
+      const p = await queSaiu()
+      const antes = await um<{ f: string }>("select pg_get_functiondef('interno.limpeza_impedimentos(uuid, timestamptz)'::regprocedure) as f")
+      try {
+        await direto("create or replace function interno.limpeza_impedimentos(p_pessoa uuid, p_agora timestamptz default now()) returns text[] language sql stable as $$ select array['prazo', 'motivo_novo', 'mandato'] $$")
+        assert.equal((await linhaDe(p))?.falta, 'mandato em vigor, algo a conferir')
+      } finally {
+        await direto(antes!.f)
+      }
+    })
     it('depois de apagado: o dia, na lista, nas etapas e na ficha; o tipo de dado, nunca o dado', async () => {
       const p = await queSaiu()
       await direto(

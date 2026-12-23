@@ -89,9 +89,6 @@ type Retorno = { sucesso?: string; erro?: string }
 
 function Ficha({ pessoaId, aba }: { pessoaId: string; aba: string }) {
   const location = useLocation()
-  const { estado } = useSessao()
-  const veExclusao =
-    estado.situacao === 'logado' && estado.conta?.tipo === 'ok' && estado.conta.conta.perfis.some((p) => p === 'secretaria' || p === 'presidencia')
   const [retorno, setRetorno] = useState<Retorno>({
     sucesso: (location.state as { mensagem?: string } | null)?.mensagem,
   })
@@ -122,7 +119,7 @@ function Ficha({ pessoaId, aba }: { pessoaId: string; aba: string }) {
     if (foto.erro !== null) return foto
     // só quem saiu pode ter tido os dados apagados: a ficha de quem está no COMEP não faz a pergunta
     const saiu = ficha.dados !== null && ficha.dados.associado.situacao !== 'ativo'
-    const apagados = await buscar(veExclusao && saiu, 'se os dados foram apagados a pedido', () => dadosApagadosDe(pessoaId))
+    const apagados = await buscar(saiu, 'se os dados foram apagados a pedido', () => dadosApagadosDe(pessoaId))
     return ok<DadosTela>({
       ficha: ficha.dados,
       foto: foto.dados,
@@ -168,7 +165,7 @@ function Ficha({ pessoaId, aba }: { pessoaId: string; aba: string }) {
                 foto={foto}
                 situacao={situacao}
                 aLigar={aLigar}
-                apagado={apagadoEm !== null}
+                apagado={Boolean(apagadoEm)}
                 falar={falar}
                 aoFalar={() => setFalar((f) => !f)}
                 concluir={concluir}

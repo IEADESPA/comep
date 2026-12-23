@@ -14,11 +14,11 @@ set local lock_timeout = '5s';
 -- 1. O pedido do titular guarda a volta atrás e a situação de antes
 -- ---------------------------------------------------------------------
 alter table public.pedidos_titular
-  add column desistiu_em           timestamptz,
-  add column desistiu_por          uuid references public.pessoas (id),
-  add column como_desistiu         text check (length(trim(como_desistiu)) between 3 and 500),
-  add column pedido_associacao_id  uuid references public.pedidos_associacao (id),
-  add column situacao_antes        public.situacao_pedido,
+  add column if not exists desistiu_em           timestamptz,
+  add column if not exists desistiu_por          uuid references public.pessoas (id),
+  add column if not exists como_desistiu         text check (length(trim(como_desistiu)) between 3 and 500),
+  add column if not exists pedido_associacao_id  uuid references public.pedidos_associacao (id),
+  add column if not exists situacao_antes        public.situacao_pedido,
   add constraint pedidos_titular_volta_atras check (desistiu_em is null or situacao = 'desistiu');
 create index pedidos_titular_desistiu_por on public.pedidos_titular (desistiu_por);
 create index pedidos_titular_pedido_associacao on public.pedidos_titular (pedido_associacao_id);
@@ -632,12 +632,16 @@ begin
     'voltar_ate', case when v_etapa in ('nos_30_dias', 'voltando') then v_dia - 1 end,
     'sai_em', case when v_etapa = 'nos_30_dias' and v_ligada then v_dia end,
     'limpeza_ligada', v_ligada,
+    -- um impedimento sem frase própria (que a limpeza ganhe depois) nunca some: vira "algo a conferir"
     'falta', (
-      select string_agg(x.texto, ', ' order by x.ordem)
-      from (values (1, 'pedido_pendente', 'pedido sem resposta'), (2, 'divida', 'dívida, pagamento por conferir ou bens emprestados'),
-                   (3, 'mandato', 'mandato em vigor'), (4, 'perfil', 'perfil de acesso'), (5, 'guarda', 'dados guardados por um motivo da lei'),
-                   (6, 'recusa_recente', 'exclusão recusada há menos de 3 dias')) x (ordem, codigo, texto)
-      where x.codigo = any (v_impede)),
+      select string_agg(y.texto, ', ' order by y.ordem)
+      from (
+        select distinct coalesce(x.ordem, 9) as ordem, coalesce(x.texto, 'algo a conferir') as texto
+        from unnest(v_impede) as i (codigo)
+        left join (values (1, 'pedido_pendente', 'pedido sem resposta'), (2, 'divida', 'dívida, pagamento por conferir ou bens emprestados'),
+                          (3, 'mandato', 'mandato em vigor'), (4, 'perfil', 'perfil de acesso'), (5, 'guarda', 'dados guardados por um motivo da lei'),
+                          (6, 'recusa_recente', 'exclusão recusada há menos de 3 dias')) x (ordem, codigo, texto) on x.codigo = i.codigo
+      ) y),
     'apagado_em', v_apagado,
     'desistiu_em', p_pedido.desistiu_em,
     'pode_parar', v_etapa in ('nos_30_dias', 'voltando') and interno.por_que_nao_parar(p_pedido) is null,

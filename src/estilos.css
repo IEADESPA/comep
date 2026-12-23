@@ -16003,6 +16003,10 @@ p.nota-com-icone:not(.bloco) > svg {
   grid-area: guardado;
 }
 
+.apagar-colunas.ja-pediu {
+  grid-template-areas: 'passos pedir' 'passos guardado';
+}
+
 .etapas-colunas {
   grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
 }
@@ -16031,6 +16035,10 @@ p.nota-com-icone:not(.bloco) > svg {
   .apagar-colunas {
     grid-template-areas: 'passos' 'pedir' 'guardado';
     grid-template-rows: none;
+  }
+
+  .apagar-colunas.ja-pediu {
+    grid-template-areas: 'pedir' 'passos' 'guardado';
   }
 
   .etapas-colunas {

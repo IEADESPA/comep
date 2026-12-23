@@ -115,9 +115,10 @@ export function linhasDoPedido(p: PedidoDeExclusao): [string, string] {
         ]
       case 'nos_30_dias':
         return [
-          ...(p.sai_em
+          // com algo por resolver, o dia não é certo: a linha diz o que falta, e não promete
+          ...(p.sai_em && !p.falta
             ? [`Os dados saem em ${formatarData(p.sai_em)}`, p.do_pedido ? null : 'até lá, dá para voltar atrás']
-            : [`Dá para voltar atrás até ${formatarData(p.voltar_ate)}`, SEM_DATA]),
+            : [`Dá para voltar atrás até ${formatarData(p.voltar_ate)}`, p.falta ? null : SEM_DATA]),
           falta ?? (p.do_pedido ? 'não precisa de resposta' : null),
         ]
       case 'voltando':
@@ -214,7 +215,7 @@ export function etapasDoPedido(e: EtapasDaExclusao): PassoDoPedido[] {
     etapa === 'apagado'
       ? { titulo: `Dados apagados em ${dia(e.apagado_em)}`, detalhe: lista(e.o_que_saiu.map((d) => NOME_DO_DADO[d] ?? d)), estado: 'feito' }
       : {
-          titulo: e.sai_em ? `Os dados saem em ${formatarData(e.sai_em)}` : 'Os dados saem',
+          titulo: e.sai_em && !e.falta ? `Os dados saem em ${formatarData(e.sai_em)}` : 'Os dados saem',
           detalhe: e.falta ? `falta resolver: ${e.falta}` : e.limpeza_ligada ? 'sozinhos, sem ninguém precisar fazer nada' : 'a data ainda não foi marcada',
           estado: nosTrinta ? 'depois' : 'agora',
         },

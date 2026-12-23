@@ -19,7 +19,7 @@ describe('o dia de hoje em Parauapebas', () => {
   })
 
   it('Privacidade: o nome do arquivo baixado ("meus-dados-comep-AAAA-MM-DD") usa o dia de Belém', () => {
-    const fonte = readFileSync(new URL('../../src/telas/privacidade/Privacidade.tsx', import.meta.url), 'utf8')
+    const fonte = readFileSync(new URL('../../src/telas/privacidade/useBaixarMeusDados.tsx', import.meta.url), 'utf8')
     assert.match(fonte, /imprimirRecibo\(`meus-dados-comep-\$\{hojeIso\(\)\}`\)/)
     assert.doesNotMatch(fonte, /toISOString\(\)\.slice\(0, 10\)/)
   })

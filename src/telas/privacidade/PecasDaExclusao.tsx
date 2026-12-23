@@ -17,10 +17,10 @@ export function Linhas({ linhas }: { linhas: readonly (readonly [NomeIcone, Reac
   )
 }
 
-/** O que a lei e o Estatuto mandam guardar de quem é, ou foi, associado (rodada 38, "termo-lgpd-3"). */
-export function OQueFicaGuardado({ numero, className = '' }: { numero?: string | null; className?: string }) {
+/** O que fica de quem é, ou foi, associado (rodada 38, "termo-lgpd-3"): tudo o que interno.limpeza_o_que_sai() não apaga. */
+export function OQueFicaGuardado({ numero }: { numero?: string | null }) {
   return (
-    <section className={`bloco retirar-guardado ${className}`} aria-labelledby="titulo-fica-guardado">
+    <section className="bloco retirar-guardado" aria-labelledby="titulo-fica-guardado">
       <h2 id="titulo-fica-guardado">O que fica guardado</h2>
       <Linhas
         linhas={[
@@ -34,6 +34,10 @@ export function OQueFicaGuardado({ numero, className = '' }: { numero?: string |
           [
             'relogio',
             'Até o COMEP definir o prazo: o título, as igrejas, as atas e o histórico de mudanças, que guarda também o que estava escrito antes, como um telefone antigo.',
+          ],
+          [
+            'texto',
+            'Também: as anotações da secretaria (que podem ter um telefone), os aceites do termo e o seu nome nas inscrições em eventos.',
           ],
           ['financeiro', 'Os pagamentos: pelo prazo que a lei contábil manda.'],
         ]}

@@ -121,7 +121,11 @@ describe('a lista da secretaria (23.9)', () => {
       'Os dados saem em 07/02/2027 · até lá, dá para voltar atrás',
     ])
     assert.equal(linhasDoPedido(doPedido())[1], 'Dá para voltar atrás até 06/02/2027 · a data em que os dados saem ainda não foi marcada')
-    assert.match(linhasDoPedido(doPedido({ falta: 'mandato em vigor' }))[1], /falta resolver: mandato em vigor/)
+    // com algo por resolver, a linha não promete o dia
+    assert.equal(
+      linhasDoPedido(doPedido({ falta: 'mandato em vigor', sai_em: '2027-02-07', limpeza_ligada: true }))[1],
+      'Dá para voltar atrás até 06/02/2027 · falta resolver: mandato em vigor',
+    )
     assert.deepEqual(linhasDoPedido(doPedido({ do_pedido: true, tem_pedido: true, numero: null, sai_em: '2027-02-01', limpeza_ligada: true })), [
       'Desistiu do pedido de associação em 02/01/2027',
       'Os dados saem em 01/02/2027 · não precisa de resposta',
@@ -172,6 +176,7 @@ describe('a lista da secretaria (23.9)', () => {
 type Telas = {
   PortaoDaExclusao: ComponentType
   Layout: ComponentType
+  RetirarConsentimento: ComponentType
   ContextoSessao: typeof ContextoSessao
   cargaPronta: typeof cargaPronta
   PrivacidadeDoPedido: ComponentType<{ pessoaId: string }>
@@ -190,6 +195,7 @@ describe('quem saiu do COMEP vê uma página só', () => {
       'exclusao-a-pedido',
       `export { PortaoDaExclusao } from './src/telas/privacidade/OsSeusDados'
        export { PrivacidadeDoPedido } from './src/telas/privacidade/PrivacidadeDoPedido'
+       export { RetirarConsentimento } from './src/telas/privacidade/RetirarConsentimento'
        export { Layout } from './src/componentes/Layout'
        export { ContextoSessao } from './src/estado/contexto'
        export { MemoryRouter, Routes, Route } from 'react-router'
@@ -243,6 +249,17 @@ describe('quem saiu do COMEP vê uma página só', () => {
   })
 
   it('quem não saiu segue para as telas dele', () => assert.equal(abrir('/meu-perfil', null), 'AS OUTRAS TELAS'))
+
+  it('"O que fica guardado" diz tudo o que fica, também no celular, na página dos 30 dias e antes de retirar o consentimento', () => {
+    t.cargaPronta.atual = { situacao: 'ok', dados: { nome: 'Daniel Fictício Reis', numero: 47, em_aberto: 0, pedido: null, limpezaLigada: false } }
+    const retirar = renderToStaticMarkup(h(t.MemoryRouter, null, h(t.RetirarConsentimento)))
+    for (const html of [retirar, abrir('/painel', minha())]) {
+      const quadro = /<section class="([^"]*)" aria-labelledby="titulo-fica-guardado">(.*?)<\/section>/s.exec(html)
+      assert.ok(quadro, 'o quadro aparece')
+      assert.ok(!quadro[1].includes('so-computador'), 'também no celular')
+      for (const fica of ['anotações da secretaria', 'aceites do termo', 'inscrições em eventos', 'histórico de mudanças', 'pagamentos']) assert.ok(quadro[2].includes(fica), fica)
+    }
+  })
 
   it('a aba Privacidade de quem está no pedido: os três botões; depois de pedir, só voltar atrás e baixar', () => {
     const pedido = { id: 'x', situacao: 'enviado', declaracoes_em: '2027-01-05T19:42:00-03:00' }

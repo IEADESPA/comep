@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router'
-import { MensagemNoCartao } from '../../componentes/Basicos'
+import { MensagemNoCartao, Respostas } from '../../componentes/Basicos'
 import { Janela } from '../../componentes/Janela'
 import { Layout } from '../../componentes/Layout'
 import { mudarDeIdeia, type MinhaExclusao } from '../../dados/privacidade'
@@ -127,14 +127,14 @@ function QuerVoltar({ e, aoFechar, aoVoltar }: { e: MinhaExclusao; aoFechar: () 
           ]}
         />
         <MensagemNoCartao erro={erro} />
-        <div className="perfis-botoes">
+        <Respostas className="perfis-botoes">
           <button type="button" className="botao botao-secundario" onClick={aoFechar}>
             Continuar com a exclusão
           </button>
           <button type="button" className="botao" disabled={enviando} onClick={() => void voltar()}>
             Sim, quero voltar
           </button>
-        </div>
+        </Respostas>
       </div>
     </Janela>
   )

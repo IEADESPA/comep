@@ -13,7 +13,7 @@ import { ABAS_ASSOCIADO } from '../portal/abasDoPerfil'
 import { OQueFicaGuardado } from './PecasDaExclusao'
 
 // /meu-perfil/privacidade/retirar — retirar o consentimento (rodada 38, "termo-lgpd-3", aprovada em 27/11/2026):
-// é pedir o desligamento e a exclusão. O que acontece, passo a passo; o que fica guardado (só no computador); e o
+// é pedir o desligamento e a exclusão. O que acontece, passo a passo; o que fica guardado; e o
 // pedido, com a situação das mensalidades. Com mensalidade em aberto, a pessoa é orientada a procurar a secretaria,
 // mas o pedido NÃO é barrado pela dívida (LGPD, art. 8º, § 5º; decisão do presidente de 27/11/2026).
 
@@ -47,14 +47,11 @@ export function RetirarConsentimento() {
             <div className="so-computador">
               <AbasDaTela rotulo="Partes do meu perfil" abas={ABAS_ASSOCIADO} />
             </div>
-            <div className="retirar-colunas">
-              <div className="retirar-coluna">
-                <section className="bloco" aria-label="O que acontece">
-                  <h2 className="so-computador">O que acontece</h2>
-                  <PassosEmTrilho rotulo="O que acontece, passo a passo" passos={passosDaRetirada(r.pedido, r.limpezaLigada)} />
-                </section>
-                <OQueFicaGuardado className="so-computador" />
-              </div>
+            <div className={r.pedido ? 'retirar-colunas apagar-colunas ja-pediu' : 'retirar-colunas apagar-colunas'}>
+              <section className="bloco" aria-label="O que acontece">
+                <h2 className="so-computador">O que acontece</h2>
+                <PassosEmTrilho rotulo="O que acontece, passo a passo" passos={passosDaRetirada(r.pedido, r.limpezaLigada)} />
+              </section>
               <div className="retirar-coluna">
                 <Mensagem sucesso={retorno.sucesso} erro={retorno.erro} />
                 {r.pedido ? (
@@ -75,6 +72,7 @@ export function RetirarConsentimento() {
                   />
                 )}
               </div>
+              <OQueFicaGuardado />
             </div>
           </>
         )}
