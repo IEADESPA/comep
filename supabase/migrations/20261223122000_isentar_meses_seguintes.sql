@@ -200,6 +200,8 @@ as $$
 declare
   v_hoje     date := interno.hoje_comep(p_agora);
   v_pessoa   uuid;
+  v_lista    uuid[];
+  v_todos    boolean := false;
   v_n        integer;
   v_isentas  integer := 0;
   v_falharam uuid[] := '{}';
@@ -225,11 +227,17 @@ begin
     end loop;
   end;
 
+  begin
+    select array_agg(x.pessoa_id) into v_lista
+    from (select i.pessoa_id from interno.mensalidades_a_isentar(v_hoje) i
+          union select q.pessoa_id from interno.mensalidades_que_voltam(v_hoje) q) x;
+  exception when others then
+    v_todos := true; -- a conta de alguém falhou: a noite passa por todos, um a um, e só ele fica para trás
+  end;
+
   for v_pessoa in
     select a.pessoa_id from public.associados a
-    where a.arquivado_em is null
-      and a.pessoa_id in (select i.pessoa_id from interno.mensalidades_a_isentar(v_hoje) i
-                          union select q.pessoa_id from interno.mensalidades_que_voltam(v_hoje) q)
+    where a.arquivado_em is null and (v_todos or a.pessoa_id = any (v_lista))
     order by a.numero_registro
   loop
     -- cada um na sua subtransação: a falha de um não desfaz nem para os outros
@@ -260,9 +268,10 @@ begin
     perform interno.notificar(
       interno.pessoas_com_perfil(array['admin_tecnico']::public.perfil_acesso[]) || interno.quem_cuida_das_cobrancas(),
       'recado', 'A rotina das isenções falhou',
-      'A rotina que isenta quem deixou de pagar não conseguiu conferir as mensalidades de ' || cardinality(v_falharam)
+      'A rotina que isenta quem deixou de pagar teve um erro com ' || cardinality(v_falharam)
         || case when cardinality(v_falharam) = 1 then ' associado' else ' associados' end
-        || ' hoje. As dos outros foram conferidas. Ela tenta de novo na próxima madrugada; o administrador técnico confere.',
+        || ' hoje: pode ter ficado mensalidade sem conferir. As dos outros foram conferidas. Ela tenta de novo na próxima '
+        || 'madrugada; o administrador técnico confere.',
       '/financeiro/contribuicoes/cobrancas', 'isencoes-falhou:' || to_char(v_hoje, 'YYYY-MM-DD'));
   end if;
   return v_isentas;

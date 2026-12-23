@@ -873,7 +873,7 @@ describe('A mensalidade de R$ 0,00 isenta de verdade (#172)', () => {
       assert.deepEqual(await m.madrugada('2027-09-01'), [7, 0])
       const avisos = await m.db.query<{ titulo: string; texto: string }>("select titulo, texto from public.notificacoes where titulo = 'A rotina das isenções falhou'")
       assert.equal(avisos.rows.length, 1)
-      assert.match(avisos.rows[0].texto, /de 1 associado hoje/)
+      assert.match(avisos.rows[0].texto, /teve um erro com 1 associado hoje/)
       assert.ok(!/quebra|Ministro/.test(avisos.rows[0].texto))
       await m.db.exec('drop trigger quebra on public.cobrancas')
       assert.deepEqual(await m.madrugada('2027-09-02'), [7, 0])
@@ -895,10 +895,32 @@ describe('A mensalidade de R$ 0,00 isenta de verdade (#172)', () => {
       assert.deepEqual(await anotados(), ['2027-08-04'])
       const avisos = await m.db.query<{ texto: string }>("select texto from public.notificacoes where titulo = 'A rotina das isenções falhou'")
       assert.equal(avisos.rows.length, 1)
-      assert.match(avisos.rows[0].texto, /de 1 associado hoje/)
+      assert.match(avisos.rows[0].texto, /teve um erro com 1 associado hoje/)
       await m.db.exec('drop trigger quebra on interno.isencoes')
       assert.deepEqual(await m.madrugada('2027-08-06'), [0, 0])
       assert.deepEqual(await anotados(), ['2027-08-04', '2027-08-04'])
+      assert.deepEqual(await m.cobrancas('presidente'), TODAS.slice(0, 5))
+    })
+
+    it('o erro na conta do valor de uma pessoa também não para a noite, e avisa', async () => {
+      const m = await comeca()
+      await m.associar('outro', { preside: true })
+      await m.rodar('2027-04-06')
+      await m.preside('presidente', false, '2027-08-04')
+      await m.preside('outro', false, '2027-08-04')
+      await m.db.exec(`alter function interno.valor_do_plano(uuid, public.categoria_contribuicao, date) rename to valor_do_plano_certo;
+        create function interno.valor_do_plano(p uuid, c public.categoria_contribuicao, d date) returns public.valores_contribuicao
+        language plpgsql stable as $$ begin
+          if p = '${m.pessoa.presidente}' then raise exception 'quebra de mentira'; end if; return interno.valor_do_plano_certo(p, c, d); end $$`)
+      assert.deepEqual(await m.madrugada('2027-08-05'), [7, 0])
+      assert.deepEqual(await m.cobrancas('presidente'), TODAS)
+      assert.deepEqual(await m.cobrancas('outro'), TODAS.slice(0, 5))
+      const avisos = await m.db.query<{ texto: string }>("select texto from public.notificacoes where titulo = 'A rotina das isenções falhou'")
+      assert.equal(avisos.rows.length, 1)
+      assert.match(avisos.rows[0].texto, /teve um erro com 1 associado hoje/)
+      await m.db.exec(`drop function interno.valor_do_plano(uuid, public.categoria_contribuicao, date);
+        alter function interno.valor_do_plano_certo(uuid, public.categoria_contribuicao, date) rename to valor_do_plano`)
+      assert.deepEqual(await m.madrugada('2027-08-06'), [7, 0])
       assert.deepEqual(await m.cobrancas('presidente'), TODAS.slice(0, 5))
     })
 
