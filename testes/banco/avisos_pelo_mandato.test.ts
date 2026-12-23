@@ -126,8 +126,6 @@ describe('Os avisos da diretoria chegam também a quem tem o cargo só pelo mand
         'interno.pessoas_com_perfil_ou_cargo_em',
         'interno.pessoas_do_comep',
         'interno.pessoas_do_comep_termo',
-        // a conta de quem fica com a Presidência quando todas venceram (#102): não escolhe quem recebe aviso
-        'interno.presidencia_guardada',
       ],
       'lista nova de pessoas tirada de perfis_acesso: para a diretoria, use interno.pessoas_com_perfil_ou_cargo (ou a _em, num dia dado)',
     )
