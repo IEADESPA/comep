@@ -134,6 +134,8 @@ Da Onda 1 (a produção até 23/12/2026, depois da reunião):
 - **A correção no cadastro do ministro também só é aceita se quem pediu ainda preside a igreja dele**, e a página avisa logo ao abrir: "Quem pediu não preside mais a igreja. Recuse o pedido com esse motivo." O aviso aparece também na lista de correções e nos pedidos da igreja. O pedido que o próprio ministro fez não muda.
 - **Quem deixa de pagar no meio do ano não fica devendo os meses seguintes**: se a mensalidade da pessoa passa a R$ 0,00 (porque a categoria dela mudou ou porque a assembleia aprovou), as mensalidades dos meses seguintes são canceladas sozinhas, na madrugada, como isentas. As já vencidas e a do mês continuam, e nada do que foi pago muda. Se a pessoa volta a pagar, os meses que ainda não venceram voltam a ser cobrados.
 - **Corrigir a data da mensalidade de R$ 0,00 não cria dívida** (issue #246): os meses que continuam isentos com a data certa não voltam a ser cobrados, nem de quem passou a pagar depois. Só voltam os que deixaram de ser isentos.
+- **O valor lançado depois do vencimento não cobra o mês de quem já estava isento** (issue #247), também quando a data da mensalidade de R$ 0,00 foi corrigida antes. Os meses seguintes são cobrados pelo valor novo.
+- **Na ficha da igreja, o "Mandato máximo pelo estatuto"** começa à esquerda, como o resto da aba, sem o espaço vazio em cima (issue #248).
 
 Mudanças feitas na configuração da produção, sem versão nova (decisões do presidente): a cobrança passou a começar em
 01/04/2027, e a carga inicial dos associados vai até a AGO de 28/04/2027 (07/12/2026).

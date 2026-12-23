@@ -11118,6 +11118,15 @@ p.nota-com-icone:not(.bloco) > svg {
   justify-content: space-between;
 }
 
+/* em linha, a partir da esquerda: o .bloco, em coluna, levaria tudo para a direita (#248) */
+.mandato-do-estatuto {
+  flex-direction: row;
+}
+
+.mandato-do-estatuto label {
+  flex: 0 1 auto;
+}
+
 .mandato-do-estatuto select {
   width: auto;
 }
