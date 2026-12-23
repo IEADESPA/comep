@@ -68,7 +68,7 @@ Organizar a gestão do Conselho em um único sistema gratuito, instalável no no
   - termo de consentimento LGPD.
 - **Fluxo do estatuto (Art. 7º):** pedido → análise da Diretoria (secretaria) → **aprovação na Assembleia Ordinária** (registrada com a data e a ata) → ficha aceita pelo associado e por um diretor (aceite eletrônico dos dois) → taxa de inscrição → associado ativo.
 - **Associados atuais** ("já cadastrados nesta data", Art. 7º, a): a secretaria cadastra direto, sem passar pela assembleia.
-- **Carga inicial** (decisão do presidente de 26/11/2026): o COMEP recomeça do zero, sem lista antiga; o nº de registro começa do 1. Na reunião de 03/12/2026, os ministros se cadastram ao vivo pelo "Quero me associar". Até a data de fim (padrão **10/12/2026**, inclusive; nas Configurações, só a presidência muda):
+- **Carga inicial** (decisão do presidente de 26/11/2026): o COMEP recomeça do zero, sem lista antiga; o nº de registro começa do 1. Os ministros se cadastram pelo "Quero me associar", também ao vivo, como na reunião de 14/12/2026. Até a data de fim (**28/04/2027**, a da AGO, por decisão do presidente de 07/12/2026, que substitui a de 10/12/2026; nas Configurações, só a presidência muda):
   - a secretaria (ou a presidência) aprova o pedido **num passo só**, com "Aprovar como associado": os itens ainda não conferidos ficam aprovados por quem aprova, um diretor aceita a ficha, e o candidato entra como **associado anterior ao sistema**, sem a assembleia e sem a taxa de inscrição. O número sai na hora, na ordem das aprovações, sem buraco (a tentativa que falha não gasta número);
   - o item recusado, o documento do título que ainda não veio, a igreja escolhida que ainda está em análise e a marca de pastor presidente que não cabe travam a aprovação. A foto do rosto não trava: ele manda depois, pelo Meu perfil;
   - **o ministro cuja igreja ainda não está no sistema** (decisão do presidente de 27/11/2026, rodada 38, que substitui a de 18/11) **é aprovado assim mesmo e fica "em regularização"**: o associado nasce sem vínculo, com a igreja que ele escreveu e a marca de pastor presidente guardadas, e tem até a **AGO de 28/04/2027** para a secretaria ligar o cadastro dele a uma igreja cadastrada e ativada. Não há nada automático: passado o prazo, a secretaria vê "prazo vencido". O selo "Em regularização", com o prazo e a igreja escrita, aparece na ficha, na lista de Ministros e no Meu perfil dele; a tela de ligar a igreja (9.23) é da frente da Igreja. Arquivado o associado, a regularização dele se fecha. O "Mandar para a AGO" (depois da data) continua exigindo a igreja cadastrada;
@@ -476,7 +476,7 @@ Segurança por **RLS (Row Level Security)**: as regras de "quem vê o quê" fica
 2. **Verificação em duas etapas** ligada; códigos de recuperação impressos e guardados em envelope lacrado, com registro em ata de quem os guarda.
 3. **2 a 3 donos** em cada serviço (presidência, secretaria, tesouraria). Nunca um dono só.
 4. **Backup semanal automático** — funcionando desde 11/11/2026:
-   - todo domingo, às 3h, o GitHub Actions exporta os dois bancos, **criptografa** e salva no repositório privado `comep-backups`;
+   - todo domingo, às 3h, o GitHub Actions exporta o banco de produção, **criptografa** e salva no repositório privado `comep-backups` (até 22/12/2026, também o de teste). A cópia diária, guardada por 90 dias, está decidida e ainda vai ser publicada (22/12/2026);
    - o primeiro backup foi conferido: abre com a chave e não abre sem ela, e os dados batem com o banco;
    - a chave que abre os backups fica **fora do repositório**, num arquivo guardado pela IEADESPA, e também como segredo do GitHub, só para testes de restauração;
    - os arquivos de fotos e comprovantes (Storage) entram no mesmo arquivo criptografado desde 12/11/2026 (testado: 100 arquivos do teste, com a impressão digital de cada um);
@@ -835,7 +835,7 @@ Em 14/11/2026, o administrador técnico respondeu todas as perguntas pendentes, 
 37. **Lançamento — cadastro:** **o sistema recomeça do zero.** Não há lista: todos se cadastram pelo link do site e passam pela aprovação.
 38. **Lançamento — mensalidades antigas:** **não existem.** As cobranças começam só depois que cada um é aprovado.
 39. **Lançamento — aprovação dos que já eram do COMEP:** a **secretaria aprova** como "associado anterior ao sistema", para já usarem o sistema, e a **primeira AGO homologa a lista inteira**.
-    - Em 26/11/2026, o presidente fixou a janela: vale para quem se cadastrar até 10/12/2026 (a data fica nas Configurações). Depois dela, o pedido passa pela AGO (seção 4.1, "Carga inicial").
+    - Em 26/11/2026, o presidente fixou a janela: vale para quem se cadastrar até 10/12/2026 (a data fica nas Configurações); em 07/12/2026, passou para 28/04/2027. Depois dela, o pedido passa pela AGO (seção 4.1, "Carga inicial").
 
 ### 11.4 Internas (equipe técnica, sem levar à diretoria)
 
