@@ -9,12 +9,15 @@ import type { PGlite } from '@electric-sql/pglite'
 import assert from 'node:assert/strict'
 import { before, describe, it } from 'node:test'
 import { como, criarBanco, criarUsuario, darPerfil, erroComCodigo } from './ambiente.ts'
-import { FICA, SEM_DADO } from './limpeza_catalogo.ts'
+import { FICA, SAI_DE_QUEM_NUNCA_FOI_ASSOCIADO, SEM_DADO } from './limpeza_catalogo.ts'
 
 const TROCA = 'Apagado a pedido (LGPD).'
 /** Mudam junto com a limpeza e não são o dado: o carimbo e a data em que a linha saiu de uso. */
 const CARIMBOS = new Set(['atualizado_em', 'arquivado_em', 'motivo_arquivo', 'apagar_em'])
 const TUDO_DO_LOGIN = ['auth.sessions', 'auth.refresh_tokens', 'auth.identities', 'auth.mfa_factors', 'auth.one_time_tokens']
+
+/** A lista do banco traz dois grupos: quem é ou já foi associado e quem nunca foi. */
+const DE_QUEM_JA_FOI = "where da_pessoa like '%and exists%'"
 
 type Pessoa = { usuario: string; id: string; codigo: string; retirada: string; segredos: string[] }
 type Ensaio = {
@@ -239,7 +242,9 @@ describe('A limpeza dos dados de quem saiu (#97)', () => {
   describe('o catálogo', () => {
     type Coluna = { tabela: string; coluna: string }
     const semPublic = (t: string) => t.replace('public.', '')
-    const sai = async () => (await muitos<Coluna>('select tabela, coluna from interno.limpeza_o_que_sai()')).map((c) => `${semPublic(c.tabela)}.${c.coluna}`)
+    const sai = async (deQuem = 'foi') =>
+      (await muitos<Coluna>(`select tabela, coluna from interno.limpeza_o_que_sai() ${deQuem === 'foi' ? DE_QUEM_JA_FOI : 'where da_pessoa like \'%and not exists%\''}`))
+        .map((c) => `${semPublic(c.tabela)}.${c.coluna}`)
     const fica = FICA.flatMap((g) => Object.entries(g.colunas).flatMap(([t, cs]) => cs.split(/\s+/).map((c) => `${t}.${c}`)))
     const doBanco = async () =>
       (
@@ -264,6 +269,13 @@ describe('A limpeza dos dados de quem saiu (#97)', () => {
       assert.deepEqual(doSai.filter((c) => fica.includes(c)), [], 'nada está nas duas')
       assert.equal(new Set([...doSai, ...fica]).size, doSai.length + fica.length, 'nada repetido')
       assert.ok(FICA.every((g) => g.motivo.length > 15))
+    })
+
+    it('de quem nunca foi associado sai o mesmo, e mais o nome, a igreja e o título; a lista só tem esses dois grupos', async () => {
+      const [foi, nunca] = [await sai(), await sai('nunca')]
+      assert.deepEqual(nunca.filter((c) => !foi.includes(c)).sort(), [...SAI_DE_QUEM_NUNCA_FOI_ASSOCIADO].sort())
+      assert.deepEqual(foi.filter((c) => !nunca.includes(c)), [])
+      assert.equal((await um<{ n: number }>('select count(*)::int as n from interno.limpeza_o_que_sai()')).n, foi.length + nunca.length)
     })
 
     it('a coluna nova, numa tabela de pessoa ou em outra, derruba o teste até alguém decidir', async () => {
@@ -315,7 +327,7 @@ describe('A limpeza dos dados de quem saiu (#97)', () => {
       assert.equal(e.por_dia, 5)
       assert.equal(e.prontas, 1)
       assert.deepEqual(e.dados, await dadosDe(a.id))
-      const tipos = new Set((await muitos<{ dado: string }>('select dado from interno.limpeza_o_que_sai()')).map((x) => x.dado))
+      const tipos = new Set((await muitos<{ dado: string }>(`select dado from interno.limpeza_o_que_sai() ${DE_QUEM_JA_FOI}`)).map((x) => x.dado))
       assert.deepEqual(Object.keys(e.dados).sort(), [...tipos, 'login'].sort(), 'a pessoa do teste tem todos os tipos')
       assert.deepEqual(e.arquivos, { credenciais: 1, documentos: 3 })
       assert.deepEqual(e.esperando, {})
@@ -544,6 +556,33 @@ describe('A limpeza dos dados de quem saiu (#97)', () => {
     })
   })
 
+  describe('quem só teve o pedido de associação (#213)', () => {
+    it('saem também o nome, a igreja e o título: do cadastro, não fica nada', async () => {
+      await seFosse(async () => {
+        const c = await pessoa('nenhuma')
+        await direto('delete from public.associados where pessoa_id = $1', [c.id])
+        await direto('delete from public.perfis_acesso where pessoa_id = $1', [c.id])
+        await direto("delete from public.auditoria where tabela = 'associados' and dados_depois ->> 'pessoa_id' = $1", [c.id])
+        await direto(
+          `update public.pedidos_associacao set situacao = 'enviado', igreja_id = $2, igreja_bairro = 'Bairro Fictício', denominacao_informada = 'Denominação Fictícia',
+             funcao = 'auxiliar', titulo_id = (select id from public.titulos_ministeriais limit 1), titulo_desde = '2015-01-01' where pessoa_id = $1`, [c.id, igreja])
+        await direto("update public.evento_inscricoes set igreja = 'Igreja Fictícia' where pessoa_id = $1", [c.id])
+        await como(db, c.usuario, () => db.query('select public.apagar_meu_pedido(null, true)'))
+        await ligar()
+        assert.deepEqual(await impedimentos(c.id, 29), ['prazo'])
+        assert.deepEqual(await impedimentos(c.id, 30), [])
+        await apagar(c.id)
+        assert.deepEqual(await dadosDe(c.id), {})
+        assert.equal((await um<{ nome: string }>('select nome from public.pessoas where id = $1', [c.id])).nome, 'Pessoa apagada (LGPD)')
+        assert.deepEqual(
+          await um('select igreja_id, igreja_informada, igreja_bairro, denominacao_informada, funcao, titulo_id, titulo_desde from public.pedidos_associacao where pessoa_id = $1', [c.id]),
+          { igreja_id: null, igreja_informada: null, igreja_bairro: null, denominacao_informada: null, funcao: null, titulo_id: null, titulo_desde: null },
+        )
+        assert.deepEqual(await um('select nome, igreja from public.evento_inscricoes where pessoa_id = $1', [c.id]), { nome: 'Pessoa apagada (LGPD)', igreja: null })
+      })
+    })
+  })
+
   describe('a mesma pessoa em duas fichas (a conta que foi ligada ao cadastro da secretaria, #112)', () => {
     /** A ligação deixa a ficha da conta arquivada e sem login, e o login vai para o cadastro da secretaria. */
     async function ligadas() {
@@ -574,7 +613,8 @@ describe('A limpeza dos dados de quem saiu (#97)', () => {
         await ligar()
         assert.equal((await rodar()).apagadas, 1)
         assert.deepEqual(await dadosDe(a.id), {})
-        assert.deepEqual(await dadosDe(conta.id), {})
+        // a segunda ficha, vista sozinha, ainda tem o nome e a igreja: são os do associado, que ficam
+        assert.deepEqual(Object.keys(await dadosDe(conta.id)).sort(), ['igreja_e_titulo', 'inscricao_em_evento', 'nome'])
         const arquivos = await muitos<{ caminho: string }>('select caminho from interno.arquivos_da_limpeza(500)')
         assert.equal(arquivos.filter((x) => x.caminho.startsWith(`pessoas/${conta.id}/`)).length, 3)
         const lista = (await um<{ l: { pessoa_id: string }[] }>('select interno.exclusoes_feitas() as l')).l
@@ -635,7 +675,7 @@ describe('A limpeza dos dados de quem saiu (#97)', () => {
       const correcaoDaA = [...antes.get('public.pedidos_correcao')!.values()].filter((l) => l.pessoa_id === a.id).map((l) => l.id)
       for (const m of mudou)
         assert.ok(daA(m.depois) || correcaoDaA.includes(m.depois.pedido_id), `mudou uma linha de outra pessoa: ${m.tabela}.${m.coluna}`)
-      const naLista = (await muitos<{ c: string }>("select tabela || '.' || coluna as c from interno.limpeza_o_que_sai()")).map((x) => x.c)
+      const naLista = (await muitos<{ c: string }>(`select tabela || '.' || coluna as c from interno.limpeza_o_que_sai() ${DE_QUEM_JA_FOI}`)).map((x) => x.c)
       const mudaram = new Set(mudou.filter((m) => !m.tabela.startsWith('auth.') && !CARIMBOS.has(m.coluna)).map((m) => `${m.tabela}.${m.coluna}`))
       assert.deepEqual([...mudaram].sort(), [...naLista].sort())
       // as linhas ficam: só somem as chaves do login

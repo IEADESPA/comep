@@ -369,6 +369,8 @@ export type MeusDados = {
     pedido_em: string
     responder_ate: string
     respondido_em: string | null
+    /** quando voltou atrás */
+    desistiu_em: string | null
   } & NoHistorico)[]
   termos: ({ versao: number; aceito_em: string; aparelho: string | null; dado_sensivel: boolean } & NoHistorico)[]
   termos_adiados: ({ versao: number; primeiro_em: string } & NoHistorico)[]

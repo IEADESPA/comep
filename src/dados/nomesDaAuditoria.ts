@@ -428,6 +428,7 @@ export const CAMPOS: Record<string, string> = {
   responder_ate: 'o prazo da resposta', urgente: 'a marca de urgente', quando: 'a data do aviso', lida_em: 'a data da leitura', push_enviado_em: 'o envio ao celular', ativou_em: 'a data em que ligou os avisos',
   recusou_em: 'a data em que não quis os avisos', tipos_desligados: 'os avisos desligados', silencio_noite: 'o silêncio à noite', ultimo_envio_em: 'o último aviso enviado', motivo_arquivo: 'o motivo de parar',
   ultimo_dia_gerado: 'o dia dos últimos avisos', ligada: 'a limpeza ligada', por_dia: 'o máximo de pessoas por dia', marca: 'o banco em que ligou', ligada_em: 'a data em que ligou',
+  desistiu_em: 'a data em que voltou atrás', como_desistiu: 'como a pessoa pediu para voltar atrás', situacao_antes: 'a situação de antes',
 }
 
 /**
@@ -440,7 +441,7 @@ export const SO_DO_SISTEMA = new Set([
   'transferencia_id', 'cobranca_id', 'lancamento_id', 'exclusivo_lancamento_id', 'vinculo_id', 'titulo_pessoa_id', 'termo_id', 'versao_id', 'modelo_id', 'documento_id', 'recompoe_id', 'substitui_id',
   'diretoria_id', 'deliberacao_id', 'pauta_id', 'reajuste_id', 'orcamento_id', 'balanco_id', 'mes_id', 'emprestimo_id', 'pedidos_associacao.associado_id', 'balancos.resumo',
   'pedidos_correcao_anexos.pedido_id', 'pedido_age_assinaturas.pedido_id', 'notas_da_secretaria.pedido_id', 'ministros_a_ligar.pedido_id',
-  'limpezas_dados.pedido_id', 'limpezas_dados.o_que',
+  'limpezas_dados.pedido_id', 'pedidos_titular.pedido_associacao_id', 'limpezas_dados.o_que',
 ])
 export const escondido = (tabela: string, coluna: string) => SO_DO_SISTEMA.has(coluna) || SO_DO_SISTEMA.has(`${tabela}.${coluna}`) || coluna.endsWith('_por')
 

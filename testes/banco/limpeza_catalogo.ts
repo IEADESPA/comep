@@ -8,6 +8,23 @@
 /** O que toda tabela tem: quem gravou a linha e quando. */
 export const SEM_DADO = new Set(['id', 'criado_por', 'criado_em', 'atualizado_em', 'arquivado_em'])
 
+/**
+ * O que fica de quem é ou já foi associado, e sai de quem só teve o pedido de associação: sem número, não há registro a guardar. Estas
+ * colunas estão nos dois lugares, na lista do banco (no grupo de quem nunca foi associado) e em FICA.
+ */
+export const SAI_DE_QUEM_NUNCA_FOI_ASSOCIADO = new Set([
+  'pessoas.nome',
+  'pedidos_associacao.igreja_informada',
+  'pedidos_associacao.igreja_bairro',
+  'pedidos_associacao.denominacao_informada',
+  'pedidos_associacao.funcao',
+  'pedidos_associacao.titulo_desde',
+  'pedidos_associacao.igreja_id',
+  'pedidos_associacao.titulo_id',
+  'evento_inscricoes.nome',
+  'evento_inscricoes.igreja',
+])
+
 type Grupo = { motivo: string; colunas: Record<string, string> }
 
 export const FICA: Grupo[] = [
@@ -103,7 +120,7 @@ export const FICA: Grupo[] = [
     colunas: {
       'interno.limpezas_dados': 'o_que',
       'interno.limpeza_guardas': 'motivo',
-      pedidos_titular: 'tipo situacao resposta respondido_em responder_ate',
+      pedidos_titular: 'tipo situacao resposta respondido_em responder_ate desistiu_em como_desistiu situacao_antes',
       termo_aceites: 'aceito_em aparelho',
       termo_adiamentos: 'primeiro_em',
     },
