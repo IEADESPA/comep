@@ -284,7 +284,7 @@ function ConteudoConducao({ id }: { id: string }) {
   )
 }
 
-function JuntarPauta({ e, aoConcluir }: { e: EncontroCompleto; aoConcluir: Concluir }) {
+export function JuntarPauta({ e, aoConcluir }: { e: EncontroCompleto; aoConcluir: Concluir }) {
   const [titulo, setTitulo] = useState('')
   const [descricao, setDescricao] = useState('')
   const [deliberativo, setDeliberativo] = useState(false)
@@ -312,6 +312,7 @@ function JuntarPauta({ e, aoConcluir }: { e: EncontroCompleto; aoConcluir: Concl
           Assunto *
           <input required maxLength={300} value={titulo} onChange={(ev) => setTitulo(ev.target.value)} />
         </label>
+        {e.tipo !== 'reuniao_mensal' && <p className="detalhe">O site mostra a pauta: não escreva o nome da pessoa.</p>}
         <label>
           De onde veio (opcional)
           <input maxLength={2000} value={descricao} onChange={(ev) => setDescricao(ev.target.value)} placeholder="Ex.: pedido de um associado" />

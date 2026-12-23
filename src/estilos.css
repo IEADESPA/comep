@@ -1542,6 +1542,11 @@ button.aviso-linha {
   align-items: start;
 }
 
+/* sozinho (sem "Hoje e próximos dias"), o bloco ocupa a linha inteira */
+.inicio-blocos > :only-child {
+  grid-column: 1 / -1;
+}
+
 /* "Precisa de você" / "Para você" */
 .pv-lista {
   margin: 0;

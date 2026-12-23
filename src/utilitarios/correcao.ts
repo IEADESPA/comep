@@ -164,6 +164,13 @@ export const CONFIRA_NO_DOCUMENTO: Partial<Record<CampoCorrecao | CampoCorrecaoI
   igreja_nome: ['O nome no cartão é o do pedido', 'O CNPJ no cartão é o desta igreja', 'A situação no cartão está "Ativa"'],
 }
 
+/** O pedido de quem deixou de presidir a igreja (o da igreja, #212; o do ministro, 22/12/2026), nas palavras do banco. */
+export const NAO_PRESIDE_MAIS = {
+  igreja: 'Quem pediu não preside mais esta igreja',
+  ministro: 'Quem pediu não preside mais a igreja',
+  recuse: 'Recuse o pedido com esse motivo.',
+} as const
+
 /** "O sistema já conferiu": o que veio de public.conferencia_da_correcao, na frase do desenho. */
 export function oSistemaConferiu(
   campo: CampoCorrecao | CampoCorrecaoIgreja,

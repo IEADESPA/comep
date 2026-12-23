@@ -122,6 +122,15 @@ Da Onda 1 (a produção até 23/12/2026, depois da reunião):
 - **A Auditoria do administrador técnico** mostra que houve uma mudança, onde e quando, e procura pelo assunto. A presidência continua com o registro inteiro.
 - **Quem arquiva a ficha de um ministro é sempre outra pessoa:** na própria ficha, uma frase explica isso no lugar do botão.
 - **Quem é da diretoria e quer sair** lê a quem pedir: à presidência.
+- **O recado mandado pela ficha do ministro se apresenta igual para todos**: o título é "Recado do COMEP", e a mensagem começa com "Aqui é" e o nome de quem manda, "do COMEP", seja a secretaria, a tesouraria ou a presidência. Antes, dizia sempre "a secretaria".
+- **Ao trocar quem preside a igreja, o primeiro passo diz que falta o segundo**: na ficha da igreja, em "Mudou de presidente", junto de "Desmarcar presidente da igreja", aparece "Este aviso vai sumir. Falta marcar o novo presidente."
+- **"Hoje e próximos dias" sai do Início da diretoria até as assembleias ou os eventos abrirem**: o quadro só mostra os dois, que ainda estão "Em breve", e dizia sempre "Nada marcado". Ele volta sozinho quando um deles abrir.
+- **"Copiar o código do PIX", no celular**: em Como pagar, o botão copia o mesmo código do QR, para colar no aplicativo do banco. A chave continua com o "Copiar" dela, e no computador o QR continua como antes.
+- **Configurações › Pagamentos orienta que chave cadastrar**: embaixo do campo, "Use uma chave do COMEP, de preferência o CNPJ."
+- **O campo da pauta avisa que ela é pública**: ao preparar uma assembleia, juntar uma pauta ou pedir uma Assembleia Extraordinária, a tela diz "O site mostra a pauta: não escreva o nome da pessoa." O módulo Assembleias continua em "Em breve".
+- **A correção no cadastro do ministro também só é aceita se quem pediu ainda preside a igreja dele**, e a página avisa logo ao abrir: "Quem pediu não preside mais a igreja. Recuse o pedido com esse motivo." O aviso aparece também na lista de correções e nos pedidos da igreja. O pedido que o próprio ministro fez não muda.
+- **Quem deixa de pagar no meio do ano não fica devendo os meses seguintes**: se a mensalidade da pessoa passa a R$ 0,00 (porque a categoria dela mudou ou porque a assembleia aprovou), as mensalidades dos meses seguintes são canceladas sozinhas, na madrugada, como isentas. As já vencidas e a do mês continuam, e nada do que foi pago muda. Se a pessoa volta a pagar, os meses que ainda não venceram voltam a ser cobrados.
+- **Corrigir a data da mensalidade de R$ 0,00 não cria dívida** (issue #246): os meses que continuam isentos com a data certa não voltam a ser cobrados, nem de quem passou a pagar depois. Só voltam os que deixaram de ser isentos.
 
 Mudanças feitas na configuração da produção, sem versão nova (decisões do presidente): a cobrança passou a começar em
 01/04/2027, e a carga inicial dos associados vai até a AGO de 28/04/2027 (07/12/2026).

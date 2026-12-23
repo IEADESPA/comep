@@ -104,6 +104,7 @@ const FORA_DO_ARQUIVO: Record<string, string> = {
   'associados.observacoes': SO_A_SECRETARIA,
   'auth.users.encrypted_password': 'a senha embaralhada: segredo',
   'auth.users.raw_user_meta_data': JA_VEM,
+  'cobrancas.isenta_por': 'qual valor da tabela do COMEP isentou a mensalidade; entra que ela foi isenta',
   'cobrancas.observacao': `${SO_A_SECRETARIA} (o estorno do pagamento, que ela vê, entra: tem teste próprio)`,
   'cobrancas_reajustadas.anual_novo': 'a conta que o banco fez; entram o valor de antes e o de depois',
   'credenciais.motivo_substituicao': SO_A_SECRETARIA,
@@ -214,6 +215,7 @@ const FORA_DO_ARQUIVO: Record<string, string> = {
   'termos_uso.publicado_por': ATO_DO_CARGO,
   'titulos_pessoa.suspenso_por': NOME_DE_OUTRO,
   'cobrancas_reajustadas.reajuste_id': 'o reajuste é do COMEP; entram a data e os valores',
+  'interno.isencoes.pessoa_id': 'a conta da rotina que isenta a mensalidade: o dia sai da ligação com a igreja, que já vem, e do valor que a assembleia aprovou para todos',
   'desligamentos.deliberacao_id': `${JA_VEM}: a votação sobre o desligamento`,
   'evento_inscricoes.lancamento_id': `a contabilidade do COMEP; ${JA_VEM}`,
 

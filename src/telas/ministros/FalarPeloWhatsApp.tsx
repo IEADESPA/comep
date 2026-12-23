@@ -7,14 +7,16 @@ import { listarEncontros, NOME_DO_TIPO } from '../../dados/encontros'
 import type { SituacaoContribuicao } from '../../dados/financeiro'
 import { mandarRecado, type AssuntoRecado } from '../../dados/notificacoes'
 import { privacidadeDe } from '../../dados/privacidade'
+import { useSessao } from '../../estado/contexto'
 import { useCarregar } from '../../estado/useCarregar'
 import { diaMes, horaCurta } from '../../utilitarios/formatos'
 import { linkDoWhatsApp, numeroDoWhatsApp, telefoneFormatado, tratamento, whatsAppNaFicha } from '../../utilitarios/whatsapp'
 
 // Falar pelo WhatsApp (rodada 15, a proposta "notificacoes", tela "WhatsApp da secretaria"; parte 11):
-// na ficha do ministro, a secretaria escolhe a mensagem pronta, ajusta se quiser e abre o WhatsApp DELA com o texto.
+// na ficha do ministro, a secretaria (ou a tesouraria, ou a presidência) escolhe a mensagem pronta, ajusta se quiser e abre o WhatsApp DELA com o texto.
 // Não tem custo e não é envio automático: quem manda é a secretaria. Ao lado, "Mandar pelo aplicativo" põe a mesma
-// mensagem no sino da pessoa (e no celular, se ela ativou os avisos).
+// mensagem no sino da pessoa (e no celular, se ela ativou os avisos). O recado se apresenta igual para todos: "Recado do
+// COMEP" e o nome de quem manda (coordenação, 22/12/2026).
 
 type Pronta = 'mensalidade' | 'assembleia' | 'credencial' | 'livre'
 
@@ -35,11 +37,13 @@ const TITULO: Record<Pronta, string> = {
   mensalidade: 'Lembrete da contribuição',
   assembleia: 'A próxima assembleia',
   credencial: 'A sua credencial',
-  livre: 'Recado da secretaria',
+  livre: 'Recado do COMEP',
 }
 
 export function FalarPeloWhatsApp({ ficha, situacao }: { ficha: FichaAssociado; situacao: SituacaoContribuicao | null }) {
   const { associado } = ficha
+  const { estado } = useSessao()
+  const eu = estado.situacao === 'logado' && estado.conta?.tipo === 'ok' ? estado.conta.conta.nome : ''
   const [encontros] = useCarregar(listarEncontros)
   // parte 13: só com os avisos pelo WhatsApp ligados (Meu perfil › Privacidade); sem escolha, vale "não" (S4, 07/12/2026).
   // Enquanto a escolha carrega, ou se a leitura falhar, o botão fica fechado (src/utilitarios/whatsapp.ts).
@@ -56,7 +60,7 @@ export function FalarPeloWhatsApp({ ficha, situacao }: { ficha: FichaAssociado; 
   const [enviando, setEnviando] = useState(false)
   const [retorno, setRetorno] = useState<{ sucesso?: string; erro?: string }>({})
 
-  const ola = `Olá, ${tratamento(associado.nome, associado.titulo)}! Aqui é a secretaria do COMEP.`
+  const ola = `Olá, ${tratamento(associado.nome, associado.titulo)}! Aqui é ${eu}, do COMEP.`
   const textos: Record<Pronta, string> = {
     mensalidade: `${ola} A sua contribuição está em aberto${situacao && situacao.cobrancas_vencidas > 0 ? ` (${situacao.cobrancas_vencidas === 1 ? '1 cobrança vencida' : `${situacao.cobrancas_vencidas} cobranças vencidas`})` : ''}. Pelo aplicativo você vê os valores e envia o comprovante. Deus abençoe!`,
     assembleia: proxima

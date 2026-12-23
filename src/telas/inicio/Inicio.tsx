@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { Aviso, Carregando, ErroDaConta, MostrarCarga, MostrarResumo, ParteQueFaltou, SemCadastro } from '../../componentes/Basicos'
 import { Icone, Ladrilho } from '../../componentes/Icone'
-import { ehDaDiretoria, perfisEfetivos } from '../../componentes/menu'
+import { ehDaDiretoria, emBreve, perfisEfetivos } from '../../componentes/menu'
 import { ok } from '../../dados/cliente'
 import { buscarConfigCredencial } from '../../dados/credencial'
 import { jaTemIgreja } from '../../dados/igrejas'
@@ -57,6 +57,8 @@ function InicioDaConta({ conta }: { conta: MinhaConta }) {
   const diretoria = ehDaDiretoria(conta.perfis)
   const ministro = perfisEfetivos(conta.perfis).has('ministro')
   const semPerfil = conta.perfis.length === 0
+  // "Hoje e próximos dias" só tem as assembleias e os eventos: espera um dos dois abrir (coordenação, 22/12/2026)
+  const agendaAberta = !emBreve('/assembleias') || !emBreve('/eventos')
   const boasVindas = useBoasVindasRecentes(ministro ? conta.pessoaId : null)
   const [leituras] = useState(() => leiturasDoInicio(conta.pessoaId))
   const [versao, setVersao] = useState(0)
@@ -94,7 +96,7 @@ function InicioDaConta({ conta }: { conta: MinhaConta }) {
           {ministro && !conta.perfis.includes('presidente_igreja') && <ConviteIgreja pessoaId={conta.pessoaId} />}
           <div className="inicio-blocos">
             <ParaVoce conta={conta} titulo={diretoria ? 'Precisa de você' : 'Para você'} juntos={juntos} />
-            {diretoria ? <Agenda conta={conta} juntos={juntos} /> : ministro ? <CredencialNoInicio conta={conta} juntos={juntos} /> : null}
+            {diretoria ? agendaAberta && <Agenda conta={conta} juntos={juntos} /> : ministro ? <CredencialNoInicio conta={conta} juntos={juntos} /> : null}
           </div>
           <SecaoModulos perfis={conta.perfis} />
         </>

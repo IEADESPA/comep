@@ -86,6 +86,15 @@ export async function conferenciaDaCorrecao(id: string): Promise<Resultado<Confe
   return error ? falha(error) : ok(data as ConferenciaDoSistema)
 }
 
+/**
+ * Os pedidos pendentes de quem deixou de presidir a igreja (22/12/2026): o banco não os aceita, e a tela avisa antes. Se a
+ * consulta falhar, ninguém é apontado: a tela abre como antes, e quem recusa é o banco.
+ */
+export async function correcoesDeQuemNaoPreside(): Promise<ReadonlySet<string>> {
+  const { data, error } = await cliente().rpc('correcoes_de_quem_nao_preside')
+  return new Set(error ? [] : (data as string[]))
+}
+
 /** Um aviso do meu sino sobre a resposta a um pedido de correção da igreja. */
 export type AvisoDaCorrecao = { titulo: string; texto: string; quando: string; lida: boolean }
 

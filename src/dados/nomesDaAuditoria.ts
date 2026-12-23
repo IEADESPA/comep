@@ -191,6 +191,7 @@ export const AREAS: Record<string, AreaDaAuditoria> = {
   recibos: { onde: 'Financeiro', nome: 'Recibos', coisa: (l) => `o recibo${l.numero && l.ano ? ` nº ${numeroDoRecibo(l as { numero: number; ano: number })}` : ''}[ de {nome}]`, criar: 'Emitiu {}', quando: daSituacao({ cancelado: 'Cancelou {}' }) },
   planos_contribuicao: { onde: 'Financeiro', nome: 'Planos de contribuição', coisa: `o plano de contribuição${daPessoa}` },
   geracoes_isentas: { onde: 'Financeiro', nome: 'Meses isentos por R$ 0,00', coisa: 'o primeiro dia com isentos[ de {exercicio}]' },
+  isencoes: { onde: 'Financeiro', nome: 'Quem não paga mensalidade', coisa: 'o período sem mensalidade[ de {pessoa_id}]' },
   reajustes_cobrancas: { onde: 'Financeiro', nome: 'Reajustes das mensalidades', coisa: 'o reajuste das mensalidades[ de {exercicio}]', criar: 'Aplicou {}' },
   cobrancas_reajustadas: { onde: 'Financeiro', nome: 'Mensalidades reajustadas', coisa: 'o reajuste de uma contribuição', criar: 'Reajustou uma contribuição[ de {valor_antes}][ para {valor_depois}]' },
   lancamentos: {
@@ -397,7 +398,7 @@ export const CAMPOS: Record<string, string> = {
   aprovada: 'a aprovação', desligamento_inciso: 'o motivo do desligamento', protocolada_em: 'a data do protocolo', anulada_em: 'a data da anulação', motivo_anulacao: 'o motivo da anulação',
   assinada_presidente_em: 'a assinatura da presidência', assinada_secretario_em: 'a assinatura da secretaria', assinada_presidente_cargo: 'o cargo de quem assinou pela presidência',
   assinada_secretario_cargo: 'o cargo de quem assinou pela secretaria', justificativa: 'a justificativa', pauta: 'a pauta', atingido_em: 'a data em que completou as assinaturas', retirada_em: 'a retirada da assinatura',
-  area: 'a área', encerrada_em: 'a data de encerramento', coordenador: 'a marca de coordenador', 'comissao_membros.ate': 'a data de saída', quem_vota: 'a regra de quem vota', secreta: 'a marca de voto secreto', max_escolhas: 'o número de escolhas',
+  area: 'a área', encerrada_em: 'a data de encerramento', coordenador: 'a marca de coordenador', 'comissao_membros.ate': 'a data de saída', 'isencoes.ate': 'o dia em que voltou a pagar', quem_vota: 'a regra de quem vota', secreta: 'a marca de voto secreto', max_escolhas: 'o número de escolhas',
   parcial_visivel: 'a marca de parcial à vista', fecha_em: 'o fim da votação', aberta_em: 'a data de abertura', aptos: 'a quantidade de aptos', votou_em: 'a hora do voto',
   // os eventos, o patrimônio e o mural
   orcamento: 'o orçamento', orcamento_aprovado_em: 'a data da aprovação do orçamento', orcamento_definido_em: 'a data do orçamento', inscricao: 'a marca de inscrição aberta', inscricao_publica: 'a marca de inscrição pelo site',
@@ -517,7 +518,7 @@ export const CODIGOS: Record<string, Record<string, string>> = {
   },
   'mudancas_igreja.papel': { preside: 'Preside a igreja', secretario: 'Secretário da igreja, com acesso' },
   'notas_da_secretaria.tipo': { recado: 'Recado', anotacao: 'Anotação interna' },
-  'notificacoes.tipo': { ...NOME_DO_TIPO_AVISO, pedido: 'Pedido de associação', recado: 'Recado da secretaria' },
+  'notificacoes.tipo': { ...NOME_DO_TIPO_AVISO, pedido: 'Pedido de associação', recado: 'Recado do COMEP' },
   'notificacao_preferencias.tipos_desligados': NOME_DO_TIPO_AVISO,
   'pedidos_age.situacao': SITUACAO_DO_PEDIDO_DE_AGE,
   'pedidos_associacao.situacao': NOME_DA_SITUACAO_PEDIDO,

@@ -132,7 +132,7 @@ export function BlocoQuemPreside({
                 <strong>Já é ministro associado ao COMEP</strong>
                 <ol>
                   <li>
-                    Primeiro, na ficha de {quem}, toque em <strong>{DESMARCAR}</strong>.
+                    Primeiro, na ficha de {quem}, toque em <strong>{DESMARCAR}</strong>. <strong>Este aviso vai sumir. Falta marcar o novo presidente.</strong>
                   </li>
                   <li>
                     Depois, na ficha do novo presidente, toque em <strong>{MARCAR}</strong>. Se ele está em outra igreja, registre ali a troca de igreja, com{' '}

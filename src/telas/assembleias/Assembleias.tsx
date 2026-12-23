@@ -411,8 +411,10 @@ function FormEncontro({
 
       <fieldset className="pauta-campos">
         <legend>Pauta</legend>
-        {r.tipo === 'reuniao_mensal' && (
+        {r.tipo === 'reuniao_mensal' ? (
           <p className="detalhe">Reunião mensal não tem votação de assembleia: os itens são de informe ou conversa.</p>
+        ) : (
+          <p className="detalhe">O site mostra a pauta: não escreva o nome da pessoa.</p>
         )}
         <ol className="pauta-lista">
           {r.pauta.map((p, i) => (
