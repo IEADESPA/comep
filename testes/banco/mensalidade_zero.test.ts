@@ -875,10 +875,10 @@ describe('A mensalidade de R$ 0,00 isenta de verdade (#172)', () => {
         await m.lancar('nao_presidente', 'mensal', valor, desde, em)
         await m.lancar('nao_presidente', 'anual', valor * 12, desde, em)
       }
-      await corrigir(0, '2027-04-01', '2027-04-06')
-      // os do começo saem do caminho: o R$ 0,00 é do exercício inteiro
-      await m.db.query("update public.valores_contribuicao set arquivado_em = '2027-04-06 16:00+00' where categoria = 'nao_presidente' and valor > 0 and arquivado_em is null")
-      await m.db.query("update public.valores_contribuicao set criado_em = now() where valor = 0 and arquivado_em is null")
+      // o R$ 0,00 no lugar do valor do começo, no exercício inteiro
+      await m.db.query("update public.valores_contribuicao set arquivado_em = now() where categoria = 'nao_presidente' and arquivado_em is null")
+      await m.lancar('nao_presidente', 'mensal', 0, '2027-04-01')
+      await m.lancar('nao_presidente', 'anual', 0, '2027-04-01')
       await m.reajustar('2027-04-01', '2027-04-01')
       assert.deepEqual([await m.cobrancas('demais'), await m.cobrancas('demaisAnual')], [[], []])
       await m.arquivarOZero('mensal')
@@ -892,17 +892,19 @@ describe('A mensalidade de R$ 0,00 isenta de verdade (#172)', () => {
       assert.equal(await m.rodar('2028-01-22'), 0)
     })
 
-    it('o valor lançado na véspera do vencimento cobra o mês; no dia dele, não, como na geração (#247)', async () => {
-      for (const [em, primeiro] of [['2028-01-09', 9], ['2028-01-10', 10]] as const) {
+    it('o valor lançado na véspera do vencimento cobra o mês; no dia dele, ou só aprovado depois, não, como na geração (#247)', async () => {
+      for (const [em, primeiro, aprovado] of [['2028-01-09', 9], ['2028-01-10', 10], ['2028-01-09', 10, '2028-01-10']] as const) {
         const m = await comeca()
         await m.preside('presidente', false, '2027-08-04')
         await m.madrugada('2027-08-05')
         await m.arquivarOZero('mensal')
         await m.lancar('nao_presidente', 'mensal', 0, '2027-04-02', '2027-11-19')
         await m.lancar('nao_presidente', 'mensal', 20, '2028-01-01', em)
+        // a assembleia só foi informada depois, em Valores e planos
+        if (aprovado) await m.db.query("update public.valores_contribuicao set assembleia_informada_em = $1::date + time '15:00' where vigente_desde = '2028-01-01'", [aprovado])
         // a noite do dia 10 não rodou
         await m.madrugada('2028-01-11')
-        assert.deepEqual(await m.cobrancas('presidente'), [...TODAS.slice(0, 5), ...mensais(MESES.slice(primeiro), '20.00')], em)
+        assert.deepEqual(await m.cobrancas('presidente'), [...TODAS.slice(0, 5), ...mensais(MESES.slice(primeiro), '20.00')], `${em} ${aprovado ?? ''}`)
       }
     })
 
