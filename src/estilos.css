@@ -3304,6 +3304,13 @@ a.lista-item:hover {
   display: none;
 }
 
+/* o administrador técnico: só o quando e o onde, sem registro para abrir */
+.tabela-auditoria-resumida .linha-auditoria {
+  grid-template-columns: 110px minmax(0, 1fr);
+  background: none;
+  cursor: default;
+}
+
 /* o nome comprido de um módulo quebra a linha dentro da etiqueta */
 .linha-auditoria .chip {
   max-width: 100%;
@@ -3406,6 +3413,10 @@ a.lista-item:hover {
       letter-spacing: 0.05em;
       text-transform: uppercase;
       color: var(--cor-texto-suave);
+    }
+
+    .tabela-auditoria-resumida .tabela-auditoria-cabecalho {
+      grid-template-columns: 110px minmax(0, 1fr);
     }
 
     .linha-auditoria {

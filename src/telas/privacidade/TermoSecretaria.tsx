@@ -333,7 +333,7 @@ function PedidoTitular({ p, meu, concluir }: { p: PedidoDoTitular; meu: boolean;
         )}
         {p.resposta && <span>Resposta: {p.resposta}</span>}
         {respondeRetirada && <ResponderRetirada p={p} enviando={enviando} responder={responder} />}
-        {p.situacao === 'pendente' && meu && <span className="detalhe">{NINGUEM_RESPONDE_O_PROPRIO_PEDIDO}</span>}
+        {p.situacao === 'pendente' && meu && <span className="detalhe">{NINGUEM_RESPONDE_O_PROPRIO_PEDIDO[p.tipo]}</span>}
         {responde && !retirada && (
           <span className="form-linha">
             <label>
