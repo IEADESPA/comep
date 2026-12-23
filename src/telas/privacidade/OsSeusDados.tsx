@@ -36,7 +36,7 @@ function OsSeusDados({ e }: { e: MinhaExclusao }) {
   return (
     <div className="tela-nova">
       {folha}
-      <div className="cabecalho-nova">
+      <div className="cabecalho-nova cabecalho-saiu">
         <h1>{e.saiu_em ? 'Você saiu do COMEP' : 'Os seus dados'}</h1>
         <p className="sub-tela">
           {e.saiu_em && `Em ${formatarData(e.saiu_em)}, como você pediu. `}
@@ -75,7 +75,7 @@ function OsSeusDados({ e }: { e: MinhaExclusao }) {
               linhas={[
                 ['perfil', 'A foto, o CPF, o telefone e o e-mail.'],
                 ['texto', 'Os nomes dos pais e os documentos que você mandou.'],
-                ['cadeado', 'O login: depois desse dia, esta página também fecha.'],
+                ['cadeado', `O login: ${e.sai_em ? 'depois desse dia' : 'quando os dados saírem'}, esta página também fecha.`],
               ]}
             />
           </section>

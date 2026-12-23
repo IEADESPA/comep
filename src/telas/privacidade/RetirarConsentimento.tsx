@@ -151,7 +151,7 @@ function PedidoMandado({ pedido, aoDesistir }: { pedido: NonNullable<MinhaRetira
         <Icone nome="relogio" tamanho={18} traco={2.4} />
         <span>
           <strong>Pedido mandado em {formatarDataDeInstante(pedido.criado_em)}.</strong> A secretaria responde até{' '}
-          {formatarData(pedido.responder_ate)}. Se precisar de mais tempo, ela avisa o motivo e o novo prazo.
+          {formatarData(pedido.responder_ate)}.
         </span>
       </p>
       <p>

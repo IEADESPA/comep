@@ -15986,6 +15986,19 @@ p.nota-com-icone:not(.bloco) > svg {
   justify-content: flex-end;
 }
 
+/* na página da exclusão, os passos que ainda vêm são tão importantes quanto o de agora */
+.apagar-colunas .passo-depois .passo-trilho-texto strong {
+  color: var(--cor-titulo);
+}
+
+.retirar-pedido > .botao {
+  align-self: flex-start;
+}
+
+.cabecalho-saiu h1 {
+  margin: 0;
+}
+
 .apagar-colunas {
   grid-template-areas: 'passos pedir' 'guardado pedir';
   grid-template-rows: auto 1fr;
