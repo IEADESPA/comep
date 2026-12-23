@@ -40,7 +40,7 @@ test.describe('ministro', () => {
     await expect(page).toHaveURL(/\/painel$/)
   })
 
-  test('quem digita o endereço de uma tela de dentro também cai no "Em breve"', async ({ page }) => {
+  test('quem digita o endereço de uma tela de dentro também cai no "Em breve"', { tag: '@so-computador' }, async ({ page }) => {
     const enderecos = [
       ['assembleias/pedidos', 'Assembleias'],
       ['minha-credencial?qr=1', 'Minha credencial'],
@@ -53,7 +53,7 @@ test.describe('ministro', () => {
     }
   })
 
-  test('o módulo "em breve" de outro perfil continua "Sem acesso"', async ({ page }) => {
+  test('o módulo "em breve" de outro perfil continua "Sem acesso"', { tag: '@so-computador' }, async ({ page }) => {
     for (const endereco of ['painel-presidencia', 'relatorios', 'credenciais']) {
       await page.goto(endereco)
       await expect(page.getByRole('heading', { name: 'Sem acesso' }), endereco).toBeVisible()

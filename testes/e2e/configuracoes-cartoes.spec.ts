@@ -133,7 +133,7 @@ test.describe('a presidência', () => {
     )
   })
 
-  test('os dados do COMEP não chegam: o início e a reunião mensal avisam, com o "Tentar de novo" (#179)', async ({ page }) => {
+  test('os dados do COMEP não chegam: o início e a reunião mensal avisam, com o "Tentar de novo" (#179)', { tag: '@so-computador' }, async ({ page }) => {
     const dados = '**/rest/v1/dados_comep*'
     const main = page.getByRole('main')
     for (const [caminho, aviso] of [
@@ -152,7 +152,7 @@ test.describe('a presidência', () => {
     await expect(main).toContainText('O dia e o horário aparecem no site')
   })
 
-  test('Regras do estatuto: o número apagado fica vazio e não é gravado (#179)', async ({ page }) => {
+  test('Regras do estatuto: o número apagado fica vazio e não é gravado (#179)', { tag: '@so-computador' }, async ({ page }) => {
     const gravacoes: string[] = []
     page.on('request', (r) => {
       if (r.url().includes('/rest/v1/config_assembleias') && r.method() !== 'GET') gravacoes.push(r.method())
@@ -181,7 +181,7 @@ test.describe('a presidência', () => {
 test.describe('a tesouraria', () => {
   test.use({ storageState: arquivoDaSessao('tesouraria') })
 
-  test('vê os dados do COMEP e as listas sem os botões de mudar; o caixa abre', async ({ page }) => {
+  test('vê os dados do COMEP e as listas sem os botões de mudar; o caixa abre', { tag: '@so-computador' }, async ({ page }) => {
     await page.goto('configuracoes')
     await expect(cartoes(page).getByRole('link', { name: /^Contas e categorias do caixa/ })).toBeVisible()
 

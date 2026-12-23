@@ -116,7 +116,7 @@ test('mostra os valores da contribuição; a presidência lança e arquiva um va
   await expect(mensagem(page, 'Valor arquivado.')).toBeVisible()
 })
 
-test('a taxa de inscrição hoje é isenta; a presidência programa um valor futuro (e arquiva no fim)', async ({ page }) => {
+test('a taxa de inscrição hoje é isenta; a presidência programa um valor futuro (e arquiva no fim)', { tag: '@so-computador' }, async ({ page }) => {
   await page.goto('configuracoes/mensalidade')
   const taxa = page.locator('#inscricao')
   await expect(taxa.getByText(/^Hoje:/)).toHaveText(/^Hoje: Isenta/)
@@ -203,7 +203,7 @@ test('no computador, o menu não rola junto com o conteúdo', async ({ page }, i
   await expect(page.getByRole('button', { name: 'Sair' })).toBeInViewport()
 })
 
-test('a diretoria preenche os dados do COMEP e o site mostra; o que está vazio não aparece', async ({ page }, info) => {
+test('a diretoria preenche os dados do COMEP e o site mostra; o que está vazio não aparece', { tag: '@so-computador' }, async ({ page }, info) => {
   const sufixo = sufixoUnico(info.project.name)
   const form = page.getByRole('form', { name: 'Dados do COMEP' })
   const reunioes = form.getByLabel('A reunião mensal')
