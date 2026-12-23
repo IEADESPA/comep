@@ -55,18 +55,25 @@ A limpeza dos dados de quem retirou o consentimento (issue #97) vem **desligada*
 ligar, no banco, depois do sim da coordenação e com a `apagar-anexos` publicada de novo e a rotina dela ligada:
 
 1. `select interno.ensaiar_limpeza_dados();` só conta: quantas pessoas e quantos registros de cada tipo sairiam hoje, sem
-   nomes, e quem espera, por motivo.
+   nomes, e quem espera, por motivo. Se `recusas_a_conferir` não for zero, alguém teve uma exclusão recusada e está seguro:
+   `select * from interno.limpeza_recusas_a_conferir();` diz a ficha de cada um. Se a lei manda guardar, `segurar_limpeza`;
+   se não manda, `soltar_limpeza`.
 2. `select interno.ligar_limpeza_dados(<o número "prontas" do ensaio>);` recusa se o número não for o de agora.
 
 A rotina roda às 03h10 de Parauapebas, antes da `apagar-anexos`. O que sai não volta. Para parar na hora:
 `select interno.desligar_limpeza_dados();`. Depois de cada rodada que apagou, guardar fora do banco o resultado de
 `select interno.exclusoes_feitas();` (só códigos e horas). Se a lei manda guardar os dados de alguém, segurar antes:
-`select interno.segurar_limpeza('<código>', '<motivo, sem dado pessoal>');` (e `soltar_limpeza` quando acabar).
+`select interno.segurar_limpeza('<código>', '<motivo, sem dado pessoal>');` (e `soltar_limpeza` quando acabar). Depois de
+apagado, ela responde com erro: não há o que segurar.
+
+Enquanto estiver desligada, ninguém é avisado de quem já passou dos 30 dias: rodar o ensaio uma vez por mês.
 
 **Depois de restaurar uma cópia do banco**, a limpeza volta desligada sozinha. Antes de reabrir o sistema:
 
 1. `select interno.desligar_limpeza_dados();`, para não depender só da trava.
-2. `select interno.refazer_exclusoes('<a lista guardada>');` apaga de novo quem já tinha saído, menos quem voltou depois.
+2. `select interno.refazer_exclusoes('<a lista guardada>');` só conta e diz quem seria recusado, e por quê: quem voltou, quem
+   não tem a retirada atendida nesta cópia, a hora no futuro. Conferido, `select interno.refazer_exclusoes('<a lista>', true);`
+   apaga de novo quem já tinha saído. Não tem volta.
 3. Registrar de novo as desistências e as voltas feitas depois da cópia: ela não as tem.
 4. Só então o ensaio e o `ligar_limpeza_dados`, com o sim da coordenação.
 

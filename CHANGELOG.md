@@ -122,7 +122,7 @@ Da Onda 1 (a produção até 23/12/2026, depois da reunião):
 - **A Auditoria do administrador técnico** mostra que houve uma mudança, onde e quando, e procura pelo assunto. A presidência continua com o registro inteiro.
 - **Quem arquiva a ficha de um ministro é sempre outra pessoa:** na própria ficha, uma frase explica isso no lugar do botão.
 - **Quem é da diretoria e quer sair** lê a quem pedir: à presidência.
-- **A limpeza dos dados de quem retirou o consentimento** (issue #97) está pronta e **ainda desligada**: 30 dias depois de o pedido ser atendido, o sistema vai apagar sozinho o telefone, o e-mail, o CPF, o nome dos pais, a foto, os documentos enviados e o login da pessoa. O nome, o número de associado, as atas e os pagamentos ficam. Quem voltou, ou tem pedido, cargo ou dívida em aberto, não é apagado. A tela Retirar o consentimento diz melhor o que sai e o que fica guardado.
+- **A limpeza dos dados de quem retirou o consentimento** (issue #97) está pronta e **ainda desligada**: 30 dias depois de o pedido ser atendido, o sistema vai apagar sozinho o telefone, o e-mail, o CPF, o nome dos pais, a foto, os documentos enviados e o login da pessoa. O nome, o número de associado, as atas e os pagamentos ficam. Quem voltou, ou tem pedido, cargo ou dívida em aberto, não é apagado; quem teve um pedido de exclusão recusado também não, até alguém conferir se a lei manda guardar. A tela Retirar o consentimento diz melhor o que sai e o que fica guardado.
 
 Mudanças feitas na configuração da produção, sem versão nova (decisões do presidente): a cobrança passou a começar em
 01/04/2027, e a carga inicial dos associados vai até a AGO de 28/04/2027 (07/12/2026).
