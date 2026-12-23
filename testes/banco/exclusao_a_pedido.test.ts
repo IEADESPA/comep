@@ -447,6 +447,13 @@ describe('A exclusão a pedido (#213 e #97)', () => {
       assert.equal(await pedidoDe(c.pedido), 'enviado')
     })
 
+    it('quem ganhou o perfil da secretaria depois não para a própria exclusão', async () => {
+      const p = await candidato()
+      await apagarPedido(p)
+      await darPerfil(db, p.usuario, 'secretaria')
+      await assert.rejects(parar(p.usuario, p), diz(/Não há exclusão para parar/))
+    })
+
     it('tudo ou nada: se o aviso falhar, o pedido não fecha', async () => {
       const c = await candidato()
       await db.exec("alter table public.notificacoes add constraint quebra_do_teste check (titulo <> 'Desistiu e pediu para apagar os dados') not valid")
@@ -490,6 +497,23 @@ describe('A exclusão a pedido (#213 e #97)', () => {
       await mudar(p)
       assert.equal((await linhaDe(p))?.etapa, 'voltando')
       assert.equal((await lista(secretaria))[0].etapa.match(/pendente|voltando/) !== null, true, 'o que espera alguém vem primeiro')
+    })
+    it('exclusão recusada: a lista diz o que falta e a pessoa não vê o dia, até alguém conferir', async () => {
+      const p = await associado()
+      await direto(
+        "insert into public.pedidos_titular (pessoa_id, tipo, texto, situacao, resposta, respondido_em) values ($1, 'exclusao', 'Texto fictício', 'recusado', 'Resposta fictícia.', now() - interval '10 days')",
+        [p.id],
+      )
+      const id = await rpc<string>(p.usuario, 'pedir_retirada($1, true)', [null])
+      await rpc(presidencia, 'responder_pedido_titular($1, true, $2)', [id, 'Resposta fictícia.'])
+      const daRetirada = async () => (await lista(secretaria)).find((l) => l.id === id)
+      await comLimpeza(async () => {
+        assert.equal((await daRetirada())?.falta, 'exclusão recusada por conferir')
+        assert.deepEqual(await exclusao(p).then((e) => [e.sai_em, e.conferindo]), [null, true])
+        await db.query('select interno.soltar_limpeza($1)', [p.id])
+        assert.equal((await daRetirada())?.falta, null)
+        assert.deepEqual(await exclusao(p).then((e) => [e.sai_em, e.conferindo]), [daqui(30), false])
+      })
     })
     it('um impedimento que a limpeza ganhe depois não some da lista: vira "algo a conferir"', async () => {
       const p = await queSaiu()

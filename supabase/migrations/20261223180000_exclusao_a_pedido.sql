@@ -213,6 +213,30 @@ $$;
 -- ---------------------------------------------------------------------
 -- A mesma lista de antes. De quem nunca teve número (só o pedido de associação), saem também o nome, a igreja e o título: não há
 -- registro de associado a guardar. Cada linha cai em um grupo só, e por isso é gravada uma vez, com todas as colunas dela.
+-- A ficha da conta que foi ligada ao cadastro de um associado (limpeza_fichas_de), vista sozinha, também é dele.
+create function interno.limpeza_foi_associado(p_fichas uuid[])
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_foi boolean := exists (select 1 from public.associados a where a.pessoa_id = any (p_fichas));
+begin
+  if not v_foi and to_regclass('public.ligacoes_cadastro') is not null then
+    execute $sql$
+      select exists (
+        select 1 from public.ligacoes_cadastro l
+        join public.associados a on a.pessoa_id = l.pessoa_id
+        join public.pessoas c on c.id = l.conta_pessoa_id and c.usuario_id is null and c.arquivado_em is not null
+        where l.conta_pessoa_id = any ($1) and l.ligado_em is not null and l.arquivado_em is null)
+    $sql$ into v_foi using p_fichas;
+  end if;
+  return v_foi;
+end;
+$$;
+
 create or replace function interno.limpeza_o_que_sai()
 returns table (tabela text, da_pessoa text, coluna text, dado text, troca text)
 language sql
@@ -259,8 +283,8 @@ as $$
     ('todos', 'public.notificacoes',         'pessoa_id = any ($1)', 'texto',                 'aviso_do_sino',             'texto')
   ) as v (de_quem, tabela, da_pessoa, coluna, dado, troca)
   join (values
-    ('foi',   ' and exists (select 1 from public.associados a where a.pessoa_id = any ($1))'),
-    ('nunca', ' and not exists (select 1 from public.associados a where a.pessoa_id = any ($1))')
+    ('foi',   ' and interno.limpeza_foi_associado($1)'),
+    ('nunca', ' and not interno.limpeza_foi_associado($1)')
   ) as g (quem, condicao) on v.de_quem = 'todos' or v.de_quem = g.quem;
 $$;
 
@@ -380,9 +404,6 @@ begin
      or (p_retirada.situacao = 'atendido' and not interno.so_esta_pagina(p_retirada.pessoa_id)
          and interno.limpeza_voltou(p_retirada.pessoa_id, p_retirada.respondido_em)) then
     return 'Não há exclusão para parar nesta pessoa.';
-  end if;
-  if p_retirada.pessoa_id = (select interno.minha_pessoa_id()) then
-    return 'Ninguém para a própria exclusão por aqui: use Meu perfil › Privacidade.';
   end if;
   if interno.exclusao_ja_feita(p_retirada) then
     return 'Os dados desta pessoa já foram apagados: a volta é pela assembleia.';
@@ -651,7 +672,7 @@ begin
         from unnest(v_impede) as i (codigo)
         left join (values (1, 'pedido_pendente', 'pedido sem resposta'), (2, 'divida', 'dívida, pagamento por conferir ou bens emprestados'),
                           (3, 'mandato', 'mandato em vigor'), (4, 'perfil', 'perfil de acesso'), (5, 'guarda', 'dados guardados por um motivo da lei'),
-                          (6, 'recusa_recente', 'exclusão recusada há menos de 3 dias')) x (ordem, codigo, texto) on x.codigo = i.codigo
+                          (6, 'recusa', 'exclusão recusada por conferir')) x (ordem, codigo, texto) on x.codigo = i.codigo
       ) y),
     'apagado_em', v_apagado,
     'desistiu_em', p_pedido.desistiu_em,
@@ -761,7 +782,7 @@ begin
     where (n.nspname in ('interno', 'public') and p.proname = any (v_api))
        or (n.nspname = 'interno' and p.proname in (
              'retirada_atendida', 'limpeza_dia', 'da_para_voltar_atras', 'desligamento_da_retirada', 'exclusao_ja_feita', 'so_esta_pagina', 'so_tem_o_pedido',
-             'minha_ficha', 'travar_para_a_exclusao', 'cancelar_exclusao', 'o_numero', 'por_que_nao_parar', 'pedido_novo_durante_a_exclusao',
+             'minha_ficha', 'limpeza_foi_associado', 'travar_para_a_exclusao', 'cancelar_exclusao', 'o_numero', 'por_que_nao_parar', 'pedido_novo_durante_a_exclusao',
              'exclusao_json'))
   loop
     execute format('revoke all on function %s from public, anon, authenticated, service_role', v_funcao);
