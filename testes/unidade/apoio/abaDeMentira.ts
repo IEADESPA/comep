@@ -12,3 +12,5 @@ export const useNavigate = () => () => {}
 export const useSearchParams = () => [new URLSearchParams(), () => {}]
 /** O redirecionamento (das telas que mudam de endereço; o teste não o segue). */
 export const Navigate = () => null
+/** O que está dentro do portão, para o teste ver que ele abriu. */
+export const Outlet = () => 'o sistema aberto'
