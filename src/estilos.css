@@ -18607,6 +18607,10 @@ button.busca-igreja-linha:hover {
   border-radius: 14px;
 }
 
+.digital-tela .botao-secundario {
+  color: var(--cor-titulo);
+}
+
 .digital-nota,
 .digital-tela .digital-nota {
   margin: 0;
@@ -18649,6 +18653,15 @@ button.busca-igreja-linha:hover {
   color: var(--cor-marca-texto);
 }
 
+.digital-cartao .botao-texto {
+  text-decoration: none;
+}
+
+.janela-digital .perfis-tirar-sub {
+  font-size: 14px;
+  color: var(--cor-texto);
+}
+
 .perfis-faixa-digital {
   font-size: 14px;
 }
@@ -18657,6 +18670,15 @@ button.busca-igreja-linha:hover {
   .digital-acoes {
     flex-direction: column;
     align-items: stretch;
+  }
+
+  /* um botão embaixo do outro, com o principal em cima */
+  .janela-digital .perfis-botoes {
+    flex-direction: column-reverse;
+  }
+
+  .janela-digital .perfis-botoes > .botao {
+    flex: none;
   }
 }
 

@@ -218,9 +218,11 @@ export function Acessos() {
             >
               Tirar o perfil {NOME_DO_PERFIL[escolhendo.perfil]}
             </button>
-            <button type="button" className="botao botao-secundario" onClick={() => setEscolhendo(null)}>
-              Cancelar
-            </button>
+            <div className="perfis-botoes">
+              <button type="button" className="botao botao-secundario" onClick={() => setEscolhendo(null)}>
+                Cancelar
+              </button>
+            </div>
           </div>
         </Janela>
       )}

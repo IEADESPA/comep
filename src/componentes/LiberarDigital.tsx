@@ -27,7 +27,7 @@ export function JanelaLiberarDigital({ pessoa, aoFechar, aoLiberar }: { pessoa: 
   }
 
   return (
-    <Janela tituloId="liberar-digital-titulo" classe="janela-tirar" aoFechar={aoFechar}>
+    <Janela tituloId="liberar-digital-titulo" classe="janela-tirar janela-digital" aoFechar={aoFechar}>
       <form className="perfis-form" noValidate onSubmit={(e) => void enviar(e)}>
         <h2 id="liberar-digital-titulo">Liberar um cadastro novo da digital para {pessoa.nome}?</h2>
         <p className="perfis-tirar-sub">Para quem perdeu ou trocou o celular. Confirme antes, por telefone ou pessoalmente, que é ele mesmo.</p>
