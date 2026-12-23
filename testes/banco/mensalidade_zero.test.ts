@@ -829,6 +829,25 @@ describe('A mensalidade de R$ 0,00 isenta de verdade (#172)', () => {
       assert.deepEqual(await m.cobrancas('presidente'), [...antes.slice(0, 5), ['mensal', '2027-09', '2027-09-10', '20.00'], ...antes.slice(5)])
     })
 
+    it('também no R$ 0,00 aplicado pelo reajuste: corrigida a data, só volta o mês que era devido (#246)', async () => {
+      const m = await comeca([20, 240])
+      await m.lancar('nao_presidente', 'mensal', 0, '2027-08-01')
+      await m.reajustar('2027-08-01', '2027-08-01')
+      await m.preside('demais', true, '2027-11-04')
+      await m.madrugada('2027-11-05')
+      const antes = await m.cobrancas('demais')
+      assert.deepEqual(antes, [...mensais(MESES.slice(0, 4), '20.00'), ...TODAS.slice(7)])
+      await m.arquivarOZero('mensal')
+      await m.lancar('nao_presidente', 'mensal', 0, '2027-07-31', '2027-11-19')
+      assert.deepEqual(await m.madrugada('2027-11-20'), [0, 0])
+      assert.deepEqual(await m.cobrancas('demais'), antes)
+      // a data nova deixa agosto e setembro de fora: só eles eram devidos
+      await m.arquivarOZero('mensal')
+      await m.lancar('nao_presidente', 'mensal', 0, '2027-10-01', '2027-11-20')
+      assert.deepEqual(await m.madrugada('2027-11-21'), [0, 2])
+      assert.deepEqual((await m.cobrancas('demais')).map((c) => c[1]), [...MESES.slice(0, 6), ...MESES.slice(7)])
+    })
+
     it('o R$ 0,00 era engano e a pessoa já voltou a presidir: os meses vencidos voltam pelo valor da categoria que os isentou', async () => {
       const m = await comeca()
       await m.preside('presidente', false, '2027-08-04')
@@ -858,6 +877,28 @@ describe('A mensalidade de R$ 0,00 isenta de verdade (#172)', () => {
       assert.ok(!/quebra|Ministro/.test(avisos.rows[0].texto))
       await m.db.exec('drop trigger quebra on public.cobrancas')
       assert.deepEqual(await m.madrugada('2027-09-02'), [7, 0])
+      assert.deepEqual(await m.cobrancas('presidente'), TODAS.slice(0, 5))
+    })
+
+    it('o erro ao anotar a isenção de uma pessoa também não para a noite, e avisa', async () => {
+      const m = await comeca()
+      await m.associar('outro', { preside: true })
+      await m.rodar('2027-04-06')
+      await m.preside('presidente', false, '2027-08-04')
+      await m.preside('outro', false, '2027-08-04')
+      await m.db.exec(`create function interno.quebra() returns trigger language plpgsql as $$ begin
+          if new.pessoa_id = '${m.pessoa.presidente}' then raise exception 'quebra de mentira'; end if; return new; end $$;
+        create trigger quebra before insert on interno.isencoes for each row execute function interno.quebra()`)
+      const anotados = async () =>
+        (await m.db.query<{ desde: string }>('select desde::text from interno.isencoes where pessoa_id = any ($1) order by desde', [[m.pessoa.presidente, m.pessoa.outro]])).rows.map((r) => r.desde)
+      assert.deepEqual(await m.madrugada('2027-08-05'), [14, 0])
+      assert.deepEqual(await anotados(), ['2027-08-04'])
+      const avisos = await m.db.query<{ texto: string }>("select texto from public.notificacoes where titulo = 'A rotina das isenções falhou'")
+      assert.equal(avisos.rows.length, 1)
+      assert.match(avisos.rows[0].texto, /de 1 associado hoje/)
+      await m.db.exec('drop trigger quebra on interno.isencoes')
+      assert.deepEqual(await m.madrugada('2027-08-06'), [0, 0])
+      assert.deepEqual(await anotados(), ['2027-08-04', '2027-08-04'])
       assert.deepEqual(await m.cobrancas('presidente'), TODAS.slice(0, 5))
     })
 

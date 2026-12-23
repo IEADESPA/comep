@@ -41,7 +41,8 @@ create table interno.isencoes (
 );
 comment on table interno.isencoes is
   'Desde quando a pessoa não paga mensalidade (o valor do plano dela é R$ 0,00) e até quando. Só a rotina '
-  'interno.isentar_meses_seguintes escreve aqui.';
+  'interno.isentar_meses_seguintes escreve aqui, e ela só lê a anotação em aberto (sem o até). Dois períodos podem se '
+  'sobrepor, se um valor lançado por cima do R$ 0,00 é arquivado depois: a cobrança não muda.';
 create unique index isencoes_uma_de_cada_vez on interno.isencoes (pessoa_id) where ate is null;
 select interno.aplicar_padroes('interno.isencoes');
 alter table interno.isencoes enable row level security;
@@ -75,7 +76,7 @@ comment on function interno.valor_do_plano(uuid, public.categoria_contribuicao, 
 -- ---------------------------------------------------------------------
 -- 3. Desde quando cada um não paga
 -- ---------------------------------------------------------------------
-create function interno.anotar_isencoes(p_hoje date)
+create function interno.anotar_isencoes(p_hoje date, p_pessoa_id uuid default null)
 returns void
 language sql
 volatile
@@ -88,6 +89,7 @@ as $$
     join public.vw_associados v on v.id = a.id
     cross join lateral interno.valor_do_plano(a.pessoa_id, v.categoria_contribuicao, date_trunc('month', p_hoje)::date) z
     where a.arquivado_em is null and a.situacao = 'ativo' and not a.jubilado
+      and (p_pessoa_id is null or a.pessoa_id = p_pessoa_id)
   ),
   voltaram as (
     update interno.isencoes i set ate = p_hoje
@@ -107,8 +109,8 @@ as $$
   where g.valor = 0
   on conflict (pessoa_id) where ate is null do nothing;
 $$;
-comment on function interno.anotar_isencoes(date) is
-  'Anota quem deixou de pagar, com o dia, e encerra a anotação de quem voltou a pagar.';
+comment on function interno.anotar_isencoes(date, uuid) is
+  'Anota quem deixou de pagar, com o dia, e encerra a anotação de quem voltou a pagar: de todos, ou de uma pessoa.';
 
 
 -- ---------------------------------------------------------------------
@@ -196,18 +198,32 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_hoje    date := interno.hoje_comep(p_agora);
-  v_pessoa  uuid;
-  v_n       integer;
-  v_isentas integer := 0;
-  v_falhas  integer := 0;
+  v_hoje     date := interno.hoje_comep(p_agora);
+  v_pessoa   uuid;
+  v_n        integer;
+  v_isentas  integer := 0;
+  v_falharam uuid[] := '{}';
 begin
   -- a mesma trava da geração, da liberação e do reajuste: um espera o outro terminar
   perform pg_advisory_xact_lock(hashtext('comep: gerar cobranças'));
   if not interno.cobranca_liberada(v_hoje) then
     return 0;
   end if;
-  perform interno.anotar_isencoes(v_hoje);
+  begin
+    perform interno.anotar_isencoes(v_hoje);
+  exception when others then
+    -- alguém falhou: de novo, um a um, como na rotina que gera. Quem falhar fica sem a anotação nova até a próxima madrugada
+    for v_pessoa in
+      select a.pessoa_id from public.associados a
+      where a.arquivado_em is null and a.situacao = 'ativo' and not a.jubilado order by a.numero_registro
+    loop
+      begin
+        perform interno.anotar_isencoes(v_hoje, v_pessoa);
+      exception when others then
+        v_falharam := v_falharam || v_pessoa;
+      end;
+    end loop;
+  end;
 
   for v_pessoa in
     select a.pessoa_id from public.associados a
@@ -235,17 +251,17 @@ begin
       from interno.mensalidades_que_voltam(v_hoje, v_pessoa) q;
       v_isentas := v_isentas + v_n;
     exception when others then
-      v_falhas := v_falhas + 1;
+      v_falharam := array_remove(v_falharam, v_pessoa) || v_pessoa; -- cada um conta uma vez
     end;
   end loop;
 
   -- a falha: só o número, como na rotina que gera (nenhum nome nem a mensagem do erro, que pode trazer dado)
-  if v_falhas > 0 then
+  if cardinality(v_falharam) > 0 then
     perform interno.notificar(
       interno.pessoas_com_perfil(array['admin_tecnico']::public.perfil_acesso[]) || interno.quem_cuida_das_cobrancas(),
       'recado', 'A rotina das isenções falhou',
-      'A rotina que isenta quem deixou de pagar não conseguiu conferir as mensalidades de ' || v_falhas
-        || case when v_falhas = 1 then ' associado' else ' associados' end
+      'A rotina que isenta quem deixou de pagar não conseguiu conferir as mensalidades de ' || cardinality(v_falharam)
+        || case when cardinality(v_falharam) = 1 then ' associado' else ' associados' end
         || ' hoje. As dos outros foram conferidas. Ela tenta de novo na próxima madrugada; o administrador técnico confere.',
       '/financeiro/contribuicoes/cobrancas', 'isencoes-falhou:' || to_char(v_hoje, 'YYYY-MM-DD'));
   end if;
@@ -258,7 +274,7 @@ comment on function interno.isentar_meses_seguintes(timestamptz) is
   'engano tinha isentado.';
 
 revoke all on function interno.valor_do_plano(uuid, public.categoria_contribuicao, date) from public, anon, authenticated;
-revoke all on function interno.anotar_isencoes(date) from public, anon, authenticated;
+revoke all on function interno.anotar_isencoes(date, uuid) from public, anon, authenticated;
 revoke all on function interno.mensalidades_a_isentar(date, uuid) from public, anon, authenticated;
 revoke all on function interno.mensalidades_que_voltam(date, uuid) from public, anon, authenticated;
 revoke all on function interno.isentar_meses_seguintes(timestamptz) from public, anon, authenticated;
