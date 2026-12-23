@@ -3,7 +3,7 @@
 // e o código, o banco decide.
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
-import { MostrarCarga } from '../../componentes/Basicos'
+import { Carregando, MostrarCarga } from '../../componentes/Basicos'
 import { GerarCodigo } from '../../componentes/GerarCodigo'
 import { Icone } from '../../componentes/Icone'
 import { Chip } from '../../componentes/Telas'
@@ -18,14 +18,14 @@ import { PassosEmTrilho } from '../pedido/PassosDoPedido'
 import { FaixaDeAviso, NotaComIcone } from '../pedido/PecasDoPedido'
 
 type Acesso = AcessoDaFicha & {
-  /** null: não procurou (a pessoa já tem login, ou há uma ligação esperando) */
+  /** null: não procurou (a pessoa já tem login, há uma ligação esperando, ou a ficha não recebe conta) */
   contas: ContaAchada[] | null
 }
 
 async function buscarAcesso({ pessoa_id, tem_login }: Associado) {
   const acesso = await acessoDaFicha(pessoa_id)
   if (acesso.erro !== null) return acesso
-  if (tem_login || acesso.dados.ligacoes[0]?.estado === 'esperando') return ok<Acesso>({ ...acesso.dados, contas: null })
+  if (tem_login || acesso.dados.ligacoes[0]?.estado === 'esperando' || acesso.dados.ficha_impede.length > 0) return ok<Acesso>({ ...acesso.dados, contas: null })
   const contas = await contasParaLigar(pessoa_id)
   return contas.erro !== null ? contas : ok<Acesso>({ ...acesso.dados, contas: contas.dados })
 }
@@ -46,12 +46,19 @@ export function AbaAcesso({ ficha, naDiretoria }: { ficha: FichaAssociado; naDir
         {comLigacao && (
           <section className="bloco" aria-labelledby="titulo-conta">
             <MostrarCarga carga={carga} recarregar={recarregar}>
-              {({ so_presidencia, ligacoes }) =>
+              {({ so_presidencia, ficha_impede, ligacoes }) =>
                 vigente ? (
-                  <ContaECodigo acesso={{ so_presidencia, ligacoes }} vigente={vigente} pessoaId={associado.pessoa_id} nome={primeiroNome} />
+                  <ContaECodigo acesso={{ so_presidencia, ficha_impede, ligacoes }} vigente={vigente} pessoaId={associado.pessoa_id} nome={primeiroNome} />
                 ) : (
                   <>
-                    <ProcurarConta contas={contas ?? []} soPresidencia={so_presidencia} pessoaId={associado.pessoa_id} nome={primeiroNome} naDiretoria={naDiretoria} recarregar={recarregar} />
+                    {ficha_impede.length > 0 ? (
+                      <>
+                        <h2 id="titulo-conta">Já abriu uma conta no site?</h2>
+                        <MotivosQueImpedem motivos={ficha_impede} />
+                      </>
+                    ) : (
+                      <ProcurarConta contas={contas ?? []} soPresidencia={so_presidencia} pessoaId={associado.pessoa_id} nome={primeiroNome} naDiretoria={naDiretoria} recarregar={recarregar} />
+                    )}
                     {ligacoes.length > 0 && (
                       <>
                         <h3 className="acesso-antes">O que já foi feito</h3>
@@ -66,12 +73,12 @@ export function AbaAcesso({ ficha, naDiretoria }: { ficha: FichaAssociado; naDir
         )}
         <div className="acesso-lado">
           {contas && contas.length > 0 && contas.every((c) => c.impedimentos.length > 0) && <OQueImpede />}
-          <Login associado={associado} esperando={vigente?.estado === 'esperando'} soPresidencia={acesso?.so_presidencia ?? false} />
+          <Login associado={associado} esperando={vigente?.estado === 'esperando'} quemGera={carga.situacao === 'carregando' ? 'conferindo' : acesso?.so_presidencia ? 'presidencia' : 'secretaria'} />
           {vigente?.estado === 'ligada' && (
             <section className="bloco" aria-labelledby="titulo-arquivado">
               <h2 id="titulo-arquivado">Arquivado nesta ligação</h2>
               <ul className="linhas-com-icone">
-                <Linha icone="pedido">O cadastro que nasceu com a conta e o pedido de associação. Nada foi apagado.</Linha>
+                <Linha icone="pedido">O cadastro que nasceu com a conta{vigente.tem_pedido && ' e o pedido de associação'}. Nada foi apagado.</Linha>
               </ul>
               <Link to={`/ministros/${associado.pessoa_id}/acesso/arquivado`} className="botao botao-secundario botao-largo-celular acesso-botao">
                 Ver o cadastro arquivado
@@ -239,6 +246,7 @@ function OQueImpede() {
       <ul className="linhas-com-icone">
         <Linha icone="ministros">A conta já é de um associado, tem cargo, perfil, cobrança ou credencial.</Linha>
         <Linha icone="relogio">O pedido dela está na assembleia.</Linha>
+        <Linha icone="pedido">Ela tem inscrição em evento (a cancelada não impede), empréstimo ou pedido de assembleia.</Linha>
         <Linha icone="texto">Há um pedido de correção ou de privacidade sem resposta: responda primeiro.</Linha>
       </ul>
     </section>
@@ -255,6 +263,7 @@ function ContaECodigo({ acesso, vigente, pessoaId, nome }: { acesso: AcessoDaFic
         {esperando ? <Chip area="eventos">Esperando</Chip> : <Chip area="financas">Ligada</Chip>}
       </div>
       <PassosEmTrilho passos={linhaDoTempo(acesso.ligacoes, nome)} rotulo="A linha do tempo da conta" />
+      {esperando && acesso.ficha_impede.length > 0 && <MotivosQueImpedem motivos={acesso.ficha_impede} />}
       {esperando &&
         (acesso.so_presidencia ? (
           <FaixaDeAviso area="eventos" icone="cadeado">
@@ -263,14 +272,16 @@ function ContaECodigo({ acesso, vigente, pessoaId, nome }: { acesso: AcessoDaFic
         ) : (
           <>
             <div className="acoes">
-              <Link to={`/ministros/${pessoaId}/acesso/conta/${vigente.conta_id}`} className="botao botao-secundario botao-largo-celular acesso-botao">
-                Gerar outro código
-              </Link>
+              {acesso.ficha_impede.length === 0 && (
+                <Link to={`/ministros/${pessoaId}/acesso/conta/${vigente.conta_id}`} className="botao botao-secundario botao-largo-celular acesso-botao">
+                  Gerar outro código
+                </Link>
+              )}
               <Link to={`/ministros/${pessoaId}/acesso/desistir`} className="botao botao-secundario botao-largo-celular acesso-botao">
                 Desistir desta ligação
               </Link>
             </div>
-            <p className="detalhe">O código não aparece de novo. Gerar outro cancela o que foi mandado e pede nova conferência.</p>
+            {acesso.ficha_impede.length === 0 && <p className="detalhe">O código não aparece de novo. Gerar outro cancela o que foi mandado e pede nova conferência.</p>}
           </>
         ))}
     </>
@@ -278,7 +289,7 @@ function ContaECodigo({ acesso, vigente, pessoaId, nome }: { acesso: AcessoDaFic
 }
 
 /** O login de sempre: o código de primeiro acesso, ou o de nova senha para quem já entra. */
-function Login({ associado, esperando, soPresidencia }: { associado: Associado; esperando: boolean; soPresidencia: boolean }) {
+function Login({ associado, esperando, quemGera }: { associado: Associado; esperando: boolean; quemGera: 'secretaria' | 'presidencia' | 'conferindo' }) {
   const linhas = [
     ['Telefone', associado.telefone && telefoneFormatado(associado.telefone)],
     ['E-mail', associado.email],
@@ -301,7 +312,10 @@ function Login({ associado, esperando, soPresidencia }: { associado: Associado; 
       </dl>
       {esperando ? (
         <p className="detalhe">Até ele digitar, a ficha e a conta continuam separadas.</p>
-      ) : soPresidencia ? (
+      ) : quemGera === 'conferindo' ? (
+        // quem dirige só a presidência atende: o botão espera a resposta, para não aparecer e sumir
+        <Carregando />
+      ) : quemGera === 'presidencia' ? (
         <p className="detalhe">O código {associado.tem_login ? 'de nova senha' : 'de primeiro acesso'} dele também só a presidência gera, como já é hoje.</p>
       ) : (
         <>

@@ -55,7 +55,7 @@ export function TenhoUmCodigo() {
   return <Digitar key={conta.pessoaId} conta={conta} />
 }
 
-type Situacao = { qual: 'digitar' } | { qual: 'erro' } | { qual: 'espera' } | { qual: 'conferir'; pedido: boolean }
+type Situacao = { qual: 'digitar' } | { qual: 'erro' } | { qual: 'espera' } | { qual: 'conferir'; pedido: boolean; fichaFora: boolean }
 
 function Digitar({ conta }: { conta: MinhaConta }) {
   const navegar = useNavigate()
@@ -113,12 +113,12 @@ function Digitar({ conta }: { conta: MinhaConta }) {
         navegar('/painel', { state: { ligada: dados, era: conta.pessoaId } satisfies DepoisDoCodigo })
         return recarregarConta()
       }
-      if (dados.situacao === 'conferir') return setSituacao({ qual: 'conferir', pedido: dados.pedido })
+      if (dados.situacao === 'conferir') return setSituacao({ qual: 'conferir', pedido: dados.pedido, fichaFora: dados.ficha_fora })
       if (dados.situacao === 'espera') setCodigo('')
       setSituacao({ qual: dados.situacao === 'espera' ? 'espera' : 'erro' })
     })
 
-  if (situacao.qual === 'conferir') return <FaleComASecretaria nome={conta.nome} whatsapp={whatsapp} pedido={situacao.pedido} />
+  if (situacao.qual === 'conferir') return <FaleComASecretaria nome={conta.nome} whatsapp={whatsapp} pedido={situacao.pedido} fichaFora={situacao.fichaFora} />
 
   const completo = codigoCompleto(codigo)
   const botaoUsar = (
@@ -234,9 +234,12 @@ function FalarComASecretaria({ whatsapp, mensagem, secundario = false, children 
   )
 }
 
-/** 13.16: o código é desta conta, mas algum dado mudou depois do preparo. A tela não diz qual. */
-function FaleComASecretaria({ nome, whatsapp, pedido }: { nome: string; whatsapp: string | null; pedido: boolean }) {
-  const mensagem = `Sou ${nome}. Usei o código, e o sistema pediu para a secretaria conferir de novo.`
+/**
+ * 13.16: o código é desta conta, mas algum dado mudou depois do preparo (a tela não diz qual), ou a ficha deixou de estar ativa
+ * (`fichaFora`: a pessoa foi desligada, e volta com um pedido de associação).
+ */
+function FaleComASecretaria({ nome, whatsapp, pedido, fichaFora }: { nome: string; whatsapp: string | null; pedido: boolean; fichaFora: boolean }) {
+  const mensagem = `Sou ${nome}. Usei o código, e o sistema ${fichaFora ? 'disse que a minha ficha não está ativa' : 'pediu para a secretaria conferir de novo'}.`
   const titulo = useRef<HTMLHeadingElement>(null)
   useEffect(() => titulo.current?.focus(), [])
   return (
@@ -245,9 +248,13 @@ function FaleComASecretaria({ nome, whatsapp, pedido }: { nome: string; whatsapp
       <div className="acesso-colunas">
         <section className="bloco digitar-codigo" aria-label="O que fazer">
           <FaixaDeAviso area="eventos" icone="relogio">
-            <strong>O código está certo, mas falta a secretaria conferir.</strong>
+            <strong>{fichaFora ? 'O código está certo, mas a sua ficha não está ativa no COMEP.' : 'O código está certo, mas falta a secretaria conferir.'}</strong>
           </FaixaDeAviso>
-          <p>Algum dado mudou depois que ela preparou o código. Por segurança, ela confere de novo e manda outro.</p>
+          <p>
+            {fichaFora
+              ? 'Por isso, esta conta não pode passar a abrir a ficha. Fale com a secretaria: ela explica o que fazer.'
+              : 'Algum dado mudou depois que ela preparou o código. Por segurança, ela confere de novo e manda outro.'}
+          </p>
           <FalarComASecretaria whatsapp={whatsapp} mensagem={mensagem}>
             <span>
               Falar <span className="so-computador">com a secretaria </span>pelo WhatsApp

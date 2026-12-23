@@ -19,6 +19,8 @@ export type LigacaoDaFicha = {
   preparada_por: string | null
   conferidos: CampoDaLigacao[]
   em_maos: boolean
+  /** a conta fez um pedido de associação */
+  tem_pedido: boolean
   expira_em: string
   ligado_em: string | null
   encerrada_em: string | null
@@ -64,9 +66,18 @@ export function mensagemDoCodigo(codigo: string, expiraEm: string): string {
   return `COMEP: o seu código é ${codigo}. Vale até ${formatarDataDeInstante(expiraEm)}. Entre no sistema com o e-mail e a senha que você já criou, toque em "Tenho um código" e cole o código. Não passe este código a ninguém.`
 }
 
-/** Por que a conta não pode ser ligada agora, e o que fazer (os motivos vêm do banco). */
+// o que só quem já tem vida no COMEP tem
+const DE_ASSOCIADO = ['perfis_acesso', 'mandatos', 'cobrancas', 'credenciais']
+
+/** Por que a conta não pode ser ligada agora, e o que fazer (os motivos vêm do banco: a ficha primeiro, e depois a conta). */
 export function motivosQueImpedem(motivos: readonly string[], numero: number | null, mesmoNome: boolean): { icone: 'relogio' | 'alerta' | 'texto'; forte: string; texto: string }[] {
   const ditos: ReturnType<typeof motivosQueImpedem> = []
+  if (motivos.includes('ficha_desligado')) {
+    ditos.push({ icone: 'alerta', forte: 'Esta ficha é de quem foi desligado do COMEP.', texto: 'Ela não recebe conta: para voltar, a pessoa faz um pedido de associação, e a assembleia decide. O pedido que já estiver em análise continua.' })
+  }
+  if (motivos.includes('ficha_falecido')) ditos.push({ icone: 'alerta', forte: 'Esta ficha é de um associado falecido.', texto: 'Ela não recebe conta. Confira se abriu a ficha certa.' })
+  // o motivo é a ficha: o que a conta tem não muda nada
+  if (ditos.length > 0) return ditos
   if (motivos.includes('associados')) {
     const quem = `Já é de outro associado${numero === null ? '' : ` (nº ${numeroDoRegistro(numero)})`}`
     ditos.push(mesmoNome ? { icone: 'alerta', forte: `${quem},`, texto: 'com o mesmo nome.' } : { icone: 'alerta', forte: `${quem}.`, texto: '' })
@@ -76,7 +87,16 @@ export function motivosQueImpedem(motivos: readonly string[], numero: number | n
   }
   if (motivos.includes('pedido_de_correcao_sem_resposta')) ditos.push({ icone: 'texto', forte: 'Há um pedido de correção sem resposta.', texto: 'Responda primeiro e volte aqui.' })
   if (motivos.includes('pedido_do_titular_sem_resposta')) ditos.push({ icone: 'texto', forte: 'Há um pedido de privacidade sem resposta.', texto: 'Responda primeiro e volte aqui.' })
-  if (ditos.length === 0) ditos.push({ icone: 'alerta', forte: 'Esta conta não pode ser ligada.', texto: 'Ela já tem cargo, perfil, cobrança ou credencial no COMEP.' })
+  if (motivos.includes('evento_inscricoes')) ditos.push({ icone: 'relogio', forte: 'A conta tem uma inscrição em evento.', texto: 'Combine com a pessoa, cancele a inscrição em Eventos e volte aqui. Depois, ela se inscreve de novo, se ainda houver prazo.' })
+  if (motivos.includes('emprestimos')) ditos.push({ icone: 'alerta', forte: 'A conta tem um pedido de empréstimo.', texto: 'Avise a coordenação do sistema.' })
+  if (motivos.includes('pedidos_age')) ditos.push({ icone: 'alerta', forte: 'A conta tem um pedido de assembleia.', texto: 'Avise a coordenação do sistema.' })
+  if (ditos.length === 0) {
+    ditos.push({
+      icone: 'alerta',
+      forte: 'Esta conta não pode ser ligada.',
+      texto: motivos.some((m) => DE_ASSOCIADO.includes(m)) ? 'Ela já tem cargo, perfil, cobrança ou credencial no COMEP.' : 'Ela já tem outros registros no COMEP. Avise a coordenação do sistema.',
+    })
+  }
   return ditos
 }
 

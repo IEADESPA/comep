@@ -8,7 +8,7 @@ import { after, afterEach, before, beforeEach, describe, it } from 'node:test'
 import { createElement as h, type ComponentType } from 'react'
 import type { Perfil } from '../../src/dados/perfis.ts'
 import type { ValorSessao } from '../../src/estado/contexto.ts'
-import { comTracos, lerCodigo, linhaDoTempo, mensagemDoCodigo, semConferir } from '../../src/utilitarios/ligacaoDeConta.ts'
+import { comTracos, lerCodigo, linhaDoTempo, mensagemDoCodigo, motivosQueImpedem, semConferir } from '../../src/utilitarios/ligacaoDeConta.ts'
 import type { endereco } from './apoio/abaDeMentira.ts'
 import { montar } from './apoio/montar.ts'
 import type { montarTela } from './apoio/reactDeMentira.ts'
@@ -33,7 +33,7 @@ const CONTA = {
 }
 const ESPERANDO = {
   id: 'l-1', estado: 'esperando', conta_id: 'c-1', conta_email: 'joao@exemplo.invalid', conta_criada_em: '2027-01-10T12:00:00Z',
-  preparada_em: '2027-01-15T13:12:00Z', preparada_por: 'Rute Fictícia', conferidos: ['nome_mae', 'telefone'], em_maos: false,
+  preparada_em: '2027-01-15T13:12:00Z', preparada_por: 'Rute Fictícia', conferidos: ['nome_mae', 'telefone'], em_maos: false, tem_pedido: true,
   expira_em: '2027-01-22T13:12:00Z', ligado_em: null as string | null, encerrada_em: null as string | null, encerrada_por: null as string | null,
 }
 const LIGADA = { ...ESPERANDO, estado: 'ligada', ligado_em: '2027-01-16T22:41:00Z' }
@@ -59,6 +59,18 @@ describe('os textos e o código', () => {
     assert.equal(semConferir({ nome: 'igual', cpf: 'so_na_conta', nome_mae: 'so_na_conta', nome_pai: 'vazio', telefone: 'so_no_cadastro', email: 'so_na_conta' }, true), 'o CPF, os nomes da mãe e do pai, o telefone e o e-mail')
     assert.equal(semConferir({ ...DADOS } as never, false), 'CPF e e-mail')
     assert.equal(semConferir({ nome: 'igual', cpf: 'igual', nome_mae: 'igual', nome_pai: 'difere', telefone: 'igual', email: 'igual' }, true), '')
+  })
+
+  it('cada motivo com o que fazer; o de quem já tem vida no COMEP só aparece para quem tem', () => {
+    const ditos = (...motivos: string[]) => motivosQueImpedem(motivos, null, false).map((m) => `${m.forte} ${m.texto}`)
+    assert.match(ditos('evento_inscricoes')[0], /^A conta tem uma inscrição em evento\. Combine com a pessoa, cancele a inscrição em Eventos e volte aqui\./)
+    assert.deepEqual(ditos('emprestimos'), ['A conta tem um pedido de empréstimo. Avise a coordenação do sistema.'])
+    assert.deepEqual(ditos('pedidos_age'), ['A conta tem um pedido de assembleia. Avise a coordenação do sistema.'])
+    assert.deepEqual(ditos('mandatos'), ['Esta conta não pode ser ligada. Ela já tem cargo, perfil, cobrança ou credencial no COMEP.'])
+    assert.deepEqual(ditos('tabela_nova'), ['Esta conta não pode ser ligada. Ela já tem outros registros no COMEP. Avise a coordenação do sistema.'])
+    // a ficha: um motivo só, seja o que for que a conta tenha
+    assert.match(ditos('ficha_desligado', 'evento_inscricoes').join(), /^Esta ficha é de quem foi desligado do COMEP\. .*a assembleia decide\. O pedido que já estiver em análise continua\.$/)
+    assert.deepEqual(ditos('ficha_falecido'), ['Esta ficha é de um associado falecido. Ela não recebe conta. Confira se abriu a ficha certa.'])
   })
 
   it('a linha do tempo diz quem ligou, o que conferiu, quem desistiu e o que venceu, da mais antiga para a mais nova', () => {
@@ -117,7 +129,7 @@ describe('"Tenho um código" nas telas', () => {
       if (caminho.startsWith(RPC)) mandou.push({ funcao: caminho.slice(RPC.length + 1), corpo })
       const dados = banco[caminho]
       if (dados instanceof Error) return json({ code: '42501', message: dados.message }, 403)
-      const valor = typeof dados === 'function' ? (dados as (c: object) => unknown)(corpo) : dados
+      const valor = await (typeof dados === 'function' ? (dados as (c: object) => unknown)(corpo) : dados)
       if (valor !== undefined) {
         const umSo = new Headers(init?.headers).get('accept')?.includes('object')
         return json(umSo && Array.isArray(valor) ? (valor[0] ?? null) : valor)
@@ -140,7 +152,7 @@ describe('"Tenho um código" nas telas', () => {
       tem_login: false, titulo: null, jubilado: false, pastor_presidente: false, categoria_contribuicao: 'nao_presidente',
     }
     banco = {
-      [`${RPC}/ligacoes_da_ficha`]: { so_presidencia: false, ligacoes: [] },
+      [`${RPC}/ligacoes_da_ficha`]: { so_presidencia: false, ficha_impede: [], ligacoes: [] },
       [`${RPC}/contas_para_ligar`]: [CONTA],
       [`${RPC}/preparar_ligacao`]: { situacao: 'confirmar', campos: ['nome_mae', 'telefone'], dados: DADOS, valores: VALORES },
       [`${RPC}/minhas_preferencias_avisos`]: { ativou_em: '2026-12-01T12:00:00Z', recusou_em: null, tipos_desligados: [], silencio_noite: true, aparelhos: [] },
@@ -213,12 +225,44 @@ describe('"Tenho um código" nas telas', () => {
     })
 
     it('quem dirige, para a secretaria: nenhum botão de ligar nem de gerar código', async () => {
-      banco[`${RPC}/ligacoes_da_ficha`] = { so_presidencia: true, ligacoes: [] }
+      banco[`${RPC}/ligacoes_da_ficha`] = { so_presidencia: true, ficha_impede: [], ligacoes: [] }
       banco['/rest/v1/vw_mandatos'] = [{ cargo: 'segundo_tesoureiro' }]
       await abrir('DetalheMinistro', 'acesso')
       mostra('2º tesoureiro', 'João tem cargo na diretoria: só a presidência liga a conta e gera o código.', 'também só a presidência gera')
       naoMostra('Gerar código')
       assert.ok(!links().some((l) => l.includes('/acesso/conta/')))
+    })
+
+    it('enquanto a resposta não chega, o botão do código não aparece: quem dirige, só a presidência atende', async () => {
+      let responder = () => {}
+      const espera = new Promise<void>((pronto) => (responder = pronto))
+      banco[`${RPC}/ligacoes_da_ficha`] = espera.then(() => ({ so_presidencia: true, ficha_impede: [], ligacoes: [] }))
+      await abrir('DetalheMinistro', 'acesso')
+      mostra('Login no sistema', 'Carregando…')
+      naoMostra('Gerar código')
+      responder()
+      await andar()
+      mostra('também só a presidência gera')
+      naoMostra('Gerar código', 'Carregando…')
+    })
+
+    it('a ficha de quem foi desligado: o motivo no lugar da procura, sem procurar nem ligar', async () => {
+      associado.situacao = 'desligado'
+      banco[`${RPC}/ligacoes_da_ficha`] = { so_presidencia: false, ficha_impede: ['ficha_desligado'], ligacoes: [] }
+      await abrir('DetalheMinistro', 'acesso')
+      mostra('Já abriu uma conta no site?', 'Esta ficha é de quem foi desligado do COMEP.', 'a assembleia decide')
+      naoMostra('Nenhuma conta achada', 'Achou')
+      assert.equal(ultimo('contas_para_ligar'), undefined)
+      tela.desmontar()
+      // desligado com o código já mandado: só dá para desistir
+      banco[`${RPC}/ligacoes_da_ficha`] = { so_presidencia: false, ficha_impede: ['ficha_desligado'], ligacoes: [ESPERANDO] }
+      await abrir('DetalheMinistro', 'acesso')
+      mostra('Esta ficha é de quem foi desligado do COMEP.', 'Desistir desta ligação')
+      naoMostra('Gerar outro código')
+      tela.desmontar()
+      banco[`${RPC}/preparar_ligacao`] = { situacao: 'impedida', motivos: ['ficha_desligado'] }
+      await abrir('ConferirConta')
+      mostra('Esta conta não pode ser ligada agora', 'Esta ficha é de quem foi desligado do COMEP.')
     })
 
     it('a procura que falha não tira o código de sempre, e avisa', async () => {
@@ -237,6 +281,7 @@ describe('"Tenho um código" nas telas', () => {
     it('nada vem marcado; o botão só acende com cada dado diferente e a confirmação, e o código vai para o telefone da ficha', async () => {
       banco[`${RPC}/preparar_ligacao`] = pronta
       await abrir('ConferirConta')
+      mostra('Depois que ele digitar o código, você pode anotar na ficha o que está só na conta. O CPF, peça a ele.')
       mostra('É a mesma pessoa?', 'Confira os 2 dados diferentes e confirme com João. Só depois o código sai.', '•••.456.789-••', 'O CPF e o e-mail não deu para conferir')
       assert.deepEqual(ultimo('preparar_ligacao'), { p_pessoa_id: 'p-1', p_conta_id: 'c-1', p_conferidas: [], p_confirmo_a_pessoa: false, p_em_maos: false })
       assert.ok(tela.botao(`${GERAR} · faltam 3 marcas`).props.disabled)
@@ -272,7 +317,8 @@ describe('"Tenho um código" nas telas', () => {
       banco[`${RPC}/preparar_ligacao`] = (corpo: Record<string, unknown>) =>
         corpo.p_confirmo_a_pessoa ? pronta(corpo) : { situacao: 'confirmar', campos: ['cpf'], dados, valores: { ...VALORES, cpf: { ficha: '•••.222.333-••', conta: '•••.456.789-••' } } }
       await abrir('ConferirConta')
-      mostra('O CPF é diferente. Quase sempre é outra pessoa.', '•••.222.333-••', 'corrija a ficha antes de ligar')
+      mostra('O CPF é diferente. Quase sempre é outra pessoa.', '•••.222.333-••', 'corrija a ficha só depois que ele digitar o código')
+      naoMostra('antes de ligar')
       assert.ok(tela.botao(`${GERAR} · falta o CPF`).props.disabled)
       await marcar(CONFIRMO_CPF)
       await tocar(GERAR)
@@ -336,7 +382,7 @@ describe('"Tenho um código" nas telas', () => {
 
   describe('13.17: a linha do tempo, a desistência e o cadastro arquivado', () => {
     it('esperando: o prazo, o "Gerar outro código" e o "Desistir"; o de primeiro acesso não aparece', async () => {
-      banco[`${RPC}/ligacoes_da_ficha`] = { so_presidencia: false, ligacoes: [ESPERANDO] }
+      banco[`${RPC}/ligacoes_da_ficha`] = { so_presidencia: false, ficha_impede: [], ligacoes: [ESPERANDO] }
       await abrir('DetalheMinistro', 'acesso')
       mostra('A conta e o código', 'Esperando', 'Falta João digitar o código', 'Até ele digitar, a ficha e a conta continuam separadas.')
       assert.ok(links().includes('/ministros/p-1/acesso/conta/c-1') && links().includes('/ministros/p-1/acesso/desistir'))
@@ -344,7 +390,7 @@ describe('"Tenho um código" nas telas', () => {
     })
 
     it('desistir: manda a ligação que espera e volta para a ficha; se a pessoa já digitou, diz', async () => {
-      banco[`${RPC}/ligacoes_da_ficha`] = { so_presidencia: false, ligacoes: [ESPERANDO] }
+      banco[`${RPC}/ligacoes_da_ficha`] = { so_presidencia: false, ficha_impede: [], ligacoes: [ESPERANDO] }
       banco[`${RPC}/desistir_ligacao`] = { situacao: 'desistida' }
       await abrir('DesistirDaLigacao')
       mostra('Desistir de ligar esta conta?', 'Rute Fictícia, em 15/01/2027')
@@ -361,16 +407,16 @@ describe('"Tenho um código" nas telas', () => {
     })
 
     it('sem ligação esperando, a página de desistir não tem o botão', async () => {
-      banco[`${RPC}/ligacoes_da_ficha`] = { so_presidencia: false, ligacoes: [LIGADA] }
+      banco[`${RPC}/ligacoes_da_ficha`] = { so_presidencia: false, ficha_impede: [], ligacoes: [LIGADA] }
       await abrir('DesistirDaLigacao')
       naoMostra('Sim, desistir')
     })
 
     it('ligada: a linha do tempo, o código de nova senha e o "Ver o cadastro arquivado", que é só de consulta', async () => {
       associado.tem_login = true
-      banco[`${RPC}/ligacoes_da_ficha`] = { so_presidencia: false, ligacoes: [LIGADA] }
+      banco[`${RPC}/ligacoes_da_ficha`] = { so_presidencia: false, ficha_impede: [], ligacoes: [LIGADA] }
       await abrir('DetalheMinistro', 'acesso')
-      mostra('Ligada', 'João digitou o código', 'Arquivado nesta ligação')
+      mostra('Ligada', 'João digitou o código', 'Arquivado nesta ligação', 'O cadastro que nasceu com a conta e o pedido de associação. Nada foi apagado.')
       assert.ok(links().includes('/ministros/p-1/acesso/arquivado'))
       assert.equal(tela.botoes('Gerar código para nova senha').length, 1)
       tela.desmontar()
@@ -382,6 +428,14 @@ describe('"Tenho um código" nas telas', () => {
       await abrir('CadastroArquivado')
       mostra('Só para consulta.', 'nº 0063', '•••.456.789-••', 'encerrado em 16/01/2027 como desistência', 'A foto e o documento do título que ele mandou.', 'aceito em 10/01/2027')
       assert.equal(tela.achar((n) => ['input', 'button', 'form'].includes(String(n.tipo))).length, 0)
+    })
+
+    it('ligada, sem pedido de associação: o arquivado não fala dele', async () => {
+      associado.tem_login = true
+      banco[`${RPC}/ligacoes_da_ficha`] = { so_presidencia: false, ficha_impede: [], ligacoes: [{ ...LIGADA, tem_pedido: false }] }
+      await abrir('DetalheMinistro', 'acesso')
+      mostra('O cadastro que nasceu com a conta. Nada foi apagado.')
+      naoMostra('pedido de associação')
     })
 
     it('quem tem login e nunca foi ligado vê a aba como antes', async () => {
@@ -438,13 +492,21 @@ describe('"Tenho um código" nas telas', () => {
     })
 
     it('certo, mas algum dado mudou: fale com a secretaria, com a mensagem escrita; nada muda na conta', async () => {
-      await usar({ situacao: 'conferir', pedido: true })
+      await usar({ situacao: 'conferir', pedido: true, ficha_fora: false })
       mostra('O código está certo, mas falta a secretaria conferir.', '"Sou João Batista Fictício. Usei o código, e o sistema pediu para a secretaria conferir de novo."', 'O seu pedido de associação continua como estava.')
       assert.ok(links().some((l) => l.startsWith('https://wa.me/5594900009999') && decodeURIComponent(l).includes('Usei o código')))
       assert.equal(recarregou, 0)
       tela.desmontar()
-      await usar({ situacao: 'conferir', pedido: false })
+      await usar({ situacao: 'conferir', pedido: false, ficha_fora: false })
       naoMostra('O seu pedido de associação')
+    })
+
+    it('certo, mas a ficha não está mais ativa: o motivo, e o pedido continua', async () => {
+      await usar({ situacao: 'conferir', pedido: true, ficha_fora: true })
+      mostra('O código está certo, mas a sua ficha não está ativa no COMEP.', 'O seu pedido de associação continua como estava.')
+      mostra('"Sou João Batista Fictício. Usei o código, e o sistema disse que a minha ficha não está ativa."')
+      naoMostra('Algum dado mudou', 'manda outro')
+      assert.equal(recarregou, 0)
     })
 
     it('ligada: vai para o Início com a resposta e busca o cadastro de novo', async () => {

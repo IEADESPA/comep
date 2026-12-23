@@ -23,7 +23,7 @@ type Preparo = {
   valores?: Valores
   motivos?: string[]
 }
-type Uso = { situacao: 'ligada' | 'invalido' | 'conferir' | 'espera'; pessoa_id?: string; nome?: string; numero?: number; pedido?: boolean }
+type Uso = { situacao: 'ligada' | 'invalido' | 'conferir' | 'espera'; pessoa_id?: string; nome?: string; numero?: number; pedido?: boolean; ficha_fora?: boolean }
 type Conta = { conta_id: string; nome: string; numero: number | null; dados: Comparado; impedimentos: string[]; pedido: string | null }
 type Ligacao = {
   id: string
@@ -35,6 +35,7 @@ type Ligacao = {
   preparada_por: string | null
   conferidos: string[]
   em_maos: boolean
+  tem_pedido: boolean
   expira_em: string
   ligado_em: string | null
   encerrada_em: string | null
@@ -79,7 +80,7 @@ describe('"Tenho um código": a secretaria liga antes, a pessoa só digita', () 
   const prepararInteiro = (cadastro: string, conta: string, conferidas: string[] | null, confirmo: boolean | null, emMaos: boolean | null, quem: string | null = secretaria) =>
     chamar<Preparo>(quem, 'select public.preparar_ligacao($1, $2, $3, $4, $5) as v', cadastro, conta, conferidas, confirmo, emMaos)
   const historia = (cadastro: string | null, quem: string | null = secretaria) =>
-    chamar<{ so_presidencia: boolean; ligacoes: Ligacao[] }>(quem, 'select public.ligacoes_da_ficha($1) as v', cadastro)
+    chamar<{ so_presidencia: boolean; ficha_impede: string[]; ligacoes: Ligacao[] }>(quem, 'select public.ligacoes_da_ficha($1) as v', cadastro)
   const arquivado = (ligacao: string | null, quem: string | null = secretaria) => chamar<Arquivado>(quem, 'select public.cadastro_arquivado($1) as v', ligacao)
   const usar = (login: string | null, codigo: string | null) => chamar<Uso>(login, 'select public.usar_codigo_ligado($1) as v', codigo)
   const desistir = (ligacao: string | null, quem: string | null = secretaria) =>
@@ -369,7 +370,7 @@ describe('"Tenho um código": a secretaria liga antes, a pessoa só digita', () 
       const c = await pronto()
       await db.query("update public.pessoas set telefone = '(94) 90000-5555' where id = $1", [c.cadastro])
       await db.query("update public.pessoas set telefone = '(94) 90000-6666' where id = $1", [c.conta])
-      assert.deepEqual(await usar(c.login, c.codigo), { situacao: 'conferir', pedido: false })
+      assert.deepEqual(await usar(c.login, c.codigo), { situacao: 'conferir', pedido: false, ficha_fora: false })
       await nadaMudou(c)
       const r = await preparar(c.cadastro, c.conta, ['telefone'])
       assert.equal((await usar(c.login, r.codigo!)).situacao, 'ligada')
@@ -647,8 +648,69 @@ describe('"Tenho um código": a secretaria liga antes, a pessoa só digita', () 
       assert.ok(a.pedido!.enviado_em && a.pedido!.decisao_em && a.termo_em && a.arquivado_em && a.aberto_em)
       const sem = await pronto()
       await usar(sem.login, sem.codigo)
+      assert.equal((await historia(sem.cadastro)).ligacoes[0].tem_pedido, false)
       const vazio = await arquivado(await ligacaoDe(sem.codigo))
       assert.deepEqual([vazio.pedido, vazio.tem_foto, vazio.tem_documento, vazio.termo_em], [null, false, false, null])
+    })
+  })
+
+  // Até a coordenação decidir outra coisa: a ficha de quem foi desligado, ou faleceu, não recebe conta (o_que_impede_a_ficha)
+  describe('a ficha de quem foi desligado, ou faleceu', () => {
+    const mudar = (cadastro: string, situacao: string) => db.query('update public.associados set situacao = $2::public.situacao_associado where pessoa_id = $1', [cadastro, situacao])
+
+    for (const situacao of ['desligado', 'falecido']) {
+      it(`${situacao}: não se liga, nem no preparo nem com o código já na mão, e o pedido em análise continua`, async () => {
+        const c = await caso()
+        const pedido = await pedirAssociacao(c.login)
+        const oPedido = async () => (await db.query('select * from public.pedidos_associacao where id = $1', [pedido])).rows
+        const antes = await oPedido()
+        const { codigo } = await preparar(c.cadastro, c.conta)
+        assert.deepEqual((await historia(c.cadastro)).ficha_impede, [])
+        await mudar(c.cadastro, situacao)
+        // a pessoa digita: a tela diz que a ficha não está mais ativa, e nada muda
+        assert.deepEqual(await usar(c.login, codigo!), { situacao: 'conferir', pedido: true, ficha_fora: true })
+        await nadaMudou(c)
+        assert.deepEqual(await oPedido(), antes)
+        // a secretaria: o motivo, sem a comparação e sem código novo
+        const motivo = [`ficha_${situacao}`]
+        for (const quem of [secretaria, presidencia]) assert.deepEqual(await preparar(c.cadastro, c.conta, [], quem), { situacao: 'impedida', motivos: motivo })
+        assert.deepEqual((await historia(c.cadastro)).ficha_impede, motivo)
+        assert.deepEqual((await contas(c.cadastro))[0].impedimentos, motivo)
+        assert.equal(await um('select count(*)::int as v from public.codigos_acesso where pessoa_id = $1', c.cadastro), 1)
+        // e o pedido segue o caminho de sempre: a pessoa ainda pode desistir dele, e pedir de novo
+        await chamar(c.login, "update public.pedidos_associacao set situacao = 'desistiu' where id = $1 returning id as v", pedido)
+        assert.ok(await pedirAssociacao(c.login))
+      })
+    }
+
+    it('quem voltou, com a ficha ativa de novo, pode ser ligado', async () => {
+      const c = await caso()
+      await mudar(c.cadastro, 'desligado')
+      assert.equal((await preparar(c.cadastro, c.conta)).situacao, 'impedida')
+      await db.exec('set session_replication_role = replica')
+      await mudar(c.cadastro, 'ativo')
+      await db.exec('set session_replication_role = origin')
+      const r = await preparar(c.cadastro, c.conta)
+      assert.equal((await usar(c.login, r.codigo!)).situacao, 'ligada')
+    })
+  })
+
+  // o caminho que a tela de conferir ensina: o CPF que está só na conta, ou o errado da ficha, se acerta depois do código
+  describe('acertar o CPF da ficha', () => {
+    const gravarCpf = (cadastro: string, cpf: string) => chamar<string | null>(secretaria, 'select public.gravar_identidade($1, $2) as v', cadastro, { cpf })
+
+    it('antes de a pessoa digitar, o CPF da conta não entra na ficha; depois, entra', async () => {
+      for (const [daFicha, daConta] of [[null, '10020030088'], ['20030040094', '30040050009']]) {
+        const c = await caso()
+        await db.query('update public.pessoas set cpf = $2 where id = $1', [c.cadastro, daFicha])
+        await db.query('update public.pessoas set cpf = $2 where id = $1', [c.conta, daConta])
+        assert.equal(await gravarCpf(c.cadastro, daConta), 'cpf_repetido')
+        const r = await preparar(c.cadastro, c.conta, ['cpf'])
+        assert.equal(await gravarCpf(c.cadastro, daConta), 'cpf_repetido')
+        assert.equal((await usar(c.login, r.codigo!)).situacao, 'ligada')
+        assert.notEqual(await gravarCpf(c.cadastro, daConta), 'cpf_repetido')
+        assert.equal(await um('select cpf as v from public.pessoas where id = $1', c.cadastro), daConta)
+      }
     })
   })
 
@@ -669,6 +731,7 @@ describe('"Tenho um código": a secretaria liga antes, a pessoa só digita', () 
         await db.exec('set session_replication_role = origin')
         const u = await usar(c.login, r.codigo!)
         assert.deepEqual([u.situacao, u.pedido], [uso, true], situacao)
+        assert.equal((await historia(c.cadastro)).ligacoes[0].tem_pedido, true)
         assert.equal(await um('select situacao as v from public.pedidos_associacao where id = $1', pedido), depois)
         assert.equal(await pessoaDe(c.login), uso === 'ligada' ? c.cadastro : c.conta)
       }
@@ -744,6 +807,26 @@ describe('"Tenho um código": a secretaria liga antes, a pessoa só digita', () 
       await impedida(m, 'mandatos')
     })
 
+    it('a inscrição em evento impede; cancelada, não impede mais, e fica guardada com a conta', async () => {
+      const c = await caso()
+      // sem os gatilhos: a inscrição de verdade tem os testes dela
+      await db.exec('set session_replication_role = replica')
+      const evento = await um<string>("insert into public.eventos (titulo, inicio) values ('Evento Fictício', now() + interval '9 days') returning id as v")
+      const inscricao = await um<string>(
+        `insert into public.evento_inscricoes (evento_id, numero, nome, telefone, situacao, valor, aceite_em, aceite_texto, pessoa_id)
+         values ($1, 1, 'Inscrição Fictícia', '94900000000', 'confirmada', 0, now(), 'Aceito', $2) returning id as v`,
+        evento,
+        c.conta,
+      )
+      await db.exec('set session_replication_role = origin')
+      await impedida(c, 'evento_inscricoes')
+      await chamar(secretaria, "select public.cancelar_inscricao($1, 'Não vai mais') as v", inscricao)
+      const r = await preparar(c.cadastro, c.conta)
+      assert.equal(r.situacao, 'pronta')
+      assert.equal((await usar(c.login, r.codigo!)).situacao, 'ligada')
+      assert.equal(await um('select pessoa_id as v from public.evento_inscricoes where id = $1', inscricao), c.conta)
+    })
+
     it('uma tabela nova que aponte para a pessoa impede sozinha, até alguém decidir o que fazer com ela', async () => {
       const c = await caso()
       await db.exec('create table public.novidade_ficticia (id int primary key, dono uuid references public.pessoas (id))')
@@ -786,7 +869,7 @@ describe('"Tenho um código": a secretaria liga antes, a pessoa só digita', () 
     it('o que mudou depois do preparo também segura: a conta virou associada', async () => {
       const c = await pronto()
       await db.query("insert into public.associados (pessoa_id, forma_admissao) values ($1, 'cadastro_inicial')", [c.conta])
-      assert.deepEqual(await usar(c.login, c.codigo), { situacao: 'conferir', pedido: false })
+      assert.deepEqual(await usar(c.login, c.codigo), { situacao: 'conferir', pedido: false, ficha_fora: false })
       await nadaMudou(c)
     })
   })

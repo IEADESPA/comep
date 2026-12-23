@@ -11,6 +11,10 @@
 -- dirigir perde o que estava pendente), só que não serve no Primeiro acesso: a porta única é interno.codigo_valido.
 -- =====================================================================
 
+-- A regra dos arquivos e as chaves pedem as tabelas só para si por um instante. Se alguma estiver ocupada, a migração desiste em 5 s, sem
+-- mudar nada, e é só repetir: assim, quem está usando o sistema não fica esperando atrás dela.
+set local lock_timeout = '5s';
+
 
 -- ---------------------------------------------------------------------
 -- 1. As tabelas (a volta desta migração as deixa no lugar se já tiverem linhas: por isso o "if not exists")
@@ -94,6 +98,20 @@ $$;
 -- 3. As conferências
 -- ---------------------------------------------------------------------
 
+-- O que impede pela ficha: a de quem foi desligado, ou faleceu, não recebe conta. O desligado volta pela assembleia, com um pedido de
+-- associação (PROJETO.md, seção 4.2), e quem está ligado à ficha antiga não consegue fazer o pedido.
+-- A regra mora só aqui: o preparo, o código e a tela perguntam a esta função. Lista vazia = pode.
+create function interno.o_que_impede_a_ficha(p_pessoa_id uuid)
+returns text[]
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select case when bool_or(a.situacao = 'ativo') is not false then '{}' else array_agg(distinct 'ficha_' || a.situacao) end
+  from public.associados a where a.pessoa_id = p_pessoa_id and a.arquivado_em is null;
+$$;
+
 -- O que impede de arquivar a conta. Lista vazia = pode.
 -- Só passa a conta que a própria pessoa abriu e que ainda não tem vida no COMEP: qualquer linha dela numa tabela que não
 -- esteja na lista abaixo impede, também a arquivada e a de uma tabela que ainda vai nascer.
@@ -107,7 +125,7 @@ as $$
 declare
   -- o que a conta aberta pode ter e fica guardado no cadastro arquivado
   v_fica    constant text[] := array[
-    'codigos_acesso.pessoa_id', 'inscricoes_push.pessoa_id', 'ligacoes_cadastro.conta_pessoa_id', 'notas_da_secretaria.pessoa_id',
+    'codigos_acesso.pessoa_id', 'evento_inscricoes.pessoa_id', 'inscricoes_push.pessoa_id', 'ligacoes_cadastro.conta_pessoa_id', 'notas_da_secretaria.pessoa_id',
     'notificacao_preferencias.pessoa_id', 'notificacoes.pessoa_id', 'pedidos_associacao.decisao_por', 'pedidos_associacao.pessoa_id',
     'pedidos_correcao.pedido_por', 'pedidos_correcao.pessoa_id', 'pedidos_titular.pessoa_id', 'privacidade_escolhas.pessoa_id',
     'tentativas_cpf.pessoa_id', 'termo_aceites.pessoa_id', 'termo_adiamentos.pessoa_id'];
@@ -130,6 +148,10 @@ begin
   if exists (select 1 from public.pedidos_correcao c
              where p_conta_id in (c.pessoa_id, c.pedido_por) and c.situacao = 'pendente' and c.arquivado_em is null) then
     v_impede := v_impede || 'pedido_de_correcao_sem_resposta'::text;
+  end if;
+  -- a inscrição em evento cancelada fica guardada com a conta; a que vale impede
+  if exists (select 1 from public.evento_inscricoes i where i.pessoa_id = p_conta_id and i.situacao <> 'cancelada') then
+    v_impede := v_impede || 'evento_inscricoes'::text;
   end if;
   for v_coluna in
     select k.conrelid::regclass as onde, r.relname::text as tabela, a.attname::text as coluna
@@ -231,7 +253,7 @@ begin
       'conta_id', x.id, 'nome', x.nome, 'email', x.email, 'criada_em', x.criado_em, 'dados', x.dados,
       'numero', (select a.numero_registro from public.associados a
                  where a.pessoa_id = x.id and a.arquivado_em is null order by a.criado_em desc limit 1),
-      'impedimentos', to_jsonb(interno.o_que_impede_ligar(x.id)),
+      'impedimentos', to_jsonb(interno.o_que_impede_a_ficha(v.id) || interno.o_que_impede_ligar(x.id)),
       'pedido', (select a.situacao from public.pedidos_associacao a
                  where a.pessoa_id = x.id and a.arquivado_em is null order by a.criado_em desc limit 1)
     ) order by (select count(*) from jsonb_each_text(x.dados) where value = 'igual') desc, x.criado_em desc), '[]')
@@ -248,7 +270,7 @@ $$;
 
 -- ---------------------------------------------------------------------
 -- 5. A secretaria liga a conta ao cadastro e recebe o código para mandar
---    { situacao: 'impedida', motivos }
+--    { situacao: 'impedida', motivos }: pela ficha (o_que_impede_a_ficha) ou pela conta (o_que_impede_ligar)
 --    { situacao: 'confirmar', campos, dados, valores }: falta a secretaria conferir os dados que brigam (campos, que voltam em
 --      p_conferidas) ou dizer que confirmou, por outro meio, que é a mesma pessoa (p_confirmo_a_pessoa). Essa confirmação é
 --      pedida sempre, ainda que tudo bata. dados = interno.comparar_cadastros, com o que não deu para comparar; valores = o
@@ -285,7 +307,7 @@ begin
       using errcode = '42501';
   end if;
 
-  v_impede := interno.o_que_impede_ligar(p_conta_id);
+  v_impede := interno.o_que_impede_a_ficha(p_pessoa_id) || interno.o_que_impede_ligar(p_conta_id);
   if cardinality(v_impede) > 0 then
     return jsonb_build_object('situacao', 'impedida', 'motivos', v_impede);
   end if;
@@ -360,8 +382,8 @@ begin
 end;
 $$;
 
--- A linha do tempo da ficha: { so_presidencia, ligacoes }, a mais nova primeiro. so_presidencia: a pessoa dirige, e quem está
--- olhando não é da presidência. O código nunca aparece de novo.
+-- A linha do tempo da ficha: { so_presidencia, ficha_impede, ligacoes }, a mais nova primeiro. so_presidencia: a pessoa dirige, e quem
+-- está olhando não é da presidência. ficha_impede: interno.o_que_impede_a_ficha. O código nunca aparece de novo.
 create function interno.ligacoes_da_ficha(p_pessoa_id uuid)
 returns jsonb
 language plpgsql
@@ -378,6 +400,7 @@ begin
   end if;
   return jsonb_build_object(
     'so_presidencia', interno.tem_poder_de_direcao(p_pessoa_id) and (select interno.tenho_perfil('presidencia')) is not true,
+    'ficha_impede', to_jsonb(interno.o_que_impede_a_ficha(p_pessoa_id)),
     'ligacoes', (
       select coalesce(jsonb_agg(jsonb_build_object(
         'id', l.id, 'estado', e.estado,
@@ -385,6 +408,7 @@ begin
         'preparada_em', l.criado_em,
         'preparada_por', (select q.nome from public.pessoas q where q.usuario_id = l.criado_por limit 1),
         'conferidos', l.divergencias, 'em_maos', l.em_maos,
+        'tem_pedido', exists (select 1 from public.pedidos_associacao d where d.pessoa_id = a.id),
         'expira_em', k.expira_em, 'ligado_em', l.ligado_em,
         'encerrada_em', case e.estado when 'vencida' then k.expira_em when 'trocada' then k.arquivado_em else l.arquivado_em end,
         'encerrada_por', (select q.nome from public.pessoas q where q.usuario_id = l.desistiu_por limit 1)
@@ -445,8 +469,9 @@ $$;
 -- 6. A pessoa digita o código
 --    { situacao: 'invalido' }: não existe, venceu, já foi usado, foi trocado ou não é desta conta. Sempre a mesma resposta.
 --    { situacao: 'espera' }: no quinto erro em 15 minutos, e daí até eles passarem, também para o código certo.
---    { situacao: 'conferir', pedido }: é desta conta, mas algo mudou depois do preparo; a secretaria confere e prepara de novo.
---      pedido = há um pedido de associação esperando a resposta, que continua como estava.
+--    { situacao: 'conferir', pedido, ficha_fora }: é desta conta, mas algo mudou depois do preparo; a secretaria confere e prepara
+--      de novo. pedido = há um pedido de associação esperando a resposta, que continua como estava. ficha_fora = a ficha é de quem foi
+--      desligado, ou faleceu (o_que_impede_a_ficha).
 --    { situacao: 'ligada', pessoa_id, nome, numero, pedido }: pedido = havia um pedido de associação aberto, encerrado aqui.
 -- ---------------------------------------------------------------------
 create function interno.usar_codigo_ligado(p_codigo text)
@@ -461,6 +486,7 @@ declare
   v_nome    text;
   v_pedido  boolean;
   v_erros   integer;
+  v_fora    boolean;
 begin
   if v_usuario is null then
     raise exception 'Entre no sistema para usar o código.' using errcode = '42501';
@@ -488,7 +514,10 @@ begin
     -- a ordem das outras funções: o pedido de associação (quem decide na assembleia), os cadastros e a trava do código. Assim
     -- o pedido não vai para a assembleia no meio, e o que vale é conferido depois das travas
     perform 1 from public.pedidos_associacao where pessoa_id = v.conta_pessoa_id order by id for update;
-    perform 1 from public.pessoas where id in (v.pessoa_id, v.conta_pessoa_id) order by id for update;
+    perform 1 from public.pessoas where id in (v.pessoa_id, v.conta_pessoa_id) order by id for no key update;
+    -- na conta, nada entra enquanto ela é conferida e arquivada. No cadastro, "no key" deixa passar quem só aponta para ele: quem gera um
+    -- código comum pega a trava do código antes de apontar, e com ele barrado os dois esperariam um pelo outro
+    perform 1 from public.pessoas where id = v.conta_pessoa_id for update;
     perform pg_advisory_xact_lock(hashtext('codigo_acesso'), hashtext(v.pessoa_id::text));
   end if;
   if exists (
@@ -506,9 +535,10 @@ begin
     return jsonb_build_object('situacao', case when v_erros = 4 then 'espera' else 'invalido' end);
   end if;
 
-  if cardinality(interno.o_que_impede_ligar(v.conta_pessoa_id)) > 0
+  v_fora := cardinality(interno.o_que_impede_a_ficha(v.pessoa_id)) > 0;
+  if v_fora or cardinality(interno.o_que_impede_ligar(v.conta_pessoa_id)) > 0
      or not interno.campos_que_brigam(interno.comparar_cadastros(v.conta_pessoa_id, v.pessoa_id)) <@ v.divergencias then
-    return jsonb_build_object('situacao', 'conferir', 'pedido', exists (
+    return jsonb_build_object('situacao', 'conferir', 'ficha_fora', v_fora, 'pedido', exists (
       select 1 from public.pedidos_associacao
       where pessoa_id = v.conta_pessoa_id and situacao in ('enviado', 'pendencia', 'aguardando_assembleia') and arquivado_em is null));
   end if;
@@ -1046,6 +1076,7 @@ returns jsonb language sql security invoker set search_path = '' as $$ select in
 create function public.usar_codigo_ligado(p_codigo text)
 returns jsonb language sql security invoker set search_path = '' as $$ select interno.usar_codigo_ligado(p_codigo); $$;
 
+revoke all on function interno.o_que_impede_a_ficha(uuid) from public;
 revoke all on function interno.o_que_impede_ligar(uuid) from public;
 revoke all on function interno.comparar_cadastros(uuid, uuid) from public;
 revoke all on function interno.campos_que_brigam(jsonb) from public;

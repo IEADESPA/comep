@@ -21,6 +21,8 @@ export type ContaAchada = {
 export type AcessoDaFicha = {
   /** a pessoa dirige, e quem está olhando não é da presidência: só ela liga e gera o código */
   so_presidencia: boolean
+  /** a ficha não recebe conta, e por quê: a pessoa foi desligada, ou faleceu (vazio: recebe) */
+  ficha_impede: string[]
   /** a mais nova primeiro */
   ligacoes: LigacaoDaFicha[]
 }
@@ -53,7 +55,7 @@ export type CadastroArquivado = {
 /** Depois do código certo: a ficha que a conta passou a abrir. */
 export type ContaLigada = { situacao: 'ligada'; pessoa_id: string; nome: string; numero: number | null; pedido: boolean }
 
-export type RespostaDoCodigo = { situacao: 'invalido' } | { situacao: 'espera' } | { situacao: 'conferir'; pedido: boolean } | ContaLigada
+export type RespostaDoCodigo = { situacao: 'invalido' } | { situacao: 'espera' } | { situacao: 'conferir'; pedido: boolean; ficha_fora: boolean } | ContaLigada
 
 export async function acessoDaFicha(pessoaId: string): Promise<Resultado<AcessoDaFicha>> {
   const { data, error } = await cliente().rpc('ligacoes_da_ficha', { p_pessoa_id: pessoaId })

@@ -299,7 +299,7 @@ function Conferir({
               <br />
             </>
           )}
-          {temTelefone ? `Fale com ${nome} pelo telefone da ficha` : `Fale com ${nome} pessoalmente`} e peça o CPF dele. Se o errado for o da ficha, corrija a ficha antes de ligar.
+          {temTelefone ? `Fale com ${nome} pelo telefone da ficha` : `Fale com ${nome} pessoalmente`} e peça o CPF dele. Se o errado for o da ficha, corrija a ficha só depois que ele digitar o código: antes, o sistema não aceita o mesmo CPF em dois cadastros.
         </>
       ) : (
         <ComoConfirmar dados={dados} email={valores.email.conta} nome={nome} soONome={soONome} temTelefone={temTelefone} larga={larga} />
@@ -400,7 +400,7 @@ function Conferir({
       </div>
       {comDica && (
         <NotaComIcone icone="texto">
-          Depois de ligar, fica valendo a ficha da secretaria. Da conta, só o e-mail passa, porque é com ele que {nome} entra. O que está só na conta, como o CPF, você pode anotar na ficha.
+          Depois de ligar, fica valendo a ficha da secretaria. Da conta, só o e-mail passa, porque é com ele que {nome} entra. Depois que ele digitar o código, você pode anotar na ficha o que está só na conta. O CPF, peça a ele.
         </NotaComIcone>
       )}
     </>
