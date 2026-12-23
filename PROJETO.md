@@ -482,7 +482,7 @@ Segurança por **RLS (Row Level Security)**: as regras de "quem vê o quê" fica
    - os arquivos (Storage) vão num segundo pacote, também criptografado, com a impressão digital de cada um: fotos, comprovantes, atas e documentos das igrejas. Os documentos pessoais anexados às correções ficam de fora, porque são apagados 30 dias depois da resposta. O primeiro teste foi em 12/11/2026, com 100 arquivos do teste;
    - o passo a passo de restauração está no `comep-backups`, em `restauracao/COMO-RESTAURAR.md`.
 5. **Aviso anti-pausa** — funcionando desde 11/11/2026: a cada 3 dias uma consulta simples mantém os dois bancos ativos.
-6. **Teste de restauração** a cada 3 meses (restaurar o backup num projeto de teste e conferir).
+6. **Teste de restauração** a cada 3 meses (restaurar o backup num ambiente descartável, nunca no projeto de teste, e conferir).
 7. Ninguém tem botão de "apagar"; só arquivar.
 8. Troca de diretoria: checklist de transferência de acessos registrado em ata.
 

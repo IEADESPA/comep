@@ -30,7 +30,7 @@
 
 ## Plano de volta (a produção só por pull request)
 
-- [ ] **Cópia do banco** de produção feita antes de aplicar a migração (o número da execução do "Backup semanal")
+- [ ] **Cópia do banco** de produção feita antes de aplicar a migração (o número da execução do "Backup diário")
 - [ ] **Como voltar**, escrito abaixo: o que se desfaz e como. Sem migração, `git revert -m 1 <merge>`; com migração, o merge não se reverte: o SQL que desfaz (ou por que não precisa)
 
 <!-- O plano de volta: -->
