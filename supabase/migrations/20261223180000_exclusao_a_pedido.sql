@@ -455,6 +455,18 @@ $$;
 -- ---------------------------------------------------------------------
 -- 7. Quem está só no pedido de associação
 -- ---------------------------------------------------------------------
+-- Nunca foi associado e não tem perfil de acesso
+create function interno.so_tem_o_pedido(p_pessoa uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select not exists (select 1 from public.associados a where a.pessoa_id = p_pessoa)
+     and not exists (select 1 from public.perfis_acesso f where f.pessoa_id = p_pessoa and f.arquivado_em is null);
+$$;
+
 -- "Desistir e apagar os meus dados" (23.7): o pedido de associação fecha, a retirada nasce atendida e a secretaria é avisada. Tudo ou nada.
 create function interno.apagar_meu_pedido(p_motivo text, p_entendi boolean)
 returns date
@@ -479,8 +491,7 @@ begin
     raise exception 'O motivo pode ter até 2.000 letras.' using errcode = 'P0001';
   end if;
   perform interno.travar_para_a_exclusao(v_eu);
-  if exists (select 1 from public.associados a where a.pessoa_id = v_eu)
-     or exists (select 1 from public.perfis_acesso f where f.pessoa_id = v_eu and f.arquivado_em is null) then
+  if not interno.so_tem_o_pedido(v_eu) then
     raise exception 'Isto é para quem ainda não é do COMEP: use "Retirar o consentimento", em Meu perfil › Privacidade.' using errcode = 'P0001';
   end if;
   select * into v_ultima from public.pedidos_titular t
@@ -749,7 +760,7 @@ begin
     select p.oid::regprocedure from pg_catalog.pg_proc p join pg_catalog.pg_namespace n on n.oid = p.pronamespace
     where (n.nspname in ('interno', 'public') and p.proname = any (v_api))
        or (n.nspname = 'interno' and p.proname in (
-             'retirada_atendida', 'limpeza_dia', 'da_para_voltar_atras', 'desligamento_da_retirada', 'exclusao_ja_feita', 'so_esta_pagina',
+             'retirada_atendida', 'limpeza_dia', 'da_para_voltar_atras', 'desligamento_da_retirada', 'exclusao_ja_feita', 'so_esta_pagina', 'so_tem_o_pedido',
              'minha_ficha', 'travar_para_a_exclusao', 'cancelar_exclusao', 'o_numero', 'por_que_nao_parar', 'pedido_novo_durante_a_exclusao',
              'exclusao_json'))
   loop

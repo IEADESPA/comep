@@ -523,7 +523,7 @@ describe('A exclusão a pedido (#213 e #97)', () => {
         `select p.oid::regprocedure::text as f from pg_proc p join pg_namespace s on s.oid = p.pronamespace
          where s.nspname = 'interno' and has_function_privilege('authenticated', p.oid, 'execute')
            and p.proname in ('retirada_atendida', 'limpeza_dia', 'da_para_voltar_atras', 'desligamento_da_retirada', 'exclusao_ja_feita', 'so_esta_pagina', 'minha_ficha',
-             'travar_para_a_exclusao', 'cancelar_exclusao', 'o_numero', 'por_que_nao_parar', 'exclusao_json')`)
+             'travar_para_a_exclusao', 'cancelar_exclusao', 'o_numero', 'so_tem_o_pedido', 'por_que_nao_parar', 'exclusao_json')`)
       assert.deepEqual(abertas, [])
     })
   })

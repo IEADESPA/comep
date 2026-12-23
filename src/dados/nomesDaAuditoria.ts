@@ -428,7 +428,7 @@ export const CAMPOS: Record<string, string> = {
   responder_ate: 'o prazo da resposta', urgente: 'a marca de urgente', quando: 'a data do aviso', lida_em: 'a data da leitura', push_enviado_em: 'o envio ao celular', ativou_em: 'a data em que ligou os avisos',
   recusou_em: 'a data em que não quis os avisos', tipos_desligados: 'os avisos desligados', silencio_noite: 'o silêncio à noite', ultimo_envio_em: 'o último aviso enviado', motivo_arquivo: 'o motivo de parar',
   ultimo_dia_gerado: 'o dia dos últimos avisos', ligada: 'a limpeza ligada', por_dia: 'o máximo de pessoas por dia', marca: 'o banco em que ligou', ligada_em: 'a data em que ligou',
-  desistiu_em: 'a data em que voltou atrás', como_desistiu: 'como a pessoa pediu para voltar atrás', situacao_antes: 'a situação de antes',
+  desistiu_em: 'a data em que voltou atrás', como_desistiu: 'a forma como a pessoa pediu para voltar atrás', situacao_antes: 'a situação de antes',
 }
 
 /**
@@ -532,6 +532,7 @@ export const CODIGOS: Record<string, Record<string, string>> = {
   'pedidos_correcao.situacao': SITUACAO_DA_CORRECAO,
   'pedidos_correcao_anexos.documento': NOME_DO_DOCUMENTO,
   'pedidos_correcao_anexos.papel': { prova: 'A prova do dado', ata: 'A ata que mudou o estatuto' },
+  'pedidos_titular.situacao_antes': NOME_DA_SITUACAO_PEDIDO,
   'pedidos_titular.situacao': { pendente: 'Esperando a secretaria', atendido: 'Atendido', recusado: 'Não atendido', desistiu: 'A pessoa desistiu do pedido' },
   'pedidos_titular.tipo': { exclusao: 'Exclusão dos dados', retirada: 'Retirada do consentimento' },
   'pedidos_troca_igreja.situacao': NOME_DA_SITUACAO_TROCA,
