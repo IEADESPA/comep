@@ -609,7 +609,7 @@ function JanelaTirar({
         </div>
         <OQueMudaAoTirar linha={linha} />
         <CampoMotivo valor={motivo} mudar={setMotivo} erroId={erro === MOTIVO_CURTO ? idErro : undefined} />
-        {larga && (
+        {larga && !linha.prazo?.guardada && (
           <p className="perfis-nota">Não dá para tirar o último perfil de Presidência: sempre fica alguém para dar os perfis.</p>
         )}
         <Mensagem erro={erro} id={idErro} />

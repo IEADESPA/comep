@@ -716,13 +716,14 @@ describe('Os perfis com data (#102)', () => {
 
     it('troca de cargo no meio do mandato: encerra um e registra o outro, que dá o mesmo perfil; nenhum aviso de saída', async () => {
       await c.instalar('paulo', 'presidencia')
-      await c.instalar('carlos', 'tesouraria', dia(200))
+      const id = await c.instalar('carlos', 'tesouraria', dia(200))
       await c.encerrar(await c.mandato('carlos', 'primeiro_tesoureiro', dia(-300), dia(300)), dia(0))
       await c.mandato('carlos', 'segundo_tesoureiro', dia(0), dia(300))
       const { r } = await c.chamar<{ r: { perfis: { perfil: string; nao_sai: boolean; deixou: unknown }[] } }>('paulo', 'select public.prazos_dos_perfis() as r')
       assert.deepEqual(r.perfis.filter((x) => x.perfil === 'tesouraria').map((x) => [x.nao_sai, x.deixou]), [[true, null]])
       for (const n of [0, 1, 8]) await c.rodar(dia(n))
       assert.deepEqual([await c.avisos('carlos'), await c.avisos('paulo')], [[], []])
+      assert.equal((await c.linha(id)).ate, dia(200))
       assert.equal(await c.tem('carlos', 'tesouraria'), true)
     })
 
@@ -794,6 +795,16 @@ describe('Os perfis com data (#102)', () => {
       await c.mudar('paulo', id, dia(200))
       await c.encerrar(m, dia(0))
       assert.deepEqual([(await c.linha(id)).ate, (await c.linha(id)).revista], [dia(7), false])
+    })
+
+    it('o mandato que já terminou e foi visto, encerrado depois no papel, não dá outros 7 dias', async () => {
+      await c.instalar('paulo', 'presidencia')
+      const id = await c.instalar('carlos', 'tesouraria', dia(200))
+      const m = await c.mandato('carlos', 'primeiro_tesoureiro', dia(-300), dia(-2))
+      await c.rodar(dia(0))
+      await c.mudar('paulo', id, dia(100))
+      await c.encerrar(m, dia(-5))
+      assert.deepEqual([(await c.linha(id)).ate, (await c.linha(id)).revista], [dia(100), true])
     })
 
     it('o ex-presidente ainda com o perfil: a presidência nova sabe pelo sino, uma vez, também quem entra dias depois; e no 7º dia ele sai', async () => {
