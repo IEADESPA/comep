@@ -8,8 +8,10 @@
 --      quem ficar sem data passa a valer até o fim do mandato, a partir de 01/02/2027 (P9).
 --   3. Quem deixa o cargo tem 7 dias: sem decisão da presidência, o perfil dado à mão sai sozinho (P10). A presidência
 --      pode marcar outra data, tirar antes ou dar de novo.
---   4. O último perfil de Presidência nunca vence nem sai sozinho (P10): interno.presidencia_de_reserva.
+--   4. Havendo quem presida, pelo cargo ou na data, toda Presidência dada à mão que passou da data cai. Só quando não há
+--      ninguém, uma continua, a dada por último (P10): interno.presidencia_de_reserva.
 --   5. O Administrador técnico não tem data: só a IEADESPA dá e tira, pelo banco (decisões de 27 e 28/11/2026).
+--   6. Ninguém muda a própria data, nem pelo fim do mandato de Configurações: interno.manter_a_propria_data.
 --
 -- O fim do mandato é o da diretoria registrada que está no cargo; sem ela, o de Configurações › Credencial. Sem nenhum dos
 -- dois, a data vai no máximo a 1 ano: o uso não para à espera do registro da diretoria.
@@ -77,18 +79,27 @@ as $$
          end;
 $$;
 
--- O fim do mandato que vale no dia: o da diretoria registrada; sem ela, o de Configurações › Credencial. O que já passou
--- não conta: é nulo, e não uma data vencida, que tiraria o perfil de todos de uma vez.
-create function interno.fim_do_mandato_da_diretoria(p_dia date)
+-- O fim do mandato que vale no dia: o da diretoria registrada; sem ela, o informado em Configurações › Credencial. O que já
+-- passou não conta: é nulo, e não uma data vencida, que tiraria o perfil de todos de uma vez.
+create function interno.fim_do_mandato_da_diretoria(p_dia date, p_informado date)
 returns date
 language sql
 stable
 set search_path = ''
 as $$
   select coalesce(
-    (select max(m.fim) from public.mandatos m
+    (select max(interno.fim_efetivo(m)) from public.mandatos m
       where m.arquivado_em is null and m.cargo <> 'conselheiro_fiscal' and p_dia between m.inicio and interno.fim_efetivo(m)),
-    (select c.fim_mandato from public.config_credencial c where c.id and c.fim_mandato >= p_dia));
+    case when p_informado >= p_dia then p_informado end);
+$$;
+
+create function interno.fim_do_mandato_da_diretoria(p_dia date)
+returns date
+language sql
+stable
+set search_path = ''
+as $$
+  select interno.fim_do_mandato_da_diretoria(p_dia, (select c.fim_mandato from public.config_credencial c where c.id));
 $$;
 
 -- A data mais longe que se pode marcar. Sem mandato registrado, 1 ano.
@@ -99,41 +110,6 @@ stable
 set search_path = ''
 as $$
   select coalesce(interno.fim_do_mandato_da_diretoria(p_dia), (p_dia + interval '1 year')::date);
-$$;
-
--- Quando nenhum perfil de Presidência dado à mão está na data, os que ficam: o que venceu por último ou, se venceram no
--- mesmo dia, todos eles. Só conta quem consegue dar perfis: tem login e não saiu do COMEP. A Presidência que vem do cargo
--- não conta: ela acaba com o mandato, e não sobraria ninguém. É uma conta, e não uma marca: dois que vencem juntos, ou
--- duas mudanças ao mesmo tempo, nunca deixam o COMEP sem ninguém.
-create function interno.presidencia_de_reserva(p_dia date)
-returns uuid[]
-language sql
-stable
-set search_path = ''
-as $$
-  with quem as (
-    select pa.id, coalesce(pa.valido_ate, 'infinity'::date) as ate
-    from public.perfis_acesso pa
-    join public.pessoas p on p.id = pa.pessoa_id
-    where pa.perfil = 'presidencia' and pa.arquivado_em is null
-      and p.arquivado_em is null and p.usuario_id is not null and not interno.saiu_do_comep(p.id)
-  )
-  select coalesce(array_agg(q.id), '{}')
-  from quem q
-  where q.ate = (select max(ate) from quem) and q.ate < p_dia;
-$$;
-
--- O perfil vale no dia? (o tirado, não; o sem data, sim; o vencido, só o último de Presidência)
-create function interno.perfil_vale(p_perfil public.perfis_acesso, p_dia date)
-returns boolean
-language sql
-stable
-set search_path = ''
-as $$
-  select p_perfil.arquivado_em is null
-     and (p_perfil.valido_ate is null
-          or p_perfil.valido_ate >= p_dia
-          or (p_perfil.perfil = 'presidencia' and p_perfil.id = any (interno.presidencia_de_reserva(p_dia))));
 $$;
 
 -- Um cargo em vigor já dá este perfil à pessoa no dia?
@@ -150,10 +126,73 @@ as $$
       and p_perfil = any (interno.perfis_do_cargo(m.cargo)));
 $$;
 
+-- Alguém com login preside pelo cargo no dia? Sem login, ainda não dá perfis a ninguém.
+create function interno.alguem_preside_pelo_cargo(p_dia date)
+returns boolean
+language sql
+stable
+set search_path = ''
+as $$
+  select exists (
+    select 1
+    from public.mandatos m
+    join public.pessoas p on p.id = m.pessoa_id and p.arquivado_em is null and p.usuario_id is not null
+    join public.associados a on a.pessoa_id = m.pessoa_id and a.arquivado_em is null and a.situacao = 'ativo'
+    where m.arquivado_em is null and p_dia between m.inicio and interno.fim_efetivo(m)
+      and 'presidencia' = any (interno.perfis_do_cargo(m.cargo)));
+$$;
+
+-- Quando nenhuma Presidência dada à mão está na data, a dada por último (no mesmo instante, o desempate é o id). Só conta
+-- quem consegue dar perfis: tem login, não saiu do COMEP e não é do Conselho Fiscal. Com alguém no cargo ela não vale,
+-- mas a linha fica guardada: se o cargo acabar sem ninguém, volta a valer (interno.presidencia_de_reserva).
+create function interno.presidencia_guardada(p_dia date)
+returns uuid
+language sql
+stable
+set search_path = ''
+as $$
+  with quem as (
+    select pa.id, pa.criado_em, coalesce(pa.valido_ate >= p_dia, true) as na_data
+    from public.perfis_acesso pa
+    join public.pessoas p on p.id = pa.pessoa_id
+    where pa.perfil = 'presidencia' and pa.arquivado_em is null
+      and p.arquivado_em is null and p.usuario_id is not null and not interno.saiu_do_comep(p.id)
+      and not interno.cargo_da_o_perfil(p.id, 'conselho_fiscal', p_dia)
+  )
+  select q.id from quem q
+  where not exists (select 1 from quem where na_data)
+  order by q.criado_em desc, q.id desc
+  limit 1;
+$$;
+
+-- A única Presidência que vale depois da data: a guardada, enquanto ninguém preside pelo cargo. É uma conta, e não uma marca:
+-- duas que vencem juntas, ou duas mudanças ao mesmo tempo, nunca deixam o COMEP sem ninguém.
+create function interno.presidencia_de_reserva(p_dia date)
+returns uuid
+language sql
+stable
+set search_path = ''
+as $$
+  select interno.presidencia_guardada(p_dia) where not interno.alguem_preside_pelo_cargo(p_dia);
+$$;
+
+-- O perfil vale no dia? (o tirado, não; o sem data, sim; o vencido, só a Presidência de reserva)
+create function interno.perfil_vale(p_perfil public.perfis_acesso, p_dia date)
+returns boolean
+language sql
+stable
+set search_path = ''
+as $$
+  select p_perfil.arquivado_em is null
+     and (p_perfil.valido_ate is null
+          or p_perfil.valido_ate >= p_dia
+          or (p_perfil.perfil = 'presidencia' and p_perfil.id is not distinct from interno.presidencia_de_reserva(p_dia)));
+$$;
+
 
 -- ---------------------------------------------------------------------
 -- 3. Quem lê os perfis passa a olhar a data
---    (cada função é a que está no banco, com só a linha do perfil_vale a mais)
+--    (cada função é a que está no banco, com só o perfil_vale a mais)
 -- ---------------------------------------------------------------------
 -- O que a pessoa logada pode (todas as regras de acesso passam por aqui)
 create or replace function interno.tenho_perfil(variadic p_perfis public.perfil_acesso[])
@@ -294,17 +333,121 @@ as $$
     select 1 from public.perfis_acesso pa
     where pa.pessoa_id = p_pessoa_id and pa.arquivado_em is null
       and pa.perfil in ('secretaria', 'tesouraria', 'presidencia', 'admin_tecnico', 'conselho_fiscal')
-      and interno.perfil_vale(pa, current_date)
+      -- a Presidência guardada pode voltar a valer
+      and (interno.perfil_vale(pa, current_date) or pa.id = interno.presidencia_guardada(current_date))
   ) or exists (
     select 1 from public.mandatos m
     where m.pessoa_id = p_pessoa_id and m.arquivado_em is null and interno.fim_efetivo(m) >= current_date
   );
 $$;
 
+-- O papel de quem confirma o pagamento, no recibo
+create or replace function interno.papel_de_quem_recebe(p_pessoa_id uuid)
+returns text
+language sql
+stable
+set search_path = ''
+as $$
+  select coalesce(
+    (select case m.cargo
+              when 'primeiro_tesoureiro' then 'Tesoureiro do COMEP'
+              when 'segundo_tesoureiro' then 'Segundo tesoureiro do COMEP'
+              when 'presidente' then 'Presidente do COMEP'
+              else 'Vice-presidente do COMEP'
+            end
+       from public.mandatos m
+      where m.pessoa_id = p_pessoa_id and m.arquivado_em is null
+        and m.cargo in ('primeiro_tesoureiro', 'segundo_tesoureiro', 'presidente', 'vice_presidente')
+        and (now() at time zone 'America/Belem')::date between m.inicio and interno.fim_efetivo(m)
+      order by array_position(array['primeiro_tesoureiro', 'segundo_tesoureiro', 'presidente', 'vice_presidente']::public.cargo[], m.cargo)
+      limit 1),
+    (select case when bool_or(pa.perfil = 'tesouraria') then 'Tesouraria do COMEP' else 'Presidência do COMEP' end
+       from public.perfis_acesso pa
+      where pa.pessoa_id = p_pessoa_id and pa.arquivado_em is null and pa.perfil in ('tesouraria', 'presidencia')
+        and interno.perfil_vale(pa, current_date)
+     having count(*) > 0)
+  );
+$$;
+
+-- Quem recebe os avisos gerais do COMEP
+create or replace function interno.pessoas_do_comep()
+returns uuid[]
+language sql
+stable security definer
+set search_path = ''
+as $$
+  select coalesce(array_agg(distinct pa.pessoa_id), '{}')
+  from public.perfis_acesso pa
+  join public.pessoas p on p.id = pa.pessoa_id and p.arquivado_em is null
+  where pa.arquivado_em is null and interno.perfil_vale(pa, current_date);
+$$;
+
+-- A posse: o perfil vencido não barra o cargo do outro lado (Conselho Fiscal × diretoria)
+create or replace function interno.validar_mandato()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+declare
+  v_fim date := interno.fim_efetivo(new);
+  v_ocupados integer;
+  v_vagas integer;
+begin
+  if new.arquivado_em is not null then
+    return new;
+  end if;
+  -- registros ao mesmo tempo não passam juntos pela conferência das vagas
+  perform pg_advisory_xact_lock(hashtext('comep: mandatos'));
+  v_vagas := case when new.cargo = 'conselheiro_fiscal'
+                  then (select c.membros_conselho_fiscal from public.config_assembleias c where c.id)
+                  else 1 end;
+  if tg_op = 'INSERT' and not exists (
+    select 1 from public.associados a where a.pessoa_id = new.pessoa_id and a.arquivado_em is null and a.situacao = 'ativo'
+  ) then
+    raise exception 'Só associado ativo assume cargo.' using errcode = 'P0001';
+  end if;
+  -- encurtar um mandato (renúncia, desligamento, engano) nunca cria conflito: não reconta as vagas, que podem ter
+  -- diminuído nas configurações depois da posse
+  if tg_op = 'UPDATE' and new.pessoa_id = old.pessoa_id and new.cargo = old.cargo and new.inicio >= old.inicio
+     and v_fim <= interno.fim_efetivo(old) then
+    return new;
+  end if;
+  if tg_op = 'INSERT' and exists (
+    select 1 from public.perfis_acesso pa
+    where pa.pessoa_id = new.pessoa_id and pa.arquivado_em is null and interno.perfil_vale(pa, current_date)
+      and ((new.cargo = 'conselheiro_fiscal' and pa.perfil in ('secretaria', 'tesouraria', 'presidencia'))
+        or (new.cargo <> 'conselheiro_fiscal' and pa.perfil = 'conselho_fiscal'))
+  ) then
+    raise exception 'O Conselho Fiscal fiscaliza a diretoria: a pessoa já tem perfil do outro lado (Perfis de acesso).' using errcode = 'P0001';
+  end if;
+  if v_fim < new.inicio then
+    return new; -- encerrado antes de começar (registro por engano): não ocupa a vaga
+  end if;
+  select count(*) into v_ocupados from public.mandatos m
+  where m.cargo = new.cargo and m.id <> new.id and m.arquivado_em is null
+    and m.inicio <= v_fim and interno.fim_efetivo(m) >= new.inicio;
+  if v_ocupados >= v_vagas then
+    if new.cargo = 'conselheiro_fiscal' then
+      raise exception 'O Conselho Fiscal já tem % membros nesse período.', v_vagas using errcode = 'P0001';
+    end if;
+    raise exception 'O cargo já está ocupado nesse período.' using errcode = 'P0001';
+  end if;
+  if exists (
+    select 1 from public.mandatos m
+    where m.pessoa_id = new.pessoa_id and m.id <> new.id and m.arquivado_em is null
+      and m.inicio <= v_fim and interno.fim_efetivo(m) >= new.inicio
+  ) then
+    raise exception 'A mesma pessoa não acumula dois cargos (nem diretoria e Conselho Fiscal) no mesmo período.' using errcode = 'P0001';
+  end if;
+  return new;
+end;
+$$;
+
+
 
 -- ---------------------------------------------------------------------
 -- 4. A trava do último perfil de Presidência
---    Além do que já conferia: a outra pessoa precisa ter login e o perfil na data, e duas retiradas ao mesmo tempo
+--    Além do que já conferia: a outra pessoa precisa ter login (também a do cargo) e o perfil na data, e duas retiradas ao mesmo tempo
 --    passam uma de cada vez (a segunda já vê a primeira).
 -- ---------------------------------------------------------------------
 create or replace function interno.proteger_ultima_presidencia()
@@ -324,12 +467,7 @@ begin
         and p.usuario_id is not null
         and not interno.saiu_do_comep(p.id)
         and interno.perfil_vale(pa, current_date)
-    ) and not exists (
-      select 1 from public.mandatos m
-      join public.associados a on a.pessoa_id = m.pessoa_id and a.arquivado_em is null and a.situacao = 'ativo'
-      where m.arquivado_em is null and m.cargo in ('presidente', 'vice_presidente')
-        and current_date between m.inicio and interno.fim_efetivo(m)
-    ) then
+    ) and not interno.alguem_preside_pelo_cargo(current_date) then
       raise exception 'Não é possível retirar o último perfil de Presidência: ninguém mais poderia conceder acessos.'
         using errcode = 'P0001';
     end if;
@@ -431,10 +569,11 @@ begin
     raise exception 'Escolha na lista uma pessoa que já tem acesso ao sistema.' using errcode = 'P0001';
   end if;
 
-  -- o que venceu e a rotina do dia ainda não arrumou não impede de dar de novo
+  -- o que venceu e a rotina do dia ainda não arrumou não impede de dar de novo, nem de dar o do outro lado
   for v_velho in
     select * from public.perfis_acesso pa
     where pa.pessoa_id = p_pessoa_id and pa.arquivado_em is null and not interno.perfil_vale(pa, current_date)
+      and (pa.perfil = p_perfil or 'conselho_fiscal' in (pa.perfil, p_perfil))
   loop
     perform interno.arquivar_perfil_vencido(v_velho);
   end loop;
@@ -571,61 +710,41 @@ $$;
 -- 6. Quem deixa o cargo: 7 dias (P10)
 -- ---------------------------------------------------------------------
 -- Os 7 dias contam da saída. Registrada depois do dia (ou vista com atraso), contam de quando o sistema soube: sempre há
--- uma semana para a pessoa saber e a presidência decidir. Devolve quantos avisos criou.
-create function interno.dar_os_7_dias(p_mandato public.mandatos, p_hoje date, p_quando timestamptz)
-returns integer
+-- uma semana para a pessoa saber e a presidência decidir. Aqui só se marca a data; os avisos vão com a rotina do dia, para quem
+-- só troca de cargo não receber um aviso falso.
+create function interno.dar_os_7_dias(p_mandato public.mandatos, p_hoje date)
+returns void
 language plpgsql
 security definer
 set search_path = ''
 as $$
 declare
-  v_saida   date := coalesce(p_mandato.encerrado_em, p_mandato.fim);
-  v_ate     date := case when p_hoje > v_saida + 1 then p_hoje else v_saida end + 7;
-  v_cargo   text := interno.nome_do_cargo(p_mandato.cargo);
-  v_linha   public.perfis_acesso;
-  v_nome    text;
-  v_perfil  text;
-  v_quais   text[] := '{}';
-  v_criadas integer := 0;
+  v_saida date := coalesce(p_mandato.encerrado_em, p_mandato.fim);
+  v_ate   date := case when p_hoje > v_saida + 1 then p_hoje else v_saida end + 7;
 begin
   insert into interno.mandatos_encerrados_vistos (mandato_id) values (p_mandato.id) on conflict do nothing;
-  if not found or interno.saiu_do_comep(p_mandato.pessoa_id) then
-    return 0; -- já visto; ou saiu do COMEP, e os perfis dados à mão saem na hora (20261127160000)
+  if not found -- já visto
+     or (p_mandato.criado_em at time zone 'America/Belem')::date > v_saida -- lançado já acabado: é história, e não uma saída
+     or interno.saiu_do_comep(p_mandato.pessoa_id) -- os perfis dados à mão já saíram na hora (20261127160000)
+     or exists (select 1 from public.mandatos m
+                where m.pessoa_id = p_mandato.pessoa_id and m.cargo = p_mandato.cargo and m.arquivado_em is null
+                  and p_hoje between m.inicio and interno.fim_efetivo(m)) then -- reeleito
+    return;
   end if;
-  select p.nome into v_nome from public.pessoas p where p.id = p_mandato.pessoa_id;
-
-  for v_linha in
-    select * from public.perfis_acesso pa
+  update public.perfis_acesso
+  set valido_ate = least(coalesce(valido_ate, v_ate), v_ate), saida_mandato_id = p_mandato.id, saida_revista = false,
+      motivo_data = format('Deixou o cargo de %s em %s.', interno.nome_do_cargo(p_mandato.cargo), to_char(v_saida, 'DD/MM/YYYY'))
+  where id in (
+    select pa.id from public.perfis_acesso pa
     where pa.pessoa_id = p_mandato.pessoa_id and pa.arquivado_em is null
       and pa.perfil in ('secretaria', 'tesouraria', 'presidencia', 'conselho_fiscal')
       and interno.perfil_vale(pa, p_hoje)
-      -- outro cargo em vigor já dá o mesmo perfil (reeleito, ou de 1º para 2º tesoureiro)
+      -- outro cargo em vigor já dá o mesmo perfil (de 1º para 2º tesoureiro)
       and not interno.cargo_da_o_perfil(pa.pessoa_id, pa.perfil, p_hoje)
-    for update skip locked
-  loop
-    update public.perfis_acesso
-    set valido_ate = least(coalesce(valido_ate, v_ate), v_ate), saida_mandato_id = p_mandato.id, saida_revista = false,
-        motivo_data = format('Deixou o cargo de %s em %s.', v_cargo, to_char(v_saida, 'DD/MM/YYYY'))
-    where id = v_linha.id
-    returning * into v_linha;
-    -- o último de Presidência não sai: não há o que avisar
-    continue when interno.perfil_vale(v_linha, v_linha.valido_ate + 1);
-    v_perfil := interno.nome_do_perfil(v_linha.perfil);
-    v_criadas := v_criadas
-      + interno.notificar(
-          array[v_linha.pessoa_id], 'recado', 'Você deixou o cargo de ' || v_cargo,
-          format('O perfil %s sai em %s', v_perfil, to_char(v_linha.valido_ate, 'DD/MM/YYYY'))
-            || case when exists (select 1 from public.associados a
-                                 where a.pessoa_id = v_linha.pessoa_id and a.arquivado_em is null and a.situacao = 'ativo')
-                    then '; você continua como ministro.' else '.' end,
-          '/painel', 'perfil-saida:' || v_linha.id || ':' || p_mandato.id, false, p_quando)
-      + interno.notificar(
-          array_remove(interno.pessoas_com_perfil_ou_cargo_em(array['presidencia']::public.perfil_acesso[], p_hoje), v_linha.pessoa_id),
-          'recado', format('%s deixou o cargo de %s', v_nome, v_cargo),
-          format('O perfil %s, dado à mão, sai sozinho em %s.', v_perfil, to_char(v_linha.valido_ate, 'DD/MM/YYYY')),
-          '/acessos?perfil=' || v_linha.id, 'perfil-saida-presidencia:' || v_linha.id || ':' || p_mandato.id, false, p_quando);
-  end loop;
-  return v_criadas;
+    for update nowait);
+exception when lock_not_available then
+  -- alguém está mexendo no perfil neste instante: o mandato não fica como visto, e a próxima rotina do dia dá os 7 dias
+  null;
 end;
 $$;
 
@@ -636,7 +755,7 @@ security definer
 set search_path = ''
 as $$
 begin
-  perform interno.dar_os_7_dias(new, current_date, now());
+  perform interno.dar_os_7_dias(new, current_date);
   return null;
 end;
 $$;
@@ -671,6 +790,9 @@ declare
   v_linha   public.perfis_acesso;
   v_nome    text;
   v_perfil  text;
+  v_cargo   text;
+  v_ate     text;
+  v_fica    boolean;
   v_dias    integer;
   v_quando  text;
   v_criadas integer := 0;
@@ -690,33 +812,68 @@ begin
       and perfil in ('secretaria', 'tesouraria', 'presidencia', 'conselho_fiscal');
   end if;
 
-  -- 2. O que venceu sai da lista (já não valia)
+  -- 2. O que venceu sai da lista (já não valia). A Presidência guardada fica, sem valer, para o dia em que faltar alguém
   for v_linha in
     select * from public.perfis_acesso pa
     where pa.arquivado_em is null and pa.valido_ate < p_hoje and not interno.perfil_vale(pa, p_hoje)
+      and pa.id is distinct from interno.presidencia_guardada(p_hoje)
     for update skip locked
   loop
     perform interno.arquivar_perfil_vencido(v_linha);
   end loop;
 
-  -- 3. Os mandatos que acabaram: os 7 dias. O lançado no sistema já acabado é história, e não uma saída
+  -- 3. Os mandatos que acabaram: os 7 dias
   for v_mandato in
     select * from public.mandatos m
     where m.arquivado_em is null and interno.fim_efetivo(m) < p_hoje
-      and (m.encerrado_em is not null or (m.criado_em at time zone 'America/Belem')::date <= m.fim)
       and not exists (select 1 from interno.mandatos_encerrados_vistos v where v.mandato_id = m.id)
     order by m.fim, m.id
   loop
-    v_criadas := v_criadas + interno.dar_os_7_dias(v_mandato, p_hoje, p_quando);
+    perform interno.dar_os_7_dias(v_mandato, p_hoje);
   end loop;
 
-  -- 4. Os que vencem em até 7 dias: a pessoa e a presidência são avisadas, uma vez
+  -- 4. Quem deixou o cargo e a Presidência que continua depois da data: cada um é avisado uma vez. Roda todo dia, e quem entra
+  --    depois na presidência também sabe que o ex-presidente ainda tem o perfil
+  for v_linha in
+    select * from public.perfis_acesso pa
+    where pa.arquivado_em is null and interno.perfil_vale(pa, p_hoje) and not interno.saiu_do_comep(pa.pessoa_id)
+      and (pa.valido_ate < p_hoje
+           or (pa.saida_mandato_id is not null and (not pa.saida_revista or pa.perfil = 'presidencia')))
+      and not interno.cargo_da_o_perfil(pa.pessoa_id, pa.perfil, greatest(pa.valido_ate, p_hoje) + 1) -- o cargo continua dando
+    order by pa.valido_ate, pa.id
+  loop
+    v_fica := v_linha.valido_ate < p_hoje or interno.perfil_vale(v_linha, v_linha.valido_ate + 1);
+    v_perfil := interno.nome_do_perfil(v_linha.perfil);
+    v_ate := to_char(v_linha.valido_ate, 'DD/MM/YYYY');
+    select p.nome into v_nome from public.pessoas p where p.id = v_linha.pessoa_id;
+    select interno.nome_do_cargo(m.cargo) into v_cargo from public.mandatos m where m.id = v_linha.saida_mandato_id;
+    if not v_fica and not v_linha.saida_revista then
+      v_criadas := v_criadas + interno.notificar(
+        array[v_linha.pessoa_id], 'recado', 'Você deixou o cargo de ' || v_cargo,
+        format('O perfil %s sai em %s', v_perfil, v_ate)
+          || case when exists (select 1 from public.associados a
+                               where a.pessoa_id = v_linha.pessoa_id and a.arquivado_em is null and a.situacao = 'ativo')
+                  then '; você continua como ministro.' else '.' end,
+        '/painel', 'perfil-saida:' || v_linha.id || ':' || v_linha.saida_mandato_id, false, p_quando);
+    end if;
+    v_criadas := v_criadas + interno.notificar(
+      array_remove(interno.pessoas_com_perfil_ou_cargo_em(array['presidencia']::public.perfil_acesso[], p_hoje), v_linha.pessoa_id),
+      'recado',
+      case when v_cargo is null then format('O perfil %s de %s passou da data', v_perfil, v_nome)
+           else format('%s deixou o cargo de %s', v_nome, v_cargo) end,
+      case when not v_fica then format('O perfil %s, dado à mão, sai sozinho em %s.', v_perfil, v_ate)
+           else format('A data era %s. Ele continua até outra pessoa da Presidência entrar no sistema.', v_ate) end,
+      '/acessos?perfil=' || v_linha.id,
+      'perfil-saida-presidencia:' || v_linha.id || coalesce(':' || v_linha.saida_mandato_id, ''), false, p_quando);
+  end loop;
+
+  -- 5. Os que vencem em até 7 dias: a pessoa e a presidência são avisadas, uma vez
   for v_linha in
     select * from public.perfis_acesso pa
     where pa.arquivado_em is null and pa.valido_ate between p_hoje and p_hoje + 7
       and (pa.saida_mandato_id is null or pa.saida_revista) -- quem deixou o cargo já foi avisado
       and not interno.saiu_do_comep(pa.pessoa_id)
-      and not interno.perfil_vale(pa, pa.valido_ate + 1) -- o último de Presidência não sai
+      and not interno.perfil_vale(pa, pa.valido_ate + 1) -- a Presidência de reserva não sai
       and not interno.cargo_da_o_perfil(pa.pessoa_id, pa.perfil, pa.valido_ate + 1) -- o cargo continua dando
     order by pa.valido_ate, pa.id
   loop
@@ -741,6 +898,38 @@ begin
   return v_criadas;
 end;
 $$;
+
+
+-- Quem ficar sem data vai até o fim do mandato (P9), e a secretaria e a presidência podem mudar esse fim em Configurações
+-- (corrigir a data ou registrar a posse). Para ninguém esticar o próprio perfil assim: se a mudança der mais tempo a quem
+-- a fez, o perfil dele, ainda sem data, fica com a que teria antes. O dos outros acompanha; a data já marcada não muda.
+create function interno.manter_a_propria_data()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_dia    constant date := greatest(current_date, date '2027-02-01'); -- quando o sem data ganha a data
+  v_1_ano  constant date := v_dia + interval '1 year';
+  v_antes  constant date := coalesce(interno.fim_do_mandato_da_diretoria(v_dia, old.fim_mandato), v_1_ano);
+  v_depois constant date := coalesce(interno.fim_do_mandato_da_diretoria(v_dia, new.fim_mandato), v_1_ano);
+begin
+  if v_depois > v_antes then
+    update public.perfis_acesso
+    set valido_ate = v_antes, motivo_data = 'Mudou o fim do mandato em Configurações: a data do próprio perfil não muda junto.'
+    where pessoa_id = (select interno.minha_pessoa_id()) and arquivado_em is null and valido_ate is null
+      and perfil in ('secretaria', 'tesouraria', 'presidencia', 'conselho_fiscal');
+  end if;
+  return null;
+end;
+$$;
+
+create trigger manter_a_propria_data
+  after update of fim_mandato on public.config_credencial
+  for each row
+  when (old.fim_mandato is distinct from new.fim_mandato)
+  execute function interno.manter_a_propria_data();
 
 
 -- ---------------------------------------------------------------------
@@ -774,11 +963,11 @@ begin
                'nome', p.nome,
                'perfil', pa.perfil,
                'valido_ate', pa.valido_ate,
-               -- chega a data, e o acesso continua: o último de Presidência, ou o cargo em vigor que dá o mesmo perfil
+               -- chega a data, e o acesso continua: a Presidência de reserva, ou o cargo em vigor que dá o mesmo perfil
                'nao_sai', pa.valido_ate is not null
                  and (interno.perfil_vale(pa, greatest(pa.valido_ate, current_date) + 1)
                       or interno.cargo_da_o_perfil(pa.pessoa_id, pa.perfil, greatest(pa.valido_ate, current_date) + 1)),
-               'deixou', case when m.id is not null and not pa.saida_revista
+               'deixou', case when m.id is not null and not pa.saida_revista and not interno.cargo_da_o_perfil(pa.pessoa_id, pa.perfil, current_date)
                               then jsonb_build_object('cargo', interno.nome_do_cargo(m.cargo), 'em', coalesce(m.encerrado_em, m.fim)) end
              ) order by pa.valido_ate nulls last, p.nome, pa.id)
       from public.perfis_acesso pa
@@ -801,16 +990,20 @@ $$;
 -- 9. Quem executa
 -- ---------------------------------------------------------------------
 revoke all on function interno.nome_do_cargo(public.cargo) from public;
+revoke all on function interno.fim_do_mandato_da_diretoria(date, date) from public;
 revoke all on function interno.fim_do_mandato_da_diretoria(date) from public;
 revoke all on function interno.data_maxima_do_perfil(date) from public;
+revoke all on function interno.alguem_preside_pelo_cargo(date) from public;
+revoke all on function interno.presidencia_guardada(date) from public;
 revoke all on function interno.presidencia_de_reserva(date) from public;
 revoke all on function interno.perfil_vale(public.perfis_acesso, date) from public;
 revoke all on function interno.cargo_da_o_perfil(uuid, public.perfil_acesso, date) from public;
 revoke all on function interno.conferir_data_do_perfil(date) from public;
 revoke all on function interno.arquivar_perfil_vencido(public.perfis_acesso) from public;
-revoke all on function interno.dar_os_7_dias(public.mandatos, date, timestamptz) from public;
+revoke all on function interno.dar_os_7_dias(public.mandatos, date) from public;
 revoke all on function interno.ao_encerrar_mandato() from public;
 revoke all on function interno.cuidar_dos_perfis(date, timestamptz) from public;
+revoke all on function interno.manter_a_propria_data() from public;
 
 revoke all on function interno.dar_perfil(uuid, public.perfil_acesso, text, date) from public;
 grant execute on function interno.dar_perfil(uuid, public.perfil_acesso, text, date) to authenticated;

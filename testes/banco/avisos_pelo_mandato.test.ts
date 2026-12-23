@@ -28,8 +28,7 @@ const AVISAM_A_PROPRIA_PESSOA: Record<string, string> = {
   'interno.dar_perfil': 'avisa quem acabou de receber o perfil',
   // os perfis com data (#102): a presidência, esta sim, vem de interno.pessoas_com_perfil_ou_cargo_em
   'interno.mudar_data_do_perfil': 'avisa a pessoa do perfil que a data mudou',
-  'interno.dar_os_7_dias': 'avisa quem deixou o cargo que o perfil sai em 7 dias',
-  'interno.cuidar_dos_perfis': 'avisa a pessoa de que o perfil dela vence em 7 dias',
+  'interno.cuidar_dos_perfis': 'avisa a pessoa de que o perfil dela vence em 7 dias, ou de que sai porque ela deixou o cargo',
 }
 
 describe('Os avisos da diretoria chegam também a quem tem o cargo só pelo mandato (#193)', () => {
@@ -128,7 +127,7 @@ describe('Os avisos da diretoria chegam também a quem tem o cargo só pelo mand
         'interno.pessoas_do_comep',
         'interno.pessoas_do_comep_termo',
         // a conta de quem fica com a Presidência quando todas venceram (#102): não escolhe quem recebe aviso
-        'interno.presidencia_de_reserva',
+        'interno.presidencia_guardada',
       ],
       'lista nova de pessoas tirada de perfis_acesso: para a diretoria, use interno.pessoas_com_perfil_ou_cargo (ou a _em, num dia dado)',
     )
