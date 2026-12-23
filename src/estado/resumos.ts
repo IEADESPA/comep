@@ -7,11 +7,11 @@ import { emBreve, ITENS_MENU, perfisEfetivos, podeVer } from '../componentes/men
 import { despesasAguardando } from '../dados/caixa'
 import { falha, ok, type Resultado } from '../dados/cliente'
 import { listarEsclarecimentos, mesesDoConselho } from '../dados/conselhoFiscal'
-import { listarEncontros, minhaParticipacao, minhasFaltas, SIGLA_DO_TIPO, listarJustificativas } from '../dados/encontros'
+import { contarJustificativasPendentes, listarEncontros, minhaParticipacao, minhasFaltas, SIGLA_DO_TIPO } from '../dados/encontros'
 import { listarEventos } from '../dados/eventos'
 import { cobrancasEmAbertoDe, exercicioDe, informesPendentes, situacaoDe } from '../dados/financeiro'
-import { listarDuvidasQuemPreside, listarPedidosCorrecao, minhaIgreja } from '../dados/igrejas'
-import { listarEmprestimos } from '../dados/patrimonio'
+import { contarCorrecoesPendentes, listarDuvidasQuemPreside, minhaIgreja } from '../dados/igrejas'
+import { contarEmprestimosParaCuidar } from '../dados/patrimonio'
 import { contarPedidosParaAnalisar } from '../dados/pedidos'
 import { listarPedidosAge } from '../dados/pedidosAge'
 import type { MinhaConta, Perfil } from '../dados/perfis'
@@ -19,6 +19,7 @@ import { trocasPendentes } from '../dados/portal'
 import { listarVotacoes } from '../dados/votacoes'
 import { erroDaLeitura } from '../utilitarios/carga'
 import { diaMes, formatarData, horaCurta, hojeIso } from '../utilitarios/formatos'
+import { leituraEmComum } from '../utilitarios/leituraEmComum'
 import { emAtraso, igrejaComArtigo } from '../utilitarios/quemPreside'
 import { diasEntre, documentoDoItem, fraseParaMandar, listaCurta, NOME_DO_ITEM, pendenciaDaAtivacao, vencimentoMaisProximo } from '../utilitarios/regularizacao'
 
@@ -86,7 +87,18 @@ export type ItemParaVoce = {
   contagem?: boolean
 }
 
-export async function paraVoce(conta: MinhaConta): Promise<Resultado<Resumo<ItemParaVoce>>> {
+/** O que mais de um bloco do Início usa (#221): os blocos que abrem juntos recebem a mesma resposta. */
+export const leiturasDoInicio = (pessoaId: string) => ({
+  situacao: leituraEmComum(() => situacaoDe(pessoaId)),
+  encontros: leituraEmComum(listarEncontros),
+  eventos: leituraEmComum(listarEventos),
+})
+export type LeiturasDoInicio = ReturnType<typeof leiturasDoInicio>
+
+/** Os blocos do Início leem juntos: o "Tentar de novo" de um muda a `versao`, e todos leem de novo (#231). */
+export type BlocosDoInicio = { leituras: LeiturasDoInicio; versao: number; recarregar: () => void }
+
+export async function paraVoce(conta: MinhaConta, leituras = leiturasDoInicio(conta.pessoaId)): Promise<Resultado<Resumo<ItemParaVoce>>> {
   const { perfis, pessoaId } = conta
   const ministro = perfisEfetivos(perfis).has('ministro')
   const cadastro = tem(perfis, 'secretaria', 'presidencia')
@@ -106,6 +118,7 @@ export async function paraVoce(conta: MinhaConta): Promise<Resultado<Resumo<Item
     inscricoes,
     trocas,
     correcoes,
+    correcoesDaIgreja,
     justificativas,
     emprestimos,
     despesas,
@@ -117,15 +130,16 @@ export async function paraVoce(conta: MinhaConta): Promise<Resultado<Resumo<Item
     buscar(vejo('/votacoes', perfis), 'as votações', listarVotacoes),
     buscar(vejo('/assembleias', perfis), 'os pedidos de AGE', listarPedidosAge),
     buscar(ministro && vejo('/assembleias', perfis), 'as suas faltas nas assembleias', minhasFaltas),
-    buscar(ministro && vejo('/assembleias', perfis), 'as próximas assembleias', listarEncontros),
-    buscar(ministro, 'a situação da sua contribuição', () => situacaoDe(pessoaId)),
+    buscar(ministro && vejo('/assembleias', perfis), 'as próximas assembleias', leituras.encontros),
+    buscar(ministro, 'a situação da sua contribuição', leituras.situacao),
     buscar(ministro, 'a sua próxima contribuição', () => cobrancasEmAbertoDe(pessoaId)),
-    buscar(ministro && vejo('/eventos', perfis), 'os eventos', listarEventos),
+    buscar(ministro && vejo('/eventos', perfis), 'os eventos', leituras.eventos),
     buscar(cadastro, 'os pedidos de associação', contarPedidosParaAnalisar),
     buscar(cadastro, 'os pedidos de troca de igreja', trocasPendentes),
-    buscar(cadastro, 'os pedidos de correção no cadastro', () => listarPedidosCorrecao({ pendentes: true })),
-    buscar(cadastro && vejo('/assembleias', perfis), 'as justificativas de falta', listarJustificativas),
-    buscar(cadastro && vejo('/patrimonio', perfis), 'os empréstimos do patrimônio', listarEmprestimos),
+    buscar(cadastro, 'os pedidos de correção no cadastro', () => contarCorrecoesPendentes('ministros')),
+    buscar(cadastro, 'as correções da igreja para conferir', () => contarCorrecoesPendentes('igrejas')),
+    buscar(cadastro && vejo('/assembleias', perfis), 'as justificativas de falta', contarJustificativasPendentes),
+    buscar(cadastro && vejo('/patrimonio', perfis), 'os empréstimos do patrimônio', () => contarEmprestimosParaCuidar(hoje)),
     buscar(tem(perfis, 'presidencia'), 'as despesas para autorizar', despesasAguardando),
     buscar(financas, 'os comprovantes de pagamento', informesPendentes),
     buscar(tem(perfis, 'conselho_fiscal'), 'os meses para o Conselho Fiscal analisar', () => mesesDoConselho(exercicioDe(hoje))),
@@ -177,20 +191,21 @@ export async function paraVoce(conta: MinhaConta): Promise<Resultado<Resumo<Item
     contagem('conselho-perguntas', 'financas', 'aviso', n, 'pergunta do Conselho Fiscal para responder', 'perguntas do Conselho Fiscal para responder', '/conselho-fiscal/esclarecimentos')
   }
   if (emprestimos) {
-    const esperando = emprestimos.filter((e) => e.situacao === 'solicitado').length
-    const atrasados = emprestimos.filter((e) => e.situacao === 'retirado' && e.devolucao < hoje).length
-    contagem('emprestimos', 'financas', 'patrimonio', esperando, 'pedido de empréstimo para aprovar', 'pedidos de empréstimo para aprovar', '/patrimonio/pedidos')
-    contagem('devolucoes', 'financas', 'patrimonio', atrasados, 'empréstimo com a devolução atrasada', 'empréstimos com a devolução atrasada', '/patrimonio/pedidos')
+    contagem('emprestimos', 'financas', 'patrimonio', emprestimos.paraAprovar, 'pedido de empréstimo para aprovar', 'pedidos de empréstimo para aprovar', '/patrimonio/pedidos')
+    contagem('devolucoes', 'financas', 'patrimonio', emprestimos.atrasados, 'empréstimo com a devolução atrasada', 'empréstimos com a devolução atrasada', '/patrimonio/pedidos')
   }
   if (trocas) {
     contagem('trocas', 'pessoas', 'igreja', trocas.length, 'pedido de troca de igreja para decidir', 'pedidos de troca de igreja para decidir', '/ministros/correcoes')
   }
-  if (correcoes) {
-    contagem('correcoes', 'pessoas', 'ministros', correcoes.length, 'pedido de correção no cadastro', 'pedidos de correção no cadastro', '/ministros/correcoes')
+  if (correcoes !== null) {
+    contagem('correcoes', 'pessoas', 'ministros', correcoes, 'pedido de correção no cadastro', 'pedidos de correção no cadastro', '/ministros/correcoes')
   }
-  if (justificativas) {
-    const n = justificativas.filter((j) => j.situacao === 'pendente').length
-    contagem('justificativas', 'assembleias', 'assembleia', n, 'justificativa de falta para decidir', 'justificativas de falta para decidir', '/assembleias/faltas')
+  if (correcoesDaIgreja !== null) {
+    // a frase é a do painel de Igrejas (ListaIgrejas.tsx), que leva à mesma tela
+    contagem('correcoes-igreja', 'eventos', 'igreja', correcoesDaIgreja, 'correção da igreja para conferir', 'correções da igreja para conferir', '/igrejas/conferir/correcoes')
+  }
+  if (justificativas !== null) {
+    contagem('justificativas', 'assembleias', 'assembleia', justificativas, 'justificativa de falta para decidir', 'justificativas de falta para decidir', '/assembleias/faltas')
   }
   if (pedidosAge && cadastro) {
     for (const p of pedidosAge.filter((x) => x.situacao === 'atingido')) {
@@ -356,13 +371,16 @@ export async function paraVoce(conta: MinhaConta): Promise<Resultado<Resumo<Item
 
 export type ItemAgenda = { chave: string; area: Area; inicio: string; titulo: string; detalhe: string; para: string }
 
-export async function agendaProxima(perfis: readonly Perfil[]): Promise<Resultado<Resumo<ItemAgenda>>> {
+export async function agendaProxima(
+  perfis: readonly Perfil[],
+  leituras: Pick<LeiturasDoInicio, 'encontros' | 'eventos'> = { encontros: listarEncontros, eventos: listarEventos },
+): Promise<Resultado<Resumo<ItemAgenda>>> {
   const agora = new Date()
   const inicioDoDia = new Date(agora.getTime() - 6 * 3_600_000).toISOString() // o que começou hoje ainda aparece
   const { buscar, resumo } = buscasDoBloco()
   const [encontros, eventos] = await Promise.all([
-    buscar(vejo('/assembleias', perfis), 'as assembleias', listarEncontros),
-    buscar(vejo('/eventos', perfis), 'os eventos', listarEventos),
+    buscar(vejo('/assembleias', perfis), 'as assembleias', leituras.encontros),
+    buscar(vejo('/eventos', perfis), 'os eventos', leituras.eventos),
   ])
   const itens: ItemAgenda[] = [
     ...(encontros ?? [])

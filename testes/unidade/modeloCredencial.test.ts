@@ -143,7 +143,7 @@ describe('dados na credencial', () => {
     assert.equal(v.mae, '—')
     assert.equal(v.cnpj, '—')
     assert.equal(v.pai, '')
-    assert.equal(v.validade, 'enquanto ativo')
+    assert.equal(v.validade, 'enquanto associado ativo')
     assert.equal(v.numero, '0007')
   })
 
