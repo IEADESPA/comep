@@ -49,7 +49,7 @@ as $$
     and (t.situacao = 'atendido' or (t.desistiu_em is not null and t.respondido_por is distinct from t.pessoa_id));
 $$;
 
--- O dia em que os dados saem: 30 dias da resposta; de quem nunca foi associado, do dia em que pediu
+-- O dia em que os dados saem: a limpeza conta os mesmos 30 dias, do mesmo ponto (interno.limpeza_conta_desde)
 create function interno.limpeza_dia(p_retirada public.pedidos_titular)
 returns date
 language sql
@@ -57,9 +57,7 @@ stable
 security definer
 set search_path = ''
 as $$
-  select interno.hoje_comep(
-    case when exists (select 1 from public.associados a where a.pessoa_id = any (interno.limpeza_fichas_de(p_retirada.pessoa_id)))
-         then p_retirada.respondido_em else p_retirada.criado_em end) + 30;
+  select interno.hoje_comep(interno.limpeza_conta_desde(p_retirada)) + 30;
 $$;
 
 -- Ainda dá para voltar atrás? A regra mora só aqui: vale para a pessoa e para a secretaria, até a véspera do dia em que os dados saem.
@@ -187,9 +185,6 @@ begin
     return new;
   end if;
   if old.situacao in (''aprovado'', ''recusado'', ''desistiu'') then'),
-      -- o dia de sair é um só, o que a tela mostra
-      ('interno.limpeza_impedimentos(uuid,timestamptz)', 'if interno.hoje_comep(v_desde) + 30 > v_hoje then',
-       'if interno.limpeza_dia(v_retirada) > v_hoje then'),
       -- a volta atrás tem data própria
       ('interno.limpeza_impede_refazer(uuid,timestamptz)', 't.situacao = ''desistiu'' and t.respondido_em > p_de',
        't.situacao = ''desistiu'' and coalesce(t.desistiu_em, t.respondido_em) > p_de'),
