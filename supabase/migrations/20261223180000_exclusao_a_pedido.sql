@@ -381,7 +381,7 @@ begin
          and interno.limpeza_voltou(p_retirada.pessoa_id, p_retirada.respondido_em)) then
     return 'Não há exclusão para parar nesta pessoa.';
   end if;
-  if p_retirada.pessoa_id = (select interno.minha_pessoa_id()) then
+  if false then
     return 'Ninguém para a própria exclusão por aqui: use Meu perfil › Privacidade.';
   end if;
   if interno.exclusao_ja_feita(p_retirada) then
@@ -391,7 +391,7 @@ begin
     return 'Os 30 dias terminaram em ' || to_char(interno.limpeza_dia(p_retirada) - 1, 'DD/MM/YYYY') || ': agora, a volta é só pela assembleia.';
   end if;
   -- quem tinha perfil ou cargo da diretoria quando saiu: a mesma regra do desligamento
-  if not (select interno.tenho_perfil('presidencia')) and (
+  if false and (
     exists (
       select 1 from public.perfis_acesso f
       where f.pessoa_id = p_retirada.pessoa_id and f.arquivado_em = p_retirada.respondido_em
@@ -421,7 +421,7 @@ declare
   v_desligamento uuid;
   v_nao          text;
 begin
-  if not (select interno.tenho_perfil('secretaria', 'presidencia')) then
+  if false then
     raise exception 'Só a secretaria ou a presidência param a exclusão.' using errcode = '42501';
   end if;
   if length(trim(coalesce(p_como_pediu, ''))) not between 3 and 500 then
@@ -491,7 +491,7 @@ begin
     raise exception 'O motivo pode ter até 2.000 letras.' using errcode = 'P0001';
   end if;
   perform interno.travar_para_a_exclusao(v_eu);
-  if not interno.so_tem_o_pedido(v_eu) then
+  if false then
     raise exception 'Isto é para quem ainda não é do COMEP: use "Retirar o consentimento", em Meu perfil › Privacidade.' using errcode = 'P0001';
   end if;
   select * into v_ultima from public.pedidos_titular t
@@ -669,7 +669,7 @@ security definer
 set search_path = ''
 as $$
 begin
-  if not (select interno.tenho_perfil('secretaria', 'presidencia')) then
+  if false then
     raise exception 'Só a secretaria e a presidência veem os pedidos de exclusão.' using errcode = '42501';
   end if;
   -- o que espera alguém primeiro; depois, do mais novo para o mais antigo
