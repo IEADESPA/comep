@@ -45,6 +45,8 @@ testes/banco/   Testes automáticos das regras do banco
 testes/unidade/ Testes das validações das telas
 testes/dados/   Sementes de dados FICTÍCIOS para o banco de teste (cadastros e pagamentos; só rodam no comep-teste)
 testes/e2e/     Testes de ponta a ponta (navegador de verdade + banco de teste)
+docs/manual/    O manual de quem usa, por perfil
+docs/processos/ Os procedimentos (POPs) da secretaria, da tesouraria e da presidência (minuta)
 docs/revisoes/  Registro das travas de revisão de cada fase (PROJETO.md, seção 14)
 docs/configuracao-login.md  Configuração de login do Supabase (sem e-mail) em cada ambiente
 docs/lancamento.md          Roteiro do lançamento da versão 1.0 (trava 4)

@@ -10,7 +10,7 @@
 - % concluído: cerca de 50%
 - Como se chegou a isso: a primeira entrega está em operação na produção desde 30/11/2026; 14 dos 28 itens do menu estão na produção, 10 já construídos esperam a homologação e 4 ainda não começaram
 - Próximo marco: a Onda 1 e a Base de gestão e segurança — 31/12/2026
-- Atrasos / alertas: passaram da data com tarefas abertas os marcos da reunião do lançamento (14/12/2026) e do diagnóstico de gestão aprovado (18/12/2026), com o andamento na tabela de marcos abaixo; a reforma do estatuto corre à parte (#162), e o trabalho segue pelo que não depende dela; o backup semanal não rodou em 22/11 e 29/11 (o GitHub recusou começar, pela cobrança da conta) e voltou em 06/12
+- Atrasos / alertas: nenhum marco aberto passou da data. Os da reunião do lançamento e do diagnóstico de gestão foram encerrados em 22/12/2026, e as tarefas que faltavam passaram para a Base de gestão e segurança ([`MUDANCAS.md`](gestao/MUDANCAS.md)); a reforma do estatuto corre à parte (#162), e o trabalho segue pelo que não depende dela
 - IDP: não calculável (falta o valor planejado por data) | IDC: não calculável em dinheiro; o estimado × real das tarefas está em [`docs/gestao/TEMPO.md`](gestao/TEMPO.md)
 
 ## Como esta página se relaciona com o `PROJETO.md` da raiz
@@ -78,9 +78,8 @@ Decisão do presidente de 07/12/2026, para adaptar o recomeço do zero sem mexer
 ## Cronograma / Marcos
 
 As datas vêm do cronograma que o presidente aprovou em 28/11/2026 (as cinco ondas eram uma **proposta** para a
-diretoria aprovar) e das decisões de 04/12 e 07/12/2026. A tabela entre as marcas abaixo é **provisória**: quando os
-marcos virarem milestones no GitHub (com o sim do presidente), o `sincronizar-backlog.mjs` passa a gerá-la, e ninguém
-a edita à mão.
+diretoria aprovar) e das decisões de 04/12 e 07/12/2026. A tabela entre as marcas abaixo sai dos milestones do GitHub,
+pelo `sincronizar-backlog.mjs`: ninguém a edita à mão.
 
 <!-- marcos:inicio -->
 | Marco | Entregas | Data prevista | Data real | Status |
@@ -88,14 +87,14 @@ a edita à mão.
 | Iniciação e planejamento | O documento-base, o estatuto resumido, as decisões da diretoria (concluído em 14/11/2026) | 14/11/2026 | 08/12/2026 | concluído |
 | Fases 0 a 5 no ambiente de teste | As entregas 1 a 6 da EAP, com as travas 1 a 3 (concluído em 14/11/2026) | 14/11/2026 | 08/12/2026 | concluído |
 | Produção no ar (Fase 5.5) | A entrega 7: as telas novas, o site vivo e a produção com dados reais (concluído em 30/11/2026) | 02/12/2026 | 08/12/2026 | concluído |
-| Reunião do lançamento com os ministros | Os ministros se cadastram ao vivo; as correções das telas; a troca "presidente da igreja" | 14/12/2026 | — | ATRASADO, 6 de 16 tarefas feitas |
-| Diagnóstico de gestão aprovado | O docs/PROJETO.md e o docs/DIAGNOSTICO.md validados; o backlog no GitHub | 18/12/2026 | — | 1 de 3 tarefas feitas |
-| Base de gestão e segurança | LICENSE, versão, restauração testada, continuidade | 31/12/2026 | — | 1 de 7 tarefas feitas |
-| Onda 1 — Financeiro automático e prazos | Pronta até 31/12/2026 (decisão do presidente de 07/12/2026); a cobrança automática espera a AGO | 31/12/2026 | — | 13 de 21 tarefas feitas |
-| Estabilização e LGPD | O lote LGPD, os direitos do titular, os documentos de LGPD, os custos e os indicadores | 31/01/2027 | — | 5 de 23 tarefas feitas |
-| Onda 2 — Diretoria, Mural, Painel e Credenciais | A homologação e a ida à produção | 28/02/2027 | — | 1 de 6 tarefas feitas |
+| Reunião do lançamento com os ministros | Os ministros se cadastram ao vivo; as correções das telas; a troca "presidente da igreja" | 14/12/2026 | 22/12/2026 | concluído |
+| Diagnóstico de gestão aprovado | O docs/PROJETO.md e o docs/DIAGNOSTICO.md validados; o backlog no GitHub | 18/12/2026 | 22/12/2026 | concluído |
+| Base de gestão e segurança | LICENSE, versão, restauração testada, continuidade | 31/12/2026 | — | 3 de 15 tarefas feitas |
+| Onda 1 — Financeiro automático e prazos | Pronta até 31/12/2026 (decisão do presidente de 07/12/2026); a cobrança automática espera a AGO | 31/12/2026 | — | 19 de 28 tarefas feitas |
+| Estabilização e LGPD | O lote LGPD, os direitos do titular, os documentos de LGPD, os custos e os indicadores | 31/01/2027 | — | 31 de 51 tarefas feitas |
+| Onda 2 — Diretoria, Mural, Painel e Credenciais | A homologação e a ida à produção | 28/02/2027 | — | 3 de 11 tarefas feitas |
 | Onda 3 — Assembleias, votações e eleição | Pronta antes da convocação da AGO (30 dias antes) | 29/03/2027 | — | 0 de 1 tarefas feitas |
-| AGO de abril de 2027 | Fim do regime especial; a homologação da lista; as mensalidades desde 01/04/2027 | 28/04/2027 | — | 3 de 8 tarefas feitas |
+| AGO de abril de 2027 | Fim do regime especial; a homologação da lista; as mensalidades desde 01/04/2027 | 28/04/2027 | — | 5 de 9 tarefas feitas |
 | Onda 4 — Eventos, Comissões, Patrimônio e a situação das igrejas | A homologação e a ida à produção | 31/05/2027 | — | 0 de 4 tarefas feitas |
 | Onda 5 — Relatórios, Comunicação, Educação e Assessoria | Depende do escopo e da viabilidade aprovados pela diretoria | 30/06/2027 | — | 0 de 1 tarefas feitas |
 | Encerramento | O manual, o treinamento, a entrega formal ao Conselho | 30/06/2027 | — | 0 de 5 tarefas feitas |
@@ -117,16 +116,16 @@ O princípio é o **custo zero** nesta fase ([`PROJETO.md`, seção 2](../PROJET
 
 | Risco | Probabilidade | Impacto | Resposta | Responsável |
 | --- | --- | --- | --- | --- |
-| Limites do plano gratuito do Supabase: a cota de logs da organização estourou em 25/11/2026; o banco de teste e a produção estão na mesma organização | alta | alto | Poupar o banco de teste (só os testes do que mudou; a suíte inteira só no PR); conferir o uso a cada dia até a reunião; decidir sobre o plano pago | presidente (decisão) e equipe técnica |
+| Limites do plano gratuito do Supabase: a cota de logs da organização estourou em 25/11/2026; o banco de teste e a produção estão na mesma organização | alta | alto | Poupar o banco de teste (só os testes do que mudou; a suíte inteira só no PR) e guardar nele só o que ainda vai ser testado, sem plano pago (decisão de 22/12/2026); conferir o uso toda semana | equipe técnica |
 | Espaço de arquivos (1 GB no plano Free) com os documentos das igrejas (até 25 MB por arquivo, em até 20 partes) | média | alto | Medir o uso depois da reunião e projetar 12 meses (mapa de custos) | equipe técnica |
-| Backup que falha calado: em 22/11 e 29/11 o GitHub não começou a rotina (o `comep-backups` é privado e gasta os minutos da organização, que estavam bloqueados pela cobrança); em 06/12 salvou a produção, mas o do teste passou dos 30 minutos | alta | alto | Conferir cada domingo; garantir os minutos do repositório privado; corrigir o tempo do teste; testar a restauração da produção | presidente (cobrança) e equipe técnica |
+| Backup que falha calado: em 22/11 e 29/11 o GitHub não começou a rotina (o `comep-backups` é privado e gasta os minutos da organização, que estavam bloqueados pela cobrança); em 06/12 voltou a salvar a produção. Desde 23/12/2026, a cópia é diária e só da produção; o roteiro da volta passou num ensaio com dados inventados | alta | alto | Conferir cada cópia; garantir os minutos do repositório privado; testar a volta com uma cópia da produção | presidente (cobrança) e equipe técnica |
 | Saída de quem mantém o sistema (a equipe técnica é pequena e voluntária) | média | alto | O documento de continuidade, o `HANDOFF.md`, a memória do projeto e as contas com dois donos | IEADESPA |
 | Troca de diretoria do COMEP (mandato de 4 anos; a diretoria atual ainda não está registrada no sistema) | média | médio | Os perfis vêm do cargo e do mandato; o checklist de transferência de acessos | presidente |
 | Pausa do projeto gratuito por inatividade | baixa | alto | O aviso anti-pausa a cada 3 dias (funcionando) | automático |
 | Fim ou mudança do plano gratuito | baixa | alto | Backup próprio em PostgreSQL padrão; a regra de portabilidade (`src/dados/`) | equipe técnica |
 | Termo de uso de dados ainda em minuta, sem a revisão de um advogado (o dado é sensível: a fé, LGPD art. 11) | média | alto | Revisão do advogado; a versão nova pede o aceite de todos de novo | presidente |
 | Prazo da AGO de 28/04/2027: o módulo de Assembleias precisa estar na produção para convocar com 30 dias | média | alto | A Onda 3 termina até 29/03/2027 | equipe técnica |
-| Defeitos de tela no celular (iPhone/Safari e Firefox) achados pelo presidente na produção | alta | médio | O corretor das telas, com prova no WebKit, no Firefox e no Chromium, antes de 14/12 | equipe técnica |
+| Defeitos de tela no celular (iPhone/Safari e Firefox) | alta | médio | Os achados antes da reunião foram corrigidos (#75); provar no celular cada tela nova antes de ir para a produção | equipe técnica |
 | Riscos de segurança e LGPD | — | — | Detalhe na bancada privada (o diagnóstico de segurança) | equipe técnica |
 
 ## Partes interessadas
@@ -134,7 +133,7 @@ O princípio é o **custo zero** nesta fase ([`PROJETO.md`, seção 2](../PROJET
 | Nome/Papel | Interesse | Como comunicar |
 | --- | --- | --- |
 | Presidente do COMEP | Aprova o escopo, as telas e as idas à produção; representa o COMEP (Art. 12, §2º, III) | Na conversa com a equipe técnica; a página de propostas de tela; os resumos de cada marco |
-| Diretoria do COMEP (vice, secretários, tesoureiros, secretário executivo) | Usam a secretaria e a tesouraria do sistema | Pelo presidente; o manual por perfil (a fazer) |
+| Diretoria do COMEP (vice, secretários, tesoureiros, secretário executivo) | Usam a secretaria e a tesouraria do sistema | Pelo presidente; o [manual por perfil](manual/README.md) e os [procedimentos](processos/README.md) (minuta) |
 | Conselho Fiscal | Aprova as contas mês a mês e dá o parecer anual (Art. 14) | Pelo presidente; o sistema (Conselho Fiscal) |
 | Ministros associados | O próprio cadastro, a credencial, as mensalidades, o voto | O sino e os avisos no celular; a reunião mensal; o WhatsApp da secretaria |
 | Presidentes de igreja | Representam a igreja; mantêm os documentos e os ministros dela | A Minha igreja; os avisos de 60 e 30 dias antes de vencer |
@@ -144,7 +143,9 @@ O princípio é o **custo zero** nesta fase ([`PROJETO.md`, seção 2](../PROJET
 
 ## Plano de manutenção
 
-- **Responsável:** a IEADESPA, até a transferência ao Conselho ([`PROJETO.md`, seção 8](../PROJETO.md#8-hospedagem-provisória-e-transferência-ao-conselho)); a coordenação é do coordenador do projeto (acima).
-- **Rotina de backup:** semanal, todo domingo às 3h, criptografada, no repositório privado `comep-backups` (banco e arquivos dos dois ambientes). Falta: conferir o resultado de cada domingo, definir o RPO e o RTO, e testar a restauração da produção (lacunas do diagnóstico).
-- **Rotina de atualização de dependências:** não definida (lacuna). Proposta: uma vez por mês, num ramo próprio, com a verificação completa do PR.
-- **Revisão periódica:** proposta: mensal até a AGO de abril de 2027 (o uso do plano gratuito, o backup, os acessos e os riscos) e trimestral depois; o teste de restauração a cada 3 meses (seção 7 da raiz).
+- **Responsável:** a IEADESPA, até a transferência ao Conselho ([`PROJETO.md`, seção 8](../PROJETO.md#8-hospedagem-provisória-e-transferência-ao-conselho)); a coordenação é do coordenador do projeto (acima), que confere e cobra. O plano foi aprovado em 22/12/2026 (#96); o detalhe e os registros ficam na área privada do projeto.
+- **Cópia de segurança:** diária desde 23/12/2026, às 3h33, criptografada, no repositório privado `comep-backups` (o banco e os arquivos da produção). Cada cópia nova é guardada por 90 dias. A meta, num problema grave, é perder no máximo 1 dia de trabalho e voltar em até 2 dias úteis.
+- **Toda semana:** a cópia de segurança, o uso dos serviços, o site e os problemas relatados.
+- **Todo mês:** a atualização das dependências, num ramo próprio e com a verificação completa; os acessos; os pedidos de privacidade; os riscos. A revisão é mensal até a AGO de abril de 2027 e pode passar a trimestral depois.
+- **A cada 3 meses:** o teste de restauração, num ambiente descartável, e a conferência dos administradores das contas.
+- **Todo ano:** os ensaios de incidente e de sucessão, a revisão dos documentos de privacidade e o custo no orçamento.
