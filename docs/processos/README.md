@@ -26,7 +26,7 @@ O [mapa dos processos](MAPA-DOS-PROCESSOS.md) mostra quem passa o quê a quem.
 - **"A definir pela coordenação"** marca o que ninguém decidiu ainda: o nome do responsável, o substituto ou o prazo.
 - **"Proposta"** marca um passo sugerido aqui, que não é regra do sistema, do estatuto nem de uma decisão registrada.
 - **Secretaria, tesouraria e presidência** são os perfis de acesso. A presidência também pode fazer quase tudo o que a secretaria e a tesouraria fazem no sistema, e por isso serve de segunda pessoa quando alguém não pode decidir o próprio caso.
-- Até o módulo Diretoria entrar em uso, quem tem cada perfil está em Configurações, na lista das funções, **Perfis de acesso**.
+- Até o módulo Diretoria entrar em uso, quem tem cada perfil está em Configurações, na lista das funções, **Perfis de acesso**. Só a presidência abre essa tela: a secretaria e a tesouraria perguntam a ela.
 
 ## Regras que valem em todos
 

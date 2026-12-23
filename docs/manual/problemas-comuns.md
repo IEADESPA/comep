@@ -86,8 +86,6 @@ O menu mostra só o que o seu perfil permite. Se você precisa de outra parte, f
 
 ## Ainda preciso de ajuda
 
-Fale com a secretaria do COMEP.
-
-> **Falta preencher:** o contato e o horário do suporte. A coordenação vai definir.
+Não resolveu? Fale com a secretaria do COMEP.
 
 Ao pedir ajuda, diga o nome da tela, o que você tocou e a mensagem que apareceu. **Nunca** mande a sua senha nem o seu código.

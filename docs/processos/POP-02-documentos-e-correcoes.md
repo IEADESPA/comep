@@ -23,8 +23,10 @@
 | Documento que faltou na ativação | 30 dias depois dela |
 | Alvará que vence em 31/12 | o novo, até 31/01 |
 | Igreja suspensa: mandar o documento antes de quem preside perder o acesso | 30 dias |
-| Documento mandado a tempo, mas recusado depois do prazo | mais 7 dias |
+| Documento mandado a tempo, mas recusado depois do prazo | 7 dias, contados da recusa |
 | Igreja sem registro, ou registrada como associação privada | 120 dias |
+
+São os prazos de 22/12/2026. A presidência pode mudá-los: o que vale está em **Igrejas › Central de regularização**, em **As regras**.
 
 A demora da conferência pesa sobre a igreja. Por isso, o que está perto do prazo vem primeiro.
 
