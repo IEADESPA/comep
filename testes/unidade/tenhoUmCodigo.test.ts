@@ -70,7 +70,7 @@ describe('os textos e o código', () => {
     assert.deepEqual(ditos('tabela_nova'), ['Esta conta não pode ser ligada. Ela já tem outros registros no COMEP. Avise a coordenação do sistema.'])
     // a ficha: um motivo só, seja o que for que a conta tenha
     assert.match(ditos('ficha_desligado', 'evento_inscricoes').join(), /^Esta ficha é de quem foi desligado do COMEP\. .*a assembleia decide\. O pedido que já estiver em análise continua\.$/)
-    assert.deepEqual(ditos('ficha_falecido'), ['Esta ficha é de um associado falecido. Ela não recebe conta. Confira se abriu a ficha certa.'])
+    assert.deepEqual(ditos('ficha_falecido'), ['Esta ficha é de um associado falecido. Nenhuma conta se liga a ela. Confira se abriu a ficha certa.'])
   })
 
   it('a linha do tempo diz quem ligou, o que conferiu, quem desistiu e o que venceu, da mais antiga para a mais nova', () => {
@@ -86,6 +86,8 @@ describe('os textos e o código', () => {
     assert.equal(passos[1].detalhe, 'confirmou com João')
     assert.equal(passos[3].detalhe, 'conferiu o nome da mãe e o telefone, que eram diferentes, e confirmou com João')
     assert.deepEqual([passos[4].detalhe, passos[4].estado], ['vale até 22/01/2027; depois disso, gere outro', 'agora'])
+    // a ficha que não se liga a nenhuma conta: não manda gerar outro
+    assert.equal(linhaDoTempo([ESPERANDO] as never, 'João', false).at(-1)?.detalhe, 'vale até 22/01/2027')
     const fim = linhaDoTempo([LIGADA] as never, 'João').at(-1)
     assert.deepEqual([fim?.titulo, fim?.detalhe], ['16/01/2027, 19h41 · João digitou o código', 'a conta passou para esta ficha, e o cadastro dela foi arquivado'])
   })
@@ -251,14 +253,24 @@ describe('"Tenho um código" nas telas', () => {
       banco[`${RPC}/ligacoes_da_ficha`] = { so_presidencia: false, ficha_impede: ['ficha_desligado'], ligacoes: [] }
       await abrir('DetalheMinistro', 'acesso')
       mostra('Já abriu uma conta no site?', 'Esta ficha é de quem foi desligado do COMEP.', 'a assembleia decide')
-      naoMostra('Nenhuma conta achada', 'Achou')
+      naoMostra('Nenhuma conta achada', 'Achou', 'recebe conta')
       assert.equal(ultimo('contas_para_ligar'), undefined)
+      // o código de sempre continua, com o que ele faz (e o que não faz) por quem foi desligado
+      mostra('O código de primeiro acesso abre esta ficha antiga', 'não consegue pedir para voltar ao COMEP')
+      naoMostra('Nunca abriu uma conta?')
+      assert.equal(tela.botoes('Gerar código de primeiro acesso').length, 1)
+      tela.desmontar()
+      associado.situacao = 'falecido'
+      banco[`${RPC}/ligacoes_da_ficha`] = { so_presidencia: false, ficha_impede: ['ficha_falecido'], ligacoes: [] }
+      await abrir('DetalheMinistro', 'acesso')
+      mostra('Nenhuma conta se liga a ela.')
+      naoMostra('Nunca abriu uma conta?', 'ficha antiga')
       tela.desmontar()
       // desligado com o código já mandado: só dá para desistir
       banco[`${RPC}/ligacoes_da_ficha`] = { so_presidencia: false, ficha_impede: ['ficha_desligado'], ligacoes: [ESPERANDO] }
       await abrir('DetalheMinistro', 'acesso')
       mostra('Esta ficha é de quem foi desligado do COMEP.', 'Desistir desta ligação')
-      naoMostra('Gerar outro código')
+      naoMostra('Gerar outro código', 'gere outro')
       tela.desmontar()
       banco[`${RPC}/preparar_ligacao`] = { situacao: 'impedida', motivos: ['ficha_desligado'] }
       await abrir('ConferirConta')

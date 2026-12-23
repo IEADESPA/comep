@@ -73,7 +73,7 @@ export function AbaAcesso({ ficha, naDiretoria }: { ficha: FichaAssociado; naDir
         )}
         <div className="acesso-lado">
           {contas && contas.length > 0 && contas.every((c) => c.impedimentos.length > 0) && <OQueImpede />}
-          <Login associado={associado} esperando={vigente?.estado === 'esperando'} quemGera={carga.situacao === 'carregando' ? 'conferindo' : acesso?.so_presidencia ? 'presidencia' : 'secretaria'} />
+          <Login associado={associado} esperando={vigente?.estado === 'esperando'} quemGera={carga.situacao === 'carregando' ? 'conferindo' : acesso?.so_presidencia ? 'presidencia' : 'secretaria'} impede={acesso?.ficha_impede ?? []} />
           {vigente?.estado === 'ligada' && (
             <section className="bloco" aria-labelledby="titulo-arquivado">
               <h2 id="titulo-arquivado">Arquivado nesta ligação</h2>
@@ -262,7 +262,7 @@ function ContaECodigo({ acesso, vigente, pessoaId, nome }: { acesso: AcessoDaFic
         <h2 id="titulo-conta">A conta e o código</h2>
         {esperando ? <Chip area="eventos">Esperando</Chip> : <Chip area="financas">Ligada</Chip>}
       </div>
-      <PassosEmTrilho passos={linhaDoTempo(acesso.ligacoes, nome)} rotulo="A linha do tempo da conta" />
+      <PassosEmTrilho passos={linhaDoTempo(acesso.ligacoes, nome, acesso.ficha_impede.length === 0)} rotulo="A linha do tempo da conta" />
       {esperando && acesso.ficha_impede.length > 0 && <MotivosQueImpedem motivos={acesso.ficha_impede} />}
       {esperando &&
         (acesso.so_presidencia ? (
@@ -289,7 +289,7 @@ function ContaECodigo({ acesso, vigente, pessoaId, nome }: { acesso: AcessoDaFic
 }
 
 /** O login de sempre: o código de primeiro acesso, ou o de nova senha para quem já entra. */
-function Login({ associado, esperando, quemGera }: { associado: Associado; esperando: boolean; quemGera: 'secretaria' | 'presidencia' | 'conferindo' }) {
+function Login({ associado, esperando, quemGera, impede }: { associado: Associado; esperando: boolean; quemGera: 'secretaria' | 'presidencia' | 'conferindo'; impede: string[] }) {
   const linhas = [
     ['Telefone', associado.telefone && telefoneFormatado(associado.telefone)],
     ['E-mail', associado.email],
@@ -319,7 +319,10 @@ function Login({ associado, esperando, quemGera }: { associado: Associado; esper
         <p className="detalhe">O código {associado.tem_login ? 'de nova senha' : 'de primeiro acesso'} dele também só a presidência gera, como já é hoje.</p>
       ) : (
         <>
-          {!associado.tem_login && (
+          {!associado.tem_login && impede.includes('ficha_desligado') && (
+            <p>O código de primeiro acesso abre esta ficha antiga: a pessoa vê e baixa os dados dela, mas por ali não consegue pedir para voltar ao COMEP.</p>
+          )}
+          {!associado.tem_login && impede.length === 0 && (
             <p>
               <strong>Nunca abriu uma conta?</strong> Gere o código de primeiro acesso, como hoje.
             </p>

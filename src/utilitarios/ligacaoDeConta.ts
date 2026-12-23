@@ -73,9 +73,9 @@ const DE_ASSOCIADO = ['perfis_acesso', 'mandatos', 'cobrancas', 'credenciais']
 export function motivosQueImpedem(motivos: readonly string[], numero: number | null, mesmoNome: boolean): { icone: 'relogio' | 'alerta' | 'texto'; forte: string; texto: string }[] {
   const ditos: ReturnType<typeof motivosQueImpedem> = []
   if (motivos.includes('ficha_desligado')) {
-    ditos.push({ icone: 'alerta', forte: 'Esta ficha é de quem foi desligado do COMEP.', texto: 'Ela não recebe conta: para voltar, a pessoa faz um pedido de associação, e a assembleia decide. O pedido que já estiver em análise continua.' })
+    ditos.push({ icone: 'alerta', forte: 'Esta ficha é de quem foi desligado do COMEP.', texto: 'Uma conta já aberta no site não se liga a ela: para voltar, a pessoa faz um pedido de associação, e a assembleia decide. O pedido que já estiver em análise continua.' })
   }
-  if (motivos.includes('ficha_falecido')) ditos.push({ icone: 'alerta', forte: 'Esta ficha é de um associado falecido.', texto: 'Ela não recebe conta. Confira se abriu a ficha certa.' })
+  if (motivos.includes('ficha_falecido')) ditos.push({ icone: 'alerta', forte: 'Esta ficha é de um associado falecido.', texto: 'Nenhuma conta se liga a ela. Confira se abriu a ficha certa.' })
   // o motivo é a ficha: o que a conta tem não muda nada
   if (ditos.length > 0) return ditos
   if (motivos.includes('associados')) {
@@ -107,7 +107,7 @@ function oQueConferiu(l: LigacaoDaFicha, nome: string): string {
 }
 
 /** A linha do tempo da ficha, da mais antiga para a mais nova (`ligacoes` vem do banco com a mais nova primeiro). */
-export function linhaDoTempo(ligacoes: readonly LigacaoDaFicha[], nome: string): PassoDoPedido[] {
+export function linhaDoTempo(ligacoes: readonly LigacaoDaFicha[], nome: string, podeGerarOutro = true): PassoDoPedido[] {
   const contas = new Set<string>()
   return [...ligacoes].reverse().flatMap((l) => {
     const passos: PassoDoPedido[] = []
@@ -122,7 +122,7 @@ export function linhaDoTempo(ligacoes: readonly LigacaoDaFicha[], nome: string):
     if (l.estado === 'trocada') feito(`${fim}O código foi cancelado`, 'saiu outro no lugar dele, ou a pessoa passou a dirigir')
     if (l.estado === 'desfeita') feito(`${fim}A ligação foi desfeita`, 'a conta deixou de abrir esta ficha')
     if (l.estado === 'esperando') {
-      passos.push({ titulo: `Falta ${nome} digitar o código`, detalhe: `vale até ${formatarDataDeInstante(l.expira_em)}; depois disso, gere outro`, estado: 'agora' })
+      passos.push({ titulo: `Falta ${nome} digitar o código`, detalhe: `vale até ${formatarDataDeInstante(l.expira_em)}${podeGerarOutro ? '; depois disso, gere outro' : ''}`, estado: 'agora' })
     }
     return passos
   })
