@@ -142,6 +142,8 @@ const FORA_DO_ARQUIVO: Record<string, string> = {
   'pedidos_correcao_anexos.papel': CHAVE_TECNICA,
   'pedidos_correcao_anexos.tamanho': CHAVE_TECNICA,
   'interno.mandatos_encerrados_vistos': 'a marca de que a rotina já viu o fim do mandato (#102); o mandato entra no arquivo',
+  'perfis_acesso.data_antes_da_saida': 'a data que o perfil tinha antes dos 7 dias da saída do cargo; entram o perfil e o mandato (#102)',
+  'perfis_acesso.guardada_desde': 'a marca de que a rotina viu a Presidência guardada, para avisar se ela voltar a valer (#102)',
   'perfis_acesso.motivo': SO_A_SECRETARIA,
   'perfis_acesso.motivo_data': SO_A_SECRETARIA,
   'perfis_acesso.motivo_retirada': SO_A_SECRETARIA,

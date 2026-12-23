@@ -437,7 +437,7 @@ export const SO_DO_SISTEMA = new Set([
   'falhas', 'push_tentativas', 'conta_no_atingimento', 'atingido_por', 'valor_anterior', 'valor_novo', 'opcoes', 'roteiro_atual', 'evento_inscricoes.origem', 'sistema',
   'transferencia_id', 'cobranca_id', 'lancamento_id', 'exclusivo_lancamento_id', 'vinculo_id', 'titulo_pessoa_id', 'termo_id', 'versao_id', 'modelo_id', 'documento_id', 'recompoe_id', 'substitui_id',
   'diretoria_id', 'deliberacao_id', 'pauta_id', 'reajuste_id', 'orcamento_id', 'balanco_id', 'mes_id', 'emprestimo_id', 'pedidos_associacao.associado_id', 'balancos.resumo',
-  'saida_mandato_id', 'saida_revista', 'mandatos_encerrados_vistos.mandato_id', 'pedidos_correcao_anexos.pedido_id', 'pedido_age_assinaturas.pedido_id', 'notas_da_secretaria.pedido_id', 'ministros_a_ligar.pedido_id',
+  'saida_mandato_id', 'saida_revista', 'data_antes_da_saida', 'guardada_desde', 'mandatos_encerrados_vistos.mandato_id', 'pedidos_correcao_anexos.pedido_id', 'pedido_age_assinaturas.pedido_id', 'notas_da_secretaria.pedido_id', 'ministros_a_ligar.pedido_id',
 ])
 export const escondido = (tabela: string, coluna: string) => SO_DO_SISTEMA.has(coluna) || SO_DO_SISTEMA.has(`${tabela}.${coluna}`) || coluna.endsWith('_por')
 
