@@ -51,6 +51,22 @@ const IMITACAO_SUPABASE = `
     token      varchar(255),
     session_id uuid references auth.sessions (id) on delete cascade
   );
+  -- As chaves de acesso (a digital): a chave e a marca de como a sessão entrou (#99)
+  create table auth.webauthn_credentials (
+    id            uuid primary key default gen_random_uuid(),
+    user_id       uuid not null references auth.users (id) on delete cascade,
+    friendly_name text not null default '',
+    created_at    timestamptz not null default now(),
+    last_used_at  timestamptz
+  );
+  create table auth.mfa_amr_claims (
+    id                    uuid primary key default gen_random_uuid(),
+    session_id            uuid not null references auth.sessions (id) on delete cascade,
+    authentication_method text not null,
+    created_at            timestamptz not null default now(),
+    updated_at            timestamptz not null default now(),
+    unique (session_id, authentication_method)
+  );
 
   -- Extensões no esquema "extensions", como no Supabase
   create schema extensions;

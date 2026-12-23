@@ -1,0 +1,671 @@
+-- =====================================================================
+-- A DIGITAL OU O ROSTO DO APARELHO PARA QUEM TEM PERFIL DE ACESSO (issue #99, tela 23.10)
+--
+-- Quem tem perfil de acesso, e quem preside uma igreja, passa a confirmar a entrada com a digital ou o rosto (a chave de acesso
+-- do aparelho, guardada pela Auth do Supabase). O ministro comum continua entrando só com o e-mail e a senha.
+--
+-- Nasce DESLIGADA: enquanto ninguém rodar interno.ligar_digital(), nada muda na entrada de ninguém. Ligada, há um prazo de 30
+-- dias para cadastrar (P5); durante ele, a senha basta. Depois dele, sem a digital, a pessoa entra só como ministro: o perfil
+-- não é tirado e volta na hora do cadastro. A regra vale aqui, nas funções de que todas as políticas dependem, e não só na tela.
+--
+-- Ligar:    select interno.ligar_digital();      Desligar na hora:  select interno.desligar_digital();
+-- As duas são do dono do banco. O roteiro está em docs/digital.md.
+-- =====================================================================
+set lock_timeout = '5s';
+
+-- ---------------------------------------------------------------------
+-- 1. As tabelas
+-- ---------------------------------------------------------------------
+create table public.config_digital (
+  id            boolean primary key default true check (id),
+  ligada_em     timestamptz,
+  prazo_ate     date,
+  criado_por    uuid default auth.uid(),
+  criado_em     timestamptz not null default now(),
+  atualizado_em timestamptz not null default now(),
+  constraint config_digital_ligada_com_prazo check ((ligada_em is null) = (prazo_ate is null))
+);
+comment on table public.config_digital is
+  'A digital obrigatória para quem tem perfil de acesso (uma linha só). Sem ligada_em, está desligada e nada muda na entrada (#99).';
+comment on column public.config_digital.prazo_ate is 'O último dia em que quem ainda não cadastrou a digital entra só com a senha.';
+select interno.aplicar_padroes('public.config_digital');
+insert into public.config_digital (id) values (true);
+
+create table public.digitais (
+  id             uuid primary key default gen_random_uuid(),
+  pessoa_id      uuid not null references public.pessoas (id),
+  chave_id       uuid not null unique,
+  aparelho       text not null check (char_length(aparelho) between 1 and 60),
+  arquivado_em   timestamptz,
+  motivo_arquivo text check (char_length(motivo_arquivo) <= 500),
+  criado_por     uuid default auth.uid(),
+  criado_em      timestamptz not null default now(),
+  atualizado_em  timestamptz not null default now()
+);
+comment on table public.digitais is
+  'Os aparelhos em que a pessoa cadastrou a digital ou o rosto. Só vale a chave que está aqui: a que existe só na Auth não confirma nada (#99).';
+comment on column public.digitais.chave_id is 'O id da chave em auth.webauthn_credentials. A digital em si nunca sai do aparelho.';
+create index digitais_pessoa on public.digitais (pessoa_id) where arquivado_em is null;
+select interno.aplicar_padroes('public.digitais');
+
+-- As duas só se leem e se mudam pelas funções
+alter table public.config_digital enable row level security;
+alter table public.digitais enable row level security;
+revoke all on public.config_digital, public.digitais from anon, authenticated;
+
+-- A sessão que passou pela digital. É registro técnico, sem tela: fica fora da API.
+create table interno.digital_sessoes (
+  sessao_id     uuid primary key,
+  digital_id    uuid not null references public.digitais (id),
+  confirmada_em timestamptz not null default now()
+);
+create index digital_sessoes_digital on interno.digital_sessoes (digital_id);
+alter table interno.digital_sessoes enable row level security;
+revoke all on interno.digital_sessoes from public, anon, authenticated;
+comment on table interno.digital_sessoes is 'As sessões confirmadas com a digital, e com qual delas (#99).';
+
+
+-- ---------------------------------------------------------------------
+-- 2. A sessão de quem chama
+-- ---------------------------------------------------------------------
+create function interno.minha_sessao_id()
+returns uuid
+language sql
+stable
+set search_path = ''
+as $$ select nullif((select auth.jwt()) ->> 'session_id', '')::uuid; $$;
+
+create function interno.sessao_com_digital()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1
+    from interno.digital_sessoes s
+    join public.digitais d on d.id = s.digital_id and d.arquivado_em is null
+    where s.sessao_id = (select interno.minha_sessao_id())
+      and d.pessoa_id = (select interno.minha_pessoa_id())
+  );
+$$;
+comment on function interno.sessao_com_digital() is 'Esta sessão foi confirmada com uma digital que ainda vale? (#99)';
+
+-- A trava: ligada, com o prazo vencido e a sessão sem a digital
+create function interno.falta_a_digital()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select case
+    when exists (select 1 from public.config_digital c where c.id and c.ligada_em is not null and current_date > c.prazo_ate)
+      then not interno.sessao_com_digital()
+    else false
+  end;
+$$;
+comment on function interno.falta_a_digital() is
+  'A pessoa entra só como ministro porque falta a digital? Sempre falso com a digital desligada ou dentro do prazo (#99).';
+
+
+-- ---------------------------------------------------------------------
+-- 3. Sem a digital, só o perfil de ministro. A versão de hoje de cada função fica guardada com outro nome, e a trava vem por
+--    fora: assim, a regra dos perfis continua num lugar só (o texto dela é copiado do banco, seja qual for a última migração
+--    que a escreveu). Quem redefinir tenho_perfil ou meus_perfis depois daqui redefine a "_sem_digital".
+-- ---------------------------------------------------------------------
+do $$
+declare
+  v_nome text;
+  v_texto text;
+begin
+  foreach v_nome in array array['tenho_perfil', 'meus_perfis'] loop
+    select pg_get_functiondef(p.oid) into strict v_texto
+    from pg_proc p where p.pronamespace = 'interno'::regnamespace and p.proname = v_nome;
+    if strpos(v_texto, 'FUNCTION interno.' || v_nome || '(') = 0 then
+      raise exception 'A função interno.% não veio no formato esperado.', v_nome;
+    end if;
+    execute replace(v_texto, 'FUNCTION interno.' || v_nome || '(', 'FUNCTION interno.' || v_nome || '_sem_digital(');
+  end loop;
+end $$;
+revoke all on function interno.tenho_perfil_sem_digital(public.perfil_acesso[]) from public;
+revoke all on function interno.meus_perfis_sem_digital() from public;
+comment on function interno.tenho_perfil_sem_digital(public.perfil_acesso[]) is
+  'A regra dos perfis de quem chama, sem a trava da digital. As políticas usam interno.tenho_perfil (#99).';
+comment on function interno.meus_perfis_sem_digital() is 'Os perfis de quem chama, sem a trava da digital (#99).';
+
+create or replace function interno.tenho_perfil(variadic p_perfis public.perfil_acesso[])
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select case
+    when (select interno.falta_a_digital()) then 'ministro' = any (p_perfis) and interno.tenho_perfil_sem_digital('ministro')
+    else interno.tenho_perfil_sem_digital(variadic p_perfis)
+  end;
+$$;
+
+create or replace function interno.meus_perfis()
+returns text[]
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select case
+    when (select interno.falta_a_digital()) then array(select x from unnest(interno.meus_perfis_sem_digital()) x where x = 'ministro')
+    else interno.meus_perfis_sem_digital()
+  end;
+$$;
+
+
+-- ---------------------------------------------------------------------
+-- 4. Quem preside a igreja: o acesso vem do vínculo, e não do perfil. O secretário da igreja e o acesso "Recibos" não mudam
+--    (não são perfil de acesso), nem interno.igrejas_em_que_sou_parte, que impede e não dá acesso (#173).
+-- ---------------------------------------------------------------------
+create or replace function interno.igrejas_que_presido()
+returns setof uuid
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select v.igreja_id
+  from public.vinculos_igreja v
+  join public.associados a
+    on a.pessoa_id = v.pessoa_id and a.arquivado_em is null and a.situacao = 'ativo'
+  where v.pessoa_id = (select interno.minha_pessoa_id())
+    and v.pastor_presidente
+    and v.fim is null
+    and v.arquivado_em is null
+    and not (select interno.falta_a_digital())
+    and interno.situacao_igreja(v.igreja_id) ->> 'situacao' = 'regular';
+$$;
+
+create or replace function interno.presido_a_igreja(p_igreja_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select not (select interno.falta_a_digital())
+     and exists (select 1 from interno.quem_preside_a_igreja(p_igreja_id) q where q = (select interno.minha_pessoa_id()));
+$$;
+
+create or replace function interno.igrejas_que_cuido()
+returns setof uuid
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select v.igreja_id
+  from public.vinculos_igreja v
+  join public.associados a
+    on a.pessoa_id = v.pessoa_id and a.arquivado_em is null and a.situacao = 'ativo'
+  where v.pessoa_id = (select interno.minha_pessoa_id())
+    and v.pastor_presidente
+    and v.fim is null
+    and v.arquivado_em is null
+    and not (select interno.falta_a_digital())
+    and not (interno.situacao_igreja(v.igreja_id) ->> 'perfil_bloqueado')::boolean
+  union
+  select g.id
+  from public.igrejas g
+  where g.cadastro = 'em_analise' and g.arquivado_em is null and g.cadastrada_por = (select interno.minha_pessoa_id());
+$$;
+
+create or replace function interno.igrejas_dos_meus_recibos()
+returns setof uuid
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select v.igreja_id
+  from public.vinculos_igreja v
+  join public.associados a on a.pessoa_id = v.pessoa_id and a.arquivado_em is null and a.situacao = 'ativo'
+  where v.pessoa_id = (select interno.minha_pessoa_id()) and v.pastor_presidente and v.fim is null and v.arquivado_em is null
+    and not (select interno.falta_a_digital())
+  union
+  select e.igreja_id
+  from public.igreja_acessos_recibos e
+  where e.pessoa_id = (select interno.minha_pessoa_id()) and interno.acesso_recibos_vale(e);
+$$;
+
+create or replace function interno.minha_igreja()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_eu uuid := (select interno.minha_pessoa_id());
+  v_id uuid;
+begin
+  if v_eu is null then
+    return null;
+  end if;
+  select vi.igreja_id into v_id
+  from public.vinculos_igreja vi
+  join public.associados a on a.pessoa_id = vi.pessoa_id and a.arquivado_em is null and a.situacao = 'ativo'
+  where vi.pessoa_id = v_eu and vi.pastor_presidente and vi.fim is null and vi.arquivado_em is null
+    and not (select interno.falta_a_digital())
+  limit 1;
+  if v_id is null then
+    select g.id into v_id from public.igrejas g
+    where g.cadastrada_por = v_eu and g.cadastro = 'em_analise' and g.arquivado_em is null
+    order by g.criado_em desc
+    limit 1;
+  end if;
+  if v_id is null then
+    return null;
+  end if;
+  return (select jsonb_build_object('igreja_id', g.id, 'nome', g.nome, 'cadastro', g.cadastro, 'situacao', interno.situacao_igreja(g.id))
+          from public.igrejas g where g.id = v_id);
+end;
+$$;
+
+create or replace function interno.minhas_igrejas_dos_recibos()
+returns table (igreja_id uuid, nome text, cnpj text, bairro text, denominacao text, situacao text, papel text, ate date, dado_por_nome text)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  with presido as (
+    select v.igreja_id
+    from public.vinculos_igreja v
+    join public.associados a on a.pessoa_id = v.pessoa_id and a.arquivado_em is null and a.situacao = 'ativo'
+    where v.pessoa_id = (select interno.minha_pessoa_id()) and v.pastor_presidente and v.fim is null and v.arquivado_em is null
+      and not (select interno.falta_a_digital())
+  ),
+  acessos as (
+    select distinct on (e.igreja_id) e.igreja_id, interno.fim_do_acesso_recibos(e) as ate, e.dado_por
+    from public.igreja_acessos_recibos e
+    where e.pessoa_id = (select interno.minha_pessoa_id()) and interno.acesso_recibos_vale(e)
+      and e.igreja_id not in (select p.igreja_id from presido p)
+    order by e.igreja_id, interno.fim_do_acesso_recibos(e) desc
+  )
+  select g.id, g.nome, g.cnpj, coalesce((select b.nome from public.bairros b where b.id = g.bairro_id), g.bairro),
+         (select d.nome from public.denominacoes d where d.id = g.denominacao_id),
+         interno.situacao_igreja(g.id)->>'situacao',
+         x.papel, x.ate, (select p.nome from public.pessoas p where p.id = x.dado_por)
+  from (
+    select p.igreja_id, 'preside'::text as papel, null::date as ate, null::uuid as dado_por from presido p
+    union all
+    select a.igreja_id, 'recibos'::text, a.ate, a.dado_por from acessos a
+  ) x
+  join public.igrejas g on g.id = x.igreja_id
+  order by x.papel, g.nome;
+$$;
+
+
+-- ---------------------------------------------------------------------
+-- 5. De quem a digital é pedida: quem tem perfil de acesso ou preside uma igreja
+-- ---------------------------------------------------------------------
+create function interno.precisa_de_digital(p_pessoa_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select p_pessoa_id = any (interno.pessoas_com_perfil_ou_cargo(array['secretaria', 'tesouraria', 'presidencia', 'conselho_fiscal', 'admin_tecnico']::public.perfil_acesso[]))
+      or exists (
+        select 1 from public.vinculos_igreja v
+        join public.associados a on a.pessoa_id = v.pessoa_id and a.arquivado_em is null and a.situacao = 'ativo'
+        where v.pessoa_id = p_pessoa_id and v.pastor_presidente and v.fim is null and v.arquivado_em is null
+      );
+$$;
+comment on function interno.precisa_de_digital(uuid) is 'A digital é obrigatória para esta pessoa: tem perfil de acesso ou preside uma igreja (#99).';
+
+
+-- ---------------------------------------------------------------------
+-- 6. O que a tela lê
+-- ---------------------------------------------------------------------
+create function interno.digital_ligada()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$ select exists (select 1 from public.config_digital c where c.id and c.ligada_em is not null); $$;
+
+create function interno.minha_digital()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_eu     uuid := (select interno.minha_pessoa_id());
+  v_prazo  date;
+  v_ligada timestamptz;
+begin
+  select c.ligada_em, c.prazo_ate into v_ligada, v_prazo from public.config_digital c where c.id;
+  if v_ligada is null or v_eu is null then
+    return jsonb_build_object('ligada', false);
+  end if;
+  return jsonb_build_object(
+    'ligada', true,
+    'prazo_ate', v_prazo,
+    'dias', greatest(v_prazo - current_date, 0),
+    'venceu', current_date > v_prazo,
+    'obrigatoria', interno.precisa_de_digital(v_eu),
+    'confirmada', interno.sessao_com_digital(),
+    -- os perfis que a pessoa tem, com ou sem a digital: a tela diz o que volta quando ela cadastrar
+    'perfis', to_jsonb(array(select x from unnest(interno.meus_perfis_sem_digital()) x where x <> 'ministro')),
+    'aparelhos', (
+      select coalesce(jsonb_agg(jsonb_build_object('id', d.id, 'aparelho', d.aparelho, 'cadastrada_em', d.criado_em, 'usada_em', k.last_used_at) order by d.criado_em, d.id), '[]'::jsonb)
+      from public.digitais d
+      left join auth.webauthn_credentials k on k.id = d.chave_id
+      where d.pessoa_id = v_eu and d.arquivado_em is null
+    )
+  );
+end;
+$$;
+comment on function interno.minha_digital() is 'O estado da digital de quem chama: ligada, o prazo, se é obrigatória, se a sessão está confirmada e os aparelhos (#99).';
+
+-- A presidência, nos Perfis de acesso, e a secretaria e a presidência, na ficha: quem já cadastrou e quem pode liberar
+create function interno.situacao_das_digitais(p_pessoas uuid[])
+returns table (pessoa_id uuid, cadastrada boolean, obrigatoria boolean, posso_liberar boolean)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  if not (select interno.tenho_perfil('secretaria', 'presidencia')) then
+    raise exception 'Só a secretaria e a presidência veem quem já cadastrou a digital.' using errcode = '42501';
+  end if;
+  if not (select interno.digital_ligada()) then
+    return;
+  end if;
+  return query
+  select x.id, d.tem, interno.precisa_de_digital(x.id), d.tem and interno.posso_liberar_digital(x.id)
+  from (select distinct u as id from unnest(p_pessoas) u) x
+  cross join lateral (select exists (select 1 from public.digitais g where g.pessoa_id = x.id and g.arquivado_em is null) as tem) d;
+end;
+$$;
+
+
+-- ---------------------------------------------------------------------
+-- 7. Cadastrar e confirmar. A Auth deixa qualquer sessão aberta com a senha criar uma chave; aqui só entra a primeira da
+--    pessoa (ou a primeira depois da liberação) e a que vem de uma sessão já confirmada.
+-- ---------------------------------------------------------------------
+create function interno.conferir_cadastro_digital()
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_eu uuid := (select interno.minha_pessoa_id());
+begin
+  if v_eu is null or not exists (select 1 from auth.sessions s where s.id = (select interno.minha_sessao_id()) and s.user_id = (select auth.uid())) then
+    raise exception 'Entre no sistema para cadastrar a digital.' using errcode = '42501';
+  end if;
+  if not (select interno.digital_ligada()) then
+    raise exception 'A entrada com a digital ainda não está ligada.' using errcode = 'P0001';
+  end if;
+  -- um cadastro por vez da mesma pessoa: dois ao mesmo tempo seriam os dois "o primeiro"
+  perform pg_advisory_xact_lock(hashtextextended('digital:' || v_eu::text, 0));
+  if exists (select 1 from public.digitais d where d.pessoa_id = v_eu and d.arquivado_em is null) and not interno.sessao_com_digital() then
+    raise exception 'Você já tem a digital cadastrada: confirme com ela antes de cadastrar em outro aparelho.' using errcode = '42501';
+  end if;
+  return v_eu;
+end;
+$$;
+
+-- Antes de o aparelho pedir a digital: confere se pode, e apaga da Auth as chaves que ficaram pela metade (criadas e nunca
+-- cadastradas aqui). Sem isso, o aparelho diria que já tem a chave e a pessoa não conseguiria tentar de novo.
+create function interno.preparar_digital()
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  perform interno.conferir_cadastro_digital();
+  delete from auth.webauthn_credentials k
+  where k.user_id = (select auth.uid())
+    and not exists (select 1 from public.digitais d where d.chave_id = k.id and d.arquivado_em is null);
+end;
+$$;
+
+create function interno.cadastrar_digital(p_chave uuid, p_aparelho text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_eu       uuid := interno.conferir_cadastro_digital();
+  v_aparelho text := left(coalesce(nullif(interno.sem_invisiveis(p_aparelho), ''), 'Aparelho'), 60);
+  v_id       uuid;
+begin
+  if not exists (
+    select 1 from auth.webauthn_credentials k
+    where k.id = p_chave and k.user_id = (select auth.uid()) and k.created_at > now() - interval '10 minutes'
+  ) or exists (select 1 from public.digitais d where d.chave_id = p_chave) then
+    raise exception 'Não foi possível guardar esta digital. Toque em Cadastrar de novo.' using errcode = 'P0001';
+  end if;
+  insert into public.digitais (pessoa_id, chave_id, aparelho) values (v_eu, p_chave, v_aparelho) returning id into v_id;
+  -- o aparelho acabou de pedir a digital nesta sessão: ela já está confirmada
+  insert into interno.digital_sessoes (sessao_id, digital_id) values ((select interno.minha_sessao_id()), v_id)
+  on conflict (sessao_id) do nothing;
+end;
+$$;
+
+-- Logo depois da entrada com a digital. A Auth não diz na sessão qual chave foi usada; mas grava o uso da chave e a marca da
+-- sessão na mesma transação, e o xmin das duas linhas é o número dela. Assim, a sessão aberta por uma chave que não está
+-- cadastrada aqui não se confirma, nem depois de a chave ser apagada.
+create function interno.confirmar_digital()
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_eu      uuid := (select interno.minha_pessoa_id());
+  v_sessao  uuid := (select interno.minha_sessao_id());
+  v_digital uuid;
+begin
+  if v_eu is null or v_sessao is null or not (select interno.digital_ligada()) then
+    return false;
+  end if;
+  if interno.sessao_com_digital() then
+    return true;
+  end if;
+  select d.id into v_digital
+  from auth.mfa_amr_claims m
+  join auth.sessions s on s.id = m.session_id and s.user_id = (select auth.uid())
+  join auth.webauthn_credentials k on k.user_id = s.user_id and k.xmin = m.xmin
+  join public.digitais d on d.chave_id = k.id and d.pessoa_id = v_eu and d.arquivado_em is null
+  where m.session_id = v_sessao and m.authentication_method = 'passkey';
+  if v_digital is null then
+    return false;
+  end if;
+  insert into interno.digital_sessoes (sessao_id, digital_id) values (v_sessao, v_digital)
+  on conflict (sessao_id) do update set digital_id = excluded.digital_id, confirmada_em = now();
+  return true;
+end;
+$$;
+comment on function interno.confirmar_digital() is
+  'Marca a sessão aberta com uma digital cadastrada. Devolve se a sessão está confirmada (#99).';
+
+create function interno.tirar_digital(p_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_chave uuid;
+begin
+  -- sem a confirmação, quem só tem a senha tiraria a digital do dono e cadastraria a dele
+  if not interno.sessao_com_digital() then
+    raise exception 'Confirme com a digital antes de tirar um aparelho.' using errcode = '42501';
+  end if;
+  update public.digitais set arquivado_em = now(), motivo_arquivo = 'Tirada pela própria pessoa'
+  where id = p_id and pessoa_id = (select interno.minha_pessoa_id()) and arquivado_em is null
+  returning chave_id into v_chave;
+  if v_chave is null then
+    raise exception 'Esta digital já não está valendo. Atualize a tela.' using errcode = 'P0001';
+  end if;
+  delete from auth.webauthn_credentials where id = v_chave;
+end;
+$$;
+
+
+-- ---------------------------------------------------------------------
+-- 8. Perdeu o celular (P6): a presidência e a secretaria liberam; alguém da presidência, só outra pessoa da presidência; sem
+--    outra, a IEADESPA, pelo banco (interno.soltar_digitais)
+-- ---------------------------------------------------------------------
+create function interno.posso_liberar_digital(p_pessoa_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select p_pessoa_id is distinct from (select interno.minha_pessoa_id())
+     and case
+       when p_pessoa_id = any (interno.pessoas_com_perfil_ou_cargo(array['presidencia']::public.perfil_acesso[]))
+         then (select interno.tenho_perfil('presidencia'))
+       else (select interno.tenho_perfil('secretaria', 'presidencia'))
+     end;
+$$;
+
+-- As digitais de antes deixam de valer e a pessoa sai de todos os aparelhos. Sem conferir quem chama: só o dono do banco e
+-- interno.liberar_digital rodam.
+create function interno.soltar_digitais(p_pessoa_id uuid, p_motivo text)
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_usuario uuid := (select p.usuario_id from public.pessoas p where p.id = p_pessoa_id);
+  v_total   integer;
+begin
+  perform pg_advisory_xact_lock(hashtextextended('digital:' || p_pessoa_id::text, 0));
+  update public.digitais set arquivado_em = now(), motivo_arquivo = p_motivo where pessoa_id = p_pessoa_id and arquivado_em is null;
+  get diagnostics v_total = row_count;
+  delete from auth.webauthn_credentials where user_id = v_usuario;
+  delete from auth.sessions where user_id = v_usuario;
+  return v_total;
+end;
+$$;
+comment on function interno.soltar_digitais(uuid, text) is
+  'Arquiva as digitais da pessoa e fecha as sessões dela. Pelo dono do banco, é o caminho da IEADESPA quando não há outra pessoa da presidência (#99).';
+
+create function interno.liberar_digital(p_pessoa_id uuid, p_motivo text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_motivo text := nullif(interno.sem_invisiveis(p_motivo), '');
+begin
+  if not (select interno.tenho_perfil('secretaria', 'presidencia')) then
+    raise exception 'Só a presidência e a secretaria liberam um cadastro novo da digital.' using errcode = '42501';
+  end if;
+  if not interno.posso_liberar_digital(p_pessoa_id) then
+    raise exception 'A digital de quem é da presidência, só outra pessoa da presidência libera; a própria, ninguém libera.' using errcode = '42501';
+  end if;
+  if v_motivo is null or length(v_motivo) not between 3 and 500 then
+    raise exception 'Escreva o motivo (de 3 a 500 letras): ele fica na auditoria.' using errcode = 'P0001';
+  end if;
+  if interno.soltar_digitais(p_pessoa_id, v_motivo) = 0 then
+    raise exception 'Esta pessoa não tem digital cadastrada: na próxima entrada, com a senha, ela cadastra.' using errcode = 'P0001';
+  end if;
+end;
+$$;
+
+
+-- ---------------------------------------------------------------------
+-- 9. Ligar e desligar: só o dono do banco
+-- ---------------------------------------------------------------------
+create function interno.ligar_digital(p_dias integer default 30)
+returns date
+language plpgsql
+set search_path = ''
+as $$
+declare
+  v_prazo date;
+begin
+  if p_dias not between 1 and 365 then
+    raise exception 'O prazo vai de 1 a 365 dias.' using errcode = 'P0001';
+  end if;
+  -- a Auth tem de ter as chaves, e o banco tem de poder lê-las e apagá-las: sem isso, ninguém cadastraria nem seria liberado
+  if to_regclass('auth.webauthn_credentials') is null or to_regclass('auth.mfa_amr_claims') is null then
+    raise exception 'A Auth deste projeto ainda não tem as chaves de acesso.' using errcode = 'P0001';
+  end if;
+  if not (has_table_privilege('auth.webauthn_credentials', 'select') and has_table_privilege('auth.webauthn_credentials', 'delete')
+          and has_table_privilege('auth.mfa_amr_claims', 'select') and has_table_privilege('auth.sessions', 'delete')) then
+    raise exception 'O dono do banco não tem as permissões da Auth de que a digital precisa.' using errcode = 'P0001';
+  end if;
+  update public.config_digital set ligada_em = now(), prazo_ate = current_date + p_dias where id and ligada_em is null
+  returning prazo_ate into v_prazo;
+  if v_prazo is null then
+    raise exception 'A digital já está ligada.' using errcode = 'P0001';
+  end if;
+  return v_prazo;
+end;
+$$;
+comment on function interno.ligar_digital(integer) is 'Liga a digital, com o prazo em dias para cadastrar (30). Devolve o último dia. Só o dono do banco (#99).';
+
+create function interno.desligar_digital()
+returns void
+language sql
+set search_path = ''
+as $$ update public.config_digital set ligada_em = null, prazo_ate = null where id; $$;
+comment on function interno.desligar_digital() is 'Desliga a digital na hora: todos voltam a entrar só com a senha. As digitais cadastradas ficam. Só o dono do banco (#99).';
+
+
+-- ---------------------------------------------------------------------
+-- 10. Quem chama o quê
+-- ---------------------------------------------------------------------
+revoke all on function interno.minha_sessao_id(), interno.sessao_com_digital(), interno.falta_a_digital(), interno.precisa_de_digital(uuid),
+  interno.digital_ligada(), interno.minha_digital(), interno.situacao_das_digitais(uuid[]), interno.conferir_cadastro_digital(),
+  interno.preparar_digital(), interno.cadastrar_digital(uuid, text), interno.confirmar_digital(), interno.tirar_digital(uuid),
+  interno.posso_liberar_digital(uuid), interno.soltar_digitais(uuid, text), interno.liberar_digital(uuid, text),
+  interno.ligar_digital(integer), interno.desligar_digital() from public;
+grant execute on function interno.minha_digital(), interno.situacao_das_digitais(uuid[]), interno.preparar_digital(),
+  interno.cadastrar_digital(uuid, text), interno.confirmar_digital(), interno.tirar_digital(uuid), interno.liberar_digital(uuid, text) to authenticated;
+grant execute on function interno.digital_ligada() to anon, authenticated;
+
+create function public.digital_ligada() returns boolean language sql stable security invoker set search_path = ''
+as $$ select interno.digital_ligada(); $$;
+create function public.minha_digital() returns jsonb language sql stable security invoker set search_path = ''
+as $$ select interno.minha_digital(); $$;
+create function public.situacao_das_digitais(p_pessoas uuid[])
+returns table (pessoa_id uuid, cadastrada boolean, obrigatoria boolean, posso_liberar boolean) language sql stable security invoker set search_path = ''
+as $$ select * from interno.situacao_das_digitais(p_pessoas); $$;
+create function public.preparar_digital() returns void language sql security invoker set search_path = ''
+as $$ select interno.preparar_digital(); $$;
+create function public.cadastrar_digital(p_chave uuid, p_aparelho text) returns void language sql security invoker set search_path = ''
+as $$ select interno.cadastrar_digital(p_chave, p_aparelho); $$;
+create function public.confirmar_digital() returns boolean language sql security invoker set search_path = ''
+as $$ select interno.confirmar_digital(); $$;
+create function public.tirar_digital(p_id uuid) returns void language sql security invoker set search_path = ''
+as $$ select interno.tirar_digital(p_id); $$;
+create function public.liberar_digital(p_pessoa_id uuid, p_motivo text) returns void language sql security invoker set search_path = ''
+as $$ select interno.liberar_digital(p_pessoa_id, p_motivo); $$;
+revoke all on function public.digital_ligada(), public.minha_digital(), public.situacao_das_digitais(uuid[]), public.preparar_digital(),
+  public.cadastrar_digital(uuid, text), public.confirmar_digital(), public.tirar_digital(uuid), public.liberar_digital(uuid, text) from public, anon;
+grant execute on function public.minha_digital(), public.situacao_das_digitais(uuid[]), public.preparar_digital(),
+  public.cadastrar_digital(uuid, text), public.confirmar_digital(), public.tirar_digital(uuid), public.liberar_digital(uuid, text) to authenticated;
+-- a tela de entrar, antes do login, só pergunta se mostra o botão
+grant execute on function public.digital_ligada() to anon, authenticated;
+
+reset lock_timeout;
