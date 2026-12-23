@@ -16,6 +16,8 @@ export type PrazoDoPerfil = {
   valido_ate: string | null
   /** chega a data, e o acesso continua: o último de Presidência, ou o cargo em vigor que dá o mesmo perfil */
   nao_sai: boolean
+  /** a Presidência que passou da data e hoje não vale: volta a valer se ninguém presidir pelo cargo */
+  guardada: boolean
   /** deixou o cargo, e a presidência ainda não decidiu */
   deixou: { cargo: string; em: string } | null
 }
@@ -33,7 +35,7 @@ export type PrazosDosPerfis = {
   perfis: PrazoDoPerfil[]
 }
 
-/** Uma linha da lista: um perfil dado à mão que está valendo. */
+/** Uma linha da lista: um perfil dado à mão que está valendo, ou a Presidência guardada. */
 export type LinhaPerfil = {
   id: string
   perfil: Perfil
@@ -151,6 +153,7 @@ function venceEm(ate: string, hoje: string): string | null {
 export function prazoDaLinha(l: Pick<LinhaPerfil, 'prazo'>, hoje: string, minha = false): { ate: string; aviso: string | null; area: Area | null } {
   const p = l.prazo
   if (!p) return { ate: 'sem prazo', aviso: null, area: null }
+  if (p.guardada) return { ate: 'guardada', aviso: 'só vale se ninguém presidir', area: null }
   if (!p.valido_ate) return minha ? { ate: 'sem data', aviso: null, area: null } : { ate: 'sem data', aviso: 'marque a data', area: 'eventos' }
   const ate = `até ${formatarData(p.valido_ate)}`
   if (p.deixou) return { ate, aviso: 'deixou o cargo', area: 'pessoas' }
@@ -187,7 +190,7 @@ export type AvisoDoPerfil = { id: string; deixou: boolean; forte: string; texto:
 export function avisosDosPerfis(prazos: Pick<PrazosDosPerfis, 'hoje' | 'perfis'>, eu: string): AvisoDoPerfil[] {
   const itens: AvisoDoPerfil[] = []
   for (const p of prazos.perfis) {
-    if (p.pessoa_id === eu || !p.valido_ate) continue
+    if (p.pessoa_id === eu || !p.valido_ate || p.guardada) continue
     const ate = formatarData(p.valido_ate)
     const vence = venceEm(p.valido_ate, prazos.hoje)
     if (p.deixou) {

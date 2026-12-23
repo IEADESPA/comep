@@ -28,7 +28,7 @@ const PRAZOS: PrazosDosPerfis = {
   sem_data_no_mandato: true,
   perfis: [],
 }
-const LUCAS: PrazoDoPerfil = { id: 'perfil-l', pessoa_id: 'l', nome: 'Lucas Fictício', perfil: 'secretaria', valido_ate: '2027-01-22', nao_sai: false, deixou: null }
+const LUCAS: PrazoDoPerfil = { id: 'perfil-l', pessoa_id: 'l', nome: 'Lucas Fictício', perfil: 'secretaria', valido_ate: '2027-01-22', nao_sai: false, guardada: false, deixou: null }
 const CARLOS: PrazoDoPerfil = {
   id: 'perfil-c',
   pessoa_id: 'c',
@@ -36,6 +36,7 @@ const CARLOS: PrazoDoPerfil = {
   perfil: 'tesouraria',
   valido_ate: '2027-01-17',
   nao_sai: false,
+  guardada: false,
   deixou: { cargo: '1º tesoureiro', em: '2027-01-10' },
 }
 

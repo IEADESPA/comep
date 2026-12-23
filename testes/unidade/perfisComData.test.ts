@@ -23,6 +23,7 @@ const prazo = (mais: Partial<PrazoDoPerfil> = {}): PrazoDoPerfil => ({
   perfil: 'secretaria',
   valido_ate: '2027-05-01',
   nao_sai: false,
+  guardada: false,
   deixou: null,
   ...mais,
 })
@@ -61,6 +62,12 @@ describe('até quando vai cada perfil', () => {
     for (const valido_ate of ['2027-01-20', '2027-01-10']) {
       const [ate, aviso, area] = diz(prazo({ perfil: 'presidencia', valido_ate, nao_sai: true }))
       assert.deepEqual([ate, aviso, area], [`até ${valido_ate.slice(8)}/01/2027`, 'não sai sozinho', null])
+    }
+  })
+  it('a Presidência guardada diz por que está na lista, mesmo de quem deixou o cargo', () => {
+    for (const deixou of [null, { cargo: 'presidente', em: '2027-01-02' }]) {
+      const p = prazo({ perfil: 'presidencia', valido_ate: '2027-01-10', guardada: true, nao_sai: true, deixou })
+      assert.deepEqual(diz(p), ['guardada', 'só vale se ninguém presidir', null])
     }
   })
   it('o Administrador técnico não tem data: quem cuida dele é a IEADESPA', () => {
@@ -128,6 +135,10 @@ describe('o que aparece no Início da presidência', () => {
   it('o próprio perfil não aparece (outra pessoa da presidência muda), nem o último de Presidência, que não vence', () => {
     assert.deepEqual(avisosDosPerfis(prazos([prazo({ valido_ate: '2027-01-20' })]), 'p-lucas'), [])
     assert.deepEqual(avisosDosPerfis(prazos([prazo({ perfil: 'presidencia', valido_ate: '2027-01-20', nao_sai: true })]), 'p-eu'), [])
+  })
+  it('a Presidência guardada não pede nada no Início', () => {
+    const guardada = prazo({ perfil: 'presidencia', valido_ate: '2027-01-10', guardada: true, deixou: { cargo: 'presidente', em: '2027-01-02' } })
+    assert.deepEqual(avisosDosPerfis(prazos([guardada, { ...guardada, deixou: null }]), 'p-eu'), [])
   })
   it('quem deixou o cargo e tem o último de Presidência: o Início não promete que ele sai sozinho', () => {
     const [item] = avisosDosPerfis(prazos([prazo({ perfil: 'presidencia', valido_ate: '2027-01-17', nao_sai: true, deixou: { cargo: 'presidente', em: '2027-01-10' } })]), 'p-eu')

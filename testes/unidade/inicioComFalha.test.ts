@@ -162,8 +162,8 @@ describe('o Início quando a busca falha', () => {
     })
 
     it('os perfis com data (#102): quem deixou o cargo e quem vence em 7 dias, só para a presidência', async () => {
-      const perfil = { pessoa_id: 'p-outra', nome: 'Carlos Fictício', perfil: 'tesouraria', valido_ate: '2027-01-17', nao_sai: false, deixou: { cargo: '1º tesoureiro', em: '2027-01-10' } }
-      const vence = { id: 'v', pessoa_id: 'p-lucas', nome: 'Lucas Fictício', perfil: 'secretaria', valido_ate: '2027-01-22', nao_sai: false, deixou: null }
+      const perfil = { pessoa_id: 'p-outra', nome: 'Carlos Fictício', perfil: 'tesouraria', valido_ate: '2027-01-17', nao_sai: false, guardada: false, deixou: { cargo: '1º tesoureiro', em: '2027-01-10' } }
+      const vence = { id: 'v', pessoa_id: 'p-lucas', nome: 'Lucas Fictício', perfil: 'secretaria', valido_ate: '2027-01-22', nao_sai: false, guardada: false, deixou: null }
       respostas = { '/rest/v1/rpc/prazos_dos_perfis': { hoje: '2027-01-15', perfis: [vence, { id: 'c', ...perfil }] } }
       const html = await abrir(paraVoceDe(presidencia))
       assert.match(html, /href="\/acessos\?perfil=c".*Carlos Fictício deixou o cargo de 1º tesoureiro\..*Rever.*href="\/acessos\?perfil=v".*O perfil de Lucas Fictício vence em 7 dias\..*Mudar a data/)

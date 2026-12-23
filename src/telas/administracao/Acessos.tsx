@@ -80,8 +80,8 @@ export function Acessos() {
 
   const dados = carga.situacao === 'ok' ? carga.dados : null
   const faixa = dados && faixaSemData(dados.prazos, eu)
-  // "Data" ou "Rever": o próprio perfil e o de Administrador técnico não abrem, nem por um link
-  const mexendo = dados?.linhas.find((l) => l.id === parametros.get('perfil') && l.pessoa.id !== eu)
+  // "Data" ou "Rever": o próprio perfil, o de Administrador técnico e a Presidência guardada não abrem, nem por um link
+  const mexendo = dados?.linhas.find((l) => l.id === parametros.get('perfil') && l.pessoa.id !== eu && !l.prazo?.guardada)
 
   const formulario = (
     <FormularioDar
@@ -152,7 +152,7 @@ export function Acessos() {
           </p>
           <p className="perfis-lado-linha">
             <Icone nome="cadeado" tamanho={18} />
-            <span>O último perfil de Presidência nunca sai sozinho.</span>
+            <span>Se ninguém preside pelo cargo, o último perfil de Presidência não sai sozinho.</span>
           </p>
         </aside>
       </div>
@@ -202,7 +202,7 @@ const JanelaDaData = (p: ComponentProps<typeof JanelaMudarData>) => (p.prazo.dei
 
 type AcoesDaLista = { hoje: string; larga: boolean; aoMexer: (l: LinhaPerfil) => void; aoTirar: (l: LinhaPerfil) => void }
 
-function ListaDePerfis({ linhas, termo, eu, ...acoes }: { linhas: LinhaPerfil[]; termo: string; eu: string | null } & AcoesDaLista) {
+export function ListaDePerfis({ linhas, termo, eu, ...acoes }: { linhas: LinhaPerfil[]; termo: string; eu: string | null } & AcoesDaLista) {
   const todas = ordenarPerfis(linhas)
   const visiveis = filtrarPerfis(todas, termo)
   if (todas.length === 0) return <p className="vazio">Nenhum perfil dado à mão por enquanto.</p>
@@ -243,7 +243,10 @@ function LinhaDoPerfil({ l, minha, hoje, larga, aoMexer, aoTirar }: { l: LinhaPe
   const cor = area ? `area-${area} linha-perfil-aviso` : ''
   // o Administrador técnico fica na lista, mas só a IEADESPA o tira, pelo banco: no lugar do botão, o porquê
   const fixo = !tiraPelaTela(l.perfil)
-  const deixou = Boolean(l.prazo?.deixou)
+  // a Presidência guardada não muda de data: só se tira
+  const guardada = Boolean(l.prazo?.guardada)
+  const deixou = Boolean(l.prazo?.deixou) && !guardada
+  const tirar = `Tirar o perfil ${nome} de ${l.pessoa.nome}`
   return (
     <div className={minha || fixo ? 'linha-perfil' : 'linha-perfil com-acao'}>
       <span className="linha-perfil-quem">
@@ -270,18 +273,18 @@ function LinhaDoPerfil({ l, minha, hoje, larga, aoMexer, aoTirar }: { l: LinhaPe
       <span className="linha-perfil-acao">
         {fixo && <span className="linha-perfil-fixo">Dado na instalação</span>}
         {/* no próprio perfil, nada: ninguém muda a própria data (o banco barra), e o "Tirar" é de outra pessoa da presidência */}
-        {!minha && !fixo && (
+        {!minha && !fixo && !(guardada && larga) && (
           <button
             type="button"
             className="linha-perfil-tirar"
-            aria-label={`${deixou ? 'Rever o' : 'Mudar a data do'} perfil ${nome} de ${l.pessoa.nome}`}
-            onClick={() => aoMexer(l)}
+            aria-label={guardada ? tirar : `${deixou ? 'Rever o' : 'Mudar a data do'} perfil ${nome} de ${l.pessoa.nome}`}
+            onClick={() => (guardada ? aoTirar(l) : aoMexer(l))}
           >
             {!larga ? <Icone nome="seta" tamanho={18} /> : deixou ? 'Rever' : 'Data'}
           </button>
         )}
         {!minha && !fixo && larga && !deixou && (
-          <button type="button" className="linha-perfil-tirar" aria-label={`Tirar o perfil ${nome} de ${l.pessoa.nome}`} onClick={() => aoTirar(l)}>
+          <button type="button" className="linha-perfil-tirar" aria-label={tirar} onClick={() => aoTirar(l)}>
             Tirar
           </button>
         )}
@@ -535,6 +538,29 @@ function Achados({
   )
 }
 
+export function OQueMudaAoTirar({ linha }: { linha: LinhaPerfil }) {
+  const curto = nomeCurto(linha.pessoa.nome)
+  return (
+    <ul className="perfis-avisos">
+      <li>
+        <Icone nome="cadeado" tamanho={18} />
+        {linha.prazo?.guardada ? (
+          <span>Hoje este perfil não vale. Sem ele, {curto} não volta à Presidência se ninguém presidir.</span>
+        ) : (
+          <span>
+            {curto} perde {acessoQuePerde(linha.perfil)} <strong>na hora</strong>.
+            {linha.pessoa.associadoAtivo && ' Continua entrando como ministro.'}
+          </span>
+        )}
+      </li>
+      <li>
+        <Icone nome="olho" tamanho={18} />
+        <span>O que {curto} fez continua guardado, com o nome de quem fez.</span>
+      </li>
+    </ul>
+  )
+}
+
 function JanelaTirar({
   linha,
   larga,
@@ -551,7 +577,6 @@ function JanelaTirar({
   const [enviando, setEnviando] = useState(false)
   const idErro = useId()
   const nome = NOME_DO_PERFIL[linha.perfil]
-  const curto = nomeCurto(linha.pessoa.nome)
 
   async function enviar(e: FormEvent) {
     e.preventDefault()
@@ -582,19 +607,7 @@ function JanelaTirar({
             </p>
           </div>
         </div>
-        <ul className="perfis-avisos">
-          <li>
-            <Icone nome="cadeado" tamanho={18} />
-            <span>
-              {curto} perde {acessoQuePerde(linha.perfil)} <strong>na hora</strong>.
-              {linha.pessoa.associadoAtivo && ' Continua entrando como ministro.'}
-            </span>
-          </li>
-          <li>
-            <Icone nome="olho" tamanho={18} />
-            <span>O que {curto} fez continua guardado, com o nome de quem fez.</span>
-          </li>
-        </ul>
+        <OQueMudaAoTirar linha={linha} />
         <CampoMotivo valor={motivo} mudar={setMotivo} erroId={erro === MOTIVO_CURTO ? idErro : undefined} />
         {larga && (
           <p className="perfis-nota">Não dá para tirar o último perfil de Presidência: sempre fica alguém para dar os perfis.</p>
