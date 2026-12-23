@@ -403,12 +403,11 @@ describe('o "Crachá em pé" no editor, pelo clique (#243)', () => {
 
   /** Digita no campo do cartão, com o texto de antes marcado; "<" apaga a última tecla. O "85," ainda não é número. */
   async function digitar(rotulo: string, teclas: string) {
-    if (!aTela().texto().includes('Largura (mm)')) {
-      aTela().tocar(aTela().botao('Cartão'))
-      await andar()
-      ;(aTela().achar((n) => n.tipo === 'input' && n.props.name === 'tamanho').at(-1)!.props.onChange as () => void)()
-      await andar()
-    }
+    // na aba do item também há um campo "Largura (mm)"
+    aTela().tocar(aTela().botao('Cartão'))
+    await andar()
+    ;(aTela().achar((n) => n.tipo === 'input' && n.props.name === 'tamanho').at(-1)!.props.onChange as () => void)()
+    await andar()
     let escrito = ''
     const evento = () => {
       const value = escrito.endsWith(',') ? '' : escrito.replace(',', '.')
@@ -450,6 +449,29 @@ describe('o "Crachá em pé" no editor, pelo clique (#243)', () => {
       tela = undefined
     })
   }
+
+  it('a volta digitada (85,6 e 54) devolve o que a pessoa montou, com o que mudou no crachá', async () => {
+    await abrir('padrao', montado)
+    await digitar('Largura (mm)', '54')
+    await digitar('Altura (mm)', '85,6')
+    await digitar('Largura (mm)', '85,6')
+    await digitar('Altura (mm)', '54')
+    const { frente, verso } = await salvar()
+    assert.deepEqual({ frente, verso }, { frente: montado.frente, verso: montado.verso })
+
+    // pelo botão, com a linha nova no meio: ela vai junto, e o resto volta exato
+    await tamanho(CRACHA.nome)
+    aTela().tocar(aTela().botao('Formas'))
+    await andar()
+    aTela().tocar(aTela().botao('+ Linha'))
+    await andar()
+    await digitar('Largura (mm)', '85,6')
+    await digitar('Altura (mm)', '54')
+    const volta = await salvar()
+    assert.deepEqual(volta.verso, montado.verso)
+    assert.deepEqual(volta.frente.elementos.slice(0, -1), montado.frente.elementos)
+    assert.equal(volta.frente.elementos.at(-1)!.tipo, 'forma')
+  })
 
   it('outro desenho pronto aberto no crachá esquece a troca de antes: a volta é a dele', async () => {
     await abrir('padrao', montado)
