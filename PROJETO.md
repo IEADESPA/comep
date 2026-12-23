@@ -418,7 +418,7 @@ Pedido do usuário em 17/11/2026: votações e enquetes pelo celular, também du
 | Avisos no celular | **Notificação do navegador** (Web Push), mandada por uma função do Supabase (Edge Function) | Sem custo; as chaves do envio ficam nos *Secrets*. Ver seção 4.8 e `docs/avisos-no-celular.md` |
 | Código-fonte | **GitHub** — repositório `IEADESPA/comep` (**público** desde 21/11/2026) | Provisório até a transferência ao Conselho (seção 8); 2–3 donos |
 | Backups | Repositório `IEADESPA/comep-backups` **privado** | Só arquivos criptografados |
-| Automação | **GitHub Actions** | Testes das regras do banco antes de publicar, publicação do app, backup semanal criptografado e aviso anti-pausa |
+| Automação | **GitHub Actions** | Testes das regras do banco antes de publicar, publicação do app, backup diário criptografado e aviso anti-pausa |
 | APK (futuro) | Empacotar o PWA (TWA/Capacitor) | Instalação direta, sem Play Store |
 
 **Serviços usados: apenas GitHub + Supabase.**
@@ -475,12 +475,12 @@ Segurança por **RLS (Row Level Security)**: as regras de "quem vê o quê" fica
 1. **Contas da associação mantenedora (IEADESPA)** como donas do GitHub e do Supabase nesta fase — decisão de 11/11/2026, porque o Conselho ainda não tem e-mail institucional. Quando tiver, tudo passa para as contas dele (seção 8).
 2. **Verificação em duas etapas** ligada; códigos de recuperação impressos e guardados em envelope lacrado, com registro em ata de quem os guarda.
 3. **2 a 3 donos** em cada serviço (presidência, secretaria, tesouraria). Nunca um dono só.
-4. **Backup semanal automático** — funcionando desde 11/11/2026:
-   - todo domingo, às 3h, o GitHub Actions exporta o banco de produção, **criptografa** e salva no repositório privado `comep-backups` (até 22/12/2026, também o de teste). A cópia diária, guardada por 90 dias, está decidida e ainda vai ser publicada (22/12/2026);
+4. **Backup automático** — funcionando desde 11/11/2026, e diário desde 23/12/2026:
+   - todo dia, às 3h33 (horário de Brasília), o GitHub Actions exporta o banco e os arquivos da produção, **criptografa** e guarda no repositório privado `comep-backups`. Cada cópia nova fica 90 dias, com uma trava que mantém as mais novas mesmo que a rotina pare. Até 22/12/2026, a cópia era semanal; o prazo das feitas até ali será decidido em janeiro de 2027;
    - o primeiro backup foi conferido: abre com a chave e não abre sem ela, e os dados batem com o banco;
    - a chave que abre os backups fica **fora do repositório**, num arquivo guardado pela IEADESPA, e também como segredo do GitHub, só para testes de restauração;
-   - os arquivos de fotos e comprovantes (Storage) entram no mesmo arquivo criptografado desde 12/11/2026 (testado: 100 arquivos do teste, com a impressão digital de cada um);
-   - o passo a passo de restauração está no README do `comep-backups`.
+   - os arquivos (Storage) vão num segundo pacote, também criptografado, com a impressão digital de cada um: fotos, comprovantes, atas e documentos das igrejas. Os documentos pessoais anexados às correções ficam de fora, porque são apagados 30 dias depois da resposta. O primeiro teste foi em 12/11/2026, com 100 arquivos do teste;
+   - o passo a passo de restauração está no `comep-backups`, em `restauracao/COMO-RESTAURAR.md`.
 5. **Aviso anti-pausa** — funcionando desde 11/11/2026: a cada 3 dias uma consulta simples mantém os dois bancos ativos.
 6. **Teste de restauração** a cada 3 meses (restaurar o backup num projeto de teste e conferir).
 7. Ninguém tem botão de "apagar"; só arquivar.
@@ -541,7 +541,7 @@ Cada fase só é considerada entregue depois de passar pelas **4 travas de revis
 - [x] Página inicial institucional com "Portal do membro" e "Quero me associar"
 - [x] Cores do COMEP: vermelho, branco e cinza
 - [x] Travas de revisão (seção 14), com testes de ponta a ponta automáticos
-- [x] Backup semanal criptografado + aviso anti-pausa funcionando (testados em 11/11/2026)
+- [x] Backup semanal criptografado + aviso anti-pausa funcionando (testados em 11/11/2026; o backup é diário desde 23/12/2026)
 - [x] Revisão da Fase 0 concluída (`docs/revisoes/fase-0.md`)
 
 **Fica para depois, sem travar a Fase 1:**
@@ -738,7 +738,7 @@ Decidida em 14/11/2026: o que o sistema consegue fazer sozinho, entre a Fase 5 e
 | Ponto de atenção | O que acontece | Como resolvemos |
 |---|---|---|
 | **Pausa por inatividade** | Projeto gratuito pausa após 7 dias sem acesso ao banco (os dados **não** são apagados) | GitHub Actions acessa o banco a cada 3 dias |
-| **Sem backup automático no plano Free** | O Supabase não guarda cópias para nós | Backup semanal próprio, criptografado, no GitHub |
+| **Sem backup automático no plano Free** | O Supabase não guarda cópias para nós | Backup diário próprio, criptografado, no GitHub |
 | **Sem envio de e-mail** | O Supabase gratuito só manda poucos e-mails por hora, e só para a equipe; não haverá serviço de e-mail | Confirmação por e-mail desligada; acesso só depois da aprovação em assembleia; primeiro acesso e senha esquecida com **código** gerado pela secretaria e enviado pelo WhatsApp |
 | **Cadastro aberto sem confirmação de e-mail** | Qualquer pessoa cria login com o nome e o e-mail que quiser | Login sozinho não dá acesso a nada; perfis da diretoria só para associados ativos (conferidos); a tela de perfis mostra quem não é associado; limite de 30 cadastros a cada 5 minutos por endereço |
 | **Proteção contra senhas vazadas** | O Supabase só confere senhas vazadas (HaveIBeenPwned) no plano pago | Senha com no mínimo 8 caracteres, com letras e números |
