@@ -90,6 +90,7 @@ function Validade({ config, aoMudar }: { config: ConfigCredencial; aoMudar: (r: 
         QR Code). As já impressas continuam com a data antiga no papel: se a data mudou, imprima de novo. Em branco, a
         credencial vale enquanto o associado estiver ativo.
       </p>
+      <p className="detalhe">As datas já dadas em Perfis de acesso não mudam: a presidência muda lá.</p>
       {config.fim_mandato && (
         <NovoMandato
           fimAtual={config.fim_mandato}

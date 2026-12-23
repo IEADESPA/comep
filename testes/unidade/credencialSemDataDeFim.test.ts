@@ -250,6 +250,8 @@ describe('as telas sem a data do fim do mandato', () => {
     const com = desenhar('ValidadeEVerso', { fim_mandato: '2099-12-31', texto_verso: 'Texto' })
     assert.match(com, /Todas valem até o fim do mandato da diretoria ?\./)
     assert.match(com, /Válidas até 31\/12\/2099/)
+    // mudar o fim do mandato aqui não muda as datas dos perfis de acesso (#102)
+    for (const html of [sem, com]) assert.match(html, /As datas já dadas em Perfis de acesso não mudam/)
   })
 
   it('Modelos: "válidas enquanto o associado estiver ativo", sem data; "válidas até", com ela', () => {
