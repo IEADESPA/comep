@@ -4094,30 +4094,49 @@ fieldset .caixa-marcar + .caixa-marcar {
   box-shadow: 0 2px 14px rgb(0 0 0 / 0.25);
 }
 
-/* O pedaço de folha já cortado: a largura da A4, a altura de quantas cabem (2 = meia folha, A5 deitada) */
-.folha-pedaco-1 {
-  page: pedaco1;
+/* O pedaço de folha já cortado: a largura da A4 e a altura de quantas cabem, em quartos da folha (2 = meia folha, A5
+   deitada) ou, no cartão mais alto, em terços */
+.folha-pedaco-74 {
+  page: pedaco74;
 }
 
-.folha-pedaco-2 {
-  page: pedaco2;
-}
-
-.folha-pedaco-3 {
-  page: pedaco3;
-}
-
-@page pedaco1 {
+@page pedaco74 {
   size: 210mm 74.25mm;
   margin: 0;
 }
 
-@page pedaco2 {
+.folha-pedaco-99 {
+  page: pedaco99;
+}
+
+@page pedaco99 {
+  size: 210mm 99mm;
+  margin: 0;
+}
+
+.folha-pedaco-149 {
+  page: pedaco149;
+}
+
+@page pedaco149 {
   size: 210mm 148.5mm;
   margin: 0;
 }
 
-@page pedaco3 {
+.folha-pedaco-198 {
+  page: pedaco198;
+}
+
+@page pedaco198 {
+  size: 210mm 198mm;
+  margin: 0;
+}
+
+.folha-pedaco-223 {
+  page: pedaco223;
+}
+
+@page pedaco223 {
   size: 210mm 222.75mm;
   margin: 0;
 }
@@ -5322,6 +5341,25 @@ fieldset .caixa-marcar + .caixa-marcar {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 14px;
+}
+
+/* a situação comprida (a readequação, com o prazo) quebra a linha no celular, em vez de passar da tela */
+.linha-situacao .chip {
+  height: auto;
+  min-height: 28px;
+  padding-block: 4px;
+  border-radius: 14px;
+  white-space: normal;
+}
+
+.linha-situacao .chip svg {
+  flex: none;
+}
+
+.link-validacao {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
 }
 
 .linha-situacao .detalhe {

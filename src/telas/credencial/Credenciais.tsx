@@ -33,7 +33,7 @@ import {
   fotoCarregou,
   montarFolhas,
   papelDoPedaco,
-  POR_FOLHA_A4,
+  porFolhaA4,
   resumoDasFolhas,
   SANGRIA_MM,
 } from '../../utilitarios/impressao'
@@ -214,7 +214,7 @@ function MinhaCredencialNaTela({ pacote, c }: { pacote: PacoteCredenciais; c: Da
       <p className="detalhe">
         {c.valida_ate &&
           'A digital passa sozinha para o mandato seguinte. A impressa vale até a data que está nela: depois da posse da nova diretoria, imprima de novo. '}
-        <a href={urlValidacao(c.codigo)} target="_blank" rel="noreferrer">
+        <a className="link-validacao" href={urlValidacao(c.codigo)} target="_blank" rel="noreferrer">
           Abrir a página de validação (a mesma do QR Code)
         </a>
       </p>
@@ -667,9 +667,14 @@ function TelaImpressao({ pessoas, voltar, modulo = 'Credenciais' }: { pessoas: s
           const fora = pacote.credenciais.filter((c) => faltasParaImprimir(c).length > 0)
           const pares = pacote.credenciais.filter((c) => !fora.includes(c)).map((c) => ({ c, modelo: modeloDaCredencial(pacote, c) }))
           if (pares.length === 0) return <ForaDaImpressao fora={fora} propria={propria} />
-          const folhas = montarFolhas(pares, (p) => cartaoDe(p.modelo).altura, usarPedaco ? cabem : null)
+          const altura = (p: (typeof pares)[number]) => cartaoDe(p.modelo).altura
+          // quantas a folha leva (4 no cartão de crédito, 3 no crachá em pé); no pedaço, no máximo uma a menos
+          const porFolha = porFolhaA4(Math.max(...pares.map(altura)))
+          const noPedaco = Math.min(cabem, porFolha - 1)
+          const folhas = montarFolhas(pares, altura, usarPedaco ? noPedaco : null)
           const pedaco = folhas.find((f) => f.tipo === 'pedaco')
           const inteiras = folhas.filter((f) => f.tipo === 'folha')
+          const aindaCabem = inteiras.at(-1)?.cabemMais ?? 0
           return (
             <div className="impressao">
               <div className="impressao-previa">
@@ -682,9 +687,9 @@ function TelaImpressao({ pessoas, voltar, modulo = 'Credenciais' }: { pessoas: s
                     return (
                       <figure key={`${f.tipo}-${i}`} className={`folha-com-legenda folha-${f.tipo}`}>
                         <section
-                          className={f.tipo === 'pedaco' ? `folha-a4 folha-pedaco folha-pedaco-${cabem}` : 'folha-a4'}
+                          className={f.tipo === 'pedaco' ? `folha-a4 folha-pedaco folha-pedaco-${Math.round(f.altura)}` : 'folha-a4'}
                           aria-label={rotulo}
-                          style={{ height: `${f.altura}mm` }}
+                          style={{ height: `${f.altura}mm`, paddingTop: `${f.margem}mm` }}
                         >
                           {f.itens.map((p) => (
                             <ParParaImprimir key={p.c.pessoa_id} modelo={p.modelo} textoVerso={pacote.texto_verso} c={p.c} />
@@ -703,30 +708,34 @@ function TelaImpressao({ pessoas, voltar, modulo = 'Credenciais' }: { pessoas: s
                 <p className="detalhe">
                   Lado a lado, para dobrar · {ESPACO_MM} mm de espaço e {SANGRIA_MM} mm de sangria · sempre a partir do alto da folha
                 </p>
-                <fieldset className="escolha-pedaco">
-                  <legend>Tem um pedaço de folha que sobrou?</legend>
-                  <label className={!usarPedaco ? 'opcao-cartao escolhida' : 'opcao-cartao'}>
-                    <input type="radio" name="pedaco" checked={!usarPedaco} onChange={() => setUsarPedaco(false)} />
-                    <span>
-                      <strong>Não, só folhas inteiras</strong>
-                      <span>A4</span>
-                    </span>
-                  </label>
-                  <label className={usarPedaco ? 'opcao-cartao escolhida' : 'opcao-cartao'}>
-                    <input type="radio" name="pedaco" checked={usarPedaco} onChange={() => setUsarPedaco(true)} />
-                    <span>
-                      <strong>Sim, usar o pedaço primeiro</strong>
-                      <span>o que sobrou de uma folha já cortada</span>
-                    </span>
-                  </label>
-                </fieldset>
-                {usarPedaco && (
+                {porFolha > 1 && (
+                  <fieldset className="escolha-pedaco">
+                    <legend>Tem um pedaço de folha que sobrou?</legend>
+                    <label className={!usarPedaco ? 'opcao-cartao escolhida' : 'opcao-cartao'}>
+                      <input type="radio" name="pedaco" checked={!usarPedaco} onChange={() => setUsarPedaco(false)} />
+                      <span>
+                        <strong>Não, só folhas inteiras</strong>
+                        <span>A4</span>
+                      </span>
+                    </label>
+                    <label className={usarPedaco ? 'opcao-cartao escolhida' : 'opcao-cartao'}>
+                      <input type="radio" name="pedaco" checked={usarPedaco} onChange={() => setUsarPedaco(true)} />
+                      <span>
+                        <strong>Sim, usar o pedaço primeiro</strong>
+                        <span>o que sobrou de uma folha já cortada</span>
+                      </span>
+                    </label>
+                  </fieldset>
+                )}
+                {usarPedaco && porFolha > 1 && (
                   <div className="segmentado cabem-no-pedaco" role="group" aria-label="Cabem no pedaço">
-                    {[1, 2, 3].map((n) => (
-                      <button key={n} type="button" aria-pressed={cabem === n} onClick={() => setCabem(n)}>
-                        {n}
-                      </button>
-                    ))}
+                    {[1, 2, 3]
+                      .filter((n) => n < porFolha)
+                      .map((n) => (
+                        <button key={n} type="button" aria-pressed={noPedaco === n} onClick={() => setCabem(n)}>
+                          {n}
+                        </button>
+                      ))}
                   </div>
                 )}
                 <dl className="dados-curtos">
@@ -744,7 +753,7 @@ function TelaImpressao({ pessoas, voltar, modulo = 'Credenciais' }: { pessoas: s
                     <>
                       <dt>No pedaço</dt>
                       <dd>
-                        {pedaco.itens.length} ({cabem === 2 ? 'meia folha, A5 deitada' : `${cabem} de 4 da folha`})
+                        {pedaco.itens.length} ({noPedaco * 2 === porFolha ? 'meia folha, A5 deitada' : `${noPedaco} de ${porFolha} da folha`})
                       </dd>
                     </>
                   )}
@@ -753,14 +762,13 @@ function TelaImpressao({ pessoas, voltar, modulo = 'Credenciais' }: { pessoas: s
                 </dl>
                 {pedaco ? (
                   <p className="detalhe">
-                    Coloque o pedaço na impressora e escolha o papel {papelDoPedaco(cabem)}.
+                    Coloque o pedaço na impressora e escolha o papel {papelDoPedaco(noPedaco, porFolha)}.
                     {inteiras.length > 0 && ' Depois vem a folha inteira (A4).'}
                   </p>
                 ) : (
-                  inteiras.some((f) => f.itens.length < POR_FOLHA_A4) && (
+                  aindaCabem > 0 && (
                     <p className="detalhe">
-                      A parte de baixo sai em branco, sem marcas: depois de cortar, o pedaço que sobra serve para mais{' '}
-                      {POR_FOLHA_A4 - inteiras[inteiras.length - 1].itens.length}.
+                      A parte de baixo sai em branco, sem marcas: depois de cortar, o pedaço que sobra serve para mais {aindaCabem}.
                     </p>
                   )
                 )}

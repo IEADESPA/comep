@@ -46,6 +46,7 @@ import {
   nomeDoElemento,
   normalizarModelo,
   novoElemento,
+  novoNoCartao,
   novoId,
   OBRIGATORIOS,
   obrigatoriosQueFaltam,
@@ -69,6 +70,7 @@ import {
   type ModeloCredencial,
   type Papel,
   type PosicaoFaixa,
+  type Troca,
 } from '../../utilitarios/modeloCredencial'
 import { GERAIS, POR_TRADICAO, SIMBOLOS, type ChaveSimbolo } from '../../utilitarios/simbolos'
 
@@ -88,7 +90,9 @@ const CORES_COMEP = ['#b91c1c', '#7f1d1d', '#ffffff', '#e4e4e7', '#52525b', '#18
 // Histórico (desfazer / refazer)
 // ---------------------------------------------------------------------
 
-type Historico = { passado: ModeloCredencial[]; presente: ModeloCredencial; futuro: ModeloCredencial[] }
+/** O desenho no editor, com a última troca de tamanho: ela acompanha o desfazer, e não é salva. */
+type NoEditor = ModeloCredencial & { troca?: Troca }
+type Historico = { passado: NoEditor[]; presente: NoEditor; futuro: NoEditor[] }
 const LIMITE_HISTORICO = 100
 
 function useHistorico(inicial: ModeloCredencial) {
@@ -96,7 +100,7 @@ function useHistorico(inicial: ModeloCredencial) {
   // Digitação seguida no mesmo campo vira um passo só no "desfazer"
   const ultimo = useRef<{ chave: string; quando: number } | null>(null)
 
-  function mudar(fn: (m: ModeloCredencial) => ModeloCredencial, chave?: string) {
+  function mudar(fn: (m: NoEditor) => NoEditor, chave?: string) {
     const agora = Date.now()
     const juntar = chave !== undefined && ultimo.current?.chave === chave && agora - ultimo.current.quando < 1500
     ultimo.current = chave === undefined ? null : { chave, quando: agora }
@@ -118,7 +122,7 @@ function useHistorico(inicial: ModeloCredencial) {
   }
 
   /** Muda sem criar passo no histórico (o arrasto, depois de marcar). */
-  function trocar(fn: (m: ModeloCredencial) => ModeloCredencial) {
+  function trocar(fn: (m: NoEditor) => NoEditor) {
     setH((atual) => ({ ...atual, presente: fn(atual.presente) }))
   }
 
@@ -229,7 +233,7 @@ export function Editor({ m, aoMudar }: { m: ModeloGrupo; aoMudar: () => void }) 
 
   const face = modelo[lado]
   const escolhido = face.elementos.find((e) => e.id === selecionado) ?? null
-  const mudou = JSON.stringify(modelo) !== JSON.stringify(salvo)
+  const mudou = JSON.stringify({ ...modelo, troca: undefined }) !== JSON.stringify(salvo)
 
   // Avisa antes de sair com mudanças não salvas: fechando a aba ou clicando num link do sistema
   useEffect(() => {
@@ -292,8 +296,8 @@ export function Editor({ m, aoMudar }: { m: ModeloGrupo; aoMudar: () => void }) 
   function adicionar(tipo: ItemNovo, ajuste: Partial<Elemento> = {}, focarTitulo = false) {
     const id = novoId([...modelo.frente.elementos, ...modelo.verso.elementos])
     let e = { ...novoElemento(tipo, id), ...ajuste } as Elemento
-    if (e.tipo === 'faixa') e = posicionarFaixa(e, 'rodape', cartao)
-    acrescentar(limitarCaixa(e, cartao), focarTitulo)
+    e = e.tipo === 'faixa' ? limitarCaixa(posicionarFaixa(e, 'rodape', cartao), cartao) : novoNoCartao(e, cartao)
+    acrescentar(e, focarTitulo)
   }
 
   function duplicar(e: Elemento) {
@@ -333,7 +337,12 @@ export function Editor({ m, aoMudar }: { m: ModeloGrupo; aoMudar: () => void }) 
     setRetorno({ sucesso: aviso })
   }
 
-  const mudarCartao = (novo: Cartao) => mudar((atual) => trocarTamanho(atual, novo))
+  const mudarCartao = (novo: Cartao) =>
+    mudar(({ troca, ...de }) => {
+      const para = trocarTamanho(de, novo, troca)
+      const outroTamanho = cartaoDe(de).largura !== novo.largura || cartaoDe(de).altura !== novo.altura
+      return { ...para, troca: outroTamanho ? { de, para } : troca }
+    })
 
   const avisos = useMemo(() => conferirModelo(modelo, m.tipo), [modelo, m.tipo])
   const nomeDoTipo = m.tipo === 'readequacao' ? 'MODELO_READEQUACAO' : 'MODELO_PADRAO'
@@ -537,7 +546,7 @@ export function Editor({ m, aoMudar }: { m: ModeloGrupo; aoMudar: () => void }) 
           avisos={avisos}
           aoFechar={() => setSalvando(false)}
           aoSalvar={(usar, gravado) => {
-            mudar(() => gravado)
+            mudar(({ troca }) => ({ ...gravado, troca }))
             setSalvo(gravado)
             setSalvoEm(new Date().toISOString())
             setSalvando(false)
@@ -1804,8 +1813,8 @@ function PropriedadesCartao({ cartao, aoMudar }: { cartao: Cartao; aoMudar: (c: 
         <CampoNumero rotulo="Área segura (mm)" valor={cartao.seguranca} min={0} max={10} passo={0.5} aoMudar={(seguranca) => aoMudar({ ...cartao, seguranca })} />
       </div>
       <p className="detalhe">
-        Mudou o tamanho? Os itens se ajustam na mesma proporção; confira antes de salvar. Cantos redondos pedem um cortador de
-        canto depois da guilhotina.
+        Mudou o tamanho? Os itens se ajustam ao cartão novo (no crachá em pé, os dados vão para baixo da foto); confira antes
+        de salvar. Cantos redondos pedem um cortador de canto depois da guilhotina.
       </p>
     </section>
   )

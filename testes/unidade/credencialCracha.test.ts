@@ -11,10 +11,13 @@ import type { Editor } from '../../src/telas/credencial/EditorModelo.tsx'
 import {
   cartaoDe,
   conferirModelo,
+  faltasDoModelo,
   limitarCaixa,
   MODELO_PADRAO,
   MODELO_READEQUACAO,
   normalizarModelo,
+  novoElemento,
+  novoNoCartao,
   posicaoDaFaixa,
   posicionarFaixa,
   PRONTOS,
@@ -38,6 +41,14 @@ const LADOS = ['frente', 'verso'] as const
 const com = (m: ModeloCredencial, t: { largura: number; altura: number }): Cartao => ({ ...cartaoDe(m), largura: t.largura, altura: t.altura })
 const para = (m: ModeloCredencial, t: { largura: number; altura: number }) => trocarTamanho(m, com(m, t))
 const item = (m: ModeloCredencial, id: string) => LADOS.flatMap((l) => m[l].elementos).find((e) => e.id === id)!
+
+/** O desenho com um item mudado pela pessoa. */
+const mexer = (m: ModeloCredencial, id: string, fn: (e: Elemento) => Partial<Elemento>): ModeloCredencial => {
+  const lado = (l: 'frente' | 'verso') => ({ ...m[l], elementos: m[l].elementos.map((e) => (e.id === id ? ({ ...e, ...fn(e) } as Elemento) : e)) })
+  return { ...m, frente: lado('frente'), verso: lado('verso') }
+}
+const perto = (a: number, b: number, o: string) => assert.ok(Math.abs(a - b) < 0.02, `${o}: ${a}, e não ${b}`)
+const UM_POR_CIMA = /está no mesmo lugar de/
 
 /** A conta de antes da #243, para provar que os outros tamanhos não mudam. */
 function comoAntes(m: ModeloCredencial, t: { largura: number; altura: number }): ModeloCredencial {
@@ -77,6 +88,22 @@ function conferirCracha(m: ModeloCredencial, tipo: TipoModelo, deitado: ModeloCr
     }
   }
 }
+
+/** O desenho que a pessoa montou: itens mexidos, o alinhamento trocado e o logotipo próprio. */
+const montado = normalizarModelo({
+  ...MODELO_PADRAO,
+  frente: {
+    ...MODELO_PADRAO.frente,
+    elementos: [
+      ...MODELO_PADRAO.frente.elementos.map((e) =>
+        e.id === 'foto' ? { ...e, x: 4.71, w: 21, h: 28 } : e.id === 'nome' ? { ...e, y: 13.3, alinhamento: 'centro' } : e.id === 'cnpj' ? { ...e, x: 56.13 } : e,
+      ),
+      { id: 'item-logotipo', tipo: 'imagem', arquivo: 'denominacao', ajuste: 'conter', x: 5, y: 41.7, w: 70, h: 7, rotacao: 0, raio: 0, borda: 0, corBorda: '#18181b', opacidade: 1 },
+      { id: 'item-circulo', tipo: 'forma', forma: 'elipse', cor: '#fecaca', cor2: null, angulo: 90, x: -5, y: 45, w: 14, h: 14, rotacao: 0, raio: 0, borda: 0, corBorda: '#18181b', opacidade: 0.4 },
+    ],
+  },
+  verso: { ...MODELO_PADRAO.verso, elementos: MODELO_PADRAO.verso.elementos.map((e) => (e.id === 'qr' ? { ...e, x: 5.2 } : e)) },
+})
 
 describe('o tamanho "Crachá em pé" (#243)', () => {
   for (const { nome, tipo, modelo } of DESENHOS) {
@@ -141,6 +168,114 @@ describe('o tamanho "Crachá em pé" (#243)', () => {
       }
     }
   })
+
+  // ---- a pessoa ajustou um item antes de trocar o tamanho ----
+
+  for (const { nome, tipo, modelo } of DESENHOS) {
+    it(`${nome}: o item que a pessoa mudou de lugar vai para o lugar novo dele, com o ajuste em cima, na ida e na volta`, () => {
+      const cracha = para(modelo, CRACHA)
+      for (const [de, ate, t] of [[modelo, cracha, CRACHA], [cracha, modelo, CR80]] as const) {
+        for (const l of LADOS) {
+          for (const { id, tipo: qual } of de[l].elementos) {
+            for (const eixo of ['x', 'y'] as const) {
+              const e = item(para(mexer(de, id, (x) => ({ [eixo]: x[eixo] + 1 })), t), id)
+              const certo = item(ate, id)
+              const [lado2, limite] = eixo === 'x' ? (['w', 'largura'] as const) : (['h', 'altura'] as const)
+              // a faixa que vai de borda a borda já saía do cartão com o ajuste: continua saindo
+              const saia = item(de, id)[eixo] + 1 + item(de, id)[lado2] > de.cartao[limite] + 0.05
+              perto(e[eixo], saia ? certo[eixo] + 1 : Math.min(certo[eixo] + 1, t[limite] - certo[lado2]), `${id} (${qual}), ${eixo}`)
+              for (const k of ['x', 'y', 'w', 'h'] as const) if (k !== eixo) perto(e[k], certo[k], `${id}, ${k}`)
+            }
+          }
+        }
+      }
+      for (const id of ['foto', 'nome']) {
+        assert.deepEqual(conferirModelo(para(mexer(modelo, id, (e) => ({ y: e.y + 1 })), CRACHA), tipo), [], `${id} 1 mm para baixo`)
+      }
+    })
+  }
+
+  it('o tamanho que a pessoa mudou continua, sem sair do cartão nem ficar menor do que ela deixou', () => {
+    const maior = item(para(mexer(MODELO_PADRAO, 'foto', () => ({ w: 21, h: 28 })), CRACHA), 'foto')
+    assert.deepEqual([maior.w, maior.h], [21, 28])
+    const estreito = para(mexer(MODELO_PADRAO, 'nome', () => ({ w: 20 })), CRACHA)
+    assert.equal(item(estreito, 'nome').w, 20)
+    assert.deepEqual(faltasDoModelo(estreito, 'padrao'), [])
+    const enorme = item(para(mexer(MODELO_PADRAO, 'foto', () => ({ w: 70, h: 50, y: 0 })), CRACHA), 'foto')
+    assert.ok(Math.abs(enorme.w / enorme.h - 1.4) < 0.01 && enorme.x >= 0 && enorme.x + enorme.w <= 53.99, JSON.stringify(enorme))
+    const longe = item(para(mexer(MODELO_PADRAO, 'foto', () => ({ x: 62 })), CRACHA), 'foto')
+    perto(longe.x + longe.w, 53.98, 'a foto na borda direita')
+  })
+
+  it('o item mexido que mesmo assim fica por cima de outro: a tela avisa, com frase simples, e deixa salvar', () => {
+    const cracha = para(mexer(MODELO_PADRAO, 'foto', (e) => ({ y: e.y + 5 })), CRACHA)
+    assert.deepEqual(conferirModelo(cracha, 'padrao'), ['Frente: Foto do associado está no mesmo lugar de “[Nome]”. Afaste, para um não ficar por cima do outro.'])
+    assert.deepEqual(faltasDoModelo(cracha, 'padrao'), [])
+    const verso = para(mexer(MODELO_PADRAO, 'qr', (e) => ({ y: e.y + 9 })), CRACHA)
+    assert.match(conferirModelo(verso, 'padrao').join(' '), /^Verso: QR Code está no mesmo lugar de “Aponte a câmera/)
+  })
+
+  it('o aviso não aparece à toa: nos desenhos do sistema, em nenhum tamanho, nem no fundo e na marca d’água', () => {
+    const tamanhos = [...TAMANHOS, { largura: 90, altura: 60 }, { largura: 150, altura: 100 }]
+    for (const { nome, modelo } of DESENHOS) for (const t of tamanhos) assert.doesNotMatch(conferirModelo(para(modelo, t)).join(' '), UM_POR_CIMA, `${nome}, ${t.largura}`)
+    const base = { tipo: 'imagem', arquivo: 'logo', rotacao: 0, raio: 0, borda: 0, corBorda: '#18181b' } as const
+    const atras: Elemento[] = [
+      { ...base, id: 'fundo', ajuste: 'cobrir', opacidade: 1, x: 0, y: 0, w: 85.6, h: 53.98 },
+      { ...base, id: 'marca', ajuste: 'conter', opacidade: 0.2, x: 30, y: 20, w: 20, h: 20 },
+    ]
+    const m = { ...MODELO_PADRAO, frente: { ...MODELO_PADRAO.frente, elementos: [...atras, ...MODELO_PADRAO.frente.elementos] } }
+    assert.deepEqual(conferirModelo(m, 'padrao'), [])
+  })
+
+  it('a faixa "Em readequação" solta do rodapé também vai para o lugar dela, sem tapar o QR Code', () => {
+    const cracha = para(mexer(MODELO_READEQUACAO, 'faixa', (e) => ({ y: e.y - 1 })), CRACHA)
+    assert.deepEqual([item(cracha, 'faixa').y, item(cracha, 'faixa').h], [77.6, 7])
+    assert.deepEqual(conferirModelo(cracha, 'readequacao'), [])
+  })
+
+  it('o crachá que não segue o arranjo do sistema (o da conta antiga) volta na proporção', () => {
+    const antigo = comoAntes(MODELO_PADRAO, CRACHA)
+    for (const id of ['nome', 'cpf', 'validade', 'rodape-texto']) {
+      for (const eixo of ['x', 'y'] as const) assert.ok(Math.abs(item(para(antigo, CR80), id)[eixo] - item(MODELO_PADRAO, id)[eixo]) < 0.2, id)
+    }
+  })
+
+  it('deitado, em pé e deitado de novo devolve o que a pessoa montou; e o mesmo começando pelo crachá', () => {
+    for (const [de, t, volta] of [[montado, CRACHA, CR80], [montado, MAIOR, CR80], [para(montado, CRACHA), CR80, CRACHA]] as const) {
+      const outro = para(de, t)
+      assert.deepEqual(trocarTamanho(outro, com(outro, volta), { de, para: outro }), de)
+    }
+  })
+
+  it('o que mudou no crachá vai junto na volta: a cor, o item novo, o item tirado e o deslocamento', () => {
+    const cracha = para(montado, CRACHA)
+    let mudado = mexer(cracha, 'foto', (e) => ({ y: e.y + 2 }))
+    mudado = mexer(mudado, 'nome', () => ({ cor: '#1e3a8a' }) as Partial<Elemento>)
+    mudado.frente.elementos = [...mudado.frente.elementos.filter((e) => e.id !== 'cnpj'), novoNoCartao(novoElemento('texto', 'item-novo'), cracha.cartao)]
+    const volta = trocarTamanho(mudado, com(mudado, CR80), { de: montado, para: cracha })
+    const { x, y, w, h: alto } = item(volta, 'foto')
+    assert.deepEqual([x, y, w, alto], [4.71, 17.4, 21, 28])
+    assert.deepEqual(item(volta, 'nome'), { ...item(montado, 'nome'), cor: '#1e3a8a' })
+    assert.deepEqual(item(volta, 'item-logotipo'), item(montado, 'item-logotipo'))
+    assert.ok(!volta.frente.elementos.some((e) => e.id === 'cnpj') && item(volta, 'item-novo'))
+  })
+
+  it('a troca guardada de outro tamanho não vale', () => {
+    const cracha = para(montado, CRACHA)
+    assert.deepEqual(trocarTamanho(cracha, com(cracha, MAIOR), { de: montado, para: cracha }), para(cracha, MAIOR))
+  })
+
+  it('o item novo nasce dentro do cartão, no meio, em qualquer tamanho; no cartão de crédito, onde sempre nasceu', () => {
+    for (const tipo of ['texto', 'dado', 'foto', 'qr', 'imagem', 'retangulo', 'circulo', 'linha', 'simbolo'] as const) {
+      const e = novoElemento(tipo, 'novo')
+      assert.deepEqual(novoNoCartao(e, com(MODELO_PADRAO, CR80)), e)
+      for (const t of [CRACHA, MAIOR]) {
+        const n = novoNoCartao(e, com(MODELO_PADRAO, t))
+        assert.deepEqual([n.w, n.h], [e.w, e.h], tipo)
+        assert.ok(n.x >= 0 && n.y >= 0 && n.x + n.w <= t.largura && n.y + n.h <= t.altura, `${tipo}: ${n.x} + ${n.w}`)
+      }
+    }
+  })
 })
 
 describe('o "Crachá em pé" no editor, pelo clique (#243)', () => {
@@ -194,9 +329,9 @@ describe('o "Crachá em pé" no editor, pelo clique (#243)', () => {
   })
 
   const aTela = () => tela as ReturnType<typeof montarTela>
-  async function abrir(tipo: TipoModelo) {
+  async function abrir(tipo: TipoModelo, desenho: ModeloCredencial | null = null) {
     gravado = null
-    tela = m.montarTela(h(m.Editor, { m: { id: 'modelo-ficticio', nome: 'Modelo fictício', tipo, desenho: null, salvo_em: null } as unknown as ModeloGrupo, aoMudar: () => {} }))
+    tela = m.montarTela(h(m.Editor, { m: { id: 'modelo-ficticio', nome: 'Modelo fictício', tipo, desenho, salvo_em: null } as unknown as ModeloGrupo, aoMudar: () => {} }))
     await andar()
   }
   async function pronto(nome: string) {
@@ -248,5 +383,32 @@ describe('o "Crachá em pé" no editor, pelo clique (#243)', () => {
     await tamanho(MAIOR.nome)
     await pronto('Azul institucional')
     assert.deepEqual(await salvar(), { ...PRONTOS[2].modelo, cartao: com(PRONTOS[2].modelo, MAIOR) })
+  })
+  it('deitado, em pé e deitado de novo: o salvo é o que a pessoa montou, e a tela diz que nada mudou', async () => {
+    await abrir('padrao', montado)
+    await tamanho(CRACHA.nome)
+    assert.match(aTela().texto(), /mudanças não salvas/)
+    await tamanho(CR80.nome)
+    assert.doesNotMatch(aTela().texto(), /mudanças não salvas/)
+    assert.deepEqual(await salvar(), montado)
+  })
+
+  it('outro desenho pronto aberto no crachá esquece a troca de antes: a volta é a dele', async () => {
+    await abrir('padrao', montado)
+    await tamanho(CRACHA.nome)
+    await pronto('Azul institucional')
+    await tamanho(CR80.nome)
+    assert.deepEqual(await salvar(), PRONTOS[2].modelo)
+  })
+
+  it('o texto acrescentado no crachá é salvo dentro do cartão', async () => {
+    await abrir('padrao')
+    await tamanho(CRACHA.nome)
+    aTela().tocar(aTela().botao('Formas'))
+    await andar()
+    aTela().tocar(aTela().botao('+ Linha'))
+    await andar()
+    const e = (await salvar()).frente.elementos.at(-1)!
+    assert.ok(e.tipo === 'forma' && e.w === 36 && e.x >= 0 && e.x + e.w <= 53.98, JSON.stringify(e))
   })
 })
