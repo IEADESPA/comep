@@ -399,6 +399,58 @@ describe('o "Crachá em pé" no editor, pelo clique (#243)', () => {
     assert.deepEqual(await salvar(), montado)
   })
 
+  // ---- o tamanho digitado, tecla a tecla, passa por outros ("85" a caminho de "85,6") ----
+
+  /** Digita no campo do cartão, com o texto de antes marcado; "<" apaga a última tecla. O "85," ainda não é número. */
+  async function digitar(rotulo: string, teclas: string) {
+    if (!aTela().texto().includes('Largura (mm)')) {
+      aTela().tocar(aTela().botao('Cartão'))
+      await andar()
+      ;(aTela().achar((n) => n.tipo === 'input' && n.props.name === 'tamanho').at(-1)!.props.onChange as () => void)()
+      await andar()
+    }
+    let escrito = ''
+    const evento = () => {
+      const value = escrito.endsWith(',') ? '' : escrito.replace(',', '.')
+      return { target: { value, valueAsNumber: value === '' ? Number.NaN : Number(value) } }
+    }
+    for (const tecla of teclas) {
+      escrito = tecla === '<' ? escrito.slice(0, -1) : escrito + tecla
+      ;(aTela().campo(rotulo).props.onChange as (e: unknown) => void)(evento())
+      await andar()
+    }
+    ;(aTela().campo(rotulo).props.onBlur as (e: unknown) => void)(evento())
+    await andar()
+  }
+  /** Os mesmos itens do botão (a pessoa digita 54, e o botão usa 53,98). */
+  function comoNoBotao(salvo: ModeloCredencial, botao: ModeloCredencial, tipo: TipoModelo) {
+    assert.deepEqual([salvo.cartao.largura, salvo.cartao.altura].map(Math.round), [botao.cartao.largura, botao.cartao.altura].map(Math.round))
+    for (const l of LADOS) {
+      assert.deepEqual(salvo[l].elementos.map((e) => ({ ...e, x: 0, y: 0, w: 0, h: 0 })), botao[l].elementos.map((e) => ({ ...e, x: 0, y: 0, w: 0, h: 0 })))
+      for (const [i, e] of salvo[l].elementos.entries()) for (const k of ['x', 'y', 'w', 'h'] as const) assert.ok(Math.abs(e[k] - botao[l].elementos[i][k]) < 0.021, `${e.id}, ${k}: ${e[k]}`)
+    }
+    assert.deepEqual(conferirModelo(salvo, tipo), conferirModelo(botao, tipo))
+  }
+
+  for (const { nome, tipo, modelo } of DESENHOS) {
+    it(`${nome}: o crachá digitado (54 e 85,6) sai como o do botão, em qualquer ordem, também apagando e corrigindo`, async () => {
+      const LARGURA = 'Largura (mm)'
+      const ALTURA = 'Altura (mm)'
+      for (const passos of [
+        [[LARGURA, '54'], [ALTURA, '85,6']],
+        [[ALTURA, '85,6'], [LARGURA, '54']],
+        [[LARGURA, '45<<54'], [ALTURA, '95,6<<<<85<<58<<85,9<6']],
+        [[LARGURA, '54'], [ALTURA, '85'], [ALTURA, '85,6']],
+      ]) {
+        await abrir(tipo, modelo)
+        for (const [rotulo, teclas] of passos) await digitar(rotulo, teclas)
+        comoNoBotao(await salvar(), para(modelo, CRACHA), tipo)
+        aTela().desmontar()
+      }
+      tela = undefined
+    })
+  }
+
   it('outro desenho pronto aberto no crachá esquece a troca de antes: a volta é a dele', async () => {
     await abrir('padrao', montado)
     await tamanho(CRACHA.nome)

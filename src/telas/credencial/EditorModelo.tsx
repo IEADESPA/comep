@@ -90,8 +90,8 @@ const CORES_COMEP = ['#b91c1c', '#7f1d1d', '#ffffff', '#e4e4e7', '#52525b', '#18
 // Histórico (desfazer / refazer)
 // ---------------------------------------------------------------------
 
-/** O desenho no editor, com a última troca de tamanho: ela acompanha o desfazer, e não é salva. */
-type NoEditor = ModeloCredencial & { troca?: Troca }
+/** O desenho no editor, com a última troca de tamanho (e, no desenho de antes, a anterior): acompanha o desfazer, e não é salva. */
+type NoEditor = ModeloCredencial & { troca?: Troca & { de: NoEditor } }
 type Historico = { passado: NoEditor[]; presente: NoEditor; futuro: NoEditor[] }
 const LIMITE_HISTORICO = 100
 
@@ -338,10 +338,15 @@ export function Editor({ m, aoMudar }: { m: ModeloGrupo; aoMudar: () => void }) 
   }
 
   const mudarCartao = (novo: Cartao) =>
-    mudar(({ troca, ...de }) => {
-      const para = trocarTamanho(de, novo, troca)
-      const outroTamanho = cartaoDe(de).largura !== novo.largura || cartaoDe(de).altura !== novo.altura
-      return { ...para, troca: outroTamanho ? { de, para } : troca }
+    mudar((atual) => {
+      const noTamanho = (d: ModeloCredencial) => cartaoDe(d).largura === novo.largura && cartaoDe(d).altura === novo.altura
+      if (noTamanho(atual)) return { ...atual, cartao: novo }
+      // o tamanho digitado passa por outros ("85" a caminho de "85,6"): sem outra mudança no meio, a conta sai do desenho de antes
+      const { troca } = atual
+      const de = troca && troca.para.frente === atual.frente && troca.para.verso === atual.verso ? troca.de : atual
+      const { troca: anterior, ...desenho } = de
+      const para = trocarTamanho(desenho, novo, anterior)
+      return { ...para, troca: noTamanho(de) ? anterior : { de, para } }
     })
 
   const avisos = useMemo(() => conferirModelo(modelo, m.tipo), [modelo, m.tipo])

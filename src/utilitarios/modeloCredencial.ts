@@ -1316,7 +1316,8 @@ export type Troca = { de: ModeloCredencial; para: ModeloCredencial }
  */
 export function trocarTamanho(m: ModeloCredencial, novo: Cartao, troca?: Troca): ModeloCredencial {
   const antes = cartaoDe(m)
-  if (antes.largura === novo.largura && antes.altura === novo.altura) return { ...m, cartao: novo }
+  // 54 digitado é o 53,98 do cartão de crédito: nada sai do lugar
+  if (mesmoTamanho(antes, novo)) return { ...m, cartao: novo }
   const paraEmPe = mesmoTamanho(novo, CRACHA) && antes.largura >= antes.altura
   const viraDeLado = paraEmPe || (mesmoTamanho(antes, CRACHA) && novo.largura >= novo.altura)
   const proporcao = (e: Elemento, de: Cartao, ate: Cartao): Elemento => {
