@@ -9,6 +9,7 @@ import { after, afterEach, before, beforeEach, describe, it, mock } from 'node:t
 import { createElement as h, type ComponentType, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router'
+import { ITENS_MENU, podeVer } from '../../src/componentes/menu.ts'
 import type { ValorSessao } from '../../src/estado/contexto.ts'
 import type { entrarComEmail } from '../../src/dados/autenticacao.ts'
 import type { ResultadoConta } from '../../src/dados/perfis.ts'
@@ -308,6 +309,17 @@ describe('com o cliente do aplicativo e um servidor de mentira: a conta de quem 
     respostas['/rest/v1/rpc/meus_perfis'] = { status: 200, corpo: ['ministro'] }
     const conta = await dados.buscarMinhaConta('u-ficticio')
     assert.deepEqual(conta.tipo === 'ok' && [...conta.conta.perfis].sort(), ['ministro', 'secretario_igreja', 'tesouraria_igreja'])
+  })
+
+  it('quem preside igreja suspensa há mais de 30 dias continua a ver "Minha igreja" e os recibos: o banco não dá o perfil, a tabela tem', async () => {
+    respostas['/rest/v1/pessoas'] = { status: 200, corpo: [{ id: 'p-ficticia', nome: 'Pr. Fictício', perfis_acesso: [{ perfil: 'ministro' }, { perfil: 'presidente_igreja' }, { perfil: 'secretaria' }] }] }
+    respostas['/rest/v1/rpc/meus_perfis'] = { status: 200, corpo: ['ministro'] }
+    respostas['/rest/v1/rpc/minhas_igrejas_para_editar'] = { status: 200, corpo: [] }
+    respostas['/rest/v1/rpc/minhas_igrejas_dos_recibos'] = { status: 200, corpo: [{ papel: 'preside' }] }
+    const conta = await dados.buscarMinhaConta('u-ficticio')
+    const perfis = conta.tipo === 'ok' ? conta.conta.perfis : []
+    assert.deepEqual([...perfis].sort(), ['ministro', 'presidente_igreja'])
+    assert.ok(podeVer(ITENS_MENU.find((i) => i.caminho === '/minha-igreja')!, perfis))
   })
 
   it('quem preside a igreja não ganha o perfil da tesouraria da igreja (ele já é presidente de igreja)', async () => {

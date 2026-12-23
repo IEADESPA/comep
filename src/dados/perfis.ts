@@ -89,6 +89,8 @@ export async function buscarMinhaConta(usuarioId: string): Promise<ResultadoCont
   if ([osQueValem.error, editar.error, recibos.error, parte.error].some((e) => e && !ehFuncaoQueFalta(e.code))) return { tipo: 'erro', mensagem: CADASTRO_NAO_CHEGOU }
   const valem = osQueValem.error ? data.perfis_acesso.map((p) => p.perfil) : ((osQueValem.data as string[] | null) ?? [])
   const perfis = new Set<Perfil>(PERFIS.filter((p) => valem.includes(p)))
+  // quem preside igreja suspensa há mais de 30 dias não tem o perfil no banco, mas continua a ver a "Minha igreja" e os recibos
+  if (data.perfis_acesso.some((p) => p.perfil === 'presidente_igreja')) perfis.add('presidente_igreja')
   if (!editar.error && ((editar.data as { papel: string }[] | null) ?? []).some((i) => i.papel === 'secretario')) perfis.add('secretario_igreja')
   if (!recibos.error && ((recibos.data as { papel: string }[] | null) ?? []).some((i) => i.papel === 'recibos')) perfis.add('tesouraria_igreja')
 
