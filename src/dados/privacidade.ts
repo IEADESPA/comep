@@ -155,6 +155,7 @@ export type MeusDados = {
   codigos: ({ finalidade: 'primeiro_acesso' | 'nova_senha'; criado_em: string; expira_em: string; usado_em: string | null } & NoHistorico)[]
   tentativas_cpf: string[]
   perfis: ({ perfil: Perfil; desde: string } & NoHistorico)[]
+  digitais: ({ aparelho: string; desde: string } & NoHistorico)[]
   associacao: ({
     numero: number
     situacao: SituacaoAssociado

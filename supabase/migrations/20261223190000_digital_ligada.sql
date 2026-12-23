@@ -633,7 +633,32 @@ comment on function interno.desligar_digital() is 'Desliga a digital na hora: to
 
 
 -- ---------------------------------------------------------------------
--- 10. Quem chama o quê
+-- 10. "Baixar os meus dados" (#98) leva também as digitais cadastradas. A função de hoje fica como está, com outro nome, e o que
+--     falta entra por fora. Quem redefinir meus_dados depois daqui redefine a "_sem_digital".
+-- ---------------------------------------------------------------------
+alter function interno.meus_dados() rename to meus_dados_sem_digital;
+revoke all on function interno.meus_dados_sem_digital() from public, authenticated;
+
+create function interno.meus_dados()
+returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select interno.meus_dados_sem_digital() || jsonb_build_object('digitais', (
+    select coalesce(jsonb_agg(jsonb_build_object('aparelho', d.aparelho, 'desde', d.criado_em, 'arquivado_em', d.arquivado_em) order by d.criado_em desc), '[]'::jsonb)
+    from public.digitais d where d.pessoa_id = (select interno.minha_pessoa_id())
+  ));
+$$;
+comment on function interno.meus_dados() is
+  'Tudo o que o sistema guarda de quem chama, para "Baixar os meus dados (PDF)" (#98), com as digitais cadastradas (#99).';
+revoke all on function interno.meus_dados() from public;
+grant execute on function interno.meus_dados() to authenticated;
+
+
+-- ---------------------------------------------------------------------
+-- 11. Quem chama o quê
 -- ---------------------------------------------------------------------
 revoke all on function interno.minha_sessao_id(), interno.sessao_com_digital(), interno.falta_a_digital(), interno.precisa_de_digital(uuid),
   interno.digital_ligada(), interno.minha_digital(), interno.situacao_das_digitais(uuid[]), interno.conferir_cadastro_digital(),

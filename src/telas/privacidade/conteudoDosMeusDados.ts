@@ -510,6 +510,7 @@ function todasAsSecoes(d: MeusDados): Secao[] {
         d.sessoes.map((s) =>
           ficha('Conta aberta num aparelho', ['Entrou em', hora(s.entrou_em)], ['Usada em', hora(s.usada_em)], ['Aparelho', s.navegador && nomeDoAparelho(s.navegador)], ['Endereço na internet (IP)', s.ip]),
         ),
+        d.digitais.map((x) => ficha('A digital ou o rosto', ['Aparelho', x.aparelho], ['Cadastrada em', hora(x.desde)], historico(x))),
         d.codigos.map((x) =>
           ficha(
             `Código de acesso: ${FINALIDADE_DO_CODIGO[x.finalidade]}`,
