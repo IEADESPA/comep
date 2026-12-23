@@ -141,3 +141,12 @@ test('a dúvida sobre quem preside a igreja (#160): abrir, a eleição parcial m
   assert.equal(frase(mudou('duvidas_quem_preside', linha, {}, { ...acerto, acerto: 'continua', motivo_acerto: 'Conferi com a igreja' })), 'Acertou a dúvida sobre quem preside a Igreja Vida Nova: continua quem tinha o acesso')
   assert.equal(frase(mudou('duvidas_quem_preside', linha, {}, { ...acerto, acerto: 'mudou' })), 'Acertou a dúvida sobre quem preside a Igreja Vida Nova: mudou quem preside')
 })
+
+test('os dados guardados por um motivo da lei (#97): soltar uma recusa conferida não é abrir uma guarda', () => {
+  const guarda = { pessoa_id: PAULO, motivo: 'Processo em andamento', pedido_id: null, arquivado_em: null }
+  assert.equal(frase(criou('limpeza_guardas', guarda)), 'Abriu a guarda dos dados de Paulo Pereira')
+  assert.equal(frase(mudou('limpeza_guardas', guarda, {}, { arquivado_em: '2026-12-23T12:00:00Z' })), 'Encerrou a guarda dos dados de Paulo Pereira')
+  const recusa = criou('limpeza_guardas', { ...guarda, motivo: 'Exclusão recusada: conferida e solta.', pedido_id: LUCAS, arquivado_em: '2026-12-23T12:00:00Z' })
+  assert.equal(frase(recusa), 'Conferiu e soltou a exclusão recusada de Paulo Pereira')
+  assert.equal(frase(recusa, {}), 'Conferiu e soltou a exclusão recusada')
+})
