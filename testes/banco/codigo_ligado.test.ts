@@ -696,6 +696,23 @@ describe('"Tenho um código": a secretaria liga antes, a pessoa só digita', () 
   })
 
   // o caminho que a tela de conferir ensina: o CPF que está só na conta, ou o errado da ficha, se acerta depois do código
+  // Dois caminhos ao mesmo tempo só não esperam um pelo outro se todos seguram na mesma ordem. O PGlite tem uma conexão só: a corrida de
+  // verdade é provada à parte, no PostgreSQL, e aqui fica a guarda da ordem
+  it('a ordem das travas: o cadastro primeiro, e depois a trava do código', async () => {
+    for (const [funcao, cadastro] of [
+      ['gerar_codigo_acesso(uuid, public.finalidade_codigo)', 'for key share'],
+      ['preparar_ligacao(uuid, uuid, text[], boolean, boolean)', 'for no key update'],
+      ['desistir_ligacao(uuid)', 'for no key update'],
+      // muda o login dos dois: segura inteiro já no começo, e não só na hora de gravar
+      ['usar_codigo_ligado(text)', 'for update'],
+    ]) {
+      const texto = await um<string>(`select pg_get_functiondef('interno.${funcao}'::regprocedure) as v`)
+      const seguraCadastro = new RegExp(`from public\\.pessoas where [^;]*${cadastro};`).exec(texto)
+      assert.ok(seguraCadastro, `${funcao}: ${cadastro}`)
+      assert.ok(seguraCadastro.index < texto.indexOf("hashtext('codigo_acesso')"), funcao)
+    }
+  })
+
   describe('acertar o CPF da ficha', () => {
     const gravarCpf = (cadastro: string, cpf: string) => chamar<string | null>(secretaria, 'select public.gravar_identidade($1, $2) as v', cadastro, { cpf })
 

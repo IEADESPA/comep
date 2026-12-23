@@ -93,6 +93,62 @@ as $$
     and not exists (select 1 from public.ligacoes_cadastro l where l.codigo_id = c.id);
 $$;
 
+-- A ordem das travas é uma só, para dois caminhos nunca esperarem um pelo outro: o cadastro da pessoa, a trava do código dela
+-- (codigo_acesso) e, por fim, as linhas dos códigos. Já era assim em quem registra um mandato ou dá um perfil (a linha nova segura
+-- o cadastro, e o gatilho pega a trava) e no Primeiro acesso (o cadastro e depois o código). Só gerar o código começava pela trava.
+-- (igual a 20261127113100_codigos_arquivados_ao_dar_perfil.sql, mais a linha do cadastro)
+create or replace function interno.gerar_codigo_acesso(p_pessoa_id uuid, p_finalidade public.finalidade_codigo)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_usuario   uuid;
+  v_arquivada timestamptz;
+  v_codigo    text;
+  v_id        uuid;
+begin
+  if not (select interno.tenho_perfil('secretaria', 'presidencia', 'admin_tecnico')) then
+    raise exception 'Só a secretaria, a presidência ou o administrador técnico geram códigos de acesso.' using errcode = '42501';
+  end if;
+
+  -- o cadastro antes da trava do código, como em todos os outros caminhos
+  perform 1 from public.pessoas where id = p_pessoa_id for key share;
+  -- S9-02: se a presidência está dando um perfil a esta pessoa agora, espera; a conferência abaixo já vê o perfil
+  perform pg_advisory_xact_lock(hashtext('codigo_acesso'), hashtext(p_pessoa_id::text));
+
+  select usuario_id, arquivado_em into v_usuario, v_arquivada from public.pessoas where id = p_pessoa_id;
+  if not found or v_arquivada is not null then
+    raise exception 'Pessoa não encontrada.' using errcode = 'P0001';
+  end if;
+
+  if interno.tem_poder_de_direcao(p_pessoa_id) and not (select interno.tenho_perfil('presidencia')) then
+    raise exception 'Esta pessoa tem cargo ou perfil da diretoria ou do Conselho Fiscal: só a presidência gera o código de acesso dela.'
+      using errcode = '42501';
+  end if;
+
+  if p_finalidade = 'primeiro_acesso' and v_usuario is not null then
+    raise exception 'Esta pessoa já tem login. Para trocar a senha, gere um código de nova senha.' using errcode = 'P0001';
+  end if;
+  if p_finalidade = 'nova_senha' and v_usuario is null then
+    raise exception 'Esta pessoa ainda não tem login. Gere um código de primeiro acesso.' using errcode = 'P0001';
+  end if;
+
+  update public.codigos_acesso
+  set arquivado_em = now()
+  where pessoa_id = p_pessoa_id and finalidade = p_finalidade and usado_em is null and arquivado_em is null;
+
+  v_codigo := interno.novo_codigo();
+  insert into public.codigos_acesso (pessoa_id, finalidade, expira_em)
+  values (p_pessoa_id, p_finalidade, now() + interval '7 days')
+  returning id into v_id;
+  insert into interno.codigos_segredos (codigo_id, hash) values (v_id, interno.hash_codigo(v_codigo));
+
+  return v_codigo;
+end;
+$$;
+
 
 -- ---------------------------------------------------------------------
 -- 3. As conferências
@@ -294,8 +350,8 @@ begin
   if (select interno.tenho_perfil('secretaria', 'presidencia')) is not true then
     raise exception 'Só a secretaria ou a presidência ligam uma conta a um cadastro.' using errcode = '42501';
   end if;
-  -- a ordem de quem dá perfil e registra mandato: os cadastros (sempre na mesma ordem) e depois a trava do código. Aqui nenhum
-  -- dos dois cadastros muda: "no key" não segura quem só aponta para eles, e gerar um código comum ao mesmo tempo não trava
+  -- a ordem de sempre (gerar_codigo_acesso, acima), com os dois cadastros por id. Aqui nenhum dos dois muda: "no key" não segura
+  -- quem só aponta para eles
   perform 1 from public.pessoas where id in (p_pessoa_id, p_conta_id) order by id for no key update;
   perform pg_advisory_xact_lock(hashtext('codigo_acesso'), hashtext(p_pessoa_id::text));
   if not exists (select 1 from public.pessoas where id = p_pessoa_id and arquivado_em is null) then
@@ -514,10 +570,8 @@ begin
     -- a ordem das outras funções: o pedido de associação (quem decide na assembleia), os cadastros e a trava do código. Assim
     -- o pedido não vai para a assembleia no meio, e o que vale é conferido depois das travas
     perform 1 from public.pedidos_associacao where pessoa_id = v.conta_pessoa_id order by id for update;
-    perform 1 from public.pessoas where id in (v.pessoa_id, v.conta_pessoa_id) order by id for no key update;
-    -- na conta, nada entra enquanto ela é conferida e arquivada. No cadastro, "no key" deixa passar quem só aponta para ele: quem gera um
-    -- código comum pega a trava do código antes de apontar, e com ele barrado os dois esperariam um pelo outro
-    perform 1 from public.pessoas where id = v.conta_pessoa_id for update;
+    -- (o login muda de cadastro: os dois são segurados inteiros já aqui, e não só na hora de gravar)
+    perform 1 from public.pessoas where id in (v.pessoa_id, v.conta_pessoa_id) order by id for update;
     perform pg_advisory_xact_lock(hashtext('codigo_acesso'), hashtext(v.pessoa_id::text));
   end if;
   if exists (
