@@ -15827,86 +15827,8 @@ p.nota-com-icone:not(.bloco) > svg {
   gap: 12px;
 }
 
-/* os passos em linha vertical: a bola, a linha até o próximo e o texto */
-.passos-retirar {
-  gap: 0;
-}
-
-.passos-retirar .passo {
-  align-items: stretch;
-  gap: 12px;
-}
-
-.passos-retirar .passo-bola {
-  width: 26px;
-  height: 26px;
-  border: 2px solid var(--cor-borda);
-  border-radius: 13px;
-  background: transparent;
-  font-size: 13px;
-}
-
-.passos-retirar .passo-agora .passo-bola {
-  border-color: transparent;
-  background: var(--cor-marca);
-}
-
-.passos-retirar .passo:not(:last-child) {
-  position: relative;
-}
-
-.passos-retirar .passo:not(:last-child)::before {
-  content: '';
-  position: absolute;
-  top: 29px;
-  bottom: 3px;
-  left: 12px;
-  width: 2px;
-  background: var(--cor-borda);
-}
-
-.passos-retirar .passo-texto {
-  gap: 1px;
-  min-width: 0;
-}
-
-.passos-retirar .passo:not(:last-child) .passo-texto {
-  padding-bottom: 9px;
-}
-
-.passos-retirar .passo-texto strong {
-  font-size: 14.5px;
-  line-height: 1.3;
-}
-
-.passos-retirar .retirar-passo-depois .passo-texto strong {
-  color: var(--cor-texto-suave);
-}
-
-.passos-retirar .passo-texto span,
-.passos-retirar .passo-agora .passo-texto span {
-  font-size: 12.5px;
-  line-height: 1.4;
-  color: var(--cor-texto-suave);
-}
-
 .retirar-guardado {
   gap: 8px;
-}
-
-.retirar-guardado p {
-  margin: 0;
-  display: flex;
-  gap: 10px;
-  align-items: flex-start;
-  font-size: 13.5px;
-  line-height: 1.45;
-  color: var(--cor-texto);
-}
-
-.retirar-guardado p svg {
-  flex: none;
-  color: var(--cor-marca-texto);
 }
 
 .retirar-pedido {
@@ -15973,10 +15895,6 @@ p.nota-com-icone:not(.bloco) > svg {
     grid-template-columns: minmax(0, 1fr);
     gap: 12px;
   }
-
-  .passos-retirar .passo-texto strong {
-    font-size: 14px;
-  }
 }
 
 /* A secretaria responde a retirada: primeiro a escolha, depois o que acontece e a confirmação (portão de 28/11/2026) */
@@ -16022,6 +15940,150 @@ p.nota-com-icone:not(.bloco) > svg {
 .retirada-desistiu {
   margin: 0;
   font-size: 14px;
+}
+
+/* A exclusão a pedido (23.7, 23.8 e 23.9, aprovadas em 22/12/2026): a data, os botões, a lista da secretaria e a janela */
+.exclusao-quando {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.exclusao-quando > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.exclusao-quando h2 {
+  font-size: 19px;
+  line-height: 1.3;
+}
+
+.exclusao-quando p {
+  margin: 3px 0 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--cor-texto-suave);
+}
+
+.lista-linhas > li.linha-exclusao {
+  gap: 14px;
+  padding: 12px 0;
+}
+
+.linha-exclusao > .linha-corpo > strong {
+  font-size: 15px;
+}
+
+.linha-exclusao > .linha-corpo > .linha-exclusao-falta {
+  color: var(--cor-texto);
+}
+
+.linha-exclusao-acao {
+  flex: none;
+  min-width: 150px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.apagar-colunas {
+  grid-template-areas: 'passos pedir' 'guardado pedir';
+  grid-template-rows: auto 1fr;
+}
+
+.apagar-colunas > :nth-child(1) {
+  grid-area: passos;
+}
+
+.apagar-colunas > :nth-child(2) {
+  grid-area: pedir;
+}
+
+.apagar-colunas > :nth-child(3) {
+  grid-area: guardado;
+}
+
+.etapas-colunas {
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+}
+
+@media (min-width: 900px) {
+  /* no computador, o termo aceito vem antes dos botões; no celular, os botões primeiro */
+  .privacidade-pedido-dados {
+    order: 1;
+  }
+}
+
+@media (max-width: 899.98px) {
+  .exclusao-quando h2 {
+    font-size: 17px;
+  }
+
+  .exclusao-acoes {
+    flex-direction: column;
+  }
+
+  .exclusao-acoes > .botao {
+    width: 100%;
+    min-height: 46px;
+  }
+
+  .apagar-colunas {
+    grid-template-areas: 'passos' 'pedir' 'guardado';
+    grid-template-rows: none;
+  }
+
+  .etapas-colunas {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* o nome e a etiqueta em cima; embaixo, com a largura toda, o que falta e a ação */
+  .lista-linhas > li.linha-exclusao {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 5px 8px;
+    padding: 11px 0;
+  }
+
+  .linha-exclusao > .linha-corpo {
+    display: contents;
+  }
+
+  .linha-exclusao > .linha-corpo > * {
+    grid-column: 1 / -1;
+  }
+
+  .linha-exclusao > .linha-corpo > strong {
+    grid-column: 1;
+  }
+
+  .linha-exclusao > .chip {
+    grid-area: 1 / 2;
+  }
+
+  .linha-exclusao-acao {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+
+  .linha-exclusao-acao > .botao {
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
+    font-size: 14px;
+    color: var(--cor-marca-texto);
+  }
+
+  .janela-exclusao .perfis-botoes {
+    flex-direction: column-reverse;
+  }
+
+  .janela-exclusao .perfis-botoes > .botao {
+    flex: none;
+    width: 100%;
+  }
 }
 
 .regras-seguranca {

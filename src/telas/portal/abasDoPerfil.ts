@@ -16,5 +16,6 @@ export const ABAS_ASSOCIADO: readonly Aba[] = [
 export const ABAS_SEM_CADASTRO: readonly Aba[] = [
   { para: '/meu-perfil', nome: 'Meus dados', curto: 'Dados' },
   { para: '/meu-perfil/seguranca', nome: 'Segurança' },
+  { para: '/meu-perfil/privacidade', nome: 'Privacidade' },
   { para: '/meu-perfil/avisos', nome: 'Avisos' },
 ]

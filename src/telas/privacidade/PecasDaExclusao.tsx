@@ -1,0 +1,43 @@
+import type { ReactNode } from 'react'
+import { Icone, type NomeIcone } from '../../componentes/Icone'
+
+// As peças das telas da exclusão a pedido (23.7, 23.8 e 23.9): as linhas com ícone e o "O que fica guardado".
+
+/** Linhas curtas, cada uma com o seu ícone. */
+export function Linhas({ linhas }: { linhas: readonly (readonly [NomeIcone, ReactNode])[] }) {
+  return (
+    <ul className="linhas-com-icone">
+      {linhas.map(([icone, texto], i) => (
+        <li key={i}>
+          <Icone nome={icone} tamanho={18} />
+          <span>{texto}</span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** O que a lei e o Estatuto mandam guardar de quem é, ou foi, associado (rodada 38, "termo-lgpd-3"). */
+export function OQueFicaGuardado({ numero, className = '' }: { numero?: string | null; className?: string }) {
+  return (
+    <section className={`bloco retirar-guardado ${className}`} aria-labelledby="titulo-fica-guardado">
+      <h2 id="titulo-fica-guardado">O que fica guardado</h2>
+      <Linhas
+        linhas={[
+          [
+            'ministros',
+            <>
+              Para sempre: o <strong>nome</strong> e o <strong>número de associado</strong>
+              {numero && ` (${numero})`}, que é o registro do COMEP. O número não é dado a outra pessoa.
+            </>,
+          ],
+          [
+            'relogio',
+            'Até o COMEP definir o prazo: o título, as igrejas, as atas e o histórico de mudanças, que guarda também o que estava escrito antes, como um telefone antigo.',
+          ],
+          ['financeiro', 'Os pagamentos: pelo prazo que a lei contábil manda.'],
+        ]}
+      />
+    </section>
+  )
+}

@@ -417,35 +417,128 @@ export async function pedirRetirada(motivo: string, entendi: boolean): Promise<R
   return error ? falha(error) : ok(data as string)
 }
 
+/**
+ * A exclusão, do lado de quem pediu (23.7 e 23.8). A situação e as datas vêm todas do banco: com a limpeza dos dados desligada,
+ * `sai_em` vem vazio, e a tela não promete um dia.
+ */
+export type MinhaExclusao = {
+  situacao: 'nenhuma' | 'esperando' | 'nos_30_dias' | 'voltando' | 'passou'
+  so_esta_pagina: boolean
+  nome: string
+  numero: string | null
+  pedido_em: string | null
+  responder_ate: string | null
+  saiu_em: string | null
+  /** o último dia para voltar atrás */
+  voltar_ate: string | null
+  /** o dia em que os dados saem (null: ainda sem data) */
+  sai_em: string | null
+  /** o dia em que sairiam, para quem ainda não pediu */
+  se_pedir_hoje: string | null
+  limpeza_ligada: boolean
+  /** a data espera a secretaria resolver algo do cadastro */
+  conferindo: boolean
+  /** um pedido de associação fechou junto */
+  tem_pedido: boolean
+}
+
+export async function minhaExclusao(): Promise<Resultado<MinhaExclusao>> {
+  const { data, error } = await cliente().rpc('minha_exclusao')
+  return error ? falha(error) : ok(data as MinhaExclusao)
+}
+
+/** "Desistir do pedido", "Mudei de ideia" e "Continuar com o pedido". */
+export async function mudarDeIdeia(): Promise<Resultado<null>> {
+  const { error } = await cliente().rpc('mudar_de_ideia')
+  return error ? falha(error) : ok(null)
+}
+
+/** Quem está só no pedido de associação: desiste dele e pede para apagar tudo. Devolve o dia em que os dados saem, se houver. */
+export async function apagarMeuPedido(motivo: string, entendi: boolean): Promise<Resultado<string | null>> {
+  const { data, error } = await cliente().rpc('apagar_meu_pedido', { p_motivo: motivo, p_entendi: entendi })
+  return error ? falha(error) : ok(data as string | null)
+}
+
 // ---------- A secretaria ----------
 
-export type VersaoDoTermo = Termo & { aceites: number; faltam: number }
-export type PedidoDoTitular = {
+/** Em que pé está um pedido (23.9): a situação dele, mais as etapas dos 30 dias. */
+export type EtapaDaExclusao = SituacaoDoPedido | 'nos_30_dias' | 'voltando' | 'passou' | 'voltou' | 'apagado'
+export type PedidoDeExclusao = {
   id: string
-  nome: string
   pessoa_id: string
+  nome: string
+  numero: string | null
   tipo: TipoDoPedido
   texto: string | null
-  situacao: SituacaoDoPedido
   resposta: string | null
   criado_em: string
   /** a secretaria responde até este dia (15 dias do pedido) */
   responder_ate: string
+  respondido_em: string | null
   /** o que venceu e não foi pago */
   em_aberto: number
+  etapa: EtapaDaExclusao
+  /** de quem só tinha o pedido de associação (ou nem isso): não espera resposta */
+  do_pedido: boolean
+  tem_pedido: boolean
+  voltar_ate: string | null
+  sai_em: string | null
+  limpeza_ligada: boolean
+  /** o que segura os dados (null: nada) */
+  falta: string | null
+  apagado_em: string | null
+  desistiu_em: string | null
+  /** quem está logado pode parar esta exclusão */
+  pode_parar: boolean
+  tem_desligamento: boolean
 }
+export type EtapasDaExclusao = PedidoDeExclusao & {
+  respondido_por: string | null
+  desistiu_por: string | null
+  como_desistiu: string | null
+  /** o último dia dos 30, também depois que passou */
+  prazo_ate: string | null
+  saiu_do_comep: boolean
+  /** os tipos de dado apagados, nunca o dado */
+  o_que_saiu: string[]
+}
+
+export async function etapasDaExclusao(pedidoId: string): Promise<Resultado<EtapasDaExclusao>> {
+  const { data, error } = await cliente().rpc('etapas_da_exclusao', { p_pedido: pedidoId })
+  return error ? falha(error) : ok(data as EtapasDaExclusao)
+}
+
+/** "Parar a exclusão": quem saiu volta com o mesmo número, dentro dos 30 dias e sem assembleia. */
+export async function desfazerDesligamento(pessoaId: string, comoPediu: string): Promise<Resultado<null>> {
+  const { error } = await cliente().rpc('desfazer_desligamento', { p_pessoa_id: pessoaId, p_como_pediu: comoPediu })
+  return error ? falha(error) : ok(null)
+}
+
+/** A ficha do ministro: o dia em que os dados foram apagados a pedido (null: não foram). Só a secretaria e a presidência perguntam. */
+export async function dadosApagadosDe(pessoaId: string): Promise<Resultado<{ apagado_em: string } | null>> {
+  const { data, error } = await cliente().rpc('dados_apagados_de', { p_pessoa_id: pessoaId })
+  return error ? falha(error) : ok(data as { apagado_em: string } | null)
+}
+
+export type VersaoDoTermo = Termo & { aceites: number; faltam: number }
 /** O porquê, no lugar da resposta, no próprio pedido (#215): o texto da recusa do banco. A retirada de quem é da diretoria é da presidência. */
 export const NINGUEM_RESPONDE_O_PROPRIO_PEDIDO: Record<TipoDoPedido, string> = {
   exclusao: 'Ninguém responde o próprio pedido: peça a outra pessoa da diretoria.',
   retirada: 'Ninguém responde o próprio pedido: peça à presidência.',
 }
 
-/** `pedidos`: só para a secretaria e a presidência, que os respondem (vazio para o administrador técnico) */
-export type VersoesDoTermo = { pessoas: number; versoes: VersaoDoTermo[]; pedidos: PedidoDoTitular[] }
+export type VersoesDoTermo = { pessoas: number; versoes: VersaoDoTermo[] }
 
 export async function versoesDoTermo(): Promise<Resultado<VersoesDoTermo>> {
   const { data, error } = await cliente().rpc('versoes_do_termo')
   return error ? falha(error) : ok(data as VersoesDoTermo)
+}
+
+/** A página da secretaria: as versões e, para quem responde (a secretaria e a presidência), os pedidos de exclusão. */
+export async function termoDaSecretaria(responde: boolean): Promise<Resultado<VersoesDoTermo & { exclusoes: PedidoDeExclusao[] }>> {
+  const [versoes, pedidos] = await Promise.all([versoesDoTermo(), responde ? cliente().rpc('pedidos_de_exclusao') : { data: [], error: null }])
+  if (versoes.erro !== null) return versoes
+  return pedidos.error ? falha(pedidos.error) : ok({ ...versoes.dados, exclusoes: pedidos.data as PedidoDeExclusao[] })
 }
 
 export async function salvarRascunhoTermo(dados: {

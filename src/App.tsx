@@ -39,6 +39,9 @@ import { DetalheEvento, EditarEvento, ListaEventos, NovoEvento } from './telas/e
 import { MuralDeAvisos, PainelDaPresidencia } from './telas/avisos/Avisos'
 import { SituacaoDosAvisosPagina } from './telas/avisos/SituacaoDosAvisos'
 import { ComoFuncionaADigital } from './telas/privacidade/Privacidade'
+import { PortaoDaExclusao } from './telas/privacidade/OsSeusDados'
+import { EtapasDaExclusaoPagina } from './telas/privacidade/PedidosDeExclusao'
+import { ApagarOsMeusDados } from './telas/privacidade/PrivacidadeDoPedido'
 import { RetirarConsentimento } from './telas/privacidade/RetirarConsentimento'
 import { PortaoDoTermoRota, TermoCompleto } from './telas/privacidade/Termo'
 import { TermoSecretaria } from './telas/privacidade/TermoSecretaria'
@@ -140,6 +143,8 @@ export default function App() {
 
           {/* Portal do membro (exige login); logo depois de entrar, o termo de uso de dados (parte 13) */}
           <Route element={<RotaProtegida />}>
+          {/* quem saiu do COMEP e espera a exclusão dos dados: uma página só, em qualquer endereço (23.8) */}
+          <Route element={<PortaoDaExclusao />}>
           <Route element={<PortaoDoTermoRota />}>
             {/* o termo completo (para ler e baixar), na tela inteira */}
             <Route path="termo-de-uso" element={<TermoCompleto />} />
@@ -163,6 +168,7 @@ export default function App() {
               <Route path="meu-perfil/:aba" element={<MeuPerfil />} />
               <Route path="meu-perfil/seguranca/como-funciona" element={<ComoFuncionaADigital />} />
               <Route path="meu-perfil/privacidade/retirar" element={<RetirarConsentimento />} />
+              <Route path="meu-perfil/privacidade/apagar" element={<ApagarOsMeusDados />} />
 
               <Route path="minhas-mensalidades" element={<Area caminho="/minhas-mensalidades" />}>
                 <Route index element={<MinhasMensalidades />} />
@@ -342,6 +348,15 @@ export default function App() {
                     </ExigeFuncao>
                   }
                 />
+                {/* as etapas de um pedido de exclusão (23.9) */}
+                <Route
+                  path="termo/:pedidoId"
+                  element={
+                    <ExigeFuncao caminho="/configuracoes/termo">
+                      <EtapasDaExclusaoPagina />
+                    </ExigeFuncao>
+                  }
+                />
               </Route>
 
               <Route path="auditoria" element={<Area caminho="/auditoria" />}>
@@ -354,6 +369,7 @@ export default function App() {
               <Route path="educacao" element={<Area caminho="/educacao" />} />
               <Route path="assessoria" element={<Area caminho="/assessoria" />} />
             </Route>
+          </Route>
           </Route>
 
           </Route>

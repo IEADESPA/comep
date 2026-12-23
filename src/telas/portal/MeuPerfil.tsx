@@ -29,6 +29,7 @@ import { FormCorrecao, QueDadoPedeDocumento, type DadoCorrigivel } from './FormC
 import { ResumoDaCorrecao, SeloDaCorrecao } from './PedidosCorrecao'
 import { atualizarMeusDados } from '../../dados/pedidos'
 import { NOME_DO_PERFIL, type Perfil } from '../../dados/perfis'
+import { PrivacidadeDoPedido } from '../privacidade/PrivacidadeDoPedido'
 import { ABAS_ASSOCIADO, ABAS_SEM_CADASTRO } from './abasDoPerfil'
 import {
   buscarMeusDados,
@@ -149,7 +150,12 @@ function Conteudo({ pessoaId, perfis, email, aba }: { pessoaId: string; perfis: 
           <AbasDaTela rotulo="Partes do meu perfil" abas={associado ? ABAS_ASSOCIADO : ABAS_SEM_CADASTRO} />
           {SEM_O_CADASTRO.includes(aba) ? (
             aba === 'privacidade' ? (
-              <MinhaPrivacidadeAba />
+              // quem ainda não é do COMEP: a aba mais curta, com o apagar (23.7)
+              !associado && perfis.length === 0 ? (
+                <PrivacidadeDoPedido pessoaId={pessoaId} />
+              ) : (
+                <MinhaPrivacidadeAba />
+              )
             ) : aba === 'avisos' ? (
               <PreferenciasDeAvisos pessoaId={pessoaId} pastor={perfis.includes('presidente_igreja')} />
             ) : (

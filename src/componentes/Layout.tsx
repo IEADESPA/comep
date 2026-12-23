@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { AvisoVersaoNova } from './AvisoVersaoNova'
 import { NOME_DO_PERFIL, type Perfil } from '../dados/perfis'
 import { useSessao } from '../estado/contexto'
-import { contemTexto } from '../utilitarios/formatos'
+import { contemTexto, formatarData } from '../utilitarios/formatos'
 import { Icone, Ladrilho, MarcaCaixa, type NomeIcone } from './Icone'
 import { LimiteDeErro } from './LimiteDeErro'
 import { ehDaDiretoria, emBreve, funcoesVisiveis, itensVisiveis, localizar, moduloAberto, podeVer, trilhaDe, ITENS_MENU } from './menu'
@@ -49,6 +49,9 @@ function iniciais(nome: string): string {
   return (primeira + ultima).toUpperCase()
 }
 
+/** A única linha do menu de quem saiu do COMEP e espera a exclusão dos dados (23.8). */
+const OS_SEUS_DADOS = 'Os seus dados'
+
 type ItemCurto = { para: string; titulo: string; icone: NomeIcone }
 
 /** O menu curto: Início, a tela aberta e Meu perfil (quem ainda não tem perfil: Início, Meu pedido e Meu perfil). */
@@ -62,7 +65,8 @@ function itensCurtos(caminho: string, semPerfil: boolean): ItemCurto[] {
   return itens
 }
 
-export function Layout() {
+/** `children`: a página única de quem saiu do COMEP (23.8), que toma o lugar das rotas. */
+export function Layout({ children }: { children?: ReactNode }) {
   const { estado, sair, saindo } = useSessao()
   const { pathname, search, key: chaveDaTela } = useLocation()
   const areaConteudo = useRef<HTMLElement>(null)
@@ -95,7 +99,9 @@ export function Layout() {
   }, [aberto])
 
   const semPerfil = conta !== null && conta.perfis.length === 0
-  const curtos = itensCurtos(pathname, semPerfil)
+  const saiu = conta?.saiu ?? null
+  const curtos: ItemCurto[] = saiu ? [{ para: '/painel', titulo: OS_SEUS_DADOS, icone: 'inicio' }] : itensCurtos(pathname, semPerfil)
+  const papel = !conta ? '' : !saiu ? papelDe(conta.perfis) : saiu.saiu_em ? `Saiu em ${formatarData(saiu.saiu_em)}` : 'Fora do COMEP'
   // Dentro de um módulo (com alguma função que a pessoa pode abrir), o menu é o do módulo; no módulo que ainda não
   // entrou (a página "Em breve"), fica o menu curto: Início, o módulo e Meu perfil (em-breve-2)
   const achado = emBreve(pathname) ? null : localizar(pathname)
@@ -153,13 +159,13 @@ export function Layout() {
           </ul>
         )}
         {conta && (
-          <div className="lateral-usuario" title={trilho ? `${conta.nome} · ${papelDe(conta.perfis)}` : undefined}>
+          <div className="lateral-usuario" title={trilho ? `${conta.nome} · ${papel}` : undefined}>
             <span className="avatar-iniciais" aria-hidden="true">
               {iniciais(conta.nome)}
             </span>
             <span className="lateral-usuario-nome">
               <strong title={conta.nome}>{conta.nome}</strong>
-              <span>{papelDe(conta.perfis)}</span>
+              <span>{papel}</span>
             </span>
             <button type="button" className="lateral-sair" disabled={saindo} onClick={() => void sair()}>
               {saindo ? 'Saindo…' : 'Sair'}
@@ -173,7 +179,7 @@ export function Layout() {
           {/* Notebook: a barra branca */}
           <div className="topo-computador">
             <span className="topo-trilha">
-              {trilhaDe(pathname, local, fimDaTrilha)}
+              {saiu ? OS_SEUS_DADOS : trilhaDe(pathname, local, fimDaTrilha)}
             </span>
             {conta && ehDaDiretoria(conta.perfis) && <BuscaTopo perfis={conta.perfis} />}
             <button type="button" className="botao-quadrado" aria-label={temaTexto} title={temaTexto} onClick={alternarTema}>
@@ -232,28 +238,32 @@ export function Layout() {
                 <li>
                   <NavLink to="/painel" end className={({ isActive }) => (isActive ? 'ativa' : undefined)}>
                     <Icone nome="inicio" tamanho={18} />
-                    Início
+                    {saiu ? OS_SEUS_DADOS : 'Início'}
                   </NavLink>
                 </li>
-                <li>
-                  {semPerfil ? (
-                    <NavLink to="/meu-pedido" className={({ isActive }) => (isActive ? 'ativa' : undefined)}>
-                      <Icone nome="pedido" tamanho={18} />
-                      Meu pedido
-                    </NavLink>
-                  ) : (
-                    <Link to="/modulos" className={pathname === '/modulos' || local || moduloAberto(pathname) ? 'ativa' : undefined}>
-                      <Icone nome="grade" tamanho={18} />
-                      Módulos
-                    </Link>
-                  )}
-                </li>
-                <li>
-                  <NavLink to="/meu-perfil" className={({ isActive }) => (isActive ? 'ativa' : undefined)}>
-                    <Icone nome="perfil" tamanho={18} />
-                    Meu perfil
-                  </NavLink>
-                </li>
+                {!saiu && (
+                  <>
+                    <li>
+                      {semPerfil ? (
+                        <NavLink to="/meu-pedido" className={({ isActive }) => (isActive ? 'ativa' : undefined)}>
+                          <Icone nome="pedido" tamanho={18} />
+                          Meu pedido
+                        </NavLink>
+                      ) : (
+                        <Link to="/modulos" className={pathname === '/modulos' || local || moduloAberto(pathname) ? 'ativa' : undefined}>
+                          <Icone nome="grade" tamanho={18} />
+                          Módulos
+                        </Link>
+                      )}
+                    </li>
+                    <li>
+                      <NavLink to="/meu-perfil" className={({ isActive }) => (isActive ? 'ativa' : undefined)}>
+                        <Icone nome="perfil" tamanho={18} />
+                        Meu perfil
+                      </NavLink>
+                    </li>
+                  </>
+                )}
               </ul>
             </nav>
           </div>
@@ -268,34 +278,38 @@ export function Layout() {
                 <li>
                   <NavLink to="/painel" end className="menu-celular-item">
                     <Icone nome="inicio" />
-                    Início
+                    {saiu ? OS_SEUS_DADOS : 'Início'}
                   </NavLink>
                 </li>
-                <li>
-                  {semPerfil ? (
-                    <NavLink to="/meu-pedido" className="menu-celular-item">
-                      <Icone nome="pedido" />
-                      Meu pedido
-                    </NavLink>
-                  ) : (
-                    <NavLink to="/modulos" className="menu-celular-item">
-                      <Icone nome="grade" />
-                      Módulos
-                    </NavLink>
-                  )}
-                </li>
+                {!saiu && (
+                  <li>
+                    {semPerfil ? (
+                      <NavLink to="/meu-pedido" className="menu-celular-item">
+                        <Icone nome="pedido" />
+                        Meu pedido
+                      </NavLink>
+                    ) : (
+                      <NavLink to="/modulos" className="menu-celular-item">
+                        <Icone nome="grade" />
+                        Módulos
+                      </NavLink>
+                    )}
+                  </li>
+                )}
                 <li>
                   <button type="button" className="menu-celular-item" onClick={() => trocar('sino')}>
                     <Icone nome="sino" />
                     Avisos{sino.naoLidos > 0 ? ` (${sino.naoLidos})` : ''}
                   </button>
                 </li>
-                <li>
-                  <NavLink to="/meu-perfil" className="menu-celular-item">
-                    <Icone nome="perfil" />
-                    Meu perfil
-                  </NavLink>
-                </li>
+                {!saiu && (
+                  <li>
+                    <NavLink to="/meu-perfil" className="menu-celular-item">
+                      <Icone nome="perfil" />
+                      Meu perfil
+                    </NavLink>
+                  </li>
+                )}
                 <li>
                   <button type="button" className="menu-celular-item" onClick={alternarTema}>
                     <Icone nome={tema === 'escuro' ? 'sol' : 'lua'} />
@@ -326,7 +340,7 @@ export function Layout() {
                   A chave é o endereço com a consulta (?mes=, ?aba=) e a navegação: trocar o filtro ou clicar de novo no
                   item do menu também tira o aviso e tenta de novo (portão de 07/12/2026). */}
               <LimiteDeErro chave={`${pathname}${search}#${chaveDaTela}`}>
-                <Outlet />
+                {children ?? <Outlet />}
               </LimiteDeErro>
             </DefinirFimDaTrilha.Provider>
           </div>
