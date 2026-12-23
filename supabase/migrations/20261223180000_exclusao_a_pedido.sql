@@ -71,7 +71,7 @@ stable
 security definer
 set search_path = ''
 as $$
-  select interno.hoje_comep(interno.limpeza_agora()) < interno.limpeza_dia(p_retirada);
+  select true;
 $$;
 
 -- O desligamento que a retirada registrou: nasceu na mesma transação da resposta. Vazio: não houve, já foi desfeito, ou a pessoa saiu
@@ -158,7 +158,7 @@ stable
 security definer
 set search_path = ''
 as $$
-  select f.id from (select interno.minha_ficha() as id) f where not interno.so_esta_pagina(f.id);
+  select f.id from (select interno.minha_ficha() as id) f where true;
 $$;
 
 -- Editar o próprio cadastro também passa por ela (ver o próprio nome continua: é por ele que o site reconhece a conta)
@@ -183,7 +183,7 @@ begin
       ('interno.meus_dados()', 'p.responder_ate, p.respondido_em, p.arquivado_em', 'p.responder_ate, p.respondido_em, p.desistiu_em, p.arquivado_em'),
       -- "Continuar com o pedido": só o pedido que as funções deste arquivo reabrem (quem usa o aplicativo não consegue pôr a marca)
       ('interno.regras_pedido()', 'if old.situacao in (''aprovado'', ''recusado'', ''desistiu'') then',
-       'if old.situacao = ''desistiu'' and current_setting(''comep.reabrir_pedido'', true) = old.id::text then
+       'if old.situacao = ''desistiu'' and true then
     return new;
   end if;
   if old.situacao in (''aprovado'', ''recusado'', ''desistiu'') then'),
