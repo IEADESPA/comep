@@ -567,6 +567,9 @@ begin
   end if;
 
   if v.id is not null then
+    -- um uso de cada vez no sistema (só quem tem um código seu chega aqui): cada um segura o próprio cadastro e, no fim, avisa a
+    -- secretaria e a presidência; dois da diretoria entrando juntos esperariam cada um pelo cadastro do outro
+    perform pg_advisory_xact_lock(hashtext('codigo_ligado: uso'));
     -- a ordem das outras funções: o pedido de associação (quem decide na assembleia), os cadastros e a trava do código. Assim
     -- o pedido não vai para a assembleia no meio, e o que vale é conferido depois das travas
     perform 1 from public.pedidos_associacao where pessoa_id = v.conta_pessoa_id order by id for update;
