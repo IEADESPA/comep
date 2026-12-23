@@ -22,12 +22,13 @@ const BANCO = 'https://exemplo.invalido'
 const ENV = { VITE_SUPABASE_URL: BANCO, VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_ficticia', BASE_URL: '/' }
 
 describe('o alto da ficha do ministro', () => {
-  let telas: { DetalheMinistro: ComponentType; ITENS_MENU: { caminho: string; pronto: boolean }[]; cargaPronta: typeof cargaPronta; desenhados: typeof desenhados }
+  let telas: { DetalheMinistro: ComponentType; ContextoSessao: typeof ContextoSessao; ITENS_MENU: { caminho: string; pronto: boolean }[]; cargaPronta: typeof cargaPronta; desenhados: typeof desenhados }
 
   before(async () => {
     telas = await montar(
       'foto-na-ficha',
       `export { DetalheMinistro } from './src/telas/ministros/DetalheMinistro'
+       export { ContextoSessao } from './src/estado/contexto'
        export { ITENS_MENU } from './src/componentes/menu'
        export { cargaPronta } from './testes/unidade/apoio/useCarregarDeMentira'
        export { desenhados } from './testes/unidade/apoio/jsxDeMentira'`,
@@ -54,9 +55,13 @@ describe('o alto da ficha do ministro', () => {
     telas.cargaPronta.atual = { situacao: 'ok', dados: { ficha, foto, titulos: [], igrejas: [], valores: [], situacao: null, falta: { faltou: [], erro: '' }, aLigar: null, suspensao: null, ...pacote } }
     return renderToStaticMarkup(
       h(
-        MemoryRouter,
-        { initialEntries: [`/ministros/${PESSOA}${aba}`] },
-        h(Routes, null, h(Route, { path: '/ministros/:pessoaId', element: h(telas.DetalheMinistro) }), h(Route, { path: '/ministros/:pessoaId/:aba', element: h(telas.DetalheMinistro) })),
+        telas.ContextoSessao.Provider,
+        { value: { estado: { situacao: 'carregando' } } as never },
+        h(
+          MemoryRouter,
+          { initialEntries: [`/ministros/${PESSOA}${aba}`] },
+          h(Routes, null, h(Route, { path: '/ministros/:pessoaId', element: h(telas.DetalheMinistro) }), h(Route, { path: '/ministros/:pessoaId/:aba', element: h(telas.DetalheMinistro) })),
+        ),
       ),
     )
   }
