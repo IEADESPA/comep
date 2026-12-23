@@ -260,6 +260,12 @@ describe('o tamanho "Crachá em pé" (#243)', () => {
     assert.ok(!volta.frente.elementos.some((e) => e.id === 'cnpj') && item(volta, 'item-novo'))
   })
 
+  it('o nome comprido da mãe e do pai diminui até 3 pt antes de sair cortado, nos dois tamanhos', () => {
+    for (const modelo of [MODELO_PADRAO, MODELO_READEQUACAO]) {
+      for (const id of ['mae', 'pai']) assert.equal((item(para(modelo, CRACHA), id) as { minimo: number | null }).minimo, 3)
+    }
+  })
+
   it('a troca guardada de outro tamanho não vale', () => {
     const cracha = para(montado, CRACHA)
     assert.deepEqual(trocarTamanho(cracha, com(cracha, MAIOR), { de: montado, para: cracha }), para(cracha, MAIOR))
