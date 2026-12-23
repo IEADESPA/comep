@@ -16029,6 +16029,9 @@ p.nota-com-icone:not(.bloco) > svg {
 
   .exclusao-acoes > .botao {
     width: 100%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     min-height: 46px;
   }
 
