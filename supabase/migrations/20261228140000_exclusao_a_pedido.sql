@@ -132,7 +132,8 @@ begin
 end;
 $$;
 
--- A ficha de quem está logado, sempre: só para as três funções da página (minha_exclusao, mudar_de_ideia e meus_dados)
+-- A ficha de quem está logado, sempre: só para as três funções da página (minha_exclusao, mudar_de_ideia e meus_dados, esta também por
+-- interno.meus_cadastros)
 create function interno.minha_ficha()
 returns uuid
 language sql
@@ -164,6 +165,16 @@ alter policy "pessoas: editar o próprio cadastro, ou secretaria/presidência" o
   using (id = (select interno.minha_pessoa_id()) or (select interno.tenho_perfil('secretaria', 'presidencia')))
   with check (id = (select interno.minha_pessoa_id()) or (select interno.tenho_perfil('secretaria', 'presidencia')));
 
+-- Os arquivos da conta que foi ligada ao cadastro (#112): interno.meus_cadastros passa a servir também quem está na página única, para baixar
+-- os dados; a regra dos arquivos continua fechada para ele.
+alter policy "documentos: o titular vê os da conta que foi ligada" on storage.objects
+  using (
+    bucket_id = 'documentos'
+    and (storage.foldername(name))[1] = 'pessoas'
+    and (select interno.minha_pessoa_id()) is not null
+    and (storage.foldername(name))[2] in (select x::text from interno.meus_cadastros() x)
+  );
+
 -- ---------------------------------------------------------------------
 -- 4. Pequenas trocas em funções grandes
 -- ---------------------------------------------------------------------
@@ -179,6 +190,21 @@ begin
       -- a pessoa na página única também baixa os dados dela, e o arquivo diz quando ela voltou atrás
       ('interno.meus_dados()', 'v_eu      uuid := (select interno.minha_pessoa_id());', 'v_eu      uuid := (select interno.minha_ficha());'),
       ('interno.meus_dados()', 'p.responder_ate, p.respondido_em, p.arquivado_em', 'p.responder_ate, p.respondido_em, p.desistiu_em, p.arquivado_em'),
+      ('interno.meus_cadastros()', '  select interno.minha_pessoa_id()
+  union
+  select l.conta_pessoa_id from public.ligacoes_cadastro l
+  where l.pessoa_id = (select interno.minha_pessoa_id())',
+       '  select interno.minha_ficha()
+  union
+  select l.conta_pessoa_id from public.ligacoes_cadastro l
+  where l.pessoa_id = (select interno.minha_ficha())'),
+      -- o aviso de que a conta foi ligada: o nome só no texto, que é o que sai do sino dos outros (parte 5)
+      ('interno.usar_codigo_ligado(text)', '''pedido'', v_nome || '' ligou a conta ao cadastro'',
+    ''Usou o código',
+       '''pedido'', ''Conta ligada ao cadastro'',
+    v_nome || '' usou o código'),
+      -- quem pediu para apagar e voltou atrás ainda pode ter a conta ligada: a marca é da própria pessoa, no pedido que já fica com a conta
+      ('interno.o_que_impede_ligar(uuid)', '''pedidos_titular.pessoa_id'', ', '''pedidos_titular.desistiu_por'', ''pedidos_titular.pessoa_id'', ''pedidos_titular.respondido_por'', '),
       -- "Continuar com o pedido": só o pedido que as funções deste arquivo reabrem (quem usa o aplicativo não consegue pôr a marca)
       ('interno.regras_pedido()', 'if old.situacao in (''aprovado'', ''recusado'', ''desistiu'') then',
        'if old.situacao = ''desistiu'' and current_setting(''comep.reabrir_pedido'', true) = old.id::text then
@@ -205,6 +231,11 @@ begin
   end loop;
 end;
 $$;
+
+-- Os avisos da ligação que já foram mandados ficam como os novos
+update public.notificacoes
+set titulo = 'Conta ligada ao cadastro', texto = regexp_replace(titulo, ' ligou a conta ao cadastro$', '') || ' usou' || substr(texto, 5)
+where chave like 'ligacao:%' and titulo like '% ligou a conta ao cadastro' and texto like 'Usou %';
 
 -- ---------------------------------------------------------------------
 -- 5. O que sai de quem nunca foi associado
@@ -296,7 +327,8 @@ as $$
     ('todos', 'public.notificacoes',         'pessoa_id = any ($1)', 'titulo',                'aviso_do_sino',             'texto'),
     ('todos', 'public.notificacoes',         'pessoa_id = any ($1)', 'texto',                 'aviso_do_sino',             'texto'),
     -- o nome sai também do sino dos outros; o título, o dia e o endereço do aviso ficam
-    ('nunca', 'public.notificacoes',         'id in (select interno.avisos_da_exclusao($1))', 'texto', 'aviso_do_sino',   'texto')
+    ('nunca', 'public.notificacoes',         'id in (select interno.avisos_da_exclusao($1))', 'texto', 'aviso_do_sino',   'texto'),
+    ('nunca', 'public.notificacoes',         'chave in (select ''ligacao:'' || l.id from public.ligacoes_cadastro l where l.pessoa_id = any ($1))', 'texto', 'aviso_do_sino', 'texto')
   ) as v (de_quem, tabela, da_pessoa, coluna, dado, troca)
   join (values
     ('foi',   ' and interno.limpeza_foi_associado($1)'),

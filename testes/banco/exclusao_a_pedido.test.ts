@@ -94,10 +94,28 @@ describe('A exclusão a pedido (#213 e #97)', () => {
   /** Pediu a retirada e a diretoria atendeu: saiu do COMEP hoje. */
   async function queSaiu(...perfis: string[]): Promise<Pessoa> {
     const p = await associado(...perfis)
-    const id = await rpc<string>(p.usuario, 'pedir_retirada($1, true)', [null])
-    await rpc(presidencia, 'responder_pedido_titular($1, true, $2)', [id, 'Resposta fictícia.'])
+    await sair(p)
     return p
   }
+  /** O cadastro que a secretaria já tinha, ligado à conta que a pessoa abriu sozinha (#112). Sem associação: só o nome, pela API. */
+  async function comContaLigada(associada = true): Promise<Pessoa & { conta: string }> {
+    const conta = await pessoa()
+    const cadastro = associada
+      ? await rpc<string>(secretaria, 'cadastrar_associado($1, null, null, $2, null, $3, null, null, null, null, false, false)', [conta.nome, titulo, igreja])
+      : await como(db, secretaria, async () => (await db.query<{ id: string }>('insert into public.pessoas (nome) values ($1) returning id', [conta.nome])).rows[0].id)
+    const preparo = await rpc<{ codigo: string }>(secretaria, 'preparar_ligacao($1, $2, $3, true, true)', [cadastro, conta.id, []])
+    assert.equal((await rpc<{ situacao: string }>(conta.usuario, 'usar_codigo_ligado($1)', [preparo.codigo])).situacao, 'ligada')
+    return { ...conta, id: cadastro, conta: conta.id }
+  }
+  /** Pede a retirada e a diretoria atende. */
+  async function sair(p: Pessoa) {
+    const id = await rpc<string>(p.usuario, 'pedir_retirada($1, true)', [null])
+    await rpc(presidencia, 'responder_pedido_titular($1, true, $2)', [id, 'Resposta fictícia.'])
+  }
+  const guardarArquivo = (ficha: string) =>
+    db.query("insert into storage.objects (bucket_id, name) values ('documentos', $1)", [`pessoas/${ficha}/foto-1.jpg`])
+  const arquivosQueVe = (usuario: string) =>
+    como(db, usuario, async () => (await db.query<{ name: string }>("select name from storage.objects where bucket_id = 'documentos' order by name")).rows.map((x) => x.name))
   /** Sem os gatilhos: a linha que a tela levaria muitos passos para fazer. */
   async function direto(sql: string, params: unknown[] = []) {
     await db.exec('set session_replication_role = replica')
@@ -221,9 +239,8 @@ describe('A exclusão a pedido (#213 e #97)', () => {
       const semCadastro = await pessoa()
       await direto('update public.pessoas set usuario_id = null where id = $1', [semCadastro.id])
       const comum = await associado()
-      const pasta = async (q: Pessoa) => db.query("insert into storage.objects (bucket_id, name) values ('documentos', $1)", [`pessoas/${q.id}/foto-1.jpg`])
-      await pasta(p)
-      await pasta(comum)
+      await guardarArquivo(p.id)
+      await guardarArquivo(comum.id)
       const tabelas = (await muitos<{ t: string }>(
         `select format('%I.%I', n.nspname, c.relname) as t from pg_class c join pg_namespace n on n.oid = c.relnamespace
          where c.relkind in ('r', 'p', 'v') and (n.nspname = 'public' or c.oid = 'storage.objects'::regclass)
@@ -671,6 +688,79 @@ describe('A exclusão a pedido (#213 e #97)', () => {
            and p.proname in ('retirada_atendida', 'limpeza_dia', 'da_para_voltar_atras', 'desligamento_da_retirada', 'exclusao_ja_feita', 'so_esta_pagina', 'minha_ficha',
              'travar_para_a_exclusao', 'cancelar_exclusao', 'o_numero', 'so_tem_o_pedido', 'por_que_nao_parar', 'exclusao_json')`)
       assert.deepEqual(abertas, [])
+    })
+  })
+
+  describe('com a conta que foi ligada ao cadastro (#112)', () => {
+    type Dados = Record<string, unknown> & { cadastro: { nome: string }; cadastros_anteriores: { nome: string }[]; associacao: { situacao: string }[] }
+    const meusDados = (p: Pessoa) => rpc<Dados>(p.usuario, 'meus_dados()')
+
+    it('quem saiu baixa tudo o que baixava, o do cadastro e o da conta, e nenhum arquivo abre', async () => {
+      const p = await comContaLigada()
+      await guardarArquivo(p.id)
+      await guardarArquivo(p.conta)
+      const antes = await meusDados(p)
+      assert.deepEqual([antes.associacao.length, antes.cadastros_anteriores.length, (antes.arquivos as unknown[]).length], [1, 1, 2])
+      assert.equal((await arquivosQueVe(p.usuario)).length, 2)
+
+      await sair(p)
+      assert.equal((await exclusao(p)).so_esta_pagina, true)
+      const depois = await meusDados(p)
+      assert.deepEqual(depois.associacao.map((x) => x.situacao), ['desligado'])
+      for (const [parte, valor] of Object.entries(antes))
+        if (Array.isArray(valor)) assert.ok((depois[parte] as unknown[]).length >= valor.length, `${parte}: tinha ${valor.length}`)
+      assert.deepEqual([depois.cadastro, depois.cadastros_anteriores], [antes.cadastro, antes.cadastros_anteriores])
+      assert.deepEqual(await arquivosQueVe(p.usuario), [])
+    })
+
+    it('ninguém lê nada de outra pessoa: nem quem saiu, nem quem ficou, nem quem perdeu a ligação', async () => {
+      const [a, b, c] = [await comContaLigada(), await comContaLigada(), await comContaLigada()]
+      for (const q of [a, b, c]) for (const ficha of [q.id, q.conta]) await guardarArquivo(ficha)
+      await sair(a)
+      await sair(c)
+      // a ligação de c foi um engano, desfeita à mão; a de b tem outro login
+      await direto('update public.ligacoes_cadastro set arquivado_em = now() where pessoa_id = $1', [c.id])
+      const de = async (q: Pessoa) => JSON.stringify(await meusDados(q))
+      for (const [eu, outros] of [[a, [b, c]], [b, [a, c]], [c, [a, b]]] as const) {
+        const texto = await de(eu)
+        assert.ok(texto.includes(eu.nome))
+        for (const o of outros) for (const dado of [o.nome, o.id, o.conta]) assert.ok(!texto.includes(dado), `${eu.nome} leu ${dado}`)
+      }
+      assert.deepEqual((await meusDados(c)).cadastros_anteriores, [])
+      assert.deepEqual([await arquivosQueVe(a.usuario), await arquivosQueVe(c.usuario)], [[], []])
+      assert.deepEqual((await arquivosQueVe(b.usuario)).sort(), [`pessoas/${b.id}/foto-1.jpg`, `pessoas/${b.conta}/foto-1.jpg`].sort())
+      await direto('update public.ligacoes_cadastro set usuario_id = $2 where pessoa_id = $1', [a.id, b.usuario])
+      assert.deepEqual((await meusDados(a)).cadastros_anteriores, [], 'a ligação é de outro login')
+      assert.equal((await meusDados(b)).cadastros_anteriores.length, 1, 'a ligação é de outro cadastro')
+    })
+
+    it('o aviso da ligação diz o nome só no texto; de quem nunca foi associado, ele sai com os dados', async () => {
+      const [membro, semNumero, outro] = [await comContaLigada(), await comContaLigada(false), await comContaLigada(false)]
+      const avisos = (q: Pessoa) => muitos<{ titulo: string; texto: string }>(
+        "select n.titulo, n.texto from public.notificacoes n join public.ligacoes_cadastro l on n.chave = 'ligacao:' || l.id where l.pessoa_id = $1", [q.id])
+      const dia = `${hojeEmBelem().slice(8, 10)}/${hojeEmBelem().slice(5, 7)}`
+      const comNome = (q: Pessoa) => ({ titulo: 'Conta ligada ao cadastro', texto: `${q.nome} usou o código que a secretaria gerou em ${dia}.` })
+      for (const q of [membro, semNumero, outro]) for (const aviso of await avisos(q)) assert.deepEqual(aviso, comNome(q))
+
+      await sair(membro)
+      await apagarPedido(semNumero)
+      await apagarOsDados(membro)
+      await apagarOsDados(semNumero)
+      assert.deepEqual((await avisos(semNumero))[0], { titulo: 'Conta ligada ao cadastro', texto: 'Apagado a pedido (LGPD).' })
+      const sobrou = await muitos<{ pessoa_id: string }>("select pessoa_id from public.notificacoes where concat_ws(' ', titulo, texto) like '%' || $1 || '%'", [semNumero.nome + ' '])
+      assert.deepEqual(sobrou, [])
+      // o nome do associado fica no registro do COMEP; o de outra pessoa não é tocado
+      assert.deepEqual([(await avisos(membro))[0], (await avisos(outro))[0]], [comNome(membro), comNome(outro)])
+    })
+
+    it('quem pediu para apagar e voltou atrás ainda pode ter a conta ligada', async () => {
+      const [mudou, semResposta] = [await candidato(), await pessoa()]
+      await apagarPedido(mudou)
+      await mudar(mudou)
+      await rpc(semResposta.usuario, 'pedir_retirada($1, true)', [null])
+      await mudar(semResposta)
+      for (const q of [mudou, semResposta])
+        assert.deepEqual((await um<{ r: string[] }>('select interno.o_que_impede_ligar($1) as r', [q.id])).r, [])
     })
   })
 })

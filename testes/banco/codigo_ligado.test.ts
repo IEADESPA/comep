@@ -223,12 +223,12 @@ describe('"Tenho um código": a secretaria liga antes, a pessoa só digita', () 
     })
 
     it('a secretaria e a presidência recebem um aviso no sino, e mais ninguém', async () => {
-      const n = await db.query<{ pessoa_id: string; titulo: string; link: string }>(
-        "select pessoa_id, titulo, link from public.notificacoes where chave like 'ligacao:%' and link = $1",
+      const n = await db.query<{ pessoa_id: string; titulo: string; texto: string; link: string }>(
+        "select pessoa_id, titulo, texto, link from public.notificacoes where chave like 'ligacao:%' and link = $1",
         [`/ministros/${c.cadastro}`],
       )
       assert.deepEqual(n.rows.map((x) => x.pessoa_id).sort(), [await pessoaDe(presidencia), await pessoaDe(secretaria)].sort())
-      assert.ok(n.rows.every((x) => x.titulo === `${c.nome} ligou a conta ao cadastro`))
+      assert.ok(n.rows.every((x) => x.titulo === 'Conta ligada ao cadastro' && x.texto.startsWith(`${c.nome} usou o código `)))
     })
 
     it('a auditoria guarda quem preparou e quem usou, e em lugar nenhum o código', async () => {
