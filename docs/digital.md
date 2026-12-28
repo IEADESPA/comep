@@ -17,14 +17,20 @@ ministro comum continua com o e-mail e a senha; para ele, é opcional. Telas: 23
 
 ## Ligar
 
-O recurso do Supabase está em versão beta ("pode mudar sem aviso"): ligar primeiro no teste.
+O recurso do Supabase está em versão beta ("pode mudar sem aviso"): ligar primeiro no teste. Antes, conferir com a coordenação a lista de
+condições, que fica com ela.
 
 1. **Painel do Supabase** › Authentication › Passkeys: ligar. Nome: `COMEP`. Domínio (*Relying Party ID*): `ieadespa.github.io`. Endereço
    (*origin*): `https://ieadespa.github.io`. No projeto de teste, para o computador, o domínio é `localhost`, com o endereço do `vite`.
 2. **Conferir antes de ligar no banco:** no SQL Editor, `select * from auth.webauthn_credentials limit 1;` não dá erro.
-3. **No banco:** `select interno.ligar_digital();` devolve o último dia do prazo. A função se recusa a ligar se faltar a tabela ou a
-   permissão de que a liberação precisa.
-4. Entrar com um perfil de acesso e cadastrar a digital, no celular e no computador. A presidência acompanha quem falta em Administração ›
+3. **A trava nas oito funções:** a consulta de "A ordem das migrações", abaixo, tem de devolver 8.
+4. **No banco:** `select interno.ligar_digital('<nome de quem liga>');` devolve o último dia do prazo; o nome fica na auditoria. A função se
+   recusa a ligar se uma das oito estiver sem a trava, ou se faltar a tabela ou a permissão de que a digital precisa. Ela também cria os dois
+   gatilhos nas tabelas da Auth (`auth.sessions` e `auth.users`), apaga as chaves que não estão cadastradas no sistema e agenda a rotina
+   `limpar-digital`, de hora em hora.
+5. **Conferir a rotina:** `select jobname from cron.job where jobname = 'limpar-digital';`. No `comep-teste` ela não é agendada: rodar à mão
+   `select interno.limpar_digital();`.
+6. Entrar com um perfil de acesso e cadastrar a digital, no celular e no computador. A presidência acompanha quem falta em Administração ›
    Perfis de acesso.
 
 A chave fica presa ao domínio. **Se o endereço do sistema mudar, todos cadastram de novo:** desligar, trocar o domínio no
@@ -35,10 +41,27 @@ select interno.soltar_digitais(d.pessoa_id, 'Mudou o endereço do sistema')
 from (select distinct pessoa_id from public.digitais where arquivado_em is null) d;
 ```
 
+## A ordem das migrações
+
+A trava está dentro de `tenho_perfil`, `meus_perfis` e das seis funções de quem preside a igreja. Uma migração mais antiga aplicada **depois** da
+`20261223190000`, ou uma nova que reescreva uma delas, tiraria a trava. Por isso, a `20261223140000` e a `20261223160000` (com as que vêm junto)
+entram **antes**, em cada banco. A conferência, depois de toda migração que mexa nestas funções, tem de devolver **8**:
+
+```sql
+select count(*) from pg_proc
+where pronamespace = 'interno'::regnamespace and strpos(prosrc, 'interno.falta_a_digital()') > 0
+  and proname in ('tenho_perfil', 'meus_perfis', 'igrejas_que_presido', 'presido_a_igreja', 'igrejas_que_cuido',
+                  'igrejas_dos_meus_recibos', 'minha_igreja', 'minhas_igrejas_dos_recibos');
+```
+
 ## Desligar
 
-`select interno.desligar_digital();` vale na hora: todos voltam a entrar só com a senha, com os perfis de sempre. As digitais ficam
-guardadas. Depois, desligar também no painel.
+`select interno.desligar_digital('<nome de quem desliga>');` vale na hora: todos voltam a entrar só com a senha, com os perfis de sempre. As
+digitais ficam guardadas. Depois, desligar também no painel.
+
+## Se o banco for restaurado de uma cópia
+
+Com a digital ligada, fechar as sessões abertas antes de devolver o sistema: `delete from auth.sessions;`. Todos entram de novo.
 
 ## Sem outra pessoa da presidência
 
