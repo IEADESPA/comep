@@ -192,7 +192,8 @@ function JaConferido({ cabecalho }: { cabecalho: ReactNode }) {
   )
 }
 
-const DIGA_O_MOTIVO = 'Para recusar, diga o motivo.'
+const DIGA_O_MOTIVO = 'Para recusar, diga o motivo (de 3 a 500 letras).'
+const curto = (motivo: string) => motivo.trim().length < 3
 
 /** "Recusar" (com o motivo) e "Conferir e aceitar", embaixo do cartão. */
 function Decisao({ aoDecidir, rotulo }: { aoDecidir: (aceito: boolean, motivo: string) => Promise<{ erro: string | null }>; rotulo: string }) {
@@ -216,7 +217,8 @@ function Decisao({ aoDecidir, rotulo }: { aoDecidir: (aceito: boolean, motivo: s
     <>
       <Mensagem erro={erro} id={idErro} />
       {!recusando ? (
-        <div className="acoes conferir-diretoria-acoes">
+        // o Enter segurado no "Cancelar" cai aqui, no "Recusar", e reabriria o formulário
+        <div className="acoes conferir-diretoria-acoes" onKeyDown={semEnterSegurado}>
           <button type="button" className="botao botao-secundario" disabled={enviando} autoFocus={recusando === false} onClick={() => setRecusando(true)}>
             Recusar
           </button>
@@ -232,7 +234,7 @@ function Decisao({ aoDecidir, rotulo }: { aoDecidir: (aceito: boolean, motivo: s
           onSubmit={(e) => {
             e.preventDefault()
             // só com espaços, passa pelo navegador (o minLength conta os espaços)
-            if (motivo.trim().length < 3) return setErro(DIGA_O_MOTIVO)
+            if (curto(motivo)) return setErro(DIGA_O_MOTIVO)
             void decidir(false)
           }}
         >
@@ -246,7 +248,10 @@ function Decisao({ aoDecidir, rotulo }: { aoDecidir: (aceito: boolean, motivo: s
               aria-invalid={semMotivo || undefined}
               aria-describedby={semMotivo ? idErro : undefined}
               value={motivo}
-              onChange={(e) => setMotivo(e.target.value)}
+              onChange={(e) => {
+                setMotivo(e.target.value)
+                if (semMotivo && !curto(e.target.value)) setErro(null)
+              }}
             />
           </label>
           <span className="acoes-item">
