@@ -48,16 +48,31 @@ A trava está dentro de `tenho_perfil`, `meus_perfis` e das seis funções de qu
 entram **antes**, em cada banco. A conferência, depois de toda migração que mexa nestas funções, tem de devolver **8**:
 
 ```sql
-select count(*) from pg_proc
-where pronamespace = 'interno'::regnamespace and strpos(prosrc, 'interno.falta_a_digital()') > 0
-  and proname in ('tenho_perfil', 'meus_perfis', 'igrejas_que_presido', 'presido_a_igreja', 'igrejas_que_cuido',
-                  'igrejas_dos_meus_recibos', 'minha_igreja', 'minhas_igrejas_dos_recibos');
+select count(*) from interno.conferir_a_trava() where com_a_trava;
 ```
+
+Se vier menos, `select * from interno.conferir_a_trava();` diz qual está sem ela. Comentário com o nome da trava não conta.
 
 ## Desligar
 
-`select interno.desligar_digital('<nome de quem desliga>');` vale na hora: todos voltam a entrar só com a senha, com os perfis de sempre. As
-digitais ficam guardadas. Depois, desligar também no painel.
+1. **Painel do Supabase** › Authentication › Passkeys: desligar. Numa emergência, começar pelo passo 2.
+2. `select interno.desligar_digital('<nome de quem desliga>');` vale na hora: todos voltam a entrar só com a senha, com os perfis de sempre. As
+   digitais ficam guardadas. O comando também tira os dois gatilhos das tabelas da Auth e a rotina `limpar-digital`.
+3. **Ler a resposta.** "Desligada." é tudo certo. "Desligada, mas não saiu tudo" diz o que ficou: rodar de novo. Se um gatilho insistir em ficar:
+
+```sql
+drop trigger if exists recusar_chave_sem_cadastro on auth.sessions;
+drop trigger if exists trocou_a_senha on auth.users;
+```
+
+Para ligar outra vez, o mesmo roteiro: os gatilhos e a rotina voltam, e o prazo recomeça.
+
+## Se a Auth do Supabase mudar por baixo
+
+Um erro nos gatilhos não impede ninguém de entrar com a senha nem de trocar a senha. O erro fica anotado, sem dado de ninguém, no máximo uma vez
+por dia: na Auditoria ("A digital obrigatória"), no registro do banco e em `select falhou_em, falha from public.config_digital;`. Enquanto ele durar,
+quem tem perfil de acesso pode não conseguir confirmar a digital e, depois do prazo, entra só como ministro. Desligar, avisar a coordenação e só
+ligar de novo depois da correção.
 
 ## Se o banco for restaurado de uma cópia
 
