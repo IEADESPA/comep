@@ -84,7 +84,7 @@ export function SituacaoDosAvisosPagina() {
                   <FaixaDeAviso area="eventos" icone="alerta">
                     <strong>Os últimos envios ao celular falharam.</strong> Nenhum deu certo{' '}
                     {s.ultimo_envio ? `desde ${diaEHora(s.ultimo_envio)}` : 'até agora'}, e os avisos de {s.pessoas_sem_receber} pessoas
-                    ficaram só no sino. Para saber se já voltou ao normal, mande um recado de teste, pela ficha do ministro, a alguém que
+                    ficaram só no sino. Para saber se os avisos já estão chegando, mande um recado de teste, pela ficha do ministro, a alguém que
                     ativou os avisos. Se ele chegar ao celular, este destaque some. Se não chegar em 15 minutos, avise a equipe técnica.
                   </FaixaDeAviso>
                   {s.esperando_envio > 0 && <p className="detalhe">{espera(s)}</p>}

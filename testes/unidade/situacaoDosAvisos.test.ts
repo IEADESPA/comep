@@ -76,7 +76,7 @@ describe('Avisos e notificações: o que espera o envio ao celular (#229)', () =
     assert.equal(destaque, true)
     assert.equal(
       texto,
-      'O envio para o celular Os últimos envios ao celular falharam. Nenhum deu certo desde 28/12/2026 às 10h, e os avisos de 5 pessoas ficaram só no sino. Para saber se já voltou ao normal, mande um recado de teste, pela ficha do ministro, a alguém que ativou os avisos. Se ele chegar ao celular, este destaque some. Se não chegar em 15 minutos, avise a equipe técnica.',
+      'O envio para o celular Os últimos envios ao celular falharam. Nenhum deu certo desde 28/12/2026 às 10h, e os avisos de 5 pessoas ficaram só no sino. Para saber se os avisos já estão chegando, mande um recado de teste, pela ficha do ministro, a alguém que ativou os avisos. Se ele chegar ao celular, este destaque some. Se não chegar em 15 minutos, avise a equipe técnica.',
     )
     // com avisos na fila: quantos e desde quando, sem um segundo destaque
     const comFila = envio({ ...falha, esperando_envio: 3, esperando_desde: '2026-12-28T13:05:00Z', atrasados: 2, atrasados_desde: '2026-12-28T13:05:00Z' }).texto
