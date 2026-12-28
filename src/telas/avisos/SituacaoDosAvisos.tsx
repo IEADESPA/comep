@@ -4,6 +4,7 @@ import { situacaoDosAvisos, type SituacaoDosAvisos } from '../../dados/notificac
 import { chavePublicaDoEnvio } from '../../estado/avisosNoAparelho'
 import { useCarregar } from '../../estado/useCarregar'
 import { formatarDataDeInstante, horaCurta } from '../../utilitarios/formatos'
+import { algumDe, MANDAM_RECADO, usePerfisDaConta } from '../administracao/quemMuda'
 import { plural } from '../financeiro/util'
 import { FaixaDeAviso } from '../pedido/PecasDoPedido'
 
@@ -42,6 +43,7 @@ const espera = (s: SituacaoDosAvisos) =>
 export function SituacaoDosAvisosPagina() {
   const [carga, recarregar] = useCarregar(situacaoDosAvisos)
   const chave = chavePublicaDoEnvio() !== null
+  const mandaRecado = algumDe(usePerfisDaConta(), MANDAM_RECADO)
   return (
     <div className="tela-nova">
       <CabecalhoFuncao
@@ -84,8 +86,13 @@ export function SituacaoDosAvisosPagina() {
                   <FaixaDeAviso area="eventos" icone="alerta">
                     <strong>Os últimos envios ao celular falharam.</strong> Nenhum deu certo{' '}
                     {s.ultimo_envio ? `desde ${diaEHora(s.ultimo_envio)}` : 'até agora'}, e os avisos de {s.pessoas_sem_receber} pessoas
-                    ficaram só no sino. Para saber se os avisos já estão chegando, mande um recado de teste, pela ficha do ministro, a alguém que
-                    ativou os avisos. Se ele chegar ao celular, este destaque some. Se não chegar em 15 minutos, avise a equipe técnica.
+                    ficaram só no sino. Para saber se já estão chegando,{' '}
+                    {mandaRecado
+                      ? 'mande um recado de teste a um ministro que ativou os avisos: na ficha dele, "Falar pelo WhatsApp" e depois "Mandar pelo aplicativo".'
+                      : 'peça à secretaria que mande um recado de teste a um ministro que ativou os avisos.'}{' '}
+                    Se chegar ao celular, este destaque some. Se não chegar em 15 minutos,{' '}
+                    {mandaRecado ? 'avise a equipe técnica' : 'siga o roteiro em docs/avisos-no-celular.md'}. À noite, quem escolheu o
+                    silêncio só recebe a partir das 7h.
                   </FaixaDeAviso>
                   {s.esperando_envio > 0 && <p className="detalhe">{espera(s)}</p>}
                 </>

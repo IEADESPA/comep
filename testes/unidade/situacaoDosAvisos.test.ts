@@ -5,19 +5,27 @@
 
 import assert from 'node:assert/strict'
 import { before, describe, it } from 'node:test'
-import { createElement as h, type ComponentType } from 'react'
+import { createElement as h, type ComponentType, type Context } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router'
 import type { SituacaoDosAvisos } from '../../src/dados/notificacoes.ts'
+import type { Perfil } from '../../src/dados/perfis.ts'
+import type { ValorSessao } from '../../src/estado/contexto.ts'
 import { montar } from './apoio/montar.ts'
 import type { cargaPronta } from './apoio/useCarregarDeMentira.ts'
 
-type Modulo = { SituacaoDosAvisosPagina: ComponentType; cargaPronta: typeof cargaPronta }
+type Modulo = { SituacaoDosAvisosPagina: ComponentType; cargaPronta: typeof cargaPronta; ContextoSessao: Context<ValorSessao | null> }
 
 const SITUACAO: SituacaoDosAvisos = {
   pessoas: 40, ativaram: 12, recusaram: 3, aparelhos: 14, pessoas_com_aparelho: 12, ultimo_envio: '2026-12-28T17:30:00Z', notificacoes_7_dias: 25,
   esperando_envio: 0, esperando_desde: null, atrasados: 0, atrasados_desde: null, pessoas_sem_receber: 0,
 }
+const sessaoDe = (perfis: Perfil[]): ValorSessao => ({
+  estado: { situacao: 'logado', sessao: { usuarioId: 'u-ficticio', email: 'pessoa@exemplo.invalid' } as never, conta: { tipo: 'ok', conta: { pessoaId: 'p-ficticia', nome: 'Pessoa Fictícia', perfis } } },
+  sair: async () => {},
+  saindo: false,
+  recarregarConta: () => {},
+})
 const LIGADO = 'Ligado. Os avisos chegam ao celular'
 const ATRASO = 'O normal é o aviso sair em poucos minutos; depois de 30, conta como atraso.'
 
@@ -30,7 +38,8 @@ describe('Avisos e notificações: o que espera o envio ao celular (#229)', () =
       montar<Modulo>(
         nome,
         `export { SituacaoDosAvisosPagina } from './src/telas/avisos/SituacaoDosAvisos'
-         export { cargaPronta } from './src/estado/useCarregar'`,
+         export { cargaPronta } from './src/estado/useCarregar'
+         export { ContextoSessao } from './src/estado/contexto'`,
         { VITE_SUPABASE_URL: 'https://exemplo.invalido', VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_ficticia', ...env },
         { 'src/estado/useCarregar.ts': 'testes/unidade/apoio/useCarregarDeMentira.ts' },
       )
@@ -38,12 +47,12 @@ describe('Avisos e notificações: o que espera o envio ao celular (#229)', () =
     semChave = await montarCom('situacao-dos-avisos-sem-chave', {})
   })
 
-  /** O bloco "O envio para o celular", só o texto. */
-  function envio(mudancas: Partial<SituacaoDosAvisos>, m: Modulo = comChave) {
+  /** O bloco "O envio para o celular", só o texto, para quem tem estes perfis. */
+  function envio(mudancas: Partial<SituacaoDosAvisos>, m: Modulo = comChave, perfis: Perfil[] = ['secretaria']) {
     m.cargaPronta.atual = { situacao: 'ok', dados: { ...SITUACAO, ...mudancas } }
-    const html = renderToStaticMarkup(h(MemoryRouter, null, h(m.SituacaoDosAvisosPagina)))
+    const html = renderToStaticMarkup(h(MemoryRouter, null, h(m.ContextoSessao.Provider, { value: sessaoDe(perfis) }, h(m.SituacaoDosAvisosPagina))))
     const bloco = /<section class="bloco" aria-labelledby="titulo-envio-celular">(.*?)<\/section>/s.exec(html)![1]
-    return { texto: bloco.replace(/<\/(p|h2)>/g, ' ').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim(), destaque: bloco.includes('faixa-aviso') }
+    return { texto: bloco.replace(/<\/(p|h2)>/g, ' ').replace(/<[^>]+>/g, '').replaceAll('&quot;', '"').replace(/\s+/g, ' ').trim(), destaque: bloco.includes('faixa-aviso') }
   }
 
   it('nada esperando: diz que está ligado e que nada espera', () => {
@@ -71,16 +80,25 @@ describe('Avisos e notificações: o que espera o envio ao celular (#229)', () =
   })
 
   it('os envios falhando (#253): o destaque diz para quantas pessoas, desde quando e o que fazer, no lugar do "Ligado" e do atraso', () => {
+    const FALHARAM = 'Os últimos envios ao celular falharam. Nenhum deu certo desde 28/12/2026 às 10h, e os avisos de 5 pessoas ficaram só no sino.'
+    const NOITE = 'À noite, quem escolheu o silêncio só recebe a partir das 7h.'
     const falha = { pessoas_sem_receber: 5, ultimo_envio: '2026-12-28T13:00:00Z' }
     const { texto, destaque } = envio(falha)
     assert.equal(destaque, true)
     assert.equal(
       texto,
-      'O envio para o celular Os últimos envios ao celular falharam. Nenhum deu certo desde 28/12/2026 às 10h, e os avisos de 5 pessoas ficaram só no sino. Para saber se os avisos já estão chegando, mande um recado de teste, pela ficha do ministro, a alguém que ativou os avisos. Se ele chegar ao celular, este destaque some. Se não chegar em 15 minutos, avise a equipe técnica.',
+      `O envio para o celular ${FALHARAM} Para saber se já estão chegando, mande um recado de teste a um ministro que ativou os avisos: na ficha dele, "Falar pelo WhatsApp" e depois "Mandar pelo aplicativo". Se chegar ao celular, este destaque some. Se não chegar em 15 minutos, avise a equipe técnica. ${NOITE}`,
+    )
+    assert.equal(envio(falha, comChave, ['presidencia']).texto, texto)
+    assert.equal(envio(falha, comChave, ['admin_tecnico', 'secretaria']).texto, texto, 'quem tem os dois perfis manda recado')
+    // o administrador técnico não manda recado, e a equipe técnica é ele
+    assert.equal(
+      envio(falha, comChave, ['admin_tecnico']).texto,
+      `O envio para o celular ${FALHARAM} Para saber se já estão chegando, peça à secretaria que mande um recado de teste a um ministro que ativou os avisos. Se chegar ao celular, este destaque some. Se não chegar em 15 minutos, siga o roteiro em docs/avisos-no-celular.md. ${NOITE}`,
     )
     // com avisos na fila: quantos e desde quando, sem um segundo destaque
     const comFila = envio({ ...falha, esperando_envio: 3, esperando_desde: '2026-12-28T13:05:00Z', atrasados: 2, atrasados_desde: '2026-12-28T13:05:00Z' }).texto
-    assert.ok(comFila.endsWith('avise a equipe técnica. 3 avisos esperam o envio, o mais antigo desde 28/12/2026 às 10h05.'), comFila)
+    assert.ok(comFila.endsWith('a partir das 7h. 3 avisos esperam o envio, o mais antigo desde 28/12/2026 às 10h05.'), comFila)
     assert.ok(!comFila.includes('atrasado'), comFila)
     // nenhum envio certo até hoje: a falha explica mais que o "ainda não houve envio"
     const nunca = envio({ ...falha, ultimo_envio: null }).texto
