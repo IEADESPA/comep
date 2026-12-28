@@ -1,19 +1,66 @@
 -- O "hoje" das regras é sempre o dia de Parauapebas (issue #209).
 -- O banco já roda no fuso de Parauapebas desde a 20261112210000. Faltava a regra não depender da sessão de quem chama: o prazo, o mandato,
 -- a cobrança e o aviso viram à meia-noite daqui, para todos.
---   1. Fora das funções (uma política, três visões, cinco padrões de coluna, um gatilho e dois padrões de argumento), o dia passa a ser
+--   1. Toda função de public e interno leva o fuso junto dela, como já leva o search_path. O corpo, o dono e as permissões não mudam.
+--   2. Fora do corpo delas (dois padrões de argumento, uma política, três visões, cinco padrões de coluna e um gatilho), o dia passa a ser
 --      interno.hoje_comep(). O resto de cada um fica igual, letra por letra.
---   2. Toda função de public e interno leva o fuso junto dela, como já leva o search_path. O corpo, o dono e as permissões não mudam.
 -- Nenhum dado muda. Dali em diante, função nova ou recriada leva `set search_path = ''` e `set timezone to 'America/Belem'`: o
 -- `create or replace` sem o fuso o apaga. O teste hoje_em_parauapebas.test.ts confere. A volta (o plano de volta do PR) é uma migração nova.
 
--- As visões, as cinco tabelas e a política pedem um instante só delas. Se alguma estiver ocupada, a migração desiste em 5 s, sem mudar
+-- A parte 2 pede as tabelas dela por um instante, e por isso vem no fim. Se alguma estiver ocupada, a migração desiste em 5 s, sem mudar
 -- nada, e é só repetir.
 set local lock_timeout = '5s';
 
 
 -- ---------------------------------------------------------------------
--- 1. Fora das funções
+-- 1. As funções
+-- ---------------------------------------------------------------------
+-- Os dois padrões de argumento: o dia de quem chama sem dizer o dia (as de 20261126150000 e 20261119170000)
+create or replace function interno.situacao_igreja(p_igreja_id uuid, p_dia date default interno.hoje_comep())
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+set timezone to 'America/Belem'
+as $$
+begin
+  return interno.situacao_igreja_com(p_igreja_id, p_dia, (select c from public.config_igrejas c where c.id));
+end;
+$$;
+
+create or replace function interno.modelo_da_pessoa(p_pessoa_id uuid, p_dia date default interno.hoje_comep())
+returns uuid
+language sql
+stable
+security definer
+set search_path = ''
+set timezone to 'America/Belem'
+as $$
+  select interno.escolher_modelo(interno.contexto_credencial(p_pessoa_id, p_dia), interno.modelos_ativos(), p_dia);
+$$;
+
+-- O fuso em cada uma
+do $$
+declare
+  v_funcao regprocedure;
+begin
+  for v_funcao in
+    select p.oid::regprocedure from pg_catalog.pg_proc p
+    where p.pronamespace in ('public'::regnamespace, 'interno'::regnamespace)
+      -- as de extensão são de quem fez a extensão
+      and not exists (select 1 from pg_catalog.pg_depend d
+                      where d.classid = 'pg_catalog.pg_proc'::regclass and d.objid = p.oid and d.deptype = 'e')
+    order by p.oid
+  loop
+    execute format('alter routine %s set timezone to %L', v_funcao, 'America/Belem');
+  end loop;
+end;
+$$;
+
+
+-- ---------------------------------------------------------------------
+-- 2. Fora das funções
 -- ---------------------------------------------------------------------
 -- A política e as visões rodam como quem lê. A função só diz o dia de um instante: não lê tabela nenhuma.
 grant execute on function interno.hoje_comep(timestamptz) to authenticated;
@@ -86,47 +133,3 @@ create or replace trigger arquivar_codigos_ao_registrar_mandato
   for each row
   when (new.arquivado_em is null and coalesce(new.encerrado_em - 1, new.fim) >= interno.hoje_comep())
   execute function interno.arquivar_codigos_de_quem_passa_a_dirigir();
-
--- Os dois padrões de argumento: o dia de quem chama sem dizer o dia (as de 20261126150000 e 20261119170000)
-create or replace function interno.situacao_igreja(p_igreja_id uuid, p_dia date default interno.hoje_comep())
-returns jsonb
-language plpgsql
-stable
-security definer
-set search_path = ''
-as $$
-begin
-  return interno.situacao_igreja_com(p_igreja_id, p_dia, (select c from public.config_igrejas c where c.id));
-end;
-$$;
-
-create or replace function interno.modelo_da_pessoa(p_pessoa_id uuid, p_dia date default interno.hoje_comep())
-returns uuid
-language sql
-stable
-security definer
-set search_path = ''
-as $$
-  select interno.escolher_modelo(interno.contexto_credencial(p_pessoa_id, p_dia), interno.modelos_ativos(), p_dia);
-$$;
-
-
--- ---------------------------------------------------------------------
--- 2. O fuso em toda função de public e interno (por último, para pegar também as de cima)
--- ---------------------------------------------------------------------
-do $$
-declare
-  v_funcao regprocedure;
-begin
-  for v_funcao in
-    select p.oid::regprocedure from pg_catalog.pg_proc p
-    where p.pronamespace in ('public'::regnamespace, 'interno'::regnamespace)
-      -- as de extensão são de quem fez a extensão
-      and not exists (select 1 from pg_catalog.pg_depend d
-                      where d.classid = 'pg_catalog.pg_proc'::regclass and d.objid = p.oid and d.deptype = 'e')
-    order by p.oid
-  loop
-    execute format('alter routine %s set timezone to %L', v_funcao, 'America/Belem');
-  end loop;
-end;
-$$;
