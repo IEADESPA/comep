@@ -26,7 +26,7 @@ type Linha = {
   id: string; pessoa_id: string; etapa: string; sai_em: string | null; voltar_ate: string | null; falta: string | null
   pode_parar: boolean; tem_desligamento: boolean; do_pedido: boolean; apagado_em: string | null; numero: string | null
 }
-type Pessoa = { usuario: string; id: string }
+type Pessoa = { usuario: string; id: string; nome: string }
 
 const daqui = (dias: number) => {
   const d = new Date(`${hojeEmBelem()}T12:00:00Z`)
@@ -81,8 +81,9 @@ describe('A exclusão a pedido (#213 e #97)', () => {
       `select n.texto from public.notificacoes n join public.pessoas p on p.id = n.pessoa_id where p.usuario_id = $1 and n.titulo = $2`, [usuario, titulo_])
 
   async function pessoa(): Promise<Pessoa> {
-    const usuario = await criarUsuario(db, `pessoa${++n}@teste.local`, `Ministro Fictício ${n}`)
-    return { usuario, id: (await um<{ id: string }>('select id from public.pessoas where usuario_id = $1', [usuario])).id }
+    const nome = `Ministro Fictício ${++n}`
+    const usuario = await criarUsuario(db, `pessoa${n}@teste.local`, nome)
+    return { usuario, nome, id: (await um<{ id: string }>('select id from public.pessoas where usuario_id = $1', [usuario])).id }
   }
   async function associado(...perfis: string[]): Promise<Pessoa> {
     const p = await pessoa()
@@ -119,10 +120,36 @@ describe('A exclusão a pedido (#213 e #97)', () => {
     )
     return { ...p, pedido: r.rows[0].id }
   }
+  /** Um pedido que o banco aceita de quem pode pedir: quem não pode é recusado pela trava, e não por faltar algo. */
+  const mandarPedido = (p: Pessoa) =>
+    db.query(
+      `insert into public.pedidos_associacao (pessoa_id, igreja_id, funcao, titulo_id, titulo_desde, comprovante_caminho, declara_principios_fe, declara_estatuto, consente_lgpd)
+       values ($1, $2, 'auxiliar', $3, '2015-01-01', $4, true, true, true)`,
+      [p.id, igreja, titulo, `pessoas/${p.id}/comprovante-1.pdf`],
+    )
+  const ligarNoCelular = (p: Pessoa) =>
+    db.query("select public.registrar_inscricao_push($1, 'BOr4qKxS0Pj1t9pZ8sLmQwErTyUiOp1234567890abcdefghijk', 'aBcDeFgHiJkLmNoP', 'Celular fictício')", [`https://fcm.googleapis.com/fcm/send/ficticio-${p.id}`])
+  /** O que a pessoa lê no sino, pela API. */
+  const sinoDe = async (usuario: string) =>
+    (await rpc<{ itens: { titulo: string; texto: string }[]; nao_lidas: number }>(usuario, 'minhas_notificacoes(100)'))
+  /** A rotina da limpeza passa 30 dias depois e apaga esta pessoa. */
+  const apagarOsDados = (p: Pessoa) =>
+    comLimpeza(() => daquiA(30, () => db.query('select interno.apagar_dados_da_pessoa($1)', [p.id])))
   const pedidoDe = async (id: string | null) => (await um<{ situacao: string }>('select situacao from public.pedidos_associacao where id = $1', [id])).situacao
 
   before(async () => {
     db = await criarBanco()
+    // o que a limpeza toca no login, como em limpeza_dados.test.ts
+    await db.exec(`
+      alter table auth.users
+        add column phone text unique, add column raw_app_meta_data jsonb, add column banned_until timestamptz, add column deleted_at timestamptz,
+        add column email_change text default '', add column phone_change text default '', add column confirmation_token text default '',
+        add column recovery_token text default '', add column email_change_token_new text default '',
+        add column email_change_token_current text default '', add column phone_change_token text default '',
+        add column reauthentication_token text default '';
+      create table auth.identities (id uuid primary key default gen_random_uuid(), user_id uuid not null references auth.users (id));
+      create table auth.mfa_factors (id uuid primary key default gen_random_uuid(), user_id uuid not null references auth.users (id));
+      create table auth.one_time_tokens (id uuid primary key default gen_random_uuid(), user_id uuid not null references auth.users (id));`)
     secretaria = await criarUsuario(db, 'secretaria.exclusao@teste.local', 'Secretaria Fictícia')
     await darPerfil(db, secretaria, 'secretaria')
     presidencia = await criarUsuario(db, 'presidencia.exclusao@teste.local', 'Presidência Fictícia')
@@ -212,10 +239,13 @@ describe('A exclusão a pedido (#213 e #97)', () => {
       for (const tabela of ['public.associados', 'storage.objects']) assert.ok(livre[tabela] > trancado[tabela], tabela)
     })
     it('não edita o cadastro, não pede correção, não pede associação e não liga aviso no celular', async () => {
+      // os mesmos dois pedidos, de quem pode: o banco aceita. A recusa de baixo é a trava, e não um dado que falta
+      const livre = await candidato(null)
+      await como(db, livre.usuario, async () => { await mandarPedido(livre); await ligarNoCelular(livre) })
       await como(db, p.usuario, async () => {
         assert.equal((await db.query("update public.pessoas set telefone = '94990000000' returning id")).rows.length, 0)
-        await assert.rejects(db.query(
-          `insert into public.pedidos_associacao (pessoa_id, igreja_informada, declara_principios_fe, declara_estatuto, consente_lgpd) values ($1, 'X', true, true, true)`, [p.id]))
+        await assert.rejects(mandarPedido(p), erroComCodigo('42501'))
+        await assert.rejects(ligarNoCelular(p), erroComCodigo('42501'))
         await assert.rejects(db.query("insert into public.pedidos_correcao (pessoa_id, pedido_por, campo, texto) values ($1, $1, 'telefone', 'x')", [p.id]))
         await assert.rejects(db.query("select public.pedir_retirada(null, true)"), erroComCodigo('42501'))
       })
@@ -256,6 +286,17 @@ describe('A exclusão a pedido (#213 e #97)', () => {
       // o segundo toque não faz nada de novo
       await assert.rejects(mudar(p), diz(/Não há pedido para cancelar/))
       assert.equal((await avisosPara(secretaria, 'Desistiu da exclusão')).length, 1)
+    })
+
+    it('pedir e desistir, muitas vezes: o sino mostra só o último aviso desta pessoa', async () => {
+      const p = await associado()
+      const dela = async () => (await sinoDe(secretaria)).itens.filter((i) => i.texto.includes(`${p.nome} `)).map((i) => i.titulo)
+      for (let i = 0; i < 3; i++) {
+        await rpc(p.usuario, 'pedir_retirada($1, true)', [null])
+        assert.deepEqual(await dela(), ['Retirada do consentimento'])
+        await mudar(p)
+        assert.deepEqual(await dela(), ['Desistiu da exclusão'])
+      }
     })
 
     it('depois da saída: a exclusão para, a secretaria é avisada, e a pessoa espera na mesma página', async () => {
@@ -466,6 +507,57 @@ describe('A exclusão a pedido (#213 e #97)', () => {
       assert.equal((await exclusao(c)).situacao, 'nenhuma')
     })
 
+    it('apagar e continuar, muitas vezes: o sino mostra só o último aviso desta pessoa, e ninguém é impedido', async () => {
+      const [c, outra] = [await candidato(), await candidato()]
+      await apagarPedido(outra)
+      const dela = async (usuario: string) => (await sinoDe(usuario)).itens.filter((i) => i.texto.includes(`${c.nome} `)).map((i) => i.titulo)
+      const naoLidas = (await sinoDe(secretaria)).nao_lidas
+      for (let i = 0; i < 5; i++) {
+        await apagarPedido(c)
+        for (const quem of [secretaria, presidencia]) assert.deepEqual(await dela(quem), ['Desistiu e pediu para apagar os dados'])
+        await mudar(c)
+        for (const quem of [secretaria, presidencia]) assert.deepEqual(await dela(quem), ['Continua com o pedido de associação'])
+      }
+      assert.equal((await sinoDe(secretaria)).nao_lidas, naoLidas + 1)
+      assert.equal(await pedidoDe(c.pedido), 'enviado')
+      // o registro dos avisos fica, e o da outra pessoa não é tocado
+      const guardados = await muitos<{ fora: boolean }>(
+        `select n.arquivado_em is not null as fora from public.notificacoes n join public.pessoas p on p.id = n.pessoa_id where p.usuario_id = $1 and n.texto like $2`, [secretaria, `${c.nome} %`])
+      assert.equal(guardados.length, 10)
+      assert.equal(guardados.filter((g) => !g.fora).length, 1)
+      assert.equal((await sinoDe(secretaria)).itens.filter((i) => i.texto.includes(`${outra.nome} `)).length, 1)
+    })
+
+    it('depois de apagado, o nome não fica nos avisos de ninguém; fica o registro de que o aviso existiu', async () => {
+      const [c, fica] = [await candidato(), await candidato()]
+      await apagarPedido(fica)
+      await apagarPedido(c)
+      await mudar(c)
+      // também o pedido feito pelo outro caminho, que a secretaria responde
+      const id = await rpc<string>(c.usuario, 'pedir_retirada($1, true)', [null])
+      await rpc(secretaria, 'responder_pedido_titular($1, false, $2)', [id, 'Desistiu (fictício).'])
+      await apagarPedido(c)
+      const comNome = (nome: string) => muitos(
+        `select id from public.notificacoes where titulo ilike '%' || $1 || '%' or texto ilike '%' || $1 || '%'`, [nome])
+      const registro = () => muitos(
+        `select n.id, n.pessoa_id, n.titulo, n.quando, n.link, n.arquivado_em from public.notificacoes n
+         where n.chave in (select x || t.id from public.pedidos_titular t, unnest('{retirada:,exclusao-do-pedido:,exclusao-desistiu:}'::text[]) x where t.pessoa_id = $1) order by n.id`, [c.id])
+      const [antes, doOutro] = [await registro(), (await comNome(`${fica.nome} `)).length]
+      assert.ok((await comNome(`${c.nome} `)).length >= 8, 'quatro avisos, para a secretaria e a presidência')
+      await apagarOsDados(c)
+      assert.equal((await um<{ nome: string }>('select nome from public.pessoas where id = $1', [c.id])).nome, 'Pessoa apagada (LGPD)')
+      assert.deepEqual(await comNome(`${c.nome} `), [])
+      assert.deepEqual(await registro(), antes, 'o aviso continua lá: o título, o dia e o endereço')
+      assert.equal((await comNome(`${fica.nome} `)).length, doOutro, 'o nome de quem não saiu fica')
+      for (const quem of [secretaria, presidencia]) {
+        const doSino = (await sinoDe(quem)).itens
+        assert.ok(doSino.some((i) => i.titulo === 'Desistiu e pediu para apagar os dados' && i.texto === 'Apagado a pedido (LGPD).'))
+        assert.doesNotMatch(JSON.stringify(doSino), new RegExp(`${c.nome} `))
+        assert.deepEqual(await como(db, quem, async () => (await db.query('select id from public.notificacoes where texto like $1', [`%${c.nome} %`])).rows), [])
+      }
+      assert.deepEqual((await db.query("select * from interno.push_pendentes(1000) x where x.texto like $1", [`%${c.nome} %`])).rows, [])
+    })
+
     it('a reabertura é só do pedido da vez: ninguém reabre um pedido encerrado por fora', async () => {
       const c = await candidato()
       await apagarPedido(c)
@@ -538,6 +630,17 @@ describe('A exclusão a pedido (#213 e #97)', () => {
       assert.equal(etapas.prazo_ate, daqui(29))
       assert.equal((await rpc<{ pedido_id: string }>(secretaria, 'dados_apagados_de($1)', [p.id])).pedido_id, l!.id)
       assert.equal(await rpc(secretaria, 'dados_apagados_de($1)', [(await associado()).id]), null)
+    })
+    it('quem voltou depois de apagado e saiu outra vez, por outro motivo: a ficha não esconde os dados novos', async () => {
+      const p = await queSaiu()
+      await apagarOsDados(p)
+      const apagado = () => rpc(secretaria, 'dados_apagados_de($1)', [p.id])
+      assert.ok(await apagado())
+      // a limpeza foi ontem; hoje ela voltou pela assembleia e, depois, foi desligada por outro motivo
+      await direto("update interno.limpezas_dados set criado_em = now() - interval '1 day' where pessoa_id = $1", [p.id])
+      await db.query("update public.associados set situacao = 'ativo' where pessoa_id = $1", [p.id])
+      await rpc(presidencia, "registrar_desligamento($1, 'I', current_date, 'Pedido por carta (fictício)')", [p.id])
+      assert.equal(await apagado(), null)
     })
   })
 

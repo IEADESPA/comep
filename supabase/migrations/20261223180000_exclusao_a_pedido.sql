@@ -188,6 +188,9 @@ begin
       -- a volta atrás tem data própria
       ('interno.limpeza_impede_refazer(uuid,timestamptz)', 't.situacao = ''desistiu'' and t.respondido_em > p_de',
        't.situacao = ''desistiu'' and coalesce(t.desistiu_em, t.respondido_em) > p_de'),
+      -- o pedido novo toma o lugar dos avisos do anterior no sino da secretaria e da presidência
+      ('interno.pedir_retirada(text,boolean)', 'returning id, responder_ate into v_id, v_prazo;', 'returning id, responder_ate into v_id, v_prazo;
+  perform interno.recolher_avisos_da_exclusao(v_eu);'),
       -- a lista do que sai passa a ter coluna que não é de texto (uma data, uma ligação): vazia, sem dizer o tipo
       ('interno.apagar_dados_da_pessoa(uuid,timestamptz)', 'string_agg(format(''%1$I = case when %1$I is not null then %2$L end'', s.coluna, s.troca), '', '') as trocas',
        'string_agg(case when s.troca is null then format(''%I = null'', s.coluna)
@@ -230,6 +233,22 @@ begin
   end if;
   return v_foi;
 end;
+$$;
+
+-- Os avisos que a secretaria e a presidência receberam sobre os pedidos de retirada destas fichas. O texto deles diz o nome da pessoa: o aviso
+-- novo sobre um pedido, com o nome no texto, precisa do começo da chave dele aqui.
+create function interno.avisos_da_exclusao(p_fichas uuid[])
+returns setof uuid
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select n.id from public.notificacoes n
+  where n.chave in (
+    select c.comeco || t.id
+    from public.pedidos_titular t cross join (values ('retirada:'), ('exclusao-do-pedido:'), ('exclusao-desistiu:')) c (comeco)
+    where t.pessoa_id = any (p_fichas));
 $$;
 
 create or replace function interno.limpeza_o_que_sai()
@@ -275,7 +294,9 @@ as $$
     ('todos', 'public.inscricoes_push',      'pessoa_id = any ($1)', 'auth',                  'aviso_no_celular',          'texto'),
     ('todos', 'public.inscricoes_push',      'pessoa_id = any ($1)', 'aparelho',              'aviso_no_celular',          ''),
     ('todos', 'public.notificacoes',         'pessoa_id = any ($1)', 'titulo',                'aviso_do_sino',             'texto'),
-    ('todos', 'public.notificacoes',         'pessoa_id = any ($1)', 'texto',                 'aviso_do_sino',             'texto')
+    ('todos', 'public.notificacoes',         'pessoa_id = any ($1)', 'texto',                 'aviso_do_sino',             'texto'),
+    -- o nome sai também do sino dos outros; o título, o dia e o endereço do aviso ficam
+    ('nunca', 'public.notificacoes',         'id in (select interno.avisos_da_exclusao($1))', 'texto', 'aviso_do_sino',   'texto')
   ) as v (de_quem, tabela, da_pessoa, coluna, dado, troca)
   join (values
     ('foi',   ' and interno.limpeza_foi_associado($1)'),
@@ -322,6 +343,21 @@ begin
     perform set_config('comep.reabrir_pedido', '', true);
   end if;
 end;
+$$;
+
+-- Só o último aviso sobre a exclusão de uma pessoa fica no sino da secretaria e da presidência: quem pede e volta atrás várias vezes não o
+-- enche. Os de antes saem do sino e não vão mais ao celular, mas ficam guardados. (Na ordem do envio, para um não travar o outro.)
+create function interno.recolher_avisos_da_exclusao(p_pessoa uuid)
+returns void
+language sql
+security definer
+set search_path = ''
+as $$
+  update public.notificacoes n set arquivado_em = now()
+  from (
+    select x.id from public.notificacoes x
+    where x.arquivado_em is null and x.id in (select interno.avisos_da_exclusao(array[p_pessoa])) order by x.id for update) v
+  where n.id = v.id;
 $$;
 
 create function interno.o_numero(p_pessoa uuid)
@@ -373,6 +409,7 @@ begin
 
   select p.nome into v_nome from public.pessoas p where p.id = v_eu;
   v_numero := interno.o_numero(v_eu);
+  perform interno.recolher_avisos_da_exclusao(v_eu);
   perform interno.notificar(
     array(select x from unnest(interno.quem_responde_ao_titular()) x where x <> v_eu), 'pedido',
     case when v_saiu then 'Quer voltar ao COMEP' when v_ultima.pedido_associacao_id is not null then 'Continua com o pedido de associação' else 'Desistiu da exclusão' end,
@@ -526,6 +563,7 @@ begin
   insert into public.pedidos_titular (pessoa_id, tipo, texto, situacao, resposta, respondido_em, pedido_associacao_id, situacao_antes)
   values (v_eu, 'retirada', v_motivo, 'atendido', 'Atendido na hora: quem ainda não é associado não espera resposta.', now(), v_pedido.id, v_pedido.situacao)
   returning id into v_id;
+  perform interno.recolher_avisos_da_exclusao(v_eu);
   perform interno.notificar(
     interno.quem_responde_ao_titular(), 'pedido', 'Desistiu e pediu para apagar os dados',
     (select p.nome from public.pessoas p where p.id = v_eu)
@@ -730,7 +768,7 @@ begin
 end;
 $$;
 
--- A ficha de quem teve os dados apagados: o dia e o pedido (vazio: não foram apagados)
+-- A ficha de quem teve os dados apagados: o dia e o pedido (vazio: não foram apagados, ou a pessoa voltou depois)
 create function interno.dados_apagados_de(p_pessoa_id uuid)
 returns jsonb
 language plpgsql
@@ -744,7 +782,8 @@ begin
   end if;
   return (
     select jsonb_build_object('apagado_em', l.criado_em, 'pedido_id', l.pedido_id)
-    from interno.limpezas_dados l where l.pessoa_id = p_pessoa_id order by l.criado_em limit 1);
+    from interno.limpezas_dados l
+    where l.pessoa_id = p_pessoa_id and not interno.limpeza_voltou(p_pessoa_id, l.criado_em) order by l.criado_em limit 1);
 end;
 $$;
 
@@ -777,7 +816,7 @@ begin
     where (n.nspname in ('interno', 'public') and p.proname = any (v_api))
        or (n.nspname = 'interno' and p.proname in (
              'retirada_atendida', 'limpeza_dia', 'da_para_voltar_atras', 'desligamento_da_retirada', 'exclusao_ja_feita', 'so_esta_pagina', 'so_tem_o_pedido',
-             'minha_ficha', 'limpeza_foi_associado', 'travar_para_a_exclusao', 'cancelar_exclusao', 'o_numero', 'por_que_nao_parar', 'pedido_novo_durante_a_exclusao',
+             'minha_ficha', 'limpeza_foi_associado', 'avisos_da_exclusao', 'recolher_avisos_da_exclusao', 'travar_para_a_exclusao', 'cancelar_exclusao', 'o_numero', 'por_que_nao_parar', 'pedido_novo_durante_a_exclusao',
              'exclusao_json'))
   loop
     execute format('revoke all on function %s from public, anon, authenticated, service_role', v_funcao);
