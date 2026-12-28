@@ -136,6 +136,7 @@ Da Onda 1 (a produção até 23/12/2026, depois da reunião):
 - **Corrigir a data da mensalidade de R$ 0,00 não cria dívida** (issue #246): os meses que continuam isentos com a data certa não voltam a ser cobrados, nem de quem passou a pagar depois. Só voltam os que deixaram de ser isentos.
 - **O valor lançado depois do vencimento não cobra o mês de quem já estava isento** (issue #247), também quando a data da mensalidade de R$ 0,00 foi corrigida antes. Os meses seguintes são cobrados pelo valor novo. O R$ 0,00 lançado por engano no lugar de um valor continua a ter volta, também dos meses vencidos.
 - **Na ficha da igreja, o "Mandato máximo pelo estatuto"** começa à esquerda, como o resto da aba, sem o espaço vazio em cima (issue #248).
+- **Em Conferir a diretoria, o "Recusar"** abre com o motivo na largura toda e os botões embaixo, à esquerda, sem o espaço vazio que aparecia no meio (issue #250).
 
 Mudanças feitas na configuração da produção, sem versão nova (decisões do presidente): a cobrança passou a começar em
 01/04/2027, e a carga inicial dos associados vai até a AGO de 28/04/2027 (07/12/2026).

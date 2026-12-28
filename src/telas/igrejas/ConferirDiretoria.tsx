@@ -220,7 +220,7 @@ function Decisao({ aoDecidir, rotulo }: { aoDecidir: (aceito: boolean, motivo: s
         </div>
       ) : (
         <form
-          className="bloco form-linha form-compacto"
+          className="bloco"
           aria-label="Recusar a mudança da diretoria"
           onSubmit={(e) => {
             e.preventDefault()
@@ -231,12 +231,14 @@ function Decisao({ aoDecidir, rotulo }: { aoDecidir: (aceito: boolean, motivo: s
             Motivo *
             <input required minLength={3} maxLength={500} value={motivo} onChange={(e) => setMotivo(e.target.value)} />
           </label>
-          <button type="submit" className="botao botao-perigo-cheio" disabled={enviando}>
-            Recusar
-          </button>
-          <button type="button" className="botao-texto" onClick={() => setRecusando(false)}>
-            Cancelar
-          </button>
+          <span className="acoes-item">
+            <button type="submit" className="botao botao-perigo-cheio" disabled={enviando}>
+              Recusar
+            </button>
+            <button type="button" className="botao-texto" onClick={() => setRecusando(false)}>
+              Cancelar
+            </button>
+          </span>
         </form>
       )}
     </>
