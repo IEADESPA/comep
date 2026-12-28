@@ -152,6 +152,42 @@ describe('A situação dos avisos no celular (#229)', () => {
       assert.equal((await situacao()).esperando_envio, 2)
       await preferir({ silencio_noite: false })
     })
+
+    /** O envio e a tela numa hora escolhida: o now() deles vira a hora do teste, numa transação que não fica. */
+    async function naHora<T>(hora: string, fazer: () => Promise<T>): Promise<T> {
+      const instante = `'${hora}'::timestamptz`
+      const { v } = await um<{ v: string }>("select pg_get_viewdef('interno.fila_do_celular'::regclass) as v")
+      const { f } = await um<{ f: string }>(
+        "select string_agg(pg_get_functiondef(o), ';') as f from unnest(array['interno.push_pendentes(integer)', 'interno.situacao_dos_avisos()']::regprocedure[]) o",
+      )
+      await db.exec('begin')
+      try {
+        await db.exec(`create or replace view interno.fila_do_celular with (security_invoker = true) as ${v.replaceAll('now()', instante)}`)
+        await db.exec(f.replaceAll('now()', instante))
+        return await fazer()
+      } finally {
+        await db.exec('rollback')
+      }
+    }
+
+    it('às 23h, o de quem escolheu o silêncio espera sem atraso e não sai; às 7h20 sai; às 7h40, se não saiu, é atraso', async () => {
+      await limpar()
+      const id = await avisar('Da noite')
+      await mudar(id, "criado_em = '2026-12-10 22:10:00-03', quando = '2026-12-10 22:10:00-03'")
+      // a pessoa ativou os avisos dias antes do aviso
+      await db.exec("update public.inscricoes_push set criado_em = '2026-12-01 12:00:00-03'; update public.notificacao_preferencias set ativou_em = '2026-12-01 12:00:00-03'")
+      const ver = async () => {
+        const s = await situacao()
+        return { espera: s.esperando_envio, atrasados: s.atrasados, sai: (await naFila()).has(id) }
+      }
+      await preferir({ silencio_noite: true })
+      assert.deepEqual(await naHora('2026-12-10 23:00:00-03', ver), { espera: 1, atrasados: 0, sai: false })
+      assert.deepEqual(await naHora('2026-12-11 07:20:00-03', ver), { espera: 1, atrasados: 0, sai: true })
+      assert.deepEqual(await naHora('2026-12-11 07:40:00-03', ver), { espera: 1, atrasados: 1, sai: true })
+      // sem o silêncio, às 23h ele já devia ter saído
+      await preferir({ silencio_noite: false })
+      assert.deepEqual(await naHora('2026-12-10 23:00:00-03', ver), { espera: 1, atrasados: 1, sai: true })
+    })
   })
 
   describe('o aviso do mural vencido', () => {
