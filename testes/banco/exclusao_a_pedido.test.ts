@@ -369,6 +369,25 @@ describe('A exclusão a pedido (#213 e #97)', () => {
       assert.deepEqual(guardado, { como_desistiu: 'Pediu por telefone (fictício)', por: secretaria })
     })
 
+    it('o aviso que pedia para desfazer, ou responder, sai do sino da secretaria e da presidência; o de outra pessoa e o registro ficam', async () => {
+      const outra = await queSaiu()
+      await mudar(outra)
+      const tocou = await queSaiu()
+      await mudar(tocou)
+      const telefonou = await queSaiu()
+      const doSino = async (quem: string, p: Pessoa) => (await sinoDe(quem)).itens.filter((i) => i.texto.includes(p.nome)).map((i) => i.titulo)
+      for (const [p, aviso] of [[tocou, 'Quer voltar ao COMEP'], [telefonou, 'Retirada do consentimento']] as const) {
+        for (const quem of [secretaria, presidencia]) assert.deepEqual(await doSino(quem, p), [aviso])
+        await parar(secretaria, p)
+        for (const quem of [secretaria, presidencia]) assert.deepEqual(await doSino(quem, p), [])
+        assert.equal((await avisosPara(presidencia, aviso)).filter((a) => a.texto.includes(p.nome)).length, 1, 'o aviso continua guardado')
+        assert.equal((await sinoDe(p.usuario)).itens.filter((i) => i.titulo === 'Você voltou ao COMEP').length, 1)
+      }
+      for (const quem of [secretaria, presidencia]) assert.deepEqual(await doSino(quem, outra), ['Quer voltar ao COMEP'])
+      await rpc(tocou.usuario, 'pedir_retirada($1, true)', [null])
+      assert.deepEqual(await doSino(secretaria, tocou), ['Retirada do consentimento'], 'o pedido novo avisa de novo')
+    })
+
     it('não ganha nada que não tinha, e o que tinha não volta sozinho: só o perfil Ministro', async () => {
       const p = await associado('tesouraria')
       await direto("insert into public.mandatos (pessoa_id, cargo, inicio, fim) values ($1, 'primeiro_tesoureiro', current_date - 10, current_date + 300)", [p.id])

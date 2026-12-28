@@ -345,8 +345,9 @@ begin
 end;
 $$;
 
--- Só o último aviso sobre a exclusão de uma pessoa fica no sino da secretaria e da presidência: quem pede e volta atrás várias vezes não o
--- enche. Os de antes saem do sino e não vão mais ao celular, mas ficam guardados. (Na ordem do envio, para um não travar o outro.)
+-- Só o último aviso sobre a exclusão de uma pessoa fica no sino da secretaria e da presidência, e nenhum depois que ela para a exclusão: quem
+-- pede e volta atrás várias vezes não o enche. Os de antes saem do sino e não vão mais ao celular, mas ficam guardados. (Na ordem do envio,
+-- para um não travar o outro.)
 create function interno.recolher_avisos_da_exclusao(p_pessoa uuid)
 returns void
 language sql
@@ -493,6 +494,8 @@ begin
     where a.id = (select d.associado_id from public.desligamentos d where d.id = v_desligamento);
     update public.desligamentos set arquivado_em = now() where id = v_desligamento;
   end if;
+  -- o aviso que pedia para responder ou desfazer já não pede nada
+  perform interno.recolher_avisos_da_exclusao(p_pessoa_id);
   perform interno.notificar(
     array[p_pessoa_id], 'pedido',
     case when v_desligamento is not null then 'Você voltou ao COMEP' else 'A exclusão dos seus dados parou' end,
