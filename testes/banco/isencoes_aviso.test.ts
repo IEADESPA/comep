@@ -1,6 +1,6 @@
 // O aviso de falha da rotina das isenções diz o que conferir (issue #249):
 //   * o código do erro (o SQLSTATE, sem a mensagem nem nome) fica no aviso do administrador técnico, e só ele o vê;
-//   * se a mensalidade venceu enquanto a rotina falhava, o aviso diz os meses que a tesouraria confere;
+//   * se alguma mensalidade pode ter vencido enquanto a rotina falhava, o aviso diz os meses que a tesouraria confere;
 //   * com todos falhando, o aviso não diz que os outros foram conferidos.
 // Nenhuma cobrança muda aqui: a conta de quem fica isento está em mensalidade_zero.test.ts. Dados de mentira.
 // Rodar: npm test
@@ -120,7 +120,13 @@ describe('O aviso de falha da rotina das isenções (#249)', () => {
       )
       const daFalha = linhas.rows.filter((l) => l.t.includes('isencoes-falhou:'))
       assert.deepEqual([...new Set(daFalha.map((l) => l.operacao))].sort(), ['INSERT', 'UPDATE'])
-      for (const l of daFalha) assert.ok(!l.t.includes('40P01') && l.t.includes('(protegido)'), l.t)
+      for (const l of daFalha) assert.ok(!l.t.includes('40P01'), l.t)
+      // só o texto que leva o código fica protegido: o da tesouraria se lê
+      assert.deepEqual(daFalha.map((l) => [l.operacao, l.t.includes('(protegido)'), l.t.includes('As dos outros foram conferidas.')]).sort(), [
+        ['INSERT', false, true],
+        ['INSERT', true, false],
+        ['UPDATE', true, false],
+      ])
     })
 
     it('quem é da tesouraria e administrador técnico recebe um aviso só, com o código', async () => {
@@ -146,11 +152,26 @@ describe('O aviso de falha da rotina das isenções (#249)', () => {
       assert.equal(await m.madrugada('2027-08-06'), 0)
       assert.deepEqual(m.registro(), [])
     })
+
+    it('o erro ao mandar o aviso não desfaz as isenções da noite, e o código dele fica no registro do servidor', async () => {
+      const m = await montar()
+      await m.falhar({ ana: '40P01' })
+      await m.db.exec(`create function interno.quebra_do_aviso() returns trigger language plpgsql as $$ begin
+          raise exception 'quebra de Ministro ana de Teste' using errcode = '53100'; end $$;
+        create trigger quebra_do_aviso before insert on public.notificacoes for each row execute function interno.quebra_do_aviso()`)
+      assert.equal(await m.madrugada('2027-08-05'), 7)
+      assert.deepEqual(await m.abertas('bia'), MESES.slice(0, 5))
+      assert.equal(await m.aviso('tesouraria', '2027-08-05'), null)
+      assert.deepEqual(m.registro(), [
+        'WARNING: comep: a rotina das isenções teve erro (SQLSTATE 40P01); 1 associado(s) para trás',
+        'WARNING: comep: o aviso da falha das isenções não saiu (SQLSTATE 53100)',
+      ])
+    })
   })
 
   describe('a falha que passa do vencimento', () => {
     const conferir = (meses: string) =>
-      ` Nestes meses, a mensalidade venceu (ou vence hoje) sem essa conferência: ${meses}. A tesouraria confere quem já tinha deixado de pagar antes de o mês começar: a rotina não muda o que já venceu.`
+      ` Nestes meses, alguma mensalidade pode ter vencido (ou vencer hoje) sem essa conferência: ${meses}. A tesouraria confere quem já tinha deixado de pagar antes de o mês começar: a rotina não muda o que já venceu.`
 
     it('o aviso diz os meses atingidos, do dia do vencimento em diante, enquanto a falha durar', async () => {
       const m = await montar()
@@ -187,6 +208,20 @@ describe('O aviso de falha da rotina das isenções (#249)', () => {
       await m.madrugada('2027-12-10')
       await m.madrugada('2028-01-10')
       assert.ok((await m.aviso('tesouraria', '2028-01-10'))!.includes(conferir('08/2027, 12/2027, 01/2028')))
+    })
+
+    it('quem falhou na noite do vencimento era outra pessoa: o aviso só diz que pode ter vencido', async () => {
+      const m = await montar()
+      await m.madrugada('2027-08-05') // ana e bia já isentas de setembro em diante
+      await m.falhar({ bia: '40P01' })
+      await m.madrugada('2027-09-10')
+      assert.doesNotMatch((await m.aviso('tesouraria', '2027-09-10'))!, /Nestes meses/)
+      // o caio paga e foi conferido em 10/09: o setembro dele é devido
+      await m.falhar({ caio: '40P01' })
+      await m.madrugada('2027-10-15')
+      const texto = (await m.aviso('tesouraria', '2027-10-15'))!
+      assert.ok(texto.includes(conferir('09/2027')), texto)
+      assert.doesNotMatch(texto, /mensalidade venceu/)
     })
 
     it('a dívida de antes da falha não entra: a rotina não falhou no vencimento dela', async () => {
