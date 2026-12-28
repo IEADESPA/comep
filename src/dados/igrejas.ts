@@ -251,8 +251,8 @@ export const NINGUEM_CONFIRMA_O_PROPRIO = 'Ninguém confirma o próprio acesso: 
 /** A recusa do banco quando outra pessoa acertou antes, com a janela aberta. */
 export const DUVIDA_JA_ACERTADA = 'Esta pendência já foi acertada. Atualize a página.'
 
-/** A recusa do banco quando a pendência já é de outra ata, que a janela aberta não mostrou (a tela diz "outra ata": pode ser a da diretoria toda). */
-export const DUVIDA_MUDOU = 'Chegou outra eleição parcial desta igreja, e esta pendência mudou. Confira de novo.'
+/** A recusa do banco quando a pendência já é de outra ata, que a janela aberta não mostrou. */
+export const DUVIDA_MUDOU = 'Chegou outra ata desta igreja, e esta pendência mudou. Confira de novo.'
 
 /** As dúvidas abertas, em ordem de prazo: as de uma igreja, ou de todas. */
 export async function listarDuvidasQuemPreside(igrejaId?: string): Promise<Resultado<DuvidaQuemPreside[]>> {

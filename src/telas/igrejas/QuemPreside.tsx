@@ -21,7 +21,6 @@ import { emAtraso, igrejaComArtigo } from '../../utilitarios/quemPreside'
 import { somarDias } from '../../utilitarios/regularizacao'
 import type { Concluir } from './componentes'
 
-const MUDOU_A_ATA = 'Chegou outra ata desta igreja, e esta pendência mudou. Confira de novo.'
 const COMO_CURTO = 'Escreva como você conferiu (de 3 a 500 letras): fica na auditoria.'
 const MARCAR = '"Marcar como presidente desta igreja"'
 const DESMARCAR = '"Desmarcar presidente da igreja"'
@@ -94,7 +93,8 @@ export function BlocoQuemPreside({
           {numero && `, ministro nº ${numero}`}.
         </span>
         <span className="so-celular">
-          {ata} conferida em <strong>{conferida}</strong> {diz} <strong>{duvida.eleito}</strong> {como} {duvida.cargo}
+          {ata} {!duvida.parcial && `com posse em ${formatarData(duvida.posse)}, `}conferida em <strong>{conferida}</strong>
+          {!duvida.parcial && ','} {diz} <strong>{duvida.eleito}</strong> {como} {duvida.cargo}
           {soPeloNome}. {duvida.eleito_ligado ? 'Não dá para saber se quem preside a igreja mudou: hoje o acesso é de ' : 'Não dá para saber se é '}
           <strong>{quem}</strong>
           {numero && ` (nº ${numero})`}
@@ -198,7 +198,7 @@ export function BlocoQuemPreside({
           }}
           aoMudar={() => {
             setVista('caminhos')
-            concluir({ erro: MUDOU_A_ATA }, '')
+            concluir({ erro: DUVIDA_MUDOU }, '')
             recarregar()
           }}
         />

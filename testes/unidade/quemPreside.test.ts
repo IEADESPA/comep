@@ -243,7 +243,7 @@ describe('9.32: o bloco "Quem preside a igreja?" na ficha › Diretoria', () => 
       `A ata da diretoria com posse em ${conferida}, conferida em ${conferida}, traz Elias Barbosa Costa como Presidente, escrito só pelo nome. O sistema não sabe se é a mesma pessoa que tem hoje o acesso de presidente da igreja: Elias Barbosa, ministro nº 0021.`,
     ])
     assert.deepEqual(textoDe(t, 'so-celular').filter((x) => x.startsWith('A ata')), [
-      `A ata da diretoria conferida em ${conferida} traz Elias Barbosa Costa como Presidente, escrito só pelo nome. Não dá para saber se é Elias Barbosa (nº 0021), que tem hoje o acesso de presidente da igreja.`,
+      `A ata da diretoria com posse em ${conferida}, conferida em ${conferida}, traz Elias Barbosa Costa como Presidente, escrito só pelo nome. Não dá para saber se é Elias Barbosa (nº 0021), que tem hoje o acesso de presidente da igreja.`,
     ])
     assert.doesNotMatch(t.texto(), /eleição parcial/)
     assert.equal(t.botoes('Continua com Elias Barbosa').length, 1)
@@ -368,7 +368,7 @@ describe('9.32: o bloco "Quem preside a igreja?" na ficha › Diretoria', () => 
   })
 
   it('chegou outra ata com a janela aberta: a janela fecha, a ficha carrega de novo e diz para conferir; nada foi acertado', async () => {
-    const MUDOU = 'Chegou outra eleição parcial desta igreja, e esta pendência mudou. Confira de novo.'
+    const MUDOU = 'Chegou outra ata desta igreja, e esta pendência mudou. Confira de novo.'
     responder = () => new Response(JSON.stringify({ code: 'P0001', message: MUDOU }), { status: 400, headers: { 'content-type': 'application/json' } })
     const t = abrir(NO_PRAZO)
     t.tocar(t.botao('Continua com Elias Barbosa'))
@@ -378,8 +378,7 @@ describe('9.32: o bloco "Quem preside a igreja?" na ficha › Diretoria', () => 
     t.tocar(t.botao('Sim, continua com Elias Barbosa'))
     await andar()
     assert.equal(t.achar((n) => n.tipo === 'dialog').length, 0, 'a janela fechou')
-    // o banco fala da eleição parcial; a que chegou pode ser a ata da diretoria toda (#254)
-    assert.deepEqual(concluiu.map((c) => c.erro), ['Chegou outra ata desta igreja, e esta pendência mudou. Confira de novo.'])
+    assert.deepEqual(concluiu.map((c) => c.erro), [MUDOU])
     assert.equal(recarregou, 1)
   })
 
@@ -443,6 +442,7 @@ describe('9.32: a ficha da igreja com a dúvida', () => {
   let m: FichaInteira
   const fetchDeVerdade = globalThis.fetch
   let lista: () => Response
+  let documentos: unknown[] = []
 
   const json = (corpo: unknown, status = 200) => new Response(JSON.stringify(corpo), { status, headers: { 'content-type': 'application/json' } })
 
@@ -458,6 +458,7 @@ describe('9.32: a ficha da igreja com a dúvida', () => {
     globalThis.fetch = (async (endereco: RequestInfo | URL) => {
       const caminho = new URL(String(endereco)).pathname.replace('/rest/v1/', '')
       if (caminho === 'rpc/listar_duvidas_quem_preside') return lista()
+      if (caminho === 'igreja_documentos') return json(documentos)
       if (caminho === 'rpc/fichas_das_igrejas') return json([{ id: 'igreja-ficticia', nome: 'Igreja Missão Rio Verde', cadastro: 'completo', nomes_conhecidos: [], denominacao: null, bairro: null }])
       return json(caminho === 'rpc/situacao_da_igreja' ? { situacao: 'regular', vencidos: [], pendencias: [], perfil_bloqueado: false, mandato_ate: null } : [])
     }) as typeof fetch
@@ -505,5 +506,33 @@ describe('9.32: a ficha da igreja com a dúvida', () => {
     const deOutra = await abrir('diretoria')
     assert.equal(deOutra.includes(NINGUEM), false)
     assert.match(deOutra, /<button[^>]*>Continua com Elias Barbosa<\/button>/)
+  })
+
+  it('#254: a ata da diretoria toda esperando, com a pergunta aberta: antes de aceitar, o aviso de que ela pode se fechar', async () => {
+    const ata = { id: 'ata-esperando', igreja_id: 'igreja-ficticia', tipo: 'ata_diretoria', situacao: 'pendente', recompoe_id: null, valido_de: hoje, valido_ate: somar(hoje, 900), criado_em: `${hoje}T12:00:00Z`, partes: [] }
+    const TITULO = 'Aceitar esta ata pode fechar a pergunta “Quem preside a igreja?”'
+    const TEXTO = 'Ela se fecha se a ata traz Elias Barbosa como Presidente, escolhido na lista de ministros, e nenhum outro presidente'
+    const casos: [string, unknown[], string, unknown[], string | null][] = [
+      ['a posse já veio', [ata], 'outra-pessoa', [NO_PRAZO], `${TEXTO}.`],
+      ['a posse ainda vem', [{ ...ata, valido_de: somar(hoje, 30) }], 'outra-pessoa', [NO_PRAZO], `${TEXTO}. Isso só acontece no dia da posse, ${br(somar(hoje, 30))}.`],
+      ['sem pergunta aberta', [ata], 'outra-pessoa', [], null],
+      ['quem confere é quem tem o acesso: a ata não fecha', [ata], 'pessoa-ficticia', [NO_PRAZO], null],
+      ['a ata é de posse mais antiga que a da pergunta: não fecha', [{ ...ata, valido_de: somar(hoje, -2) }], 'outra-pessoa', [NO_PRAZO], null],
+      ['a eleição parcial', [{ ...ata, recompoe_id: 'ata-de-antes' }], 'outra-pessoa', [NO_PRAZO], null],
+      ['a ata já conferida', [{ ...ata, situacao: 'conferido' }], 'outra-pessoa', [NO_PRAZO], null],
+    ]
+    try {
+      for (const [caso, docs, eu, duvidas, esperado] of casos) {
+        documentos = docs
+        lista = () => json(duvidas)
+        for (const aba of ['diretoria', 'documentos']) {
+          const html = await abrir(aba, eu)
+          assert.equal(html.includes(TITULO), esperado !== null, `${caso}, em ${aba}`)
+          if (esperado) assert.ok(html.includes(`<span>${esperado}</span>`), `${caso}, em ${aba}`)
+        }
+      }
+    } finally {
+      documentos = []
+    }
   })
 })
