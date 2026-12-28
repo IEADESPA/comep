@@ -101,6 +101,13 @@ async function montar(o: { demais: Valores; presidente?: Valores; soMensais?: bo
     )
   const arquivarOZero = (tipo: 'mensal' | 'anual') =>
     db.query('update public.valores_contribuicao set arquivado_em = now() where valor = 0 and tipo = $1::public.tipo_valor and arquivado_em is null', [tipo])
+  /** Os valores dos demais em vigor, os que valem do dia `desde` em diante: arquivados no dia dito (sem ele, agora). */
+  const arquivar = (tipo: 'mensal' | 'anual', desde: string, dia: string | null = null) =>
+    db.query(
+      `update public.valores_contribuicao set arquivado_em = coalesce($3::date + time '15:00', now())
+        where arquivado_em is null and categoria = 'nao_presidente' and tipo = $1::public.tipo_valor and vigente_desde >= $2`,
+      [tipo, desde, dia],
+    )
   const trocar = (nome: string, plano: 'mensal' | 'anual') =>
     daTesouraria(() => db.query('select interno.escolher_plano($1, 2027, $2::public.tipo_valor)', [pessoa[nome], plano]))
   const reajustar = (desde: string, aPartirDe: string) =>
@@ -146,7 +153,7 @@ async function montar(o: { demais: Valores; presidente?: Valores; soMensais?: bo
     )
     return r.rows[0].em_dia && vota.rows[0].v
   }
-  return { db, pessoa, tesouraria, lancar, associar, liberarEm, rodar, hojeE, pagar, cancelar, arquivarOZero, trocar, reajustar, previa, cobrancas, total, emAbertoDeZero, emDiaEVota }
+  return { db, pessoa, tesouraria, lancar, associar, liberarEm, rodar, hojeE, pagar, cancelar, arquivarOZero, arquivar, trocar, reajustar, previa, cobrancas, total, emAbertoDeZero, emDiaEVota }
 }
 
 const mensais = (meses: string[], valor: string) => meses.map((mes) => ['mensal', mes, `${mes}-10`, valor])
@@ -922,6 +929,183 @@ describe('A mensalidade de R$ 0,00 isenta de verdade (#172)', () => {
       assert.deepEqual(await m.cobrancas('demais'), antes)
     })
 
+    // O R$ 0,00 lançado por engano no lugar do valor certo, com um R$ 0,00 de antes ainda em vigor (portão da #247, 28/12/2026)
+    describe('o engano com um R$ 0,00 mais antigo em vigor: os vencidos voltam (#172, #247)', () => {
+      type Passo = (m: Awaited<ReturnType<typeof comeca>>) => Promise<unknown>
+      const zeroDe2026: Passo = (m) => m.lancar('nao_presidente', 'mensal', 0, '2026-04-01', '2026-03-21')
+      const casos: { nome: string; demais: Valores; antes: Passo; engano: Passo; correcao: Passo }[] = [
+        {
+          nome: 'o engano trocou o valor, arquivado no mesmo dia',
+          demais: [20, 240],
+          antes: zeroDe2026,
+          engano: async (m) => {
+            await m.arquivar('mensal', '2027-04-01', '2027-08-04')
+            await m.lancar('nao_presidente', 'mensal', 0, '2027-04-01', '2027-08-04')
+          },
+          correcao: async (m) => {
+            await m.arquivar('mensal', '2027-04-01', '2027-10-14')
+            await m.lancar('nao_presidente', 'mensal', 20, '2027-04-01', '2027-10-14')
+          },
+        },
+        {
+          nome: 'o engano entrou por cima, e o valor só foi trocado na correção',
+          demais: [20, 240],
+          antes: zeroDe2026,
+          engano: (m) => m.lancar('nao_presidente', 'mensal', 0, '2027-08-01', '2027-08-04'),
+          correcao: async (m) => {
+            await m.arquivar('mensal', '2027-04-01', '2027-10-14')
+            await m.lancar('nao_presidente', 'mensal', 20, '2027-04-01', '2027-10-14')
+          },
+        },
+        {
+          nome: 'o R$ 0,00 de antes é do mesmo exercício, de abril a maio',
+          demais: [0, 0],
+          antes: (m) => m.lancar('nao_presidente', 'mensal', 20, '2027-06-01', '2027-03-21'),
+          engano: async (m) => {
+            await m.arquivar('mensal', '2027-06-01', '2027-08-04')
+            await m.lancar('nao_presidente', 'mensal', 0, '2027-06-01', '2027-08-04')
+          },
+          correcao: async (m) => {
+            await m.arquivar('mensal', '2027-06-01', '2027-10-14')
+            await m.lancar('nao_presidente', 'mensal', 20, '2027-06-01', '2027-10-14')
+          },
+        },
+        {
+          nome: 'a correção relança tudo pela ata, também o R$ 0,00 de antes',
+          demais: [20, 240],
+          antes: zeroDe2026,
+          engano: (m) => m.lancar('nao_presidente', 'mensal', 0, '2027-08-01', '2027-08-04'),
+          correcao: async (m) => {
+            await m.arquivar('mensal', '2026-04-01', '2027-10-14')
+            await m.lancar('nao_presidente', 'mensal', 0, '2026-04-01', '2027-10-14')
+            await m.lancar('nao_presidente', 'mensal', 20, '2027-04-01', '2027-10-14')
+          },
+        },
+        {
+          nome: 'o engano trocou o valor e a correção relança tudo',
+          demais: [20, 240],
+          antes: zeroDe2026,
+          engano: async (m) => {
+            await m.arquivar('mensal', '2027-04-01', '2027-08-04')
+            await m.lancar('nao_presidente', 'mensal', 0, '2027-04-01', '2027-08-04')
+          },
+          correcao: async (m) => {
+            await m.arquivar('mensal', '2026-04-01', '2027-10-14')
+            await m.lancar('nao_presidente', 'mensal', 0, '2026-04-01', '2027-10-14')
+            await m.lancar('nao_presidente', 'mensal', 20, '2027-04-01', '2027-10-14')
+          },
+        },
+        {
+          nome: 'o próprio engano teve a ata trocada antes do vencimento',
+          demais: [20, 240],
+          antes: zeroDe2026,
+          engano: async (m) => {
+            await m.arquivar('mensal', '2027-04-01', '2027-08-04')
+            await m.lancar('nao_presidente', 'mensal', 0, '2027-04-01', '2027-08-04')
+            await m.madrugada('2027-08-05')
+            await m.arquivar('mensal', '2027-04-01', '2027-08-20')
+            await m.lancar('nao_presidente', 'mensal', 0, '2027-04-01', '2027-08-20')
+          },
+          correcao: async (m) => {
+            await m.arquivar('mensal', '2027-04-01', '2027-10-14')
+            await m.lancar('nao_presidente', 'mensal', 20, '2027-04-01', '2027-10-14')
+          },
+        },
+      ]
+      for (const c of casos) {
+        it(c.nome, async () => {
+          const m = await comeca(c.demais)
+          await c.antes(m)
+          await m.rodar('2027-04-06')
+          const antes = await m.cobrancas('demais')
+          await c.engano(m)
+          await m.madrugada('2027-08-21')
+          assert.deepEqual(await m.cobrancas('demais'), antes.filter((l) => l[1] <= '2027-08'))
+          await c.correcao(m)
+          await m.madrugada('2027-10-15')
+          assert.deepEqual(await m.cobrancas('demais'), antes)
+          assert.deepEqual(await m.madrugada('2027-10-16'), [0, 0])
+        })
+      }
+
+      it('também quando o engano entrou pelo reajuste, na mensalidade e na anuidade', async () => {
+        const m = await montar({ demais: [20, 240] })
+        await m.db.query("update public.valores_contribuicao set criado_em = '2026-12-01 15:00-03' where arquivado_em is null")
+        for (const tipo of ['mensal', 'anual'] as const) await m.lancar('nao_presidente', tipo, 0, '2026-04-01', '2026-03-21')
+        await m.liberarEm('2027-04-05')
+        const antes = [await m.cobrancas('demais'), await m.cobrancas('demaisAnual')]
+        for (const tipo of ['mensal', 'anual'] as const) {
+          await m.arquivar(tipo, '2027-04-01')
+          await m.lancar('nao_presidente', tipo, 0, '2027-04-01')
+        }
+        await m.reajustar('2027-04-01', '2027-04-01')
+        assert.deepEqual([await m.cobrancas('demais'), await m.cobrancas('demaisAnual')], [[], []])
+        for (const [tipo, valor] of [['mensal', 20], ['anual', 240]] as const) {
+          await m.arquivar(tipo, '2027-04-01', '2027-10-14')
+          await m.lancar('nao_presidente', tipo, valor, '2027-04-01', '2027-10-14')
+        }
+        assert.equal(await m.rodar('2027-10-15'), 13)
+        // a anuidade volta inteira; a AGO já passou, e ela vence com a primeira mensalidade por vencer
+        assert.deepEqual([await m.cobrancas('demais'), (await m.cobrancas('demaisAnual')).map((l) => [l[2], l[3]])], [antes[0], [['2027-11-10', '240.00']]])
+      })
+    })
+
+    // O outro lado: houve um valor maior que zero lançado em tempo, mas quem valia de verdade no vencimento era o R$ 0,00
+    describe('o R$ 0,00 de verdade no vencimento, com um valor maior que zero antes dele: o lançado depois não cobra (#247)', () => {
+      /** De 40,00 (quem preside) ao R$ 0,00 dos demais em agosto; em janeiro sobram só fevereiro e março, a R$ 20,00. */
+      const soFevereiroEMarco = async (m: Awaited<ReturnType<typeof comeca>>) => {
+        await m.madrugada('2028-01-21')
+        assert.deepEqual(await m.cobrancas('presidente'), [...TODAS.slice(0, 5), ...mensais(MESES.slice(10), '20.00')])
+      }
+
+      it('a assembleia trocou o valor pelo R$ 0,00, e a data dele foi corrigida depois do valor novo', async () => {
+        const m = await comeca([20, 240])
+        await m.arquivar('mensal', '2027-04-01', '2027-08-03')
+        await m.lancar('nao_presidente', 'mensal', 0, '2027-04-01', '2027-08-03')
+        await m.preside('presidente', false, '2027-08-04')
+        await m.madrugada('2027-08-05')
+        await m.lancar('nao_presidente', 'mensal', 20, '2028-01-01', '2028-01-15')
+        await m.db.query("update public.valores_contribuicao set arquivado_em = '2028-01-20 15:00+00' where arquivado_em is null and categoria = 'nao_presidente' and tipo = 'mensal' and valor = 0")
+        await m.lancar('nao_presidente', 'mensal', 0, '2027-03-31', '2028-01-20')
+        await soFevereiroEMarco(m)
+      })
+
+      it('na correção, o R$ 0,00 passou a cobrir também os meses do valor que estava em vigor', async () => {
+        const m = await comeca([20, 240])
+        await m.lancar('nao_presidente', 'mensal', 0, '2027-08-01', '2027-08-03')
+        await m.preside('presidente', false, '2027-08-04')
+        await m.madrugada('2027-08-05')
+        await m.arquivar('mensal', '2027-04-01', '2027-11-19')
+        await m.lancar('nao_presidente', 'mensal', 0, '2027-03-31', '2027-11-19')
+        await m.lancar('nao_presidente', 'mensal', 20, '2027-09-01', '2028-01-20')
+        await soFevereiroEMarco(m)
+      })
+
+      it('o valor novo, de janeiro em diante, foi lançado no dia da correção, depois do vencimento', async () => {
+        const m = await comeca([20, 240])
+        await m.arquivar('mensal', '2027-04-01', '2027-08-03')
+        await m.lancar('nao_presidente', 'mensal', 0, '2027-04-01', '2027-08-03')
+        await m.preside('presidente', false, '2027-08-04')
+        await m.madrugada('2027-08-05')
+        await m.arquivar('mensal', '2027-04-01', '2028-01-20')
+        await m.lancar('nao_presidente', 'mensal', 0, '2027-03-31', '2028-01-20')
+        await m.lancar('nao_presidente', 'mensal', 20, '2028-01-01', '2028-01-20')
+        await soFevereiroEMarco(m)
+      })
+
+      it('o valor maior que zero foi lançado e retirado antes do vencimento', async () => {
+        const m = await comeca()
+        await m.preside('presidente', false, '2027-08-04')
+        await m.madrugada('2027-08-05')
+        await m.lancar('nao_presidente', 'mensal', 20, '2027-09-01', '2027-08-20')
+        await m.arquivar('mensal', '2027-09-01', '2027-08-25')
+        await m.arquivar('mensal', '2027-04-01', '2027-11-19')
+        await m.lancar('nao_presidente', 'mensal', 0, '2027-04-02', '2027-11-19')
+        await m.lancar('nao_presidente', 'mensal', 20, '2027-09-01', '2028-01-20')
+        await soFevereiroEMarco(m)
+      })
+    })
+
     it('o R$ 0,00 era engano e a pessoa já voltou a presidir: os meses vencidos voltam pelo valor da categoria que os isentou', async () => {
       const m = await comeca()
       await m.preside('presidente', false, '2027-08-04')
@@ -1209,7 +1393,8 @@ describe('A mensalidade de R$ 0,00 isenta de verdade (#172)', () => {
       for (const quem of [m.tesouraria, null]) {
         for (const o of ['select interno.isentar_meses_seguintes()', "select interno.anotar_isencoes('2027-08-05')", 'select * from interno.isencoes',
           "select * from interno.mensalidades_a_isentar('2027-08-05')", "select * from interno.mensalidades_que_voltam('2027-08-05')",
-          "select interno.valor_do_plano(null, 'nao_presidente', '2027-08-01')"]) {
+          "select interno.valor_do_plano(null, 'nao_presidente', '2027-08-01')",
+          "select interno.segue_isento('nao_presidente', 'mensal', '2027-08-01', '2027-08-10')"]) {
           await assert.rejects(como(m.db, quem, () => m.db.query(o)), erroComCodigo('42501'), o)
         }
       }
