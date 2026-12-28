@@ -288,7 +288,7 @@ describe('depois de decidir na página Conferir a diretoria, a volta (M1 do port
   })
 
   // ---------- O "Recusar": o foco do teclado e o motivo em branco (#252) ----------
-  const DIGA = 'Para recusar, diga o motivo.'
+  const DIGA = 'Para recusar, diga o motivo (de 3 a 500 letras).'
   const alertas = () => tela!.achar((n) => n.props.role === 'alert').map((n) => n.filhos.join(''))
   for (const [nome, caso] of Object.entries(CASOS)) {
     it(`${nome}: ao abrir "Recusar", o foco vai para o Motivo; ao cancelar, volta ao "Recusar", com o motivo guardado; ao chegar, ninguém o puxa`, async () => {
@@ -335,6 +335,43 @@ describe('depois de decidir na página Conferir a diretoria, a volta (M1 do port
       t.enter(t.campo('Motivo'))
       await andar()
       assert.deepEqual(gravou, [caso.grava])
+    })
+
+    it(`${nome}: o aviso do motivo sai quando a pessoa corrige; com 2 letras, fica`, async () => {
+      const t = abrirAPagina(null, caso)
+      t.tocar(t.botao('Recusar'))
+      await andar()
+      const digitado: [string, string[]][] = []
+      t.escrever(t.campo('Motivo'), '   ')
+      await andar()
+      t.enter(t.campo('Motivo'))
+      await andar()
+      for (const texto of ['  Na', '  Nada', '']) {
+        t.escrever(t.campo('Motivo'), texto)
+        await andar()
+        digitado.push([texto, alertas()])
+      }
+      assert.deepEqual(digitado, [['  Na', [DIGA]], ['  Nada', []], ['', []]])
+      assert.equal(t.campo('Motivo').props['aria-invalid'], undefined)
+      assert.deepEqual(gravou, [])
+    })
+
+    it(`${nome}: o Enter segurado no "Cancelar" fecha o formulário e não o reabre`, async () => {
+      const t = abrirAPagina(null, caso)
+      t.tocar(t.botao('Recusar'))
+      await andar()
+      t.enter(t.botao('Cancelar'))
+      await andar()
+      for (let i = 0; i < 5; i++) {
+        t.enter(t.botoes('Conferir e aceitar').length ? t.botao('Recusar') : t.campo('Motivo'), { segurada: true })
+        await andar()
+      }
+      assert.equal(t.foco, 'Recusar')
+      assert.equal(t.botoes('Conferir e aceitar').length, 1, 'o formulário continua fechado')
+      t.enter(t.botao('Recusar'))
+      await andar()
+      assert.equal(t.foco, 'Motivo *', 'apertado de novo, abre')
+      assert.deepEqual(gravou, [])
     })
 
     it(`${nome}: com o motivo guardado, o Enter segurado no "Recusar" abre o formulário e não envia (#191)`, async () => {
