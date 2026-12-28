@@ -5,8 +5,9 @@
 
 import type { PGlite } from '@electric-sql/pglite'
 import assert from 'node:assert/strict'
+import { readdirSync } from 'node:fs'
 import { before, describe, it } from 'node:test'
-import { como, criarBanco, criarUsuario, darPerfil, erroComCodigo } from './ambiente.ts'
+import { aplicarMigracao, como, criarBanco, criarUsuario, darPerfil, erroComCodigo } from './ambiente.ts'
 
 const SEM_PERMISSAO = '42501'
 const INVALIDO = { situacao: 'invalido' }
@@ -53,6 +54,19 @@ type Arquivado = {
 }
 /** O cadastro e a conta que só têm o nome, igual nos dois; a conta tem o e-mail do login. */
 const SO_O_NOME: Comparado = { nome: 'igual', cpf: 'vazio', nome_mae: 'vazio', nome_pai: 'vazio', telefone: 'vazio', email: 'so_na_conta' }
+
+// Ela troca funções que a da digital (#99) também muda: aplicada depois, desfaria a outra sem dar erro
+it('a migração se recusa a entrar depois da digital (#99), e nada muda', async () => {
+  const migracao = readdirSync(new URL('../../supabase/migrations/', import.meta.url)).find((a) => a.endsWith('_codigo_ligado.sql'))!
+  const db = await criarBanco({ antesDe: migracao })
+  await db.exec("create function interno.falta_a_digital() returns boolean language sql as 'select false'")
+  const retrato = async () => (await db.query(`select p.oid::regprocedure::text as f, md5(pg_get_functiondef(p.oid)) as texto from pg_proc p
+    where p.pronamespace in ('interno'::regnamespace, 'public'::regnamespace) and p.prokind = 'f' order by 1`)).rows
+  const antes = await retrato()
+  await assert.rejects(aplicarMigracao(db, migracao), /tem de entrar antes da migração da digital \(#99\)/)
+  assert.deepEqual(await retrato(), antes)
+  assert.equal((await db.query<{ v: string | null }>("select to_regclass('public.ligacoes_cadastro') as v")).rows[0].v, null)
+})
 
 describe('"Tenho um código": a secretaria liga antes, a pessoa só digita', () => {
   let db: PGlite
@@ -697,19 +711,19 @@ describe('"Tenho um código": a secretaria liga antes, a pessoa só digita', () 
 
   // o caminho que a tela de conferir ensina: o CPF que está só na conta, ou o errado da ficha, se acerta depois do código
   // Dois caminhos ao mesmo tempo só não esperam um pelo outro se todos seguram na mesma ordem. O PGlite tem uma conexão só: a corrida de
-  // verdade é provada à parte, no PostgreSQL, e aqui fica a guarda da ordem
+  // verdade é provada à parte, no PostgreSQL, e aqui fica a guarda: todas as travas de cada função, uma por uma, na ordem em que estão
   it('a ordem das travas: o cadastro primeiro, e depois a trava do código', async () => {
-    for (const [funcao, cadastro] of [
-      ['gerar_codigo_acesso(uuid, public.finalidade_codigo)', 'for key share'],
-      ['preparar_ligacao(uuid, uuid, text[], boolean, boolean)', 'for no key update'],
-      ['desistir_ligacao(uuid)', 'for no key update'],
-      // muda o login dos dois: segura inteiro já no começo, e não só na hora de gravar
-      ['usar_codigo_ligado(text)', 'for update'],
-    ]) {
+    for (const [funcao, ordem] of [
+      ['gerar_codigo_acesso(uuid, public.finalidade_codigo)', ['pessoas for key share', 'codigo_acesso']],
+      // um preparo de cada vez, e nunca junto com o registro da diretoria: ele arquiva também o código que a conta tinha em outra ficha
+      ['preparar_ligacao(uuid, uuid, text[], boolean, boolean)', ['comep: mandatos', 'pessoas por id for no key update', 'codigo_acesso']],
+      ['desistir_ligacao(uuid)', ['pessoas por id for no key update', 'codigo_acesso']],
+      // um uso de cada vez; muda o login dos dois: segura inteiro já no começo, e não só na hora de gravar
+      ['usar_codigo_ligado(text)', ['codigo_ligado', 'codigo_ligado: uso', 'pedidos_associacao por id for update', 'pessoas por id for update', 'codigo_acesso']],
+    ] as const) {
       const texto = await um<string>(`select pg_get_functiondef('interno.${funcao}'::regprocedure) as v`)
-      const seguraCadastro = new RegExp(`from public\\.pessoas where [^;]*${cadastro};`).exec(texto)
-      assert.ok(seguraCadastro, `${funcao}: ${cadastro}`)
-      assert.ok(seguraCadastro.index < texto.indexOf("hashtext('codigo_acesso')"), funcao)
+      const travas = [...texto.matchAll(/pg_advisory_xact_lock\(hashtext\('([^']+)'|perform 1 from public\.(\w+) where [^;]*?( order by id)? (for [a-z ]+);/g)]
+      assert.deepEqual(travas.map(([, consultiva, tabela, porId, modo]) => consultiva ?? `${tabela}${porId ? ' por id' : ''} ${modo}`), ordem, funcao)
     }
   })
 

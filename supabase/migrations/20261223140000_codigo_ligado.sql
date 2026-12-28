@@ -11,6 +11,16 @@
 -- dirigir perde o que estava pendente), só que não serve no Primeiro acesso: a porta única é interno.codigo_valido.
 -- =====================================================================
 
+-- Esta migração troca funções que a da digital (#99) também muda. Aplicada depois dela, desfaria a mudança da outra sem dar erro: por isso
+-- se recusa, antes de qualquer coisa.
+do $$
+begin
+  if to_regprocedure('interno.falta_a_digital()') is not null then
+    raise exception 'Nada foi mudado: "Tenho um código" (#112) tem de entrar antes da migração da digital (#99), que já está neste banco.';
+  end if;
+end;
+$$;
+
 -- A regra dos arquivos e as chaves pedem as tabelas só para si por um instante. Se alguma estiver ocupada, a migração desiste em 5 s, sem
 -- mudar nada, e é só repetir: assim, quem está usando o sistema não fica esperando atrás dela.
 set local lock_timeout = '5s';
@@ -350,6 +360,9 @@ begin
   if (select interno.tenho_perfil('secretaria', 'presidencia')) is not true then
     raise exception 'Só a secretaria ou a presidência ligam uma conta a um cadastro.' using errcode = '42501';
   end if;
+  -- um preparo de cada vez, e nunca junto com o registro da diretoria (interno.validar_mandato pega a mesma trava): o preparo arquiva
+  -- também o código que a conta tinha em OUTRA ficha, e a posse segura as fichas uma a uma, na ordem em que vieram
+  perform pg_advisory_xact_lock(hashtext('comep: mandatos'));
   -- a ordem de sempre (gerar_codigo_acesso, acima), com os dois cadastros por id. Aqui nenhum dos dois muda: "no key" não segura
   -- quem só aponta para eles
   perform 1 from public.pessoas where id in (p_pessoa_id, p_conta_id) order by id for no key update;
