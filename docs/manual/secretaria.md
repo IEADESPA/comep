@@ -26,9 +26,24 @@ A presidência também pode fazer tudo o que está aqui.
 
 **O que acontece:** na aprovação direta, o número de associado sai na hora, e a pessoa recebe o aviso. O pedido fica com você por 10 minutos; se você largar, ele volta para a fila.
 
-**Se aparecer "Já existe no cadastro":** confira se não é a mesma pessoa. Só toque em **Aprovar mesmo assim** se for outra. Se for a mesma e ela já tiver ficha, [ligue a conta à ficha](#ligar-a-conta-que-a-pessoa-já-abriu-no-site).
+**Se aparecer "Já existe no cadastro":** confira se não é a mesma pessoa. Só toque em **Aprovar mesmo assim** se for outra. Se for a mesma, veja [Quando quem pediu já é associado](#quando-quem-pediu-já-é-associado).
 
 **Ele escreveu o nome da igreja, e ela já está no sistema?** No item da igreja, toque em **Ligar a uma igreja**.
+
+## Quando quem pediu já é associado
+
+Não aprove nem mande para a assembleia: a pessoa ficaria com duas fichas e dois números.
+
+**Antes de tocar em Mandar para a assembleia**, procure o nome em **Ministros**. O aviso **Já existe no cadastro** só aparece na carga inicial, quando você toca em **Aprovar como associado**.
+
+**A ficha é de quem foi desligado?** É outro caso: para voltar, a pessoa faz mesmo um pedido, e a assembleia decide.
+
+**A ficha é de quem está ativo?** Confira se é a mesma pessoa. Na aba **Acesso**, em **Login no sistema**, veja o selo:
+
+- **Ainda sem login**: [ligue a conta à ficha](#ligar-a-conta-que-a-pessoa-já-abriu-no-site). Deixe o pedido onde está: ele se encerra sozinho, como desistência, quando ela usar o código.
+- **Tem acesso**: não dá para ligar outra conta. [Recuse o pedido](#recusar-um-pedido) com esse motivo. Por exemplo: "Você já é associado e já tem acesso ao sistema. Entre com a conta que já usa. Se não lembra o e-mail ou a senha, fale com a secretaria." Se ela não lembrar, veja [Problemas comuns](problemas-comuns.md#não-lembro-o-meu-e-mail-ou-mudei-de-e-mail).
+
+**O pedido já está na pauta?** Até a decisão, a conta não liga. Se a assembleia não aprovar, registre em **Recusar o pedido**, com a data da assembleia, e ligue a conta. Se ela aprovar, a conta não liga mais, e ficam duas fichas: uma delas é um [cadastro a arquivar](#arquivar-um-cadastro-feito-por-engano).
 
 ## Registrar a aprovação da assembleia
 
@@ -74,7 +89,9 @@ Serve para quem já tem ficha e abriu sozinho uma conta no site. A conta passa a
 
 **Ligou a conta errada?** Na aba **Acesso**, toque em **Desistir desta ligação** e em **Sim, desistir**. Se a pessoa já digitou o código, avise a coordenação do sistema.
 
-**Não dá para ligar?** A tela diz o motivo. Alguns: o pedido está na pauta da assembleia, há um pedido sem resposta, ou a ficha é de quem foi desligado ou faleceu. Quem foi desligado volta com um pedido de associação, pela assembleia. A conta de quem é da diretoria ou do Conselho Fiscal só a presidência liga.
+**A ficha já tem login?** Então a aba não mostra **Já abriu uma conta no site?**, e outra conta não se liga a ela. Veja [Quando quem pediu já é associado](#quando-quem-pediu-já-é-associado).
+
+**Não dá para ligar por outro motivo?** A tela diz qual. Alguns: o pedido está na pauta da assembleia, há um pedido sem resposta, ou a ficha é de quem foi desligado ou faleceu. Quem foi desligado volta com um pedido de associação, pela assembleia. A conta de quem é da diretoria ou do Conselho Fiscal só a presidência liga.
 
 ## Cadastrar um ministro que já é associado
 

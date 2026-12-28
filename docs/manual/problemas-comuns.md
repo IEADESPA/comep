@@ -14,6 +14,14 @@ O sistema não manda e-mail. Quem ajuda é a secretaria.
 
 Ninguém da secretaria vê a sua senha. Nunca mande a senha a ninguém.
 
+## Não lembro o meu e-mail, ou mudei de e-mail
+
+1. Pergunte à secretaria com que e-mail você entra. Ela vê na sua ficha, na aba **Acesso**.
+2. Entre com ele, mesmo que você não use mais esse e-mail. O sistema não manda nada para lá: ele serve só para entrar.
+3. Não lembra a senha? Siga [Esqueci a senha](#esqueci-a-senha), com esse mesmo e-mail.
+
+Não abra outra conta nem faça um pedido de associação. O e-mail de quem já entra no sistema não se troca pela tela.
+
 ## A tela diz "E-mail ou senha incorretos."
 
 - Confira se o e-mail é o do seu cadastro.
