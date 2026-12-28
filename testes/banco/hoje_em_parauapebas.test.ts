@@ -56,6 +56,8 @@ const diasForaDaRegra = async (db: Banco) =>
            select 1 from regexp_matches(e.arvore, ':(?:funcid|opfuncid) (\\d+)', 'g') m join pg_proc p on p.oid = m[1]::oid
            where p.pronamespace = 'pg_catalog'::regnamespace and p.provolatile = 's' and p.pronargs > 0
              and ('timestamptz'::regtype = any (p.proargtypes::oid[]) or p.prorettype = 'timestamptz'::regtype)
+             -- o instante mais ou menos um prazo continua um instante: não conta o dia
+             and p.proname not in ('timestamptz_pl_interval', 'timestamptz_mi_interval')
          )
       order by 1`)
   ).rows.map((r) => r.onde)
@@ -89,6 +91,8 @@ describe('#209 — o "hoje" das regras é o dia de Parauapebas', () => {
           create function interno.nova_com_argumento(p_dia date default current_date) returns date language sql stable
             set search_path = '' set timezone to 'America/Belem' as 'select p_dia';
           create view interno.visao_nova as select id from public.avisos where valido_ate >= criado_em;
+          create view interno.visao_certa as select id from public.avisos
+            where criado_em > now() - interval '3 days' and valido_ate >= (now() at time zone 'America/Belem')::date;
           create table interno.tabela_nova (
             id int, dia date default current_date, criado_em timestamptz default now(),
             limite date default interno.hoje_comep(),
