@@ -1207,6 +1207,9 @@ describe('A mensalidade de R$ 0,00 isenta de verdade (#172)', () => {
       const precos: Preco[] = [{ valor: 0, desde: '2027-04-01', em: '2027-03-21', ate: '9999' }]
       const precoDosDemais = (mes: string, noDia: string) =>
         precos.filter((v) => v.em <= noDia && noDia < v.ate && v.desde <= `${mes}-01`).sort((a, b) => (a.desde < b.desde ? 1 : -1))[0]
+      // o que a assembleia decidiu, sem os enganos: R$ 0,00 desde abril; R$ 20,00 desde junho, lançado em 21/07; R$ 0,00 desde fevereiro
+      const decidido = [{ valor: 0, desde: '2027-04-01', em: '2027-03-21' }, { valor: 20, desde: '2027-06-01', em: '2027-07-21' }, { valor: 0, desde: '2028-02-01', em: '2028-01-12' }]
+      const isentoNoVencimento = (mes: string) => decidido.filter((v) => v.em < vence(mes) && v.desde <= `${mes}-01`).at(-1)!.valor === 0
       const preco = (p: Pessoa, mes: string, noDia: string) => (p.preside.get(noDia) ? 40 : precoDosDemais(mes, noDia)?.valor)
 
       const pessoas: Pessoa[] = []
@@ -1250,9 +1253,8 @@ describe('A mensalidade de R$ 0,00 isenta de verdade (#172)', () => {
               const ultima = p.cobrancas.filter((c) => c.mes === mes && c.situacao === 'isenta').at(-1)
               const certo = precoDosDemais(mes, ontem)?.valor ?? 0
               if (!ultima || vence(mes) >= dia || ultima.porque!.ate > ontem || certo === 0 || viva(mes) || p.anual) continue
-              // sem os valores que só chegaram do vencimento em diante, ele segue isento? Então não é dívida (#247)
-              const semOsDepois = precos.filter((v) => v.em <= ontem && ontem < v.ate && v.desde <= `${mes}-01` && (v.valor === 0 || v.em < vence(mes)))
-              if (semOsDepois.sort((x, y) => (x.desde < y.desde ? 1 : -1))[0]?.valor === 0) {
+              // com um R$ 0,00 em vigor por baixo, só é dívida o mês que, sem os enganos, não era isento no vencimento (#247)
+              if (precos.some((v) => v.em <= ontem && ontem < v.ate && v.desde <= `${mes}-01` && v.valor === 0) && isentoNoVencimento(mes)) {
                 conta('seguem isentos')
                 continue
               }
@@ -1292,23 +1294,30 @@ describe('A mensalidade de R$ 0,00 isenta de verdade (#172)', () => {
 
         // 4. o que acontece no dia
         for (const p of pessoas) p.preside.set(dia, p.preside.get(ontem)!)
-        const lancarODosDemais = async (valor: number, desde: string, troca: boolean) => {
+        /** Lança um valor; com o `troca`, no lugar dos que valem desde esse dia em diante, arquivados na mesma hora. */
+        const lancarODosDemais = async (valor: number, desde: string, troca?: string) => {
           if (troca) {
-            await m.db.query("update public.valores_contribuicao set arquivado_em = now() where arquivado_em is null and categoria = 'nao_presidente' and tipo = 'mensal'")
-            for (const v of precos) if (v.ate === '9999') v.ate = dia
+            await m.arquivar('mensal', troca, dia)
+            for (const v of precos) if (v.ate === '9999' && v.desde >= troca) v.ate = dia
           }
           await m.lancar('nao_presidente', 'mensal', valor, desde, dia)
           precos.push({ valor, desde, em: dia, ate: '9999' })
         }
-        // a data do R$ 0,00 corrigida; o R$ 0,00 que era engano; e o aprovado de verdade, marcado para fevereiro
-        if (dia === '2027-07-14') await lancarODosDemais(0, '2027-04-02', true)
-        // junho e julho, já vencidos, ganham um valor: quem estava isento deles continua
+        // a data do R$ 0,00 corrigida
+        if (dia === '2027-07-14') await lancarODosDemais(0, '2027-04-02', '2027-04-01')
+        // junho e julho, já vencidos, ganham um valor: quem estava isento deles continua. E, por engano, um R$ 0,00 desde agosto
         if (dia === '2027-07-21') {
-          await lancarODosDemais(20, '2027-06-01', false)
-          await lancarODosDemais(0, '2027-08-01', false)
+          await lancarODosDemais(20, '2027-06-01')
+          await lancarODosDemais(0, '2027-08-01')
         }
-        if (dia === '2027-10-15') await lancarODosDemais(20, '2027-04-03', true)
-        if (dia === '2028-01-12') await lancarODosDemais(0, '2028-02-01', false)
+        // o engano aumenta: troca também o valor de junho
+        if (dia === '2027-08-25') await lancarODosDemais(0, '2027-06-01', '2027-06-01')
+        // desfeito, com o R$ 0,00 de abril ainda em vigor: voltam os meses de agosto em diante
+        if (dia === '2027-10-15') await lancarODosDemais(20, '2027-06-01', '2027-06-01')
+        // arquivado também o R$ 0,00 de abril: era engano, e voltam todos
+        if (dia === '2027-12-15') await lancarODosDemais(20, '2027-04-03', '2027-04-01')
+        // o aprovado de verdade, marcado para fevereiro
+        if (dia === '2028-01-12') await lancarODosDemais(0, '2028-02-01')
 
         for (const p of pessoas) {
           if (p.vaiAoAnual === dia) {
