@@ -139,6 +139,7 @@ Da Onda 1 (a produção até 23/12/2026, depois da reunião):
 - **Em Conferir a diretoria, o "Recusar"** abre com o motivo na largura toda e os botões embaixo, à esquerda, sem o espaço vazio que aparecia no meio (issue #250).
 - **O "Renomear" de Denominações e, no Orçamento, "Mandar para a assembleia" e "Registrar a aprovação da assembleia"** abrem com os campos e os botões à esquerda, sem o espaço vazio (issue #251).
 - **Ainda em Conferir a diretoria, "Recusar" já abre com o cursor no motivo**, e "Cancelar" devolve o teclado ao "Recusar". O motivo só com espaços não é enviado: a tela diz "Para recusar, diga o motivo (de 3 a 500 letras)." (issue #252).
+- **Quem usa o teclado não perde mais o lugar quando um envio não dá certo** (issue #252): se o sistema recusa o que foi mandado, o teclado volta ao botão tocado, e não ao começo da página. Vale para os botões de gravar e enviar da maioria das telas.
 
 Mudanças feitas na configuração da produção, sem versão nova (decisões do presidente): a cobrança passou a começar em
 01/04/2027, e a carga inicial dos associados vai até a AGO de 28/04/2027 (07/12/2026).

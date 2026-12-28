@@ -5,7 +5,7 @@
 // Rodar: npm test
 
 import assert from 'node:assert/strict'
-import { before, describe, it } from 'node:test'
+import { after, before, describe, it } from 'node:test'
 import type { useConferido } from '../../src/estado/useConferido.ts'
 import { montar } from './apoio/montar.ts'
 import type { montarGancho } from './apoio/reactDeMentira.ts'
@@ -42,7 +42,10 @@ describe('o "Conferi" de liberar a cobrança e de reajustar as cobranças (o I6 
       {},
       { react: 'testes/unidade/apoio/reactDeMentira.ts' },
     )
+    // o useUmaVez pergunta quem está com o foco (#252); aqui, sem tela, ninguém
+    Object.defineProperty(globalThis, 'document', { configurable: true, value: { activeElement: null } })
   })
+  after(() => void Reflect.deleteProperty(globalThis, 'document'))
 
   it('sem o "Conferi", o botão fica travado e confirmar não grava nada', { timeout: 10_000 }, async () => {
     const g = gravacao()
