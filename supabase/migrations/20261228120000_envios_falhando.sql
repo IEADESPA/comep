@@ -123,7 +123,7 @@ begin
         -- a inscrição que o navegador encerrou é defeito só dela: o que nasceu antes disso não conta
         and not exists (select 1 from public.inscricoes_push i where i.pessoa_id = n.pessoa_id and i.motivo_arquivo = 'expirou' and i.arquivado_em > n.criado_em)
       group by n.pessoa_id
-      having sum(n.push_tentativas) >= c_tentativas and min(s.desde) < now() - c_tempo
+      having sum(n.push_tentativas) >= c_tentativas and min(n.criado_em) < now() - c_tempo
     ) p
   );
 end;
