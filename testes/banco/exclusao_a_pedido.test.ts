@@ -602,7 +602,7 @@ describe('A exclusão a pedido (#213 e #97)', () => {
       await comLimpeza(async () => {
         assert.equal((await daRetirada())?.falta, 'exclusão recusada por conferir')
         assert.deepEqual(await exclusao(p).then((e) => [e.sai_em, e.conferindo]), [null, true])
-        await db.query("select interno.soltar_limpeza($1, 'recusa')", [p.id])
+        await db.query("select interno.soltar_limpeza($1, (select s.codigo::text from interno.limpeza_presa_por($1) s where s.tipo = 'recusa'))", [p.id])
         assert.equal((await daRetirada())?.falta, null)
         assert.deepEqual(await exclusao(p).then((e) => [e.sai_em, e.conferindo]), [daqui(30), false])
       })
