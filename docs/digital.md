@@ -75,6 +75,9 @@ por dia: na Auditoria ("A digital obrigatória"), no registro do banco e em `sel
 quem tem perfil de acesso pode não conseguir confirmar a digital e, depois do prazo, entra só como ministro. Desligar, avisar a coordenação e só
 ligar de novo depois da correção.
 
+**Nem toda mudança na Auth deixa aviso:** há casos em que nada fica anotado. Por isso, não ter nada anotado não prova que está tudo certo; quem
+confere é o teste de todo mês, da lista de condições, que fica com a coordenação.
+
 ## Se o banco for restaurado de uma cópia
 
 Com a digital ligada, fechar as sessões abertas antes de devolver o sistema: `delete from auth.sessions;`. Todos entram de novo.
