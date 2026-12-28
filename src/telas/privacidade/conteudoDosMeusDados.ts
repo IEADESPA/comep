@@ -500,6 +500,7 @@ function todasAsSecoes(d: MeusDados): Secao[] {
             ['Responder até', dia(p.responder_ate)],
             ['Resposta', p.resposta],
             ['Respondido em', hora(p.respondido_em)],
+            ['Você voltou atrás em', hora(p.desistiu_em)],
             historico(p),
           ),
         ),

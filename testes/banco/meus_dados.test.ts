@@ -205,7 +205,11 @@ const FORA_DO_ARQUIVO: Record<string, string> = {
   'pedidos_correcao.pedido_por': 'entra só "você" ou "a sua igreja" (o pedido que a pessoa fez por outra tem teste próprio)',
   'pedidos_correcao.respondido_por': NOME_DE_OUTRO,
   'pedidos_correcao.titulo_pedido_id': `${JA_VEM}: o nome do título está em "como deve ficar"`,
+  'pedidos_titular.como_desistiu': SO_A_SECRETARIA,
+  'pedidos_titular.desistiu_por': NOME_DE_OUTRO,
+  'pedidos_titular.pedido_associacao_id': `${JA_VEM}: o pedido de associação que fechou junto`,
   'pedidos_titular.respondido_por': NOME_DE_OUTRO,
+  'pedidos_titular.situacao_antes': 'o ponto a que o pedido de associação volta: controle do sistema; o pedido entra com a situação dele',
   'pedidos_troca_igreja.decidido_por': NOME_DE_OUTRO,
   'reajustes_cobrancas.feito_por': ATO_DO_CARGO,
   'recibos.cancelado_por': NOME_DE_OUTRO,
@@ -237,6 +241,10 @@ const FORA_DO_ARQUIVO: Record<string, string> = {
   // tabelas inteiras ligadas a uma linha da pessoa
   'auth.refresh_tokens': 'a chave da conta aberta: segredo (a conta aberta entra)',
   'interno.codigos_segredos': 'o código embaralhado: segredo (o código gerado entra, sem o número)',
+  'interno.limpezas_dados': 'o registro de que os dados da pessoa foram apagados: depois dele, o login dela não abre mais',
+  'interno.limpezas_dados.pessoa_id': 'a mesma razão da tabela inteira: quem tem uma linha aqui já não entra no sistema',
+  'interno.limpeza_guardas.pessoa_id': 'o dever de guardar por um motivo da lei: registro interno da equipe técnica',
+  'interno.limpeza_guardas.pedido_id': 'a exclusão recusada que a equipe técnica conferiu e soltou; o pedido e a resposta já vêm nos pedidos da pessoa',
   lancamentos: 'a contabilidade do COMEP; o pagamento da pessoa já vem nas contribuições e nos recibos',
   patrimonio_baixas: 'o estoque do COMEP; o empréstimo entra',
 

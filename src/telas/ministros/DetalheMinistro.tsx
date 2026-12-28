@@ -32,11 +32,12 @@ import { registrarDesligamento } from '../../dados/encontros'
 import { situacaoDe, type SituacaoContribuicao } from '../../dados/financeiro'
 import { igrejaALigarDe, type MinistroALigar } from '../../dados/ministrosALigar'
 import { fotoDoCadastro } from '../../dados/portal'
+import { dadosApagadosDe } from '../../dados/privacidade'
 import { useSessao } from '../../estado/contexto'
 import { buscasDoBloco } from '../../estado/resumos'
 import { useCarregar } from '../../estado/useCarregar'
 import { useUmaVez } from '../../estado/useUmaVez'
-import { formatarData, formatarDiaEHora, hojeIso, numeroDoRegistro } from '../../utilitarios/formatos'
+import { formatarData, formatarDataDeInstante, formatarDiaEHora, hojeIso, numeroDoRegistro } from '../../utilitarios/formatos'
 import { erroDaIdentidade, identidadeInicial, identidadeParaGravar } from '../../utilitarios/identidade'
 import { TAMANHO_DO_NOME, TAMANHO_DO_TELEFONE } from '../../utilitarios/textoLimpo'
 import { CredencialNaTela, SituacaoAgora } from '../credencial/Credenciais'
@@ -44,6 +45,7 @@ import { MioloEmBreve } from '../Simples'
 import { formatarDesde } from '../../utilitarios/desdeDoTitulo'
 import { regularizacaoNaFicha } from '../../utilitarios/ministroEmRegularizacao'
 import { AbaAcesso } from './AcessoDoMinistro'
+import { Linhas } from '../privacidade/PecasDaExclusao'
 import { FalarPeloWhatsApp } from './FalarPeloWhatsApp'
 import { funcaoSemRepetir } from '../../utilitarios/funcaoNoVinculo'
 
@@ -82,6 +84,8 @@ type DadosTela = {
   suspensao: SuspensaoDoTitulo | null
   /** o cargo de hoje na diretoria ou no Conselho Fiscal (null: nenhum, ou a leitura falhou) */
   cargo: Cargo | null
+  /** o dia em que os dados foram apagados a pedido (LGPD); null = não foram, ou a pessoa voltou */
+  apagadoEm: string | null
 }
 
 type Retorno = { sucesso?: string; erro?: string }
@@ -117,6 +121,9 @@ function Ficha({ pessoaId, aba }: { pessoaId: string; aba: string }) {
     // (na recarga, o aviso de que a tela não se atualizou)
     if (suspensao.erro !== null) return suspensao
     if (foto.erro !== null) return foto
+    // só quem saiu pode ter tido os dados apagados: a ficha de quem está no COMEP não faz a pergunta
+    const saiu = ficha.dados !== null && ficha.dados.associado.situacao !== 'ativo'
+    const apagados = await buscar(saiu, 'se os dados foram apagados a pedido', () => dadosApagadosDe(pessoaId))
     return ok<DadosTela>({
       ficha: ficha.dados,
       foto: foto.dados,
@@ -128,6 +135,7 @@ function Ficha({ pessoaId, aba }: { pessoaId: string; aba: string }) {
       aLigar: aLigar.erro === null ? aLigar.dados : null,
       suspensao: suspensao.dados,
       cargo,
+      apagadoEm: apagados?.apagado_em ?? null,
     })
   }, { manterNaFalhaDaRecarga: true })
 
@@ -150,7 +158,7 @@ function Ficha({ pessoaId, aba }: { pessoaId: string; aba: string }) {
         <Link to="/ministros">← Ministros</Link>
       </p>
       <MostrarCarga carga={carga} recarregar={recarregar}>
-        {({ ficha, foto, titulos, igrejas, valores, situacao, falta, aLigar, suspensao, cargo }) =>
+        {({ ficha, foto, titulos, igrejas, valores, situacao, falta, aLigar, suspensao, cargo, apagadoEm }) =>
           !ficha ? (
             <Aviso titulo="Associado não encontrado">
               <p>O cadastro pode ter sido arquivado.</p>
@@ -163,6 +171,7 @@ function Ficha({ pessoaId, aba }: { pessoaId: string; aba: string }) {
                 situacao={situacao}
                 aLigar={aLigar}
                 cargo={cargo}
+                apagado={Boolean(apagadoEm)}
                 falar={falar}
                 aoFalar={() => setFalar((f) => !f)}
                 concluir={concluir}
@@ -183,6 +192,8 @@ function Ficha({ pessoaId, aba }: { pessoaId: string; aba: string }) {
                 <AbaAcesso key={String(ficha.associado.tem_login)} ficha={ficha} naDiretoria={cargo !== null && cargo !== 'conselheiro_fiscal'} />
               ) : aba === 'situacao' ? (
                 <AbaSituacao ficha={ficha} concluir={concluir} />
+              ) : apagadoEm ? (
+                <DadosApagados em={apagadoEm} />
               ) : (
                 <>
                   <Dados ficha={ficha} concluir={concluir} />
@@ -213,6 +224,7 @@ function CabecalhoFicha({
   situacao,
   aLigar,
   cargo,
+  apagado,
   falar,
   aoFalar,
   concluir,
@@ -220,6 +232,7 @@ function CabecalhoFicha({
   foto: string | null
   aLigar: MinistroALigar | null
   cargo: Cargo | null
+  apagado: boolean
   falar: boolean
   aoFalar: () => void
 }) {
@@ -244,6 +257,7 @@ function CabecalhoFicha({
           {associado.pastor_presidente && <Chip area="pessoas">Presidente da igreja</Chip>}
           {!associado.tem_login && <Chip area="eventos">Sem login</Chip>}
           {aLigar && <Chip area="eventos">Em regularização</Chip>}
+          {apagado && <Chip area="eventos">Dados apagados a pedido (LGPD)</Chip>}
         </span>
         {aLigar && <span className="detalhe">{regularizacaoNaFicha(aLigar)}</span>}
       </div>
@@ -263,6 +277,27 @@ function CabecalhoFicha({
           {falar ? 'Fechar a conversa' : 'Falar pelo WhatsApp'}
         </button>
       </span>
+    </section>
+  )
+}
+
+/** No lugar da aba "Dados", quando os dados saíram a pedido da pessoa (23.9, #97). */
+function DadosApagados({ em }: { em: string }) {
+  return (
+    <section className="bloco" aria-label="Dados pessoais">
+      <p className="faixa-icone area-eventos">
+        <Icone nome="cadeado" tamanho={18} traco={2.4} />
+        <span>
+          <strong>Os dados desta pessoa foram apagados a pedido dela (LGPD) em {formatarDataDeInstante(em)}.</strong> Ficam o nome, o número de
+          associado, o título e as igrejas. Se voltar ao COMEP, volta com o mesmo número e preenche os dados de novo.
+        </span>
+      </p>
+      <Linhas
+        linhas={[
+          ['financeiro', 'Os pagamentos ficam pelo prazo da lei. Veja em Contribuição.'],
+          ['olho', 'Na auditoria: quem atendeu, o dia e o que saiu.'],
+        ]}
+      />
     </section>
   )
 }

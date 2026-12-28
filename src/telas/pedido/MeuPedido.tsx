@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router'
 import { Aviso, BotaoConfirmar, Carregando, ErroDaConta, Mensagem, MostrarCarga } from '../../componentes/Basicos'
 import { Icone } from '../../componentes/Icone'
 import { CabecalhoTela, Selo, type TipoSelo } from '../../componentes/Telas'
@@ -7,6 +8,7 @@ import { ok } from '../../dados/cliente'
 import { convocacoesPublicas } from '../../dados/encontros'
 import { notaQueVale, notasDaPessoa, type NotaDaSecretaria } from '../../dados/notasDaSecretaria'
 import { desistirDoPedido, meuPedido, meusDados, type ItemPedido, type MeusDadosBasicos, type Pedido } from '../../dados/pedidos'
+import { minhaExclusao, type MinhaExclusao } from '../../dados/privacidade'
 import { useSessao } from '../../estado/contexto'
 import { useCargaInicial } from '../../estado/useCargaInicial'
 import { avisarQueMandou, useAreaCritica } from '../../estado/versaoNova'
@@ -44,6 +46,24 @@ export function MeuPedido() {
   return <ConteudoMeuPedido key={pessoaId} pessoaId={pessoaId} jaEhMinistro={perfis.includes('ministro')} />
 }
 
+/** Pediu para apagar os dados (23.7): o pedido só volta por Meu perfil › Privacidade, até o fim dos 30 dias. */
+function NosTrintaDias({ e }: { e: MinhaExclusao }) {
+  return (
+    <>
+      <CabecalhoTela titulo="Meu pedido" />
+      <FaixaDeAviso area="eventos" icone="relogio">
+        <strong>Você pediu para apagar os seus dados em {formatarDataDeInstante(e.pedido_em)}.</strong> Até {formatarData(e.voltar_ate)}, dá para
+        voltar atrás em Meu perfil › Privacidade.
+      </FaixaDeAviso>
+      <div className="acoes">
+        <Link to="/meu-perfil/privacidade" className="botao botao-largo-celular">
+          Abrir Privacidade
+        </Link>
+      </div>
+    </>
+  )
+}
+
 /** A data da próxima Assembleia Ordinária já convocada (aaaa-mm-dd), se houver. */
 function proximaAgoDe(convocacoes: readonly { tipo: string; inicio: string; situacao: string }[]): string | null {
   const agora = Date.now()
@@ -67,7 +87,11 @@ async function carregarMeuPedido(pessoaId: string) {
   if (pessoa.erro !== null) return pessoa
   if (titulos.erro !== null) return titulos
   if (igrejas.erro !== null) return igrejas
+  // quem pediu para apagar os dados não manda outro pedido nos 30 dias (o banco recusa): a tela mostra como voltar atrás
+  const exclusao = pedido.dados === null || pedido.dados.situacao === 'desistiu' ? await minhaExclusao() : null
+  if (exclusao && exclusao.erro !== null) return exclusao
   return ok({
+    exclusao: exclusao?.dados.situacao === 'nos_30_dias' ? exclusao.dados : null,
     pedido: pedido.dados,
     pessoa: pessoa.dados,
     titulos: titulos.dados,
@@ -115,7 +139,8 @@ function ConteudoMeuPedido({ pessoaId, jaEhMinistro }: { pessoaId: string; jaEhM
   return (
     <div className="tela-nova meu-pedido">
       <MostrarCarga carga={carga} recarregar={recarregar}>
-        {({ pedido, pessoa, titulos, igrejas, recado, proximaAgo }) => {
+        {({ exclusao, pedido, pessoa, titulos, igrejas, recado, proximaAgo }) => {
+          if (exclusao) return <NosTrintaDias e={exclusao} />
           if (!pedido || novoPedido) {
             return (
               <FormularioPedido

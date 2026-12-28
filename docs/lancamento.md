@@ -51,6 +51,52 @@ A rotina que apaga o documento da correção 30 dias depois da resposta (LGPD, r
 LANÇAMENTO digitada). Ela roda às 03h30 de Parauapebas. Sem ela, o documento já não abre depois do dia (a regra do balde
 bloqueia), mas o arquivo continua guardado: ligar no mesmo dia do lançamento.
 
+A limpeza dos dados de quem retirou o consentimento (issue #97) vem **desligada** com a migração `20261223170000`. Para
+ligar, no banco, depois do sim da coordenação e com a `apagar-anexos` publicada de novo e a rotina dela ligada:
+
+1. `select interno.ensaiar_limpeza_dados();` só conta: quantas pessoas e quantos registros de cada tipo sairiam hoje, sem
+   nomes, e quem espera, por motivo. Se `recusas_a_conferir` não for zero, alguém teve uma exclusão recusada e está seguro:
+   `select * from interno.limpeza_recusas_a_conferir();` diz a ficha de cada um e o código da recusa (`pedido_id`). Se a lei não
+   manda guardar, `select interno.soltar_limpeza('<código da ficha>', '<código da recusa>');`. Se manda, primeiro `segurar_limpeza`,
+   com o motivo, e depois soltar a recusa: a guarda continua segurando. Se `voltas_a_conferir` não for zero, alguém deu um sinal
+   de volta e não sai sozinho: `select * from interno.limpeza_voltas_a_conferir();` diz a ficha, o sinal e o dia.
+2. `select interno.ligar_limpeza_dados(<o número "prontas" do ensaio>);` recusa se o número não for o de agora.
+
+A rotina roda às 03h10 de Parauapebas, antes da `apagar-anexos`. O que sai não volta. Para parar na hora:
+`select interno.desligar_limpeza_dados();` (a pessoa que a rodada já pegou ainda sai; as seguintes, não). Depois de cada rodada que apagou, guardar fora do banco o resultado de
+`select interno.exclusoes_feitas();` (só códigos e horas). Se a lei manda guardar os dados de alguém, segurar antes:
+`select interno.segurar_limpeza('<código da ficha>', '<motivo, sem dado pessoal>');`, que devolve o código da guarda. Depois de
+apagado, segurar responde com erro: não há o que segurar. A cada exclusão recusada, e a cada recusa solta, guardar fora do banco também o resultado de `select * from interno.limpeza_recusas_a_conferir();`: o sino se perde junto com o banco. A cada guarda posta ou solta, guardar também fora do banco a lista das
+abertas, que uma cópia antiga não terá: `select id, pessoa_id, motivo, criado_em from interno.limpeza_guardas where arquivado_em is null;`.
+
+**Cada motivo é uma guarda.** A mesma pessoa pode ter várias abertas, e nada dela se apaga enquanto houver uma. Um motivo novo não
+mexe no anterior. Quando um dos motivos acabar:
+
+1. `select interno.soltar_limpeza('<código da ficha>');` não solta nada: responde com um aviso de erro que lista o que segura a
+   pessoa, com o código e o motivo de cada guarda e de cada recusa.
+2. `select interno.soltar_limpeza('<código da ficha>', '<código da guarda>');` solta só aquela. Só o código vale: com
+   a palavra `'guarda'` ou `'recusa'` no lugar dele, nada sai, e o banco responde com a mesma lista.
+3. Ler a resposta: `qual` é o motivo que saiu, e `abertas`, o que ainda segura, nas duas fichas de quem tem duas. Com
+   `abertas` vazia, a pessoa pode sair na rodada seguinte. Soltou a errada? Segurar de novo antes das 03h10.
+
+Enquanto estiver desligada, ninguém é avisado de quem já passou dos 30 dias: rodar o ensaio uma vez por mês.
+
+**Depois de restaurar uma cópia do banco**, a limpeza volta desligada sozinha. Antes de reabrir o sistema:
+
+1. Logo depois da carga, antes das 03h10, `select interno.desligar_limpeza_dados();`, para não depender só da trava, e conferir
+   que `select interno.limpeza_ligada();` responde `false`.
+2. Refazer as guardas e as recusas postas depois da cópia, que ela não tem, antes de apagar qualquer coisa. Para cada guarda que
+   estava aberta e não está na cópia (a lista guardada fora do banco): `select interno.segurar_limpeza('<código da ficha>', '<motivo>');`.
+   Para cada exclusão recusada depois da cópia (a lista de `interno.limpeza_recusas_a_conferir()` guardada fora do banco): responder o pedido de novo na ficha; se a cópia nem tem o pedido, segurar com o
+   motivo "Exclusão recusada depois da cópia: conferir". Os códigos das guardas refeitas são novos. Conferir com
+   `select id, pessoa_id, motivo from interno.limpeza_guardas where arquivado_em is null;`. Sem isto, a pessoa que a lei manda
+   guardar sairia quando a limpeza fosse ligada.
+3. `select interno.refazer_exclusoes('<a lista guardada>');` só conta e diz quem seria recusado, e por quê: quem voltou, quem
+   não tem a retirada atendida nesta cópia, a hora no futuro. Conferido, `select interno.refazer_exclusoes('<a lista>', true);`
+   apaga de novo quem já tinha saído. Não tem volta.
+4. Registrar de novo as desistências e as voltas feitas depois da cópia: ela não as tem.
+5. Só então o ensaio e o `ligar_limpeza_dados`, com o sim da coordenação.
+
 Se um dos dois scripts falhar, a última linha da saída diz o passo e o resumo do erro, sem segredo nenhum: é ela que
 se copia para pedir ajuda.
 

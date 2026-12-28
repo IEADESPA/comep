@@ -6,23 +6,19 @@ import { Interruptor } from '../../componentes/Interruptor'
 import { MioloEmBreve } from '../Simples'
 import { DIAS_CONECTADO, entrouEm, sairDosOutrosAparelhos } from '../../dados/autenticacao'
 import {
-  meusDados,
   minhaPrivacidade,
   NOME_DA_SITUACAO_DO_TITULAR,
   NOME_DO_PEDIDO_DO_TITULAR,
   salvarPrivacidade,
-  type MeusDados,
   type MinhaPrivacidade,
 } from '../../dados/privacidade'
 import { historicoDosMeusDados } from '../../dados/igrejaEdita'
-import { buscarDadosComep, type DadosComep } from '../../dados/site'
 import { desligarOsOutros, tipoDesteAparelho } from '../../estado/avisosNoAparelho'
 import { useCarregar } from '../../estado/useCarregar'
 import { useEscolhas, useEscolhasGravadas } from '../../estado/useEscolhas'
-import { formatarData, formatarDataDeInstante, formatarDiaEHora, hojeIso, horaCurta } from '../../utilitarios/formatos'
+import { formatarData, formatarDataDeInstante, formatarDiaEHora, horaCurta } from '../../utilitarios/formatos'
 import { historicoParaMostrar } from '../../utilitarios/historicoDosDados'
-import { imprimirRecibo } from '../financeiro/imprimirRecibo'
-import { FolhaDosMeusDados } from './FolhaDosMeusDados'
+import { useBaixarMeusDados } from './useBaixarMeusDados'
 
 // Meu perfil › Privacidade e Meu perfil › Segurança (rodadas 19, 20 e 22; parte 13).
 
@@ -35,35 +31,17 @@ export function MinhaPrivacidadeAba() {
 type Escolhas = Pick<MinhaPrivacidade, 'receber_whatsapp' | 'aparecer_aniversariantes'>
 
 function ConteudoPrivacidade({ p, recarregar }: { p: MinhaPrivacidade; recarregar: () => void }) {
-  const [retorno, setRetorno] = useState<{ sucesso?: string; erro?: string | null }>({})
   const { escolhas, escolher, retorno: dasEscolhas } = useEscolhas<Escolhas>('privacidade', p, {
     gravar: salvarPrivacidade,
     recarregar,
     guardou: 'Escolha guardada.',
   })
-  const [enviando, setEnviando] = useState(false)
-  const [papel, setPapel] = useState<{ dados: MeusDados; comep: DadosComep | null } | null>(null)
   const [atual, ...antes] = p.aceites
-  // a folha já está montada: a janela de imprimir abre (cada toque no botão lê os dados de novo)
-  useEffect(() => {
-    if (papel) imprimirRecibo(`meus-dados-comep-${hojeIso()}`)
-  }, [papel])
-
-  async function baixar() {
-    setEnviando(true)
-    const [r, comep] = await Promise.all([meusDados(), buscarDadosComep()])
-    setEnviando(false)
-    if (r.erro !== null) {
-      setRetorno({ erro: r.erro })
-      return
-    }
-    setRetorno({ sucesso: 'O arquivo está pronto: na janela de imprimir, escolha "Salvar como PDF".' })
-    setPapel({ dados: r.dados, comep: comep.erro === null ? comep.dados : null })
-  }
+  const { botao: botaoBaixar, folha, retorno } = useBaixarMeusDados()
 
   return (
     <div className="privacidade">
-      {papel && <FolhaDosMeusDados {...papel} />}
+      {folha}
       <div className="privacidade-colunas">
         <div className="privacidade-coluna">
           <section className="bloco" aria-labelledby="titulo-termo-aceito">
@@ -92,10 +70,7 @@ function ConteudoPrivacidade({ p, recarregar }: { p: MinhaPrivacidade; recarrega
           <section className="bloco" aria-labelledby="titulo-seus-dados">
             <h2 id="titulo-seus-dados">Os seus dados</h2>
             <div className="acoes-privacidade">
-              <button type="button" className="botao botao-secundario botao-com-icone" disabled={enviando} onClick={() => void baixar()}>
-                <Icone nome="baixar" tamanho={18} />
-                Baixar os meus dados (PDF)
-              </button>
+              {botaoBaixar}
               <Link to="/meu-perfil/correcoes" className="botao botao-secundario">
                 Pedir correção
               </Link>

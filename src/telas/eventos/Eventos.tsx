@@ -708,7 +708,7 @@ function LinhaInscricao({
   const [forma, setForma] = useState('PIX')
   const [data, setData] = useState(hojeIso)
   const [enviando, umaVez] = useUmaVez()
-  const telefone = i.telefone.replace(/^(\d{2})(\d{4,5})(\d{4})$/, '($1) $2-$3')
+  const telefone = i.telefone?.replace(/^(\d{2})(\d{4,5})(\d{4})$/, '($1) $2-$3') ?? '—'
   return (
     <li className="lista-item lista-item-estatico" aria-label={`Inscrição ${i.numero}: ${i.nome}`}>
       <strong>

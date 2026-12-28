@@ -1,4 +1,5 @@
 import { cliente, ehBancoNaoPreparado } from './cliente'
+import type { MinhaExclusao } from './privacidade'
 
 // Mesma lista do tipo "perfil_acesso" no banco (supabase/migrations).
 export const PERFIS = [
@@ -37,6 +38,8 @@ export type MinhaConta = {
   perfis: Perfil[]
   /** as igrejas em que a pessoa é parte no pagamento: outra pessoa registra e desfaz (#173). Vem de `igrejas_em_que_sou_parte` */
   igrejasEmQueSouParte: string[]
+  /** saiu do COMEP e espera a exclusão dos dados: o sistema abre só a página dela (o banco recusa o resto) */
+  saiu?: MinhaExclusao | null
 }
 
 export type ResultadoConta =
@@ -91,6 +94,14 @@ export async function buscarMinhaConta(usuarioId: string): Promise<ResultadoCont
   if (!editar.error && ((editar.data as { papel: string }[] | null) ?? []).some((i) => i.papel === 'secretario')) perfis.add('secretario_igreja')
   if (!recibos.error && ((recibos.data as { papel: string }[] | null) ?? []).some((i) => i.papel === 'recibos')) perfis.add('tesouraria_igreja')
 
+  // Só quem está sem perfil nenhum pode estar na página única dos 30 dias (23.8); aos outros, nem se pergunta
+  let saiu: MinhaExclusao | null = null
+  if (perfis.size === 0) {
+    const { data: exclusao, error: naoVeio } = await cliente().rpc('minha_exclusao')
+    if (naoVeio && !ehFuncaoQueFalta(naoVeio.code)) return { tipo: 'erro', mensagem: CADASTRO_NAO_CHEGOU }
+    if ((exclusao as MinhaExclusao | null)?.so_esta_pagina) saiu = exclusao as MinhaExclusao
+  }
+
   return {
     tipo: 'ok',
     conta: {
@@ -98,6 +109,7 @@ export async function buscarMinhaConta(usuarioId: string): Promise<ResultadoCont
       nome: data.nome,
       perfis: [...perfis],
       igrejasEmQueSouParte: parte.error ? [] : ((parte.data as string[] | null) ?? []),
+      saiu,
     },
   }
 }

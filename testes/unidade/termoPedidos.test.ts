@@ -9,7 +9,7 @@ import { before, describe, it } from 'node:test'
 import { createElement as h, type ComponentType } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router'
-import type { NINGUEM_RESPONDE_O_PROPRIO_PEDIDO, PedidoDoTitular, VersoesDoTermo } from '../../src/dados/privacidade.ts'
+import type { NINGUEM_RESPONDE_O_PROPRIO_PEDIDO, PedidoDeExclusao, VersoesDoTermo } from '../../src/dados/privacidade.ts'
 import type { Perfil } from '../../src/dados/perfis.ts'
 import type { ContextoSessao, ValorSessao } from '../../src/estado/contexto.ts'
 import type { cargaPronta } from './apoio/useCarregarDeMentira.ts'
@@ -40,19 +40,30 @@ const VERSOES: VersoesDoTermo = {
       faltam: 1,
     } as unknown as VersoesDoTermo['versoes'][number],
   ],
-  pedidos: [],
 }
 
 const EU = 'p-ficticia'
 
-const pedido = (mudancas: Partial<PedidoDoTitular>): PedidoDoTitular => ({
+const pedido = (mudancas: Partial<PedidoDeExclusao>): PedidoDeExclusao => ({
   id: 'pedido-1',
   nome: 'Pessoa Fictícia',
   pessoa_id: EU,
   tipo: 'exclusao',
   texto: 'Quero que apaguem a foto antiga (fictícia).',
-  situacao: 'pendente',
+  etapa: 'pendente',
   resposta: null,
+  numero: null,
+  respondido_em: null,
+  do_pedido: false,
+  tem_pedido: false,
+  voltar_ate: null,
+  sai_em: null,
+  limpeza_ligada: false,
+  falta: null,
+  apagado_em: null,
+  desistiu_em: null,
+  pode_parar: false,
+  tem_desligamento: false,
   criado_em: '2026-12-20T10:00:00-03:00',
   responder_ate: '2027-01-04',
   em_aberto: 0,
@@ -74,7 +85,7 @@ describe('Termo de uso de dados: os pedidos para quem responde (#204) e o própr
     )
   })
 
-  function desenhar(perfis: Perfil[], pedidos: PedidoDoTitular[] = []): string {
+  function desenhar(perfis: Perfil[], pedidos: PedidoDeExclusao[] = []): string {
     const sessao: ValorSessao = {
       estado: {
         situacao: 'logado',
@@ -85,7 +96,7 @@ describe('Termo de uso de dados: os pedidos para quem responde (#204) e o própr
       saindo: false,
       recarregarConta: () => {},
     }
-    telas.cargaPronta.atual = { situacao: 'ok', dados: { ...VERSOES, pedidos } }
+    telas.cargaPronta.atual = { situacao: 'ok', dados: { ...VERSOES, exclusoes: pedidos } }
     return renderToStaticMarkup(
       h(MemoryRouter, { initialEntries: ['/configuracoes/termo'] }, h(telas.ContextoSessao.Provider, { value: sessao }, h(telas.TermoSecretaria))),
     )
@@ -107,14 +118,15 @@ describe('Termo de uso de dados: os pedidos para quem responde (#204) e o própr
     assert.ok(!html.includes('Nenhum pedido.'), 'sem o "Nenhum pedido." de engano')
   })
 
-  // o que só aparece para quem pode responder: o campo da exclusão e a escolha da retirada
+  // o que só aparece para quem pode responder: o botão que abre a resposta (23.9)
   const FORMULARIO = /<(input|button|fieldset)\b/
-  const linhaDe = (html: string, id: string) => html.split('<li ').map((l) => l.split('</li>')[0]).find((l) => l.includes(id)) ?? ''
+  const linhaDe = (html: string, nome: string) =>
+    html.split('<li ').map((l) => l.split('</li>')[0]).find((l) => l.includes(`aria-label="Pedido de ${nome}"`)) ?? ''
 
   for (const tipo of ['exclusao', 'retirada'] as const) {
     it(`no próprio pedido (${tipo}), o aviso fica no lugar da resposta, para a secretaria e a presidência (#215)`, () => {
       for (const perfil of ['secretaria', 'presidencia'] as const) {
-        const linha = linhaDe(desenhar([perfil], [pedido({ tipo, texto: 'meu-pedido' })]), 'meu-pedido')
+        const linha = linhaDe(desenhar([perfil], [pedido({ tipo })]), 'Pessoa Fictícia')
         assert.ok(linha.includes(telas.NINGUEM_RESPONDE_O_PROPRIO_PEDIDO[tipo]), `${perfil}: o aviso`)
         assert.doesNotMatch(linha, FORMULARIO, `${perfil}: nada para preencher nem para tocar`)
         assert.ok(linha.includes('Responder até 04/01/2027'), `${perfil}: o prazo continua`)
@@ -122,19 +134,20 @@ describe('Termo de uso de dados: os pedidos para quem responde (#204) e o própr
       }
     })
 
-    it(`no pedido de outra pessoa (${tipo}), mesmo com o nome igual, a resposta continua, sem o aviso (#215)`, () => {
+    it(`no pedido de outra pessoa (${tipo}), mesmo com o nome igual, o "Responder" continua, sem o aviso (#215)`, () => {
       const html = desenhar(['secretaria'], [
-        pedido({ id: 'pedido-1', tipo, texto: 'meu-pedido' }),
-        pedido({ id: 'pedido-2', tipo, texto: 'pedido-do-outro', pessoa_id: 'p-outra' }),
+        pedido({ id: 'pedido-1', tipo }),
+        pedido({ id: 'pedido-2', tipo, pessoa_id: 'p-outra' }),
       ])
-      const linha = linhaDe(html, 'pedido-do-outro')
-      assert.match(linha, FORMULARIO, 'a resposta aparece')
-      assert.ok(linha.includes(tipo === 'retirada' ? 'O que fazer com o pedido' : 'Resposta *'))
+      const linhas = html.split('<li ').map((l) => l.split('</li>')[0]).filter((l) => l.includes('aria-label="Pedido de Pessoa Fictícia"'))
+      assert.equal(linhas.length, 2)
+      const linha = linhas[1]
+      assert.match(linha, />Responder<\/button>/, 'o botão que abre a resposta')
       assert.ok(!linha.includes(telas.NINGUEM_RESPONDE_O_PROPRIO_PEDIDO[tipo]), 'sem o aviso')
     })
 
     it(`o próprio pedido (${tipo}) já respondido mostra a resposta, sem o aviso (#215)`, () => {
-      const linha = linhaDe(desenhar(['secretaria'], [pedido({ tipo, texto: 'meu-pedido', situacao: 'atendido', resposta: 'Feito (fictício).' })]), 'meu-pedido')
+      const linha = linhaDe(desenhar(['secretaria'], [pedido({ tipo, etapa: 'atendido', respondido_em: '2026-12-21T10:00:00-03:00', resposta: 'Feito (fictício).' })]), 'Pessoa Fictícia')
       assert.ok(linha.includes('Resposta: Feito (fictício).'))
       assert.ok(!linha.includes(telas.NINGUEM_RESPONDE_O_PROPRIO_PEDIDO[tipo]), 'sem o aviso')
       assert.doesNotMatch(linha, FORMULARIO)

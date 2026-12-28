@@ -3,27 +3,30 @@ import { Link } from 'react-router'
 import { Mensagem, MostrarCarga } from '../../componentes/Basicos'
 import { Icone } from '../../componentes/Icone'
 import { AbasDaTela } from '../../componentes/Telas'
-import { minhaRetirada, pedirRetirada, type MinhaRetirada } from '../../dados/privacidade'
+import { ok } from '../../dados/cliente'
+import { minhaExclusao, minhaRetirada, mudarDeIdeia, pedirRetirada, type MinhaRetirada } from '../../dados/privacidade'
 import { useCarregar } from '../../estado/useCarregar'
+import { passosDaRetirada } from '../../utilitarios/exclusaoAPedido'
 import { formatarData, formatarDataDeInstante } from '../../utilitarios/formatos'
+import { PassosEmTrilho } from '../pedido/PassosDoPedido'
 import { ABAS_ASSOCIADO } from '../portal/abasDoPerfil'
+import { OQueFicaGuardado } from './PecasDaExclusao'
 
 // /meu-perfil/privacidade/retirar — retirar o consentimento (rodada 38, "termo-lgpd-3", aprovada em 27/11/2026):
-// é pedir o desligamento e a exclusão. O que acontece, passo a passo; o que fica guardado (só no computador); e o
+// é pedir o desligamento e a exclusão. O que acontece, passo a passo; o que fica guardado; e o
 // pedido, com a situação das mensalidades. Com mensalidade em aberto, a pessoa é orientada a procurar a secretaria,
 // mas o pedido NÃO é barrado pela dívida (LGPD, art. 8º, § 5º; decisão do presidente de 27/11/2026).
 
 const reais = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 
-const PASSOS = [
-  { titulo: 'Você pede hoje', detalhe: 'o pedido vai para a secretaria do COMEP' },
-  { titulo: 'A secretaria responde em até 15 dias', detalhe: 'se precisar de mais tempo, avisa o motivo e o novo prazo' },
-  { titulo: 'Você sai do COMEP', detalhe: 'o desligamento (Estatuto, Art. 8º); o acesso ao sistema fecha' },
-  { titulo: '30 dias depois, os dados começam a sumir', detalhe: 'em etapas: a foto, o CPF, o telefone e o endereço primeiro' },
-] as const
-
 export function RetirarConsentimento() {
-  const [carga, recarregar] = useCarregar(minhaRetirada)
+  const [carga, recarregar] = useCarregar(async () => {
+    const [retirada, exclusao] = await Promise.all([minhaRetirada(), minhaExclusao()])
+    if (retirada.erro !== null) return retirada
+    // sem a resposta, os passos só não falam em dia certo
+    return ok({ ...retirada.dados, limpezaLigada: exclusao.erro === null && exclusao.dados.limpeza_ligada })
+  })
+  const [retorno, setRetorno] = useState<{ sucesso?: string; erro?: string }>({})
   return (
     <div className="tela-nova">
       <MostrarCarga carga={carga} recarregar={recarregar}>
@@ -44,42 +47,32 @@ export function RetirarConsentimento() {
             <div className="so-computador">
               <AbasDaTela rotulo="Partes do meu perfil" abas={ABAS_ASSOCIADO} />
             </div>
-            <div className="retirar-colunas">
+            <div className={r.pedido ? 'retirar-colunas apagar-colunas ja-pediu' : 'retirar-colunas apagar-colunas'}>
+              <section className="bloco" aria-label="O que acontece">
+                <h2 className="so-computador">O que acontece</h2>
+                <PassosEmTrilho rotulo="O que acontece, passo a passo" passos={passosDaRetirada(r.pedido, r.limpezaLigada)} />
+              </section>
               <div className="retirar-coluna">
-                <section className="bloco" aria-label="O que acontece">
-                  <h2 className="so-computador">O que acontece</h2>
-                  <ol className="passos passos-retirar">
-                    {PASSOS.map((p, i) => (
-                      <li key={p.titulo} className={`passo ${i === 0 ? 'passo-agora' : 'retirar-passo-depois'}`}>
-                        <span className="passo-bola" aria-hidden="true">
-                          {i + 1}
-                        </span>
-                        <span className="passo-texto">
-                          <strong>{p.titulo}</strong>
-                          <span>{p.detalhe}</span>
-                        </span>
-                      </li>
-                    ))}
-                  </ol>
-                </section>
-                <section className="bloco retirar-guardado so-computador" aria-labelledby="titulo-fica-guardado">
-                  <h2 id="titulo-fica-guardado">O que fica guardado</h2>
-                  <p>
-                    <Icone nome="ministros" tamanho={18} />
-                    <span>
-                      Para sempre: só o <strong>nome</strong> e o <strong>número de associado</strong>, que é o registro do COMEP. O número
-                      não é dado a outra pessoa.
-                    </span>
-                  </p>
-                  <p>
-                    <Icone nome="financeiro" tamanho={18} />
-                    <span>Os pagamentos: pelo prazo que a lei contábil manda; depois, também saem.</span>
-                  </p>
-                </section>
+                <Mensagem sucesso={retorno.sucesso} erro={retorno.erro} />
+                {r.pedido ? (
+                  <PedidoMandado
+                    pedido={r.pedido}
+                    aoDesistir={(erro) => {
+                      setRetorno(erro !== null ? { erro } : { sucesso: 'Pedido cancelado: nada mudou no seu cadastro.' })
+                      recarregar()
+                    }}
+                  />
+                ) : (
+                  <PedirRetirada
+                    r={r}
+                    aoPedir={() => {
+                      setRetorno({})
+                      recarregar()
+                    }}
+                  />
+                )}
               </div>
-              <div className="retirar-coluna">
-                {r.pedido ? <PedidoMandado pedido={r.pedido} /> : <PedirRetirada r={r} aoPedir={recarregar} />}
-              </div>
+              <OQueFicaGuardado />
             </div>
           </>
         )}
@@ -149,17 +142,33 @@ function PedirRetirada({ r, aoPedir }: { r: MinhaRetirada; aoPedir: () => void }
   )
 }
 
-/** Já pediu: a data do pedido e até quando a secretaria responde. */
-function PedidoMandado({ pedido }: { pedido: NonNullable<MinhaRetirada['pedido']> }) {
+/** Já pediu: a data do pedido, até quando a secretaria responde e o "Desistir do pedido" (23.8). */
+function PedidoMandado({ pedido, aoDesistir }: { pedido: NonNullable<MinhaRetirada['pedido']>; aoDesistir: (erro: string | null) => void }) {
+  const [enviando, setEnviando] = useState(false)
   return (
     <section className="bloco retirar-pedido" aria-label="O pedido">
       <p className="faixa-icone area-eventos" role="status">
         <Icone nome="relogio" tamanho={18} traco={2.4} />
         <span>
           <strong>Pedido mandado em {formatarDataDeInstante(pedido.criado_em)}.</strong> A secretaria responde até{' '}
-          {formatarData(pedido.responder_ate)}. Se precisar de mais tempo, ela avisa o motivo e o novo prazo.
+          {formatarData(pedido.responder_ate)}.
         </span>
       </p>
+      <p>
+        <strong>Mudou de ideia?</strong> Enquanto a secretaria não responde, você mesmo desiste do pedido, e nada muda no seu cadastro.
+      </p>
+      <button
+        type="button"
+        className="botao botao-secundario alinhar-esquerda botao-largo-celular"
+        disabled={enviando}
+        onClick={async () => {
+          setEnviando(true)
+          aoDesistir((await mudarDeIdeia()).erro)
+          setEnviando(false)
+        }}
+      >
+        Desistir do pedido
+      </button>
       <Link to="/meu-perfil/privacidade" className="link-forte">
         Voltar para Privacidade
       </Link>
