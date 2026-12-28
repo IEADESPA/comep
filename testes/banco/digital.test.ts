@@ -9,7 +9,7 @@ import type { PGlite } from '@electric-sql/pglite'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { before, beforeEach, describe, it } from 'node:test'
-import { como, criarBanco, criarUsuario, darPerfil, erroComCodigo } from './ambiente.ts'
+import { aplicarMigracao, como, criarBanco, criarUsuario, darPerfil, erroComCodigo } from './ambiente.ts'
 
 const SEM_PERMISSAO = '42501'
 type Quem = 'ministro' | 'secretaria' | 'outraSecretaria' | 'tesouraria' | 'presidencia' | 'outraPresidencia' | 'peloMandato' | 'preside'
@@ -171,6 +171,16 @@ describe('a digital de quem tem perfil de acesso (#99)', () => {
       }
     }
     await db.exec("select interno.ligar_digital('Fulana')")
+  })
+
+  it('num banco em que a Auth ainda não tem as chaves, a migração entra, nada muda e ligar recusa', async () => {
+    const outro = await criarBanco({ antesDe: '20261223190000' })
+    await outro.exec('drop table auth.webauthn_credentials; drop table auth.mfa_amr_claims')
+    await aplicarMigracao(outro, '20261223190000')
+    await assert.rejects(outro.exec("select interno.ligar_digital('Fulana')"), /ainda não tem as chaves de acesso/)
+    // nenhum gatilho nas tabelas da Auth antes de ligar
+    assert.deepEqual((await outro.query("select tgname from pg_trigger where tgname in ('recusar_chave_sem_cadastro', 'trocou_a_senha')")).rows, [])
+    await outro.close()
   })
 
   it('as tabelas da digital não se leem nem se mudam direto', async () => {

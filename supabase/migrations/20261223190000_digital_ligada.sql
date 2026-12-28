@@ -415,14 +415,16 @@ $$;
 -- As chaves que existem só na Auth: criadas e nunca cadastradas aqui, ou já arquivadas. p_folga poupa quem está no meio do cadastro.
 create function interno.apagar_chaves_sem_cadastro(p_usuario uuid default null, p_folga interval default '0')
 returns void
-language sql
+language plpgsql
 security definer
 set search_path = ''
 as $$
+begin
   delete from auth.webauthn_credentials k
   where (p_usuario is null or k.user_id = p_usuario)
     and k.created_at <= now() - p_folga
     and not exists (select 1 from public.digitais d where d.chave_id = k.id and d.arquivado_em is null);
+end;
 $$;
 
 create function interno.conferir_cadastro_digital()
