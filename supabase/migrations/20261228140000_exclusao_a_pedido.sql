@@ -6,7 +6,7 @@
 --   * Nos 30 dias, o login de quem saiu abre uma página só, e o banco recusa o resto.
 --   * A data em que os dados saem vem sempre daqui. Com a limpeza desligada, ela vem vazia: a tela não promete um dia.
 --
--- A limpeza (20261223170000) continua desligada: nada aqui liga.
+-- A limpeza (20261228130000) continua desligada: nada aqui liga.
 
 set local lock_timeout = '5s';
 

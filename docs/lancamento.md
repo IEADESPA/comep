@@ -51,7 +51,7 @@ A rotina que apaga o documento da correção 30 dias depois da resposta (LGPD, r
 LANÇAMENTO digitada). Ela roda às 03h30 de Parauapebas. Sem ela, o documento já não abre depois do dia (a regra do balde
 bloqueia), mas o arquivo continua guardado: ligar no mesmo dia do lançamento.
 
-A limpeza dos dados de quem retirou o consentimento (issue #97) vem **desligada** com a migração `20261223170000`. Para
+A limpeza dos dados de quem retirou o consentimento (issue #97) vem **desligada** com a migração `20261228130000`. Para
 ligar, no banco, depois do sim da coordenação e com a `apagar-anexos` publicada de novo e a rotina dela ligada:
 
 1. `select interno.ensaiar_limpeza_dados();` só conta: quantas pessoas e quantos registros de cada tipo sairiam hoje, sem
