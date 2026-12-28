@@ -66,7 +66,7 @@ A rotina roda às 03h10 de Parauapebas, antes da `apagar-anexos`. O que sai não
 `select interno.desligar_limpeza_dados();` (a pessoa que a rodada já pegou ainda sai; as seguintes, não). Depois de cada rodada que apagou, guardar fora do banco o resultado de
 `select interno.exclusoes_feitas();` (só códigos e horas). Se a lei manda guardar os dados de alguém, segurar antes:
 `select interno.segurar_limpeza('<código da ficha>', '<motivo, sem dado pessoal>');`, que devolve o código da guarda. Depois de
-apagado, segurar responde com erro: não há o que segurar. A cada guarda posta ou solta, guardar também fora do banco a lista das
+apagado, segurar responde com erro: não há o que segurar. A cada exclusão recusada, e a cada recusa solta, guardar fora do banco também o resultado de `select * from interno.limpeza_recusas_a_conferir();`: o sino se perde junto com o banco. A cada guarda posta ou solta, guardar também fora do banco a lista das
 abertas, que uma cópia antiga não terá: `select id, pessoa_id, motivo, criado_em from interno.limpeza_guardas where arquivado_em is null;`.
 
 **Cada motivo é uma guarda.** A mesma pessoa pode ter várias abertas, e nada dela se apaga enquanto houver uma. Um motivo novo não
@@ -87,7 +87,7 @@ Enquanto estiver desligada, ninguém é avisado de quem já passou dos 30 dias: 
    que `select interno.limpeza_ligada();` responde `false`.
 2. Refazer as guardas e as recusas postas depois da cópia, que ela não tem, antes de apagar qualquer coisa. Para cada guarda que
    estava aberta e não está na cópia (a lista guardada fora do banco): `select interno.segurar_limpeza('<código da ficha>', '<motivo>');`.
-   Para cada exclusão recusada depois da cópia: responder o pedido de novo na ficha; se a cópia nem tem o pedido, segurar com o
+   Para cada exclusão recusada depois da cópia (a lista de `interno.limpeza_recusas_a_conferir()` guardada fora do banco): responder o pedido de novo na ficha; se a cópia nem tem o pedido, segurar com o
    motivo "Exclusão recusada depois da cópia: conferir". Os códigos das guardas refeitas são novos. Conferir com
    `select id, pessoa_id, motivo from interno.limpeza_guardas where arquivado_em is null;`. Sem isto, a pessoa que a lei manda
    guardar sairia quando a limpeza fosse ligada.
