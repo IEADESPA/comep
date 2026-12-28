@@ -145,4 +145,49 @@ describe('Os envios ao celular falhando (#253)', () => {
     await silencio(false)
     assert.equal(await semReceber(), 0)
   })
+
+  describe('o atraso é só do envio parado: com a rotina funcionando, a fila comprida não conta', () => {
+    const fila = async () => {
+      const { s } = (await como(db, secretaria, () => db.query<{ s: { esperando_envio: number; atrasados: number; atrasados_desde: string | null } }>('select public.situacao_dos_avisos() as s'))).rows[0]
+      return { esperam: s.esperando_envio, atrasados: s.atrasados, comData: s.atrasados_desde !== null }
+    }
+    /** O último sinal da rotina (o envio certo e a tentativa que falhou) passa a ser de tantos minutos atrás. */
+    const sinalHa = async (minutos: number) => {
+      await db.exec('set session_replication_role = replica')
+      try {
+        await db.query('update public.notificacoes set push_enviado_em = now() - make_interval(mins => $1) where push_enviado_em is not null', [minutos])
+        await db.query('update public.notificacoes set atualizado_em = now() - make_interval(mins => $1)', [minutos])
+      } finally {
+        await db.exec('set session_replication_role = origin')
+      }
+    }
+
+    // os aparelhos são de dias atrás: a espera conta de quando o aviso nasceu
+    beforeEach(() =>
+      db.exec("update public.inscricoes_push set criado_em = now() - interval '9 days'; update public.notificacao_preferencias set ativou_em = now() - interval '9 days'"),
+    )
+
+    it('20 avisos de uma vez para uma pessoa: saem 3 por rodada, sem alarme; se o envio para no meio, o atraso aparece', async () => {
+      for (let i = 0; i < 20; i++) await avisar(0, 35)
+      await rodadas(6, () => 201)
+      assert.deepEqual(await fila(), { esperam: 2, atrasados: 0, comData: false })
+      await sinalHa(14)
+      assert.deepEqual(await fila(), { esperam: 2, atrasados: 0, comData: false })
+      await sinalHa(16)
+      assert.deepEqual(await fila(), { esperam: 2, atrasados: 2, comData: true })
+      // o envio volta e termina
+      await rodada(() => 201)
+      assert.deepEqual(await fila(), { esperam: 0, atrasados: 0, comData: false })
+    })
+
+    it('20 avisos para um aparelho com defeito: a rotina está tentando, e não parada; sem tentativa há 16 minutos, é atraso', async () => {
+      for (let i = 0; i < 20; i++) await avisar(0, 35)
+      await rodada(() => 500)
+      assert.deepEqual(await fila(), { esperam: 20, atrasados: 0, comData: false })
+      await sinalHa(16)
+      // a pessoa lê no sino um aviso que tinha falhado: não é sinal de que o envio voltou
+      await db.query('update public.notificacoes set lida_em = now() where id = (select id from public.notificacoes where push_tentativas = 1 limit 1)')
+      assert.deepEqual(await fila(), { esperam: 19, atrasados: 19, comData: true })
+    })
+  })
 })

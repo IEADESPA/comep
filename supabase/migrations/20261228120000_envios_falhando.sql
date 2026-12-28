@@ -7,7 +7,9 @@
 --
 --   1. interno.pode_sair_em: a hora a partir da qual o aviso pode sair (o silêncio da noite). Estava dentro de
 --      interno.envio_atrasado, que passa a usá-la e responde o mesmo de antes.
---   2. interno.situacao_dos_avisos: a de 20261228110000_situacao_dos_avisos.sql, com só a conta nova (pessoas_sem_receber).
+--   2. interno.situacao_dos_avisos: a de 20261228110000_situacao_dos_avisos.sql, com a conta nova (pessoas_sem_receber) e o
+--      atraso só com a rotina parada. O envio manda 3 avisos por pessoa a cada rodada: quem recebia 19 ou mais de uma vez
+--      tinha aviso de mais de 30 minutos na fila com o envio funcionando, e a tela dizia que ele podia ter parado.
 --
 -- Nenhuma tabela nem dado muda, nem a função de envio (supabase/functions/enviar-avisos). O site de antes funciona com
 -- este banco. O teste: testes/banco/envios_falhando.test.ts.
@@ -62,11 +64,19 @@ declare
   c_pessoas constant integer := 2;
   c_tentativas constant integer := 3;
   v_ultimo_envio timestamptz;
+  v_rodando boolean;
 begin
   if not (select interno.tenho_perfil('secretaria', 'presidencia', 'admin_tecnico')) then
     raise exception 'Só a secretaria, a presidência e o administrador técnico veem a situação dos avisos.' using errcode = '42501';
   end if;
   select max(push_enviado_em) into v_ultimo_envio from public.notificacoes;
+  -- a rotina deu sinal nos últimos 15 minutos (3 rodadas): um envio certo, ou uma tentativa que falhou. A hora da tentativa é
+  -- a da última mudança do aviso; o lido e o arquivado ficam de fora, porque a mudança deles pode ser essa
+  v_rodando := coalesce(v_ultimo_envio > now() - interval '15 minutes', false) or exists (
+    select 1 from public.notificacoes n
+    where n.push_enviado_em is null and n.push_tentativas > 0 and n.lida_em is null and n.arquivado_em is null
+      and n.atualizado_em > now() - interval '15 minutes'
+  );
   return jsonb_build_object(
     'pessoas', cardinality(interno.pessoas_do_comep()),
     'ativaram', (select count(*) from public.notificacao_preferencias where arquivado_em is null and ativou_em is not null),
@@ -84,7 +94,7 @@ begin
       'atrasados_desde', min(f.entrou_em) filter (where f.atrasado)
     )
     from (
-      select e.entrou_em, interno.envio_atrasado(e.entrou_em, n.espera_a_noite, now()) as atrasado
+      select e.entrou_em, not v_rodando and interno.envio_atrasado(e.entrou_em, n.espera_a_noite, now()) as atrasado
       from interno.fila_do_celular n
       join (select i.pessoa_id, min(i.criado_em) as desde from public.inscricoes_push i where i.arquivado_em is null group by i.pessoa_id) a
         on a.pessoa_id = n.pessoa_id

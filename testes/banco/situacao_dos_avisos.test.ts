@@ -85,7 +85,7 @@ describe('A situação dos avisos no celular (#229)', () => {
     it('o que o envio não vai mandar não conta: lido, enviado, arquivado, assunto desligado, 5 tentativas e mais de 3 dias', async () => {
       await limpar()
       await mudar(await avisar('Lido', 60), 'lida_em = now()')
-      await mudar(await avisar('Enviado', 60), 'push_enviado_em = now()')
+      await mudar(await avisar('Enviado', 60), "push_enviado_em = now() - interval '1 hour'")
       await mudar(await avisar('Arquivado', 60), 'arquivado_em = now()')
       await mudar(await avisar('Desistiu', 60), 'push_tentativas = 5')
       await avisar('Assunto desligado', 60, 'mensalidade')
@@ -94,7 +94,7 @@ describe('A situação dos avisos no celular (#229)', () => {
       assert.equal((await naFila()).size, 0)
       assert.deepEqual(so(await situacao()), NADA)
       await preferir({ receber: { mensalidade: true } })
-      assert.equal((await situacao()).atrasados, 1, 'o assunto religado volta à fila')
+      assert.equal((await situacao()).esperando_envio, 1, 'o assunto religado volta à fila')
     })
 
     it('quem não ativou os avisos ou não tem aparelho não conta', async () => {
@@ -174,8 +174,8 @@ describe('A situação dos avisos no celular (#229)', () => {
       await limpar()
       const id = await avisar('Da noite')
       await mudar(id, "criado_em = '2026-12-10 22:10:00-03', quando = '2026-12-10 22:10:00-03'")
-      // a pessoa ativou os avisos dias antes do aviso
-      await db.exec("update public.inscricoes_push set criado_em = '2026-12-01 12:00:00-03'; update public.notificacao_preferencias set ativou_em = '2026-12-01 12:00:00-03'")
+      // a pessoa ativou os avisos dias antes do aviso, e o último envio certo foi ao meio-dia (#253: o atraso é do envio parado)
+      await db.exec("update public.notificacoes set push_enviado_em = '2026-12-10 12:00:00-03' where push_enviado_em is not null; update public.inscricoes_push set criado_em = '2026-12-01 12:00:00-03'; update public.notificacao_preferencias set ativou_em = '2026-12-01 12:00:00-03'")
       const ver = async () => {
         const s = await situacao()
         return { espera: s.esperando_envio, atrasados: s.atrasados, sai: (await naFila()).has(id) }
