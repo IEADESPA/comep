@@ -56,24 +56,34 @@ ligar, no banco, depois do sim da coordenação e com a `apagar-anexos` publicad
 
 1. `select interno.ensaiar_limpeza_dados();` só conta: quantas pessoas e quantos registros de cada tipo sairiam hoje, sem
    nomes, e quem espera, por motivo. Se `recusas_a_conferir` não for zero, alguém teve uma exclusão recusada e está seguro:
-   `select * from interno.limpeza_recusas_a_conferir();` diz a ficha de cada um. Se a lei não manda guardar,
-   `select interno.soltar_limpeza('<código>', 'recusa');`. Se manda, primeiro `segurar_limpeza`, com o motivo, e depois soltar a
-   recusa: a guarda continua segurando. Se `voltas_a_conferir` não for zero, alguém deu um sinal de volta e não sai sozinho:
-   `select * from interno.limpeza_voltas_a_conferir();` diz a ficha, o sinal e o dia.
+   `select * from interno.limpeza_recusas_a_conferir();` diz a ficha de cada um e o código da recusa (`pedido_id`). Se a lei não
+   manda guardar, `select interno.soltar_limpeza('<código da ficha>', '<código da recusa>');`. Se manda, primeiro `segurar_limpeza`,
+   com o motivo, e depois soltar a recusa: a guarda continua segurando. Se `voltas_a_conferir` não for zero, alguém deu um sinal
+   de volta e não sai sozinho: `select * from interno.limpeza_voltas_a_conferir();` diz a ficha, o sinal e o dia.
 2. `select interno.ligar_limpeza_dados(<o número "prontas" do ensaio>);` recusa se o número não for o de agora.
 
 A rotina roda às 03h10 de Parauapebas, antes da `apagar-anexos`. O que sai não volta. Para parar na hora:
 `select interno.desligar_limpeza_dados();` (a pessoa que a rodada já pegou ainda sai; as seguintes, não). Depois de cada rodada que apagou, guardar fora do banco o resultado de
 `select interno.exclusoes_feitas();` (só códigos e horas). Se a lei manda guardar os dados de alguém, segurar antes:
-`select interno.segurar_limpeza('<código>', '<motivo, sem dado pessoal>');` e, quando acabar,
-`select interno.soltar_limpeza('<código>', 'guarda');`. Solta uma coisa por vez e devolve o que soltou e o que ainda segura:
-ler a resposta. Depois de apagado, segurar responde com erro: não há o que segurar.
+`select interno.segurar_limpeza('<código da ficha>', '<motivo, sem dado pessoal>');`, que devolve o código da guarda. Depois de
+apagado, segurar responde com erro: não há o que segurar.
+
+**Cada motivo é uma guarda.** A mesma pessoa pode ter várias abertas, e nada dela se apaga enquanto houver uma. Um motivo novo não
+mexe no anterior. Quando um dos motivos acabar:
+
+1. `select interno.soltar_limpeza('<código da ficha>');` não solta nada: responde com um aviso de erro que lista o que segura a
+   pessoa, com o código e o motivo de cada guarda e de cada recusa.
+2. `select interno.soltar_limpeza('<código da ficha>', '<código da guarda>');` solta só aquela. Usar sempre o código. A palavra
+   `'guarda'` ou `'recusa'` no lugar dele só vale se houver uma só; com mais de uma, o banco recusa e lista.
+3. Ler a resposta: `qual` é o motivo que saiu, e `abertas`, o que ainda segura. Com `abertas` vazia, a pessoa pode sair na rodada
+   seguinte. Soltou a errada? Segurar de novo antes das 03h10.
 
 Enquanto estiver desligada, ninguém é avisado de quem já passou dos 30 dias: rodar o ensaio uma vez por mês.
 
 **Depois de restaurar uma cópia do banco**, a limpeza volta desligada sozinha. Antes de reabrir o sistema:
 
-1. `select interno.desligar_limpeza_dados();`, para não depender só da trava.
+1. Logo depois da carga, antes das 03h10, `select interno.desligar_limpeza_dados();`, para não depender só da trava, e conferir
+   que `select interno.limpeza_ligada();` responde `false`.
 2. `select interno.refazer_exclusoes('<a lista guardada>');` só conta e diz quem seria recusado, e por quê: quem voltou, quem
    não tem a retirada atendida nesta cópia, a hora no futuro. Conferido, `select interno.refazer_exclusoes('<a lista>', true);`
    apaga de novo quem já tinha saído. Não tem volta.

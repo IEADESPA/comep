@@ -83,10 +83,11 @@ create table if not exists interno.limpeza_guardas (
   atualizado_em timestamptz not null default now()
 );
 comment on table interno.limpeza_guardas is
-  'De quem a lei manda guardar os dados mesmo depois da retirada do consentimento (#97), e por quê. A guarda aberta segura a limpeza; a '
-  'que tem pedido_id é a recusa conferida e solta, e já nasce arquivada.';
-create index if not exists limpeza_guardas_pedido on interno.limpeza_guardas (pedido_id);
-create unique index if not exists limpeza_guardas_uma_aberta on interno.limpeza_guardas (pessoa_id) where arquivado_em is null;
+  'De quem a lei manda guardar os dados mesmo depois da retirada do consentimento (#97), e por quê. A mesma ficha pode ter várias guardas '
+  'abertas, cada uma com o seu motivo, e qualquer uma segura a limpeza; a que tem pedido_id é a recusa conferida e solta, e já nasce arquivada.';
+-- cada recusa é solta uma vez só
+create unique index if not exists limpeza_guardas_pedido on interno.limpeza_guardas (pedido_id);
+create index if not exists limpeza_guardas_abertas on interno.limpeza_guardas (pessoa_id) where arquivado_em is null;
 
 do $$
 declare
@@ -313,7 +314,7 @@ $$;
 
 -- As exclusões recusadas que ninguém soltou ainda, de antes ou de depois da retirada. A resposta é um texto livre ("por que a lei manda
 -- guardar"), e o banco não sabe ler o motivo: por isso, toda recusa segura a pessoa até alguém soltar aquela recusa, uma a uma, com
--- interno.soltar_limpeza(<pessoa>, 'recusa'). Mexer numa guarda, ou encerrá-la, não solta recusa nenhuma.
+-- interno.soltar_limpeza. Mexer numa guarda, ou encerrá-la, não solta recusa nenhuma.
 -- É o ponto único desta regra: a rotina, o ensaio e a lista de quem conferir leem daqui.
 create function interno.limpeza_recusas_de(p_pessoa uuid)
 returns setof public.pedidos_titular
@@ -398,15 +399,17 @@ comment on function interno.limpeza_impedimentos(uuid, timestamptz) is
   'Por que os dados desta pessoa ainda não podem ser apagados (#97). Vazio = podem. Os códigos: sem_retirada, desistiu, prazo, '
   'voltou, guarda, recusa, associado_ativo, perfil, mandato, pedido_pendente e divida.';
 
--- A lei manda guardar os dados de alguém (um processo, uma ordem): a guarda segura a limpeza até ser solta. O motivo não leva dado pessoal.
+-- A lei manda guardar os dados de alguém (um processo, uma ordem): a guarda segura a limpeza até ser solta. Cada motivo é uma guarda, e uma não
+-- mexe na outra. O motivo não leva dado pessoal. Devolve o código da guarda.
 create function interno.segurar_limpeza(p_pessoa uuid, p_motivo text)
-returns void
+returns uuid
 language plpgsql
 security definer
 set search_path = ''
 as $$
 declare
   v_apagada_em timestamptz;
+  v_guarda     uuid;
 begin
   if length(trim(coalesce(p_motivo, ''))) < 5 then
     raise exception 'Escreva por que a lei manda guardar os dados.' using errcode = 'P0001';
@@ -421,13 +424,34 @@ begin
     raise exception 'Os dados desta pessoa já foram apagados em %: não há o que segurar.', to_char(interno.hoje_comep(v_apagada_em), 'DD/MM/YYYY')
       using errcode = 'P0001';
   end if;
-  insert into interno.limpeza_guardas (pessoa_id, motivo) values (p_pessoa, trim(p_motivo))
-  on conflict (pessoa_id) where arquivado_em is null do update set motivo = excluded.motivo;
+  -- o mesmo motivo duas vezes: ou é repetição, ou são dois casos que depois ninguém distinguiria na hora de soltar
+  select g.id into v_guarda from interno.limpeza_guardas g
+  where g.pessoa_id = p_pessoa and g.arquivado_em is null and g.motivo = trim(p_motivo) limit 1;
+  if found then
+    raise exception 'Já há uma guarda aberta com este motivo: %. Se for outro caso, escreva um motivo diferente.', v_guarda using errcode = 'P0001';
+  end if;
+  insert into interno.limpeza_guardas (pessoa_id, motivo) values (p_pessoa, trim(p_motivo)) returning id into v_guarda;
+  return v_guarda;
 end;
 $$;
 
--- Solta uma coisa por vez, e só a que foi dita: 'guarda' (a lei não manda mais guardar) ou 'recusa' (conferida: a lei não manda guardar, ou
--- já há uma guarda para isso). Com duas iguais, a mais antiga. Devolve o que soltou e o que ainda segura; sem dizer qual, só diz o que segura.
+-- O que alguém tem de soltar para a limpeza andar: cada guarda aberta e cada recusa por conferir, com o seu código
+create function interno.limpeza_presa_por(p_pessoa uuid)
+returns table (tipo text, codigo uuid, motivo text, desde timestamptz)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select 'guarda', g.id, g.motivo, g.criado_em from interno.limpeza_guardas g
+  where g.pessoa_id = any (interno.limpeza_fichas_de(p_pessoa)) and g.arquivado_em is null
+  union all
+  select 'recusa', r.id, 'exclusão recusada por conferir', r.respondido_em from interno.limpeza_recusas_de(p_pessoa) r;
+$$;
+
+-- Solta uma coisa por vez, e só a que foi dita: o código de uma guarda (a lei não manda mais guardar por aquele motivo) ou de uma recusa
+-- (conferida: a lei não manda guardar, ou já há uma guarda para isso). 'guarda' e 'recusa' também valem, se houver uma só. Com mais de uma,
+-- ou sem dizer qual, recusa e lista. Devolve o que soltou e o que ainda segura.
 create function interno.soltar_limpeza(p_pessoa uuid, p_qual text default null)
 returns jsonb
 language plpgsql
@@ -435,29 +459,39 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_segura constant text[] := array(select i from unnest(interno.limpeza_impedimentos(p_pessoa)) i where i in ('guarda', 'recusa'));
-  v_solta  text;
+  v_quantas integer;
+  v_lista   text;
+  v_solta   record;
 begin
-  if v_segura = '{}' then
+  -- a mesma trava de quem segura e de quem apaga: só depois dela se lê o que está aberto
+  perform 1 from public.pessoas p where p.id = any (interno.limpeza_fichas_de(p_pessoa)) order by p.id for update;
+  select count(*) filter (where p_qual in (s.tipo, s.codigo::text)),
+         string_agg(s.tipo || ' ' || s.codigo || ' (' || s.motivo || ')', '; ' order by s.tipo, s.desde, s.codigo)
+    into v_quantas, v_lista
+  from interno.limpeza_presa_por(p_pessoa) s;
+  if v_lista is null then
     raise exception 'A limpeza desta pessoa não está segura.' using errcode = 'P0001';
   end if;
-  if (p_qual = any (v_segura)) is not true then
-    raise exception 'Diga o que soltar, guarda ou recusa, uma de cada vez. Seguram esta pessoa hoje: %.', array_to_string(v_segura, ', ')
+  if v_quantas <> 1 then
+    raise exception '% Seguram esta pessoa hoje: %.',
+      case when v_quantas = 0 then 'Diga o que soltar, uma coisa de cada vez: guarda, recusa ou o código.'
+           else 'Há mais de uma ' || p_qual || ': diga o código da que quer soltar.' end, v_lista
       using errcode = 'P0001';
   end if;
-  if p_qual = 'guarda' then
-    update interno.limpeza_guardas set arquivado_em = now()
-    where id = (
-      select g.id from interno.limpeza_guardas g
-      where g.pessoa_id = any (interno.limpeza_fichas_de(p_pessoa)) and g.arquivado_em is null order by g.criado_em, g.id limit 1)
-    returning motivo into v_solta;
+  select s.* into v_solta from interno.limpeza_presa_por(p_pessoa) s where p_qual in (s.tipo, s.codigo::text);
+  if v_solta.tipo = 'guarda' then
+    update interno.limpeza_guardas set arquivado_em = now() where id = v_solta.codigo;
   else
     insert into interno.limpeza_guardas (pessoa_id, motivo, pedido_id, arquivado_em)
-    select r.pessoa_id, 'Exclusão recusada: conferida e solta.', r.id, now()
-    from interno.limpeza_recusas_de(p_pessoa) r order by r.respondido_em, r.id limit 1
-    returning pedido_id into v_solta;
+    select t.pessoa_id, 'Exclusão recusada: conferida e solta.', t.id, now() from public.pedidos_titular t where t.id = v_solta.codigo;
   end if;
-  return jsonb_build_object('soltou', p_qual, 'qual', v_solta, 'ainda_segura', interno.limpeza_impedimentos(p_pessoa));
+  return jsonb_build_object(
+    'soltou', v_solta.tipo,
+    'qual', case when v_solta.tipo = 'guarda' then v_solta.motivo else v_solta.codigo::text end,
+    'ainda_segura', interno.limpeza_impedimentos(p_pessoa),
+    'abertas', (
+      select coalesce(jsonb_agg(jsonb_build_object('tipo', s.tipo, 'codigo', s.codigo, 'motivo', s.motivo) order by s.tipo, s.desde, s.codigo), '[]')
+      from interno.limpeza_presa_por(p_pessoa) s));
 end;
 $$;
 
@@ -829,42 +863,42 @@ begin
   for v_caso in
     select f.pessoa_id, f.impedimentos from interno.limpeza_fila(v_agora) f
   loop
-    if v_caso.impedimentos = '{}' then
-      -- a chave é lida de novo a cada pessoa: desligada no meio, as que faltam ficam
-      if v_apagadas < v_vagas and interno.limpeza_ligada() then
-        begin
+    begin
+      if v_caso.impedimentos = '{}' then
+        -- a chave é lida de novo a cada pessoa: desligada no meio, as que faltam ficam
+        if v_apagadas < v_vagas and interno.limpeza_ligada() then
           perform interno.apagar_dados_da_pessoa(v_caso.pessoa_id);
           v_apagadas := v_apagadas + 1;
-        exception when others then
-          -- só o código do erro: a mensagem pode trazer o dado
-          v_falhas := v_falhas + 1;
-          raise warning 'limpeza dos dados: uma pessoa falhou (%)', sqlstate;
-        end;
+        end if;
+      elsif v_caso.impedimentos && array['sem_retirada', 'desistiu', 'prazo', 'associado_ativo'] then
+        null; -- ainda não é a hora, ou a pessoa ficou
+      else
+        v_presas := v_presas + 1;
+        select string_agg(x.texto, ', ' order by x.ordem) into v_falta
+        from (values (1, 'pedido_pendente', 'pedido sem resposta'), (2, 'divida', 'dívida, pagamento por conferir ou bens emprestados'),
+                     (3, 'mandato', 'mandato em vigor'), (4, 'perfil', 'perfil de acesso'),
+                     (5, 'guarda', 'dados guardados por um motivo da lei'), (6, 'recusa', 'exclusão recusada por conferir')) x (ordem, codigo, texto)
+        where x.codigo = any (v_caso.impedimentos);
+        v_volta := null;
+        if 'voltou' = any (v_caso.impedimentos) then
+          select string_agg(v.sinal || ' em ' || to_char(interno.hoje_comep(v.em), 'DD/MM/YYYY'), ', ' order by v.em, v.sinal) into v_volta
+          from interno.limpeza_voltas_a_conferir() v where v.pessoa_id = v_caso.pessoa_id;
+        end if;
+        perform interno.notificar(
+          case when v_caso.impedimentos && array['guarda', 'recusa'] then v_todos else v_responde end, 'recado',
+          case when v_volta is null then 'Dados esperando para sair' else 'Confira se a pessoa ainda quer sair' end,
+          case when v_volta is null
+               then 'Já passaram os 30 dias da retirada do consentimento desta pessoa, mas os dados dela ainda não saíram. Falta resolver: ' || v_falta || '.'
+               else 'Esta pessoa retirou o consentimento, mas depois houve um sinal de volta: ' || v_volta || '. Por segurança, os dados dela não '
+                      || 'são apagados sozinhos. Se ela ainda quiser a exclusão, precisa pedir de novo.' || coalesce(' Falta também resolver: ' || v_falta || '.', '') end,
+          '/ministros/' || v_caso.pessoa_id,
+          case when v_volta is null then 'limpeza-presa:' else 'limpeza-conferir:' end || left(v_dia, 7) || ':' || v_caso.pessoa_id);
       end if;
-    elsif v_caso.impedimentos && array['sem_retirada', 'desistiu', 'prazo', 'associado_ativo'] then
-      null; -- ainda não é a hora, ou a pessoa ficou
-    else
-      v_presas := v_presas + 1;
-      select string_agg(x.texto, ', ' order by x.ordem) into v_falta
-      from (values (1, 'pedido_pendente', 'pedido sem resposta'), (2, 'divida', 'dívida, pagamento por conferir ou bens emprestados'),
-                   (3, 'mandato', 'mandato em vigor'), (4, 'perfil', 'perfil de acesso'),
-                   (5, 'guarda', 'dados guardados por um motivo da lei'), (6, 'recusa', 'exclusão recusada por conferir')) x (ordem, codigo, texto)
-      where x.codigo = any (v_caso.impedimentos);
-      v_volta := null;
-      if 'voltou' = any (v_caso.impedimentos) then
-        select string_agg(v.sinal || ' em ' || to_char(interno.hoje_comep(v.em), 'DD/MM/YYYY'), ', ' order by v.em, v.sinal) into v_volta
-        from interno.limpeza_voltas_a_conferir() v where v.pessoa_id = v_caso.pessoa_id;
-      end if;
-      perform interno.notificar(
-        case when v_caso.impedimentos && array['guarda', 'recusa'] then v_todos else v_responde end, 'recado',
-        case when v_volta is null then 'Dados esperando para sair' else 'Confira se a pessoa ainda quer sair' end,
-        case when v_volta is null
-             then 'Já passaram os 30 dias da retirada do consentimento desta pessoa, mas os dados dela ainda não saíram. Falta resolver: ' || v_falta || '.'
-             else 'Esta pessoa retirou o consentimento, mas depois houve um sinal de volta: ' || v_volta || '. Por segurança, os dados dela não '
-                    || 'são apagados sozinhos. Se ela ainda quiser a exclusão, precisa pedir de novo.' || coalesce(' Falta também resolver: ' || v_falta || '.', '') end,
-        '/ministros/' || v_caso.pessoa_id,
-        case when v_volta is null then 'limpeza-presa:' else 'limpeza-conferir:' end || left(v_dia, 7) || ':' || v_caso.pessoa_id);
-    end if;
+    exception when others then
+      -- a pessoa ou o aviso dela falhou: os outros casos seguem. Só o código do erro: a mensagem pode trazer o dado
+      v_falhas := v_falhas + 1;
+      raise warning 'limpeza dos dados: uma pessoa falhou (%)', sqlstate;
+    end;
   end loop;
 
   if v_falhas > 0 then
@@ -1044,7 +1078,7 @@ begin
     select p.oid::regprocedure from pg_catalog.pg_proc p join pg_catalog.pg_namespace n on n.oid = p.pronamespace
     where (n.nspname = 'interno' and p.proname in (
              'limpeza_nasce_desligada', 'limpeza_agora', 'marca_do_banco', 'limpeza_ligada', 'limpeza_o_que_sai', 'limpeza_fichas_de',
-             'limpeza_dados_de', 'limpeza_sinais_de_volta', 'limpeza_voltou', 'limpeza_conta_desde', 'limpeza_voltas_a_conferir', 'limpeza_recusas_de', 'limpeza_impedimentos', 'segurar_limpeza', 'soltar_limpeza', 'limpeza_fila',
+             'limpeza_dados_de', 'limpeza_sinais_de_volta', 'limpeza_voltou', 'limpeza_conta_desde', 'limpeza_voltas_a_conferir', 'limpeza_recusas_de', 'limpeza_presa_por', 'limpeza_impedimentos', 'segurar_limpeza', 'soltar_limpeza', 'limpeza_fila',
              'limpeza_recusas_a_conferir',
              'mascarar_limpeza_na_auditoria', 'limpeza_impede_refazer', 'apagar_dados_da_pessoa', 'limpeza_arquivos_de', 'limpeza_arquivos_parados', 'arquivos_da_limpeza', 'rodar_limpeza_dados', 'ensaiar_limpeza_dados',
              'ligar_limpeza_dados', 'desligar_limpeza_dados', 'exclusoes_feitas', 'refazer_exclusoes'))
