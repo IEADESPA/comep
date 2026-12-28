@@ -432,9 +432,11 @@ function DigitalNaFicha({ pessoa }: { pessoa: { id: string; nome: string } }) {
                 {s.cadastrada ? <Chip area="financas">Cadastrada</Chip> : s.obrigatoria ? <Chip area="eventos">Falta</Chip> : <Chip area="assembleias">Opcional</Chip>}
               </span>
               {s.posso_liberar && (
-                <button type="button" className="botao botao-secundario alinhar-esquerda" onClick={() => setLiberando(true)}>
-                  Perdeu o celular?
-                </button>
+                <div className="digital-acoes">
+                  <button type="button" className="botao botao-secundario" onClick={() => setLiberando(true)}>
+                    Perdeu o celular?
+                  </button>
+                </div>
               )}
               {s.cadastrada && !s.posso_liberar && pessoa.id !== conta?.pessoaId && (
                 <p className="detalhe">Perdeu o celular? A digital de quem é da presidência, só outra pessoa da presidência libera.</p>

@@ -18654,6 +18654,7 @@ button.busca-igreja-linha:hover {
 }
 
 .digital-cartao .botao-texto {
+  font-weight: 700;
   text-decoration: none;
 }
 
