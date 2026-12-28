@@ -116,6 +116,18 @@ async function montar(opcoes: { antesDe?: string } = {}) {
 }
 type Casa = Awaited<ReturnType<typeof montar>>
 
+// Ela troca funções que a da digital (#99) também muda: aplicada depois, desfaria a outra sem dar erro
+it('a migração se recusa a entrar depois da digital (#99), e nada muda', async () => {
+  const db = await criarBanco({ antesDe: MIGRACAO })
+  await db.exec("create function interno.falta_a_digital() returns boolean language sql as 'select false'")
+  const retrato = async () => (await db.query(`select p.oid::regprocedure::text as f, md5(pg_get_functiondef(p.oid)) as texto from pg_proc p
+    where p.pronamespace in ('interno'::regnamespace, 'public'::regnamespace) and p.prokind = 'f' order by 1`)).rows
+  const antes = await retrato()
+  await assert.rejects(aplicarMigracao(db, MIGRACAO), /têm de entrar antes da migração da digital \(#99\)/)
+  assert.deepEqual(await retrato(), antes)
+  assert.equal((await db.query("select 1 from pg_attribute where attrelid = 'public.perfis_acesso'::regclass and attname = 'valido_ate'")).rows.length, 0)
+})
+
 describe('A publicação não muda o perfil de ninguém (#102)', () => {
   let c: Casa
   let antes: unknown[]

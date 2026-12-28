@@ -20,6 +20,16 @@
 -- As telas: src/telas/administracao/Acessos.tsx e o Início. O teste: testes/banco/perfis_com_data.test.ts.
 -- =====================================================================
 
+-- Esta migração troca funções que a da digital (#99) também muda. Aplicada depois dela, desfaria a mudança da outra sem dar erro: por isso
+-- se recusa, antes de qualquer coisa.
+do $$
+begin
+  if to_regprocedure('interno.falta_a_digital()') is not null then
+    raise exception 'Nada foi mudado: os perfis com data (#102) têm de entrar antes da migração da digital (#99), que já está neste banco.';
+  end if;
+end;
+$$;
+
 -- As tabelas mudam por um instante. Se estiverem ocupadas, a migração desiste em 5 s, sem mudar nada, e é só repetir.
 set local lock_timeout = '5s';
 
