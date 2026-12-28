@@ -48,6 +48,7 @@ begin
   for v_funcao in
     select p.oid::regprocedure from pg_catalog.pg_proc p
     where p.pronamespace in ('public'::regnamespace, 'interno'::regnamespace)
+      and p.prokind in ('f', 'p') -- o agregado não aceita ajuste
       -- as de extensão são de quem fez a extensão
       and not exists (select 1 from pg_catalog.pg_depend d
                       where d.classid = 'pg_catalog.pg_proc'::regclass and d.objid = p.oid and d.deptype = 'e')

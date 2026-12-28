@@ -12,12 +12,12 @@ import { criarBanco, criarUsuario, hojeEmBelem } from './ambiente.ts'
 
 type Banco = Pick<PGlite | Transaction, 'query' | 'exec'>
 
-/** As funções de public e interno (fora as de extensão) sem o caminho vazio ou sem o fuso de Parauapebas. */
+/** As funções de public e interno (fora as de extensão e os agregados, que não aceitam ajuste) sem o caminho vazio ou sem o fuso de Parauapebas. */
 const funcoesForaDaRegra = async (db: Banco) =>
   (
     await db.query<{ f: string }>(`
       select p.oid::regprocedure::text as f from pg_proc p
-      where p.pronamespace in ('public'::regnamespace, 'interno'::regnamespace)
+      where p.pronamespace in ('public'::regnamespace, 'interno'::regnamespace) and p.prokind in ('f', 'p')
         and not coalesce(p.proconfig @> array['search_path=""', 'TimeZone=America/Belem'], false)
         and not exists (select 1 from pg_depend d where d.classid = 'pg_proc'::regclass and d.objid = p.oid and d.deptype = 'e')
       order by 1`)
@@ -25,7 +25,11 @@ const funcoesForaDaRegra = async (db: Banco) =>
 
 /**
  * O que, fora do corpo das funções, conta o dia pelo fuso da sessão. Lê a expressão já compilada, e não o texto: acha o
- * current_date, o localtimestamp e também a conta escondida (`criado_em::date`, a data comparada com o instante).
+ * current_date, o localtimestamp e também a conta escondida (`criado_em::date`, a data comparada com o instante, `criado_em::text`).
+ * Em todos os esquemas, fora os do próprio Postgres (oid abaixo de 16384).
+ *
+ * Não vê, e fica para quem revisa: o instante que vira texto por dentro de outra função (`'...' || criado_em`, format, to_jsonb), o
+ * texto que vira data (`'today'::text::date`), o padrão de um domínio e a função criada fora de public e interno.
  */
 const diasForaDaRegra = async (db: Banco) =>
   (
@@ -33,8 +37,7 @@ const diasForaDaRegra = async (db: Banco) =>
       with expressao(onde, arvore) as (
         select 'política ' || polrelid::regclass || ': ' || polname, concat(polqual, polwithcheck) from pg_policy
         union all
-        select 'visão ' || r.ev_class::regclass, concat(r.ev_action, r.ev_qual) from pg_rewrite r join pg_class c on c.oid = r.ev_class
-         where c.relnamespace in ('public'::regnamespace, 'interno'::regnamespace)
+        select 'visão ' || r.ev_class::regclass, concat(r.ev_action, r.ev_qual) from pg_rewrite r where r.ev_class >= 16384
         union all
         select 'padrão ' || a.attrelid::regclass || '.' || a.attname, d.adbin::text
           from pg_attrdef d join pg_attribute a on a.attrelid = d.adrelid and a.attnum = d.adnum
@@ -42,16 +45,18 @@ const diasForaDaRegra = async (db: Banco) =>
         select 'gatilho ' || tgrelid::regclass || ': ' || tgname, tgqual::text from pg_trigger where tgqual is not null
         union all
         select 'restrição ' || conrelid::regclass || ': ' || conname, conbin::text from pg_constraint
-         where conbin is not null and connamespace in ('public'::regnamespace, 'interno'::regnamespace)
+         where conbin is not null and oid >= 16384
         union all
-        select 'índice ' || i.indexrelid::regclass, concat(i.indexprs, i.indpred) from pg_index i join pg_class c on c.oid = i.indexrelid
-         where c.relnamespace in ('public'::regnamespace, 'interno'::regnamespace)
+        select 'índice ' || i.indexrelid::regclass, concat(i.indexprs, i.indpred) from pg_index i where i.indexrelid >= 16384
         union all
         select 'argumento ' || oid::regprocedure, proargdefaults::text from pg_proc
-         where proargdefaults is not null and pronamespace in ('public'::regnamespace, 'interno'::regnamespace)
+         where proargdefaults is not null and oid >= 16384
       )
       select onde from expressao e
-      where e.arvore ~ 'SQLVALUEFUNCTION :op [0-8] '
+      -- o dia e a hora da sessão: 0 a 2 e 5 a 8 (o 3 e o 4 são o current_timestamp, um instante, como o now())
+      where e.arvore ~ 'SQLVALUEFUNCTION :op [0-25-8] '
+         -- o instante (1184) que vira texto
+         or e.arvore ~ 'COERCEVIAIO :arg \\{\\w+ [^{}]*:(vartype|funcresulttype|opresulttype|type) 1184 '
          or exists (
            select 1 from regexp_matches(e.arvore, ':(?:funcid|opfuncid) (\\d+)', 'g') m join pg_proc p on p.oid = m[1]::oid
            where p.pronamespace = 'pg_catalog'::regnamespace and p.provolatile = 's' and p.pronargs > 0
@@ -77,10 +82,15 @@ describe('#209 — o "hoje" das regras é o dia de Parauapebas', () => {
     })
 
     it('fora das funções, o dia é interno.hoje_comep(), nunca o da sessão', async () => {
-      assert.deepEqual(await diasForaDaRegra(db), [])
+      assert.deepEqual(
+        await diasForaDaRegra(db),
+        [],
+        'troque current_date por interno.hoje_comep() (na política e na visão, dentro de um select) e leve a conta com o instante para uma ' +
+          "função, ou use (instante at time zone 'America/Belem')",
+      )
     })
 
-    it('a conferência acha a função nova e a recriada sem o fuso, e cada lugar com o dia da sessão', async () => {
+    it('a conferência acha a função nova e a recriada sem o fuso, e cada lugar com o dia da sessão, e não acusa o que está certo', async () => {
       await db.transaction(async (tx) => {
         await tx.exec(`
           create function interno.nova_sem_fuso() returns date language sql stable set search_path = '' as 'select current_date';
@@ -91,11 +101,17 @@ describe('#209 — o "hoje" das regras é o dia de Parauapebas', () => {
           create function interno.nova_com_argumento(p_dia date default current_date) returns date language sql stable
             set search_path = '' set timezone to 'America/Belem' as 'select p_dia';
           create view interno.visao_nova as select id from public.avisos where valido_ate >= criado_em;
-          create view interno.visao_certa as select id from public.avisos
+          create view interno.visao_com_texto as select criado_em::text as quando from public.avisos;
+          create view interno.visao_com_texto_de_conta as select (now() - interval '1 hour')::text as quando, id::text as numero from public.avisos;
+          create schema outro;
+          create view outro.visao_noutro_esquema as select current_date as dia;
+          create domain interno.dia_passado as date check (value <= current_date);
+          create aggregate interno.soma_nova(int) (sfunc = int4pl, stype = int);
+          create view interno.visao_certa as select id::text as id from public.avisos
             where criado_em > now() - interval '3 days' and valido_ate >= (now() at time zone 'America/Belem')::date;
           create table interno.tabela_nova (
             id int, dia date default current_date, criado_em timestamptz default now(),
-            limite date default interno.hoje_comep(),
+            limite date default interno.hoje_comep(), feito_em timestamptz default current_timestamp,
             constraint dia_do_registro check (dia >= criado_em::date)
           );
           create policy "política nova" on interno.tabela_nova using (dia = (now() at time zone 'America/Belem')::date and dia < localtimestamp);
@@ -107,8 +123,12 @@ describe('#209 — o "hoje" das regras é o dia de Parauapebas', () => {
           'gatilho interno.tabela_nova: gatilho_novo',
           'padrão interno.tabela_nova.dia',
           'política interno.tabela_nova: política nova',
+          'restrição -: dia_passado_check',
           'restrição interno.tabela_nova: dia_do_registro',
+          'visão interno.visao_com_texto',
+          'visão interno.visao_com_texto_de_conta',
           'visão interno.visao_nova',
+          'visão outro.visao_noutro_esquema',
         ])
         await tx.rollback()
       })
@@ -243,10 +263,11 @@ describe('#209 — o "hoje" das regras é o dia de Parauapebas', () => {
       const { rows } = await db.query<{ e: string }>(`
         select distinct pg_get_expr(d.adbin, d.adrelid) as e from pg_attrdef d join pg_attribute a on a.attrelid = d.adrelid and a.attnum = d.adnum
         where a.atttypid = 'date'::regtype and pg_get_expr(d.adbin, d.adrelid) ~* 'current_date|hoje_comep' order by 1`)
-      assert.equal(rows.length, 2, 'hoje, e hoje + 15')
-      await sempre([hoje, dia(15)], 'dono', async (tx) =>
-        (await tx.query<{ v: string }>(`select x::text as v from (values ${rows.map((r) => `(${r.e})`).join(', ')}) t (x) order by 1`)).rows.map((r) => r.v),
-      )
+      assert.ok(rows.length > 0)
+      const datas = (expressoes: string[]) => valor(`select array[${expressoes.join(', ')}]::text[] as v`)
+      // o que cada padrão dá quando hoje é o dia de Parauapebas
+      const certas = await db.transaction(datas(rows.map((r) => r.e.replace(/CURRENT_DATE|interno\.hoje_comep\(\)/g, `date '${hoje}'`))))
+      await sempre(certas, 'dono', datas(rows.map((r) => r.e)))
     })
 
     it('os códigos de acesso só se arquivam com o mandato que ainda vale', async () => {
