@@ -76,15 +76,15 @@ describe('Avisos e notificações: o que espera o envio ao celular (#229)', () =
     assert.equal(destaque, true)
     assert.equal(
       texto,
-      'O envio para o celular Os envios estão falhando. Os avisos de 5 pessoas não chegaram ao celular, mesmo com novas tentativas, e nenhum envio deu certo desde 28/12/2026 às 10h. No sino, eles aparecem. Avise a equipe técnica. Este destaque some sozinho quando um envio der certo.',
+      'O envio para o celular Os últimos envios ao celular falharam. Nenhum deu certo desde 28/12/2026 às 10h, e os avisos de 5 pessoas ficaram só no sino. Para saber se já voltou ao normal, mande um recado de teste, pela ficha do ministro, a alguém que ativou os avisos. Se ele chegar ao celular, este destaque some. Se não chegar em 15 minutos, avise a equipe técnica.',
     )
     // com avisos na fila: quantos e desde quando, sem um segundo destaque
     const comFila = envio({ ...falha, esperando_envio: 3, esperando_desde: '2026-12-28T13:05:00Z', atrasados: 2, atrasados_desde: '2026-12-28T13:05:00Z' }).texto
-    assert.ok(comFila.endsWith('quando um envio der certo. 3 avisos esperam o envio, o mais antigo desde 28/12/2026 às 10h05.'), comFila)
+    assert.ok(comFila.endsWith('avise a equipe técnica. 3 avisos esperam o envio, o mais antigo desde 28/12/2026 às 10h05.'), comFila)
     assert.ok(!comFila.includes('atrasado'), comFila)
     // nenhum envio certo até hoje: a falha explica mais que o "ainda não houve envio"
     const nunca = envio({ ...falha, ultimo_envio: null }).texto
-    assert.ok(nunca.includes('mesmo com novas tentativas, e nenhum envio deu certo até agora.') && !nunca.includes('ainda não houve envio'), nunca)
+    assert.ok(nunca.includes('Nenhum deu certo até agora, e os avisos de 5 pessoas ficaram só no sino.') && !nunca.includes('ainda não houve envio'), nunca)
   })
 
   it('ainda não ligado: a frase de antes, agora com desde quando', () => {

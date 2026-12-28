@@ -82,7 +82,15 @@ Cada rodada do envio também gera os avisos com data: os documentos da igreja 60
 
 Se a tela disser **"avisos atrasados"**, veja se o Cron está chamando a função e o que ela responde (Edge Functions › enviar-avisos › Logs). O atraso (issue #229) conta depois de 30 minutos: o envio passa a cada 5 minutos e desiste do aviso na 5ª tentativa, então, com a rotina funcionando, em uns 25 minutos ele já saiu da fila. Das 22h às 7h, o que espera o silêncio da noite não conta como atraso; o que entrou na fila depois das 21h30 conta a partir das 7h. O aviso de que o envio desistiu não aparece como atrasado. E só há atraso com a rotina parada (issue #253): se nos últimos 15 minutos houve um envio certo ou uma tentativa, a fila está andando. Quem recebe 20 avisos de uma vez, por exemplo, leva uns 35 minutos para receber todos, 3 por rodada.
 
-Se a tela disser **"Os envios estão falhando"** (issue #253), a função roda, mas ninguém recebe. Veja nos Logs da função e em Edge Functions › Secrets se as chaves do envio (VAPID) são as mesmas com que os aparelhos se inscreveram. O destaque acende quando 2 pessoas ou mais têm um aviso com 3 tentativas ou mais (uns 15 minutos) e nenhum envio deu certo depois. Um aparelho só não acende, nem a inscrição que o navegador encerrou (404 ou 410). O destaque some com o primeiro envio certo: depois do acerto, mande um recado de teste a um aparelho da equipe. A conta usa o que o banco já guarda (`interno.situacao_dos_avisos`, migração `20261228120000_envios_falhando.sql`).
+Se a tela disser **"Os últimos envios ao celular falharam"** (issue #253), a função rodou, mas ninguém recebeu. Pode ter sido uma queda que já passou: sem aviso novo na fila, nada sai, e o destaque continua. Mande um recado de teste, pela ficha do ministro, a alguém que ativou os avisos (das 22h às 7h, a quem não escolheu o silêncio). Se ele chegar, o destaque some. Se não chegar em 15 minutos, veja nos Logs da função o que o serviço respondeu e, em Edge Functions › Secrets, se as chaves do envio (VAPID) são as mesmas com que os aparelhos se inscreveram.
+
+O destaque acende quando 2 pessoas ou mais têm, cada uma, 3 tentativas ou mais sem receber, somadas de todos os avisos dela, em 15 minutos ou mais, e nenhum envio deu certo depois. Ler o aviso no sino não apaga a conta. Um aparelho só não acende, nem a inscrição que o navegador encerrou (404 ou 410). A conta usa o que o banco já guarda (`interno.situacao_dos_avisos`, migração `20261228120000_envios_falhando.sql`).
+
+O que ele não vê, e por isso, **com poucos aparelhos ligados, confira também a data do "Último envio ao celular"**:
+
+- com duas pessoas ligadas, a falha em que só uma delas teve aviso: parece defeito daquele aparelho. Acende quando a outra também deixar de receber;
+- o aviso que já podia sair antes do último envio certo e só depois começou a falhar. O próximo aviso de cada pessoa já conta;
+- a falha de um tipo de celular só, enquanto os outros recebem.
 
 ## Como funciona
 

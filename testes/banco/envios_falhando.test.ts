@@ -24,7 +24,8 @@ describe('Os envios ao celular falhando (#253)', () => {
         `https://fcm.googleapis.com/fcm/send/falha-${i}-${nome}`,
       ]),
     )
-  const avisar = async (i: number, minutos = 0) =>
+  /** Um aviso para a pessoa, de 20 minutos atrás: tempo de o envio já ter passado 3 vezes. */
+  const avisar = async (i: number, minutos = 20) =>
     (
       await um<{ id: string }>(
         `insert into public.notificacoes (pessoa_id, tipo, titulo, texto, quando, criado_em)
@@ -62,7 +63,8 @@ describe('Os envios ao celular falhando (#253)', () => {
   // cada caso começa com os três aparelhos ligados e um envio certo há 2 horas; nada mais na fila
   beforeEach(async () => {
     await db.exec(`update public.notificacoes set push_enviado_em = now() - interval '2 hours', push_tentativas = 0;
-                   update public.inscricoes_push set arquivado_em = now(), motivo_arquivo = 'saiu' where arquivado_em is null or motivo_arquivo = 'falhou'`)
+                   update public.inscricoes_push set arquivado_em = now(), motivo_arquivo = 'saiu' where arquivado_em is null or motivo_arquivo = 'falhou';
+                   update public.inscricoes_push set arquivado_em = '2026-01-01' where motivo_arquivo = 'expirou'`)
     const vez = String(Math.random()).slice(2)
     for (let i = 0; i < 3; i++) await ligar(i, vez)
     await db.query('update public.notificacoes set push_enviado_em = now() - interval \'2 hours\' where id = $1', [await avisar(0, 125)])
@@ -89,6 +91,33 @@ describe('Os envios ao celular falhando (#253)', () => {
     })
   }
 
+  for (const [nome, status] of [['recusados (403)', 403], ['sem resposta (rede)', 0]] as const) {
+    it(`${nome}, e todos leem no sino antes da terceira tentativa: as tentativas dos avisos da pessoa se somam`, async () => {
+      const lerTudo = () => db.exec('update public.notificacoes set lida_em = now() where lida_em is null')
+      for (const i of [0, 1, 2]) await avisar(i, 60)
+      await rodadas(2, () => status)
+      await lerTudo()
+      assert.equal(await semReceber(), 0, 'duas tentativas')
+      for (const i of [0, 1, 2]) await avisar(i)
+      // abrir o sistema inscreve o aparelho de novo, no mesmo endereço, e zera as recusas dele
+      await db.exec('update public.inscricoes_push set falhas = 0')
+      await rodada(() => status)
+      await lerTudo()
+      assert.equal(await semReceber(), 3)
+      // uma pessoa só, lendo do mesmo jeito, não acende
+      await db.query('update public.notificacoes set push_tentativas = 0 where pessoa_id <> $1', [pessoas[0]])
+      assert.equal(await semReceber(), 0)
+    })
+  }
+
+  it('vários avisos recusados numa rodada só são um tropeço: só conta depois de 15 minutos', async () => {
+    for (const i of [0, 1]) for (let n = 0; n < 3; n++) await avisar(i, 14)
+    await rodada(() => 500)
+    assert.equal(await semReceber(), 0)
+    await db.exec("update public.notificacoes set criado_em = now() - interval '16 minutes' where push_enviado_em is null")
+    assert.equal(await semReceber(), 2)
+  })
+
   it('voltando a enviar, some sozinho, mesmo com o resto ainda sem receber', async () => {
     for (const i of [0, 1, 2]) await avisar(i)
     await rodadas(5, () => 403)
@@ -112,6 +141,22 @@ describe('Os envios ao celular falhando (#253)', () => {
     for (const i of [0, 1, 2]) await avisar(i)
     await rodadas(2, () => 500)
     await rodada((p) => (p === 0 ? 500 : 410))
+    assert.equal(await semReceber(), 0)
+  })
+
+  it('a inscrição vencida com vários avisos, e a pessoa volta e inscreve o aparelho de novo: o que falhou antes não conta', async () => {
+    for (const i of [0, 1]) for (let n = 0; n < 3; n++) await avisar(i)
+    await rodada(() => 410)
+    for (const i of [0, 1]) await ligar(i, `de-novo-${Math.random()}`)
+    await db.exec('update public.notificacoes set lida_em = now()')
+    assert.equal(await semReceber(), 0)
+  })
+
+  it('quem desligou os avisos neste meio-tempo não conta', async () => {
+    for (const i of [0, 1]) await avisar(i)
+    await rodadas(3, () => 403)
+    assert.equal(await semReceber(), 2)
+    await db.query("update public.inscricoes_push set arquivado_em = now(), motivo_arquivo = 'saiu' where pessoa_id = $1 and arquivado_em is null", [pessoas[0]])
     assert.equal(await semReceber(), 0)
   })
 

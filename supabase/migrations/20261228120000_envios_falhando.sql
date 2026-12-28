@@ -2,8 +2,8 @@
 --
 -- O aviso que falha 5 vezes sai da fila e deixa de contar como atrasado (#229): se todos os envios falhassem, a tela não
 -- mostrava nada. Agora interno.situacao_dos_avisos conta, com o que o banco já guarda, as pessoas sem receber desde o
--- último envio certo. É falha geral com 2 pessoas ou mais, cada uma com um aviso de 3 tentativas ou mais (uns 15 minutos),
--- e nenhum envio certo depois; um aparelho isolado não conta. O primeiro envio certo zera a conta.
+-- último envio certo. É falha geral com 2 pessoas ou mais, cada uma com 3 tentativas ou mais em 15 minutos ou mais, e
+-- nenhum envio certo depois; um aparelho isolado não conta. O primeiro envio certo zera a conta.
 --
 --   1. interno.pode_sair_em: a hora a partir da qual o aviso pode sair (o silêncio da noite). Estava dentro de
 --      interno.envio_atrasado, que passa a usá-la e responde o mesmo de antes.
@@ -60,9 +60,11 @@ security definer
 set search_path = ''
 as $$
 declare
-  -- com menos pessoas, o defeito pode ser só do aparelho; com menos tentativas, um tropeço da rede
+  -- com menos pessoas, o defeito pode ser só do aparelho; com menos tentativas ou menos tempo, um tropeço da rede (uma
+  -- rodada só manda até 3 avisos por pessoa)
   c_pessoas constant integer := 2;
   c_tentativas constant integer := 3;
+  c_tempo constant interval := interval '15 minutes';
   v_ultimo_envio timestamptz;
   v_rodando boolean;
 begin
@@ -102,18 +104,27 @@ begin
       cross join lateral (select greatest(n.criado_em, n.ativou_em, a.desde) as entrou_em) e
     ) f
   ) || (
-    -- os envios falhando: quantas pessoas têm um aviso que falhou em seguida e que só pôde sair depois do último envio
-    -- certo, de qualquer pessoa. O aviso já lido, ou de que o envio desistiu, conta: a falha houve.
-    select jsonb_build_object('pessoas_sem_receber', case when count(distinct n.pessoa_id) >= c_pessoas then count(distinct n.pessoa_id) else 0 end)
-    from public.notificacoes n
-    left join public.notificacao_preferencias pr on pr.pessoa_id = n.pessoa_id and pr.arquivado_em is null
-    where n.push_enviado_em is null and n.push_tentativas >= c_tentativas
-      -- o envio só pega avisos dos últimos 3 dias: os de antes disso não falharam depois do último envio (usa o índice)
-      and n.criado_em > coalesce(v_ultimo_envio, '-infinity') - interval '4 days'
-      and interno.pode_sair_em(n.criado_em, coalesce(pr.silencio_noite, false) and not n.urgente) > coalesce(v_ultimo_envio, '-infinity')
-      -- quem ainda tem aparelho; e o tirado por 20 recusas seguidas ('falhou'), que na falha geral acontece com todos. O que
-      -- a pessoa desligou ou o navegador encerrou ('expirou') é só daquele aparelho, e não conta
-      and exists (select 1 from public.inscricoes_push i where i.pessoa_id = n.pessoa_id and (i.arquivado_em is null or i.motivo_arquivo = 'falhou'))
+    -- os envios falhando: as pessoas com 3 tentativas ou mais sem nenhum aparelho receber, somadas de todos os avisos que só
+    -- puderam sair depois do último envio certo, de qualquer pessoa. O aviso já lido, ou de que o envio desistiu, conta: a
+    -- falha houve. A soma, e não um aviso só: quem lê no sino tira o aviso da fila antes da terceira tentativa
+    select jsonb_build_object('pessoas_sem_receber', case when count(*) >= c_pessoas then count(*) else 0 end)
+    from (
+      select n.pessoa_id
+      from public.notificacoes n
+      left join public.notificacao_preferencias pr on pr.pessoa_id = n.pessoa_id and pr.arquivado_em is null
+      cross join lateral (select interno.pode_sair_em(n.criado_em, coalesce(pr.silencio_noite, false) and not n.urgente) as desde) s
+      where n.push_enviado_em is null and n.push_tentativas > 0
+        -- o envio só pega avisos dos últimos 3 dias: os de antes disso não falharam depois do último envio (usa o índice)
+        and n.criado_em > coalesce(v_ultimo_envio, '-infinity') - interval '4 days'
+        and s.desde > coalesce(v_ultimo_envio, '-infinity')
+        -- quem ainda tem aparelho; e o tirado por 20 recusas seguidas ('falhou'), que na falha geral acontece com todos.
+        -- Quem desligou os avisos não conta
+        and exists (select 1 from public.inscricoes_push i where i.pessoa_id = n.pessoa_id and (i.arquivado_em is null or i.motivo_arquivo = 'falhou'))
+        -- a inscrição que o navegador encerrou é defeito só dela: o que nasceu antes disso não conta
+        and not exists (select 1 from public.inscricoes_push i where i.pessoa_id = n.pessoa_id and i.motivo_arquivo = 'expirou' and i.arquivado_em > n.criado_em)
+      group by n.pessoa_id
+      having sum(n.push_tentativas) >= c_tentativas and min(s.desde) < now() - c_tempo
+    ) p
   );
 end;
 $$;
