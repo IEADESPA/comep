@@ -246,12 +246,12 @@ export async function darPerfil(db: PGlite, usuarioId: string, perfil: string): 
 
 /**
  * Roda as consultas como um usuário logado no app (ou como visitante, se usuarioId = null). `sessao`: a sessão que o token traz;
- * sem dizer, é a que o criarUsuario abriu.
+ * sem dizer, é a que o criarUsuario abriu. `entrou`: como ela foi aberta, no "amr" do token (a senha, se não disser).
  */
-export async function como<T>(db: PGlite, usuarioId: string | null, acao: () => Promise<T>, sessao: string | null = usuarioId): Promise<T> {
+export async function como<T>(db: PGlite, usuarioId: string | null, acao: () => Promise<T>, sessao: string | null = usuarioId, entrou = 'password'): Promise<T> {
   await db.query("select set_config('request.jwt.claim.sub', $1, false), set_config('request.jwt.claims', $2, false)", [
     usuarioId ?? '',
-    usuarioId ? JSON.stringify({ sub: usuarioId, ...(sessao ? { session_id: sessao } : {}) }) : '',
+    usuarioId ? JSON.stringify({ sub: usuarioId, ...(sessao ? { session_id: sessao, amr: [{ method: entrou, timestamp: 0 }] } : {}) }) : '',
   ])
   await db.exec(usuarioId ? 'set role authenticated' : 'set role anon')
   try {

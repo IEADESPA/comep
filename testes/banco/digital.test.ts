@@ -31,8 +31,10 @@ describe('a digital de quem tem perfil de acesso (#99)', () => {
   let igreja: string
 
   const valor = async <T>(sql: string, p: unknown[] = []) => Object.values((await db.query<Record<string, T>>(sql, p)).rows[0] ?? {})[0] as T
+  const pelaChave = new Set<string>()
   /** Pergunta como a pessoa, na sessão dada (a da senha, se não disser). */
-  const pedir = <T>(quem: Quem, sql: string, p: unknown[] = [], sessao?: string) => como(db, u[quem], () => valor<T>(sql, p), sessao ?? u[quem])
+  const pedir = <T>(quem: Quem, sql: string, p: unknown[] = [], sessao = u[quem]) =>
+    como(db, u[quem], () => valor<T>(sql, p), sessao, pelaChave.has(sessao) ? 'passkey' : 'password')
   /** O mesmo por dentro do banco: para as funções que só outras funções chamam. */
   const porDentro = <T>(quem: Quem, sql: string, p: unknown[] = []) =>
     como(db, u[quem], async () => {
@@ -66,8 +68,20 @@ describe('a digital de quem tem perfil de acesso (#99)', () => {
       await t.query('insert into auth.sessions (id, user_id) values ($1, $2)', [id, u[quem]])
       await t.query("insert into auth.mfa_amr_claims (session_id, authentication_method) values ($1, 'passkey')", [id])
     })
+    pelaChave.add(id)
     return id
   }
+  /** A entrada pela chave num servidor em que o gatilho da sessão não valesse: as outras travas têm de segurar sozinhas. */
+  const entrarSemOGatilho = async (quem: Quem, chave: string) => {
+    await db.exec('alter table auth.sessions disable trigger recusar_chave_sem_cadastro')
+    try {
+      return await entrarComAChave(quem, chave)
+    } finally {
+      await db.exec('alter table auth.sessions enable trigger recusar_chave_sem_cadastro')
+    }
+  }
+  const chavesNaAuth = async (quem: Quem) =>
+    (await db.query<{ id: string }>('select id from auth.webauthn_credentials where user_id = $1 order by created_at, id', [u[quem]])).rows.map((r) => r.id)
   const confirmar = (quem: Quem, sessao: string) => pedir<boolean>(quem, 'select public.confirmar_digital()', [], sessao)
   const liberar = (quem: Quem, de: Quem, motivo = 'Perdeu o celular; falei por telefone.') =>
     pedir(quem, 'select public.liberar_digital($1, $2)', [pessoa[de], motivo])
@@ -97,7 +111,7 @@ describe('a digital de quem tem perfil de acesso (#99)', () => {
       delete from auth.sessions where id <> user_id;
       insert into auth.sessions (id, user_id) select id, id from auth.users on conflict do nothing;
       select interno.desligar_digital();
-      select interno.ligar_digital();
+      select interno.ligar_digital('Fulana da IEADESPA');
     `)
   })
 
@@ -115,11 +129,48 @@ describe('a digital de quem tem perfil de acesso (#99)', () => {
   })
 
   it('só o dono do banco liga e desliga; ligar duas vezes não estica o prazo', async () => {
-    for (const f of ['ligar_digital()', 'desligar_digital()', `soltar_digitais('${pessoa.secretaria}', 'x')`]) {
+    for (const f of ["ligar_digital('Fulana')", 'desligar_digital()', `soltar_digitais('${pessoa.secretaria}', 'x')`]) {
       await assert.rejects(pedir('presidencia', `select interno.${f}`), erroComCodigo(SEM_PERMISSAO), f)
     }
-    await assert.rejects(db.exec('select interno.ligar_digital(60)'), /já está ligada/)
+    await assert.rejects(db.exec("select interno.ligar_digital('Fulana', 60)"), /já está ligada/)
     assert.equal(await valor('select prazo_ate - current_date from public.config_digital'), 30)
+    for (const dias of ['null', '0', '366']) await assert.rejects(db.exec(`select interno.ligar_digital('Fulana', ${dias})`), /de 1 a 365 dias/, dias)
+    for (const nome of ['null', "'  '"]) await assert.rejects(db.exec(`select interno.ligar_digital(${nome})`), /Escreva o nome de quem liga/, nome)
+  })
+
+  it('a auditoria diz quem ligou e quem desligou', async () => {
+    await db.exec("select interno.desligar_digital('Beltrano da IEADESPA')")
+    const r = await db.query<{ ligada: boolean; quem: string }>(
+      "select dados_depois ->> 'ligada_em' is not null as ligada, dados_depois ->> 'mudada_por' as quem from public.auditoria where tabela = 'config_digital' order by id desc limit 2",
+    )
+    assert.deepEqual(r.rows, [{ ligada: false, quem: 'Beltrano da IEADESPA' }, { ligada: true, quem: 'Fulana da IEADESPA' }])
+    // na pressa, desligar sem o nome também vale
+    await db.exec("select interno.ligar_digital('Fulana da IEADESPA'); select interno.desligar_digital();")
+    assert.match(await valor<string>('select mudada_por from public.config_digital'), /^sem o nome/)
+  })
+
+  // Uma migração aplicada fora de ordem, ou uma nova, que reescreva uma destas sem a trava aparece aqui
+  const COM_A_TRAVA = ['igrejas_dos_meus_recibos', 'igrejas_que_cuido', 'igrejas_que_presido', 'meus_perfis', 'minha_igreja', 'minhas_igrejas_dos_recibos', 'presido_a_igreja', 'tenho_perfil']
+
+  it('com todas as migrações, as oito funções têm a trava, e "Baixar os meus dados" leva as digitais', async () => {
+    const r = await db.query<{ proname: string }>("select proname::text from pg_proc where pronamespace = 'interno'::regnamespace and strpos(prosrc, 'interno.falta_a_digital()') > 0 and proname <> 'ligar_digital' order by 1")
+    assert.deepEqual(r.rows.map((l) => l.proname), COM_A_TRAVA)
+    assert.ok('digitais' in (await pedir<object>('ministro', 'select interno.meus_dados()')))
+  })
+
+  it('ligar recusa quando uma das oito está sem a trava, e diz qual', async () => {
+    await desligada()
+    for (const f of COM_A_TRAVA) {
+      await db.exec('begin')
+      try {
+        const texto = await valor<string>("select pg_get_functiondef(oid) from pg_proc where pronamespace = 'interno'::regnamespace and proname = $1", [f])
+        await db.exec(texto.replaceAll('interno.falta_a_digital()', 'false'))
+        await assert.rejects(db.exec("select interno.ligar_digital('Fulana')"), new RegExp(`sem a trava da digital: ${f}\\.`), f)
+      } finally {
+        await db.exec('rollback')
+      }
+    }
+    await db.exec("select interno.ligar_digital('Fulana')")
   })
 
   it('as tabelas da digital não se leem nem se mudam direto', async () => {
@@ -162,15 +213,16 @@ describe('a digital de quem tem perfil de acesso (#99)', () => {
       (await pedir<{ igreja_id: string } | null>('preside', 'select public.minha_igreja()'))?.igreja_id ?? null,
       await porDentro('preside', 'select interno.presido_a_igreja($1)', [igreja]),
       await pedir('preside', 'select count(*)::int from public.minhas_igrejas_dos_recibos()'),
+      ...(await porDentro<number[]>('preside', `select array[(select count(*) from interno.igrejas_que_cuido()), (select count(*) from interno.igrejas_que_presido()),
+        (select count(*) from interno.igrejas_dos_meus_recibos())]::int[]`)),
     ]
-    assert.deepEqual(await preside(), [igreja, true, 1])
+    assert.deepEqual(await preside(), [igreja, true, 1, 1, 1, 1])
     await vencer()
-    assert.deepEqual(await preside(), [null, false, 0])
-    assert.equal(await porDentro('preside', 'select count(*)::int from interno.igrejas_que_cuido()'), 0)
+    assert.deepEqual(await preside(), [null, false, 0, 0, 0, 0])
     // a trava do próprio pagamento (#173) não some com a falta da digital
     assert.deepEqual(await pedir('preside', 'select public.igrejas_em_que_sou_parte()'), [igreja])
     await cadastrar('preside')
-    assert.deepEqual(await preside(), [igreja, true, 1])
+    assert.deepEqual(await preside(), [igreja, true, 1, 1, 1, 1])
   })
 
   it('cadastrou: o perfil volta na hora, só nesta sessão; a da senha, em outro aparelho, continua só ministro', async () => {
@@ -202,7 +254,7 @@ describe('a digital de quem tem perfil de acesso (#99)', () => {
     // a Auth cria a chave mesmo assim
     const chave = await chaveNaAuth('secretaria')
     await assert.rejects(pedir('secretaria', 'select public.cadastrar_digital($1, $2)', [chave, 'Celular'], intruso), erroComCodigo(SEM_PERMISSAO))
-    const sessao = await entrarComAChave('secretaria', chave)
+    const sessao = await entrarSemOGatilho('secretaria', chave)
     assert.equal(await confirmar('secretaria', sessao), false)
     // e apagar a chave depois de entrar com ela não ajuda, mesmo com o dono entrando na mesma hora
     await db.query('delete from auth.webauthn_credentials where id = $1', [chave])
@@ -211,6 +263,70 @@ describe('a digital de quem tem perfil de acesso (#99)', () => {
     assert.deepEqual(await perfis('secretaria', sessao), ['ministro'])
     const aparelho = (await minha('secretaria')).aparelhos?.[0].id
     await assert.rejects(pedir('secretaria', 'select public.tirar_digital($1)', [aparelho], intruso), erroComCodigo(SEM_PERMISSAO))
+  })
+
+  it('a chave que só existe na Auth não abre sessão; a cadastrada e a senha, sim', async () => {
+    const boa = await cadastrar('secretaria')
+    const solta = await chaveNaAuth('secretaria')
+    await assert.rejects(entrarComAChave('secretaria', solta), /não está cadastrada no COMEP/)
+    await assert.rejects(entrarComAChave('ministro', await chaveNaAuth('ministro')), /não está cadastrada no COMEP/)
+    await abrirSessao('secretaria')
+    assert.equal(await confirmar('secretaria', await entrarComAChave('secretaria', boa)), true)
+    // desligada no banco e ainda ligada no painel: continua sem abrir
+    await desligada()
+    await assert.rejects(entrarComAChave('secretaria', solta), /não está cadastrada no COMEP/)
+  })
+
+  it('a primeira digital só se cadastra na sessão aberta com a senha', async () => {
+    const solta = await chaveNaAuth('secretaria')
+    const sessao = await entrarSemOGatilho('secretaria', solta)
+    await assert.rejects(pedir('secretaria', 'select public.preparar_digital()', [], sessao), /entre com o e-mail e a senha/)
+    await assert.rejects(pedir('secretaria', 'select public.cadastrar_digital($1, $2)', [solta, 'Celular'], sessao), /entre com o e-mail e a senha/)
+    // o segundo aparelho, pela sessão da digital confirmada, continua valendo
+    const boa = await cadastrar('secretaria')
+    const confirmada = await entrarComAChave('secretaria', boa)
+    assert.equal(await confirmar('secretaria', confirmada), true)
+    await cadastrar('secretaria', confirmada, 'Computador')
+    assert.equal((await minha('secretaria', confirmada)).aparelhos?.length, 2)
+  })
+
+  it('trocou a senha, pelo código ou por dentro: a chave que só existe na Auth sai, e a cadastrada fica', async () => {
+    const boa = await cadastrar('ministro')
+    const deOutra = await chaveNaAuth('tesouraria')
+    await chaveNaAuth('ministro')
+    const codigo = await pedir<string>('secretaria', "select public.gerar_codigo_acesso($1, 'nova_senha')", [pessoa.ministro])
+    await como(db, null, () => db.query("select public.redefinir_senha_com_codigo('ministro@teste.local', $1, 'SenhaFicticia123')", [codigo]))
+    assert.deepEqual(await chavesNaAuth('ministro'), [boa])
+    await chaveNaAuth('ministro')
+    await db.query("update auth.users set encrypted_password = 'outra' where id = $1", [u.ministro])
+    assert.deepEqual(await chavesNaAuth('ministro'), [boa])
+    assert.deepEqual(await chavesNaAuth('tesouraria'), [deOutra], 'as de outra pessoa não mudam')
+  })
+
+  it('ligar tira as chaves criadas antes; a rotina tira as que sobraram e as sessões que já acabaram', async () => {
+    const boa = await cadastrar('secretaria')
+    const viva = await entrarComAChave('secretaria', boa)
+    await confirmar('secretaria', viva)
+    await desligada()
+    await chaveNaAuth('ministro')
+    await db.exec("select interno.ligar_digital('Fulana')")
+    assert.deepEqual([await chavesNaAuth('ministro'), await chavesNaAuth('secretaria')], [[], [boa]])
+    // quem está no meio do cadastro não perde a chave de agora
+    const agora = await chaveNaAuth('ministro')
+    await chaveNaAuth('ministro', '11 minutes')
+    await db.query('delete from auth.sessions where id = $1', [u.secretaria])
+    await db.exec('select interno.limpar_digital()')
+    assert.deepEqual([await chavesNaAuth('ministro'), await chavesNaAuth('secretaria')], [[agora], [boa]])
+    assert.deepEqual((await db.query('select sessao_id from interno.digital_sessoes')).rows, [{ sessao_id: viva }])
+    await assert.rejects(pedir('presidencia', 'select interno.limpar_digital()'), erroComCodigo(SEM_PERMISSAO))
+  })
+
+  it('a chave regravada de uma vez só, como numa restauração do banco, não confirma a sessão de outra', async () => {
+    const boa = await cadastrar('secretaria')
+    const intruso = await entrarSemOGatilho('secretaria', await chaveNaAuth('secretaria'))
+    await db.query("update auth.webauthn_credentials set last_used_at = now() - interval '1 day' where id = $1", [boa])
+    await db.exec('begin; update auth.webauthn_credentials set friendly_name = friendly_name; update auth.mfa_amr_claims set updated_at = updated_at; commit;')
+    assert.equal(await confirmar('secretaria', intruso), false)
   })
 
   it('não se cadastra a chave de outra pessoa, a velha, a repetida, nem com a sessão já encerrada', async () => {
@@ -286,6 +402,15 @@ describe('a digital de quem tem perfil de acesso (#99)', () => {
     await cadastrar('tesouraria')
     await vencer()
     for (const q of ['secretaria', 'presidencia'] as const) await assert.rejects(liberar(q, 'tesouraria'), erroComCodigo(SEM_PERMISSAO), q)
+  })
+
+  it('desligada, ninguém libera: as digitais e as sessões ficam como estão', async () => {
+    await cadastrar('tesouraria')
+    await desligada()
+    await assert.rejects(liberar('secretaria', 'tesouraria'), /ainda não está ligada/)
+    await assert.rejects(liberar('ministro', 'tesouraria'), erroComCodigo(SEM_PERMISSAO))
+    assert.equal(await valor('select count(*)::int from auth.sessions where user_id = $1', [u.tesouraria]), 1)
+    assert.equal(await valor('select count(*)::int from public.digitais where pessoa_id = $1 and arquivado_em is null', [pessoa.tesouraria]), 1)
   })
 
   it('sem outra pessoa da presidência, a IEADESPA libera pelo banco', async () => {
