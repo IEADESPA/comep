@@ -26,8 +26,8 @@ condições, que fica com ela.
 3. **A trava nas oito funções:** a consulta de "A ordem das migrações", abaixo, tem de devolver 8.
 4. **No banco:** `select interno.ligar_digital('<nome de quem liga>');` devolve o último dia do prazo; o nome fica na auditoria. A função se
    recusa a ligar se uma das oito estiver sem a trava, ou se faltar a tabela ou a permissão de que a digital precisa. Ela também cria os dois
-   gatilhos nas tabelas da Auth (`auth.sessions` e `auth.users`), apaga as chaves que não estão cadastradas no sistema e agenda a rotina
-   `limpar-digital`, de hora em hora.
+   gatilhos nas tabelas da Auth (`auth.sessions` e `auth.users`), apaga as chaves que não estão cadastradas no sistema, fecha as sessões que
+   uma chave abriu e que não se ligam a uma digital cadastrada (as da senha ficam) e agenda a rotina `limpar-digital`, de hora em hora.
 5. **Conferir a rotina:** `select jobname from cron.job where jobname = 'limpar-digital';`. No `comep-teste` ela não é agendada: rodar à mão
    `select interno.limpar_digital();`.
 6. Entrar com um perfil de acesso e cadastrar a digital, no celular e no computador. A presidência acompanha quem falta em Administração ›
@@ -51,7 +51,8 @@ entram **antes**, em cada banco. A conferência, depois de toda migração que m
 select count(*) from interno.conferir_a_trava() where com_a_trava;
 ```
 
-Se vier menos, `select * from interno.conferir_a_trava();` diz qual está sem ela. Comentário com o nome da trava não conta.
+Se vier menos, `select * from interno.conferir_a_trava();` diz qual está sem ela. A leitura é pelo texto das funções;
+quem garante o comportamento é `testes/banco/digital.test.ts`.
 
 ## Desligar
 

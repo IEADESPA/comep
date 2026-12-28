@@ -315,7 +315,7 @@ describe('a digital de quem tem perfil de acesso (#99)', () => {
         const sessao = await abrirSessao('secretaria')
         const falhaNaEntrada = await valor<string | null>('select falha from public.config_digital')
         assert.equal(/^na entrada \(\w{5}\)$/.test(falhaNaEntrada ?? ''), naEntrada, `${oQue}: ${falhaNaEntrada}`)
-        await db.query("update auth.users set encrypted_password = 'outra' where id = $1", [u.ministro])
+        await db.query("update auth.users set encrypted_password = gen_random_uuid()::text where id = $1", [u.ministro])
         await como(db, null, () => db.query("select public.redefinir_senha_com_codigo('tesouraria@teste.local', $1, 'SenhaFicticia123')", [codigo]))
         const falha = await valor<string | null>('select falha from public.config_digital')
         if (oQue !== 'last_used_at com outro nome') assert.match(falha ?? '', /^(na entrada|na troca da senha) \(\w{5}\)$/, oQue)
@@ -332,6 +332,89 @@ describe('a digital de quem tem perfil de acesso (#99)', () => {
         await db.exec('rollback')
       }
     }
+  })
+
+  it('o registro do erro também falhou: ainda assim se entra com a senha e se troca a senha', async () => {
+    const chave = await cadastrar('secretaria')
+    const pelaDigital = await entrarComAChave('secretaria', chave)
+    await db.exec('begin')
+    try {
+      await db.exec(`drop function interno.anotar_falha_da_digital(text, text);
+        alter table auth.webauthn_credentials alter column id drop default, alter column id type text using id::text`)
+      await abrirSessao('secretaria')
+      await db.query("update auth.users set encrypted_password = gen_random_uuid()::text where id = $1", [u.secretaria])
+      assert.equal(await confirmar('secretaria', pelaDigital), false)
+    } finally {
+      await db.exec('rollback')
+    }
+  })
+
+  it('o gatilho da senha não prende a coluna da Auth, e nada faz quando a conta muda sem a senha mudar', async () => {
+    const solta = await chaveNaAuth('ministro')
+    await db.query('update auth.users set last_sign_in_at = now() where id = $1', [u.ministro])
+    assert.deepEqual(await chavesNaAuth('ministro'), [solta])
+    await db.exec('begin')
+    try {
+      await db.exec('alter table auth.users alter column encrypted_password type varchar(300)')
+      await db.query("update auth.users set encrypted_password = gen_random_uuid()::text where id = $1", [u.ministro])
+      assert.equal(await valor('select falha from public.config_digital'), null)
+      assert.deepEqual(await chavesNaAuth('ministro'), [])
+    } finally {
+      await db.exec('rollback')
+    }
+  })
+
+  it('a falha anotada na confirmação não sai na auditoria como feita pela pessoa', async () => {
+    const chave = await cadastrar('secretaria')
+    const sessao = await entrarComAChave('secretaria', chave)
+    await db.exec('begin')
+    try {
+      await db.exec('alter table auth.webauthn_credentials rename last_used_at to usada')
+      assert.equal(await confirmar('secretaria', sessao), false)
+      const r = await db.query("select usuario_id, dados_depois ->> 'falha' as falha from public.auditoria where tabela = 'config_digital' order by id desc limit 1")
+      assert.deepEqual(r.rows, [{ usuario_id: null, falha: 'na confirmação (42703)' }])
+    } finally {
+      await db.exec('rollback')
+    }
+  })
+
+  it('ligar fecha só as sessões abertas por chave sem cadastro: as da senha e as da digital cadastrada ficam', async () => {
+    const chave = await cadastrar('secretaria')
+    const confirmada = await entrarComAChave('secretaria', chave)
+    assert.equal(await confirmar('secretaria', confirmada), true)
+    const deDepois = await cadastrar('presidencia')
+    await desligada()
+    // o painel já ligado e o banco ainda não: qualquer chave abre sessão
+    const solta = await chaveNaAuth('tesouraria')
+    const soltaDaSecretaria = await chaveNaAuth('secretaria')
+    const apagada = await chaveNaAuth('ministro')
+    const saem = {
+      'a chave solta, usada de novo depois': await entrarComAChave('tesouraria', solta),
+      'a chave solta': await entrarComAChave('tesouraria', solta),
+      'a chave solta de quem tem outra cadastrada': await entrarComAChave('secretaria', soltaDaSecretaria),
+      'a chave solta já apagada': await entrarComAChave('ministro', apagada),
+      // a chave guarda só o último uso: da entrada anterior já não se sabe de qual chave foi, e ela fecha por segurança
+      'a digital cadastrada, usada de novo depois': await entrarComAChave('presidencia', deDepois),
+    }
+    await db.query('delete from auth.webauthn_credentials where id = $1', [apagada])
+    const outroJeito = await abrirSessao('ministro')
+    await db.query("update auth.mfa_amr_claims set authentication_method = 'otp' where session_id = $1", [outroJeito])
+    const ficam = {
+      'a senha, de quem tem a chave solta': await abrirSessao('tesouraria'),
+      'a senha, de quem tem a digital': await abrirSessao('secretaria'),
+      'a digital confirmada': confirmada,
+      'a digital cadastrada, usada com ela desligada': await entrarComAChave('presidencia', deDepois),
+      'outro jeito de entrar': outroJeito,
+      'sem a marca de como entrou': u.outraSecretaria,
+    }
+    const total = await valor<number>('select count(*)::int from auth.sessions')
+    await db.exec("select interno.ligar_digital('Fulana')")
+    const abertas = new Set((await db.query<{ id: string }>('select id from auth.sessions')).rows.map((l) => l.id))
+    for (const [qual, id] of Object.entries(saem)) assert.equal(abertas.has(id), false, `sai: ${qual}`)
+    for (const [qual, id] of Object.entries(ficam)) assert.equal(abertas.has(id), true, `fica: ${qual}`)
+    assert.equal(abertas.size, total - Object.keys(saem).length, 'nenhuma outra saiu')
+    // e a da digital cadastrada ainda se confirma
+    assert.equal(await confirmar('presidencia', ficam['a digital cadastrada, usada com ela desligada']), true)
   })
 
   it('o erro dos gatilhos aparece na auditoria, uma vez por dia, e some ao ligar de novo', async () => {
@@ -396,7 +479,7 @@ describe('a digital de quem tem perfil de acesso (#99)', () => {
     await como(db, null, () => db.query("select public.redefinir_senha_com_codigo('ministro@teste.local', $1, 'SenhaFicticia123')", [codigo]))
     assert.deepEqual(await chavesNaAuth('ministro'), [boa])
     await chaveNaAuth('ministro')
-    await db.query("update auth.users set encrypted_password = 'outra' where id = $1", [u.ministro])
+    await db.query("update auth.users set encrypted_password = gen_random_uuid()::text where id = $1", [u.ministro])
     assert.deepEqual(await chavesNaAuth('ministro'), [boa])
     assert.deepEqual(await chavesNaAuth('tesouraria'), [deOutra], 'as de outra pessoa não mudam')
   })

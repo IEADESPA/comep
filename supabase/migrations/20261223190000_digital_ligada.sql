@@ -537,7 +537,7 @@ begin
     where m.session_id = v_sessao and m.authentication_method = 'passkey';
   exception when others or query_canceled then
     -- a Auth mudou: sem como conferir, a sessão não se confirma
-    perform interno.anotar_falha_da_digital('na confirmação', sqlstate);
+    begin perform interno.anotar_falha_da_digital('na confirmação', sqlstate); exception when others or query_canceled then null; end;
   end;
   if v_digital is null then
     return false;
@@ -653,12 +653,16 @@ $$;
 -- ---------------------------------------------------------------------
 
 -- No máximo uma vez por dia, para não encher a auditoria nem o registro do banco. Só o código do erro: a mensagem pode trazer dado de alguém.
+-- Sem a pessoa do pedido (os dois "request.jwt"): a auditoria não pode dizer que foi ela quem mudou a digital obrigatória. Quem chama
+-- protege também a chamada: nem o registro que falta ou que falha impede a entrada.
 create function interno.anotar_falha_da_digital(p_onde text, p_codigo text)
 returns void
 language plpgsql
 security definer
 set search_path = ''
 set lock_timeout = '2s'
+set request.jwt.claims = ''
+set request.jwt.claim.sub = ''
 as $$
 begin
   update public.config_digital set falhou_em = now(), falha = p_onde || ' (' || p_codigo || ')'
@@ -689,7 +693,7 @@ begin
         and not exists (select 1 from public.digitais d where d.chave_id = k.id and d.arquivado_em is null)
     ) into v_solta;
   exception when others or query_canceled then
-    perform interno.anotar_falha_da_digital('na entrada', sqlstate);
+    begin perform interno.anotar_falha_da_digital('na entrada', sqlstate); exception when others or query_canceled then null; end;
   end;
   -- fora do bloco de cima: esta recusa é de propósito
   if v_solta then
@@ -707,10 +711,14 @@ set search_path = ''
 set lock_timeout = '2s'
 as $$
 begin
-  perform interno.apagar_chaves_sem_cadastro(new.id);
+  -- a conta muda a cada entrada (last_sign_in_at): sem senha nova, nada a fazer. A pergunta fica aqui, e não no "when" do gatilho, que
+  -- prenderia a coluna: o PostgreSQL não deixaria a Auth mudar o tipo dela. Pelo jsonb, a conexão já aberta aceita o tipo novo
+  if to_jsonb(new) ->> 'encrypted_password' is distinct from to_jsonb(old) ->> 'encrypted_password' then
+    perform interno.apagar_chaves_sem_cadastro(new.id);
+  end if;
   return null;
 exception when others or query_canceled then
-  perform interno.anotar_falha_da_digital('na troca da senha', sqlstate);
+  begin perform interno.anotar_falha_da_digital('na troca da senha', sqlstate); exception when others or query_canceled then null; end;
   return null;
 end;
 $$;
@@ -789,10 +797,21 @@ begin
   end if;
   create or replace trigger recusar_chave_sem_cadastro before insert on auth.sessions
     for each row execute function interno.recusar_chave_sem_cadastro();
-  create or replace trigger trocou_a_senha after update of encrypted_password on auth.users
-    for each row when (old.encrypted_password is distinct from new.encrypted_password) execute function interno.trocou_a_senha();
-  -- as chaves criadas entre ligar no painel e ligar aqui
+  create or replace trigger trocou_a_senha after update on auth.users
+    for each row execute function interno.trocou_a_senha();
+  -- as chaves criadas entre ligar no painel e ligar aqui, e as sessões abertas por elas. Ficam as da senha e, das abertas por chave, a
+  -- confirmada e a que se liga a uma digital cadastrada (o mesmo sinal de confirmar_digital). A que não se liga a chave
+  -- nenhuma (a chave foi usada de novo ou apagada) também fecha: não dá para saber de qual foi. Depois do gatilho, que já segura as novas.
   perform interno.apagar_chaves_sem_cadastro();
+  delete from auth.sessions s
+  using auth.mfa_amr_claims m
+  where m.session_id = s.id and m.authentication_method = 'passkey'
+    and not exists (select 1 from interno.digital_sessoes c join public.digitais d on d.id = c.digital_id and d.arquivado_em is null where c.sessao_id = s.id)
+    and not exists (
+      select 1 from auth.webauthn_credentials k join public.digitais d on d.chave_id = k.id and d.arquivado_em is null
+      where k.user_id = s.user_id and k.xmin = m.xmin
+        and k.last_used_at between m.created_at - interval '1 minute' and m.created_at + interval '1 minute'
+    );
   perform interno.agendar_rotina('limpar-digital', '37 * * * *', 'select interno.limpar_digital()');
   return v_prazo;
 end;
