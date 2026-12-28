@@ -127,6 +127,19 @@ const DIRETORIA = [
   membro({ id: 'tesoureira-antiga' }),
   membro({ id: 'tesoureira-nova', documento_id: 'parcial-ficticia', nome: 'Tesoureira Fictícia Nova', inicio: '2026-12-20', substitui_id: 'tesoureira-antiga' }),
 ]
+/** O que a página confere: a eleição parcial ou o cargo acrescentado depois à mesma ata. */
+const CASOS = {
+  parcial: { doc: PARCIAL, documentos: [PARCIAL, PRINCIPAL], diretoria: DIRETORIA, grava: 'rpc/conferir_documento_igreja' },
+  acrescentado: {
+    doc: PRINCIPAL,
+    documentos: [PRINCIPAL],
+    diretoria: [
+      membro({ id: 'tesoureira-antiga' }),
+      membro({ id: 'secretario-novo', ordem: 2, cargo: 'Secretário', nome: 'Secretário Fictício', acrescentado_em: '2026-12-18T12:00:00Z', acrescentado_por: 'pessoa-ficticia', conferencia: 'pendente' }),
+    ],
+    grava: 'rpc/conferir_cargos_acrescentados',
+  },
+}
 
 describe('depois de decidir na página Conferir a diretoria, a volta (M1 do portão da #177)', () => {
   let m: Pagina
@@ -174,16 +187,16 @@ describe('depois de decidir na página Conferir a diretoria, a volta (M1 do port
     for (let i = 0; i < 30; i++) await new Promise<void>((pronto) => setImmediate(pronto))
   }
 
-  /** Abre a página da parcial, chegando com este estado de navegação (null: da fila ou de um link). */
-  function abrirAPagina(estado: unknown) {
-    Object.assign(m.endereco, { pathname: '/igrejas/conferir/documentos/diretoria/parcial-ficticia', params: { id: 'parcial-ficticia' }, state: estado })
+  /** Abre a página (sem dizer, a da parcial), chegando com este estado de navegação (null: da fila ou de um link). */
+  function abrirAPagina(estado: unknown, { doc, documentos, diretoria } = CASOS.parcial) {
+    Object.assign(m.endereco, { pathname: `${PAGINA}${doc.id}`, params: { id: doc.id }, state: estado })
     m.cargaPronta.atual = {
       situacao: 'ok',
       dados: {
-        doc: PARCIAL,
+        doc,
         igreja: { id: 'igreja-ficticia', nome: 'Igreja Fictícia Monte Sião' },
-        documentos: [PARCIAL, PRINCIPAL],
-        diretoria: DIRETORIA,
+        documentos,
+        diretoria,
         numeros: new Map(),
         nomes: new Map(),
         maxAnos: null,
@@ -273,4 +286,75 @@ describe('depois de decidir na página Conferir a diretoria, a volta (M1 do port
     assert.equal(ficha.includes('/igrejas/conferir/documentos/diretoria/'), false)
     assert.equal((ficha.match(/<ConferirNaPagina /g) ?? []).length, 2)
   })
+
+  // ---------- O "Recusar": o foco do teclado e o motivo em branco (#252) ----------
+  const DIGA = 'Para recusar, diga o motivo.'
+  const alertas = () => tela!.achar((n) => n.props.role === 'alert').map((n) => n.filhos.join(''))
+  for (const [nome, caso] of Object.entries(CASOS)) {
+    it(`${nome}: ao abrir "Recusar", o foco vai para o Motivo; ao cancelar, volta ao "Recusar", com o motivo guardado; ao chegar, ninguém o puxa`, async () => {
+      const t = abrirAPagina(null, caso)
+      assert.equal(t.foco, null)
+      t.tocar(t.botao('Recusar'))
+      await andar()
+      assert.equal(t.foco, 'Motivo *')
+      t.escrever(t.campo('Motivo'), 'O nome não está na ata.')
+      await andar()
+      t.tocar(t.botao('Cancelar'))
+      await andar()
+      assert.equal(t.foco, 'Recusar')
+      assert.equal(t.botoes('Conferir e aceitar').length, 1)
+      t.tocar(t.botao('Recusar'))
+      await andar()
+      assert.equal(t.campo('Motivo').props.value, 'O nome não está na ata.')
+      assert.deepEqual(gravou, [])
+    })
+
+    it(`${nome}: o motivo só com espaços não é enviado, e a tela e o campo dizem o que falta; com o motivo, envia uma vez`, async () => {
+      const t = abrirAPagina(null, caso)
+      t.tocar(t.botao('Recusar'))
+      await andar()
+      assert.equal(t.campo('Motivo').props['aria-invalid'], undefined)
+      t.escrever(t.campo('Motivo'), '     ')
+      await andar()
+      t.enter(t.campo('Motivo'))
+      await andar()
+      assert.deepEqual(gravou, [])
+      assert.deepEqual(alertas(), [DIGA])
+      assert.equal(t.foco, 'Motivo *')
+      const { 'aria-invalid': invalido, 'aria-describedby': descrito } = t.campo('Motivo').props
+      assert.equal(invalido, true)
+      assert.deepEqual(t.achar((n) => n.props.id === descrito).map((n) => n.props.role), ['alert'])
+      // cancelado, o aviso sai junto com o formulário
+      t.tocar(t.botao('Cancelar'))
+      await andar()
+      assert.deepEqual(alertas(), [])
+      t.tocar(t.botao('Recusar'))
+      await andar()
+      t.escrever(t.campo('Motivo'), ' O nome não está na ata. ')
+      await andar()
+      t.enter(t.campo('Motivo'))
+      await andar()
+      assert.deepEqual(gravou, [caso.grava])
+    })
+
+    it(`${nome}: com o motivo guardado, o Enter segurado no "Recusar" abre o formulário e não envia (#191)`, async () => {
+      const t = abrirAPagina(null, caso)
+      t.tocar(t.botao('Recusar'))
+      await andar()
+      t.escrever(t.campo('Motivo'), 'O nome não está na ata.')
+      await andar()
+      t.tocar(t.botao('Cancelar'))
+      await andar()
+      t.enter(t.botao('Recusar'))
+      await andar()
+      for (let i = 0; i < 5; i++) {
+        t.enter(t.campo('Motivo'), { segurada: true })
+        await andar()
+      }
+      assert.deepEqual(gravou, [])
+      t.enter(t.campo('Motivo'))
+      await andar()
+      assert.deepEqual(gravou, [caso.grava])
+    })
+  }
 })
