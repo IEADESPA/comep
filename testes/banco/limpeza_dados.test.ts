@@ -432,8 +432,17 @@ describe('A limpeza dos dados de quem saiu (#97)', () => {
 
     const avisosDe = async (chave: string) =>
       muitos<{ link: string; titulo: string; texto: string }>(`select link, titulo, texto from public.notificacoes where chave like '${chave}:%' and pessoa_id = $1`, [await pessoaDe(secretaria)])
-    const soltar = async (pessoa: string, qual: string | null) =>
-      (await um<{ r: { soltou: string; qual: string; ainda_segura: string[] } }>('select interno.soltar_limpeza($1, $2) as r', [pessoa, qual])).r
+    type Segura = { tipo: string; codigo: string; motivo: string }
+    type Solta = { soltou: string; qual: string; ainda_segura: string[]; abertas: Segura[] }
+    const soltar = async (pessoa: string, qual: string | null) => (await um<{ r: Solta }>('select interno.soltar_limpeza($1, $2) as r', [pessoa, qual])).r
+    /** Segura e devolve o código da guarda. */
+    const segurar = async (pessoa: string, motivo: string) => (await um<{ r: string }>('select interno.segurar_limpeza($1, $2) as r', [pessoa, motivo])).r
+    /** Recusado, sem estragar a transação do caso. */
+    async function recusa(acao: () => Promise<unknown>, esperado: RegExp) {
+      await db.exec('savepoint recusa')
+      await assert.rejects(acao(), esperado)
+      await db.exec('rollback to recusa')
+    }
     const recusasAConferir = () => muitos<{ pessoa_id: string; ficha: string; pedido_id: string }>('select pessoa_id, ficha, pedido_id from interno.limpeza_recusas_a_conferir()')
 
     for (const [quando, dias] of [['antes', -10], ['depois', 2]] as const)
@@ -457,7 +466,7 @@ describe('A limpeza dos dados de quem saiu (#97)', () => {
           const ditos = JSON.stringify([avisos, await avisosDe('limpeza-presa'), e])
           for (const x of [...a.segredos, 'Fictício', 'processo']) assert.ok(!ditos.includes(x), x)
           // conferida, a lei não manda guardar: alguém solta, e a rodada seguinte apaga, sem aviso novo
-          assert.deepEqual(await soltar(a.id, 'recusa'), { soltou: 'recusa', qual: caso.pedido_id, ainda_segura: ['prazo'] })
+          assert.deepEqual(await soltar(a.id, 'recusa'), { soltou: 'recusa', qual: caso.pedido_id, ainda_segura: ['prazo'], abertas: [] })
           assert.deepEqual([await impedimentos(a.id), await recusasAConferir()], [[], []])
           assert.equal((await rodar(4001)).apagadas, 1)
           assert.deepEqual(await dadosDe(a.id), {})
@@ -465,30 +474,86 @@ describe('A limpeza dos dados de quem saiu (#97)', () => {
         })
       })
 
-    it('solta uma coisa de cada vez: encerrar a guarda não solta a recusa, nem uma recusa solta a outra; sem dizer qual, só diz o que segura', async () => {
+    it('duas guardas na mesma ficha, cada uma com o seu motivo: soltar uma deixa a outra, e nada se apaga enquanto houver uma', async () => {
       await seFosse(async () => {
-        await db.query('select interno.segurar_limpeza($1, $2)', [a.id, 'Outro processo (fictício)'])
+        const [g1, g2] = [await segurar(a.id, 'Processo A (fictício)'), await segurar(a.id, 'Processo B (fictício)')]
+        assert.notEqual(g1, g2)
+        const abertas = () => muitos('select id, motivo from interno.limpeza_guardas where pessoa_id = $1 and arquivado_em is null order by motivo', [a.id])
+        const [A, B] = [{ id: g1, motivo: 'Processo A (fictício)' }, { id: g2, motivo: 'Processo B (fictício)' }]
+        assert.deepEqual(await abertas(), [A, B])
+        const asDuas = `(?=.*${g1} \\(Processo A \\(fictício)(?=.*${g2} \\(Processo B \\(fictício)`
+        // sem dizer qual das duas, recusa e lista as duas, com o código e o motivo
+        await recusa(() => soltar(a.id, 'guarda'), new RegExp(`mais de uma${asDuas}`))
+        await recusa(() => soltar(a.id, null), new RegExp(`Diga o que soltar${asDuas}`))
+        assert.deepEqual(await abertas(), [A, B])
+        // o processo A acabou: só a guarda dele sai, e a resposta diz qual ficou
+        assert.deepEqual(await soltar(a.id, g1), {
+          soltou: 'guarda', qual: A.motivo, ainda_segura: ['prazo', 'guarda'], abertas: [{ tipo: 'guarda', codigo: g2, motivo: B.motivo }],
+        })
+        await recusa(() => soltar(a.id, g1), new RegExp(`Seguram esta pessoa hoje: guarda ${g2}`))
+        await ligar()
+        assert.deepEqual([await impedimentos(a.id), (await rodar(60)).apagadas], [['guarda'], 0])
+        // com uma só, "guarda" basta
+        assert.deepEqual(await soltar(a.id, 'guarda'), { soltou: 'guarda', qual: B.motivo, ainda_segura: ['prazo'], abertas: [] })
+        assert.equal((await rodar(61)).apagadas, 1)
+      })
+    })
+
+    it('segurar duas vezes pelo mesmo motivo avisa que já há uma guarda; encerrada, o mesmo motivo pode voltar', async () => {
+      await seFosse(async () => {
+        const g = await segurar(a.id, 'Processo A (fictício)')
+        await recusa(() => segurar(a.id, ' Processo A (fictício) '), new RegExp(`Já há uma guarda aberta com este motivo: ${g}`))
+        await soltar(a.id, g)
+        assert.notEqual(await segurar(a.id, 'Processo A (fictício)'), g)
+      })
+    })
+
+    it('solta uma coisa de cada vez: encerrar a guarda não solta a recusa, nem uma recusa solta a outra; a recusa certa fica registrada, uma vez só', async () => {
+      await seFosse(async () => {
+        const g = await segurar(a.id, 'Outro processo (fictício)')
         await direto(recusada(antes), [a.id])
         await direto(recusada(depois), [a.id])
-        // segurar de novo também não conta como conferir a recusa
-        await db.query('select interno.segurar_limpeza($1, $2)', [a.id, 'Outro processo, com o motivo corrigido (fictício)'])
         assert.deepEqual(await impedimentos(a.id), ['guarda', 'recusa'])
         const [r1, r2] = (await recusasAConferir()).map((x) => x.pedido_id)
-        await db.exec('savepoint s')
-        for (const qual of [null, 'tudo', 'perfil']) {
-          await assert.rejects(soltar(a.id, qual), /guarda ou recusa.*Seguram esta pessoa hoje: guarda, recusa/)
-          await db.exec('rollback to s')
-        }
-        assert.deepEqual(await soltar(a.id, 'guarda'), { soltou: 'guarda', qual: 'Outro processo, com o motivo corrigido (fictício)', ainda_segura: ['prazo', 'recusa'] })
+        for (const qual of [null, 'tudo', 'perfil', a.id])
+          await recusa(() => soltar(a.id, qual), new RegExp(`Diga o que soltar.*Seguram esta pessoa hoje: guarda ${g}.*recusa ${r1}.*recusa ${r2}`))
+        await recusa(() => soltar(b.id, r1), /não está segura/)
+        const deRecusa = (codigo: string) => ({ tipo: 'recusa', codigo, motivo: 'exclusão recusada por conferir' })
+        assert.deepEqual(await soltar(a.id, 'guarda'), {
+          soltou: 'guarda', qual: 'Outro processo (fictício)', ainda_segura: ['prazo', 'recusa'], abertas: [deRecusa(r1), deRecusa(r2)],
+        })
         await ligar()
         assert.equal((await rodar(60)).apagadas, 0)
-        assert.deepEqual(await soltar(a.id, 'recusa'), { soltou: 'recusa', qual: r1, ainda_segura: ['prazo', 'recusa'] })
+        // com duas, "recusa" não escolhe por ninguém: solta-se a que foi conferida, e a outra continua segurando
+        await recusa(() => soltar(a.id, 'recusa'), new RegExp(`mais de uma.*${r1}.*${r2}`))
+        assert.deepEqual(await soltar(a.id, r2), { soltou: 'recusa', qual: r2, ainda_segura: ['prazo', 'recusa'], abertas: [deRecusa(r1)] })
         assert.equal((await rodar(61)).apagadas, 0)
-        await db.exec('savepoint s2')
-        await assert.rejects(soltar(a.id, 'guarda'), /Seguram esta pessoa hoje: recusa\./)
-        await db.exec('rollback to s2')
-        assert.deepEqual(await soltar(a.id, 'recusa'), { soltou: 'recusa', qual: r2, ainda_segura: ['prazo'] })
+        await recusa(() => soltar(a.id, r2), new RegExp(`Seguram esta pessoa hoje: recusa ${r1}`))
+        await recusa(() => soltar(a.id, 'guarda'), /Diga o que soltar/)
+        await recusa(
+          () => db.query("insert into interno.limpeza_guardas (pessoa_id, motivo, pedido_id, arquivado_em) values ($1, 'De novo (fictício)', $2, now())", [a.id, r2]),
+          /limpeza_guardas_pedido/,
+        )
+        assert.deepEqual(await soltar(a.id, 'recusa'), { soltou: 'recusa', qual: r1, ainda_segura: ['prazo'], abertas: [] })
         assert.equal((await rodar(62)).apagadas, 1)
+      })
+    })
+
+    it('um aviso que não pode ser escrito não derruba a rodada: os outros casos seguem, e a falha aparece', async () => {
+      await seFosse(async () => {
+        const c = await pessoa()
+        const d = await pessoa()
+        await direto(`insert into public.termo_aceites (termo_id, pessoa_id, aceito_em, dado_sensivel) values (gen_random_uuid(), $1, now() + interval '3 days', true)`, [a.id])
+        await segurar(d.id, 'Processo em andamento (fictício)')
+        // a pessoa mudou entre a fila e o texto: o motivo da volta vem vazio
+        await db.exec(`create or replace function interno.limpeza_voltas_a_conferir() returns table (pessoa_id uuid, ficha text, sinal text, em timestamptz)
+          language sql stable set search_path = '' as $$ select null::uuid, null::text, null::text, null::timestamptz where false $$`)
+        await ligar()
+        const r = await rodar(40)
+        assert.deepEqual([r.apagadas, r.falhas, r.presas], [1, 1, 2])
+        assert.deepEqual([await dadosDe(c.id), Object.keys(await dadosDe(a.id)).length > 0], [{}, true])
+        assert.deepEqual((await avisosDe('limpeza-presa')).map((x) => x.link), [`/ministros/${d.id}`])
+        assert.match((await avisosDe('limpeza-falhou'))[0].texto, /não terminou para 1 pessoa/)
       })
     })
 
@@ -511,16 +576,10 @@ describe('A limpeza dos dados de quem saiu (#97)', () => {
       })
     })
 
-    it('segurar por um motivo da lei e soltar: só com o motivo escrito, e uma guarda por pessoa', async () => {
+    it('segurar por um motivo da lei: só com o motivo escrito', async () => {
       await seFosse(async () => {
-        await db.query('select interno.segurar_limpeza($1, $2)', [a.id, 'Processo em andamento (fictício)'])
-        assert.deepEqual(await impedimentos(a.id), ['guarda'])
-        assert.deepEqual(await soltar(a.id, 'guarda'), { soltou: 'guarda', qual: 'Processo em andamento (fictício)', ainda_segura: ['prazo'] })
-        assert.deepEqual(await impedimentos(a.id), [])
-        await db.exec('savepoint s')
-        await assert.rejects(soltar(a.id, 'guarda'), /não está segura/)
-        await db.exec('rollback to s')
-        await assert.rejects(db.query('select interno.segurar_limpeza($1, $2)', [a.id, ' ']), erroComCodigo('P0001'))
+        await recusa(() => soltar(a.id, 'guarda'), /não está segura/)
+        await assert.rejects(segurar(a.id, ' '), erroComCodigo('P0001'))
       })
     })
 
