@@ -135,13 +135,15 @@ Se quem pediu presidia a igreja do ministro e não preside mais, a tela avisa. R
 
 ## Responder "Quem preside a igreja?"
 
-O aviso aparece no **Início** e na ficha da igreja, em **Diretoria**, quando uma eleição deixou dúvida.
+O aviso aparece no **Início** e na ficha da igreja, em **Diretoria**, quando a ata conferida deixou dúvida. Pode ser a da eleição de um cargo ou a da diretoria toda.
 
 1. Confira na ata ou com a igreja.
 2. Se é a mesma pessoa, toque em **Continua com** (o botão termina com o nome). Escreva como você conferiu e toque em **Sim, continua com**.
 3. Se mudou, toque em **Mudou de presidente** e siga o que a tela diz. Depois de desmarcar quem saiu, o aviso some: falta ainda marcar o novo presidente.
 
-**O que acontece:** nada muda sozinho. O acesso fica com quem já tinha até alguém acertar.
+**O que acontece:** o acesso não muda sozinho. Ele fica com quem já tinha até alguém acertar.
+
+**Quando o aviso some sozinho:** chegou a ata da diretoria toda com o mesmo presidente, escolhido na lista de ministros, e quem conferiu foi outra pessoa.
 
 ## Ligar um ministro "em regularização" a uma igreja
 

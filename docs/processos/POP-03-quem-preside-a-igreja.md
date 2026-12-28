@@ -2,7 +2,7 @@
 
 - **Dono do processo:** a definir pela coordenação. **Quem executa:** secretaria ou presidência. **Substituto:** a definir pela coordenação.
 - **Objetivo:** não deixar o acesso de presidente da igreja com quem já deixou o cargo.
-- **Quando:** a ata de uma eleição parcial não deixa claro se quem preside mudou. O Início mostra "Quem preside a igreja …?".
+- **Quando:** a ata de uma eleição parcial não deixa claro se quem preside mudou, ou a ata da diretoria toda traz outro presidente. O Início mostra "Quem preside a igreja …?".
 - **Prazo:** **7 dias, contados da posse escrita na ata**, e não do dia em que a pendência apareceu. Uma posse antiga já chega em atraso.
 - **Entradas:** a ata conferida e o cadastro de quem tem o acesso hoje.
 
@@ -27,11 +27,13 @@
 | Situação | O que fazer |
 | --- | --- |
 | Passou do prazo | nada muda sozinho: o acesso continua com quem tem. A quem levar o atraso: a definir pela coordenação |
-| Chegou outra ata da mesma igreja | a pendência passa a mostrar a posse mais nova. Confira de novo |
+| Chegou outra ata da mesma igreja | se ela também deixa dúvida, a pendência passa a mostrar a posse mais nova. Confira de novo |
+| Chegou a ata da diretoria toda com o mesmo presidente | a pendência fecha sozinha se ele foi escolhido na lista de ministros e quem conferiu a ata foi outra pessoa. Se o nome foi escrito à mão, acerte você |
+| A ata da diretoria toda não tem o cargo de presidente | o sistema não abre nem fecha a pendência. Veja na ata quem preside e, se mudou, acerte nas fichas dos ministros |
 | O eleito ainda não é associado | ele faz o pedido de associação ([POP 01](POP-01-pedido-de-associacao.md)). Na ficha de quem saiu, toque em **Desmarcar presidente da igreja**. A igreja fica sem o acesso até o novo presidente se associar |
 | A igreja discorda sobre quem preside | não decida pela igreja. Leve à presidência do COMEP |
 | Confirmou a pessoa errada | corrija a marca nas fichas dos ministros |
 
 - **Saídas:** o acesso com a pessoa certa e a pendência fechada.
 - **Indicador (proposta):** pendências em atraso no fim do mês.
-- **Manual:** [secretaria](../manual/secretaria.md). **Última revisão:** 22/12/2026 (minuta).
+- **Manual:** [secretaria](../manual/secretaria.md). **Última revisão:** 28/12/2026 (minuta).
