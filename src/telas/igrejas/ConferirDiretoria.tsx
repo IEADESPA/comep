@@ -8,7 +8,7 @@
 // no alto (à fila, ou à ficha de onde a pessoa veio: R7 da rodada 160), sem o "Ao aceitar" do lado, e os dois botões numa linha. Na parcial do cargo de presidente, o "Ao
 // aceitar" diz o que acontece com o acesso de presidente da igreja (N16 da #147; o banco decide). Decidido, volta para a
 // ficha da igreja quando a pessoa veio de lá (o "Conferir" da ficha leva a origem; M1 do portão da #177); senão, para a fila.
-import { useState, type ReactNode } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { Aviso, Mensagem, MostrarCarga } from '../../componentes/Basicos'
 import { Icone, Ladrilho, type NomeIcone } from '../../componentes/Icone'
@@ -33,6 +33,7 @@ import {
 import { useCarregar } from '../../estado/useCarregar'
 import { useUmaVez } from '../../estado/useUmaVez'
 import { formatarData, formatarDataDeInstante } from '../../utilitarios/formatos'
+import { semEnterSegurado } from '../../utilitarios/teclado'
 import { AtaDoSistema, FaixaDoResultado } from './componentes'
 import {
   aoAceitarAParcial,
@@ -191,13 +192,18 @@ function JaConferido({ cabecalho }: { cabecalho: ReactNode }) {
   )
 }
 
+const DIGA_O_MOTIVO = 'Para recusar, diga o motivo.'
+
 /** "Recusar" (com o motivo) e "Conferir e aceitar", embaixo do cartão. */
 function Decisao({ aoDecidir, rotulo }: { aoDecidir: (aceito: boolean, motivo: string) => Promise<{ erro: string | null }>; rotulo: string }) {
   const navigate = useNavigate()
   const { state } = useLocation()
-  const [recusando, setRecusando] = useState(false)
+  // `false` é a volta do "Cancelar", que devolve o foco ao "Recusar"; `null`, a primeira vez na tela, que não mexe no foco
+  const [recusando, setRecusando] = useState<boolean | null>(null)
   const [motivo, setMotivo] = useState('')
   const [erro, setErro] = useState<string | null>(null)
+  const idErro = useId()
+  const semMotivo = erro === DIGA_O_MOTIVO
   const [enviando, umaVez] = useUmaVez()
   const decidir = (aceito: boolean) =>
     umaVez(async () => {
@@ -208,10 +214,10 @@ function Decisao({ aoDecidir, rotulo }: { aoDecidir: (aceito: boolean, motivo: s
     })
   return (
     <>
-      <Mensagem erro={erro} />
+      <Mensagem erro={erro} id={idErro} />
       {!recusando ? (
         <div className="acoes conferir-diretoria-acoes">
-          <button type="button" className="botao botao-secundario" disabled={enviando} onClick={() => setRecusando(true)}>
+          <button type="button" className="botao botao-secundario" disabled={enviando} autoFocus={recusando === false} onClick={() => setRecusando(true)}>
             Recusar
           </button>
           <button type="button" className="botao" disabled={enviando} onClick={() => void decidir(true)}>
@@ -222,20 +228,39 @@ function Decisao({ aoDecidir, rotulo }: { aoDecidir: (aceito: boolean, motivo: s
         <form
           className="bloco"
           aria-label="Recusar a mudança da diretoria"
+          onKeyDown={semEnterSegurado}
           onSubmit={(e) => {
             e.preventDefault()
+            // só com espaços, passa pelo navegador (o minLength conta os espaços)
+            if (motivo.trim().length < 3) return setErro(DIGA_O_MOTIVO)
             void decidir(false)
           }}
         >
           <label>
             Motivo *
-            <input required minLength={3} maxLength={500} value={motivo} onChange={(e) => setMotivo(e.target.value)} />
+            <input
+              required
+              minLength={3}
+              maxLength={500}
+              autoFocus
+              aria-invalid={semMotivo || undefined}
+              aria-describedby={semMotivo ? idErro : undefined}
+              value={motivo}
+              onChange={(e) => setMotivo(e.target.value)}
+            />
           </label>
           <span className="acoes-item">
             <button type="submit" className="botao botao-perigo-cheio" disabled={enviando}>
               Recusar
             </button>
-            <button type="button" className="botao-texto" onClick={() => setRecusando(false)}>
+            <button
+              type="button"
+              className="botao-texto"
+              onClick={() => {
+                setRecusando(false)
+                if (semMotivo) setErro(null)
+              }}
+            >
               Cancelar
             </button>
           </span>
