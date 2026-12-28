@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
-import { Aviso, Carregando, Mensagem, MostrarCarga } from '../../componentes/Basicos'
+import { Aviso, Carregando, Mensagem, MensagemNoCartao, MostrarCarga } from '../../componentes/Basicos'
 import { Icone, Ladrilho, type NomeIcone } from '../../componentes/Icone'
 import { ListaDeParecidos } from '../../componentes/Parecidos'
 import type { Parecido } from '../../dados/associados'
@@ -65,9 +65,10 @@ import { PassosEmTrilho } from '../pedido/PassosDoPedido'
 //   4. aprovado: o número, o recado (ele vê) e a anotação interna (só a secretaria e a presidência);
 //   5. depois de 10/12 (o fim da carga inicial): o caminho do estatuto, com a assembleia.
 
-type Retorno = { sucesso?: string; erro?: string }
+/** `noCartao`: o erro aparece no cartão do botão tocado, e não no alto da página */
+type Retorno = { sucesso?: string; erro?: string; noCartao?: boolean }
 /** Mostra o resultado da ação e, dando certo, busca de novo; devolve se deu certo. */
-type Concluir = (r: { erro: string | null }, sucesso: string) => boolean
+type Concluir = (r: { erro: string | null }, sucesso: string, noCartao?: boolean) => boolean
 
 const SEGUNDOS_PARA_ATUALIZAR = 15
 const RECADO_DE_BOAS_VINDAS = 'Seja bem-vindo ao COMEP!'
@@ -506,8 +507,8 @@ function Detalhe({ id }: { id: string }) {
     })
   })
 
-  const concluir: Concluir = (r, sucesso) => {
-    setRetorno(r.erro !== null ? { erro: r.erro } : { sucesso })
+  const concluir: Concluir = (r, sucesso, noCartao) => {
+    setRetorno(r.erro !== null ? { erro: r.erro, noCartao } : { sucesso })
     if (r.erro === null) recarregar()
     return r.erro === null
   }
@@ -561,7 +562,7 @@ function Detalhe({ id }: { id: string }) {
           if (params.get('vista') === 'igreja' && !pedido.igreja_id && pedido.igreja_informada) {
             return <VistaIgreja {...props} escolha={escolha} aoEscolher={setEscolha} aoContinuar={() => verIgreja(false)} />
           }
-          return <Conferir {...props} escolha={escolha} aoLigarIgreja={() => verIgreja(true)} />
+          return <Conferir {...props} escolha={escolha} aoLigarIgreja={() => verIgreja(true)} aoLimpar={() => setRetorno({})} />
         }}
       </MostrarCarga>
     </div>
@@ -656,7 +657,14 @@ const nomeParaOCandidato = (item: ItemPedido) => ITENS_DO_PEDIDO.find((i) => i.c
 
 const itensRecusados = (p: Pedido) => p.itens.filter((i) => i.situacao === 'recusado')
 
-function Conferir({ dados, retorno, concluir, escolha, aoLigarIgreja }: PropsVista & { escolha: EscolhaIgreja | null; aoLigarIgreja: () => void }) {
+function Conferir({
+  dados,
+  retorno,
+  concluir,
+  escolha,
+  aoLigarIgreja,
+  aoLimpar,
+}: PropsVista & { escolha: EscolhaIgreja | null; aoLigarIgreja: () => void; aoLimpar: () => void }) {
   const { pedido, fimDaCarga } = dados
   const eu = useMinhaPessoa()
   const [voltando, setVoltando] = useState<ItemPedido | 'escolher' | null>(null)
@@ -668,7 +676,7 @@ function Conferir({ dados, retorno, concluir, escolha, aoLigarIgreja }: PropsVis
     <>
       <TopoDaVista titulo="Conferir o pedido" />
       <CabecalhoDoPedido pedido={pedido} comVoce={editavel && eu !== null && quemConfere(pedido) === eu} />
-      <Mensagem sucesso={retorno.sucesso} erro={retorno.erro} />
+      <Mensagem sucesso={retorno.sucesso} erro={retorno.noCartao ? null : retorno.erro} />
       <div className="conferir-colunas">
         <div className="conferir-principal">
           <section className="bloco itens-conferir" aria-label="O que ele mandou">
@@ -701,9 +709,15 @@ function Conferir({ dados, retorno, concluir, escolha, aoLigarIgreja }: PropsVis
           </span>
         </div>
         {cargaAberta ? (
-          <CartaoAprovar dados={dados} igrejaId={igrejaId} escolha={escolha} concluir={concluir} />
+          <CartaoAprovar dados={dados} igrejaId={igrejaId} escolha={escolha} concluir={concluir} aoLimpar={aoLimpar} />
         ) : (
-          <CartaoMandarParaAgo dados={dados} igrejaId={igrejaId} concluir={concluir} />
+          <CartaoMandarParaAgo
+            dados={dados}
+            igrejaId={igrejaId}
+            erro={retorno.noCartao ? retorno.erro : null}
+            concluir={(r, sucesso) => concluir(r, sucesso, true)}
+            aoLimpar={aoLimpar}
+          />
         )}
       </div>
       {editavel && (
@@ -953,7 +967,19 @@ function TirarMarcaDePresidente({ pedido, concluir }: { pedido: Pedido; concluir
  * num passo só, como associado anterior ao sistema (Art. 7º, a), sem a AGO e sem a taxa de inscrição. O banco confere
  * tudo de novo (aprovar_na_carga_inicial) e dá o nº na ordem das aprovações. Depois, o recado e a anotação.
  */
-function CartaoAprovar({ dados, igrejaId, escolha, concluir }: { dados: DadosDoPedido; igrejaId: string; escolha: EscolhaIgreja | null; concluir: Concluir }) {
+function CartaoAprovar({
+  dados,
+  igrejaId,
+  escolha,
+  concluir,
+  aoLimpar,
+}: {
+  dados: DadosDoPedido
+  igrejaId: string
+  escolha: EscolhaIgreja | null
+  concluir: Concluir
+  aoLimpar: () => void
+}) {
   const { pedido, fimDaCarga, proximo, prazo } = dados
   const [recado, setRecado] = useState(RECADO_DE_BOAS_VINDAS)
   const [anotacao, setAnotacao] = useState('')
@@ -979,6 +1005,7 @@ function CartaoAprovar({ dados, igrejaId, escolha, concluir }: { dados: DadosDoP
         concluir(achados, '')
         return
       }
+      aoLimpar()
       setParecidos(achados.dados)
       // sem a leitura nova, fica o número de quando a tela abriu (o banco dá o certo na aprovação, e o aviso diz qual)
       setProximoNaHora(proximoDeAgora.erro === null ? proximoDeAgora.dados : null)
@@ -1082,7 +1109,19 @@ function JaExisteNoCadastro({ parecidos, children }: { parecidos: Parecido[]; ch
 }
 
 /** Depois da carga inicial: a secretaria confere, aprova os itens e manda para a Assembleia Ordinária (Art. 7º). */
-function CartaoMandarParaAgo({ dados, igrejaId, concluir }: { dados: DadosDoPedido; igrejaId: string; concluir: Concluir }) {
+function CartaoMandarParaAgo({
+  dados,
+  igrejaId,
+  erro,
+  concluir,
+  aoLimpar,
+}: {
+  dados: DadosDoPedido
+  igrejaId: string
+  erro?: string | null
+  concluir: Concluir
+  aoLimpar: () => void
+}) {
   const { pedido, fimDaCarga } = dados
   // quem já está no cadastro com o mesmo nome, e-mail ou telefone (#255): com alguém, a tela avisa antes de mandar
   const [parecidos, setParecidos] = useState<Parecido[]>([])
@@ -1105,6 +1144,7 @@ function CartaoMandarParaAgo({ dados, igrejaId, concluir }: { dados: DadosDoPedi
           return
         }
         if (achados.dados.length > 0) {
+          aoLimpar()
           setParecidos(achados.dados)
           return
         }
@@ -1169,6 +1209,7 @@ function CartaoMandarParaAgo({ dados, igrejaId, concluir }: { dados: DadosDoPedi
         </div>
       )}
       {impedimento && <p className="aviso-campo">{impedimento}</p>}
+      <MensagemNoCartao erro={erro} />
     </section>
   )
 }

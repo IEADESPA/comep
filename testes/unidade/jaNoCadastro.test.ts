@@ -152,4 +152,18 @@ describe('mandar para a assembleia quem já está no cadastro (#255)', () => {
     assert.match(tela.texto(), /Já existe no cadastro/)
     assert.equal(tela.achar((n) => n.props.role === 'alert').length, 0, 'o erro da tentativa anterior ficou na tela')
   })
+
+  it('na carga inicial também: o erro da busca que falhou some quando a nova dá certo', async () => {
+    tela.desmontar()
+    const carga = m.cargaPronta.atual as { situacao: 'ok'; dados: object }
+    m.cargaPronta.atual = { ...carga, dados: { ...carga.dados, fimDaCarga: '2099-12-31' } }
+    tela = m.montarTela(h(m.DetalheInscricao))
+    for (const [quem, alertas] of [[null, 1], [[parecido()], 0]] as const) {
+      achados = quem && [...quem]
+      tela.tocar(tela.botao('Aprovar como associado'))
+      await andar()
+      assert.equal(tela.achar((n) => n.props.role === 'alert').length, alertas)
+    }
+    assert.match(tela.texto(), /Já existe no cadastro/)
+  })
 })
