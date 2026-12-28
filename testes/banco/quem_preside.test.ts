@@ -10,7 +10,8 @@
 //   - só a secretaria e a presidência do COMEP veem e acertam, com o mesmo erro para a pendência que existe e a que não existe.
 // #254 (28/12/2026, migração 20261228150000): a mesma pendência na ata da diretoria toda. Abre quando a ata traz outro
 // presidente; fecha quando a ata em vigor traz, ligado ao cadastro, quem já tem o acesso e quem conferiu foi outra pessoa.
-// O acesso nunca muda sozinho.
+// O acesso nunca muda sozinho. O cargo de nome composto ("Presidente e Pastor Titular") abre, mas não fecha; e a ata do mandato que
+// ainda vai começar só é conferida no dia da posse, pela rotina da madrugada (portão de 28/12/2026).
 
 import type { PGlite } from '@electric-sql/pglite'
 import assert from 'node:assert/strict'
@@ -282,7 +283,7 @@ describe('#160: a dúvida sobre quem preside a igreja vira pendência da secreta
       // quem abriu a tela com a primeira não acerta a segunda, que não viu
       for (const mostrada of [primeira.documento_id, null]) {
         await assert.rejects(continua(secretaria, primeira.id, COMO, mostrada), (e: Error & { code?: string }) => {
-          assert.equal(`${e.code} ${e.message}`, 'P0001 Chegou outra eleição parcial desta igreja, e esta pendência mudou. Confira de novo.')
+          assert.equal(`${e.code} ${e.message}`, 'P0001 Chegou outra ata desta igreja, e esta pendência mudou. Confira de novo.')
           return true
         })
       }
@@ -780,21 +781,161 @@ describe('#160: a dúvida sobre quem preside a igreja vira pendência da secreta
         assert.deepEqual(await linhas(c.ig), [])
       })
 
-      it('o mandato seguinte, mandado antes: com outro presidente abre, com o prazo contado da posse; com o mesmo, não fecha a de hoje', async () => {
-        const c = await igrejaCom('Seguinte')
-        await ataNova(c, [{ cargo: 'Presidente', nome: ADAO }], { posseEm: 30 })
-        assert.deepEqual((await pendencias(c.ig)).map((d) => [d.posse, d.prazo]), [[somar(hoje, 30), somar(hoje, 37)]])
-        const aberta = await cenario('SeguinteAberta')
-        await ataNova(aberta, [{ cargo: 'Presidente', pessoa_id: pessoa[aberta.pastor] }], { posseEm: 30 })
-        assert.equal((await pendencias(aberta.ig)).length, 1)
-      })
-
       it('o cargo de presidente acrescentado depois à mesma ata não abre', async () => {
         const c = await igrejaCom('Acrescenta')
         const ata = await ataNova(c, [])
         await chamar(secretaria, 'select public.acrescentar_cargos($1, $2::jsonb)', [ata, JSON.stringify({ diretoria: [linhaDe({ cargo: 'Presidente', nome: ADAO }, -1)], pela_secretaria: true })])
         assert.equal((await um<{ n: number }>("select count(*)::int as n from public.igreja_diretoria where documento_id = $1 and cargo = 'Presidente'", [ata])).n, 1)
         assert.deepEqual(await linhas(c.ig), [])
+      })
+    })
+
+    // -----------------------------------------------------------------
+    // O cargo de nome composto (importante 1 do portão): abrir nunca muda o acesso; não abrir pode esconder a troca
+    // -----------------------------------------------------------------
+    describe('o cargo que pode ser o de presidente, escrito de outro jeito', () => {
+      const PODE = [
+        'Presidente', 'PRESIDENTA', 'Pastor Presidente', 'Presidente da Igreja Fictícia', 'Presidente e Pastor Titular', 'Pastor Titular e Presidente',
+        'Presidente/Pastor', 'Pastor-Presidente e Fundador', 'Presidente Executivo', 'Presidente do Conselho', '1º Presidente', 'Presidente em exercício',
+        'Presidente interino', 'Pres. e Pr. titular', 'Presidente (a)', 'Presidente do Ministério Fictício', 'Presidente da Comissão Executiva',
+        'Presidente e Vice-presidente do Conselho Fiscal', 'Membro do Conselho Fiscal e Presidente', 'Vice-presidente e Presidente em exercício',
+      ]
+      const NAO_PODE = [
+        'Vice-presidente', '1º Vice-Presidente', 'Vice Pastor Presidente', 'Vice-Pres.', 'Vice-presidente Executivo', 'Presidente de honra', 'Presidente Honorário',
+        'Pastor Presidente Emérito', 'Presidente Jubilado', 'Ex-presidente', 'Ex-Pastor Presidente', 'Presidente suplente', 'Suplente do Presidente',
+        'Secretária do Presidente', 'Presidente do Conselho Fiscal', 'Presidenta do Cons. Fiscal', 'Conselho Fiscal - Presidente', 'Presidente da Comissão Eleitoral',
+        'Presidente da Mocidade', 'Presidente da associação de jovens', 'Presidente da União Feminina', 'Presidente do Departamento Infantil',
+        'Presidente do Círculo de Oração', 'Presidente do grupo de senhoras', 'Pastor titular', 'Dirigente', 'Secretário da presidência', '', null,
+      ]
+
+      it('a lista dos que abrem e a dos que ficam de fora', async () => {
+        const quais = async (cargos: (string | null)[]) =>
+          (await db.query<{ c: string | null }>('select c from unnest($1::text[]) with ordinality u(c, i) where interno.pode_ser_cargo_de_presidente(c) order by i', [cargos])).rows.map((r) => r.c)
+        assert.deepEqual(await quais(PODE), PODE)
+        assert.deepEqual(await quais(NAO_PODE), [])
+      })
+
+      it('com outra pessoa num cargo assim, abre; o acesso não muda. Os que ficam de fora não abrem', async () => {
+        for (const [i, cargo] of ['Presidente e Pastor Titular', 'Presidente em exercício'].entries()) {
+          const c = await igrejaCom(`Composto${i}`)
+          await ataNova(c, [{ cargo, nome: ADAO }])
+          assert.deepEqual((await pendencias(c.ig)).map((d) => [d.cargo, d.eleito]), [[cargo, ADAO]])
+          assert.deepEqual(await quemPreside(c.ig), [c.nome])
+        }
+        const fora = await igrejaCom('CompostoFora')
+        await ataNova(fora, [
+          { cargo: 'Presidente', pessoa_id: pessoa[fora.pastor] },
+          ...['1º Vice-presidente', 'Presidente de honra', 'Presidente do Conselho Fiscal'].map((cargo) => ({ cargo, nome: ADAO })),
+        ])
+        assert.deepEqual(await linhas(fora.ig), [])
+      })
+
+      it('com quem tem o acesso num cargo assim, não fecha: só o cargo escrito como presidente confirma', async () => {
+        const c = await cenario('CompostoDele')
+        await ataNova(c, [{ cargo: 'Presidente e Pastor Titular', pessoa_id: pessoa[c.pastor] }])
+        assert.equal((await pendencias(c.ig)).length, 1)
+      })
+
+      it('a ata com o "Presidente" e um cargo composto, os dois de outras pessoas: a pergunta mostra o "Presidente"', async () => {
+        const c = await igrejaCom('CompostoOrdem')
+        await ataNova(c, [{ cargo: 'Presidente do Conselho', nome: 'Outro Fictício do Conselho' }, { cargo: 'Presidente', nome: ADAO }])
+        assert.deepEqual((await pendencias(c.ig)).map((d) => d.eleito), [ADAO])
+      })
+    })
+
+    // -----------------------------------------------------------------
+    // O mandato que ainda vai começar (importante 2 do portão): a ata é conferida no dia da posse, com quem tem o acesso nesse dia
+    // -----------------------------------------------------------------
+    describe('a ata do mandato que ainda vai começar', () => {
+      const rotina = async () => (await um<{ n: number }>('select interno.conferir_quem_preside_na_posse() as n')).n
+      const espera = async (doc: string) => (await um<{ d: string | null }>('select conferir_quem_preside_em::text as d from public.igreja_documentos where id = $1', [doc])).d
+      /** Passam os dias: a ata que tomaria posse daqui a 30 dias toma posse hoje. */
+      const chegaAPosse = async (doc: string, dias = 30) => {
+        await db.query('update public.igreja_diretoria set inicio = inicio - $2::int where documento_id = $1', [doc, dias])
+        await db.query('update public.igreja_documentos set valido_de = valido_de - $2::int, conferir_quem_preside_em = conferir_quem_preside_em - $2::int where id = $1', [doc, dias])
+      }
+      const presidir = (p: string, ig: string, sim: boolean) => chamar(secretaria, 'update public.vinculos_igreja set pastor_presidente = $3 where pessoa_id = $1 and igreja_id = $2', [pessoa[p], ig, sim])
+
+      it('com outro presidente: antes da posse, nenhuma pergunta e nada a responder; no dia, ela abre com os 7 dias inteiros', async () => {
+        for (const pelaIgreja of [false, true]) {
+          const c = await igrejaCom(`Seguinte${pelaIgreja}`)
+          const doc = await ataNova(c, [{ cargo: 'Presidente e Pastor Titular', nome: ADAO }], { posseEm: 30, pelaIgreja })
+          assert.equal(await espera(doc), somar(hoje, 30))
+          await rotina()
+          assert.deepEqual(await linhas(c.ig), [])
+          await chegaAPosse(doc)
+          assert.equal(await rotina(), 1)
+          assert.deepEqual((await pendencias(c.ig)).map((d) => [d.documento_id, d.eleito, d.posse, d.prazo]), [[doc, ADAO, hoje, somar(hoje, 7)]])
+          assert.deepEqual(await quemPreside(c.ig), [c.nome])
+          // respondida, não volta na noite seguinte
+          await continua(secretaria, (await pendencias(c.ig))[0].id)
+          assert.equal(await espera(doc), null)
+          assert.equal(await rotina(), 0)
+          assert.deepEqual((await linhas(c.ig)).map((l) => l.acerto), ['continua'])
+        }
+      })
+
+      it('a pergunta de hoje segue com as respostas dela, e a do próximo mandato abre no dia, com quem tem o acesso nesse dia', async () => {
+        const c = await cenario('SeguinteTroca')
+        const antes = await pendencias(c.ig)
+        const doc = await ataNova(c, [{ cargo: 'Presidente', nome: ADAO }], { posseEm: 30 })
+        assert.deepEqual(await pendencias(c.ig), antes)
+        // hoje, a igreja troca o presidente: a pergunta de hoje se acerta, e a ata do próximo mandato continua esperando
+        const outro = await ministro('outro.seguinte@quem-preside.local', 'Presidente Fictício do Meio', c.ig)
+        await presidir(c.pastor, c.ig, false)
+        await presidir(outro, c.ig, true)
+        assert.deepEqual((await linhas(c.ig)).map((l) => l.acerto), ['mudou'])
+        await chegaAPosse(doc)
+        await rotina()
+        assert.deepEqual((await pendencias(c.ig)).map((d) => [d.eleito, d.quem_tem]), [[ADAO, 'Presidente Fictício do Meio']])
+      })
+
+      it('quem tomou posse já tem o acesso no dia: nada abre', async () => {
+        const c = await igrejaCom('SeguintePronto')
+        const novo = await ministro('novo.seguinte@quem-preside.local', 'Presidente Fictício Seguinte', c.ig)
+        const doc = await ataNova(c, [{ cargo: 'Presidente', pessoa_id: pessoa[novo] }], { posseEm: 30 })
+        await presidir(c.pastor, c.ig, false)
+        await presidir(novo, c.ig, true)
+        await chegaAPosse(doc)
+        await rotina()
+        assert.deepEqual(await linhas(c.ig), [])
+      })
+
+      it('com o mesmo presidente: a pergunta de hoje só fecha no dia da posse, por quem conferiu a ata', async () => {
+        const c = await cenario('SeguinteMesmo')
+        const doc = await ataNova(c, [{ cargo: 'Presidente', pessoa_id: pessoa[c.pastor] }], { posseEm: 30 })
+        await rotina()
+        assert.equal((await pendencias(c.ig)).length, 1)
+        await chegaAPosse(doc)
+        await rotina()
+        assert.deepEqual((await linhas(c.ig)).map((l) => [l.acerto, l.acertada_por]), [['continua', pessoa[secretaria]]])
+      })
+
+      it('dois presidentes na mesma ata, um agora e outro depois: cada posse no seu dia', async () => {
+        const c = await igrejaCom('SeguinteDois')
+        const doc = await mandarAta(secretaria, c.ig, [linhaDe({ cargo: 'Presidente', nome: ADAO }, -1), linhaDe({ cargo: 'Presidente', nome: 'Eva Fictícia da Ata' }, 30)], true)
+        assert.deepEqual((await pendencias(c.ig)).map((d) => d.eleito), [ADAO])
+        assert.equal(await espera(doc), somar(hoje, 30))
+      })
+
+      it('a falha numa igreja não para as outras: a ata dela espera a noite seguinte', async () => {
+        const [ruim, boa] = [await igrejaCom('FalhaRuim'), await igrejaCom('FalhaBoa')]
+        const docs = [await ataNova(ruim, [{ cargo: 'Presidente', nome: ADAO }], { posseEm: 30 }), await ataNova(boa, [{ cargo: 'Presidente', nome: ADAO }], { posseEm: 30 })]
+        for (const d of docs) await chegaAPosse(d)
+        await db.exec(`create function interno.falha_de_mentira() returns trigger language plpgsql as $$ begin if new.igreja_id = '${ruim.ig}' then raise exception 'falha de mentira'; end if; return new; end; $$;
+          create trigger falha_de_mentira before insert on public.duvidas_quem_preside for each row execute function interno.falha_de_mentira();`)
+        try {
+          assert.equal(await rotina(), 1)
+        } finally {
+          await db.exec('drop trigger falha_de_mentira on public.duvidas_quem_preside; drop function interno.falha_de_mentira();')
+        }
+        assert.deepEqual([(await pendencias(ruim.ig)).length, (await pendencias(boa.ig)).length], [0, 1])
+        assert.equal(await rotina(), 1)
+        assert.equal((await pendencias(ruim.ig)).length, 1)
+      })
+
+      it('a rotina é só do banco: não se chama de fora', async () => {
+        for (const quem of [secretaria, null]) await assert.rejects(chamar(quem, 'select interno.conferir_quem_preside_na_posse()'), erroComCodigo('42501'))
       })
     })
 
