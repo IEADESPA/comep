@@ -140,6 +140,7 @@ Da Onda 1 (depois da reunião de 14/12/2026):
 - **O valor lançado depois do vencimento não cobra o mês de quem já estava isento** (issue #247), também quando a data da mensalidade de R$ 0,00 foi corrigida antes. Os meses seguintes são cobrados pelo valor novo. O R$ 0,00 lançado por engano no lugar de um valor continua a ter volta, também dos meses vencidos.
 - **Na ficha da igreja, o "Mandato máximo pelo estatuto"** começa à esquerda, como o resto da aba, sem o espaço vazio em cima (issue #248).
 - **O aviso de falha da rotina das isenções diz o que conferir** (issue #249): se alguma mensalidade pode ter vencido enquanto a rotina falhava, o aviso diz os meses que a tesouraria precisa conferir; se a falha foi com todos, ele não diz mais que os outros foram conferidos. O administrador técnico recebe também o código do erro, sem nome nem dado de ninguém. E um erro ao mandar o aviso não desfaz mais as isenções da noite. A conta de quem fica isento não muda.
+- **Antes de mandar um pedido de associação para a assembleia, a tela avisa se a pessoa já está no cadastro** (issue #255): com o mesmo nome, e-mail ou telefone de alguém, aparece "Já existe no cadastro", com o link da ficha e o que fazer se for a mesma pessoa. Se for outra com o mesmo nome, a secretaria toca em "Mandar mesmo assim". Até agora, só a aprovação da carga inicial avisava.
 
 Da Onda 2:
 

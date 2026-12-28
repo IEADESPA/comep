@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { Aviso, Carregando, Mensagem, MostrarCarga } from '../../componentes/Basicos'
 import { Icone, Ladrilho, type NomeIcone } from '../../componentes/Icone'
@@ -50,6 +50,7 @@ import {
 } from '../../utilitarios/formatos'
 import { mesmaIgreja } from '../../utilitarios/nomeDeIgreja'
 import { mandadoEm, type PassoDoPedido } from '../../utilitarios/passosDoPedido'
+import { semEnterSegurado } from '../../utilitarios/teclado'
 import { PassosEmTrilho } from '../pedido/PassosDoPedido'
 
 // Ministros e inscrições › Pedidos de associação (rodada 38, `inscricoes-ao-vivo`, 13.11, aprovada em 27/11/2026).
@@ -1043,13 +1044,7 @@ function CartaoAprovar({ dados, igrejaId, escolha, concluir }: { dados: DadosDoP
       ) : (
         <div className="confirmar-caixa" role="group" aria-label="Confirmar a aprovação como associado">
           {parecidos.length > 0 && (
-            <section className="aviso aviso-parecidos" aria-labelledby="titulo-parecidos-pedido">
-              <h3 id="titulo-parecidos-pedido" ref={tituloDoAviso} tabIndex={-1}>
-                Já existe no cadastro
-              </h3>
-              <p>Confira se não é a mesma pessoa. Cadastrada duas vezes, ela fica com dois números de registro.</p>
-              <ListaDeParecidos parecidos={parecidos} />
-            </section>
+            <JaExisteNoCadastro parecidos={parecidos} titulo={tituloDoAviso} />
           )}
           <p>
             Aprovar {nome} como associado anterior ao sistema, com o <strong>{numero}</strong>? Você assina eletronicamente a ficha como diretor (Art. 7º).
@@ -1069,9 +1064,27 @@ function CartaoAprovar({ dados, igrejaId, escolha, concluir }: { dados: DadosDoP
   )
 }
 
+/** O aviso de repetido antes de decidir o pedido: na aprovação da carga inicial e no "Mandar para a assembleia" (#255). */
+function JaExisteNoCadastro({ parecidos, titulo, children }: { parecidos: Parecido[]; titulo: RefObject<HTMLHeadingElement | null>; children?: ReactNode }) {
+  return (
+    <section className="aviso aviso-parecidos" aria-labelledby="titulo-parecidos-pedido">
+      <h3 id="titulo-parecidos-pedido" ref={titulo} tabIndex={-1}>
+        Já existe no cadastro
+      </h3>
+      <p>Confira se não é a mesma pessoa. Cadastrada duas vezes, ela fica com dois números de registro.</p>
+      <ListaDeParecidos parecidos={parecidos} />
+      {children}
+    </section>
+  )
+}
+
 /** Depois da carga inicial: a secretaria confere, aprova os itens e manda para a Assembleia Ordinária (Art. 7º). */
 function CartaoMandarParaAgo({ dados, igrejaId, concluir }: { dados: DadosDoPedido; igrejaId: string; concluir: Concluir }) {
   const { pedido, fimDaCarga } = dados
+  // quem já está no cadastro com o mesmo nome, e-mail ou telefone (#255): com alguém, a tela avisa antes de mandar
+  const [parecidos, setParecidos] = useState<Parecido[]>([])
+  const tituloDoAviso = useRef<HTMLHeadingElement>(null)
+  const botaoMandar = useRef<HTMLButtonElement>(null)
   const [enviando, umaVez] = useUmaVez()
   const impedimento = !pedido.comprovante_caminho
     ? 'Falta o documento do título: o pedido espera ele mandar (pelo Meu pedido).'
@@ -1081,8 +1094,20 @@ function CartaoMandarParaAgo({ dados, igrejaId, concluir }: { dados: DadosDoPedi
         ? 'Para a assembleia, o pedido precisa de uma igreja que já está no sistema: use "Ligar a uma igreja", no item "A igreja".'
         : null
 
-  const mandar = () =>
+  const mandar = (conferiu: boolean) =>
     umaVez(async () => {
+      if (!conferiu) {
+        const achados = await procurarParecidosDoPedido(pedido.id)
+        if (achados.erro !== null) {
+          concluir(achados, '')
+          return
+        }
+        if (achados.dados.length > 0) {
+          setParecidos(achados.dados)
+          setTimeout(() => tituloDoAviso.current?.focus(), 0)
+          return
+        }
+      }
       // os itens ainda em análise ficam aprovados por quem manda (a conferência numa tela só)
       for (const item of ITENS_DO_PEDIDO) {
         const c = pedido.itens.find((i) => i.item === item.chave)
@@ -1096,17 +1121,52 @@ function CartaoMandarParaAgo({ dados, igrejaId, concluir }: { dados: DadosDoPedi
       concluir(await encaminharParaAssembleia(pedido.id, igrejaId), 'Ficha aceita e pedido encaminhado à Assembleia Ordinária.')
     })
 
+  const cancelar = () => {
+    setParecidos([])
+    setTimeout(() => botaoMandar.current?.focus(), 0)
+  }
+
   return (
-    <section className="bloco cartao-decidir" aria-labelledby="titulo-mandar">
+    <section className="bloco cartao-decidir" aria-labelledby="titulo-mandar" onKeyDown={semEnterSegurado}>
       <span className="rotulo-area area-eventos">{fimDaCarga ? `A carga inicial terminou em ${formatarData(fimDaCarga)}` : 'O caminho do estatuto'}</span>
       <h2 id="titulo-mandar">Mandar para a assembleia</h2>
       <p>
         O pedido segue o estatuto (Art. 7º): aprova os itens e você assina eletronicamente a ficha como diretor. Depois da assembleia, registre a aprovação
         aqui.
       </p>
-      <button type="button" className="botao botao-cheio inscricoes-botao-largo" disabled={enviando || impedimento !== null} onClick={() => void mandar()}>
-        Mandar para a assembleia
-      </button>
+      {parecidos.length === 0 ? (
+        <button
+          type="button"
+          className="botao botao-cheio inscricoes-botao-largo"
+          ref={botaoMandar}
+          disabled={enviando || impedimento !== null}
+          onClick={() => void mandar(false)}
+        >
+          Mandar para a assembleia
+        </button>
+      ) : (
+        <div className="confirmar-caixa" role="group" aria-label="Confirmar o envio para a assembleia">
+          <JaExisteNoCadastro parecidos={parecidos} titulo={tituloDoAviso}>
+            {parecidos.some((p) => p.situacao === 'ativo') && (
+              <p className="parecidos-o-que-fazer">
+                Se é a mesma pessoa e ela já é associada, não mande. Abra a ficha e veja a aba Acesso. <strong>Ainda sem login:</strong> ligue a conta dela à
+                ficha; o pedido se encerra quando ela usar o código. <strong>Tem acesso:</strong> recuse este pedido, com esse motivo.
+              </p>
+            )}
+            {parecidos.some((p) => p.situacao === 'desligado') && (
+              <p className="parecidos-o-que-fazer">Se é quem foi desligado, pode mandar: a pessoa volta por um pedido, e a assembleia decide.</p>
+            )}
+          </JaExisteNoCadastro>
+          <span className="acoes">
+            <button type="button" className="botao" disabled={enviando || impedimento !== null} onClick={() => void mandar(true)}>
+              Mandar mesmo assim
+            </button>
+            <button type="button" className="botao-texto" disabled={enviando} onClick={cancelar}>
+              Cancelar
+            </button>
+          </span>
+        </div>
+      )}
       {impedimento && <p className="aviso-campo">{impedimento}</p>}
     </section>
   )
