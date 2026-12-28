@@ -233,17 +233,22 @@ describe('estilos.css', () => {
     assert.ok(escondem.includes('.cr-foto span'), escondem.join(' | '))
   })
 
-  it('o formulário em linha (.form-linha) dentro do cartão (.bloco) não fica em coluna (#248, #250)', () => {
-    // o .bloco põe as peças em coluna; o "align-items: end" do .form-linha passa a jogar tudo para a direita, e os
-    // 180 px de largura do rótulo viram altura vazia. As duas classes juntas só com outra que ponha a direção em linha
-    const deCima = regrasDeCima(CSS)
+  it('o formulário em linha não fica em coluna por causa de outra classe (#248, #250, #251)', () => {
+    // o .bloco e o .linha-corpo põem as peças em coluna; o alinhamento "embaixo" do formulário em linha passa a jogar tudo
+    // para a direita, e a largura do rótulo vira altura vazia. Com o mesmo peso, vale a direção escrita por último no arquivo
+    const comDirecao = regrasDeCima(CSS).flatMap((r) => {
+      const direcao = r.corpo.match(/(?:^|;)\s*flex-direction\s*:\s*([a-z-]+)/)?.[1]
+      return direcao && !r.seletor.startsWith('@') ? [{ r, direcao }] : []
+    })
+    const direcaoDe = (classes: string[]) => comDirecao.filter(({ r }) => classes.some((c) => temSeletor(r, `.${c}`))).at(-1)?.direcao
     const raiz = new URL('../../src/', import.meta.url)
-    const errados = globSync('**/*.tsx', { cwd: raiz }).flatMap((arquivo) =>
+    const formularios = globSync('**/*.tsx', { cwd: raiz }).flatMap((arquivo) =>
       [...readFileSync(new URL(arquivo.replaceAll('\\', '/'), raiz), 'utf8').matchAll(/(["'`])([\w -]*)\1/g)]
         .map((m) => m[2].split(' '))
-        .filter((c) => c.includes('bloco') && c.includes('form-linha') && !c.some((classe) => valor(deCima, `.${classe}`, 'flex-direction') === 'row'))
-        .map((c) => `${arquivo}: ${c.join(' ')}`),
+        .filter((classes) => classes.includes('form-linha') || classes.includes('fin-form-linha'))
+        .map((classes) => ({ onde: `${arquivo.split(/[\\/]/).at(-1)}: ${classes.join(' ')}`, direcao: direcaoDe(classes) })),
     )
-    assert.deepEqual(errados, [])
+    assert.ok(formularios.length > 40, `só ${formularios.length} formulários em linha: o teste deixou de achá-los`)
+    assert.deepEqual(formularios.filter((f) => f.direcao === 'column').map((f) => f.onde), [])
   })
 })
