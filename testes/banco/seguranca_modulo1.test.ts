@@ -104,7 +104,11 @@ describe('Revisão permanente, módulo 1 — segurança do banco', () => {
     })
 
     it('cada pessoa tem no máximo 10 aparelhos ativos: o mais antigo sai quando entra o 11º', async () => {
-      for (let i = 1; i <= 15; i++) await inscrever(intruso, `https://fcm.googleapis.com/fcm/send/intruso-${i}`)
+      for (let i = 1; i <= 15; i++) {
+        // cada aparelho entra um dia depois do anterior: numa máquina rápida, dois entravam no mesmo milissegundo, e não havia um mais antigo (#256)
+        await db.query("update public.inscricoes_push set criado_em = criado_em - interval '1 day' where pessoa_id = $1", [pessoaIntruso])
+        await inscrever(intruso, `https://fcm.googleapis.com/fcm/send/intruso-${i}`)
+      }
       const agora = await ativos(pessoaIntruso)
       assert.equal(agora.length, 10)
       assert.deepEqual(
