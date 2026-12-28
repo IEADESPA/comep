@@ -1,6 +1,6 @@
 # Backlog
 
-> Gerado do GitHub (issues e milestones) em 22/12/2026 16:42 por `C:/MCP/bancada/gestao/sincronizar-backlog.mjs`.
+> Gerado do GitHub (issues e milestones) em 28/12/2026 11:05 por `C:/MCP/bancada/gestao/sincronizar-backlog.mjs`.
 > Não edite à mão: mude a issue no GitHub e rode o script de novo. Regras: `C:/MCP/bancada/gestao/`.
 
 ## Iniciação e planejamento — 14/11/2026
@@ -50,7 +50,7 @@ Situação: concluído. Estimado: 6 h; real: 0 h.
 
 ## Base de gestão e segurança — 31/12/2026
 
-Situação: 3 de 15 tarefas feitas. Estimado: 25,7 h; real: 0,3 h.
+Situação: 3 de 16 tarefas feitas. Estimado: 28,7 h; real: 0,3 h.
 
 | # | Tarefa | Prioridade | Estimativa | Real | Situação |
 | --- | --- | --- | --- | --- | --- |
@@ -60,6 +60,7 @@ Situação: 3 de 15 tarefas feitas. Estimado: 25,7 h; real: 0,3 h.
 | [#92](https://github.com/IEADESPA/comep/issues/92) | Marcar a versão 1.0.0 da produção | Must | 1 h | — | aberta |
 | [#93](https://github.com/IEADESPA/comep/issues/93) | RPO, RTO e o teste de restauração da produção (S14) | Must | 3 h | — | aberta |
 | [#216](https://github.com/IEADESPA/comep/issues/216) | Rotina de cópia de segurança: revisão e conferência | Must | 2 h | — | aberta |
+| [#245](https://github.com/IEADESPA/comep/issues/245) | O ponta a ponta em duas partes, com folga no tempo e menos pedidos ao banco de teste | Must | 3 h | — | aberta |
 | [#83](https://github.com/IEADESPA/comep/issues/83) | Os menores do Financeiro (PR #69) | Should | 1,5 h | — | aberta |
 | [#85](https://github.com/IEADESPA/comep/issues/85) | A folha "Como me cadastrar" e o POP da aprovação na reunião | Should | 3 h | — | aberta |
 | [#86](https://github.com/IEADESPA/comep/issues/86) | Os Dados do COMEP no site e a conferência no celular (passos 2.11 e 2.12) | Should | 1 h | — | aberta |
@@ -72,24 +73,28 @@ Situação: 3 de 15 tarefas feitas. Estimado: 25,7 h; real: 0,3 h.
 
 ## Onda 1 — Financeiro automático e prazos — 31/12/2026
 
-Situação: 19 de 28 tarefas feitas. Estimado: 103 h; real: 16,5 h.
+Situação: 20 de 32 tarefas feitas. Estimado: 109 h; real: 16,5 h.
 
 | # | Tarefa | Prioridade | Estimativa | Real | Situação |
 | --- | --- | --- | --- | --- | --- |
 | [#219](https://github.com/IEADESPA/comep/issues/219) | Cobranças: gerar para muitos associados sem reler o exercício a cada um | Must | 4 h | — | aberta |
 | [#227](https://github.com/IEADESPA/comep/issues/227) | Financeiro: padronizar o estorno no Caixa com as outras ações | Must | 1 h | — | aberta |
-| [#125](https://github.com/IEADESPA/comep/issues/125) | Diretoria das igrejas: completar a diretoria de uma ata já mandada | Should | 6 h | — | aberta |
 | [#132](https://github.com/IEADESPA/comep/issues/132) | O aplicativo instalado: guardar as telas e avisar a versão nova sem perder o que foi digitado | Should | 4 h | — | aberta |
 | [#228](https://github.com/IEADESPA/comep/issues/228) | Despesas: o total de "Autorizadas neste mês" e as contagens do Início sobre a lista inteira | Should | 2 h | — | aberta |
 | [#233](https://github.com/IEADESPA/comep/issues/233) | Auditoria: a tela do administrador técnico | Should | 3 h | — | aberta |
 | [#234](https://github.com/IEADESPA/comep/issues/234) | Financeiro: quem vê os recibos e os comprovantes de pagamento | Should | 3 h | — | aberta |
 | [#235](https://github.com/IEADESPA/comep/issues/235) | Arquivar a ficha e sair da diretoria: a frase de quem faz | Should | 2 h | — | aberta |
 | [#239](https://github.com/IEADESPA/comep/issues/239) | Frases e pequenos acertos de tela do questionário de 22/12/2026 | Should | 1,5 h | — | aberta |
+| [#248](https://github.com/IEADESPA/comep/issues/248) | Ficha da igreja: alinhar o bloco "Mandato máximo pelo estatuto" | Should | 1 h | — | aberta |
+| [#249](https://github.com/IEADESPA/comep/issues/249) | Isenções: o aviso de falha da rotina diz o que conferir | Should | 2 h | — | aberta |
+| [#246](https://github.com/IEADESPA/comep/issues/246) | Corrigir a data do reajuste não traz de volta o mês que ficou isento | SEM PRIORIDADE | 1 h | — | aberta |
+| [#247](https://github.com/IEADESPA/comep/issues/247) | Valor lançado depois do vencimento não cobra o mês de quem já estava isento | SEM PRIORIDADE | 2 h | — | aberta |
 | [#107](https://github.com/IEADESPA/comep/issues/107) | Onda 1, replanejada | Must | 12 h | — | feita |
 | [#127](https://github.com/IEADESPA/comep/issues/127) | Onda 1: as telas do recibo numerado e da busca da igreja (rodada 39) | Must | 10 h | — | feita |
 | [#128](https://github.com/IEADESPA/comep/issues/128) | Onda 1: a cobrança automática das mensalidades, liberada depois da assembleia que fixa os valores | Must | 8 h | — | feita |
 | [#156](https://github.com/IEADESPA/comep/issues/156) | O convite para cadastrar a igreja aparece para quem já é membro de uma igreja cadastrada | Must | 1,5 h | 0,5 h | feita |
 | [#157](https://github.com/IEADESPA/comep/issues/157) | Segurança: itens P2-01, P2-04 e P3-01 da bancada privada | Must | 3 h | 1 h | feita |
+| [#125](https://github.com/IEADESPA/comep/issues/125) | Diretoria das igrejas: completar a diretoria de uma ata já mandada | Should | 6 h | — | feita |
 | [#126](https://github.com/IEADESPA/comep/issues/126) | Diretoria das igrejas: eleição parcial (recomposição) com o mandato até o fim da diretoria | Should | 10 h | — | feita |
 | [#141](https://github.com/IEADESPA/comep/issues/141) | O recibo para a igreja (credencial do modelo exclusivo) | Should | — | — | feita |
 | [#142](https://github.com/IEADESPA/comep/issues/142) | O sino desmarca o aviso já lido quando a leitura chega depois do toque | Should | 1,5 h | 2,1 h | feita |
@@ -107,19 +112,18 @@ Situação: 19 de 28 tarefas feitas. Estimado: 103 h; real: 16,5 h.
 
 ## Estabilização e LGPD — 31/01/2027
 
-Situação: 31 de 51 tarefas feitas. Estimado: 163,5 h; real: 6,1 h.
+Situação: 32 de 52 tarefas feitas. Estimado: 168 h; real: 6,1 h.
 
 | # | Tarefa | Prioridade | Estimativa | Real | Situação |
 | --- | --- | --- | --- | --- | --- |
 | [#97](https://github.com/IEADESPA/comep/issues/97) | LGPD: a exclusão a pedido do titular (S2) | Must | 20 h | — | aberta |
 | [#162](https://github.com/IEADESPA/comep/issues/162) | A reforma do estatuto: o diagnóstico para a comissão e o que muda no sistema | Must | 6 h | — | aberta |
 | [#99](https://github.com/IEADESPA/comep/issues/99) | Segurança: o segundo fator para os perfis da diretoria (S6) | Should | 4 h | — | aberta |
-| [#100](https://github.com/IEADESPA/comep/issues/100) | O estatuto no repositório (S8) | Should | 0,5 h | — | aberta |
 | [#102](https://github.com/IEADESPA/comep/issues/102) | Segurança: o prazo do perfil dado à mão e a revogação de acesso (S11) | Should | 6 h | — | aberta |
 | [#103](https://github.com/IEADESPA/comep/issues/103) | LGPD: inventário de dados, matriz de acesso, plano de incidentes, RIPD e o advogado (S13) | Should | 14 h | — | aberta |
 | [#104](https://github.com/IEADESPA/comep/issues/104) | O mapa de custos e limites e a decisão sobre o plano pago | Should | 4 h | — | aberta |
 | [#105](https://github.com/IEADESPA/comep/issues/105) | Os indicadores de sucesso e a primeira medição | Should | 3 h | — | aberta |
-| [#209](https://github.com/IEADESPA/comep/issues/209) | Banco: o "hoje" das regras sempre no fuso de Parauapebas | Should | 3 h | — | aberta |
+| [#209](https://github.com/IEADESPA/comep/issues/209) | Banco: o "hoje" das regras sempre no fuso de Parauapebas | Should | 4,5 h | — | aberta |
 | [#220](https://github.com/IEADESPA/comep/issues/220) | Situação das igrejas e números do Financeiro: calcular quem está em dia de uma vez | Should | 6 h | — | aberta |
 | [#221](https://github.com/IEADESPA/comep/issues/221) | Situação da contribuição de uma pessoa: calcular só a dela, e uma vez por tela | Should | 5 h | — | aberta |
 | [#222](https://github.com/IEADESPA/comep/issues/222) | Nomes no Financeiro e membros do Conselho: buscar só as pessoas pedidas | Should | 6 h | — | aberta |
@@ -127,12 +131,14 @@ Situação: 31 de 51 tarefas feitas. Estimado: 163,5 h; real: 6,1 h.
 | [#231](https://github.com/IEADESPA/comep/issues/231) | Ficha do ministro: avisar quando a situação da contribuição não carrega | Should | 2 h | — | aberta |
 | [#232](https://github.com/IEADESPA/comep/issues/232) | Conselho Fiscal: trazer todas as perguntas sem resposta | Should | 1 h | — | aberta |
 | [#240](https://github.com/IEADESPA/comep/issues/240) | Correção do ministro: o pedido pendente de quem deixou de presidir a igreja | Should | 1 h | — | aberta |
+| [#244](https://github.com/IEADESPA/comep/issues/244) | Diretoria das igrejas: encerrar um cargo lançado por engano | Should | 3 h | — | aberta |
 | [#213](https://github.com/IEADESPA/comep/issues/213) | Meu perfil: a aba Privacidade para quem ainda está no pedido de associação | Could | 2 h | — | aberta |
 | [#223](https://github.com/IEADESPA/comep/issues/223) | Situação dos avisos: índices para as contagens | Could | 1 h | — | aberta |
 | [#224](https://github.com/IEADESPA/comep/issues/224) | Listas de ministros: ler todas as páginas | Could | 2 h | — | aberta |
 | [#230](https://github.com/IEADESPA/comep/issues/230) | Telas de decidir: trazer todos os pendentes, e limitar só os já decididos | Could | 2 h | — | aberta |
 | [#168](https://github.com/IEADESPA/comep/issues/168) | Títulos ministeriais: ancião, missionário(a), diácono/diaconisa, cooperador(a) e presbítero(a) | Must | 1 h | — | feita |
 | [#98](https://github.com/IEADESPA/comep/issues/98) | LGPD: "Baixar os meus dados" completo (S5) | Should | 6 h | — | feita |
+| [#100](https://github.com/IEADESPA/comep/issues/100) | O estatuto no repositório (S8) | Should | 0,5 h | — | feita |
 | [#101](https://github.com/IEADESPA/comep/issues/101) | Segurança: "Sair" também desliga os avisos daquele aparelho (S10) | Should | 3 h | 1,4 h | feita |
 | [#159](https://github.com/IEADESPA/comep/issues/159) | "Parar de receber neste aparelho" não dura: ao abrir o sistema, os avisos voltam | Should | 1 h | 0,2 h | feita |
 | [#164](https://github.com/IEADESPA/comep/issues/164) | Entrar: sair com o servidor lento e entrar de novo logo em seguida pode deixar a tela no "Carregando…" | Should | 1 h | 0,3 h | feita |
@@ -238,5 +244,7 @@ Situação: 0 de 5 tarefas feitas. Estimado: 30 h; real: 0 h.
 
 ## Tarefas abertas sem estimativa ou sem prioridade (não entram na sprint, Seção 3.4)
 
+- [#247](https://github.com/IEADESPA/comep/issues/247) Valor lançado depois do vencimento não cobra o mês de quem já estava isento
+- [#246](https://github.com/IEADESPA/comep/issues/246) Corrigir a data do reajuste não traz de volta o mês que ficou isento
 - [#123](https://github.com/IEADESPA/comep/issues/123) O planejamento estratégico, o portfólio e a governança do COMEP no sistema
 - [#115](https://github.com/IEADESPA/comep/issues/115) A readmissão do desligado

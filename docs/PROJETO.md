@@ -6,11 +6,15 @@
 
 ## Status atual
 
-- Fase: Execução
+- Fase: Execução (atualizado em 28/12/2026)
 - % concluído: cerca de 50%
-- Como se chegou a isso: a primeira entrega está em operação na produção desde 30/11/2026; 14 dos 28 itens do menu estão na produção, 10 já construídos esperam a homologação e 4 ainda não começaram
+- Como se chegou a isso: a primeira entrega está em operação na produção desde 30/11/2026; 14 dos 28 itens do menu estão na produção, 10 já construídos esperam a homologação e 4 ainda não começaram. A conta não mudou desde 22/12: o que se fez foi dentro dos itens já abertos ou preparo dos próximos
 - Próximo marco: a Onda 1 e a Base de gestão e segurança — 31/12/2026
-- Atrasos / alertas: nenhum marco aberto passou da data. Os da reunião do lançamento e do diagnóstico de gestão foram encerrados em 22/12/2026, e as tarefas que faltavam passaram para a Base de gestão e segurança ([`MUDANCAS.md`](gestao/MUDANCAS.md)); a reforma do estatuto corre à parte (#162), e o trabalho segue pelo que não depende dela
+- Atrasos / alertas: nenhum marco aberto passou da data até 28/12/2026, mas **os dois de 31/12/2026 vão passar**:
+  - **Onda 1:** 20 de 32 tarefas feitas. Das 12 abertas, 8 estão construídas e esperam a ida à produção (3 no PR #238 e 5 no pacote seguinte), 2 estão em revisão ou correção (#247 e #248), 1 espera a conferência num aparelho (#132) e 1 não começou (#249). Nova data proposta: **15/01/2027, a confirmar pelo responsável**
+  - **Base de gestão e segurança:** 3 de 16 tarefas feitas. Das 13 abertas, a #242 e a #245 estão construídas; boa parte das outras depende de uma pessoa, e não de código (os administradores das contas, os nomes do plano de manutenção, o teste de restauração, a conferência no celular). Nova data proposta: **31/01/2027, a confirmar pelo responsável**
+  - As datas propostas não mudam os marcos seguintes nem a AGO de 28/04/2027. Com a confirmação, a data muda no GitHub e entra uma linha em [`MUDANCAS.md`](gestao/MUDANCAS.md)
+  - A reforma do estatuto corre à parte (#162), e o trabalho segue pelo que não depende dela
 - IDP: não calculável (falta o valor planejado por data) | IDC: não calculável em dinheiro; o estimado × real das tarefas está em [`docs/gestao/TEMPO.md`](gestao/TEMPO.md)
 
 ## Como esta página se relaciona com o `PROJETO.md` da raiz
@@ -89,9 +93,9 @@ pelo `sincronizar-backlog.mjs`: ninguém a edita à mão.
 | Produção no ar (Fase 5.5) | A entrega 7: as telas novas, o site vivo e a produção com dados reais (concluído em 30/11/2026) | 02/12/2026 | 08/12/2026 | concluído |
 | Reunião do lançamento com os ministros | Os ministros se cadastram ao vivo; as correções das telas; a troca "presidente da igreja" | 14/12/2026 | 22/12/2026 | concluído |
 | Diagnóstico de gestão aprovado | O docs/PROJETO.md e o docs/DIAGNOSTICO.md validados; o backlog no GitHub | 18/12/2026 | 22/12/2026 | concluído |
-| Base de gestão e segurança | LICENSE, versão, restauração testada, continuidade | 31/12/2026 | — | 3 de 15 tarefas feitas |
-| Onda 1 — Financeiro automático e prazos | Pronta até 31/12/2026 (decisão do presidente de 07/12/2026); a cobrança automática espera a AGO | 31/12/2026 | — | 19 de 28 tarefas feitas |
-| Estabilização e LGPD | O lote LGPD, os direitos do titular, os documentos de LGPD, os custos e os indicadores | 31/01/2027 | — | 31 de 51 tarefas feitas |
+| Base de gestão e segurança | LICENSE, versão, restauração testada, continuidade | 31/12/2026 | — | 3 de 16 tarefas feitas |
+| Onda 1 — Financeiro automático e prazos | Pronta até 31/12/2026 (decisão do presidente de 07/12/2026); a cobrança automática espera a AGO | 31/12/2026 | — | 20 de 32 tarefas feitas |
+| Estabilização e LGPD | O lote LGPD, os direitos do titular, os documentos de LGPD, os custos e os indicadores | 31/01/2027 | — | 32 de 52 tarefas feitas |
 | Onda 2 — Diretoria, Mural, Painel e Credenciais | A homologação e a ida à produção | 28/02/2027 | — | 3 de 11 tarefas feitas |
 | Onda 3 — Assembleias, votações e eleição | Pronta antes da convocação da AGO (30 dias antes) | 29/03/2027 | — | 0 de 1 tarefas feitas |
 | AGO de abril de 2027 | Fim do regime especial; a homologação da lista; as mensalidades desde 01/04/2027 | 28/04/2027 | — | 5 de 9 tarefas feitas |
@@ -99,6 +103,9 @@ pelo `sincronizar-backlog.mjs`: ninguém a edita à mão.
 | Onda 5 — Relatórios, Comunicação, Educação e Assessoria | Depende do escopo e da viabilidade aprovados pela diretoria | 30/06/2027 | — | 0 de 1 tarefas feitas |
 | Encerramento | O manual, o treinamento, a entrega formal ao Conselho | 30/06/2027 | — | 0 de 5 tarefas feitas |
 <!-- marcos:fim -->
+
+A "Data real" é o dia em que o marco foi fechado no GitHub. Os três primeiros foram fechados juntos em 08/12/2026, quando
+o backlog passou para lá; o dia em que cada um terminou de verdade está na coluna "Entregas" (14/11 e 30/11/2026).
 
 ## Orçamento
 
@@ -109,7 +116,7 @@ O princípio é o **custo zero** nesta fase ([`PROJETO.md`, seção 2](../PROJET
 | GitHub (repositório, Actions e Pages) | R$ 0 | R$ 0 | Na organização da IEADESPA. O repositório é público (desde 21/11/2026), e as Actions de repositório público não gastam minutos do plano |
 | Supabase (banco, login, arquivos e funções) | R$ 0 | R$ 0 | Plano Free, na organização da IEADESPA, com 2 projetos (produção e teste). O plano pago (Pro) custa cerca de US$ 25 por mês por organização, pelo preço público, a conferir na hora de decidir |
 | Domínio próprio | R$ 0 | R$ 0 | Não há; o endereço é `ieadespa.github.io/comep/`. Um `.com.br` fica para quando o Conselho registrar no CNPJ dele |
-| Horas de trabalho | não registradas | não registradas | Trabalho voluntário e de agentes; o registro estimado × real começa com o backlog (`docs/gestao/TEMPO.md`) |
+| Horas de trabalho | sem custo em dinheiro | sem custo em dinheiro | Trabalho voluntário e de agentes; o estimado × real das tarefas é registrado desde 10/12/2026 em [`docs/gestao/TEMPO.md`](gestao/TEMPO.md) |
 | Manutenção anual estimada | — | a estimar | Depende do mapa de custos e limites (lacuna do diagnóstico) |
 
 ## Riscos
