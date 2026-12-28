@@ -147,7 +147,8 @@ type Elemento = { type: unknown; key?: string | null; props: Record<string, unkn
  * sai quando some da tela. O foco do teclado segue as regras do navegador: vai para quem é tocado, para quem aparece com
  * `autoFocus` e para quem recebe o `focus()` de um ref (só o que o navegador foca: o botão, o campo e o link, não
  * desligados, e o resto só com `tabIndex`); perde-se quando o elemento sai da tela ou fica desligado. O `document` de
- * mentira só tem o `activeElement`, o `body` e os eventos (a aba fica sempre à vista).
+ * mentira só tem o `activeElement` (com o `tagName`, o `focus()` e quem escuta a tecla), o `body` e os eventos (a aba fica
+ * sempre à vista).
  */
 export function montarTela(raiz: unknown) {
   const instancias = new Map<string, Instancia>()
@@ -228,11 +229,23 @@ export function montarTela(raiz: unknown) {
   }
 
   const corpo = {}
+  /** quem escuta a tecla num elemento, fora do React (o `addEventListener`) */
+  const escutas = new Map<string, Set<(e: object) => void>>()
+  function elementoComFoco() {
+    if (foco === null) return corpo
+    const lugar = foco
+    return {
+      lugar,
+      tagName: String(todos(tela).find((n) => n.lugar === lugar)?.tipo).toUpperCase(),
+      focus: () => void (todos(tela).some((n) => n.lugar === lugar && focavel(n)) && (foco = lugar)),
+      addEventListener: (_: string, escuta: (e: object) => void) => void escutas.set(lugar, (escutas.get(lugar) ?? new Set()).add(escuta)),
+    }
+  }
   const documentoDeAntes = Object.getOwnPropertyDescriptor(globalThis, 'document')
   const documento = Object.defineProperties(new EventTarget(), {
     body: { value: corpo },
     visibilityState: { value: 'visible' },
-    activeElement: { get: () => (foco === null ? corpo : { lugar: foco }) },
+    activeElement: { get: elementoComFoco },
   })
   Object.defineProperty(globalThis, 'document', { configurable: true, value: documento })
   desenhar()
@@ -295,6 +308,7 @@ export function montarTela(raiz: unknown) {
       let impedido = false
       const e = { key: 'Enter', repeat: segurada, preventDefault: () => void (impedido = true) }
       const emVolta = achar((x) => todos(x.filhos).includes(n)).reverse()
+      for (const escuta of escutas.get(n.lugar) ?? []) escuta(e)
       for (const x of [n, ...emVolta]) if (x.props.onKeyDown) disparar(x, 'onKeyDown', e)
       if (impedido) return
       if (n.tipo === 'button') return this.tocar(n)
