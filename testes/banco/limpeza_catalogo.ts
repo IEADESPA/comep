@@ -128,6 +128,8 @@ export const FICA: Grupo[] = [
   {
     motivo: 'a contabilidade: o prazo ainda vai ser definido',
     colunas: {
+      // desde quando a pessoa não paga mensalidade, e até quando: explica a cobrança que não existe; o porquê não está escrito
+      'interno.isencoes': 'desde ate',
       cobrancas:
         'exercicio tipo competencia vencimento categoria valor situacao pago_em valor_pago forma_pagamento confirmado_em observacao cancelada_como meses_do_anual',
       cobrancas_reajustadas: 'valor_antes valor_depois anual_novo',
@@ -176,6 +178,8 @@ export const FICA: Grupo[] = [
       codigos_acesso: 'finalidade expira_em usado_em',
       credenciais: 'codigo substituida_em motivo_substituicao valida_ate renovada_em',
       inscricoes_push: 'ultimo_envio_em falhas motivo_arquivo',
+      // divergencias: só o nome do campo que era diferente ("cpf"), nunca o valor. ligado_em: sem ela, a limpeza não acha a segunda ficha
+      ligacoes_cadastro: 'divergencias ligado_em desistiu_por',
       notificacao_preferencias: 'ativou_em recusou_em tipos_desligados',
       notificacoes: 'tipo link chave quando lida_em push_enviado_em push_tentativas',
       // o nome do arquivo já é neutro ("rg.pdf"): interno.nome_neutro_do_anexo
