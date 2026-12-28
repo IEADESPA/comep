@@ -141,4 +141,15 @@ describe('mandar para a assembleia quem já está no cadastro (#255)', () => {
     assert.deepEqual(chamadas, ['parecidos_do_pedido'])
     assert.match(tela.texto(), /Pedido não encontrado\./)
   })
+
+  it('o erro fica no cartão do botão, e some quando a nova busca dá certo', async () => {
+    await mandar(null)
+    const [cartao] = tela.achar((n) => n.props['aria-labelledby'] === 'titulo-mandar')
+    const alertas = tela.achar((n) => n.props.role === 'alert')
+    assert.equal(alertas.length, 1)
+    assert.ok(JSON.stringify(cartao.filhos.map((f) => (typeof f === 'string' ? f : f.filhos))).includes('Pedido não encontrado.'), 'o erro está longe do botão')
+    await mandar([parecido()])
+    assert.match(tela.texto(), /Já existe no cadastro/)
+    assert.equal(tela.achar((n) => n.props.role === 'alert').length, 0, 'o erro da tentativa anterior ficou na tela')
+  })
 })
