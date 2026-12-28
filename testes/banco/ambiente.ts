@@ -176,6 +176,13 @@ export async function criarBanco(opcoes: { antesDe?: string } = {}): Promise<PGl
       where not interno.tem_assembleia(v.aprovado_em_assembleia, v.ata);
     end if;
   end $$`)
+  // SONDA: todo horário padrão perde a fração do segundo, para os registros seguidos empatarem
+  await db.exec(`do $$ declare c record; begin
+    for c in select a.attrelid::regclass as t, a.attname as n from pg_attrdef d
+      join pg_attribute a on a.attrelid = d.adrelid and a.attnum = d.adnum join pg_class k on k.oid = a.attrelid
+      where k.relnamespace in ('public'::regnamespace, 'interno'::regnamespace) and k.relkind = 'r' and pg_get_expr(d.adbin, d.adrelid) = 'now()'
+    loop execute format('alter table %s alter column %I set default date_trunc(''second'', now())', c.t, c.n); end loop;
+  end $$`)
   return db
 }
 
