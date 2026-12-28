@@ -39,6 +39,7 @@ Dali em diante, o sistema gera sozinho as cobranças que faltam, também nos ano
 | Já liberou com o valor errado | pare, avise a presidência e a equipe técnica, e não cancele cobrança uma a uma. A cobrança cancelada não volta a ser gerada |
 | A ata não diz desde quando vale | pergunte à presidência antes de lançar |
 | O sistema avisou que a geração falhou para alguém | avise a equipe técnica |
+| O sistema avisou que a rotina das isenções falhou | avise a equipe técnica. Se o aviso disser meses, confira neles quem já tinha deixado de pagar antes de o mês começar |
 
 - **Saídas:** as cobranças do exercício no valor aprovado.
 - **Indicador (proposta):** cobranças em aberto ainda no valor antigo.
