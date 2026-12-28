@@ -16,7 +16,7 @@ type Modulo = { SituacaoDosAvisosPagina: ComponentType; cargaPronta: typeof carg
 
 const SITUACAO: SituacaoDosAvisos = {
   pessoas: 40, ativaram: 12, recusaram: 3, aparelhos: 14, pessoas_com_aparelho: 12, ultimo_envio: '2026-12-28T17:30:00Z', notificacoes_7_dias: 25,
-  esperando_envio: 0, esperando_desde: null, atrasados: 0, atrasados_desde: null,
+  esperando_envio: 0, esperando_desde: null, atrasados: 0, atrasados_desde: null, pessoas_sem_receber: 0,
 }
 const LIGADO = 'Ligado. Os avisos chegam ao celular'
 const ATRASO = 'O normal é o aviso sair em poucos minutos; depois de 30, conta como atraso.'
@@ -68,6 +68,23 @@ describe('Avisos e notificações: o que espera o envio ao celular (#229)', () =
     assert.ok(!texto.includes(LIGADO))
     const um = envio({ esperando_envio: 1, esperando_desde: '2026-12-28T13:00:00Z', atrasados: 1, atrasados_desde: '2026-12-28T13:00:00Z' }).texto
     assert.ok(um.includes('1 aviso atrasado, desde 28/12/2026 às 10h.') && !um.includes('Ao todo'), um)
+  })
+
+  it('os envios falhando (#253): o destaque diz para quantas pessoas, desde quando e o que fazer, no lugar do "Ligado" e do atraso', () => {
+    const falha = { pessoas_sem_receber: 5, ultimo_envio: '2026-12-28T13:00:00Z' }
+    const { texto, destaque } = envio(falha)
+    assert.equal(destaque, true)
+    assert.equal(
+      texto,
+      'O envio para o celular Os envios estão falhando. Os avisos de 5 pessoas não chegaram ao celular, mesmo com novas tentativas, e nenhum envio deu certo desde 28/12/2026 às 10h. No sino, eles aparecem. Avise a equipe técnica. Este destaque some sozinho quando um envio der certo.',
+    )
+    // com avisos na fila: quantos e desde quando, sem um segundo destaque
+    const comFila = envio({ ...falha, esperando_envio: 3, esperando_desde: '2026-12-28T13:05:00Z', atrasados: 2, atrasados_desde: '2026-12-28T13:05:00Z' }).texto
+    assert.ok(comFila.endsWith('quando um envio der certo. 3 avisos esperam o envio, o mais antigo desde 28/12/2026 às 10h05.'), comFila)
+    assert.ok(!comFila.includes('atrasado'), comFila)
+    // nenhum envio certo até hoje: a falha explica mais que o "ainda não houve envio"
+    const nunca = envio({ ...falha, ultimo_envio: null }).texto
+    assert.ok(nunca.includes('mesmo com novas tentativas, e nenhum envio deu certo até agora.') && !nunca.includes('ainda não houve envio'), nunca)
   })
 
   it('ainda não ligado: a frase de antes, agora com desde quando', () => {

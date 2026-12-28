@@ -1,6 +1,6 @@
 import { MostrarCarga } from '../../componentes/Basicos'
 import { CabecalhoFuncao } from '../../componentes/MenuDoModulo'
-import { situacaoDosAvisos } from '../../dados/notificacoes'
+import { situacaoDosAvisos, type SituacaoDosAvisos } from '../../dados/notificacoes'
 import { chavePublicaDoEnvio } from '../../estado/avisosNoAparelho'
 import { useCarregar } from '../../estado/useCarregar'
 import { formatarDataDeInstante, horaCurta } from '../../utilitarios/formatos'
@@ -30,9 +30,14 @@ const O_QUE_AVISA: readonly [string, string][] = [
   ['Recado do COMEP', 'quando a secretaria, a tesouraria ou a presidência usa "Mandar pelo aplicativo", na ficha do ministro'],
 ]
 
+const diaEHora = (instante: string) => `${formatarDataDeInstante(instante)} às ${horaCurta(instante)}`
+
 /** "desde 28/12/2026 às 14h32"; com mais de um, "o mais antigo desde…". */
-const desde = (n: number, instante: string | null) =>
-  instante ? `, ${n > 1 ? 'o mais antigo ' : ''}desde ${formatarDataDeInstante(instante)} às ${horaCurta(instante)}` : ''
+const desde = (n: number, instante: string | null) => (instante ? `, ${n > 1 ? 'o mais antigo ' : ''}desde ${diaEHora(instante)}` : '')
+
+/** "3 avisos esperam o envio, o mais antigo desde 28/12/2026 às 14h32." */
+const espera = (s: SituacaoDosAvisos) =>
+  `${plural(s.esperando_envio, 'aviso espera', 'avisos esperam')} o envio${desde(s.esperando_envio, s.esperando_desde)}.`
 
 export function SituacaoDosAvisosPagina() {
   const [carga, recarregar] = useCarregar(situacaoDosAvisos)
@@ -74,7 +79,16 @@ export function SituacaoDosAvisosPagina() {
 
             <section className="bloco" aria-labelledby="titulo-envio-celular">
               <h2 id="titulo-envio-celular">O envio para o celular</h2>
-              {chave && s.ultimo_envio ? (
+              {chave && s.pessoas_sem_receber > 0 ? (
+                <>
+                  <FaixaDeAviso area="eventos" icone="alerta">
+                    <strong>Os envios estão falhando.</strong> Os avisos de {s.pessoas_sem_receber} pessoas não chegaram ao celular,
+                    mesmo com novas tentativas, e nenhum envio deu certo {s.ultimo_envio ? `desde ${diaEHora(s.ultimo_envio)}` : 'até agora'}.
+                    No sino, eles aparecem. Avise a equipe técnica. Este destaque some sozinho quando um envio der certo.
+                  </FaixaDeAviso>
+                  {s.esperando_envio > 0 && <p className="detalhe">{espera(s)}</p>}
+                </>
+              ) : chave && s.ultimo_envio ? (
                 s.atrasados > 0 ? (
                   <>
                     <FaixaDeAviso area="eventos" icone="relogio">
@@ -91,7 +105,7 @@ export function SituacaoDosAvisosPagina() {
                     </p>
                     <p className="detalhe">
                       {s.esperando_envio > 0
-                        ? `${plural(s.esperando_envio, 'aviso espera', 'avisos esperam')} o envio${desde(s.esperando_envio, s.esperando_desde)}. O sistema manda a cada 5 minutos; quem escolheu o silêncio à noite recebe a partir das 7h.`
+                        ? `${espera(s)} O sistema manda a cada 5 minutos; quem escolheu o silêncio à noite recebe a partir das 7h.`
                         : 'Nenhum aviso está esperando o envio.'}
                     </p>
                   </>
@@ -102,9 +116,7 @@ export function SituacaoDosAvisosPagina() {
                     {chave
                       ? 'A chave pública já está no aplicativo, mas ainda não houve envio. Confira se a função de envio está publicada e agendada.'
                       : 'Ainda não ligado: os avisos aparecem no sino de cada pessoa, mas não chegam ao celular.'}
-                    {s.esperando_envio > 0
-                      ? ` ${plural(s.esperando_envio, 'aviso espera', 'avisos esperam')} o envio${desde(s.esperando_envio, s.esperando_desde)}.`
-                      : ''}
+                    {s.esperando_envio > 0 ? ` ${espera(s)}` : ''}
                   </p>
                   <p className="detalhe">
                     Para ligar, a equipe técnica segue o roteiro em docs/avisos-no-celular.md (as chaves do envio, a função e o
