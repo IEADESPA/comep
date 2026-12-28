@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { Aviso, Carregando, Mensagem, MostrarCarga } from '../../componentes/Basicos'
 import { Icone, Ladrilho, type NomeIcone } from '../../componentes/Icone'
@@ -961,7 +961,6 @@ function CartaoAprovar({ dados, igrejaId, escolha, concluir }: { dados: DadosDoP
   const [parecidos, setParecidos] = useState<Parecido[]>([])
   // o número lido de novo ao abrir a confirmação (M-5): a secretaria e a presidência podem estar aprovando ao mesmo tempo
   const [proximoNaHora, setProximoNaHora] = useState<number | null>(null)
-  const tituloDoAviso = useRef<HTMLHeadingElement>(null)
   const [enviando, umaVez] = useUmaVez()
   const nome = pedido.pessoa?.nome ?? 'O candidato'
   const comIgrejaEscrita = !igrejaId && escolha?.tipo !== 'sistema'
@@ -984,7 +983,6 @@ function CartaoAprovar({ dados, igrejaId, escolha, concluir }: { dados: DadosDoP
       // sem a leitura nova, fica o número de quando a tela abriu (o banco dá o certo na aprovação, e o aviso diz qual)
       setProximoNaHora(proximoDeAgora.erro === null ? proximoDeAgora.dados : null)
       setConfirmando(true)
-      if (achados.dados.length > 0) setTimeout(() => tituloDoAviso.current?.focus(), 0)
     })
 
   const aprovar = () =>
@@ -1044,7 +1042,7 @@ function CartaoAprovar({ dados, igrejaId, escolha, concluir }: { dados: DadosDoP
       ) : (
         <div className="confirmar-caixa" role="group" aria-label="Confirmar a aprovação como associado">
           {parecidos.length > 0 && (
-            <JaExisteNoCadastro parecidos={parecidos} titulo={tituloDoAviso} />
+            <JaExisteNoCadastro parecidos={parecidos} />
           )}
           <p>
             Aprovar {nome} como associado anterior ao sistema, com o <strong>{numero}</strong>? Você assina eletronicamente a ficha como diretor (Art. 7º).
@@ -1064,8 +1062,13 @@ function CartaoAprovar({ dados, igrejaId, escolha, concluir }: { dados: DadosDoP
   )
 }
 
-/** O aviso de repetido antes de decidir o pedido: na aprovação da carga inicial e no "Mandar para a assembleia" (#255). */
-function JaExisteNoCadastro({ parecidos, titulo, children }: { parecidos: Parecido[]; titulo: RefObject<HTMLHeadingElement | null>; children?: ReactNode }) {
+/**
+ * O aviso de repetido antes de decidir o pedido: na aprovação da carga inicial e no "Mandar para a assembleia" (#255).
+ * Ao aparecer, o foco vai para o título (no efeito: num setTimeout depois da busca, a tela ainda não tinha o aviso).
+ */
+function JaExisteNoCadastro({ parecidos, children }: { parecidos: Parecido[]; children?: ReactNode }) {
+  const titulo = useRef<HTMLHeadingElement>(null)
+  useEffect(() => titulo.current?.focus(), [])
   return (
     <section className="aviso aviso-parecidos" aria-labelledby="titulo-parecidos-pedido">
       <h3 id="titulo-parecidos-pedido" ref={titulo} tabIndex={-1}>
@@ -1083,7 +1086,6 @@ function CartaoMandarParaAgo({ dados, igrejaId, concluir }: { dados: DadosDoPedi
   const { pedido, fimDaCarga } = dados
   // quem já está no cadastro com o mesmo nome, e-mail ou telefone (#255): com alguém, a tela avisa antes de mandar
   const [parecidos, setParecidos] = useState<Parecido[]>([])
-  const tituloDoAviso = useRef<HTMLHeadingElement>(null)
   const botaoMandar = useRef<HTMLButtonElement>(null)
   const [enviando, umaVez] = useUmaVez()
   const impedimento = !pedido.comprovante_caminho
@@ -1104,7 +1106,6 @@ function CartaoMandarParaAgo({ dados, igrejaId, concluir }: { dados: DadosDoPedi
         }
         if (achados.dados.length > 0) {
           setParecidos(achados.dados)
-          setTimeout(() => tituloDoAviso.current?.focus(), 0)
           return
         }
       }
@@ -1146,7 +1147,7 @@ function CartaoMandarParaAgo({ dados, igrejaId, concluir }: { dados: DadosDoPedi
         </button>
       ) : (
         <div className="confirmar-caixa" role="group" aria-label="Confirmar o envio para a assembleia">
-          <JaExisteNoCadastro parecidos={parecidos} titulo={tituloDoAviso}>
+          <JaExisteNoCadastro parecidos={parecidos}>
             {parecidos.some((p) => p.situacao === 'ativo') && (
               <p className="parecidos-o-que-fazer">
                 Se é a mesma pessoa e ela já é associada, não mande. Abra a ficha e veja a aba Acesso. <strong>Ainda sem login:</strong> ligue a conta dela à
