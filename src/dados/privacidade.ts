@@ -150,6 +150,8 @@ export type MeusDados = {
     tem_foto: boolean
     criado_em: string
   }
+  /** os que nasceram com a conta, arquivados quando ela foi ligada à ficha da secretaria ("Tenho um código") */
+  cadastros_anteriores: (MeusDados['cadastro'] & { arquivado_em: string })[]
   conta: { email: string | null; criada_em: string | null; ultimo_acesso: string | null } | null
   sessoes: { entrou_em: string | null; usada_em: string | null; navegador: string | null; ip: string | null }[]
   codigos: ({ finalidade: 'primeiro_acesso' | 'nova_senha'; criado_em: string; expira_em: string; usado_em: string | null } & NoHistorico)[]

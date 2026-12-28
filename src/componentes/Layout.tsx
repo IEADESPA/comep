@@ -96,6 +96,8 @@ export function Layout() {
 
   const semPerfil = conta !== null && conta.perfis.length === 0
   const curtos = itensCurtos(pathname, semPerfil)
+  // "Tenho um código" abre pelo Início e não tem item no menu: o Início continua marcado
+  const noCodigo = pathname === '/tenho-um-codigo'
   // Dentro de um módulo (com alguma função que a pessoa pode abrir), o menu é o do módulo; no módulo que ainda não
   // entrou (a página "Em breve"), fica o menu curto: Início, o módulo e Meu perfil (em-breve-2)
   const achado = emBreve(pathname) ? null : localizar(pathname)
@@ -144,7 +146,7 @@ export function Layout() {
           <ul>
             {curtos.map((item) => (
               <li key={item.para}>
-                <NavLink to={item.para} end={item.para === '/painel'} className="lateral-item">
+                <NavLink to={item.para} end={item.para === '/painel'} className={({ isActive }) => (isActive || (item.para === '/painel' && noCodigo) ? 'lateral-item active' : 'lateral-item')}>
                   <Icone nome={item.icone} />
                   {item.titulo}
                 </NavLink>
@@ -230,7 +232,7 @@ export function Layout() {
             <nav aria-label="Navegação">
               <ul className="abas-topo">
                 <li>
-                  <NavLink to="/painel" end className={({ isActive }) => (isActive ? 'ativa' : undefined)}>
+                  <NavLink to="/painel" end className={({ isActive }) => (isActive || noCodigo ? 'ativa' : undefined)}>
                     <Icone nome="inicio" tamanho={18} />
                     Início
                   </NavLink>

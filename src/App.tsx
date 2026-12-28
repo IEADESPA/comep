@@ -66,7 +66,9 @@ import { PainelIgrejas, TabelaIgrejas } from './telas/igrejas/ListaIgrejas'
 import { Inicio } from './telas/inicio/Inicio'
 import { Modulos } from './telas/inicio/Modulos'
 import { DetalheInscricao, ListaInscricoes } from './telas/inscricoes/Inscricoes'
+import { ConferirConta } from './telas/ministros/ConferirConta'
 import { DetalheMinistro } from './telas/ministros/DetalheMinistro'
+import { CadastroArquivado, DesistirDaLigacao } from './telas/ministros/LigacaoDaFicha'
 import { LigarAIgreja } from './telas/ministros/LigarAIgreja'
 import { ListaMinistros } from './telas/ministros/ListaMinistros'
 import { NovoMinistro } from './telas/ministros/NovoMinistro'
@@ -74,6 +76,7 @@ import { CorrecoesPedidas } from './telas/ministros/CorrecoesPedidas'
 import { MudancasDasIgrejas } from './telas/ministros/MudancasDasIgrejas'
 import { ComoSeAssociar, CartazAssociar, CriarAcessoPedido } from './telas/pedido/Associar'
 import { MeuPedido } from './telas/pedido/MeuPedido'
+import { TenhoUmCodigo } from './telas/pedido/TenhoUmCodigo'
 import { MeuPerfil } from './telas/portal/MeuPerfil'
 import { CadastroDaMinhaIgreja } from './telas/portal/CadastroDaMinhaIgreja'
 import { MinhaIgreja } from './telas/portal/MinhaIgreja'
@@ -159,6 +162,8 @@ export default function App() {
               <Route path="painel" element={<Inicio />} />
               <Route path="modulos" element={<Modulos />} />
               <Route path="meu-pedido" element={<MeuPedido />} />
+              {/* a conta aberta no site passa a abrir a ficha que a secretaria já fez (#112, 13.15) */}
+              <Route path="tenho-um-codigo" element={<TenhoUmCodigo />} />
               <Route path="meu-perfil" element={<MeuPerfil />} />
               <Route path="meu-perfil/:aba" element={<MeuPerfil />} />
               <Route path="meu-perfil/seguranca/como-funciona" element={<ComoFuncionaADigital />} />
@@ -309,6 +314,10 @@ export default function App() {
                 {/* a secretaria liga o ministro "em regularização" a uma igreja (9.26, parte 5) */}
                 <Route path=":pessoaId/ligar" element={<LigarAIgreja />} />
                 <Route path=":pessoaId/:aba" element={<DetalheMinistro />} />
+                {/* "Tenho um código" (#112, 13.14 e 13.17): abaixo da aba Acesso */}
+                <Route path=":pessoaId/acesso/conta/:contaId" element={<ConferirConta />} />
+                <Route path=":pessoaId/acesso/desistir" element={<DesistirDaLigacao />} />
+                <Route path=":pessoaId/acesso/arquivado" element={<CadastroArquivado />} />
               </Route>
 
               <Route path="acessos" element={<Area caminho="/acessos" />}>
