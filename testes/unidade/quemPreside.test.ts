@@ -5,6 +5,7 @@
 //   * 9.32: na ficha da igreja › Diretoria, o bloco no alto (o que a parcial diz, quem tem o acesso, a faixa e os dois
 //     caminhos), o selo no cabeçalho da ficha, a janela do "Continua com ..." (com "Como você conferiu") e o "Mudou". Quem tem
 //     o acesso não confirma o próprio (22/12/2026): no lugar do botão, a frase.
+//   * #254 (28/12/2026): as mesmas telas na ata da diretoria toda, que o texto diz pelo nome.
 // As telas e o cliente de verdade (testes/unidade/apoio/montar.ts), com o React, o roteador e o servidor de mentira.
 // Dados fictícios. Rodar: npm test
 
@@ -42,9 +43,12 @@ const duvida = (campos: Partial<DuvidaQuemPreside> = {}): DuvidaQuemPreside => (
   quem_tem_id: 'pessoa-ficticia',
   quem_tem: 'Elias Barbosa',
   quem_tem_numero: 21,
+  parcial: true,
   ...campos,
 })
 const NO_PRAZO = duvida({ prazo: somar(hoje, 6), posse: somar(hoje, -1) })
+/** #254: a mesma dúvida, vinda da ata da diretoria toda */
+const DA_ATA = duvida({ parcial: false, documento_id: 'ata-ficticia', prazo: somar(hoje, 6), posse: somar(hoje, -1) })
 const NINGUEM = 'Ninguém confirma o próprio acesso: outra pessoa da secretaria ou da presidência precisa fazer isso.'
 const ATRASADA = duvida({ id: 'duvida-atrasada', igreja_id: 'igreja-atrasada', igreja: 'Ministério Fictício Vida Nova', prazo: somar(hoje, -2), posse: somar(hoje, -9), quem_tem: 'Pr. Natan Ficticio' })
 
@@ -120,6 +124,13 @@ describe('9.31: a pendência no "Precisa de você" do Início', () => {
     )
     // e os outros itens continuam, depois
     assert.equal(lista[2].chave, 'inscricoes')
+  })
+
+  it('#254: a dúvida da ata da diretoria toda diz "a ata da diretoria"; em atraso, o texto é o mesmo', async () => {
+    respostas = { [LISTA]: [DA_ATA, { ...ATRASADA, parcial: false }] }
+    const [noPrazo, atrasada] = daDuvida(await itens(conta('secretaria')))
+    assert.equal(noPrazo.texto, `a ata da diretoria conferida em ${br(somar(hoje, -1))} não deixa claro · acertar até ${br(somar(hoje, 6))}`)
+    assert.equal(atrasada.texto, `o prazo era ${br(somar(hoje, -2))} (atrasado há 2 dias) · o acesso continua com Pr. Natan Ficticio`)
   })
 
   it('no dia do prazo ainda não é atraso; um dia depois, "atrasado há 1 dia"', async () => {
@@ -221,6 +232,20 @@ describe('9.32: o bloco "Quem preside a igreja?" na ficha › Diretoria', () => 
       'Nada mudouElias Barbosa continua presidindo a igreja. Confira na ata ou com a igreja antes.Continua com Elias Barbosa',
       'MudouPasse o acesso pela ficha do ministro. Marcar ou desmarcar ali já acerta esta pendência.Mudou de presidente',
     ])
+    assert.equal(t.botoes('Continua com Elias Barbosa').length, 1)
+    assert.equal(t.botoes('Mudou de presidente').length, 1)
+  })
+
+  it('#254: na ata da diretoria toda, o bloco diz o que a ata traz; os dois caminhos são os mesmos', () => {
+    const t = abrir(DA_ATA)
+    const conferida = br(somar(hoje, -1))
+    assert.deepEqual(textoDe(t, 'so-computador').filter((x) => x.startsWith('A ata')), [
+      `A ata da diretoria com posse em ${conferida}, conferida em ${conferida}, traz Elias Barbosa Costa como Presidente, escrito só pelo nome. O sistema não sabe se é a mesma pessoa que tem hoje o acesso de presidente da igreja: Elias Barbosa, ministro nº 0021.`,
+    ])
+    assert.deepEqual(textoDe(t, 'so-celular').filter((x) => x.startsWith('A ata')), [
+      `A ata da diretoria conferida em ${conferida} traz Elias Barbosa Costa como Presidente, escrito só pelo nome. Não dá para saber se é Elias Barbosa (nº 0021), que tem hoje o acesso de presidente da igreja.`,
+    ])
+    assert.doesNotMatch(t.texto(), /eleição parcial/)
     assert.equal(t.botoes('Continua com Elias Barbosa').length, 1)
     assert.equal(t.botoes('Mudou de presidente').length, 1)
   })
@@ -342,7 +367,7 @@ describe('9.32: o bloco "Quem preside a igreja?" na ficha › Diretoria', () => 
     assert.deepEqual(concluiu, [{ erro: null, sucesso: 'Esta pendência já foi acertada.' }])
   })
 
-  it('chegou outra parcial com a janela aberta: a janela fecha, a ficha carrega de novo e diz para conferir; nada foi acertado', async () => {
+  it('chegou outra ata com a janela aberta: a janela fecha, a ficha carrega de novo e diz para conferir; nada foi acertado', async () => {
     const MUDOU = 'Chegou outra eleição parcial desta igreja, e esta pendência mudou. Confira de novo.'
     responder = () => new Response(JSON.stringify({ code: 'P0001', message: MUDOU }), { status: 400, headers: { 'content-type': 'application/json' } })
     const t = abrir(NO_PRAZO)
@@ -353,7 +378,8 @@ describe('9.32: o bloco "Quem preside a igreja?" na ficha › Diretoria', () => 
     t.tocar(t.botao('Sim, continua com Elias Barbosa'))
     await andar()
     assert.equal(t.achar((n) => n.tipo === 'dialog').length, 0, 'a janela fechou')
-    assert.deepEqual(concluiu.map((c) => c.erro), [MUDOU])
+    // o banco fala da eleição parcial; a que chegou pode ser a ata da diretoria toda (#254)
+    assert.deepEqual(concluiu.map((c) => c.erro), ['Chegou outra ata desta igreja, e esta pendência mudou. Confira de novo.'])
     assert.equal(recarregou, 1)
   })
 

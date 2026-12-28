@@ -163,7 +163,7 @@ export async function paraVoce(conta: MinhaConta, leituras = leiturasDoInicio(co
       forte: `Quem preside ${igrejaComArtigo(d.igreja)}?`,
       texto: atraso
         ? `o prazo era ${formatarData(d.prazo)} (atrasado há ${plural(dias, 'dia', 'dias')}) · o acesso continua com ${d.quem_tem}`
-        : `a eleição parcial conferida em ${formatarData(d.conferida_em)} não deixa claro · acertar até ${formatarData(d.prazo)}`,
+        : `a ${d.parcial ? 'eleição parcial' : 'ata da diretoria'} conferida em ${formatarData(d.conferida_em)} não deixa claro · acertar até ${formatarData(d.prazo)}`,
       acao: 'Acertar',
       para: `/igrejas/${d.igreja_id}/diretoria`,
       principal: atraso,

@@ -7,6 +7,7 @@
 // presidente ali já acerta a pendência (o banco). Nada muda sozinho no prazo: em atraso, o selo e a faixa ficam vermelhos.
 // Decisões da coordenação de 22/12/2026: ninguém confirma o próprio acesso (para quem tem o acesso, a frase no lugar dos dois
 // caminhos: a ficha do ministro também não deixa a pessoa se marcar nem se desmarcar), e o caso de quem já é associado tem os dois passos, porque a ficha não troca o presidente sozinha.
+// #254 (28/12/2026): a mesma pendência vem também da ata da diretoria toda; só muda a frase do que a ata diz.
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { Mensagem } from '../../componentes/Basicos'
@@ -20,6 +21,7 @@ import { emAtraso, igrejaComArtigo } from '../../utilitarios/quemPreside'
 import { somarDias } from '../../utilitarios/regularizacao'
 import type { Concluir } from './componentes'
 
+const MUDOU_A_ATA = 'Chegou outra ata desta igreja, e esta pendência mudou. Confira de novo.'
 const COMO_CURTO = 'Escreva como você conferiu (de 3 a 500 letras): fica na auditoria.'
 const MARCAR = '"Marcar como presidente desta igreja"'
 const DESMARCAR = '"Desmarcar presidente da igreja"'
@@ -62,6 +64,7 @@ export function BlocoQuemPreside({
   const numero = duvida.quem_tem_numero === null ? null : numeroDoRegistro(duvida.quem_tem_numero)
   const prazo = formatarData(duvida.prazo)
   const conferida = formatarData(duvida.conferida_em)
+  const [ata, diz, como] = duvida.parcial ? ['A eleição parcial', 'elegeu', 'para'] : ['A ata da diretoria', 'traz', 'como']
   const soPeloNome = duvida.eleito_ligado ? '' : ', escrito só pelo nome'
   return (
     <section className="bloco quem-preside" aria-labelledby={idTitulo}>
@@ -83,7 +86,7 @@ export function BlocoQuemPreside({
       </div>
       <p className="quem-preside-texto">
         <span className="so-computador">
-          A eleição parcial com posse em {formatarData(duvida.posse)}, conferida em <strong>{conferida}</strong>, elegeu <strong>{duvida.eleito}</strong> para{' '}
+          {ata} com posse em {formatarData(duvida.posse)}, conferida em <strong>{conferida}</strong>, {diz} <strong>{duvida.eleito}</strong> {como}{' '}
           {duvida.cargo}
           {soPeloNome}.{' '}
           {duvida.eleito_ligado ? 'O sistema não sabe se quem preside a igreja mudou: hoje o acesso de presidente da igreja é de ' : 'O sistema não sabe se é a mesma pessoa que tem hoje o acesso de presidente da igreja: '}
@@ -91,7 +94,7 @@ export function BlocoQuemPreside({
           {numero && `, ministro nº ${numero}`}.
         </span>
         <span className="so-celular">
-          A eleição parcial conferida em <strong>{conferida}</strong> elegeu <strong>{duvida.eleito}</strong> para {duvida.cargo}
+          {ata} conferida em <strong>{conferida}</strong> {diz} <strong>{duvida.eleito}</strong> {como} {duvida.cargo}
           {soPeloNome}. {duvida.eleito_ligado ? 'Não dá para saber se quem preside a igreja mudou: hoje o acesso é de ' : 'Não dá para saber se é '}
           <strong>{quem}</strong>
           {numero && ` (nº ${numero})`}
@@ -195,7 +198,7 @@ export function BlocoQuemPreside({
           }}
           aoMudar={() => {
             setVista('caminhos')
-            concluir({ erro: DUVIDA_MUDOU }, '')
+            concluir({ erro: MUDOU_A_ATA }, '')
             recarregar()
           }}
         />
@@ -217,7 +220,7 @@ function JanelaContinua({
   aoFechar: () => void
   /** acertada agora, ou antes, por outra pessoa: a janela fecha, e a ficha carrega de novo com a mensagem */
   aoAcertar: (sucesso: string) => void
-  /** chegou outra eleição parcial, que esta janela não mostrou: ela fecha, e a ficha carrega de novo */
+  /** chegou outra ata, que esta janela não mostrou: ela fecha, e a ficha carrega de novo */
   aoMudar: () => void
 }) {
   const [como, setComo] = useState('')
