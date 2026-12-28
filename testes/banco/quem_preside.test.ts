@@ -8,7 +8,7 @@
 //   - "Continua com ..." acerta (R3) e deixa na auditoria quem confirmou, quando e como conferiu, e ninguém confirma o próprio
 //     acesso (decisão de 22/12/2026); marcar ou desmarcar o presidente na ficha do ministro também acerta;
 //   - só a secretaria e a presidência do COMEP veem e acertam, com o mesmo erro para a pendência que existe e a que não existe.
-// #254 (28/12/2026, migração 20261228210000): a mesma pendência na ata da diretoria toda. Abre quando a ata traz outro
+// #254 (28/12/2026, migração 20261228150000): a mesma pendência na ata da diretoria toda. Abre quando a ata traz outro
 // presidente; fecha quando a ata em vigor traz, ligado ao cadastro, quem já tem o acesso e quem conferiu foi outra pessoa.
 // O acesso nunca muda sozinho.
 
