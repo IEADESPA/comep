@@ -4,7 +4,7 @@
 // Este teste pega de novo: no nível de cima do arquivo (fora de @media), a mesma classe não recebe duas cores.
 // Rodar: npm test
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { globSync, readFileSync } from 'node:fs'
 import { describe, it } from 'node:test'
 
 const CSS = readFileSync(new URL('../../src/estilos.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
@@ -231,5 +231,19 @@ describe('estilos.css', () => {
     for (const classe of ['.par-impressao', '.credencial-dupla', '.credencial-nova']) assert.ok(oCartao.includes(classe), classe)
     // o "sem foto" some por uma regra à parte: o navegador que não conhece :has() ignora a regra inteira em que ele está
     assert.ok(escondem.includes('.cr-foto span'), escondem.join(' | '))
+  })
+
+  it('o formulário em linha (.form-linha) dentro do cartão (.bloco) não fica em coluna (#248, #250)', () => {
+    // o .bloco põe as peças em coluna; o "align-items: end" do .form-linha passa a jogar tudo para a direita, e os
+    // 180 px de largura do rótulo viram altura vazia. As duas classes juntas só com outra que ponha a direção em linha
+    const deCima = regrasDeCima(CSS)
+    const raiz = new URL('../../src/', import.meta.url)
+    const errados = globSync('**/*.tsx', { cwd: raiz }).flatMap((arquivo) =>
+      [...readFileSync(new URL(arquivo.replaceAll('\\', '/'), raiz), 'utf8').matchAll(/(["'`])([\w -]*)\1/g)]
+        .map((m) => m[2].split(' '))
+        .filter((c) => c.includes('bloco') && c.includes('form-linha') && !c.some((classe) => valor(deCima, `.${classe}`, 'flex-direction') === 'row'))
+        .map((c) => `${arquivo}: ${c.join(' ')}`),
+    )
+    assert.deepEqual(errados, [])
   })
 })
