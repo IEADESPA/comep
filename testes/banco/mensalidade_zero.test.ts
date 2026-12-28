@@ -1064,7 +1064,8 @@ describe('A mensalidade de R$ 0,00 isenta de verdade (#172)', () => {
         await m.lancar('nao_presidente', 'mensal', 0, '2027-04-01', '2027-08-03')
         await m.preside('presidente', false, '2027-08-04')
         await m.madrugada('2027-08-05')
-        await m.lancar('nao_presidente', 'mensal', 20, '2028-01-01', '2028-01-15')
+        // o valor novo vale para trás, desde abril, por cima do R$ 0,00 ainda em vigor
+        await m.lancar('nao_presidente', 'mensal', 20, '2027-04-03', '2028-01-15')
         await m.db.query("update public.valores_contribuicao set arquivado_em = '2028-01-20 15:00+00' where arquivado_em is null and categoria = 'nao_presidente' and tipo = 'mensal' and valor = 0")
         await m.lancar('nao_presidente', 'mensal', 0, '2027-03-31', '2028-01-20')
         await soFevereiroEMarco(m)
@@ -1093,14 +1094,14 @@ describe('A mensalidade de R$ 0,00 isenta de verdade (#172)', () => {
         await soFevereiroEMarco(m)
       })
 
-      it('o valor maior que zero foi lançado e retirado antes do vencimento', async () => {
+      it('o valor maior que zero foi lançado e retirado antes do vencimento, e o R$ 0,00 mais antigo segue em vigor', async () => {
         const m = await comeca()
+        await m.lancar('nao_presidente', 'mensal', 0, '2026-04-01', '2026-03-21')
         await m.preside('presidente', false, '2027-08-04')
         await m.madrugada('2027-08-05')
         await m.lancar('nao_presidente', 'mensal', 20, '2027-09-01', '2027-08-20')
         await m.arquivar('mensal', '2027-09-01', '2027-08-25')
         await m.arquivar('mensal', '2027-04-01', '2027-11-19')
-        await m.lancar('nao_presidente', 'mensal', 0, '2027-04-02', '2027-11-19')
         await m.lancar('nao_presidente', 'mensal', 20, '2027-09-01', '2028-01-20')
         await soFevereiroEMarco(m)
       })
