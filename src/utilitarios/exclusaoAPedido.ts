@@ -104,7 +104,7 @@ export function linhasDoPedido(p: PedidoDeExclusao): [string, string] {
   if (p.do_pedido) primeira = `${p.tem_pedido ? 'Desistiu do pedido de associação' : 'Pediu para apagar os dados'} em ${dia(p.criado_em)}`
   else if (etapa === 'pendente' || etapa === 'desistiu') primeira += `pediu em ${dia(p.criado_em)}`
   else primeira += `${etapa === 'recusado' ? 'respondida' : 'atendida'} em ${dia(p.respondido_em)}`
-  if (p.numero) primeira += ` · nº ${p.numero}`
+  if (p.numero) primeira += ` · nº\u00a0${p.numero}`
 
   const segunda = (): (string | null)[] => {
     switch (etapa) {
@@ -136,6 +136,18 @@ export function linhasDoPedido(p: PedidoDeExclusao): [string, string] {
     }
   }
   return [primeira, segunda().filter(Boolean).join(' · ')]
+}
+
+/** O aviso embaixo da lista. Quem quer voltar também espera a secretaria, com prazo: com um deles na lista, os outros não andam sozinhos. */
+export function avisoDaLista(pedidos: PedidoDeExclusao[]): [string, string] | null {
+  const esperando = pedidos.filter((p) => p.etapa === 'pendente').length
+  if (esperando === 0) return null
+  const resto = !pedidos[0].limpeza_ligada
+    ? 'A data em que os dados saem aparece em cada linha quando for marcada.'
+    : pedidos.some((p) => p.etapa === 'voltando')
+      ? ''
+      : 'Os outros andam sozinhos: na data marcada, os dados saem, e a linha muda para "Apagado".'
+  return [esperando === 1 ? '1 pedido espera a resposta.' : `${esperando} pedidos esperam a resposta.`, resto]
 }
 
 /** Os tipos de dado de interno.limpeza_o_que_sai(). */

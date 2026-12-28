@@ -12,7 +12,7 @@ import {
   type PedidoDeExclusao,
 } from '../../dados/privacidade'
 import { useCarregar } from '../../estado/useCarregar'
-import { atrasado, chipDoPedido, etapasDoPedido, linhasDoPedido, NOME_DO_TIPO } from '../../utilitarios/exclusaoAPedido'
+import { atrasado, avisoDaLista, chipDoPedido, etapasDoPedido, linhasDoPedido, NOME_DO_TIPO } from '../../utilitarios/exclusaoAPedido'
 import { formatarData, formatarDataDeInstante } from '../../utilitarios/formatos'
 import { PassosEmTrilho } from '../pedido/PassosDoPedido'
 import { Linhas } from './PecasDaExclusao'
@@ -23,7 +23,7 @@ import { Linhas } from './PecasDaExclusao'
 type Concluir = (r: { erro: string | null }, sucesso: string) => boolean
 
 export function PedidosDeExclusao({ pedidos, eu, concluir }: { pedidos: PedidoDeExclusao[]; eu: string | undefined; concluir: Concluir }) {
-  const esperando = pedidos.filter((p) => p.etapa === 'pendente').length
+  const aviso = avisoDaLista(pedidos)
   return (
     <>
       <section className="bloco" aria-labelledby="titulo-pedidos-titulares">
@@ -38,14 +38,11 @@ export function PedidosDeExclusao({ pedidos, eu, concluir }: { pedidos: PedidoDe
           </ul>
         )}
       </section>
-      {esperando > 0 && (
+      {aviso && (
         <p className="faixa-icone area-eventos">
           <Icone nome="relogio" tamanho={18} traco={2.4} />
           <span>
-            <strong>{esperando === 1 ? '1 pedido espera a resposta.' : `${esperando} pedidos esperam a resposta.`}</strong>{' '}
-            {pedidos[0].limpeza_ligada
-              ? 'Os outros andam sozinhos: na data marcada, os dados saem, e a linha muda para "Apagado".'
-              : 'A data em que os dados saem aparece em cada linha quando for marcada.'}
+            <strong>{aviso[0]}</strong> {aviso[1]}
           </span>
         </p>
       )}

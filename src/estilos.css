@@ -15986,6 +15986,10 @@ p.nota-com-icone:not(.bloco) > svg {
   justify-content: flex-end;
 }
 
+.linha-exclusao-acao > .botao {
+  font-size: 14px;
+}
+
 /* na página da exclusão, os passos que ainda vêm são tão importantes quanto o de agora */
 .apagar-colunas .passo-depois .passo-trilho-texto strong {
   color: var(--cor-titulo);
@@ -16091,12 +16095,15 @@ p.nota-com-icone:not(.bloco) > svg {
     justify-content: flex-start;
   }
 
+  /* o toque tem 44 px, e a margem devolve o vão do desenho */
   .linha-exclusao-acao > .botao {
+    display: inline-flex;
+    align-items: center;
     min-height: 44px;
+    margin: -10px 0;
     padding: 0;
     border: 0;
     background: none;
-    font-size: 14px;
     color: var(--cor-marca-texto);
   }
 

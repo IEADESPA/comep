@@ -11,6 +11,7 @@ import type { buscarMinhaConta } from '../../src/dados/perfis.ts'
 import type { EtapasDaExclusao, MinhaExclusao, PedidoDeExclusao } from '../../src/dados/privacidade.ts'
 import type { ContextoSessao, ValorSessao } from '../../src/estado/contexto.ts'
 import {
+  avisoDaLista,
   chipDoPedido,
   etapasDoPedido,
   linhasDoPedido,
@@ -117,7 +118,7 @@ describe('sem a data marcada (a limpeza desligada), nenhuma frase promete o dia 
 describe('a lista da secretaria (23.9)', () => {
   it('as duas linhas de cada situação', () => {
     assert.deepEqual(linhasDoPedido(doPedido({ sai_em: '2027-02-07', limpeza_ligada: true })), [
-      'Retirada do consentimento · atendida em 08/01/2027 · nº 0052',
+      'Retirada do consentimento · atendida em 08/01/2027 · nº\u00a00052', // o número nunca vai sozinho para a linha de baixo
       'Os dados saem em 07/02/2027 · até lá, dá para voltar atrás',
     ])
     assert.equal(linhasDoPedido(doPedido())[1], 'Dá para voltar atrás até 06/02/2027 · a data em que os dados saem ainda não foi marcada')
@@ -133,6 +134,22 @@ describe('a lista da secretaria (23.9)', () => {
     assert.match(linhasDoPedido(doPedido({ etapa: 'pendente', responder_ate: '2099-01-17', respondido_em: null }))[1], /^Responder até 17\/01\/2099 · mensalidades em dia$/)
     assert.match(linhasDoPedido(doPedido({ etapa: 'pendente', responder_ate: '2020-01-17', respondido_em: null }))[1], /passou do prazo/)
     assert.match(linhasDoPedido(doPedido({ etapa: 'voltando', desistiu_em: '2027-01-15T10:00:00-03:00' }))[1], /desfaça a saída até 06\/02\/2027; depois, só pela assembleia/)
+  })
+
+  it('o aviso embaixo da lista: "andam sozinhos" só quando nenhum outro espera a secretaria', () => {
+    const espera = doPedido({ etapa: 'pendente', limpeza_ligada: true })
+    const anda = doPedido({ limpeza_ligada: true })
+    assert.deepEqual(avisoDaLista([espera, anda]), [
+      '1 pedido espera a resposta.',
+      'Os outros andam sozinhos: na data marcada, os dados saem, e a linha muda para "Apagado".',
+    ])
+    // quem quer voltar espera a secretaria, com prazo: não anda sozinho
+    assert.deepEqual(avisoDaLista([espera, espera, doPedido({ etapa: 'voltando', limpeza_ligada: true })]), ['2 pedidos esperam a resposta.', ''])
+    assert.deepEqual(avisoDaLista([doPedido({ etapa: 'pendente' })]), [
+      '1 pedido espera a resposta.',
+      'A data em que os dados saem aparece em cada linha quando for marcada.',
+    ])
+    assert.equal(avisoDaLista([anda]), null)
   })
 
   it('a retirada fechada sem atender é a de quem desistiu, como antes; a exclusão, "Não atendido"', () => {
