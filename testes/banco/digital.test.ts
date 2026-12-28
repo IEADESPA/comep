@@ -80,6 +80,8 @@ describe('a digital de quem tem perfil de acesso (#99)', () => {
       await db.exec('alter table auth.sessions enable trigger recusar_chave_sem_cadastro')
     }
   }
+  const gatilhos = async () =>
+    (await db.query<{ t: string }>("select tgname::text as t from pg_trigger where tgname in ('recusar_chave_sem_cadastro', 'trocou_a_senha') order by 1")).rows.map((l) => l.t)
   const chavesNaAuth = async (quem: Quem) =>
     (await db.query<{ id: string }>('select id from auth.webauthn_credentials where user_id = $1 order by created_at, id', [u[quem]])).rows.map((r) => r.id)
   const confirmar = (quem: Quem, sessao: string) => pedir<boolean>(quem, 'select public.confirmar_digital()', [], sessao)
@@ -153,18 +155,20 @@ describe('a digital de quem tem perfil de acesso (#99)', () => {
   const COM_A_TRAVA = ['igrejas_dos_meus_recibos', 'igrejas_que_cuido', 'igrejas_que_presido', 'meus_perfis', 'minha_igreja', 'minhas_igrejas_dos_recibos', 'presido_a_igreja', 'tenho_perfil']
 
   it('com todas as migrações, as oito funções têm a trava, e "Baixar os meus dados" leva as digitais', async () => {
-    const r = await db.query<{ proname: string }>("select proname::text from pg_proc where pronamespace = 'interno'::regnamespace and strpos(prosrc, 'interno.falta_a_digital()') > 0 and proname <> 'ligar_digital' order by 1")
-    assert.deepEqual(r.rows.map((l) => l.proname), COM_A_TRAVA)
+    const r = await db.query<{ funcao: string; com_a_trava: boolean }>('select * from interno.conferir_a_trava() order by 1')
+    assert.deepEqual(r.rows, COM_A_TRAVA.map((funcao) => ({ funcao, com_a_trava: true })))
     assert.ok('digitais' in (await pedir<object>('ministro', 'select interno.meus_dados()')))
   })
 
   it('ligar recusa quando uma das oito está sem a trava, e diz qual', async () => {
     await desligada()
-    for (const f of COM_A_TRAVA) {
+    // tirada, ou só citada num comentário
+    const semATrava = ['false', '/* a trava era\n interno.falta_a_digital() */ false', 'false -- interno.falta_a_digital()\n']
+    for (const [i, f] of COM_A_TRAVA.entries()) {
       await db.exec('begin')
       try {
         const texto = await valor<string>("select pg_get_functiondef(oid) from pg_proc where pronamespace = 'interno'::regnamespace and proname = $1", [f])
-        await db.exec(texto.replaceAll('interno.falta_a_digital()', 'false'))
+        await db.exec(texto.replaceAll('interno.falta_a_digital()', semATrava[i % 3]))
         await assert.rejects(db.exec("select interno.ligar_digital('Fulana')"), new RegExp(`sem a trava da digital: ${f}\\.`), f)
       } finally {
         await db.exec('rollback')
@@ -282,9 +286,93 @@ describe('a digital de quem tem perfil de acesso (#99)', () => {
     await assert.rejects(entrarComAChave('ministro', await chaveNaAuth('ministro')), /não está cadastrada no COMEP/)
     await abrirSessao('secretaria')
     assert.equal(await confirmar('secretaria', await entrarComAChave('secretaria', boa)), true)
-    // desligada no banco e ainda ligada no painel: continua sem abrir
-    await desligada()
-    await assert.rejects(entrarComAChave('secretaria', solta), /não está cadastrada no COMEP/)
+    // a recusa é de propósito: não conta como erro
+    assert.equal(await valor('select falha from public.config_digital'), null)
+  })
+
+  it('a Auth mudou por baixo: ninguém fica sem entrar com a senha nem sem trocá-la, o erro fica anotado e os cargos continuam protegidos', async () => {
+    const codigo = await pedir<string>('presidencia', "select public.gerar_codigo_acesso($1, 'nova_senha')", [pessoa.tesouraria])
+    const chave = await cadastrar('secretaria')
+    await vencer()
+    const pelaDigital = await entrarComAChave('secretaria', chave)
+    const tipo = (coluna: string) => `alter table auth.webauthn_credentials alter column ${coluna} drop default, alter column ${coluna} type text using ${coluna}::text`
+    const apagarComErro = (codigoDoErro: string) =>
+      `create or replace function interno.apagar_chaves_sem_cadastro(p_usuario uuid default null, p_folga interval default '0') returns void language plpgsql as $f$ begin raise exception 'erro com dado: ${u.tesouraria}' using errcode = '${codigoDoErro}'; end $f$`
+    const mudancas: [oQue: string, sql: string, naEntrada: boolean][] = [
+      ['user_id de outro tipo', `alter table auth.webauthn_credentials drop constraint webauthn_credentials_user_id_fkey; ${tipo('user_id')}`, true],
+      ['id de outro tipo', tipo('id'), true],
+      ['created_at de outro tipo', tipo('created_at'), false],
+      ['last_used_at com outro nome', 'alter table auth.webauthn_credentials rename last_used_at to usada', false],
+      ['a tabela sumiu', 'drop table auth.webauthn_credentials', true],
+      ['a função sumiu', 'drop function interno.apagar_chaves_sem_cadastro(uuid, interval)', false],
+      ['um erro qualquer', apagarComErro('22012'), false],
+      ['o tempo do comando acabou', apagarComErro('57014'), false],
+    ]
+    for (const [oQue, sql, naEntrada] of mudancas) {
+      await db.exec('begin')
+      try {
+        await db.exec(sql)
+        const sessao = await abrirSessao('secretaria')
+        const falhaNaEntrada = await valor<string | null>('select falha from public.config_digital')
+        assert.equal(/^na entrada \(\w{5}\)$/.test(falhaNaEntrada ?? ''), naEntrada, `${oQue}: ${falhaNaEntrada}`)
+        await db.query("update auth.users set encrypted_password = 'outra' where id = $1", [u.ministro])
+        await como(db, null, () => db.query("select public.redefinir_senha_com_codigo('tesouraria@teste.local', $1, 'SenhaFicticia123')", [codigo]))
+        const falha = await valor<string | null>('select falha from public.config_digital')
+        if (oQue !== 'last_used_at com outro nome') assert.match(falha ?? '', /^(na entrada|na troca da senha) \(\w{5}\)$/, oQue)
+        // a conta carrega, e sem a digital confirmada continua só como ministro
+        assert.equal((await minha('secretaria', sessao)).aparelhos?.length, 1, oQue)
+        assert.deepEqual(await perfis('secretaria', sessao), ['ministro'], oQue)
+        if (naEntrada || oQue.startsWith('last_used_at')) assert.equal(await confirmar('secretaria', pelaDigital), false, oQue)
+        assert.deepEqual(await perfis('secretaria', pelaDigital), ['ministro'], oQue)
+        // e a saída de emergência funciona
+        await db.exec('select interno.desligar_digital()')
+        assert.deepEqual(await gatilhos(), [], oQue)
+        assert.deepEqual(await perfis('secretaria', sessao), ['ministro', 'secretaria'], oQue)
+      } finally {
+        await db.exec('rollback')
+      }
+    }
+  })
+
+  it('o erro dos gatilhos aparece na auditoria, uma vez por dia, e some ao ligar de novo', async () => {
+    const anotados = () => valor<number>("select count(*)::int from public.auditoria where tabela = 'config_digital' and dados_depois ->> 'falha' is not null")
+    const antes = await anotados()
+    await db.exec('alter table auth.webauthn_credentials rename user_id to dono')
+    try {
+      for (let i = 0; i < 3; i++) await abrirSessao('ministro')
+      assert.equal(await anotados(), antes + 1)
+      await db.exec("update public.config_digital set falhou_em = now() - interval '25 hours'")
+      const depois = await anotados()
+      await abrirSessao('ministro')
+      assert.equal(await anotados(), depois + 1)
+    } finally {
+      await db.exec('alter table auth.webauthn_credentials rename dono to user_id')
+    }
+    await db.exec("select interno.desligar_digital('Fulana'); select interno.ligar_digital('Fulana');")
+    assert.deepEqual((await db.query('select falhou_em, falha from public.config_digital')).rows, [{ falhou_em: null, falha: null }])
+  })
+
+  it('desligar tira os gatilhos e a rotina que ligar criou; ligar de novo os cria de novo', async () => {
+    await db.exec(`create schema cron; create table cron.job (jobname text primary key);
+      create function cron.schedule(n text, a text, c text) returns bigint language sql as 'insert into cron.job values (n) on conflict do nothing returning 1::bigint';
+      create function cron.unschedule(n text) returns boolean language sql as 'delete from cron.job where jobname = n returning true'`)
+    try {
+      const rotinas = async () => (await db.query<{ jobname: string }>('select jobname from cron.job')).rows.map((l) => l.jobname)
+      for (let i = 0; i < 2; i++) {
+        assert.equal(await valor("select interno.desligar_digital('Fulana')"), 'Desligada.')
+        assert.deepEqual([await gatilhos(), await rotinas()], [[], []])
+        assert.equal(await valor('select interno.desligar_digital()'), 'Desligada.', 'de novo, sem erro')
+        await db.exec("select interno.ligar_digital('Fulana')")
+        assert.deepEqual([await gatilhos(), await rotinas()], [['recusar_chave_sem_cadastro', 'trocou_a_senha'], ['limpar-digital']])
+      }
+      await assert.rejects(entrarComAChave('secretaria', await chaveNaAuth('secretaria')), /não está cadastrada no COMEP/)
+      // a rotina que não sai não impede de desligar
+      await db.exec("create or replace function cron.unschedule(n text) returns boolean language plpgsql as 'begin raise exception ''sem permissão''; end'")
+      assert.match(await valor<string>('select interno.desligar_digital()'), /^Desligada, mas não saiu tudo/)
+      assert.equal(await valor('select interno.digital_ligada()'), false)
+    } finally {
+      await db.exec('drop schema cron cascade')
+    }
   })
 
   it('a primeira digital só se cadastra na sessão aberta com a senha', async () => {

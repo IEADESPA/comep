@@ -8,7 +8,7 @@
 -- dias para cadastrar (P5); durante ele, a senha basta. Depois dele, sem a digital, a pessoa entra só como ministro: o perfil
 -- não é tirado e volta na hora do cadastro. A regra vale aqui, nas funções de que todas as políticas dependem, e não só na tela.
 --
--- Ligar:    select interno.ligar_digital('<quem liga>');      Desligar na hora:  select interno.desligar_digital('<quem desliga>');
+-- Ligar:    select interno.ligar_digital('<quem liga>');      Desligar na hora: select interno.desligar_digital('<quem desliga>');
 -- As duas são do dono do banco. O roteiro está em docs/digital.md.
 -- =====================================================================
 set lock_timeout = '5s';
@@ -21,6 +21,8 @@ create table public.config_digital (
   ligada_em     timestamptz,
   prazo_ate     date,
   mudada_por    text check (char_length(mudada_por) <= 120),
+  falhou_em     timestamptz,
+  falha         text,
   criado_por    uuid default auth.uid(),
   criado_em     timestamptz not null default now(),
   atualizado_em timestamptz not null default now(),
@@ -30,6 +32,8 @@ comment on table public.config_digital is
   'A digital obrigatória para quem tem perfil de acesso (uma linha só). Sem ligada_em, está desligada e nada muda na entrada (#99).';
 comment on column public.config_digital.prazo_ate is 'O último dia em que quem ainda não cadastrou a digital entra só com a senha.';
 comment on column public.config_digital.mudada_por is 'Quem ligou ou desligou por último. É comando do dono do banco, sem login: sem isto, a auditoria não diria quem foi.';
+comment on column public.config_digital.falha is
+  'O último erro dos gatilhos da digital nas tabelas da Auth: onde foi e o código, sem dado de ninguém. Vai à auditoria no máximo uma vez por dia.';
 select interno.aplicar_padroes('public.config_digital');
 insert into public.config_digital (id) values (true);
 
@@ -359,11 +363,20 @@ declare
   v_eu     uuid := (select interno.minha_pessoa_id());
   v_prazo  date;
   v_ligada timestamptz;
+  v_usos   jsonb := '{}';
 begin
   select c.ligada_em, c.prazo_ate into v_ligada, v_prazo from public.config_digital c where c.id;
   if v_ligada is null or v_eu is null then
     return jsonb_build_object('ligada', false);
   end if;
+  -- só o "usada em" vem da Auth. Se ela mudar, ele falta na tela, mas a conta carrega: toda entrada passa por aqui
+  begin
+    select coalesce(jsonb_object_agg(k.id, k.last_used_at), '{}') into v_usos
+    from auth.webauthn_credentials k
+    where k.id in (select d.chave_id from public.digitais d where d.pessoa_id = v_eu and d.arquivado_em is null);
+  exception when others or query_canceled then
+    v_usos := '{}';
+  end;
   return jsonb_build_object(
     'ligada', true,
     'prazo_ate', v_prazo,
@@ -374,9 +387,8 @@ begin
     -- os perfis que a pessoa tem, com ou sem a digital: a tela diz o que volta quando ela cadastrar
     'perfis', to_jsonb(array(select x from unnest(interno.meus_perfis_sem_digital()) x where x <> 'ministro')),
     'aparelhos', (
-      select coalesce(jsonb_agg(jsonb_build_object('id', d.id, 'aparelho', d.aparelho, 'cadastrada_em', d.criado_em, 'usada_em', k.last_used_at) order by d.criado_em, d.id), '[]'::jsonb)
+      select coalesce(jsonb_agg(jsonb_build_object('id', d.id, 'aparelho', d.aparelho, 'cadastrada_em', d.criado_em, 'usada_em', v_usos -> d.chave_id::text) order by d.criado_em, d.id), '[]'::jsonb)
       from public.digitais d
-      left join auth.webauthn_credentials k on k.id = d.chave_id
       where d.pessoa_id = v_eu and d.arquivado_em is null
     )
   );
@@ -515,13 +527,18 @@ begin
   if interno.sessao_com_digital() then
     return true;
   end if;
-  select d.id into v_digital
-  from auth.mfa_amr_claims m
-  join auth.sessions s on s.id = m.session_id and s.user_id = (select auth.uid())
-  join auth.webauthn_credentials k on k.user_id = s.user_id and k.xmin = m.xmin
-    and k.last_used_at between m.created_at - interval '1 minute' and m.created_at + interval '1 minute'
-  join public.digitais d on d.chave_id = k.id and d.pessoa_id = v_eu and d.arquivado_em is null
-  where m.session_id = v_sessao and m.authentication_method = 'passkey';
+  begin
+    select d.id into v_digital
+    from auth.mfa_amr_claims m
+    join auth.sessions s on s.id = m.session_id and s.user_id = (select auth.uid())
+    join auth.webauthn_credentials k on k.user_id = s.user_id and k.xmin = m.xmin
+      and k.last_used_at between m.created_at - interval '1 minute' and m.created_at + interval '1 minute'
+    join public.digitais d on d.chave_id = k.id and d.pessoa_id = v_eu and d.arquivado_em is null
+    where m.session_id = v_sessao and m.authentication_method = 'passkey';
+  exception when others or query_canceled then
+    -- a Auth mudou: sem como conferir, a sessão não se confirma
+    perform interno.anotar_falha_da_digital('na confirmação', sqlstate);
+  end;
   if v_digital is null then
     return false;
   end if;
@@ -630,15 +647,36 @@ $$;
 
 -- ---------------------------------------------------------------------
 -- 9. A chave que existe só na Auth não vale: não abre sessão e sai quando a senha muda. Os dois gatilhos ficam em tabelas da Auth
---    (auth.sessions e auth.users: o Supabase permite) e só são criados por ligar_digital: até lá, a entrada de ninguém passa por aqui.
---    A Auth pode mudar sem aviso (as chaves são beta). Se mudar, nenhum dos dois impede a entrada nem a troca da senha: a chave
---    solta continua sem confirmar a sessão.
+--    (auth.sessions e auth.users: o Supabase permite); ligar_digital os cria e desligar_digital os tira.
+--    A Auth pode mudar sem aviso (as chaves são beta). Um erro qualquer dentro dos gatilhos não impede ninguém de entrar nem de
+--    trocar a senha: fica anotado, e a sessão segue sem a digital confirmada. Só a recusa da chave sem cadastro, de propósito, impede.
 -- ---------------------------------------------------------------------
+
+-- No máximo uma vez por dia, para não encher a auditoria nem o registro do banco. Só o código do erro: a mensagem pode trazer dado de alguém.
+create function interno.anotar_falha_da_digital(p_onde text, p_codigo text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+set lock_timeout = '2s'
+as $$
+begin
+  update public.config_digital set falhou_em = now(), falha = p_onde || ' (' || p_codigo || ')'
+  where id and (falhou_em is null or falhou_em < now() - interval '1 day');
+  if found then
+    raise warning 'A digital (#99): erro % (%). Veja docs/digital.md.', p_onde, p_codigo;
+  end if;
+exception when others or query_canceled then
+  null; -- anotar também não pode impedir ninguém de entrar
+end;
+$$;
+
 create function interno.recusar_chave_sem_cadastro()
 returns trigger
 language plpgsql
 security definer
 set search_path = ''
+set lock_timeout = '2s'
 as $$
 declare
   v_solta boolean;
@@ -650,9 +688,10 @@ begin
       where k.user_id = new.user_id and k.xmin = pg_current_xact_id()::xid
         and not exists (select 1 from public.digitais d where d.chave_id = k.id and d.arquivado_em is null)
     ) into v_solta;
-  exception when undefined_table or undefined_column or insufficient_privilege then
-    raise warning 'A chave da entrada não pôde ser conferida: %', sqlerrm;
+  exception when others or query_canceled then
+    perform interno.anotar_falha_da_digital('na entrada', sqlstate);
   end;
+  -- fora do bloco de cima: esta recusa é de propósito
   if v_solta then
     raise exception 'Esta digital não está cadastrada no COMEP. Entre com o e-mail e a senha.' using errcode = 'P0001';
   end if;
@@ -665,12 +704,13 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
+set lock_timeout = '2s'
 as $$
 begin
   perform interno.apagar_chaves_sem_cadastro(new.id);
   return null;
-exception when undefined_table or undefined_column or insufficient_privilege then
-  raise warning 'As chaves sem cadastro não puderam ser apagadas: %', sqlerrm;
+exception when others or query_canceled then
+  perform interno.anotar_falha_da_digital('na troca da senha', sqlstate);
   return null;
 end;
 $$;
@@ -690,6 +730,24 @@ comment on function interno.limpar_digital() is 'A rotina que interno.ligar_digi
 -- ---------------------------------------------------------------------
 -- 10. Ligar e desligar: só o dono do banco
 -- ---------------------------------------------------------------------
+-- As oito funções que têm de ter a trava, e se cada uma tem. Uma migração aplicada depois da digital pode ter reescrito uma delas sem
+-- a trava. Os comentários não contam.
+create function interno.conferir_a_trava()
+returns table (funcao text, com_a_trava boolean)
+language sql
+stable
+set search_path = ''
+as $$
+  select f, exists (
+    select 1 from pg_catalog.pg_proc p
+    where p.pronamespace = 'interno'::regnamespace and p.proname = f
+      and strpos(regexp_replace(regexp_replace(p.prosrc, '/\*.*?\*/', '', 'g'), '--[^\n]*', '', 'g'), 'interno.falta_a_digital()') > 0)
+  from unnest(array['tenho_perfil', 'meus_perfis', 'igrejas_que_presido', 'presido_a_igreja', 'igrejas_que_cuido', 'igrejas_dos_meus_recibos',
+                    'minha_igreja', 'minhas_igrejas_dos_recibos']) f;
+$$;
+comment on function interno.conferir_a_trava() is
+  'A trava da digital nas oito funções de acesso: todas têm de vir com true. Conferir depois de toda migração que mexa nelas (#99).';
+
 create function interno.ligar_digital(p_quem text, p_dias integer default 30)
 returns date
 language plpgsql
@@ -707,12 +765,8 @@ begin
   if p_dias is null or p_dias not between 1 and 365 then
     raise exception 'O prazo vai de 1 a 365 dias.' using errcode = 'P0001';
   end if;
-  -- uma migração aplicada depois da digital pode ter reescrito uma destas sem a trava: quem não tem a digital continuaria entrando
-  select string_agg(f, ', ' order by f) into v_sem
-  from unnest(array['tenho_perfil', 'meus_perfis', 'igrejas_que_presido', 'presido_a_igreja', 'igrejas_que_cuido', 'igrejas_dos_meus_recibos',
-                    'minha_igreja', 'minhas_igrejas_dos_recibos']) f
-  where not exists (select 1 from pg_catalog.pg_proc p
-                    where p.pronamespace = 'interno'::regnamespace and p.proname = f and strpos(p.prosrc, 'interno.falta_a_digital()') > 0);
+  -- sem a trava numa delas, quem não tem a digital continuaria entrando com o perfil
+  select string_agg(t.funcao, ', ' order by t.funcao) into v_sem from interno.conferir_a_trava() t where not t.com_a_trava;
   if v_sem is not null then
     raise exception 'Não liguei: estas funções estão sem a trava da digital: %. Corrija com uma migração nova (docs/digital.md).', v_sem using errcode = 'P0001';
   end if;
@@ -722,10 +776,13 @@ begin
   end if;
   if not (has_table_privilege('auth.webauthn_credentials', 'select') and has_table_privilege('auth.webauthn_credentials', 'delete')
           and has_table_privilege('auth.mfa_amr_claims', 'select') and has_table_privilege('auth.sessions', 'delete')
-          and has_table_privilege('auth.sessions', 'trigger') and has_table_privilege('auth.users', 'trigger')) then
+          and has_table_privilege('auth.sessions', 'trigger') and has_table_privilege('auth.users', 'trigger'))
+     -- com as linhas escondidas (RLS), a leitura voltaria vazia, sem erro, e a chave sem cadastro entraria
+     or row_security_active('auth.webauthn_credentials') or row_security_active('auth.mfa_amr_claims') or row_security_active('auth.sessions') then
     raise exception 'O dono do banco não tem as permissões da Auth de que a digital precisa.' using errcode = 'P0001';
   end if;
-  update public.config_digital set ligada_em = now(), prazo_ate = current_date + p_dias, mudada_por = v_quem where id and ligada_em is null
+  update public.config_digital set ligada_em = now(), prazo_ate = current_date + p_dias, mudada_por = v_quem, falhou_em = null, falha = null
+  where id and ligada_em is null
   returning prazo_ate into v_prazo;
   if v_prazo is null then
     raise exception 'A digital já está ligada.' using errcode = 'P0001';
@@ -743,18 +800,37 @@ $$;
 comment on function interno.ligar_digital(text, integer) is
   'Liga a digital, com o nome de quem liga e o prazo em dias para cadastrar (30). Devolve o último dia. Só o dono do banco (#99).';
 
--- Os gatilhos e a rotina ficam: enquanto o painel não for desligado, a chave sem cadastro continua sem abrir sessão
+-- Desliga primeiro e depois tira os gatilhos e a rotina. Se algum não sair, ela fica desligada do mesmo jeito, e a resposta diz o que fazer.
 create function interno.desligar_digital(p_quem text default null)
-returns void
-language sql
+returns text
+language plpgsql
 set search_path = ''
+set lock_timeout = '5s'
 as $$
+declare
+  v_ficou text := '';
+begin
   update public.config_digital
   set ligada_em = null, prazo_ate = null, mudada_por = coalesce(left(nullif(interno.sem_invisiveis(p_quem), ''), 120), 'sem o nome (' || session_user || ')')
   where id and ligada_em is not null;
+  begin
+    drop trigger if exists recusar_chave_sem_cadastro on auth.sessions;
+    drop trigger if exists trocou_a_senha on auth.users;
+  exception when others then
+    v_ficou := v_ficou || ' Os gatilhos: ' || sqlerrm || '.';
+  end;
+  begin
+    if to_regprocedure('cron.unschedule(text)') is not null then
+      execute $c$select cron.unschedule(jobname::text) from cron.job where jobname = 'limpar-digital'$c$;
+    end if;
+  exception when others then
+    v_ficou := v_ficou || ' A rotina: ' || sqlerrm || '.';
+  end;
+  return case when v_ficou = '' then 'Desligada.' else 'Desligada, mas não saiu tudo. Rode de novo.' || v_ficou end;
+end;
 $$;
 comment on function interno.desligar_digital(text) is
-  'Desliga a digital na hora: todos voltam a entrar só com a senha. As digitais cadastradas ficam. Só o dono do banco (#99).';
+  'Desliga a digital na hora: todos voltam a entrar só com a senha. As digitais cadastradas ficam; os gatilhos e a rotina saem. Só o dono do banco (#99).';
 
 
 -- ---------------------------------------------------------------------
@@ -790,6 +866,7 @@ revoke all on function interno.minha_sessao_id(), interno.entrou_com_a_senha(), 
   interno.preparar_digital(), interno.cadastrar_digital(uuid, text), interno.confirmar_digital(), interno.tirar_digital(uuid),
   interno.posso_liberar_digital(uuid), interno.soltar_digitais(uuid, text), interno.liberar_digital(uuid, text),
   interno.apagar_chaves_sem_cadastro(uuid, interval), interno.recusar_chave_sem_cadastro(), interno.trocou_a_senha(), interno.limpar_digital(),
+  interno.anotar_falha_da_digital(text, text), interno.conferir_a_trava(),
   interno.ligar_digital(text, integer), interno.desligar_digital(text) from public;
 grant execute on function interno.minha_digital(), interno.situacao_das_digitais(uuid[]), interno.preparar_digital(),
   interno.cadastrar_digital(uuid, text), interno.confirmar_digital(), interno.tirar_digital(uuid), interno.liberar_digital(uuid, text) to authenticated;
