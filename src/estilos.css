@@ -14599,8 +14599,10 @@ p.nota-com-icone:not(.bloco) > svg {
   gap: 8px;
 }
 
+/* a direção vai escrita: no cartão (.bloco), em coluna, tudo iria para a direita (#251) */
 .fin-form-linha {
   display: flex;
+  flex-direction: row;
   flex-wrap: wrap;
   align-items: flex-end;
   gap: 10px 14px;
