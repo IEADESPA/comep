@@ -89,6 +89,8 @@ describe('sem a data marcada (a limpeza desligada), nenhuma frase promete o dia 
     const antes = passosDaRetirada(null, true)
     assert.deepEqual(antes.map((p) => p.estado), ['agora', 'depois', 'depois', 'depois', 'depois'])
     assert.equal(antes[4].titulo, 'Depois dos 30 dias, os dados começam a sumir')
+    // só tocar no botão não basta: a secretaria também tem de desfazer no prazo
+    assert.equal(antes[3].detalhe, 'você entra e toca em "Mudei de ideia", e a secretaria desfaz a sua saída, tudo dentro dos 30 dias')
     const depois = passosDaRetirada({ id: 'x', criado_em: '2027-01-10T10:00:00-03:00', responder_ate: '2027-01-25' }, false)
     assert.deepEqual(depois.map((p) => p.estado), ['feito', 'agora', 'depois', 'depois', 'depois'])
     assert.equal(depois[1].titulo, 'A secretaria responde até 25/01/2027')

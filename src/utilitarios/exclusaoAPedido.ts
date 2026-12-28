@@ -40,7 +40,7 @@ export function passosDaRetirada(pedido: MinhaRetirada['pedido'], limpezaLigada:
       estado: pedido ? 'agora' : 'depois',
     },
     { titulo: 'Você sai do COMEP', detalhe: 'o desligamento (Estatuto, Art. 8º); o sistema fecha, menos a página dos seus dados', estado: 'depois' },
-    { titulo: 'Por 30 dias, dá para voltar atrás', detalhe: 'você entra e toca em "Mudei de ideia"', estado: 'depois' },
+    { titulo: 'Por 30 dias, dá para voltar atrás', detalhe: 'você entra e toca em "Mudei de ideia", e a secretaria desfaz a sua saída, tudo dentro dos 30 dias', estado: 'depois' },
     limpezaLigada
       ? { titulo: 'Depois dos 30 dias, os dados começam a sumir', detalhe: O_QUE_SOME, estado: 'depois' }
       : { titulo: 'Depois, os dados saem', detalhe: `${O_QUE_SOME}; a data aparece na página dos seus dados quando for marcada`, estado: 'depois' },
