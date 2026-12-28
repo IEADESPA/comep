@@ -133,7 +133,7 @@ Acontece quando a pessoa passa a uma categoria de R$ 0,00 ou quando a assembleia
 
 **O que fica com você:** o que já venceu, a mensalidade do mês da mudança e a anuidade em aberto continuam iguais. A mensalidade com comprovante espera a sua resposta.
 
-**Recebeu o aviso "A rotina das isenções falhou"?** Na maioria das vezes, a madrugada seguinte resolve. Se o aviso disser meses para conferir, a mensalidade deles venceu sem a conferência, e o sistema não mexe mais nela. Em **Cobranças do ano**, veja quem ainda tem esses meses em aberto. Quem já tinha deixado de pagar antes de o mês começar não deve a mensalidade dele: siga [Dispensar ou cancelar uma contribuição](#dispensar-ou-cancelar-uma-contribuição).
+**Recebeu o aviso "A rotina das isenções falhou"?** Na maioria das vezes, a madrugada seguinte resolve. Se o aviso disser meses para conferir, a mensalidade deles venceu sem a conferência, e o sistema não mexe mais nela. Em **Situação dos ministros**, na parte **Precisam de atenção**, toque em **Registrar pagamento recebido** no nome da pessoa: a lista **Contribuição** mostra os meses em aberto. Quem já tinha deixado de pagar antes de o mês começar não deve a mensalidade dele: siga [Dispensar ou cancelar uma contribuição](#dispensar-ou-cancelar-uma-contribuição).
 
 **Lançou o R$ 0,00 com a data ou a ata errada?** Arquive o valor e lance o certo **no mesmo dia**. Se passar uma madrugada no meio, os meses isentos voltam a ser cobrados.
 
