@@ -382,6 +382,9 @@ describe('a digital de quem tem perfil de acesso (#99)', () => {
     const chave = await cadastrar('secretaria')
     const confirmada = await entrarComAChave('secretaria', chave)
     assert.equal(await confirmar('secretaria', confirmada), true)
+    // a chave usada de novo: a primeira só fica por estar confirmada
+    const confirmadaDeNovo = await entrarComAChave('secretaria', chave)
+    assert.equal(await confirmar('secretaria', confirmadaDeNovo), true)
     const deDepois = await cadastrar('presidencia')
     await desligada()
     // o painel já ligado e o banco ainda não: qualquer chave abre sessão
@@ -402,7 +405,8 @@ describe('a digital de quem tem perfil de acesso (#99)', () => {
     const ficam = {
       'a senha, de quem tem a chave solta': await abrirSessao('tesouraria'),
       'a senha, de quem tem a digital': await abrirSessao('secretaria'),
-      'a digital confirmada': confirmada,
+      'a digital confirmada, com a chave usada de novo depois': confirmada,
+      'a digital confirmada': confirmadaDeNovo,
       'a digital cadastrada, usada com ela desligada': await entrarComAChave('presidencia', deDepois),
       'outro jeito de entrar': outroJeito,
       'sem a marca de como entrou': u.outraSecretaria,
