@@ -77,7 +77,10 @@ Cada rodada do envio também gera os avisos com data: os documentos da igreja 60
 4. **Administração › Avisos e notificações** mostra:
    - quantos ativaram;
    - os aparelhos;
-   - o último envio.
+   - o último envio;
+   - quantos avisos esperam o envio e desde quando.
+
+Se a tela disser **"avisos atrasados"**, veja se o Cron está chamando a função e o que ela responde (Edge Functions › enviar-avisos › Logs). O atraso (issue #229) conta depois de 30 minutos: o envio passa a cada 5 minutos e desiste do aviso na 5ª tentativa, então, com a rotina funcionando, em uns 25 minutos ele já saiu da fila. Das 22h às 7h, o que espera o silêncio da noite não conta como atraso; o que entrou na fila depois das 21h30 conta a partir das 7h. O aviso de que o envio desistiu não aparece como atrasado.
 
 ## Como funciona
 
@@ -99,7 +102,7 @@ Cada rodada do envio também gera os avisos com data: os documentos da igreja 60
   - para a secretaria, o recado "Aviso tirado do mural" (issue #237) também chega sempre: diz qual aviso a presidência tirou, quem foi e quando. Como os outros recados, espera o fim do silêncio da noite.
 - **Quem mandou** (issue #208): o recado ("Mandar pelo aplicativo", da secretaria, da tesouraria ou da presidência) chega ao celular com o título que tem no sino, e o texto começa com a linha "Mandado por <nome>", a mesma que o sino mostra embaixo do recado. No celular ela vem primeiro porque o fim do texto longo é cortado na notificação fechada. Os avisos automáticos chegam como antes. Quem monta o texto é o banco (`interno.push_pendentes`, migração `20261221180000_recado_remetente.sql`): a função de envio e o service worker não mudaram.
 - **Silêncio à noite (22h às 7h):** só o urgente chega, por exemplo, a igreja suspensa. O resto espera as 7h.
-- **O que não vai:** aviso já lido no sino e aviso com mais de 3 dias.
+- **O que não vai:** aviso já lido no sino, aviso com mais de 3 dias e aviso do mural com a validade vencida (issue #229). O vencido sai só da fila do celular: no mural e no sino, nada muda, e, se a secretaria puser uma validade nova, ele volta à fila. A regra da fila é uma só, para o envio e para a tela (`interno.fila_do_celular`, migração `20261228110000_situacao_dos_avisos.sql`).
 - **O aviso do mural corrigido ou tirado** (issue #225): o título novo vai para o sino e para o que ainda não saiu, sem avisar de novo quem já leu ou já recebeu; o tirado sai do sino e não vai mais. Como a função manda em grupos, ela pergunta ao banco, antes de cada grupo, o que ainda vale (`public.push_conferir`, migração `20261222160000_mural_sino.sql`). O que já foi entregue ao serviço do navegador não volta: o celular desligado ou sem internet pode mostrá-lo quando voltar, em até 1 dia. Quando quem tira é a presidência, a secretaria recebe um recado (issue #237, em "O que chega").
 - **Aparelho que não existe mais** (o navegador responde 404 ou 410): a inscrição é arquivada.
 - **iPhone:** só recebe com o aplicativo adicionado à tela de início (Compartilhar › Adicionar à Tela de Início).
