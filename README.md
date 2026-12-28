@@ -59,6 +59,7 @@ docs/termo-hospedagem.md    Modelo do termo de hospedagem e cessão (PROJETO.md,
 - **Segredos nunca no repositório.** Aqui só entram o endereço do Supabase e a chave *publishable*, que são públicos por natureza. A chave secreta e a senha do banco ficam só nos *Secrets* do GitHub Actions ou com a diretoria.
 - **Nada se apaga.** O banco bloqueia `DELETE` e `TRUNCATE`; registros são arquivados (`arquivado_em`). A única exceção é o arquivo do documento pessoal anexado como prova numa correção, apagado 30 dias depois da resposta pela função `apagar-anexos` (LGPD; `PROJETO.md`, seção 11.6). A linha do anexo fica, com `apagado_em`.
 - **Toda tabela nova** chama `select interno.aplicar_padroes('public.<tabela>');` (auditoria + proibição de exclusão), habilita RLS, recebe permissões explícitas e ganha testes em `testes/banco/`.
+- **Toda função nova ou recriada** do banco (em `public` e `interno`) leva `set search_path = ''` e `set timezone to 'America/Belem'`: o `create or replace` sem o fuso o apaga. Fora das funções (política, visão, padrão, gatilho), o dia de hoje é `interno.hoje_comep()`, nunca `current_date`. O teste `testes/banco/hoje_em_parauapebas.test.ts` confere as duas coisas.
 - **Dados de teste são fictícios.** Nunca usar dados reais de ministros em testes.
 - **Cada fase ou entrega numa branch própria**, com pull request e revisão antes de entrar na `main`, que publica automaticamente o site oficial e o de teste.
 

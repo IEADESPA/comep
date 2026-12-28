@@ -162,6 +162,14 @@ Faz parte da trava 4.
 - [ ] O próximo backup (domingo, ou rodado na hora) traz os dados de produção e abre com a chave — não registrada (o teste de restauração está no plano de manutenção do `docs/PROJETO.md`)
 - [x] O banco de produção **não** está marcado como de teste: `select de_teste from interno.ambiente` dá `false` (Claude Code, só leitura; a marca existe só no comep-teste) — 30/11/2026 (Situação, "Migrações da produção")
 
+**Depois de cada `db push`, também nas versões seguintes:** nenhuma função do banco sem o fuso de Parauapebas (a regra está no `README.md`). O resultado tem de ser 0:
+
+```sql
+select count(*) from pg_proc
+where pronamespace in ('public'::regnamespace, 'interno'::regnamespace)
+  and not coalesce(proconfig @> array['TimeZone=America/Belem'], false);
+```
+
 ### 4. Marcar a versão
 
 O Claude Code faz: cria a marca `v1.0.0` no GitHub (issue #92) e registra o aceite e a data em `docs/revisoes/fase-1.md`.

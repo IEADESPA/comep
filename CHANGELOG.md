@@ -140,6 +140,7 @@ Da Onda 1 (depois da reunião de 14/12/2026):
 - **O valor lançado depois do vencimento não cobra o mês de quem já estava isento** (issue #247), também quando a data da mensalidade de R$ 0,00 foi corrigida antes. Os meses seguintes são cobrados pelo valor novo. O R$ 0,00 lançado por engano no lugar de um valor continua a ter volta, também dos meses vencidos.
 - **Na ficha da igreja, o "Mandato máximo pelo estatuto"** começa à esquerda, como o resto da aba, sem o espaço vazio em cima (issue #248).
 - **O aviso de falha da rotina das isenções diz o que conferir** (issue #249): se alguma mensalidade pode ter vencido enquanto a rotina falhava, o aviso diz os meses que a tesouraria precisa conferir; se a falha foi com todos, ele não diz mais que os outros foram conferidos. O administrador técnico recebe também o código do erro, sem nome nem dado de ninguém. E um erro ao mandar o aviso não desfaz mais as isenções da noite. A conta de quem fica isento não muda.
+- **As regras que dependem do dia contam sempre o dia de Parauapebas** (issue #209): os prazos, os mandatos, as cobranças e os avisos viram à meia-noite daqui, de qualquer lugar de onde se use o sistema. Para quem está em Parauapebas, nada muda.
 
 Da Onda 2:
 
