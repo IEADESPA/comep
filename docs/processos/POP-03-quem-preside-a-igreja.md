@@ -29,7 +29,9 @@
 | Passou do prazo | nada muda sozinho: o acesso continua com quem tem. A quem levar o atraso: a definir pela coordenação |
 | Chegou outra ata da mesma igreja | se ela também deixa dúvida, a pendência passa a mostrar a posse mais nova. Confira de novo |
 | Chegou a ata da diretoria toda com o mesmo presidente | a pendência fecha sozinha se ele foi escolhido na lista de ministros e quem conferiu a ata foi outra pessoa. Se o nome foi escrito à mão, acerte você |
-| A ata da diretoria toda não tem o cargo de presidente | o sistema não abre nem fecha a pendência. Veja na ata quem preside e, se mudou, acerte nas fichas dos ministros |
+| A ata da diretoria toda não traz ninguém como presidente (só "Pastor titular", "Dirigente", vice-presidente ou presidente de honra) | **a pendência não abre, e nada avisa.** Quem confere a ata precisa ver quem preside, na ata ou com a igreja. Se mudou, acerte nas fichas dos ministros |
+| O cargo tem outro nome junto, como "Presidente e Pastor Titular" ou "Presidente em exercício" | se é outra pessoa, a pendência abre. Se é quem já tem o acesso, ela não fecha sozinha: acerte você |
+| A ata da diretoria toda chegou antes da posse | a pendência só abre, ou fecha, na madrugada do dia da posse. Até lá, não tire o acesso de quem ainda preside |
 | O eleito ainda não é associado | ele faz o pedido de associação ([POP 01](POP-01-pedido-de-associacao.md)). Na ficha de quem saiu, toque em **Desmarcar presidente da igreja**. A igreja fica sem o acesso até o novo presidente se associar |
 | A igreja discorda sobre quem preside | não decida pela igreja. Leve à presidência do COMEP |
 | Confirmou a pessoa errada | corrija a marca nas fichas dos ministros |
