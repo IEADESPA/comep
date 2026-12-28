@@ -29,7 +29,8 @@ Espere alguns minutos e tente de novo.
 - Confira cada letra e número. O código tem três grupos de quatro.
 - Veja se passaram mais de 7 dias. Depois disso, ele não vale.
 - Se você pediu dois códigos, só o último vale.
-- Veja se está na tela certa: **Primeiro acesso** é para criar a primeira senha, e **Esqueci a senha** é para trocar.
+- Veja se está na tela certa: **Primeiro acesso** é para criar a primeira senha, e **Esqueci a senha** é para trocar. **Tenho um código** fica dentro do sistema e serve só para [ligar a conta que você abriu no site](comum.md#já-sou-associado-e-abri-uma-conta-no-site).
+- Em **Tenho um código**, depois de 5 erros, espere 15 minutos.
 - Na troca de senha, use o mesmo e-mail com que você entra.
 - Não deu? Peça um código novo à secretaria.
 

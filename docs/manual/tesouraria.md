@@ -137,6 +137,10 @@ Acontece quando a pessoa passa a uma categoria de R$ 0,00 ou quando a assembleia
 
 **Lançou o R$ 0,00 com a data ou a ata errada?** Arquive o valor e lance o certo **no mesmo dia**. Se passar uma madrugada no meio, os meses isentos voltam a ser cobrados.
 
+**Lançou R$ 0,00 por engano, no lugar de um valor?** Arquive o R$ 0,00 e lance o valor certo **no mesmo dia**, valendo desde a mesma data de antes. Os meses que já venceram voltam a ser cobrados. Na dúvida, o sistema deixa isento o mês que já venceu: confira as cobranças no dia seguinte.
+
+**Lançou o valor novo no dia do vencimento de um mês, ou depois?** Quem estava isento não paga esse mês. Paga os seguintes.
+
 ## Preparar o orçamento do ano
 
 1. Abra **Orçamento** e **Por categoria**.

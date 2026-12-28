@@ -39,6 +39,8 @@ A pessoa precisa ser associada ativa e já ter entrado no sistema.
 
 O código de quem tem cargo ou perfil da diretoria, ou é do Conselho Fiscal, só a presidência gera. Siga [os passos da secretaria](secretaria.md#dar-o-código-de-primeiro-acesso-ou-de-senha-nova).
 
+Também só a presidência liga a conta que uma dessas pessoas abriu no site. Os passos são [os mesmos da secretaria](secretaria.md#ligar-a-conta-que-a-pessoa-já-abriu-no-site).
+
 ## Registrar a aprovação do orçamento
 
 1. Em **Financeiro**, abra **Orçamento**.

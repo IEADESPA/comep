@@ -35,7 +35,7 @@ A data que vale está em Configurações › Carga inicial dos associados. Só a
 
 | Situação | O que fazer |
 | --- | --- |
-| A pessoa já é associada | recuse o pedido, com esse motivo |
+| A pessoa já é associada e tem ficha | não aprove: [ligue a conta dela à ficha](../manual/secretaria.md#ligar-a-conta-que-a-pessoa-já-abriu-no-site). O pedido se encerra sozinho quando ela usa o código |
 | A igreja está em análise | confira a igreja antes ([POP 02](POP-02-documentos-e-correcoes.md)) |
 | A igreja já tem presidente, e o candidato também se marcou | tire a marca do pedido e aprove. Se a presidência mudou, acerte depois na ficha |
 | Cadastro aprovado em duplicidade ou por engano | a secretaria arquiva o cadastro errado. Não é desligamento. Ninguém arquiva a própria ficha: outra pessoa faz |
@@ -43,4 +43,4 @@ A data que vale está em Configurações › Carga inicial dos associados. Só a
 
 - **Saídas:** o associado com número, ou o pedido recusado com o motivo.
 - **Indicador:** o tempo entre o envio e a aprovação (indicador de sucesso já decidido).
-- **Manual:** [secretaria](../manual/secretaria.md). **Última revisão:** 22/12/2026 (minuta).
+- **Manual:** [secretaria](../manual/secretaria.md). **Última revisão:** 28/12/2026 (minuta).

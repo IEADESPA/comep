@@ -22,6 +22,20 @@ Serve para quem já é associado e ainda não tem senha.
 
 **O que acontece:** a senha fica criada e o sistema se abre. Guarde o e-mail e a senha: é com eles que você entra.
 
+## Já sou associado e abri uma conta no site
+
+Serve para quem abriu uma conta pelo site e, ao entrar, não vê a própria ficha.
+
+1. Peça à secretaria um código para ligar a sua conta. Ela confere os dados com você. O código chega pelo WhatsApp, no telefone da sua ficha, ou é entregue em mãos, e vale por 7 dias.
+2. Entre com o e-mail e a senha que você já criou.
+3. No **Início** ou em **Meu perfil**, toque em **Tenho um código**.
+4. Digite o código. Se copiou a mensagem da secretaria, toque em **Colar o código**.
+5. Toque em **Usar o código**.
+
+**O que acontece:** a conta passa a abrir a sua ficha, e o **Início** mostra o que mudou. O e-mail e a senha continuam os mesmos. Nos outros aparelhos, entre de novo. Os dados que valem são os da ficha da secretaria: confira. O que você tinha mandado pela conta fica guardado e vem em **Baixar os meus dados (PDF)**.
+
+**Apareceu "Fale com a secretaria"?** Nada mudou na sua conta. Fale com ela, que explica o que fazer.
+
 ## Aceitar o termo de uso de dados
 
 O termo aparece logo depois de entrar, na primeira vez e quando há uma versão nova.
@@ -89,7 +103,7 @@ Quem é da diretoria ou do Conselho Fiscal tem, no computador, a busca **Buscar 
 
 ## Mudar o meu telefone ou completar os meus dados
 
-1. Em **Meu perfil**, abra **Meus dados** (no celular, **Dados**).
+1. Em **Meu perfil**, abra **Meus dados** (no celular, **Dados**). Quem ainda não é associado toca antes em **Mudar os meus dados**.
 2. Mude o **Telefone (WhatsApp)** ou preencha o que está vazio.
 3. Toque em **Salvar meus dados**.
 

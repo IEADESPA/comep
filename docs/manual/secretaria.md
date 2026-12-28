@@ -26,7 +26,7 @@ A presidência também pode fazer tudo o que está aqui.
 
 **O que acontece:** na aprovação direta, o número de associado sai na hora, e a pessoa recebe o aviso. O pedido fica com você por 10 minutos; se você largar, ele volta para a fila.
 
-**Se aparecer "Já existe no cadastro":** confira se não é a mesma pessoa. Só toque em **Aprovar mesmo assim** se for outra.
+**Se aparecer "Já existe no cadastro":** confira se não é a mesma pessoa. Só toque em **Aprovar mesmo assim** se for outra. Se for a mesma e ela já tiver ficha, [ligue a conta à ficha](#ligar-a-conta-que-a-pessoa-já-abriu-no-site).
 
 **Ele escreveu o nome da igreja, e ela já está no sistema?** No item da igreja, toque em **Ligar a uma igreja**.
 
@@ -44,12 +44,37 @@ No pedido, abra **Recusar o pedido**, escreva o motivo e toque em **Recusar**. A
 
 ## Dar o código de primeiro acesso ou de senha nova
 
+A pessoa já abriu uma conta no site? Não use o primeiro acesso: [ligue a conta à ficha](#ligar-a-conta-que-a-pessoa-já-abriu-no-site).
+
 1. Em **Ministros**, abra a ficha da pessoa.
 2. Abra a aba **Acesso**.
 3. Toque em **Gerar código de primeiro acesso** ou em **Gerar código para nova senha**.
 4. Toque em **Enviar pelo WhatsApp** ou em **Copiar mensagem**.
 
 **O que acontece:** o código vale por 7 dias. Gerar outro cancela o anterior. Antes de mandar, confirme que está falando com a própria pessoa. O código de quem é da diretoria ou do Conselho Fiscal só a presidência gera.
+
+## Ligar a conta que a pessoa já abriu no site
+
+Serve para quem já tem ficha e abriu sozinho uma conta no site. A conta passa a abrir a ficha, e a pessoa não fica com dois cadastros.
+
+1. Em **Ministros**, abra a ficha da pessoa e a aba **Acesso**.
+2. Em **Já abriu uma conta no site?**, veja a conta que o sistema achou e toque em **Conferir os dados**.
+3. Fale com a pessoa pelo telefone da ficha, ou pessoalmente. Pergunte com que e-mail ela abriu a conta.
+4. Em cada dado diferente, marque **Marque ao conferir**. Marque também a frase que começa com **Falei com**.
+5. Toque em **Ligar e gerar o código**.
+6. Toque em **Enviar pelo WhatsApp** ou em **Copiar a mensagem**. Mande só para o telefone da ficha.
+
+**O que acontece:** a pessoa entra com o e-mail e a senha que já criou e digita o código em [**Tenho um código**](comum.md#já-sou-associado-e-abri-uma-conta-no-site). O código vale por 7 dias, só naquela conta, e aparece uma vez só. Quando ela usa o código, o pedido de associação que estava em análise se encerra. Fica valendo a ficha da secretaria: da conta, só o e-mail passa. Nada se apaga: veja em **Ver o cadastro arquivado**.
+
+**A ficha está sem telefone, ou com um número antigo?** Entregue o código em mãos. Se o número é antigo, toque em **O telefone da ficha é antigo: entregar em mãos**, depois das marcas. Confira um documento com foto e toque no botão que começa com **Estou com**. Não anote um telefone novo só para mandar o código.
+
+**Nenhuma conta achada?** Pergunte com que e-mail a pessoa abriu a conta, anote na ficha, na aba **Dados**, volte e toque em **Procurar de novo**.
+
+**O CPF é diferente?** Quase sempre é outra pessoa. Se for a mesma e o errado for o da ficha, corrija só depois que ela digitar o código.
+
+**Ligou a conta errada?** Na aba **Acesso**, toque em **Desistir desta ligação** e em **Sim, desistir**. Se a pessoa já digitou o código, avise a coordenação do sistema.
+
+**Não dá para ligar?** A tela diz o motivo. Alguns: o pedido está na pauta da assembleia, há um pedido sem resposta, ou a ficha é de quem foi desligado ou faleceu. Quem foi desligado volta com um pedido de associação, pela assembleia. A conta de quem é da diretoria ou do Conselho Fiscal só a presidência liga.
 
 ## Cadastrar um ministro que já é associado
 
