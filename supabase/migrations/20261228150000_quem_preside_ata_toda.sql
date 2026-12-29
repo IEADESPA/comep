@@ -26,6 +26,9 @@
 -- O teste: testes/banco/quem_preside.test.ts.
 -- =====================================================================
 
+-- Com uma das tabelas ocupada, desiste em 5 s sem mudar nada, em vez de esperar segurando as outras pessoas; é só repetir
+set local lock_timeout = '5s';
+
 
 -- ---------------------------------------------------------------------
 -- 1. Abrir a pendência: a conta do "Filho", "Júnior" e "Neto" pela parcial é só da parcial
