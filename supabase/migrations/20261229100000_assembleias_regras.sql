@@ -6,6 +6,7 @@
 --   5. A credencial vencida marca a presença, com o aviso a quem está na entrada (regra 3 de 22/12/2026).
 --   6. Cancelar a assembleia já convocada avisa quem recebeu a convocação.
 --   7. "Em dia na assembleia" é o que foi pago antes de ela começar (decisão 19, PROJETO.md, seção 11).
+--   8. O item votado pelo sistema não recebe a contagem à mão (29/12/2026, a confirmar com a coordenação).
 -- O módulo continua em "Em breve". Cada função parte da versão que vale hoje e já leva o fuso de Parauapebas (a regra da #209).
 -- Nenhum voto muda. A volta (o plano de volta do PR) é uma migração nova.
 
@@ -120,7 +121,7 @@ from public.votacoes v
 where v.deliberacao_id = d.id and interno.placar_reservado(v.id);
 
 -- Registra a decisão do item. Com a votação pelo sistema (p_votacao_id), os votantes são os aptos dela; na contagem à mão, os
--- presentes em dia de agora.
+-- presentes em dia de agora, e só no item que não foi votado pelo sistema.
 create function interno.registrar_votacao_do_item(
   p_pauta_id uuid,
   p_a_favor integer,
@@ -168,6 +169,16 @@ begin
   select * into v_anterior from public.deliberacoes where pauta_id = p_pauta_id and arquivado_em is null for update;
   if found and v_anterior.aprovada and (v_anterior.desligamento_pessoa_id is not null or v_item.jubilacao_pessoa_id is not null) then
     raise exception 'Esta votação já desligou ou jubilou um associado e não pode ser refeita aqui.' using errcode = 'P0001';
+  end if;
+  -- o item votado pelo sistema fica com o resultado dele; a votação cancelada, em preparo ou sem nenhum voto não impede a contagem
+  -- à mão (lido depois da trava do encontro: quem encerra ao mesmo tempo já terminou, ou ainda aparece como aberta)
+  if p_votacao_id is null and exists (
+    select 1 from public.votacoes v
+    where v.pauta_id = p_pauta_id and v.arquivado_em is null
+      and (v.situacao = 'aberta' or (v.situacao = 'encerrada' and exists (
+        select 1 from public.votacao_votantes vv where vv.votacao_id = v.id and vv.arquivado_em is null)))
+  ) then
+    raise exception 'Este item tem votação pelo celular: vale o resultado dela, e a contagem à mão não é aceita.' using errcode = 'P0001';
   end if;
 
   v_votantes := case when p_votacao_id is null then (interno.contagem_quorum(v_encontro.id) ->> 'presentes_aptos')::integer

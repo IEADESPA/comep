@@ -151,6 +151,7 @@ Da Onda 3 (issue #109), para quando os módulos Assembleias e Votações abrirem
 - **No voto aberto, ninguém vê os votos antes do fim**, nem quem organiza: a tela, a condução e o telão mostram só quantos já votaram. A opção "Mostrar a parcial" saiu. Terminada a votação, todos veem quem votou em quê, como antes.
 - **Encerrar a votação não trava mais** quando a presença de quem já votou é desfeita depois: o voto dado continua valendo.
 - **Vencido o prazo da votação, o resultado já aparece, e ela não pode mais ser cancelada**, só encerrada.
+- **O item votado pelo celular fica com o resultado do sistema**: a condução deixa de oferecer "Contar à mão" nele. Para refazer, vota-se de novo pelo celular. Sem votação pelo celular, com ela cancelada ou sem nenhum voto, a contagem à mão continua como antes. (Regra a confirmar com a coordenação.)
 - **A credencial vencida marca a presença do mesmo jeito**, com um aviso a quem está na entrada.
 - **Cancelar uma assembleia ou uma reunião já convocada avisa**, no sino e no celular, quem recebeu a convocação, com o motivo.
 - **Para votar, vale o que foi pago antes de a assembleia começar**, pela data do pagamento, mesmo que a tesouraria registre depois. O pagamento feito no próprio dia conta se foi registrado ou informado antes do começo.

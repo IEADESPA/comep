@@ -295,6 +295,99 @@ describe('#109: as regras das votações e da presença', () => {
     })
   })
 
+  describe('o item votado pelo sistema não recebe a contagem à mão (29/12/2026, a confirmar com a coordenação)', () => {
+    const FRASE = /Este item tem votação pelo celular: vale o resultado dela, e a contagem à mão não é aceita\./
+    const contar = (pauta: string, favor: number, contra: number, quem = c.u.secretaria) =>
+      c.chamar(quem, 'select public.registrar_votacao($1, $2, $3, 0, null, null, null)', [pauta, favor, contra])
+    const recusada = async (pauta: string, favor: number, contra: number) =>
+      assert.rejects(contar(pauta, favor, contra), (e: Error) => BLOQUEADO(e) && FRASE.test(e.message))
+    const decisao = (pauta: string) =>
+      c.um<{ a_favor: number | null; contra: number | null; aprovada: boolean }>(
+        'select a_favor, contra, aprovada from public.deliberacoes where pauta_id = $1 and arquivado_em is null',
+        [pauta],
+      )
+    const deNovo = (pauta: string) => c.abrir({ pauta_id: pauta, titulo: '', secreta: false })
+
+    it('com a votação aberta, recusa; cancelada, aceita', async () => {
+      const { pauta, v } = await c.naAssembleia([0, 1, 2])
+      await c.votar(c.m[0], v, 'A favor')
+      await recusada(pauta, 0, 3)
+      assert.equal(await decisao(pauta), undefined)
+      await c.chamar(c.u.secretaria, "select public.cancelar_votacao($1, 'A internet caiu')", [v])
+      await contar(pauta, 1, 2)
+      assert.deepEqual(await decisao(pauta), { a_favor: 1, contra: 2, aprovada: false })
+    })
+
+    it('encerrada, recusa, e o resultado do sistema fica; também quando o placar é reservado', async () => {
+      const cinco = await c.naAssembleia([0, 1, 2, 4, 5])
+      for (const [i, texto] of [[0, 'A favor'], [1, 'A favor'], [2, 'A favor'], [4, 'Contra'], [5, 'Contra']] as const) await c.votar(c.m[i], cinco.v, texto)
+      await c.encerrar(cinco.v)
+      await recusada(cinco.pauta, 0, 5)
+      await recusada(cinco.pauta, 3, 2)
+      assert.deepEqual(await decisao(cinco.pauta), { a_favor: 3, contra: 2, aprovada: true })
+
+      const um = await c.naAssembleia([0, 1])
+      await c.votar(c.m[0], um.v, 'A favor')
+      await c.encerrar(um.v)
+      await recusada(um.pauta, 0, 2)
+      assert.deepEqual(await decisao(um.pauta), { a_favor: null, contra: null, aprovada: true })
+    })
+
+    it('votar de novo pelo celular continua valendo; a votação nova cancelada não abre a contagem à mão', async () => {
+      const { pauta, v } = await c.naAssembleia([0, 1, 2], { secreta: false })
+      await c.votar(c.m[0], v, 'A favor')
+      await c.encerrar(v)
+      const segunda = await deNovo(pauta)
+      for (const i of [0, 1, 2]) await c.votar(c.m[i], segunda, 'Contra')
+      await c.encerrar(segunda)
+      assert.deepEqual(await decisao(pauta), { a_favor: 0, contra: 3, aprovada: false })
+      await c.chamar(c.u.secretaria, "select public.cancelar_votacao($1, 'Aberta por engano')", [await deNovo(pauta)])
+      await recusada(pauta, 3, 0)
+      assert.deepEqual(await decisao(pauta), { a_favor: 0, contra: 3, aprovada: false })
+    })
+
+    it('encerrada sem nenhum voto, em preparo ou sem votação no sistema: a contagem à mão como antes', async () => {
+      const { e, pauta, v } = await c.naAssembleia([0, 1])
+      await c.encerrar(v)
+      await contar(pauta, 2, 0)
+      assert.deepEqual(await decisao(pauta), { a_favor: 2, contra: 0, aprovada: true })
+      const outro = await c.item(e, 2)
+      await contar(outro, 1, 1)
+      await c.valor(c.u.secretaria, 'select public.salvar_votacao(null, $1::jsonb) as r', [JSON.stringify({ tipo: 'votacao', titulo: '', pauta_id: outro })])
+      await contar(outro, 0, 2)
+      assert.deepEqual(await decisao(outro), { a_favor: 0, contra: 2, aprovada: false })
+    })
+
+    it('o desligamento rejeitado no sistema continua rejeitado, e o associado, ativo', async () => {
+      const alvo = await c.associado('Associado do item')
+      const e = await c.encontro(61, 'age')
+      const pauta = (
+        await c.um<{ id: string }>(
+          `insert into public.encontro_pauta (encontro_id, ordem, titulo, deliberativo, maioria, desligamento_pessoa_id)
+           values ($1, 1, 'Desligamento de teste', true, 'dois_tercos', $2) returning id`,
+          [e, alvo.pessoa],
+        )
+      ).id
+      for (const i of [0, 1, 2]) await c.presente(e, c.p[i])
+      await c.chamar(c.u.secretaria, 'select public.instalar_assembleia($1)', [e])
+      const v = await c.abrir({ pauta_id: pauta, titulo: '' })
+      for (const i of [0, 1, 2]) await c.votar(c.m[i], v, 'Contra')
+      assert.equal((await c.encerrar(v)).aprovada, false)
+      await assert.rejects(
+        c.chamar(c.u.secretaria, "select public.registrar_votacao($1, 3, 0, 0, $2, 'II', null)", [pauta, alvo.pessoa]),
+        (erro: Error) => BLOQUEADO(erro) && FRASE.test(erro.message),
+      )
+      assert.equal((await c.um<{ situacao: string }>('select situacao from public.associados where pessoa_id = $1', [alvo.pessoa])).situacao, 'ativo')
+    })
+
+    it('quem não é da secretaria nem da presidência recebe a mesma recusa, exista ou não a votação', async () => {
+      const { pauta } = await c.naAssembleia([0, 1])
+      for (const quem of [c.m[0], c.u.tesouraria, c.u.conselho_fiscal]) {
+        for (const id of [pauta, '00000000-0000-0000-0000-000000000000']) await assert.rejects(contar(id, 1, 0, quem), SEM_PERMISSAO)
+      }
+    })
+  })
+
   describe('o resultado que já pode ser visto não se cancela', () => {
     it('com o prazo vencido, só dá para encerrar; antes dele, cancela', async () => {
       const fecha_em = new Date(Date.now() + 3_600_000).toISOString()

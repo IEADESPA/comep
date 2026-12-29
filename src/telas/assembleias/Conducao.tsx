@@ -47,7 +47,7 @@ import { useCarregar } from '../../estado/useCarregar'
 import { useUmaVez } from '../../estado/useUmaVez'
 import { explicarMaioria, oQueMudaNaConducao, PLACAR_RESERVADO, resultadoDaVotacao } from '../../utilitarios/encontros'
 import { CabecalhoDoEncontro, CartaoQuorum, SoSecretaria } from './comum'
-import { horaDe, itensDoRoteiro, quemAssinou, useAtualizarACada, votacaoDoItem } from './regras'
+import { horaDe, itensDoRoteiro, quemAssinou, useAtualizarACada, votacaoDoItem, votadoPeloCelular } from './regras'
 
 type Retorno = { sucesso?: string; erro?: string }
 type Concluir = (r: { erro: string | null }, sucesso: string) => void
@@ -230,6 +230,7 @@ function ConteudoConducao({ id }: { id: string }) {
                     item={atual.pauta}
                     voto={votos.find((v) => v.pauta_id === atual.pauta!.id) ?? null}
                     votacao={votacaoDoItem(votacoes, atual.pauta.id)}
+                    votado={votadoPeloCelular(votacoes, atual.pauta.id)}
                     todos={todos}
                     bloqueio={
                       !e.instalada_em
@@ -466,6 +467,7 @@ function CartaoVotacao({
   item,
   voto,
   votacao,
+  votado,
   todos,
   bloqueio,
   aoConcluir,
@@ -474,6 +476,8 @@ function CartaoVotacao({
   item: ItemDaPauta
   voto: Deliberacao | null
   votacao: VotacaoDoItem | null
+  /** já votado pelo celular: sem a contagem à mão */
+  votado: boolean
   todos: { pessoa_id: string; nome: string }[]
   /** por que a votação não pode acontecer agora (null = pode) */
   bloqueio: string | null
@@ -554,15 +558,17 @@ function CartaoVotacao({
             <button type="button" className="botao" disabled={enviando} onClick={() => void umaVez(abrirPeloCelular)}>
               {voto ? 'Votar de novo pelo celular' : 'Abrir a votação pelo celular'}
             </button>
-            <button type="button" className="botao botao-secundario" aria-expanded={aMao} onClick={() => setAMao((v) => !v)}>
-              Contar à mão
-            </button>
+            {!votado && (
+              <button type="button" className="botao botao-secundario" aria-expanded={aMao} onClick={() => setAMao((v) => !v)}>
+                Contar à mão
+              </button>
+            )}
           </div>
           <label className="caixa-marcar">
             <input type="checkbox" checked={secreta} onChange={(ev) => setSecreta(ev.target.checked)} />
             Voto secreto (nem depois do fim se vê quem votou em quê)
           </label>
-          {aMao && <ContarAMao item={item} voto={voto} alvo={alvo} aoConcluir={aoConcluir} />}
+          {aMao && !votado && <ContarAMao item={item} voto={voto} alvo={alvo} aoConcluir={aoConcluir} />}
         </>
       )}
     </article>

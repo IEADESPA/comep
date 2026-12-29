@@ -84,3 +84,8 @@ export function itensDoRoteiro(e: EncontroCompleto): ItemDoRoteiro[] {
 export function votacaoDoItem(votacoes: VotacaoDoItem[], pautaId: string): VotacaoDoItem | null {
   return [...votacoes].reverse().find((v) => v.pauta_id === pautaId && v.situacao !== 'cancelada') ?? null
 }
+
+/** O item já votado pelo celular não recebe a contagem à mão (a mesma trava do banco). Sem nenhum voto, recebe. */
+export function votadoPeloCelular(votacoes: VotacaoDoItem[], pautaId: string): boolean {
+  return votacoes.some((v) => v.pauta_id === pautaId && v.situacao === 'encerrada' && v.votantes.length > 0)
+}

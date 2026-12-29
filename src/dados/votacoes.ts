@@ -160,17 +160,20 @@ export type VotacaoDoItem = {
   situacao: SituacaoVotacao
   secreta: boolean
   aberta_em: string | null
+  /** quem já votou, até uma pessoa: só para saber se houve voto */
+  votantes: { id: string }[]
 }
 
 /** As votações on-line dos itens da pauta de um encontro (a condução e o telão; parte 14). */
 export async function votacoesDoEncontro(encontroId: string): Promise<Resultado<VotacaoDoItem[]>> {
   const { data, error } = await cliente()
     .from('votacoes')
-    .select('id, pauta_id, titulo, situacao, secreta, aberta_em')
+    .select('id, pauta_id, titulo, situacao, secreta, aberta_em, votantes:votacao_votantes(id)')
     .eq('encontro_id', encontroId)
     .not('pauta_id', 'is', null)
     .is('arquivado_em', null)
     .order('criado_em')
+    .limit(1, { referencedTable: 'votantes' })
     .returns<VotacaoDoItem[]>()
   return error ? falha(error) : ok(data)
 }

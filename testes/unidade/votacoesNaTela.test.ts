@@ -183,6 +183,39 @@ describe('as votações na tela (#109)', () => {
     })
   })
 
+  describe('a condução: "Contar à mão" só aparece quando o banco aceita (29/12/2026)', () => {
+    const conducao = (votacoes: { situacao: Votacao['situacao']; votantes: { id: string }[]; pauta_id?: string }[], votos: Deliberacao[] = []) =>
+      desenhar(telas.ConducaoDoEncontro, {
+        encontro: { ...encontro, roteiro_abertura: ['Abertura'], roteiro_atual: 'pauta:p1' }, quorum: { aptos: 6, presentes: 5, presentes_aptos: 5 },
+        votos, ata: null, todos: [], convidados: [],
+        votacoes: votacoes.map((v, i) => ({ id: `v${i}`, pauta_id: 'p1', titulo: 'Item fictício', secreta: true, aberta_em: '2026-12-29T15:10:00Z', ...v })),
+      })
+    const VOTOU = [{ id: 'x' }]
+
+    it('some no item votado pelo celular, e "Votar de novo pelo celular" fica', () => {
+      for (const votacoes of [
+        [{ situacao: 'encerrada', votantes: VOTOU }],
+        [{ situacao: 'encerrada', votantes: VOTOU }, { situacao: 'cancelada', votantes: [] }],
+        [{ situacao: 'encerrada', votantes: VOTOU }, { situacao: 'encerrada', votantes: [] }],
+      ] as const) {
+        const texto = conducao([...votacoes].map((v) => ({ ...v, votantes: [...v.votantes] })), [decisao(true)])
+        assert.ok(texto.includes('Votar de novo pelo celular') && !texto.includes('Contar à mão'), texto)
+      }
+    })
+
+    it('fica sem votação no sistema, com ela cancelada, sem nenhum voto ou de outro item', () => {
+      for (const votacoes of [
+        [],
+        [{ situacao: 'cancelada' as const, votantes: VOTOU }],
+        [{ situacao: 'encerrada' as const, votantes: [] }],
+        [{ situacao: 'encerrada' as const, votantes: VOTOU, pauta_id: 'p2' }],
+      ]) {
+        const texto = conducao(votacoes)
+        assert.ok(texto.includes('Contar à mão'), texto)
+      }
+    })
+  })
+
   describe('o Cancelar da votação', () => {
     it('some quando o prazo vence, e o Encerrar fica', () => {
       const noPrazo = detalhe({ situacao: 'aberta' }, resultado({ fechada: false, aprovada: null }))
