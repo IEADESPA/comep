@@ -3232,6 +3232,19 @@ a.lista-item:hover {
   }
 }
 
+/* a janela estreita (o tablet deitado, o notebook com zoom): a coluna do lado desce, e a lista fica com a largura toda */
+@media (min-width: 900px) and (max-width: 1279.98px) {
+  .perfis-corpo {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tabela-perfis-cabecalho,
+  .linha-perfil {
+    grid-template-columns: minmax(0, 1.15fr) 110px minmax(0, 1fr) 110px 92px;
+    gap: 8px;
+  }
+}
+
 /* ---------- Administração › Auditoria (28.1, aprovada em 21/11/2026) ----------
    Computador: a busca com o período, a tabela (Quando, Quem, Onde, O que fez) e o painel "O antes e o depois" ao lado. Na
    janela estreita (o tablet deitado, o notebook com zoom), a lista fica em cartões, com o painel ainda ao lado.
