@@ -12,7 +12,8 @@
 --   * o cargo escrito de outro jeito ("Presidente e Pastor Titular", "Presidente em exercício") também abre, mas não fecha
 --     (interno.pode_ser_cargo_de_presidente; interno.cargo_de_presidente, que decide o acesso e a validade, não muda);
 --   * a ata do mandato que ainda vai começar é conferida no dia da posse, com quem tem o acesso nesse dia, por uma rotina da
---     madrugada: antes da posse não há pergunta, e nenhuma resposta dada cedo esconde a troca.
+--     madrugada: antes da posse não há pergunta, e nenhuma resposta dada cedo esconde a troca;
+--   * a ata não fecha a dúvida que chegou depois de ela ser conferida (reconferência de 29/12/2026): fica para a secretaria.
 --
 -- O que a decisão não diz fica como estava, sem abrir nem fechar: a ata sem nenhum cargo de presidente; a que traz o nome igual
 -- ao do cadastro escrito à mão, sem a ligação; a igreja sem ninguém com o acesso (R4a da #160); a ata vencida ou mais antiga
@@ -76,18 +77,18 @@ as $$
     regexp_replace(
       regexp_replace(lower(regexp_replace(normalize(p_cargo, NFD), '[\u0300-\u036f]', '', 'g')), '[^a-z0-9]+', ' ', 'g'),
       -- o vice, o ex-presidente e quem trabalha para o presidente
-      '\m(vice|ex|antig[oa]|(suplente|assessora?|auxiliar|assistente|secretari[oa]) d[aeo]) ((pastora?|pra?|diretora?) )?pres(ident[ea])?\M'
+      '\m(vice|ex|antig[oa]|(suplente|assessora?|auxiliar|assistente|secretari[oa]) d[aeo]) ((pastora?|pra?|diretora?) )?pres(id(ent[ea])?)?\M'
       -- o título de honra e o suplente
-      || '|\mpres(ident[ea])? (de honra|honorari[oa]|emerit[oa]|jubilad[oa]|suplente)\M'
+      || '|\mpres(id(ent[ea])?)? (de honra|honorari[oa]|emerit[oa]|jubilad[oa]|suplente)\M'
       -- o conselho fiscal
-      || '|\mpres(ident[ea])? (d[aeo] )?cons(elho)? fiscal\M|\mcons(elho)? fiscal (d[aeo] )?pres(ident[ea])?\M'
+      || '|\mpres(id(ent[ea])?)? (d[aeo] )?cons(elho)? fiscal\M|\mcons(elho)? fiscal (d[aeo] )?pres(id(ent[ea])?)?\M'
       -- a comissão eleitoral e a comissão de alguma coisa (a "Comissão Executiva" pode ser a diretoria)
-      || '|\mpres(ident[ea])? (d[aeo] )?comissao (eleitoral|de|d[ao]s?)\M'
+      || '|\mpres(id(ent[ea])?)? (d[aeo] )?comissao (eleitoral|de|d[ao]s?)\M'
       -- o grupo da igreja: a mocidade, as senhoras, o departamento, o círculo de oração, o coral
-      || '|\mpres(ident[ea])? (d[aeo]s? )?(departamento|circulo de oracao|coral)\M'
-      || '|\mpres(ident[ea])? (d[aeo]s? )?((associacao|uniao|grupo|ministerio|sociedade) (d[aeo]s? )?)?'
+      || '|\mpres(id(ent[ea])?)? (d[aeo]s? )?(departamento|circulo de oracao|coral)\M'
+      || '|\mpres(id(ent[ea])?)? (d[aeo]s? )?((associacao|uniao|grupo|ministerio|sociedade) (d[aeo]s? )?)?'
       || '(mocidade|juventude|jovens|adolescentes|criancas|senhoras|mulheres|irmas|varoes|homens|casais|feminin[oa]|masculin[oa])\M',
-      ' ', 'g') ~ '\mpres(ident[ea])?\M',
+      ' ', 'g') ~ '\mpres(id(ent[ea])?)?\M',
     false);
 $$;
 comment on function interno.pode_ser_cargo_de_presidente(text) is
@@ -157,8 +158,8 @@ begin
     and g.pessoa_id is distinct from v_atual
     -- o nome igual ao do cadastro, só sem a ligação, não é outro presidente (nem confirma que é ele)
     and (g.pessoa_id is not null or interno.partes_do_nome(g.nome) <> interno.partes_do_nome(v_nome))
-  -- o cargo escrito como presidente antes do de nome composto
-  order by interno.cargo_de_presidente(g.cargo) desc, g.ordem limit 1;
+  -- o cargo escrito como presidente antes do de nome composto; com dois, quem tomou posse por último
+  order by interno.cargo_de_presidente(g.cargo) desc, coalesce(g.inicio, p_doc.valido_de) desc, g.ordem limit 1;
   if found then
     perform interno.abrir_duvida_quem_preside(p_doc, jsonb_build_object(
       'efeito', 'duvida', 'de_id', v_atual, 'para', v_outro.nome, 'para_id', v_outro.pessoa_id, 'cargo', v_outro.cargo, 'posse', v_outro.inicio));
@@ -169,21 +170,29 @@ begin
   from public.igreja_diretoria g
   where g.documento_id = p_doc.id and g.arquivado_em is null and coalesce(g.conferencia, 'conferido') = 'conferido'
     and g.inicio <= current_date and interno.cargo_de_presidente(g.cargo) and g.pessoa_id = v_atual;
-  -- ninguém confirma o próprio acesso; e a ata só responde a dúvida de uma posse que não é mais nova que a dela
+  -- Ninguém confirma o próprio acesso. E a ata só responde a dúvida de uma posse que não é mais nova que a dela, e que já estava assim
+  -- quando a ata foi conferida: a que nasceu ou mudou depois, enquanto a ata esperava a posse, fica para a secretaria. Pela rotina,
+  -- ninguém respondeu no dia: acertada_por fica vazio, e o motivo diz de que ata veio.
   if v_posse is not null and p_doc.conferido_por <> v_atual then
     update public.duvidas_quem_preside
-    set acerto = 'continua', acertada_em = now(), acertada_por = p_doc.conferido_por,
-        motivo_acerto = 'Pela ata nova da diretoria, conferida em ' || to_char(p_doc.conferido_em, 'DD/MM/YYYY') || '.'
-    where igreja_id = p_doc.igreja_id and acertada_em is null and quem_tem_id = v_atual and posse <= v_posse;
+    set acerto = 'continua', acertada_em = now(),
+        acertada_por = case when p_doc.conferir_quem_preside_em is null then p_doc.conferido_por end,
+        motivo_acerto = case when p_doc.conferir_quem_preside_em is null
+          then 'Pela ata nova da diretoria, conferida em ' || to_char(p_doc.conferido_em, 'DD/MM/YYYY') || '.'
+          else 'Pela rotina do dia da posse: a ata da diretoria conferida em ' || to_char(p_doc.conferido_em, 'DD/MM/YYYY')
+            || ', com posse em ' || to_char(v_posse, 'DD/MM/YYYY') || ', confirma quem já tinha o acesso.' end
+    where igreja_id = p_doc.igreja_id and acertada_em is null and quem_tem_id = v_atual and posse <= v_posse
+      and atualizado_em <= p_doc.conferido_em;
   end if;
 end;
 $$;
 comment on function interno.conferir_quem_preside(public.igreja_documentos) is
-  'A ata da diretoria toda conferida (#254): com outro presidente, abre a pendência "Quem preside a igreja?"; com quem já tem o acesso, ligado ao cadastro e conferida por outra pessoa, fecha a aberta. O acesso não muda.';
+  'A ata da diretoria toda conferida (#254): com outro presidente, abre a pendência "Quem preside a igreja?"; com quem já tem o acesso, ligado ao cadastro e conferida por outra pessoa, fecha a que já estava aberta. O acesso não muda.';
 revoke all on function interno.conferir_quem_preside(public.igreja_documentos) from public;
 
 -- A rotina da madrugada: a ata que esperava a posse. Uma igreja por subtransação: a falha de uma não para as outras, e a ata dela
--- continua esperando a noite seguinte. Conferida, a ata deixa de esperar (interno.conferir_quem_preside).
+-- continua esperando a noite seguinte. Conferida, a ata deixa de esperar (interno.conferir_quem_preside). A falha avisa o
+-- administrador técnico e a secretaria, uma vez por dia, só com o número, como nas rotinas das cobranças e das isenções.
 create function interno.conferir_quem_preside_na_posse()
 returns integer
 language plpgsql
@@ -194,6 +203,7 @@ as $$
 declare
   v_doc public.igreja_documentos;
   v_conferidas integer := 0;
+  v_falharam   integer := 0;
 begin
   for v_doc in
     select * from public.igreja_documentos d
@@ -206,13 +216,30 @@ begin
     exception when others then
       -- só o código e a ata, no registro do servidor: a mensagem do erro pode trazer dado
       raise warning 'comep: quem preside, na posse, falhou na ata % (SQLSTATE %)', v_doc.id, sqlstate;
+      v_falharam := v_falharam + 1;
     end;
   end loop;
+  if v_falharam > 0 then
+    begin
+      perform interno.notificar(
+        interno.pessoas_com_perfil(array['admin_tecnico']::public.perfil_acesso[])
+          || interno.pessoas_com_perfil_ou_cargo(array['secretaria']::public.perfil_acesso[]),
+        'recado', 'A conferência de quem preside falhou',
+        'No dia da posse, o sistema confere pela ata da diretoria quem preside a igreja. Hoje, isso falhou com '
+          || v_falharam || case when v_falharam = 1 then ' ata' else ' atas' end
+          || '. Ele tenta de novo na próxima madrugada. O administrador técnico confere o erro; enquanto isso, a pergunta '
+          || '"Quem preside a igreja?" pode não ter aparecido.',
+        '/igrejas/lista', 'quem-preside-falhou:' || to_char(current_date, 'YYYY-MM-DD'));
+    exception when others then
+      -- o que a rotina conferiu fica: só o aviso se perde
+      raise warning 'comep: o aviso da falha de quem preside não saiu (SQLSTATE %)', sqlstate;
+    end;
+  end if;
   return v_conferidas;
 end;
 $$;
 comment on function interno.conferir_quem_preside_na_posse() is
-  'A rotina diária que confere, no dia da posse, quem preside pela ata da diretoria toda conferida antes dela (#254). Devolve quantas atas conferiu.';
+  'A rotina diária que confere, no dia da posse, quem preside pela ata da diretoria toda conferida antes dela (#254). Devolve quantas atas conferiu; a falha avisa.';
 revoke all on function interno.conferir_quem_preside_na_posse() from public;
 -- Todo dia às 02h40 de Parauapebas (05h40 UTC). Desligar na hora: select cron.unschedule('quem-preside-na-posse');
 select interno.agendar_rotina('quem-preside-na-posse', '40 5 * * *', 'select interno.conferir_quem_preside_na_posse()');
