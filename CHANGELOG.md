@@ -145,6 +145,9 @@ Da Onda 1 (depois da reunião de 14/12/2026):
 - **Quem sai do COMEP pode mudar de ideia por 30 dias** (issue #97): o e-mail e a senha abrem uma página só, com a data, o que sai, o que fica, baixar os dados e o botão "Mudei de ideia". A secretaria desfaz a saída sem assembleia, com o mesmo número; os perfis de acesso, os cargos e as comissões não voltam sozinhos. Depois dos 30 dias, a volta é pela assembleia. Enquanto a secretaria não responde, a pessoa mesma desiste do pedido.
 - **A secretaria acompanha cada exclusão** (issue #97), em Administração › Termo de uso de dados: em que pé está cada pedido, o que falta, as etapas e o botão "Parar a exclusão". No sino, aparece só o último aviso sobre o pedido de cada pessoa, e ele sai quando a secretaria ou a presidência para a exclusão; de quem só tinha o pedido de associação, o nome sai também dos avisos quando os dados são apagados. A ficha de quem teve os dados apagados mostra o aviso no lugar dos dados. Com a limpeza dos dados ainda desligada, nenhuma tela promete um dia.
 - **"O que fica guardado" diz tudo** (issue #97), também no celular: cita as anotações da secretaria, os aceites do termo e o nome nas inscrições em eventos.
+- **Em Conferir a diretoria, o "Recusar"** abre com o motivo na largura toda e os botões embaixo, à esquerda, sem o espaço vazio que aparecia no meio (issue #250).
+- **O "Renomear" de Denominações e, no Orçamento, "Mandar para a assembleia" e "Registrar a aprovação da assembleia"** abrem com os campos e os botões à esquerda, sem o espaço vazio (issue #251).
+- **Ainda em Conferir a diretoria, "Recusar" já abre com o cursor no motivo**, e "Cancelar" devolve o teclado ao "Recusar". O motivo só com espaços não é enviado: a tela diz "Para recusar, diga o motivo (de 3 a 500 letras)." (issue #252).
 
 Da Onda 2:
 

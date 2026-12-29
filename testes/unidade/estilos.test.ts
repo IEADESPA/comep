@@ -4,7 +4,7 @@
 // Este teste pega de novo: no nível de cima do arquivo (fora de @media), a mesma classe não recebe duas cores.
 // Rodar: npm test
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { globSync, readFileSync } from 'node:fs'
 import { describe, it } from 'node:test'
 
 const CSS = readFileSync(new URL('../../src/estilos.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
@@ -231,5 +231,24 @@ describe('estilos.css', () => {
     for (const classe of ['.par-impressao', '.credencial-dupla', '.credencial-nova']) assert.ok(oCartao.includes(classe), classe)
     // o "sem foto" some por uma regra à parte: o navegador que não conhece :has() ignora a regra inteira em que ele está
     assert.ok(escondem.includes('.cr-foto span'), escondem.join(' | '))
+  })
+
+  it('o formulário em linha não fica em coluna por causa de outra classe (#248, #250, #251)', () => {
+    // o .bloco e o .linha-corpo põem as peças em coluna; o alinhamento "embaixo" do formulário em linha passa a jogar tudo
+    // para a direita, e a largura do rótulo vira altura vazia. Com o mesmo peso, vale a direção escrita por último no arquivo
+    const comDirecao = regrasDeCima(CSS).flatMap((r) => {
+      const direcao = r.corpo.match(/(?:^|;)\s*flex-direction\s*:\s*([a-z-]+)/)?.[1]
+      return direcao && !r.seletor.startsWith('@') ? [{ r, direcao }] : []
+    })
+    const direcaoDe = (classes: string[]) => comDirecao.filter(({ r }) => classes.some((c) => temSeletor(r, `.${c}`))).at(-1)?.direcao
+    const raiz = new URL('../../src/', import.meta.url)
+    const formularios = globSync('**/*.tsx', { cwd: raiz }).flatMap((arquivo) =>
+      [...readFileSync(new URL(arquivo.replaceAll('\\', '/'), raiz), 'utf8').matchAll(/(["'`])([\w -]*)\1/g)]
+        .map((m) => m[2].split(' '))
+        .filter((classes) => classes.includes('form-linha') || classes.includes('fin-form-linha'))
+        .map((classes) => ({ onde: `${arquivo.split(/[\\/]/).at(-1)}: ${classes.join(' ')}`, direcao: direcaoDe(classes) })),
+    )
+    assert.ok(formularios.length > 40, `só ${formularios.length} formulários em linha: o teste deixou de achá-los`)
+    assert.deepEqual(formularios.filter((f) => f.direcao === 'column').map((f) => f.onde), [])
   })
 })
