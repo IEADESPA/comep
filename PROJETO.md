@@ -294,13 +294,13 @@ Decisões de 12/11/2026 (administrador técnico, com base na credencial que já 
   - A presidência (ou a secretaria) **marca a AGE a partir do pedido**: a assembleia nasce em preparo com a pauta do pedido e o "quem pediu" preenchido; a convocação segue as regras de sempre.
 - **Presença:** registrada no sistema, que vale como "livro ou outro controle similar" (Art. 16, §1º). **Três jeitos de marcar** (Fase 5.5, entrega 5.5.17; rodada 15, opção 3):
   - **a tela da portaria:** um celular ou tablet na entrada mostra um QR Code e um **código de 6 letras que muda a cada minuto**; o ministro lê o QR (abre a página do encontro e marca sozinho) ou digita o código no próprio celular. Vale o código do minuto e o do minuto anterior; o errado ou vencido não marca;
-  - **a credencial lida** pela secretaria (o QR Code da carteirinha);
+  - **a credencial lida** pela secretaria (o QR Code da carteirinha). A vencida também serve, com um aviso a quem está na entrada (coordenação, 22/12/2026);
   - **pelo nome**, pela secretaria (quem chegou atrasado ou está sem a credencial).
   - A lista mostra como cada um marcou e se vota (em dia). A presença abre 6 horas antes e fecha 18 horas depois do horário marcado, ou quando a lista é encerrada.
 - **A condução ao vivo** (entrega 5.5.17; rodada 15, o painel da opção 1, o roteiro da opção 3 e o telão da opção 2):
   - **o roteiro:** a abertura (Introdução, Oração e Oportunidade, ajustável por encontro), as pautas do edital, **as que chegaram no período** (a secretaria junta durante a reunião) e o encerramento. Na AGE, a pauta nova entra só como informe (só vai a votação o que estava no edital); na reunião mensal, também, e a decisão vira resolução;
   - **a votação por pauta:** o item de agora pode ir a votação pelo celular dos presentes em dia (secreta ou aberta) ou ser contada à mão; o resultado vem do sistema;
-  - **o telão:** a tela para a TV ou o projetor da sede, fora da moldura, com o quórum, o item de agora e a votação (a parcial só no voto aberto). Segue o tema claro ou escuro, **sem fundo preto** (decisão do usuário);
+  - **o telão:** a tela para a TV ou o projetor da sede, fora da moldura, com o quórum, o item de agora e a votação (aberta, só quantos já votaram; o resultado, só depois de apurada). Segue o tema claro ou escuro, **sem fundo preto** (decisão do usuário);
   - **os convidados:** registrados por nome e "quem é"; não votam e não contam no quórum.
 - **O fechamento** (entrega 5.5.17; rodada 15, opção 3): o painel com os presentes, as faltas, as votações e as resoluções. **As resoluções** são protocoladas pela secretaria durante a reunião, com **número por ano** (01/2027, 02/2027…); a anulada fica registrada com o motivo e o número não volta. Depois da primeira assinatura da ata, nada disso muda mais.
 - **O edital e a ata têm o RESUMO e o OFICIAL** (regra da rodada 30): o resumo é feito e guardado no sistema (a ata é assinada nele pelo 1º secretário e pelo presidente); **o oficial é feito no Word e registrado no cartório, e não passa pelo sistema**. O sistema gera o texto do oficial para copiar e colar no Word, com o cabeçalho, a qualificação de quem assina e o registro entre colchetes, para completar lá: **os dados pessoais dos diretores não ficam na tela**. Registrada, a ata oficial entra no sistema em PDF.
@@ -308,7 +308,7 @@ Decisões de 12/11/2026 (administrador técnico, com base na credencial que já 
   - 1ª chamada: **metade mais um dos associados aptos** (em dia na data da assembleia);
   - 2ª chamada, 60 minutos depois: com os presentes.
 - **Votação:**
-  - só associados **em dia** votam e são votados (Art. 11);
+  - só associados **em dia** votam e são votados (Art. 11). Vale o que foi pago **antes de a assembleia começar** (pergunta 19), pela data do pagamento, mesmo registrado depois; o pago no próprio dia, que não tem hora, conta se foi registrado ou informado antes do começo;
   - maiorias: simples; **3/5** para desligamento (Art. 8º); **2/3** para reforma do estatuto, em assembleia convocada para isso (Art. 21);
   - o sistema calcula se cada deliberação atingiu a maioria exigida.
 - **Atas:** redigidas pelo 1º secretário e assinadas por ele e pelo presidente (Art. 12, §2º, IV e §4º), com anexo da ata assinada.
@@ -331,7 +331,7 @@ Decisões de 12/11/2026 (administrador técnico, com base na credencial que já 
 - Botão de envio por WhatsApp (link gratuito, sem API paga).
 - **As notificações (Fase 5.5, entrega 5.5.14; decisões do usuário de 18/11/2026):**
   - **A principal é a notificação no celular pelo navegador** (push), sem custo e mesmo com o aplicativo fechado: a convocação, os prazos, os documentos e a contribuição. **Sem e-mail e sem SMS.**
-  - **O sino** mostra as notificações de cada pessoa, guardadas no banco: o "lido" vale em todos os aparelhos. Elas nascem quando as coisas acontecem: a assembleia ou a reunião convocada (todos os associados), a votação aberta (quem pode votar), o pedido de AGE (quem pode assinar), o aviso novo no mural (quem é do COMEP), a pendência no pedido de associação, o comprovante conferido e o item da igreja devolvido. Os documentos da igreja 60 e 30 dias antes de vencer e a igreja suspensa (urgente) saem uma vez por dia, para o pastor presidente.
+  - **O sino** mostra as notificações de cada pessoa, guardadas no banco: o "lido" vale em todos os aparelhos. Elas nascem quando as coisas acontecem: a assembleia ou a reunião convocada (todos os associados) e a cancelada (quem recebeu a convocação), a votação aberta (quem pode votar), o pedido de AGE (quem pode assinar), o aviso novo no mural (quem é do COMEP), a pendência no pedido de associação, o comprovante conferido e o item da igreja devolvido. Os documentos da igreja 60 e 30 dias antes de vencer e a igreja suspensa (urgente) saem uma vez por dia, para o pastor presidente.
   - **Ativar no primeiro acesso:** o Início pergunta "Receber os avisos no celular?". Em Meu perfil › Avisos, a pessoa escolhe o que chega no celular e o **silêncio à noite** (das 22h às 7h, só o urgente). O recado da secretaria e o pedido de associação chegam sempre.
   - **Sair do sistema desliga os avisos daquele aparelho** (#101); os outros aparelhos da pessoa continuam. "Sair de todos os outros aparelhos" desliga os avisos deles. Ao entrar de novo, em qualquer tela, quem tinha ativado volta a receber ali.
   - **"Parar de receber neste aparelho" dura até a pessoa ativar de novo** (#159): a escolha vale por pessoa e por aparelho, também depois de sair e entrar.
@@ -401,10 +401,10 @@ Pedido do usuário em 17/11/2026: votações e enquetes pelo celular, também du
 - **Enquete:** uma pergunta com opções (de 2 a 20), para ouvir os associados; pode deixar escolher mais de uma.
 - **Votação:** a favor, contra ou abstenção, com a maioria exigida (simples, 3/5 ou 2/3 dos votos válidos — a abstenção não entra, como na assembleia).
 - **Quem vota:** todos os associados, só os em dia, ou só os presentes (em dia) numa assembleia. O jubilado vota.
-- **Voto secreto (o padrão):** o sistema guarda **quem** votou, não **o que** votou. A contagem fica numa tabela sem auditoria e sem ligação com a pessoa; ninguém vê a parcial antes do fim, nem quem organiza.
-- **Voto aberto:** quando termina, todos veem quem votou em quê; pode mostrar a parcial enquanto está aberta.
+- **Voto secreto (o padrão):** o sistema guarda **quem** votou, não **o que** votou. A contagem fica numa tabela sem auditoria e sem ligação com a pessoa; ninguém vê a parcial antes do fim, nem quem organiza. **Com menos de 5 votos**, aparece só "aprovado" ou "não aprovado", sem o placar (coordenação, 22/12/2026).
+- **Voto aberto:** quando termina, todos veem quem votou em quê. Antes do fim, ninguém vê os votos, nem quem organiza (coordenação, 22/12/2026).
 - **Na assembleia:** cada item da pauta pode ser votado pelo celular dos presentes. Ao encerrar, o resultado vai para a votação do item (deliberação e ata), com o desligamento por conduta ou a jubilação, como na contagem à mão.
-- **Quem organiza:** a secretaria e a presidência preparam, abrem, encerram e cancelam. Cada associado vota uma vez, sem volta. O prazo é opcional.
+- **Quem organiza:** a secretaria e a presidência preparam, abrem, encerram e cancelam. Cada associado vota uma vez, sem volta, e o voto dado continua valendo se a presença dele for desfeita depois. O prazo é opcional; vencido, o resultado já aparece, e a votação só se encerra, não se cancela mais.
 - **No Início:** as votações abertas em que a pessoa ainda não votou ("Vote agora").
 
 ## 5. Arquitetura (100% gratuita)

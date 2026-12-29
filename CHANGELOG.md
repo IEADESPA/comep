@@ -145,6 +145,16 @@ Da Onda 2:
 
 - **"Tenho um código": quem abriu uma conta pelo site e já é associado passa a ver a própria ficha, sem ficar com dois cadastros** (issue #112). Na ficha do ministro, aba Acesso, a secretaria vê se alguém já abriu uma conta com o mesmo nome, telefone ou e-mail, confere os dados lado a lado, confirma com a pessoa e manda o código para o telefone da ficha. Se a ficha está sem telefone, ou com um telefone antigo, o código é entregue em mãos. A pessoa entra com o e-mail e a senha que já criou, toca em "Tenho um código", no Início ou em Meu perfil, e digita: a conta passa a abrir a ficha. O pedido de associação que estava em análise se encerra sozinho; o que já está na pauta da assembleia espera a decisão. Nada se apaga: o que a pessoa tinha mandado fica guardado, a secretaria consulta em "Ver o cadastro arquivado", e ela vê em "O seu cadastro anterior", nos dados que baixa. A secretaria pode desistir da ligação enquanto o código não foi usado, e a aba mostra a linha do tempo. A ficha de quem foi desligado, ou faleceu, não se liga a uma conta do site: a tela diz o motivo, e o pedido de associação em análise continua, porque quem foi desligado volta pela assembleia. Em Meu perfil, quem ainda não é associado vê os seus dados num resumo, com o botão "Mudar os meus dados"; e no celular a aba marcada fica sempre à vista.
 
+Da Onda 3 (issue #109), para quando os módulos Assembleias e Votações abrirem. Os dois continuam em "Em breve":
+
+- **O voto secreto com menos de 5 votos mostra só "Aprovado" ou "Não aprovado"**, sem o placar, para ninguém descobrir o voto de ninguém: na página da votação, no telão, na condução e na página da assembleia. O texto da ata continua como estava.
+- **No voto aberto, ninguém vê os votos antes do fim**, nem quem organiza: a tela, a condução e o telão mostram só quantos já votaram. A opção "Mostrar a parcial" saiu. Terminada a votação, todos veem quem votou em quê, como antes.
+- **Encerrar a votação não trava mais** quando a presença de quem já votou é desfeita depois: o voto dado continua valendo.
+- **Vencido o prazo da votação, o resultado já aparece, e ela não pode mais ser cancelada**, só encerrada.
+- **A credencial vencida marca a presença do mesmo jeito**, com um aviso a quem está na entrada.
+- **Cancelar uma assembleia ou uma reunião já convocada avisa**, no sino e no celular, quem recebeu a convocação, com o motivo.
+- **Para votar, vale o que foi pago antes de a assembleia começar**, pela data do pagamento, mesmo que a tesouraria registre depois. O pagamento feito no próprio dia conta se foi registrado ou informado antes do começo.
+
 Mudanças feitas na configuração da produção, sem versão nova (decisões do presidente): a cobrança passou a começar em
 01/04/2027, e a carga inicial dos associados vai até a AGO de 28/04/2027 (07/12/2026).
 
