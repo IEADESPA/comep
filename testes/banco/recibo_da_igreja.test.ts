@@ -62,6 +62,7 @@ describe('O recibo para a igreja (#141, rodada 43)', () => {
   let tesouraria: string
   let presidencia: string
   let secretaria: string
+  let conselho: string
   let pastorA: string
   let lucia: string
   let marcos: string
@@ -164,6 +165,8 @@ describe('O recibo para a igreja (#141, rodada 43)', () => {
     await darPerfil(db, tesouraria, 'tesouraria')
     await darPerfil(db, presidencia, 'presidencia')
     await darPerfil(db, secretaria, 'secretaria')
+    conselho = await criarUsuario(db, 'conselho@recibo-igreja.local', 'Conselheiro Fictício do COMEP')
+    await darPerfil(db, conselho, 'conselho_fiscal')
     for (const u of [tesouraria, presidencia, secretaria]) pessoa[u] = (await um<{ id: string }>('select id from public.pessoas where usuario_id = $1', [u])).id
     await db.query("update public.contas_financeiras set saldo_inicial_em = '2025-01-01', saldo_inicial = 0")
     const diretoria = await ataConferida(igrejaA, [
@@ -437,10 +440,11 @@ describe('O recibo para a igreja (#141, rodada 43)', () => {
       await assert.rejects(chamar(null, 'select id from public.recibos'), erroComCodigo(SEM_PERMISSAO))
     })
 
-    it('a tesouraria e a presidência do COMEP leem todos', async () => {
+    it('a tesouraria, a presidência e o Conselho Fiscal do COMEP leem todos', async () => {
       const todos = (await db.query<{ id: string }>('select id from public.recibos')).rows.map((x) => x.id).sort()
       assert.deepEqual(await ids(tesouraria), todos)
       assert.deepEqual(await ids(presidencia), todos)
+      assert.deepEqual(await ids(conselho), todos)
     })
 
     it('o acesso que venceu deixa de ler', async () => {

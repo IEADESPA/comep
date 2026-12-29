@@ -62,7 +62,7 @@ describe('Portão do bloco 14 — antes da homologação', () => {
 
     let db: PGlite
     let um: Awaited<ReturnType<typeof montarBanco>>['um']
-    let admin: string
+    let presidencia: string
     let ministro: { u: string; p: string }
     const pedido: Record<string, string> = {}
 
@@ -71,8 +71,8 @@ describe('Portão do bloco 14 — antes da homologação', () => {
       ;({ db, um } = m)
       const secretaria = await m.usuario('sec@teste.local', 'Secretária de Teste', true)
       await darPerfil(db, secretaria.u, 'secretaria')
-      admin = (await m.usuario('adm@teste.local', 'Administrador de Teste', false)).u
-      await darPerfil(db, admin, 'admin_tecnico')
+      presidencia = (await m.usuario('pres@teste.local', 'Presidência de Teste', false)).u
+      await darPerfil(db, presidencia, 'presidencia')
       ministro = await m.usuario('min@teste.local', 'Ministro de Teste', true)
       // a conferência do documento: a secretaria grava o CPF e a filiação de hoje
       const r = await como(db, secretaria.u, () =>
@@ -104,7 +104,7 @@ describe('Portão do bloco 14 — antes da homologação', () => {
 
     const auditoriaDo = async (campo: string) =>
       (
-        await como(db, admin, () =>
+        await como(db, presidencia, () =>
           db.query<{ operacao: string; dados_antes: Record<string, unknown> | null; dados_depois: Record<string, unknown> | null }>(
             "select operacao, dados_antes, dados_depois from public.auditoria where tabela = 'pedidos_correcao' and registro_id = $1 order by id",
             [pedido[campo]],
@@ -117,7 +117,7 @@ describe('Portão do bloco 14 — antes da homologação', () => {
         [ministro.p, pedido[campo]],
       )
 
-    it('a auditoria guarda a resposta mascarada: o administrador técnico não lê o CPF nem a mãe pelo motivo', async () => {
+    it('a auditoria guarda a resposta mascarada: quem a lê (a presidência) não vê o CPF nem a mãe pelo motivo', async () => {
       for (const campo of ['cpf', 'nome_mae']) {
         const linhas = await auditoriaDo(campo)
         assert.deepEqual(linhas.map((l) => l.operacao), ['INSERT', 'UPDATE'])

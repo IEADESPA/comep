@@ -123,7 +123,7 @@ function LinhaDenominacao({ d, igrejas, aoConcluir }: { d: Denominacao; igrejas:
     <li aria-label={d.nome}>
       {editando ? (
         <form
-          className="form-linha form-compacto linha-corpo"
+          className="form-linha form-compacto fin-linha-largura"
           aria-label={`Renomear ${d.nome}`}
           onSubmit={(e) => {
             e.preventDefault()
@@ -142,12 +142,14 @@ function LinhaDenominacao({ d, igrejas, aoConcluir }: { d: Denominacao; igrejas:
             Sigla
             <input maxLength={20} value={sigla} onChange={(e) => setSigla(e.target.value)} />
           </label>
-          <button type="submit" className="botao" disabled={enviando}>
-            Salvar
-          </button>
-          <button type="button" className="botao-texto" onClick={() => setEditando(false)}>
-            Cancelar
-          </button>
+          <span className="acoes-item">
+            <button type="submit" className="botao" disabled={enviando}>
+              Salvar
+            </button>
+            <button type="button" className="botao-texto" onClick={() => setEditando(false)}>
+              Cancelar
+            </button>
+          </span>
         </form>
       ) : (
         <span className="linha-corpo">

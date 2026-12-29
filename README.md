@@ -45,6 +45,8 @@ testes/banco/   Testes automáticos das regras do banco
 testes/unidade/ Testes das validações das telas
 testes/dados/   Sementes de dados FICTÍCIOS para o banco de teste (cadastros e pagamentos; só rodam no comep-teste)
 testes/e2e/     Testes de ponta a ponta (navegador de verdade + banco de teste)
+docs/manual/    O manual de quem usa, por perfil
+docs/processos/ Os procedimentos (POPs) da secretaria, da tesouraria e da presidência (minuta)
 docs/revisoes/  Registro das travas de revisão de cada fase (PROJETO.md, seção 14)
 docs/configuracao-login.md  Configuração de login do Supabase (sem e-mail) em cada ambiente
 docs/lancamento.md          Roteiro do lançamento da versão 1.0 (trava 4)
@@ -55,8 +57,9 @@ docs/termo-hospedagem.md    Modelo do termo de hospedagem e cessão (PROJETO.md,
 ## Regras que não se negociam
 
 - **Segredos nunca no repositório.** Aqui só entram o endereço do Supabase e a chave *publishable*, que são públicos por natureza. A chave secreta e a senha do banco ficam só nos *Secrets* do GitHub Actions ou com a diretoria.
-- **Nada se apaga.** O banco bloqueia `DELETE` e `TRUNCATE`; registros são arquivados (`arquivado_em`). A única exceção é o arquivo do documento pessoal anexado como prova numa correção, apagado 30 dias depois da resposta pela função `apagar-anexos` (LGPD; `PROJETO.md`, seção 11.6). A linha do anexo fica, com `apagado_em`.
+- **Nada se apaga.** O banco bloqueia `DELETE` e `TRUNCATE`; registros são arquivados (`arquivado_em`). São duas as exceções, da LGPD (`PROJETO.md`, seção 11.6): o arquivo do documento pessoal anexado como prova numa correção, apagado 30 dias depois da resposta pela função `apagar-anexos` (a linha do anexo fica, com `apagado_em`), e os dados de quem retirou o consentimento, 30 dias depois do pedido atendido (issue #97; as linhas ficam, os valores saem; nasce desligada). **Coluna nova** entra na lista do que sai ou na do que fica: `testes/banco/limpeza_catalogo.ts`.
 - **Toda tabela nova** chama `select interno.aplicar_padroes('public.<tabela>');` (auditoria + proibição de exclusão), habilita RLS, recebe permissões explícitas e ganha testes em `testes/banco/`.
+- **Toda função nova ou recriada** do banco (em `public` e `interno`) leva `set search_path = ''` e `set timezone to 'America/Belem'`: o `create or replace` sem o fuso o apaga. Fora das funções (política, visão, padrão, gatilho), o dia de hoje é `interno.hoje_comep()`, nunca `current_date`. O teste `testes/banco/hoje_em_parauapebas.test.ts` confere as duas coisas.
 - **Dados de teste são fictícios.** Nunca usar dados reais de ministros em testes.
 - **Cada fase ou entrega numa branch própria**, com pull request e revisão antes de entrar na `main`, que publica automaticamente o site oficial e o de teste.
 

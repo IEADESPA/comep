@@ -1,7 +1,8 @@
-// A auditoria: o que cada um criou, mudou e arquivou (Administração › Auditoria; a presidência e o administrador técnico).
+// A auditoria: o que cada um criou, mudou e arquivou (Administração › Auditoria). A presidência lê o registro inteiro; o
+// administrador técnico, só que houve uma mudança, onde e quando (decisão de 22/12/2026). A regra é do banco.
 import type { Parte } from '../estado/useEmPartes'
 import { cliente, falha, ok, type Resultado } from './cliente'
-import { AREAS, areasSemDadoDePessoa, CAMPOS, CODIGOS, ehDadoDePessoa, LIGACOES, ligacaoDe, NOMES_ESCRITOS, SO_NAS_AREAS, type Linha } from './nomesDaAuditoria'
+import { AREAS, CAMPOS, CODIGOS, LIGACOES, ligacaoDe, NOMES_ESCRITOS, SO_NAS_AREAS, type Linha } from './nomesDaAuditoria'
 import { hojeIso, semAcento } from '../utilitarios/formatos'
 
 export type RegistroAuditoria = {
@@ -15,6 +16,9 @@ export type RegistroAuditoria = {
   ocorrido_em: string
 }
 
+/** O que o administrador técnico recebe do banco: nem quem fez, nem o que mudou */
+export type RegistroResumido = Pick<RegistroAuditoria, 'id' | 'tabela' | 'ocorrido_em'>
+
 export type RegistroLido = RegistroAuditoria & {
   /** o nome de quem fez; null quando quem lê não pode ver o nome, ou quando foi o sistema */
   quem: string | null
@@ -27,8 +31,6 @@ export type FiltroDaAuditoria = {
   texto: string
   /** o começo do período (o dia, AAAA-MM-DD, no fuso de Parauapebas); null: desde sempre */
   desde: string | null
-  /** quem lê o cadastro das pessoas; quem não lê vê que o dado delas existe, e não o valor */
-  vePessoas: boolean
 }
 
 export type PeriodoDaAuditoria = 'hoje' | 'semana' | 'mes'
@@ -42,6 +44,8 @@ export function comecoDoPeriodo(periodo: PeriodoDaAuditoria, hoje: string = hoje
 }
 
 const POR_PARTE = 30
+/** O começo do dia em Parauapebas */
+const meiaNoite = (dia: string) => `${dia}T00:00:00-03:00`
 /** de quantas pessoas, ou igrejas, com o mesmo pedaço de nome a busca ainda vai atrás */
 const MAIS_NOMES = 50
 /** quantos campos o assunto escrito ainda escolhe: "prazo" e "motivo" estão em 14; "data", em 67 */
@@ -133,7 +137,7 @@ type Busca = { filtros: string[]; aviso: string | null }
  * A busca, no jeito do PostgREST: o que a pessoa fez; todo registro ligado a ela ou à igreja, pelas ligações que a tela mostra
  * (LIGACOES), no antes ou no depois; o assunto; e os nomes escritos no registro. Sem filtro quando não há o que buscar.
  */
-async function montarBusca(texto: string, vePessoas: boolean): Promise<Resultado<Busca>> {
+async function montarBusca(texto: string): Promise<Resultado<Busca>> {
   if (!texto.trim()) return ok({ filtros: [], aviso: null })
   const padrao = padraoSemAcento(texto)
   const [pessoas, igrejas] = await Promise.all([
@@ -169,11 +173,7 @@ async function montarBusca(texto: string, vePessoas: boolean): Promise<Resultado
         const coluna = chave.split('.').at(-1)!
         return ids[tabela]?.length > 0 ? nosDoisLados(coluna, `in.(${ids[tabela].join(',')})`, SO_NAS_AREAS[coluna]) : []
       }),
-      ...NOMES_ESCRITOS.flatMap((coluna) => {
-        // o que fica protegido na tela também não se acha pela busca
-        const areas = vePessoas ? SO_NAS_AREAS[coluna] : areasSemDadoDePessoa(coluna).filter((tabela) => SO_NAS_AREAS[coluna]?.includes(tabela) ?? true)
-        return areas?.length === 0 ? [] : nosDoisLados(coluna, `imatch.${citado}`, areas)
-      }),
+      ...NOMES_ESCRITOS.flatMap((coluna) => nosDoisLados(coluna, `imatch.${citado}`, SO_NAS_AREAS[coluna])),
       ...dadosDoAssunto(texto),
     ]),
     aviso:
@@ -181,17 +181,6 @@ async function montarBusca(texto: string, vePessoas: boolean): Promise<Resultado
         ? `Muitos nomes têm “${texto}”: a lista não traz tudo. Para ver tudo de uma pessoa ou de uma igreja, escreva mais do nome.`
         : null,
   })
-}
-
-/** O registro para quem não lê o cadastro das pessoas: o dado delas leva a marca que o banco já põe no CPF, e a tela a mostra igual. */
-function semDadosDePessoa(r: RegistroAuditoria): RegistroAuditoria {
-  const esconder = (dados: RegistroAuditoria['dados_antes'], marca: (coluna: string) => string) =>
-    dados && Object.fromEntries(Object.entries(dados).map(([coluna, valor]) => [coluna, ehDadoDePessoa(r.tabela, coluna, valor) ? marca(coluna) : valor]))
-  return {
-    ...r,
-    dados_antes: esconder(r.dados_antes, () => '(protegido)'),
-    dados_depois: esconder(r.dados_depois, (c) => (r.dados_antes && JSON.stringify(r.dados_antes[c]) !== JSON.stringify(r.dados_depois?.[c]) ? '(protegido — alterado)' : '(protegido)')),
-  }
 }
 
 /** O nome de tudo o que estes registros citam. O que a conta não pode ver fica sem nome. */
@@ -222,10 +211,10 @@ async function nomesDosRegistros(registros: RegistroAuditoria[]): Promise<Result
  * número do registro, e não pela posição: o que entra no meio do "Carregar mais" não empurra os outros. As pessoas e as áreas
  * do texto são achadas uma vez só.
  */
-export function listarAuditoria({ texto, desde, vePessoas }: FiltroDaAuditoria): (ultimo: { id: number } | null) => Promise<Resultado<Parte<RegistroLido>>> {
+export function listarAuditoria({ texto, desde }: FiltroDaAuditoria): (ultimo: { id: number } | null) => Promise<Resultado<Parte<RegistroLido>>> {
   let busca: Resultado<Busca> | null = null
   return async (ultimo) => {
-    if (busca === null || busca.erro !== null) busca = await montarBusca(texto, vePessoas)
+    if (busca === null || busca.erro !== null) busca = await montarBusca(texto)
     if (busca.erro !== null) return busca
     const { filtros, aviso } = busca.dados
 
@@ -235,7 +224,7 @@ export function listarAuditoria({ texto, desde, vePessoas }: FiltroDaAuditoria):
         .select('id, tabela, registro_id, operacao, dados_antes, dados_depois, usuario_id, ocorrido_em')
         .order('id', { ascending: false })
         .limit(POR_PARTE + 1) // um a mais, para saber se há mais
-      if (desde !== null) consulta = consulta.gte('ocorrido_em', `${desde}T00:00:00-03:00`)
+      if (desde !== null) consulta = consulta.gte('ocorrido_em', meiaNoite(desde))
       if (filtro !== null) consulta = consulta.or(filtro)
       if (ultimo !== null) consulta = consulta.lt('id', ultimo.id)
       return consulta.returns<RegistroAuditoria[]>()
@@ -257,9 +246,24 @@ export function listarAuditoria({ texto, desde, vePessoas }: FiltroDaAuditoria):
     const quem = new Map((quemFez?.data ?? []).map((p) => [p.usuario_id as string, p.nome as string]))
 
     return ok({
-      itens: registros.map((r) => ({ ...(vePessoas ? r : semDadosDePessoa(r)), quem: (r.usuario_id && quem.get(r.usuario_id)) || null, nomes: nomes.dados })),
+      itens: registros.map((r) => ({ ...r, quem: (r.usuario_id && quem.get(r.usuario_id)) || null, nomes: nomes.dados })),
       temMais: achados.length > POR_PARTE,
       aviso,
     })
+  }
+}
+
+/** A mesma lista para o administrador técnico: houve uma mudança, onde e quando. O texto procura só pelo nome da área. */
+export function listarAuditoriaResumida({ texto, desde }: FiltroDaAuditoria): (ultimo: { id: number } | null) => Promise<Resultado<Parte<RegistroResumido>>> {
+  return async (ultimo) => {
+    const { data, error } = await cliente().rpc('auditoria_resumida', {
+      p_desde: desde && meiaNoite(desde),
+      p_antes_de: ultimo?.id ?? null,
+      p_areas: texto.trim() ? areasDoAssunto(texto) : null,
+      p_limite: POR_PARTE + 1, // um a mais, para saber se há mais
+    })
+    if (error) return falha(error)
+    const achados = data as RegistroResumido[]
+    return ok({ itens: achados.slice(0, POR_PARTE), temMais: achados.length > POR_PARTE })
   }
 }

@@ -250,7 +250,7 @@ describe('O aviso da decisão do pedido de associação (#154)', () => {
     assert.match((await avisosDe(c.pessoa))[0].texto, /^Você é o associado nº 12345\. /)
   })
 
-  it('a função do aviso segue as convenções: definer, search_path vazio, ninguém de fora executa; o gatilho é adiado', async () => {
+  it('a função do aviso segue as convenções: definer, search_path vazio, o fuso de Parauapebas, ninguém de fora executa; o gatilho é adiado', async () => {
     const f = await db.query<{ definer: boolean; config: string[]; anon: boolean; autenticado: boolean; acl: string }>(
       `select p.prosecdef as definer, p.proconfig as config, p.proacl::text as acl,
               has_function_privilege('anon', p.oid, 'execute') as anon,
@@ -259,7 +259,7 @@ describe('O aviso da decisão do pedido de associação (#154)', () => {
     )
     assert.deepEqual(
       { definer: f.rows[0].definer, config: f.rows[0].config, anon: f.rows[0].anon, autenticado: f.rows[0].autenticado },
-      { definer: true, config: ['search_path=""'], anon: false, autenticado: false },
+      { definer: true, config: ['search_path=""', 'TimeZone=America/Belem'], anon: false, autenticado: false },
     )
     assert.doesNotMatch(f.rows[0].acl, /(^|[{,])=X/, 'o PUBLIC não executa')
     const g = await db.query<{ adiado: boolean; inicio: boolean }>(

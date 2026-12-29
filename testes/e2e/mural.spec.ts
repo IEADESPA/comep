@@ -10,13 +10,19 @@ test.describe('presidência', () => {
   test.use({ storageState: arquivoDaSessao('presidencia') })
   test.skip(emBreve('/avisos'), 'Mural de avisos: "Em breve" no lançamento (src/componentes/menu.ts)')
 
-  test('vê o mural (sem publicar: é da secretaria) e o painel com as quatro partes', async ({ page }) => {
+  test('vê o mural (tira o aviso, sem publicar nem alterar: é da secretaria) e o painel com as quatro partes', async ({ page }) => {
     await page.goto('avisos')
     await expect(page.getByRole('heading', { name: 'Mural de avisos', level: 1 })).toBeVisible()
     const aviso = page.getByRole('listitem', { name: AVISO })
     await expect(aviso).toContainText('Fixado')
     await expect(aviso.getByRole('link', { name: 'Enviar pelo WhatsApp' })).toHaveAttribute('href', /^https:\/\/wa\.me\/\?text=/)
     await expect(page.getByText('Publicar um aviso')).toHaveCount(0)
+    await expect(aviso.getByRole('button', { name: 'Alterar' })).toHaveCount(0)
+    // a pergunta abre e fecha; o aviso fictício não é tirado (quem tira é testado no banco: mural_quem_tira.test.ts)
+    await aviso.getByRole('button', { name: 'Tirar do mural', exact: true }).click()
+    await expect(aviso.getByRole('button', { name: 'Confirmar — tirar do mural' })).toBeVisible()
+    await aviso.getByRole('button', { name: 'Não' }).click()
+    await expect(aviso.getByRole('button', { name: 'Tirar do mural', exact: true })).toBeVisible()
 
     await page.goto('painel-presidencia')
     for (const parte of ['Associados', 'Finanças', 'Presença', 'Agenda e projetos']) {
@@ -38,6 +44,7 @@ test.describe('ministro', () => {
     await page.getByRole('link', { name: 'Ver o mural de avisos' }).click()
     await expect(page.getByRole('heading', { name: 'Mural de avisos', level: 1 })).toBeVisible()
     await expect(page.getByRole('listitem', { name: AVISO })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Tirar do mural' })).toHaveCount(0)
     const modulos = await abrirModulos(page)
     await expect(modulos.getByRole('link', { name: 'Mural de avisos', exact: true })).toBeVisible()
     await expect(modulos.getByRole('link', { name: 'Painel da presidência', exact: true })).toHaveCount(0)

@@ -243,7 +243,9 @@ function LinhaPessoa({ p, opera, minha, concluir }: { p: Pessoa; opera: boolean;
         {iniciaisDe(p.nome)}
       </span>
       <span className="linha-corpo">
-        <strong>{opera ? <Link to={`/financeiro/contribuicoes/ministros/${p.pessoa_id}`}>{p.nome}</Link> : p.nome}</strong>
+        <strong>
+          <Link to={`/financeiro/contribuicoes/ministros/${p.pessoa_id}`}>{p.nome}</Link>
+        </strong>
         <span>
           nº {p.numero_registro} · {p.igreja ?? SEM_IGREJA}
         </span>

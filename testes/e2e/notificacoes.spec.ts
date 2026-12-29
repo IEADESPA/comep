@@ -89,7 +89,7 @@ test.describe('a presidência fala com o ministro', () => {
     // o ministro fictício está em atraso de propósito: a mensagem pronta é o lembrete da contribuição
     await expect(conversa.getByLabel('Mensagem pronta')).toHaveValue('mensalidade')
     const texto = conversa.getByLabel('A mensagem (pode mudar antes de mandar)')
-    await expect(texto).toHaveValue(/^Olá, .+! Aqui é a secretaria do COMEP\. A sua contribuição está em aberto/)
+    await expect(texto).toHaveValue(/^Olá, .+! Aqui é .+, do COMEP\. A sua contribuição está em aberto/)
     await conversa.getByLabel('Mensagem pronta').selectOption('livre')
     await texto.fill(`Olá! Recado de teste ${marca}.`)
     const whatsapp = conversa.getByRole('link', { name: 'Abrir no WhatsApp' })

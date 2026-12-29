@@ -271,9 +271,9 @@ export async function aprovarNaCargaInicial(id: string, igrejaId: string): Promi
 }
 
 /**
- * O aviso de repetido na aprovação da carga inicial (revisão do portão, 27/11/2026; decisão de 25/11/2026): quem já
- * está no cadastro com o mesmo nome, e-mail ou telefone do candidato, fora ele. Só avisa: a aprovação segue com a
- * confirmação.
+ * O aviso de repetido na aprovação da carga inicial (revisão do portão, 27/11/2026; decisão de 25/11/2026) e antes de
+ * mandar para a assembleia (#255): quem já está no cadastro com o mesmo nome, e-mail ou telefone do candidato, fora
+ * ele. Só avisa: a pessoa segue com a confirmação.
  */
 export async function procurarParecidosDoPedido(id: string): Promise<Resultado<Parecido[]>> {
   const { data, error } = await cliente().rpc('parecidos_do_pedido', { p_pedido_id: id })

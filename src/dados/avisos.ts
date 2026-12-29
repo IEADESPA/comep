@@ -1,4 +1,4 @@
-// Fase 5.4 — Mural de avisos (só a secretaria publica; ela escolhe se o aviso vai também para o site)
+// Fase 5.4 — Mural de avisos (só a secretaria publica; ela escolhe se o aviso vai também para o site; a presidência também tira)
 // e o painel da presidência (associados, finanças, presença e agenda).
 import { cliente, falha, ok, type Resultado } from './cliente'
 

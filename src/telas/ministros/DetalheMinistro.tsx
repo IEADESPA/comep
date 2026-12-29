@@ -2,8 +2,6 @@ import { useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { Aviso, BotaoConfirmar, Mensagem, MostrarCarga, ParteQueFaltou } from '../../componentes/Basicos'
 import { CamposIdentidade } from '../../componentes/CamposIdentidade'
-import { GerarCodigo } from '../../componentes/GerarCodigo'
-import { JanelaLiberarDigital } from '../../componentes/LiberarDigital'
 import { Icone } from '../../componentes/Icone'
 import { BotaoFoto, FotoDaPessoa } from '../../componentes/FotoDaPessoa'
 import { emBreve } from '../../componentes/menu'
@@ -12,6 +10,7 @@ import { PendenciasCredencial } from '../../componentes/PendenciasCredencial'
 import { AbasDaTela, Chip, type Aba } from '../../componentes/Telas'
 import {
   arquivarAssociado,
+  NINGUEM_ARQUIVA_A_PROPRIA_FICHA,
   atualizarContato,
   buscarFicha,
   definirPastorPresidente,
@@ -28,22 +27,25 @@ import { listarIgrejas, listarTitulos, type Igreja, type Titulo } from '../../da
 import { ok } from '../../dados/cliente'
 import { formatarReais, listarValores, NOME_DA_CATEGORIA, type ValorContribuicao } from '../../dados/configuracoes'
 import { dadosCredenciais } from '../../dados/credencial'
+import { cargoDeHoje, NOME_DO_CARGO, type Cargo } from '../../dados/diretoria'
 import { registrarDesligamento } from '../../dados/encontros'
-import { situacaoDasDigitais } from '../../dados/digital'
 import { situacaoDe, type SituacaoContribuicao } from '../../dados/financeiro'
 import { igrejaALigarDe, type MinistroALigar } from '../../dados/ministrosALigar'
 import { fotoDoCadastro } from '../../dados/portal'
+import { dadosApagadosDe } from '../../dados/privacidade'
 import { useSessao } from '../../estado/contexto'
 import { buscasDoBloco } from '../../estado/resumos'
 import { useCarregar } from '../../estado/useCarregar'
 import { useUmaVez } from '../../estado/useUmaVez'
-import { formatarData, formatarDiaEHora, hojeIso, numeroDoRegistro } from '../../utilitarios/formatos'
+import { formatarData, formatarDataDeInstante, formatarDiaEHora, hojeIso, numeroDoRegistro } from '../../utilitarios/formatos'
 import { erroDaIdentidade, identidadeInicial, identidadeParaGravar } from '../../utilitarios/identidade'
 import { TAMANHO_DO_NOME, TAMANHO_DO_TELEFONE } from '../../utilitarios/textoLimpo'
 import { CredencialNaTela, SituacaoAgora } from '../credencial/Credenciais'
 import { MioloEmBreve } from '../Simples'
 import { formatarDesde } from '../../utilitarios/desdeDoTitulo'
 import { regularizacaoNaFicha } from '../../utilitarios/ministroEmRegularizacao'
+import { AbaAcesso } from './AcessoDoMinistro'
+import { Linhas } from '../privacidade/PecasDaExclusao'
 import { FalarPeloWhatsApp } from './FalarPeloWhatsApp'
 import { funcaoSemRepetir } from '../../utilitarios/funcaoNoVinculo'
 
@@ -80,6 +82,10 @@ type DadosTela = {
   aLigar: MinistroALigar | null
   /** o título suspenso pela igreja (null = não está suspenso) */
   suspensao: SuspensaoDoTitulo | null
+  /** o cargo de hoje na diretoria ou no Conselho Fiscal (null: nenhum, ou a leitura falhou) */
+  cargo: Cargo | null
+  /** o dia em que os dados foram apagados a pedido (LGPD); null = não foram, ou a pessoa voltou */
+  apagadoEm: string | null
 }
 
 type Retorno = { sucesso?: string; erro?: string }
@@ -96,7 +102,7 @@ function Ficha({ pessoaId, aba }: { pessoaId: string; aba: string }) {
   const [falar, setFalar] = useState(false)
   const [carga, recarregar] = useCarregar(async () => {
     const { buscar, falta } = buscasDoBloco()
-    const [ficha, titulos, igrejas, valores, situacao, aLigar, suspensao, foto] = await Promise.all([
+    const [ficha, titulos, igrejas, valores, situacao, aLigar, suspensao, foto, cargo] = await Promise.all([
       buscarFicha(pessoaId),
       listarTitulos(),
       listarIgrejas(),
@@ -105,6 +111,7 @@ function Ficha({ pessoaId, aba }: { pessoaId: string; aba: string }) {
       igrejaALigarDe(pessoaId),
       suspensaoDoTitulo(pessoaId),
       fotoDoCadastro(pessoaId),
+      buscar(true, 'o cargo na diretoria', () => cargoDeHoje(pessoaId)),
     ])
     if (ficha.erro !== null) return ficha
     if (titulos.erro !== null) return titulos
@@ -114,6 +121,9 @@ function Ficha({ pessoaId, aba }: { pessoaId: string; aba: string }) {
     // (na recarga, o aviso de que a tela não se atualizou)
     if (suspensao.erro !== null) return suspensao
     if (foto.erro !== null) return foto
+    // só quem saiu pode ter tido os dados apagados: a ficha de quem está no COMEP não faz a pergunta
+    const saiu = ficha.dados !== null && ficha.dados.associado.situacao !== 'ativo'
+    const apagados = await buscar(saiu, 'se os dados foram apagados a pedido', () => dadosApagadosDe(pessoaId))
     return ok<DadosTela>({
       ficha: ficha.dados,
       foto: foto.dados,
@@ -124,6 +134,8 @@ function Ficha({ pessoaId, aba }: { pessoaId: string; aba: string }) {
       falta: falta(),
       aLigar: aLigar.erro === null ? aLigar.dados : null,
       suspensao: suspensao.dados,
+      cargo,
+      apagadoEm: apagados?.apagado_em ?? null,
     })
   }, { manterNaFalhaDaRecarga: true })
 
@@ -146,7 +158,7 @@ function Ficha({ pessoaId, aba }: { pessoaId: string; aba: string }) {
         <Link to="/ministros">← Ministros</Link>
       </p>
       <MostrarCarga carga={carga} recarregar={recarregar}>
-        {({ ficha, foto, titulos, igrejas, valores, situacao, falta, aLigar, suspensao }) =>
+        {({ ficha, foto, titulos, igrejas, valores, situacao, falta, aLigar, suspensao, cargo, apagadoEm }) =>
           !ficha ? (
             <Aviso titulo="Associado não encontrado">
               <p>O cadastro pode ter sido arquivado.</p>
@@ -158,6 +170,8 @@ function Ficha({ pessoaId, aba }: { pessoaId: string; aba: string }) {
                 foto={foto}
                 situacao={situacao}
                 aLigar={aLigar}
+                cargo={cargo}
+                apagado={Boolean(apagadoEm)}
                 falar={falar}
                 aoFalar={() => setFalar((f) => !f)}
                 concluir={concluir}
@@ -175,9 +189,11 @@ function Ficha({ pessoaId, aba }: { pessoaId: string; aba: string }) {
               ) : aba === 'credencial' ? (
                 emBreve('/credenciais') ? <CredencialEmBreve /> : <AbaCredencial pessoaId={pessoaId} />
               ) : aba === 'acesso' ? (
-                <AbaAcesso ficha={ficha} />
+                <AbaAcesso key={String(ficha.associado.tem_login)} ficha={ficha} naDiretoria={cargo !== null && cargo !== 'conselheiro_fiscal'} />
               ) : aba === 'situacao' ? (
                 <AbaSituacao ficha={ficha} concluir={concluir} />
+              ) : apagadoEm ? (
+                <DadosApagados em={apagadoEm} />
               ) : (
                 <>
                   <Dados ficha={ficha} concluir={concluir} />
@@ -207,12 +223,16 @@ function CabecalhoFicha({
   foto,
   situacao,
   aLigar,
+  cargo,
+  apagado,
   falar,
   aoFalar,
   concluir,
 }: Pick<PropsConteudo, 'ficha' | 'situacao' | 'concluir'> & {
   foto: string | null
   aLigar: MinistroALigar | null
+  cargo: Cargo | null
+  apagado: boolean
   falar: boolean
   aoFalar: () => void
 }) {
@@ -233,9 +253,11 @@ function CabecalhoFicha({
           )}
           {associado.titulo && <Chip area="assembleias">{associado.titulo}</Chip>}
           <Chip area="pessoas">Nº {numeroDoRegistro(associado.numero_registro)}</Chip>
+          {cargo && <Chip area="assembleias">{NOME_DO_CARGO[cargo]}</Chip>}
           {associado.pastor_presidente && <Chip area="pessoas">Presidente da igreja</Chip>}
           {!associado.tem_login && <Chip area="eventos">Sem login</Chip>}
           {aLigar && <Chip area="eventos">Em regularização</Chip>}
+          {apagado && <Chip area="eventos">Dados apagados a pedido (LGPD)</Chip>}
         </span>
         {aLigar && <span className="detalhe">{regularizacaoNaFicha(aLigar)}</span>}
       </div>
@@ -255,6 +277,27 @@ function CabecalhoFicha({
           {falar ? 'Fechar a conversa' : 'Falar pelo WhatsApp'}
         </button>
       </span>
+    </section>
+  )
+}
+
+/** No lugar da aba "Dados", quando os dados saíram a pedido da pessoa (23.9, #97). */
+function DadosApagados({ em }: { em: string }) {
+  return (
+    <section className="bloco" aria-label="Dados pessoais">
+      <p className="faixa-icone area-eventos">
+        <Icone nome="cadeado" tamanho={18} traco={2.4} />
+        <span>
+          <strong>Os dados desta pessoa foram apagados a pedido dela (LGPD) em {formatarDataDeInstante(em)}.</strong> Ficam o nome, o número de
+          associado, o título e as igrejas. Se voltar ao COMEP, volta com o mesmo número e preenche os dados de novo.
+        </span>
+      </p>
+      <Linhas
+        linhas={[
+          ['financeiro', 'Os pagamentos ficam pelo prazo da lei. Veja em Contribuição.'],
+          ['olho', 'Na auditoria: quem atendeu, o dia e o que saiu.'],
+        ]}
+      />
     </section>
   )
 }
@@ -370,104 +413,15 @@ function AbaCredencial({ pessoaId }: { pessoaId: string }) {
   )
 }
 
-/** Aba "Acesso": o login no sistema e o código de primeiro acesso (ou de nova senha). */
-function AbaAcesso({ ficha }: Pick<PropsConteudo, 'ficha'>) {
-  const { associado } = ficha
-  return (
-    <div className="dois-blocos">
-      <section className="bloco" aria-labelledby="titulo-login">
-        <h2 id="titulo-login">Login no sistema</h2>
-        <span className="chips">
-          {associado.tem_login ? <Chip area="financas">Tem acesso</Chip> : <Chip area="eventos">Ainda sem login</Chip>}
-        </span>
-        <dl className="definicoes">
-          <dt>E-mail</dt>
-          <dd>{associado.email || 'Não informado'}</dd>
-          <dt>Telefone</dt>
-          <dd>{associado.telefone || 'Não informado'}</dd>
-        </dl>
-        <p className="detalhe">
-          {associado.tem_login
-            ? 'Esqueceu a senha? Gere um código de nova senha e entregue a ele (vale por 7 dias).'
-            : 'Ainda não entrou no sistema? Gere um código de primeiro acesso e entregue a ele (vale por 7 dias).'}
-        </p>
-        <GerarCodigo pessoaId={associado.pessoa_id} nome={associado.nome} temLogin={associado.tem_login} telefone={associado.telefone} />
-      </section>
-      <section className="bloco" aria-labelledby="titulo-perfis">
-        <h2 id="titulo-perfis">Perfis de acesso</h2>
-        <p>
-          Todo associado ativo tem o perfil <strong>Ministro</strong>
-          {associado.pastor_presidente && (
-            <>
-              {' '}
-              e, como presidente da igreja, o de <strong>Presidente de igreja</strong>
-            </>
-          )}
-          .
-        </p>
-        <p className="detalhe">Os perfis da diretoria (secretaria, tesouraria…) a presidência concede em Administração › Perfis de acesso.</p>
-      </section>
-      <DigitalNaFicha pessoa={{ id: associado.pessoa_id, nome: associado.nome }} />
-    </div>
-  )
-}
-
-/** A digital na ficha (#99, tela 23.10): se cadastrou e o "Perdeu o celular?", para a secretaria e a presidência. */
-function DigitalNaFicha({ pessoa }: { pessoa: { id: string; nome: string } }) {
-  const { estado } = useSessao()
-  const conta = estado.situacao === 'logado' && estado.conta?.tipo === 'ok' ? estado.conta.conta : null
-  const vejo = Boolean(conta?.digital?.ligada && conta.perfis.some((p) => p === 'secretaria' || p === 'presidencia'))
-  const [carga, recarregar] = useCarregar(() => (vejo ? situacaoDasDigitais([pessoa.id]) : Promise.resolve(ok([]))))
-  const [liberando, setLiberando] = useState(false)
-  const [sucesso, setSucesso] = useState<string | null>(null)
-  if (!vejo) return null
-  return (
-    <section className="bloco" aria-labelledby="titulo-digital-ficha">
-      <h2 id="titulo-digital-ficha">A digital ou o rosto</h2>
-      <MostrarCarga carga={carga} recarregar={recarregar}>
-        {([s]) =>
-          s && (
-            <>
-              <span className="chips">
-                {s.cadastrada ? <Chip area="financas">Cadastrada</Chip> : s.obrigatoria ? <Chip area="eventos">Falta</Chip> : <Chip area="assembleias">Opcional</Chip>}
-              </span>
-              {s.posso_liberar && (
-                <div className="digital-acoes">
-                  <button type="button" className="botao botao-secundario" onClick={() => setLiberando(true)}>
-                    Perdeu o celular?
-                  </button>
-                </div>
-              )}
-              {s.cadastrada && !s.posso_liberar && pessoa.id !== conta?.pessoaId && (
-                <p className="detalhe">Perdeu o celular? A digital de quem é da presidência, só outra pessoa da presidência libera.</p>
-              )}
-            </>
-          )
-        }
-      </MostrarCarga>
-      <Mensagem sucesso={sucesso} />
-      {liberando && (
-        <JanelaLiberarDigital
-          pessoa={pessoa}
-          aoFechar={() => setLiberando(false)}
-          aoLiberar={(mensagem) => {
-            setLiberando(false)
-            setSucesso(mensagem)
-            recarregar()
-          }}
-        />
-      )}
-    </section>
-  )
-}
-
 /**
  * Aba "Situação": a admissão, o desligamento (Art. 8º), o recado e a anotação interna da secretaria (rodada 38, 13.11) e
  * o arquivamento de cadastro feito por engano.
  */
 function AbaSituacao({ ficha, concluir }: Pick<PropsConteudo, 'ficha' | 'concluir'>) {
   const navigate = useNavigate()
+  const { estado } = useSessao()
   const { associado } = ficha
+  const minha = estado.situacao === 'logado' && estado.conta?.tipo === 'ok' && estado.conta.conta.pessoaId === associado.pessoa_id
 
   async function arquivar() {
     const r = await arquivarAssociado(associado.id)
@@ -520,12 +474,16 @@ function AbaSituacao({ ficha, concluir }: Pick<PropsConteudo, 'ficha' | 'conclui
           Só para cadastro feito <strong>por engano</strong> (pessoa duplicada ou errada). Desligamento e falecimento ficam em
           "Desligamento" (Art. 8º): nada se arquiva nesses casos.
         </p>
-        <BotaoConfirmar
-          texto="Arquivar cadastro"
-          confirmar="Confirmar arquivamento"
-          aviso={`Arquivar o cadastro de ${associado.nome}? Ele perde o perfil de ministro. Nada se apaga.`}
-          aoConfirmar={() => void arquivar()}
-        />
+        {minha ? (
+          <p>{NINGUEM_ARQUIVA_A_PROPRIA_FICHA}</p>
+        ) : (
+          <BotaoConfirmar
+            texto="Arquivar cadastro"
+            confirmar="Confirmar arquivamento"
+            aviso={`Arquivar o cadastro de ${associado.nome}? Ele perde o perfil de ministro. Nada se apaga.`}
+            aoConfirmar={() => void arquivar()}
+          />
+        )}
       </section>
     </div>
   )

@@ -31,6 +31,7 @@ import { useUmaVez } from '../../estado/useUmaVez'
 import { formatarDataHora } from '../../utilitarios/formatos'
 import { prepararImagemModelo } from '../../utilitarios/imagens'
 import {
+  arredondar,
   CAMPOS,
   cartaoDe,
   conferirModelo,
@@ -45,6 +46,7 @@ import {
   nomeDoElemento,
   normalizarModelo,
   novoElemento,
+  novoNoCartao,
   novoId,
   OBRIGATORIOS,
   obrigatoriosQueFaltam,
@@ -55,7 +57,9 @@ import {
   posicaoDaFaixa,
   posicionarFaixa,
   PRONTOS,
+  prontoNoCartao,
   TAMANHOS,
+  trocarTamanho,
   valoresDaCredencial,
   type Cartao,
   type Elemento,
@@ -66,6 +70,7 @@ import {
   type ModeloCredencial,
   type Papel,
   type PosicaoFaixa,
+  type Troca,
 } from '../../utilitarios/modeloCredencial'
 import { GERAIS, POR_TRADICAO, SIMBOLOS, type ChaveSimbolo } from '../../utilitarios/simbolos'
 
@@ -76,7 +81,6 @@ const FOTO_EXEMPLO = `data:image/svg+xml,${encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 40"><rect width="30" height="40" fill="#cbd5e1"/><circle cx="15" cy="15" r="7" fill="#94a3b8"/><path d="M2 40c0-9 6-14 13-14s13 5 13 14z" fill="#94a3b8"/></svg>',
 )}`
 
-const arredondar = (valor: number, passo: number) => Math.round(Math.round(valor / passo) * passo * 100) / 100
 /** 1 mm em pixels de CSS (96 por polegada): 100% = tamanho real */
 const PX_POR_MM = 96 / 25.4
 
@@ -86,7 +90,9 @@ const CORES_COMEP = ['#b91c1c', '#7f1d1d', '#ffffff', '#e4e4e7', '#52525b', '#18
 // Histórico (desfazer / refazer)
 // ---------------------------------------------------------------------
 
-type Historico = { passado: ModeloCredencial[]; presente: ModeloCredencial; futuro: ModeloCredencial[] }
+/** O desenho no editor, com a última troca de tamanho (e, no desenho de antes, a anterior): acompanha o desfazer, e não é salva. */
+type NoEditor = ModeloCredencial & { troca?: Troca & { de: NoEditor } }
+type Historico = { passado: NoEditor[]; presente: NoEditor; futuro: NoEditor[] }
 const LIMITE_HISTORICO = 100
 
 function useHistorico(inicial: ModeloCredencial) {
@@ -94,7 +100,7 @@ function useHistorico(inicial: ModeloCredencial) {
   // Digitação seguida no mesmo campo vira um passo só no "desfazer"
   const ultimo = useRef<{ chave: string; quando: number } | null>(null)
 
-  function mudar(fn: (m: ModeloCredencial) => ModeloCredencial, chave?: string) {
+  function mudar(fn: (m: NoEditor) => NoEditor, chave?: string) {
     const agora = Date.now()
     const juntar = chave !== undefined && ultimo.current?.chave === chave && agora - ultimo.current.quando < 1500
     ultimo.current = chave === undefined ? null : { chave, quando: agora }
@@ -116,7 +122,7 @@ function useHistorico(inicial: ModeloCredencial) {
   }
 
   /** Muda sem criar passo no histórico (o arrasto, depois de marcar). */
-  function trocar(fn: (m: ModeloCredencial) => ModeloCredencial) {
+  function trocar(fn: (m: NoEditor) => NoEditor) {
     setH((atual) => ({ ...atual, presente: fn(atual.presente) }))
   }
 
@@ -227,7 +233,7 @@ export function Editor({ m, aoMudar }: { m: ModeloGrupo; aoMudar: () => void }) 
 
   const face = modelo[lado]
   const escolhido = face.elementos.find((e) => e.id === selecionado) ?? null
-  const mudou = JSON.stringify(modelo) !== JSON.stringify(salvo)
+  const mudou = JSON.stringify({ ...modelo, troca: undefined }) !== JSON.stringify(salvo)
 
   // Avisa antes de sair com mudanças não salvas: fechando a aba ou clicando num link do sistema
   useEffect(() => {
@@ -290,8 +296,8 @@ export function Editor({ m, aoMudar }: { m: ModeloGrupo; aoMudar: () => void }) 
   function adicionar(tipo: ItemNovo, ajuste: Partial<Elemento> = {}, focarTitulo = false) {
     const id = novoId([...modelo.frente.elementos, ...modelo.verso.elementos])
     let e = { ...novoElemento(tipo, id), ...ajuste } as Elemento
-    if (e.tipo === 'faixa') e = posicionarFaixa(e, 'rodape', cartao)
-    acrescentar(limitarCaixa(e, cartao), focarTitulo)
+    e = e.tipo === 'faixa' ? limitarCaixa(posicionarFaixa(e, 'rodape', cartao), cartao) : novoNoCartao(e, cartao)
+    acrescentar(e, focarTitulo)
   }
 
   function duplicar(e: Elemento) {
@@ -331,27 +337,17 @@ export function Editor({ m, aoMudar }: { m: ModeloGrupo; aoMudar: () => void }) 
     setRetorno({ sucesso: aviso })
   }
 
-  /** Novo tamanho: os itens acompanham na mesma proporção (a faixa continua no lado dela). */
-  function mudarCartao(novo: Cartao) {
+  const mudarCartao = (novo: Cartao) =>
     mudar((atual) => {
-      const antes = cartaoDe(atual)
-      if (antes.largura === novo.largura && antes.altura === novo.altura) return { ...atual, cartao: novo }
-      const fx = novo.largura / antes.largura
-      const fy = novo.altura / antes.altura
-      const ajustar = (f: Face): Face => ({
-        ...f,
-        elementos: f.elementos.map((e) => {
-          const posicao = e.tipo === 'faixa' ? posicaoDaFaixa(e, antes) : null
-          if (posicao) return posicionarFaixa(e, posicao, novo, posicao === 'rodape' || posicao === 'topo' ? e.h : e.w)
-          return limitarCaixa(
-            { ...e, x: arredondar(e.x * fx, 0.1), y: arredondar(e.y * fy, 0.1), w: arredondar(e.w * fx, 0.1), h: arredondar(e.h * fy, 0.1) },
-            novo,
-          )
-        }),
-      })
-      return { ...atual, cartao: novo, frente: ajustar(atual.frente), verso: ajustar(atual.verso) }
+      const noTamanho = (d: ModeloCredencial) => cartaoDe(d).largura === novo.largura && cartaoDe(d).altura === novo.altura
+      if (noTamanho(atual)) return { ...atual, cartao: novo }
+      // o tamanho digitado passa por outros ("85" a caminho de "85,6"): sem outra mudança no meio, a conta sai do desenho de antes
+      const { troca } = atual
+      const de = troca && troca.para.frente === atual.frente && troca.para.verso === atual.verso ? troca.de : atual
+      const { troca: anterior, ...desenho } = de
+      const para = trocarTamanho(desenho, novo, anterior)
+      return { ...para, troca: noTamanho(de) ? anterior : { de, para } }
     })
-  }
 
   const avisos = useMemo(() => conferirModelo(modelo, m.tipo), [modelo, m.tipo])
   const nomeDoTipo = m.tipo === 'readequacao' ? 'MODELO_READEQUACAO' : 'MODELO_PADRAO'
@@ -433,7 +429,7 @@ export function Editor({ m, aoMudar }: { m: ModeloGrupo; aoMudar: () => void }) 
 
         <aside className="editor-gaveta" aria-label={FERRAMENTAS.find((f) => f.chave === ferramenta)?.nome}>
           {ferramenta === 'prontos' && (
-            <GavetaProntos tipo={m.tipo} aoUsar={(novo, nome) => abrir({ ...novo, cartao: cartao }, `Desenho "${nome}" aberto no editor. Dá para desfazer.`)} />
+            <GavetaProntos tipo={m.tipo} aoUsar={(novo, nome) => abrir(prontoNoCartao(novo, cartao), `Desenho "${nome}" aberto no editor. Dá para desfazer.`)} />
           )}
           {ferramenta === 'textos' && <GavetaTextos adicionar={adicionar} lado={lado} />}
           {ferramenta === 'dados' && <GavetaDados modelo={modelo} adicionar={adicionar} lado={lado} />}
@@ -555,7 +551,7 @@ export function Editor({ m, aoMudar }: { m: ModeloGrupo; aoMudar: () => void }) 
           avisos={avisos}
           aoFechar={() => setSalvando(false)}
           aoSalvar={(usar, gravado) => {
-            mudar(() => gravado)
+            mudar(({ troca }) => ({ ...gravado, troca }))
             setSalvo(gravado)
             setSalvoEm(new Date().toISOString())
             setSalvando(false)
@@ -1822,8 +1818,8 @@ function PropriedadesCartao({ cartao, aoMudar }: { cartao: Cartao; aoMudar: (c: 
         <CampoNumero rotulo="Área segura (mm)" valor={cartao.seguranca} min={0} max={10} passo={0.5} aoMudar={(seguranca) => aoMudar({ ...cartao, seguranca })} />
       </div>
       <p className="detalhe">
-        Mudou o tamanho? Os itens se ajustam na mesma proporção; confira antes de salvar. Cantos redondos pedem um cortador de
-        canto depois da guilhotina.
+        Mudou o tamanho? Os itens se ajustam ao cartão novo (no crachá em pé, os dados vão para baixo da foto); confira antes
+        de salvar. Cantos redondos pedem um cortador de canto depois da guilhotina.
       </p>
     </section>
   )

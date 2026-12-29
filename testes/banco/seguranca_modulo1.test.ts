@@ -265,8 +265,8 @@ describe('Revisão permanente, módulo 1 — segurança do banco', () => {
       assert.deepEqual(await arquivosQueVe(conselheiro, pasta), [`${pasta}/pagamento-1.pdf`, `${pasta}/pagamento-2.png`])
     })
 
-    it('a secretaria continua vendo tudo; cada um vê o que é seu', async () => {
-      assert.equal((await arquivosQueVe(secretaria, pasta)).length, 6)
+    it('a secretaria vê os documentos do cadastro, sem os comprovantes de pagamento (22/12/2026); cada um vê o que é seu', async () => {
+      assert.deepEqual(await arquivosQueVe(secretaria, pasta), [`${pasta}/comprovante-1.pdf`, `${pasta}/foto-1.jpg`, `${pasta}/rg.pdf`])
       assert.equal((await arquivosQueVe(associado, pasta)).length, 6)
       assert.deepEqual(await arquivosQueVe(tesouraria, pastaDaTesouraria), [`${pastaDaTesouraria}/foto-1.jpg`])
     })

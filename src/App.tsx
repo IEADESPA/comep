@@ -39,6 +39,9 @@ import { DetalheEvento, EditarEvento, ListaEventos, NovoEvento } from './telas/e
 import { MuralDeAvisos, PainelDaPresidencia } from './telas/avisos/Avisos'
 import { SituacaoDosAvisosPagina } from './telas/avisos/SituacaoDosAvisos'
 import { ComoFuncionaADigital } from './telas/privacidade/Privacidade'
+import { PortaoDaExclusao } from './telas/privacidade/OsSeusDados'
+import { EtapasDaExclusaoPagina } from './telas/privacidade/PedidosDeExclusao'
+import { ApagarOsMeusDados } from './telas/privacidade/PrivacidadeDoPedido'
 import { RetirarConsentimento } from './telas/privacidade/RetirarConsentimento'
 import { PortaoDaDigitalRota } from './telas/acesso/Digital'
 import { PortaoDoTermoRota, TermoCompleto } from './telas/privacidade/Termo'
@@ -67,7 +70,9 @@ import { PainelIgrejas, TabelaIgrejas } from './telas/igrejas/ListaIgrejas'
 import { Inicio } from './telas/inicio/Inicio'
 import { Modulos } from './telas/inicio/Modulos'
 import { DetalheInscricao, ListaInscricoes } from './telas/inscricoes/Inscricoes'
+import { ConferirConta } from './telas/ministros/ConferirConta'
 import { DetalheMinistro } from './telas/ministros/DetalheMinistro'
+import { CadastroArquivado, DesistirDaLigacao } from './telas/ministros/LigacaoDaFicha'
 import { LigarAIgreja } from './telas/ministros/LigarAIgreja'
 import { ListaMinistros } from './telas/ministros/ListaMinistros'
 import { NovoMinistro } from './telas/ministros/NovoMinistro'
@@ -75,6 +80,7 @@ import { CorrecoesPedidas } from './telas/ministros/CorrecoesPedidas'
 import { MudancasDasIgrejas } from './telas/ministros/MudancasDasIgrejas'
 import { ComoSeAssociar, CartazAssociar, CriarAcessoPedido } from './telas/pedido/Associar'
 import { MeuPedido } from './telas/pedido/MeuPedido'
+import { TenhoUmCodigo } from './telas/pedido/TenhoUmCodigo'
 import { MeuPerfil } from './telas/portal/MeuPerfil'
 import { CadastroDaMinhaIgreja } from './telas/portal/CadastroDaMinhaIgreja'
 import { MinhaIgreja } from './telas/portal/MinhaIgreja'
@@ -141,6 +147,8 @@ export default function App() {
 
           {/* Portal do membro (exige login); logo depois de entrar, o termo de uso de dados (parte 13) */}
           <Route element={<RotaProtegida />}>
+          {/* quem saiu do COMEP e espera a exclusão dos dados: uma página só, em qualquer endereço (23.8) */}
+          <Route element={<PortaoDaExclusao />}>
           <Route element={<PortaoDaDigitalRota />}>
           <Route element={<PortaoDoTermoRota />}>
             {/* o termo completo (para ler e baixar), na tela inteira */}
@@ -161,10 +169,13 @@ export default function App() {
               <Route path="painel" element={<Inicio />} />
               <Route path="modulos" element={<Modulos />} />
               <Route path="meu-pedido" element={<MeuPedido />} />
+              {/* a conta aberta no site passa a abrir a ficha que a secretaria já fez (#112, 13.15) */}
+              <Route path="tenho-um-codigo" element={<TenhoUmCodigo />} />
               <Route path="meu-perfil" element={<MeuPerfil />} />
               <Route path="meu-perfil/:aba" element={<MeuPerfil />} />
               <Route path="meu-perfil/seguranca/como-funciona" element={<ComoFuncionaADigital />} />
               <Route path="meu-perfil/privacidade/retirar" element={<RetirarConsentimento />} />
+              <Route path="meu-perfil/privacidade/apagar" element={<ApagarOsMeusDados />} />
 
               <Route path="minhas-mensalidades" element={<Area caminho="/minhas-mensalidades" />}>
                 <Route index element={<MinhasMensalidades />} />
@@ -311,6 +322,10 @@ export default function App() {
                 {/* a secretaria liga o ministro "em regularização" a uma igreja (9.26, parte 5) */}
                 <Route path=":pessoaId/ligar" element={<LigarAIgreja />} />
                 <Route path=":pessoaId/:aba" element={<DetalheMinistro />} />
+                {/* "Tenho um código" (#112, 13.14 e 13.17): abaixo da aba Acesso */}
+                <Route path=":pessoaId/acesso/conta/:contaId" element={<ConferirConta />} />
+                <Route path=":pessoaId/acesso/desistir" element={<DesistirDaLigacao />} />
+                <Route path=":pessoaId/acesso/arquivado" element={<CadastroArquivado />} />
               </Route>
 
               <Route path="acessos" element={<Area caminho="/acessos" />}>
@@ -344,6 +359,15 @@ export default function App() {
                     </ExigeFuncao>
                   }
                 />
+                {/* as etapas de um pedido de exclusão (23.9) */}
+                <Route
+                  path="termo/:pedidoId"
+                  element={
+                    <ExigeFuncao caminho="/configuracoes/termo">
+                      <EtapasDaExclusaoPagina />
+                    </ExigeFuncao>
+                  }
+                />
               </Route>
 
               <Route path="auditoria" element={<Area caminho="/auditoria" />}>
@@ -356,6 +380,7 @@ export default function App() {
               <Route path="educacao" element={<Area caminho="/educacao" />} />
               <Route path="assessoria" element={<Area caminho="/assessoria" />} />
             </Route>
+          </Route>
           </Route>
           </Route>
 

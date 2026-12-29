@@ -67,27 +67,27 @@ describe('Parte 14 — ajustes da revisão', () => {
       await db.query('update public.encontro_portarias set arquivado_em = now() where encontro_id = $1', [hoje])
       await chamar(secretaria, 'select public.portaria_do_encontro($1)', [hoje])
 
-      for (const quem of [presidencia, adminTecnico]) {
-        const r = await chamar(
-          quem,
-          `select operacao, dados_antes ->> 'segredo' as antes, dados_depois ->> 'segredo' as depois
-           from public.auditoria where tabela = 'encontro_portarias' order by id`,
-        )
-        const linhas = r.rows as { operacao: string; antes: string | null; depois: string | null }[]
-        assert.deepEqual(
-          linhas.map((l) => l.operacao),
-          ['INSERT', 'UPDATE', 'INSERT'],
-        )
-        for (const l of linhas) {
-          for (const valor of [l.antes, l.depois]) assert.ok(valor === null || valor === '(protegido)', `segredo à vista: ${valor}`)
-        }
+      // o registro inteiro é da presidência; o administrador técnico não lê nenhuma linha (22/12/2026)
+      assert.deepEqual((await chamar(adminTecnico, "select id from public.auditoria where tabela = 'encontro_portarias'")).rows, [])
+      const r = await chamar(
+        presidencia,
+        `select operacao, dados_antes ->> 'segredo' as antes, dados_depois ->> 'segredo' as depois
+         from public.auditoria where tabela = 'encontro_portarias' order by id`,
+      )
+      const linhas = r.rows as { operacao: string; antes: string | null; depois: string | null }[]
+      assert.deepEqual(
+        linhas.map((l) => l.operacao),
+        ['INSERT', 'UPDATE', 'INSERT'],
+      )
+      for (const l of linhas) {
+        for (const valor of [l.antes, l.depois]) assert.ok(valor === null || valor === '(protegido)', `segredo à vista: ${valor}`)
       }
     })
 
     it('o código da portaria não se refaz com o que a auditoria guarda', async () => {
       const { codigo } = await um<{ codigo: string }>(secretaria, 'select public.portaria_do_encontro($1) as r', [hoje])
       const r = await chamar(
-        adminTecnico,
+        presidencia,
         `select dados_depois ->> 'segredo' as s from public.auditoria
          where tabela = 'encontro_portarias' and operacao = 'INSERT' order by id desc limit 1`,
       )

@@ -171,6 +171,7 @@ export function NovoPedidoAge() {
         </div>
         <fieldset className="pauta-campos">
           <legend>Pauta (Art. 16, §3º)</legend>
+          <p className="detalhe">O site mostra a pauta: não escreva o nome da pessoa.</p>
           {pauta.map((item, i) => (
             <div key={i} className="grade-form">
               <label>

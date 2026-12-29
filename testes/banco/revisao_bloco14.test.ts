@@ -112,21 +112,20 @@ describe('Revisão do bloco 14 — antes do lançamento', () => {
       await chamar(secretaria, "select public.responder_correcao($1, false, 'Mande a certidão de nascimento.')", [await id('nome_mae')])
     })
 
-    it('o administrador técnico (e a presidência) não leem pela auditoria o CPF nem a filiação: nem o de hoje, nem o pedido, nem a frase', async () => {
-      for (const quem of [admin, presidencia]) {
-        const linhas = await auditoriaDosPedidos(quem)
-        const sensiveis = linhas.filter((l) => ['cpf', 'nome_mae', 'nome_pai'].includes(String(campoDe(l))))
-        // o pedido (INSERT) dos três e a resposta (UPDATE) do CPF e da mãe
-        assert.equal(sensiveis.length, 5, JSON.stringify(linhas.map((l) => [l.operacao, campoDe(l)])))
-        const texto = JSON.stringify(sensiveis)
-        for (const dado of [CPF_HOJE, CPF_PEDIDO, MAE_HOJE, MAE_PEDIDA, PAI_HOJE, PAI_PEDIDO]) {
-          assert.ok(!texto.includes(dado), `a auditoria guardou "${dado}" em claro`)
-        }
+    it('ninguém lê pela auditoria o CPF nem a filiação, nem a presidência; o administrador técnico não lê nenhuma linha (22/12/2026)', async () => {
+      assert.deepEqual(await auditoriaDosPedidos(admin), [])
+      const linhas = await auditoriaDosPedidos(presidencia)
+      const sensiveis = linhas.filter((l) => ['cpf', 'nome_mae', 'nome_pai'].includes(String(campoDe(l))))
+      // o pedido (INSERT) dos três e a resposta (UPDATE) do CPF e da mãe
+      assert.equal(sensiveis.length, 5, JSON.stringify(linhas.map((l) => [l.operacao, campoDe(l)])))
+      const texto = JSON.stringify(sensiveis)
+      for (const dado of [CPF_HOJE, CPF_PEDIDO, MAE_HOJE, MAE_PEDIDA, PAI_HOJE, PAI_PEDIDO]) {
+        assert.ok(!texto.includes(dado), `a auditoria guardou "${dado}" em claro`)
       }
     })
 
     it('a auditoria mostra que houve o pedido (o campo, a situação e quem pediu), com os três valores "(protegido)"', async () => {
-      const linhas = await auditoriaDosPedidos(admin)
+      const linhas = await auditoriaDosPedidos(presidencia)
       const doCpf = linhas.filter((l) => campoDe(l) === 'cpf')
       assert.deepEqual(doCpf.map((l) => l.operacao), ['INSERT', 'UPDATE'])
       for (const l of doCpf) {
@@ -146,7 +145,7 @@ describe('Revisão do bloco 14 — antes do lançamento', () => {
     })
 
     it('o pedido do telefone (que não é dado protegido) continua inteiro na auditoria [controle]', async () => {
-      const linhas = await auditoriaDosPedidos(admin)
+      const linhas = await auditoriaDosPedidos(presidencia)
       const doTelefone = linhas.find((l) => campoDe(l) === 'telefone')
       assert.ok(doTelefone)
       assert.equal(doTelefone.dados_depois?.valor_pedido, '(94) 98888-7777')
@@ -178,9 +177,9 @@ describe('Revisão do bloco 14 — antes do lançamento', () => {
       ])
     })
 
-    it('o administrador técnico não lê pela auditoria o endereço nem as duas chaves; o aparelho e a pessoa aparecem', async () => {
+    it('a auditoria não guarda o endereço nem as duas chaves; o aparelho e a pessoa aparecem', async () => {
       const r = await chamar(
-        admin,
+        presidencia,
         "select operacao, dados_antes, dados_depois from public.auditoria where tabela = 'inscricoes_push' order by id",
       )
       const linhas = r.rows as { operacao: string; dados_antes: Record<string, unknown> | null; dados_depois: Record<string, unknown> | null }[]

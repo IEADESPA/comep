@@ -130,7 +130,14 @@ export type SituacaoDosAvisos = {
   aparelhos: number
   pessoas_com_aparelho: number
   ultimo_envio: string | null
+  /** os que ainda vão ao celular (a mesma fila do envio) e desde quando espera o mais antigo (null = nenhum) */
   esperando_envio: number
+  esperando_desde: string | null
+  /** destes, os que passaram do normal: mais de 30 minutos, sem contar o silêncio da noite (#229) */
+  atrasados: number
+  atrasados_desde: string | null
+  /** os envios falhando (#253): quantas pessoas estão sem receber desde o último envio certo (0 = nenhuma, ou uma só) */
+  pessoas_sem_receber: number
   notificacoes_7_dias: number
 }
 

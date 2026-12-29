@@ -4,17 +4,19 @@ import { Carregando } from '../../componentes/Basicos'
 import { Icone } from '../../componentes/Icone'
 import { CabecalhoFuncao } from '../../componentes/MenuDoModulo'
 import { Chip } from '../../componentes/Telas'
-import { comecoDoPeriodo, listarAuditoria, MAIOR_BUSCA, type PeriodoDaAuditoria, type RegistroLido } from '../../dados/auditoria'
+import { comecoDoPeriodo, listarAuditoria, listarAuditoriaResumida, MAIOR_BUSCA, type PeriodoDaAuditoria, type RegistroLido, type RegistroResumido } from '../../dados/auditoria'
 import { AREAS, MODULOS_DA_AUDITORIA } from '../../dados/nomesDaAuditoria'
 import { useEmPartes } from '../../estado/useEmPartes'
 import { useTelaLarga } from '../../estado/useTelaLarga'
 import { diaMes, formatarDataDeInstante, hojeIso } from '../../utilitarios/formatos'
 import { antesEDepois, diaEHoraPorExtenso, fraseDoRegistro, ondeFoi, type Campo } from './fraseDaAuditoria'
-import { algumDe, LEEM_PESSOAS, usePerfisDaConta } from './quemMuda'
+import { algumDe, LEEM_A_AUDITORIA, usePerfisDaConta } from './quemMuda'
 
 // Administração › Auditoria (28.1, aprovada em 21/11/2026; construída na #180).
 // A busca por pessoa ou assunto, o período, a tabela (Quando, Quem, Onde, O que fez) e "O antes e o depois". No computador,
 // o painel fica ao lado da tabela; no celular, é uma tela própria (?registro=1: o "voltar" do telefone fecha).
+// O administrador técnico vê só que houve uma mudança, onde e quando: a lista sem Quem, sem O que fez e sem o painel (decisão
+// da coordenação de 22/12/2026; o banco só entrega isso a ele).
 // Os nomes em português estão em src/dados/nomesDaAuditoria.ts.
 
 const PERIODOS: { periodo: PeriodoDaAuditoria; nome: string; vazio: string }[] = [
@@ -47,7 +49,8 @@ export function Auditoria() {
   // cada toque no período é uma lista nova: o "Hoje" vira com a meia-noite, e tocar de novo traz o que acabou de acontecer
   const [toques, setToques] = useState(0)
   const [escolhido, setEscolhido] = useState<RegistroLido | null>(null)
-  const vePessoas = algumDe(usePerfisDaConta(), LEEM_PESSOAS)
+  const inteira = algumDe(usePerfisDaConta(), LEEM_A_AUDITORIA)
+  const oQueBuscar = inteira ? 'Buscar por pessoa ou assunto' : 'Buscar por assunto'
 
   useEffect(() => {
     const espera = window.setTimeout(() => setProcurado(texto.trim()), ESPERA_MS)
@@ -92,8 +95,8 @@ export function Auditoria() {
               <input
                 type="search"
                 list="auditoria-assuntos"
-                aria-label="Buscar por pessoa ou assunto"
-                placeholder="Buscar por pessoa ou assunto"
+                aria-label={oQueBuscar}
+                placeholder={oQueBuscar}
                 maxLength={MAIOR_BUSCA}
                 value={texto}
                 onChange={(e) => mudarFiltro(() => setTexto(e.target.value))}
@@ -126,7 +129,7 @@ export function Auditoria() {
           {texto.trim() !== procurado ? (
             <Carregando />
           ) : (
-            <ListaDaAuditoria key={`${toques} ${procurado}`} texto={procurado} periodo={periodo} vePessoas={vePessoas} escolhido={escolhido} larga={larga} aoAbrir={abrir} />
+            <ListaDaAuditoria key={`${toques} ${procurado}`} texto={procurado} periodo={periodo} inteira={inteira} escolhido={escolhido} larga={larga} aoAbrir={abrir} />
           )}
         </div>
       </div>
@@ -137,28 +140,31 @@ export function Auditoria() {
 function ListaDaAuditoria({
   texto,
   periodo,
-  vePessoas,
+  inteira,
   escolhido,
   larga,
   aoAbrir,
 }: {
   texto: string
   periodo: PeriodoDaAuditoria
-  vePessoas: boolean
+  /** o registro inteiro (a presidência), ou só onde e quando (o administrador técnico) */
+  inteira: boolean
   escolhido: RegistroLido | null
   larga: boolean
   aoAbrir: (r: RegistroLido) => void
 }) {
-  const [doPeriodo] = useState(() => listarAuditoria({ texto, desde: comecoDoPeriodo(periodo), vePessoas }))
-  const [deSempre] = useState(() => listarAuditoria({ texto, desde: null, vePessoas }))
+  const listar = inteira ? listarAuditoria : listarAuditoriaResumida
+  const [doPeriodo] = useState(() => listar({ texto, desde: comecoDoPeriodo(periodo) }))
+  const [deSempre] = useState(() => listar({ texto, desde: null }))
   // "Ver os mais antigos": a mesma lista continua, do último registro para trás, sem o começo do período
   const [antigos, setAntigos] = useState(false)
-  const { itens, temMais, carregando, erro, aviso, carregarMais } = useEmPartes<RegistroLido>(antigos ? deSempre : doPeriodo)
-  const aberto = escolhido ?? itens.at(0)
+  const { itens, temMais, carregando, erro, aviso, carregarMais } = useEmPartes<RegistroLido | RegistroResumido>(antigos ? deSempre : doPeriodo)
+  const primeiro = itens.at(0)
+  const aberto = escolhido ?? (primeiro && 'quem' in primeiro ? primeiro : null)
   const quando = antigos ? '' : ` ${PERIODOS.find((p) => p.periodo === periodo)?.vazio}`
 
   return (
-    <div className={itens.length > 0 ? 'auditoria-corpo' : undefined}>
+    <div className={inteira && itens.length > 0 ? 'auditoria-corpo' : undefined}>
       <div className="auditoria-lista">
         {aviso !== null && (
           <p className="auditoria-aviso" role="status">
@@ -166,24 +172,34 @@ function ListaDaAuditoria({
           </p>
         )}
         {itens.length > 0 && (
-          <div className="tabela-auditoria">
+          <div className={inteira ? 'tabela-auditoria' : 'tabela-auditoria tabela-auditoria-resumida'}>
             <div className="tabela-auditoria-cabecalho" aria-hidden="true">
               <span>Quando</span>
-              <span>Quem</span>
+              {inteira && <span>Quem</span>}
               <span>Onde</span>
-              <span>O que fez</span>
+              {inteira && <span>O que fez</span>}
             </div>
             <ol aria-label="Registros da auditoria">
               {itens.map((r) => (
                 <li key={r.id}>
-                  <button type="button" className={r === escolhido ? 'linha-auditoria escolhida' : 'linha-auditoria'} aria-current={larga && r === aberto ? 'true' : undefined} onClick={() => aoAbrir(r)}>
-                    <span className="linha-auditoria-quando">{quandoFez(r.ocorrido_em)}</span>
-                    <strong>{quemFez(r)}</strong>
-                    <span>
-                      <Chip area="assembleias">{ondeFoi(r.tabela)}</Chip>
-                    </span>
-                    <span className="linha-auditoria-fez">{fraseDoRegistro(r, r.nomes)}</span>
-                  </button>
+                  {'quem' in r ? (
+                    <button type="button" className={r === escolhido ? 'linha-auditoria escolhida' : 'linha-auditoria'} aria-current={larga && r === aberto ? 'true' : undefined} onClick={() => aoAbrir(r)}>
+                      <span className="linha-auditoria-quando">{quandoFez(r.ocorrido_em)}</span>
+                      <strong>{quemFez(r)}</strong>
+                      <span>
+                        <Chip area="assembleias">{ondeFoi(r.tabela)}</Chip>
+                      </span>
+                      <span className="linha-auditoria-fez">{fraseDoRegistro(r, r.nomes)}</span>
+                    </button>
+                  ) : (
+                    <div className="linha-auditoria">
+                      <span className="linha-auditoria-quando">{quandoFez(r.ocorrido_em)}</span>
+                      <span>
+                        <Chip area="assembleias">{ondeFoi(r.tabela)}</Chip>
+                        {AREAS[r.tabela] && AREAS[r.tabela].nome !== ondeFoi(r.tabela) && ` ${AREAS[r.tabela].nome}`}
+                      </span>
+                    </div>
+                  )}
                 </li>
               ))}
             </ol>

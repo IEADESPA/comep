@@ -4,11 +4,10 @@
 import { funcaoVisivel, ITENS_MENU, localizar, podeVer } from '../../componentes/menu.ts'
 import type { Perfil } from '../../dados/perfis'
 
-/** Se a pessoa abre o endereço: o item do menu, a função e a subfunção (com os perfis dela) que o endereço é. */
+/** Se a pessoa abre o endereço: o item do menu ou a função que o endereço é. */
 export function podeAbrir(caminho: string, perfis: readonly Perfil[]): boolean {
   const local = localizar(caminho.split('?')[0])
   if (!local) return false
-  if (local.subfuncao?.perfis && !podeVer({ perfis: local.subfuncao.perfis }, perfis)) return false
   if (local.funcao) return funcaoVisivel(local.funcao, local.modulo, perfis)
   const item = ITENS_MENU.find((i) => i.caminho === local.modulo.item)
   return item !== undefined && podeVer(item, perfis)
@@ -22,7 +21,7 @@ function noFinanceiro(link: string): string | null {
   // a contribuição (e a taxa de inscrição): a pessoa em Financeiro › Contribuições
   const ministro = CONTRIBUICAO.exec(link)?.[1]
   if (ministro) return `/financeiro/contribuicoes?ministro=${ministro}`
-  // o modelo exclusivo da credencial: Financeiro › Caixa › Modelos exclusivos (só quem recebe o pagamento)
+  // o modelo exclusivo da credencial: Financeiro › Caixa › Modelos exclusivos
   if (MODELO_EXCLUSIVO.test(link)) return '/financeiro/caixa/modelos'
   return null
 }

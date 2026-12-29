@@ -13,12 +13,12 @@ import {
   receberPagamentoExclusivo,
   type ModeloGrupo,
 } from '../../dados/credencial'
-import { reciboDoModelo, recibosDosModelos, type ReciboDaIgreja } from '../../dados/recibos'
+import { recibosDasIgrejas, reciboDoModelo, recibosDosModelos, type ReciboDaIgreja } from '../../dados/recibos'
 import { useCarregar } from '../../estado/useCarregar'
 import { useUmaVez } from '../../estado/useUmaVez'
 import { formatarData, hojeIso } from '../../utilitarios/formatos'
 import { comoPagou, numeroDoRecibo } from '../../utilitarios/recibo'
-import { CartaoDeLinhas } from './PecasDoRecibo'
+import { CartaoDeLinhas, TabelaDeRecibos } from './PecasDoRecibo'
 import type { Concluir } from './util'
 
 // Financeiro › Caixa › Modelos exclusivos (D-07, 22/11/2026). O modelo exclusivo da credencial é pago pela igreja, e
@@ -30,8 +30,9 @@ import type { Concluir } from './util'
 // estorno: cancela o recibo, com o motivo.
 // #173: o pagamento da igreja em que a própria pessoa é parte (a que preside, a do acesso "Recibos"), outra registra e desfaz.
 
-/** O endereço do recibo da igreja, na tesouraria (acende Caixa › Modelos exclusivos no menu). */
-const paraORecibo = (r: { id: string }) => `/financeiro/caixa/modelos/recibos/${r.id}`
+/** O endereço dos recibos da igreja, no Financeiro (acende Caixa › Modelos exclusivos no menu). */
+const RECIBOS = '/financeiro/caixa/modelos/recibos'
+const paraORecibo = (r: { id: string }) => `${RECIBOS}/${r.id}`
 
 export function ModelosExclusivosNoCaixa({ igrejasEmQueSouParte, concluir }: { igrejasEmQueSouParte: string[]; concluir: Concluir }) {
   // o recibo que acabou de sair (a faixa verde), até a próxima ação
@@ -104,6 +105,19 @@ export function ModelosExclusivosNoCaixa({ igrejasEmQueSouParte, concluir }: { i
         )
       }}
     </MostrarCarga>
+  )
+}
+
+/** O Conselho Fiscal vê os recibos das igrejas, sem receber nem desfazer (22/12/2026). */
+export function RecibosDosModelosExclusivos() {
+  const [carga, recarregar] = useCarregar(recibosDasIgrejas)
+  return (
+    <section className="bloco recibo-pagamentos" aria-labelledby="titulo-recibos-das-igrejas">
+      <h2 id="titulo-recibos-das-igrejas">Pagamentos e recibos</h2>
+      <MostrarCarga carga={carga} recarregar={recarregar}>
+        {(recibos) => <TabelaDeRecibos recibos={recibos} coluna="Igreja" oQue={(r) => r.nome} em={RECIBOS} />}
+      </MostrarCarga>
+    </section>
   )
 }
 

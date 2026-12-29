@@ -71,11 +71,24 @@ const lancamento = (id: string, origem: string, cobranca: string | null = null) 
   origem_link: null,
 })
 
+const recibo = (id: string, numero: number, situacao: 'valido' | 'cancelado') => ({
+  id,
+  ano: 2026,
+  numero,
+  origem: 'modelo_exclusivo',
+  nome: `Igreja Fictícia do ${id}`,
+  valor: 300,
+  forma: 'PIX',
+  confirmado_em: '2026-12-10T12:00:00Z',
+  situacao,
+})
+
 describe('o pagamento do modelo exclusivo de uma igreja minha, nas telas (#173)', () => {
   let telas: Telas
   const fetchDeVerdade = globalThis.fetch
   let pedidos: string[]
   let lancamentos: unknown[]
+  let recibos: unknown[]
   let buscaDasMinhas: URLSearchParams | null
   /** O caminho que responde com erro. */
   let comErro: string | null
@@ -96,7 +109,7 @@ describe('o pagamento do modelo exclusivo de uma igreja minha, nas telas (#173)'
       if (caminho === 'cobrancas') buscaDasMinhas = new URL(String(endereco)).searchParams
       const respostas: Record<string, unknown> = {
         'rpc/painel_modelos': { fim_mandato: null, dias_readequacao: null, associados: 0, modelos: MODELOS },
-        recibos: [],
+        recibos,
         cobrancas: [{ id: 'cobranca-minha' }],
         vw_saldos_contas: [],
         categorias_financeiras: [],
@@ -114,6 +127,7 @@ describe('o pagamento do modelo exclusivo de uma igreja minha, nas telas (#173)'
   beforeEach(() => {
     pedidos = []
     lancamentos = []
+    recibos = []
     buscaDasMinhas = null
     comErro = null
   })
@@ -174,6 +188,23 @@ describe('o pagamento do modelo exclusivo de uma igreja minha, nas telas (#173)'
       assert.deepEqual([vezes(html, PORQUE), vezes(html, PORQUE_AO_DESFAZER)], [0, 0])
       assert.equal(vezes(html, 'aria-label="Receber o pagamento de'), 2)
       assert.equal(vezes(html, 'aria-label="Desfazer o pagamento de'), 2)
+    })
+  })
+
+  describe('Caixa › Modelos exclusivos, para o Conselho Fiscal', () => {
+    it('vê os recibos das igrejas, o que vale e o cancelado, sem receber, sem desfazer e sem ler os modelos', async () => {
+      recibos = [recibo('r-2', 2, 'valido'), recibo('r-1', 1, 'cancelado')]
+      const html = await abrir('/financeiro/caixa/modelos', [], ['conselho_fiscal'])
+      assert.ok(html.includes('Igreja Fictícia do r-2') && html.includes('aria-label="Imprimir o recibo nº 0002/2026"'))
+      assert.ok(html.includes('href="/financeiro/caixa/modelos/recibos/r-2"'))
+      assert.ok(html.includes('aria-label="Recibo nº 0001/2026, cancelado"'))
+      assert.equal(vezes(html, '<form') + vezes(html, 'Desfazer o pagamento') + vezes(html, 'Receber o pagamento'), 0)
+      assert.ok(!pedidos.includes('rpc/painel_modelos'), 'o painel dos modelos é de quem recebe')
+      assert.ok(html.includes('Você vê o financeiro como Conselho Fiscal: só leitura.'))
+    })
+
+    it('sem recibo ainda, diz isso', async () => {
+      assert.ok((await abrir('/financeiro/caixa/modelos', [], ['conselho_fiscal'])).includes('Nenhum pagamento confirmado com recibo ainda.'))
     })
   })
 

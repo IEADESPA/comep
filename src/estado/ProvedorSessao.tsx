@@ -106,7 +106,9 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
 
   // Entrou (ou abriu o sistema já conectada), em qualquer tela: este aparelho volta a receber os avisos de quem não parou
   const { estado } = valor
-  const pessoaId = estado.situacao === 'logado' && estado.conta?.tipo === 'ok' ? estado.conta.conta.pessoaId : null
+  // (quem saiu do COMEP não recebe avisos: o banco não o reconhece mais fora da página dele)
+  const daSessao = estado.situacao === 'logado' && estado.conta?.tipo === 'ok' ? estado.conta.conta : null
+  const pessoaId = daSessao && !daSessao.saiu ? daSessao.pessoaId : null
   useEffect(() => {
     if (pessoaId && !saindo) void conferirInscricao(pessoaId)
   }, [pessoaId, saindo])

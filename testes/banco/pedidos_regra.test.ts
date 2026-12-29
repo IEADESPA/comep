@@ -26,7 +26,7 @@ describe('#204 e #205 — os pedidos do titular: quem vê a lista e quem respond
   let tecnico: string
   let ministro: string
   /** a frase que a tela mostra no próprio pedido (#215) */
-  let fraseDaTela: string
+  let fraseDaTela: Record<'exclusao' | 'retirada', string>
 
   const chamar = (quem: string, sql: string, params: unknown[] = []) => como(db, quem, () => db.query(sql, params))
   const versoes = async (quem: string) => ((await chamar(quem, 'select public.versoes_do_termo() as v')).rows[0] as { v: Versoes }).v
@@ -37,10 +37,10 @@ describe('#204 e #205 — os pedidos do titular: quem vê a lista e quem respond
   const situacao = async (id: string) =>
     (await db.query<{ situacao: string }>('select situacao from public.pedidos_titular where id = $1', [id])).rows[0].situacao
   /** a recusa do banco: sem permissão e com a mesma frase da tela */
-  const recusaDoProprio = (erro: unknown) => erroComCodigo(SEM_PERMISSAO)(erro) && (erro as Error).message === fraseDaTela
+  const recusaDoProprio = (tipo: 'exclusao' | 'retirada') => (erro: unknown) => erroComCodigo(SEM_PERMISSAO)(erro) && (erro as Error).message === fraseDaTela[tipo]
 
   before(async () => {
-    const dados = await montar<{ NINGUEM_RESPONDE_O_PROPRIO_PEDIDO: string }>(
+    const dados = await montar<{ NINGUEM_RESPONDE_O_PROPRIO_PEDIDO: typeof fraseDaTela }>(
       'pedidos-regra',
       "export { NINGUEM_RESPONDE_O_PROPRIO_PEDIDO } from './src/dados/privacidade'",
     )
@@ -100,8 +100,8 @@ describe('#204 e #205 — os pedidos do titular: quem vê a lista e quem respond
   describe('#205 — quem pede não responde o próprio pedido, em todos os tipos', () => {
     it('a secretaria não responde o próprio pedido de exclusão (nem atender, nem recusar); outra secretaria responde', async () => {
       const id = await pedirExclusao(secretaria, 'Quero que apaguem a minha foto antiga (fictícia).')
-      await assert.rejects(responder(secretaria, id, true, 'Feito por mim.'), recusaDoProprio)
-      await assert.rejects(responder(secretaria, id, false, 'A lei manda guardar.'), recusaDoProprio)
+      await assert.rejects(responder(secretaria, id, true, 'Feito por mim.'), recusaDoProprio('exclusao'))
+      await assert.rejects(responder(secretaria, id, false, 'A lei manda guardar.'), recusaDoProprio('exclusao'))
       assert.equal(await situacao(id), 'pendente')
       await responder(outraSecretaria, id, true, 'A foto antiga foi tirada do cadastro.')
       assert.equal(await situacao(id), 'atendido')
@@ -109,8 +109,8 @@ describe('#204 e #205 — os pedidos do titular: quem vê a lista e quem respond
 
     it('a presidência também não responde o próprio pedido de exclusão; a secretaria responde', async () => {
       const id = await pedirExclusao(presidente, 'Quero que apaguem o meu e-mail antigo (fictício).')
-      await assert.rejects(responder(presidente, id, true, 'Feito por mim.'), recusaDoProprio)
-      await assert.rejects(responder(presidente, id, false, 'A lei manda guardar.'), recusaDoProprio)
+      await assert.rejects(responder(presidente, id, true, 'Feito por mim.'), recusaDoProprio('exclusao'))
+      await assert.rejects(responder(presidente, id, false, 'A lei manda guardar.'), recusaDoProprio('exclusao'))
       assert.equal(await situacao(id), 'pendente')
       await responder(secretaria, id, false, "A lei manda guardar este e-mail'); drop table public.pedidos_titular; --")
       assert.equal(await situacao(id), 'recusado')
@@ -119,10 +119,11 @@ describe('#204 e #205 — os pedidos do titular: quem vê a lista e quem respond
       assert.equal(r.resposta, "A lei manda guardar este e-mail'); drop table public.pedidos_titular; --")
     })
 
-    it('a retirada continua como antes: ninguém responde a própria', async () => {
+    it('a retirada: ninguém responde a própria, e quem é da diretoria pede à presidência (22/12/2026)', async () => {
+      assert.match(fraseDaTela.retirada, /peça à presidência\.$/)
       const id = ((await chamar(outraSecretaria, 'select public.pedir_retirada(null, true) as id')).rows[0] as { id: string }).id
-      await assert.rejects(responder(outraSecretaria, id, false, 'Desisti.'), recusaDoProprio)
-      await assert.rejects(responder(outraSecretaria, id, true, 'Feito por mim.'), recusaDoProprio)
+      await assert.rejects(responder(outraSecretaria, id, false, 'Desisti.'), recusaDoProprio('retirada'))
+      await assert.rejects(responder(outraSecretaria, id, true, 'Feito por mim.'), recusaDoProprio('retirada'))
       assert.equal(await situacao(id), 'pendente')
     })
   })

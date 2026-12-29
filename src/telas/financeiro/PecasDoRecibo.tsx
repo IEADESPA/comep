@@ -3,9 +3,11 @@ import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Mensagem } from '../../componentes/Basicos'
 import { Icone } from '../../componentes/Icone'
+import { Chip } from '../../componentes/Telas'
 import { formatarReais } from '../../dados/configuracoes'
 import { urlConferirRecibo, type Recibo } from '../../dados/recibos'
 import type { DadosComep } from '../../dados/site'
+import { formatarDataDeInstante } from '../../utilitarios/formatos'
 import { numeroDoRecibo } from '../../utilitarios/recibo'
 import { PaginaDoRecibo } from './FolhaDoRecibo'
 
@@ -69,6 +71,68 @@ export function CartaoDeLinhas({ titulo, id, children, extra }: { titulo: ReactN
       </div>
       <ul className="linhas-com-icone">{children}</ul>
     </section>
+  )
+}
+
+/** "Pagamentos e recibos": os recibos de um ministro, ou os das igrejas (o modelo exclusivo). O número e o botão abrem o recibo. */
+export function TabelaDeRecibos<T extends Recibo>({ recibos, coluna, oQue, em }: { recibos: T[]; coluna: string; oQue: (r: T) => string; em: string }) {
+  if (recibos.length === 0) return <p className="vazio">Nenhum pagamento confirmado com recibo ainda.</p>
+  return (
+    <table className="recibo-tabela">
+      <thead className="so-computador">
+        <tr>
+          <th scope="col">Data</th>
+          <th scope="col">{coluna}</th>
+          <th scope="col">Forma</th>
+          <th scope="col">Valor</th>
+          <th scope="col">Recibo</th>
+          <th scope="col">
+            <span className="somente-leitor">Ação</span>
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {recibos.map((r) => (
+          <LinhaDoRecibo key={r.id} recibo={r} oQue={oQue(r)} para={`${em}/${r.id}`} />
+        ))}
+      </tbody>
+    </table>
+  )
+}
+
+function LinhaDoRecibo({ recibo: r, oQue, para }: { recibo: Recibo; oQue: string; para: string }) {
+  const cancelado = r.situacao === 'cancelado'
+  const numero = numeroDoRecibo(r)
+  return (
+    <tr className={cancelado ? 'recibo-linha recibo-linha-cancelado' : 'recibo-linha'}>
+      <td className="recibo-celula-data">{formatarDataDeInstante(r.confirmado_em)}</td>
+      <td className="recibo-celula-oque">
+        <strong>{oQue}</strong>
+        <span className="so-celular"> · {formatarReais(r.valor)}</span>
+        <span className="recibo-celula-detalhe so-celular">
+          {formatarDataDeInstante(r.confirmado_em)} · {r.forma} · {cancelado ? 'recibo cancelado' : `recibo ${numero}`}
+        </span>
+      </td>
+      <td className="so-computador">{r.forma}</td>
+      <td className="so-computador recibo-celula-valor">{formatarReais(r.valor)}</td>
+      <td className="so-computador">
+        <Link to={para} className={cancelado ? 'recibo-numero recibo-numero-cancelado' : 'recibo-numero'}>
+          {numero}
+        </Link>
+      </td>
+      <td className="recibo-celula-acao">
+        {cancelado ? (
+          <Link to={para} className="recibo-chip-link" aria-label={`Recibo nº ${numero}, cancelado`}>
+            <Chip area="pessoas">Cancelado</Chip>
+          </Link>
+        ) : (
+          <Link to={para} className="botao botao-secundario botao-com-icone recibo-botao-imprimir" aria-label={`Imprimir o recibo nº ${numero}`}>
+            <Icone nome="documento" tamanho={17} />
+            Imprimir
+          </Link>
+        )}
+      </td>
+    </tr>
   )
 }
 
