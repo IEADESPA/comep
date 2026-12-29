@@ -1,11 +1,14 @@
 // O Enter segurado num campo grava uma vez só no Financeiro (issue #260, 29/12/2026): a tecla se repete sozinha, e cada
 // repetição enviava de novo o formulário que continua na tela depois de gravar (a transferência entre contas saía várias
 // vezes). O teste monta as telas com um servidor que aceita e um React de mentira (apoio/reactDeMentira.ts). Os formulários
-// que se fecham ou se limpam ao gravar ficam na prova do navegador. Dados fictícios. Rodar: npm test
+// que se fecham ou se limpam ao gravar ficam na prova do navegador; com a resposta perdida (o banco grava e a tela não fica
+// sabendo), eles também repetiam. E o Enter apertado de novo depois de gravar não manda o mesmo outra vez: só depois de mudar um
+// campo, ou se o banco recusou. Dados fictícios. Rodar: npm test
 
 import assert from 'node:assert/strict'
 import { after, afterEach, before, beforeEach, describe, it } from 'node:test'
 import { createElement as h, type ComponentType } from 'react'
+import type { ValorSessao } from '../../src/estado/contexto.ts'
 import { hojeIso } from '../../src/utilitarios/formatos.ts'
 import { montar } from './apoio/montar.ts'
 import type { montarTela } from './apoio/reactDeMentira.ts'
@@ -13,9 +16,9 @@ import type { montarTela } from './apoio/reactDeMentira.ts'
 type Concluir = (r: { erro: string | null }, sucesso: string) => boolean
 type Tela = ComponentType<Record<string, unknown>>
 type Modulo = Record<
-  'CobrancasDoAno' | 'ReajustarCobrancas' | 'Transferencias' | 'ExtratoCaixa' | 'ContasECategorias' | 'Vencimentos' | 'ComprovantesParaConferir' | 'DespesasEsperando' | 'PainelContribuicoes' | 'ModelosExclusivosNoCaixa',
+  'CobrancasDoAno' | 'ReajustarCobrancas' | 'Transferencias' | 'ExtratoCaixa' | 'ContasECategorias' | 'Vencimentos' | 'ComprovantesParaConferir' | 'DespesasEsperando' | 'PlanoAnual' | 'DetalheEvento' | 'QuemRecebe' | 'PainelContribuicoes' | 'ModelosExclusivosNoCaixa',
   Tela
-> & { montarTela: typeof montarTela }
+> & { montarTela: typeof montarTela; ContextoSessao: { valor: ValorSessao | null } }
 
 const conta = (id: string, nome: string, tipo: 'caixa' | 'banco') => ({ id, nome, tipo, saldo_inicial: 0, saldo_inicial_em: '2026-01-01', entradas: 0, saidas: 0, saldo: 0, aguardando_autorizacao: 0 })
 const lancamento = { id: 'l1', conta_id: 'c1', tipo: 'saida', data: hojeIso(), valor: 50, descricao: 'Lanche fictício', situacao: 'aguardando_autorizacao', criado_em: `${hojeIso()}T12:00:00Z`, conta_nome: 'Caixa', categoria_nome: 'Lanches', transferencia_id: null, no_saldo: true, origem: 'avulso', origem_link: null }
@@ -40,15 +43,20 @@ const LEITURAS: Record<string, unknown> = {
     grupos: [{ vigente_desde: '2027-01-01', primeiro_mes: '2027-01-01', a_partir_de: '2027-01-01', aprovado_em_assembleia: '2026-12-18', ata: '05/2026', assembleia: 'AGE', sem_assembleia: false, lancado_por: 'Pr. Fictício', lancado_em: '2026-12-19T13:20:00Z', valor_de_hoje: false, valores: [{ categoria: 'nao_presidente', tipo: 'mensal', valor: 25 }], pendentes: 3, a_conferir: 0, associados: 1, linhas: [{ categoria: 'nao_presidente', tipo: 'mensal', cobrancas: 3 }] }],
   },
   'rpc/previa_do_reajuste': { vigente_desde: '2027-01-01', a_partir_de: '2027-01-01', exercicio: 2026, linhas: [{ categoria: 'nao_presidente', tipo: 'mensal', valor_antes: 20, valor_depois: 25, cobrancas: 3, diferenca: 15 }], anuais: [], cobrancas: 3, associados: 1, diferenca: 15, ficam_de_fora: { anuais_pagos: 0, mensais_pagas: 0, a_conferir: 0 } },
+  // o endereço de mentira não traz o id: o evento e o modelo da credencial ficam com o id em branco
+  eventos: [{ id: '', tipo: 'evento', titulo: 'Evento fictício', situacao: 'publicado', inicio: '2027-01-10T19:00:00Z', fim: null, inscricao: false, orcamento: 100, orcamento_aprovado_em: '2026-12-01' }],
+  'rpc/financas_do_evento': { receitas: 0, despesas: 0, aguardando: 0 },
   'rpc/painel_modelos': { modelos: [modelo('a pagar', false), modelo('pago', true)] },
 }
-const GRAVAM = /^rpc\/(transferir|cancelar_lancamento|alterar_conta|analisar_informe|autorizar_despesa|cancelar_cobranca|registrar_pagamento|liberar_cobranca_automatica|reajustar_cobrancas|receber_pagamento_exclusivo|desfazer_pagamento_exclusivo)$/
+const GRAVAM = /^rpc\/(transferir|lancar|salvar_atividade_plano|lancar_no_evento|cancelar_lancamento|alterar_conta|analisar_informe|autorizar_despesa|cancelar_cobranca|registrar_pagamento|liberar_cobranca_automatica|reajustar_cobrancas|receber_pagamento_exclusivo|desfazer_pagamento_exclusivo)$/
 
 describe('o Enter segurado no Financeiro grava uma vez só (#260)', () => {
   let m: Modulo
   let tela: ReturnType<typeof montarTela>
   let gravou: string[]
   let recusa: boolean
+  /** o banco grava a primeira, e a resposta não chega */
+  let cai: boolean
   let leituras: typeof LEITURAS
   let retorno: { erro: string | null; sucesso: string } | null
   const fetchDeVerdade = globalThis.fetch
@@ -68,16 +76,27 @@ describe('o Enter segurado no Financeiro grava uma vez só (#260)', () => {
        export { ModelosExclusivosNoCaixa } from './src/telas/financeiro/ModelosExclusivos'
        export { CobrancasDoAno } from './src/telas/financeiro/CobrancasDoAno'
        export { ReajustarCobrancas } from './src/telas/financeiro/ReajustarCobrancas'
+       export { PlanoAnual } from './src/telas/financeiro/Orcamento'
+       export { DetalheEvento } from './src/telas/eventos/Eventos'
+       export { QuemRecebe } from './src/telas/credencial/Modelos'
+       export { ContextoSessao } from './src/estado/contexto'
        export { montarTela } from 'react'`,
       { VITE_SUPABASE_URL: 'https://exemplo.invalido', VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_ficticia' },
-      { react: 'testes/unidade/apoio/reactDeMentira.ts', 'react-router': 'testes/unidade/apoio/semEndereco.ts' },
+      { react: 'testes/unidade/apoio/reactDeMentira.ts', 'react-router': 'testes/unidade/apoio/semEndereco.ts', 'src/componentes/CartaoCredencial.tsx': 'testes/unidade/apoio/semCartaoCredencial.ts' },
     )
-    Object.assign(globalThis, { window: { location: { origin: 'https://exemplo.invalido', search: '' }, scrollTo() {}, matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) } })
+    m.ContextoSessao.valor = {
+      estado: { situacao: 'logado', sessao: { usuarioId: 'u-ficticio', email: 'tesouraria@exemplo.invalido' } as never, conta: { tipo: 'ok', conta: { pessoaId: 'p-ficticia', nome: 'Pr. Tesoureiro Fictício', perfis: ['tesouraria'], igrejasEmQueSouParte: [] } } },
+      sair: async () => {},
+      saindo: false,
+      recarregarConta: () => {},
+    }
+    Object.assign(globalThis, { window: { setTimeout, clearTimeout, location: { origin: 'https://exemplo.invalido', search: '' }, scrollTo() {}, matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) } })
     globalThis.fetch = (async (endereco: RequestInfo | URL, init?: RequestInit) => {
       const caminho = new URL(String(endereco)).pathname.replace('/rest/v1/', '')
       const responder = (corpo: unknown, status = 200) => new Response(JSON.stringify(corpo), { status, headers: { 'content-type': 'application/json' } })
       if (GRAVAM.test(caminho) || init?.method === 'PATCH' || (init?.method === 'POST' && !caminho.startsWith('rpc/'))) {
         gravou.push(caminho)
+        if (cai && gravou.length === 1) throw new TypeError('Failed to fetch')
         return recusa ? responder({ code: 'P0001', message: 'O banco recusou (de mentira).' }, 400) : responder(null)
       }
       return responder(leituras[caminho] ?? [])
@@ -90,6 +109,7 @@ describe('o Enter segurado no Financeiro grava uma vez só (#260)', () => {
   beforeEach(() => {
     gravou = []
     recusa = false
+    cai = false
     leituras = { ...LEITURAS }
     retorno = null
   })
@@ -111,6 +131,13 @@ describe('o Enter segurado no Financeiro grava uma vez só (#260)', () => {
     await andar()
     for (let i = 0; i < 5; i++) {
       tela.enter(tela.campo(campo), { segurada: true })
+      await andar()
+    }
+  }
+  /** Cinco toques de Enter, um depois do outro, com a tecla solta entre eles. */
+  async function apertarDeNovo(campo: string) {
+    for (let i = 0; i < 5; i++) {
+      tela.enter(tela.campo(campo))
       await andar()
     }
   }
@@ -157,13 +184,79 @@ describe('o Enter segurado no Financeiro grava uma vez só (#260)', () => {
     { nome: 'receber o pagamento de um modelo exclusivo', campo: 'Pago em', grava: 'rpc/receber_pagamento_exclusivo', abre: () => abrir(m.ModelosExclusivosNoCaixa, { igrejasEmQueSouParte: [] }) },
     { nome: 'desfazer o pagamento de um modelo exclusivo', campo: 'Motivo para desfazer', grava: 'rpc/desfazer_pagamento_exclusivo', abre: () => abrir(m.ModelosExclusivosNoCaixa, { igrejasEmQueSouParte: [] }) },
   ]
+  const preencher = async (campo: string) => {
+    if (campo.startsWith('Motivo') || campo === 'Nova categoria') await escrever(campo, 'Texto fictício')
+  }
   for (const { nome, campo, grava, abre } of formularios) {
     it(`${nome}: segurado no campo "${campo}", grava uma vez e a tela diz que gravou`, async () => {
       await abre()
-      if (campo.startsWith('Motivo') || campo === 'Nova categoria') await escrever(campo, 'Texto fictício')
+      await preencher(campo)
       await segurarEnter(campo)
       assert.deepEqual(gravou, [grava])
       assert.ok(retorno === null || retorno.erro === null, String(retorno?.erro))
+    })
+  }
+
+  // a categoria nova fica em branco depois de gravar, e o navegador não envia o campo obrigatório em branco
+  for (const { nome, campo, grava, abre } of formularios.filter((f) => f.campo !== 'Nova categoria')) {
+    it(`${nome}: gravado, o Enter apertado de novo não manda outra vez; mudou um campo, manda`, async () => {
+      await abre()
+      await preencher(campo)
+      await apertarDeNovo(campo)
+      assert.deepEqual(gravou, [grava])
+      await escrever(campo, String(valorDe(campo) ?? '20'))
+      await apertarDeNovo(campo)
+      assert.deepEqual(gravou, [grava, grava])
+    })
+
+    it(`${nome}: recusado, o Enter apertado de novo manda outra vez`, async () => {
+      recusa = true
+      await abre()
+      await preencher(campo)
+      await apertarDeNovo(campo)
+      assert.equal(gravou.length, 5)
+    })
+  }
+
+  it('receber o pagamento de um modelo exclusivo: o Enter apertado de novo não apaga a faixa do recibo', async () => {
+    leituras.recibos = [{ id: 'r1', ano: 2026, numero: 7, origem: 'modelo_exclusivo', nome: 'Igreja Fictícia', valor: 300, forma: 'PIX', situacao: 'valido', modelo_id: 'a pagar' }]
+    await abrir(m.ModelosExclusivosNoCaixa, { igrejasEmQueSouParte: [] })
+    await apertarDeNovo('Pago em')
+    assert.match(tela.texto(), /saiu o recibo nº 0007\/2026/)
+  })
+
+  // a resposta que não chega: a tela diz que caiu, o formulário continua na tela, e a tecla ainda segurada mandava de novo
+  const semResposta: { nome: string; campo: string; grava: string; abre: () => Promise<void> }[] = [
+    ...(['entrada', 'despesa'] as const).map((tipo) => ({ nome: `lançar uma ${tipo}`, campo: 'Valor (R$)', grava: 'rpc/lancar', abre: async () => {
+      await abrir(m.ExtratoCaixa, { pessoaId: 'p-ficticia', perfis: ['tesouraria'], igrejasEmQueSouParte: [], somenteLeitura: false })
+      tela.clicar(tela.botao(tipo === 'entrada' ? '+ Lançar entrada' : '− Lançar despesa'))
+      await andar()
+      await escrever('Valor (R$)', '50,00')
+    } })),
+    { nome: 'pôr uma atividade no plano', campo: 'O que é *', grava: 'rpc/salvar_atividade_plano', abre: async () => {
+      await abrir(m.PlanoAnual, { perfis: ['tesouraria'] })
+      await escrever('O que é *', 'Atividade fictícia')
+    } },
+    { nome: 'lançar no evento', campo: 'Valor (R$) *', grava: 'rpc/lancar_no_evento', abre: async () => {
+      await abrir(m.DetalheEvento)
+      await escrever('Valor (R$) *', '50,00')
+    } },
+    { nome: 'receber o pagamento, na Credencial', campo: 'Pago em', grava: 'rpc/receber_pagamento_exclusivo', abre: async () => {
+      leituras['rpc/painel_modelos'] = { associados: 0, modelos: [{ ...modelo('', false), prioridade: 1, em_uso: true, regra: { modo: 'todas', condicoes: [] } }] }
+      await abrir(m.QuemRecebe)
+    } },
+    { nome: 'desfazer o pagamento, na Credencial', campo: 'Motivo para desfazer', grava: 'rpc/desfazer_pagamento_exclusivo', abre: async () => {
+      leituras['rpc/painel_modelos'] = { associados: 0, modelos: [{ ...modelo('', true), prioridade: 1, em_uso: true, regra: { modo: 'todas', condicoes: [] } }] }
+      await abrir(m.QuemRecebe)
+      await escrever('Motivo para desfazer', 'Texto fictício')
+    } },
+  ]
+  for (const { nome, campo, grava, abre } of semResposta) {
+    it(`${nome}: o banco gravou e a resposta não chegou, a tecla segurada não manda outra vez`, async () => {
+      cai = true
+      await abre()
+      await segurarEnter(campo)
+      assert.deepEqual(gravou, [grava])
     })
   }
 
@@ -189,6 +282,24 @@ describe('o Enter segurado no Financeiro grava uma vez só (#260)', () => {
       await escrever('Motivo *', 'Texto fictício')
       await segurarEnter('Motivo *')
       assert.deepEqual(gravou, ['rpc/cancelar_cobranca'])
+    })
+
+    it('cancelar a contribuição: gravada, o Enter apertado de novo não manda outra vez; escolhida outra contribuição, manda', async () => {
+      await escrever('Motivo *', 'Texto fictício')
+      await apertarDeNovo('Motivo *')
+      assert.deepEqual(gravou, ['rpc/cancelar_cobranca'])
+      const [escolha] = tela.achar((n) => n.tipo === 'select' && n.props.required === true)
+      tela.escrever(escolha, 'b1')
+      await andar()
+      await apertarDeNovo('Motivo *')
+      assert.deepEqual(gravou, ['rpc/cancelar_cobranca', 'rpc/cancelar_cobranca'])
+    })
+
+    it('cancelar a contribuição: recusada, o Enter apertado de novo manda outra vez', async () => {
+      recusa = true
+      await escrever('Motivo *', 'Texto fictício')
+      await apertarDeNovo('Motivo *')
+      assert.equal(gravou.length, 5)
     })
   })
 
