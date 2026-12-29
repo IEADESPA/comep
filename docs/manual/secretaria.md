@@ -143,11 +143,11 @@ O aviso aparece no **Início** e na ficha da igreja, em **Diretoria**, quando a 
 
 **O que acontece:** o acesso não muda sozinho. Ele fica com quem já tinha até alguém acertar.
 
-**Quando o aviso some sozinho:** chegou a ata da diretoria toda com o mesmo presidente, escolhido na lista de ministros, e quem conferiu foi outra pessoa. Antes de você aceitar uma ata assim, a tela avisa.
+**Quando o aviso some sozinho:** chegou a ata da diretoria toda com o mesmo presidente, escolhido na lista de ministros, e quem conferiu foi outra pessoa. Antes de você aceitar uma ata assim, mandada pela igreja, a ficha avisa. Na ata que você mesma lança pela ficha, não há esse aviso.
 
-**Se a posse ainda vai acontecer:** a ata da diretoria toda mandada antes da posse não abre o aviso na hora. Ele aparece na madrugada do dia da posse, com os 7 dias inteiros. Até lá, não mexa no acesso: quem preside hoje continua.
+**Se a posse ainda vai acontecer:** a ata da diretoria toda mandada antes da posse não abre o aviso na hora. Ele aparece na madrugada do dia da posse, com os 7 dias inteiros. Até lá, não mexa no acesso: quem preside hoje continua. Se a ata traz o mesmo presidente, é também nesse dia que o aviso de hoje some. Mas, se entre uma coisa e outra chegou outra ata com dúvida, ele fica, e você responde.
 
-**Quando o aviso não aparece:** a ata da diretoria toda não traz ninguém como presidente. Por exemplo, ela só tem "Pastor titular", "Secretário" e "Tesoureiro", ou só um vice-presidente ou presidente de honra. Nesse caso, veja na ata ou com a igreja quem preside. Se mudou, acerte nas fichas dos ministros.
+**Quando o aviso não aparece:** a ata da diretoria toda não traz ninguém como presidente. Por exemplo, ela só tem "Pastor titular", "Secretário" e "Tesoureiro", ou só um vice-presidente, um presidente de honra ou o presidente de um grupo da igreja, como a mocidade. Nesse caso, veja na ata ou com a igreja quem preside. Se mudou, acerte nas fichas dos ministros.
 
 ## Ligar um ministro "em regularização" a uma igreja
 
