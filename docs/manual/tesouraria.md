@@ -75,7 +75,7 @@ Em **Situação dos ministros**, na parte **Precisam de atenção**, toque em **
 2. Escolha as contas, a data e o valor.
 3. Toque em **Transferir**.
 
-**O que acontece:** o saldo total não muda.
+**O que acontece:** aparece "Transferência registrada.", e o valor e a descrição ficam em branco. O saldo total não muda.
 
 ## Receber o pagamento de um modelo exclusivo
 

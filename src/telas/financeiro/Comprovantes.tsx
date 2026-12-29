@@ -6,6 +6,7 @@ import { analisarInforme, informesConferidos, informesPendentes, nomeDaCobranca,
 import { useCarregar } from '../../estado/useCarregar'
 import { useUmaVez } from '../../estado/useUmaVez'
 import { formatarData, formatarDataDeInstante, iniciaisDe } from '../../utilitarios/formatos'
+import { semEnterSegurado } from '../../utilitarios/teclado'
 import { LinkComprovante } from './comum'
 import { type Concluir } from './util'
 
@@ -95,6 +96,7 @@ function Informe({ informe: i, meu, concluir }: { informe: InformePendente; meu:
         <form
           className="form-linha form-compacto fin-linha-largura"
           aria-label={`Recusar o pagamento de ${nome}`}
+          onKeyDown={semEnterSegurado}
           onSubmit={(e) => {
             e.preventDefault()
             void analisar(false)

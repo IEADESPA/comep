@@ -7,6 +7,7 @@ import { formatarReais } from '../../dados/configuracoes'
 import { useCarregar } from '../../estado/useCarregar'
 import { useUmaVez } from '../../estado/useUmaVez'
 import { formatarData, formatarDataDeInstante, hojeIso } from '../../utilitarios/formatos'
+import { semEnterSegurado } from '../../utilitarios/teclado'
 import { LinkComprovante } from './comum'
 import { plural, type Concluir } from './util'
 
@@ -102,6 +103,7 @@ function CartaoDespesa({ d, podeAutorizar, minha, concluir }: { d: LinhaCaixa; p
             <form
               className="form-linha form-compacto"
               aria-label={`Recusar a despesa ${d.descricao}`}
+              onKeyDown={semEnterSegurado}
               onSubmit={(e) => {
                 e.preventDefault()
                 void umaVez(async () => concluir(await autorizarDespesa(d.id, false, motivo), `Despesa recusada: ${d.descricao}.`))
