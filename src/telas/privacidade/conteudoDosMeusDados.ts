@@ -113,7 +113,7 @@ function todasAsSecoes(d: MeusDados): Secao[] {
         d.conta ? [ficha('A conta para entrar', ['E-mail', d.conta.email], ['Criada em', hora(d.conta.criada_em)], ['Último acesso', hora(d.conta.ultimo_acesso)])] : [],
       ),
     },
-    ...d.cadastros_anteriores.map((x) => ({
+    ...(d.cadastros_anteriores ?? []).map((x) => ({
       titulo: 'O seu cadastro anterior',
       nota: `Nasceu quando você abriu a conta no site, em ${formatarDataDeInstante(x.criado_em)}. Foi arquivado em ${formatarDataDeInstante(x.arquivado_em)}, quando a conta foi ligada à sua ficha.`,
       fichas: [ficha(x.nome, ...doCadastro(x), ['Foto', x.tem_foto ? 'guardada' : 'sem foto'])],
@@ -513,7 +513,7 @@ function todasAsSecoes(d: MeusDados): Secao[] {
         d.sessoes.map((s) =>
           ficha('Conta aberta num aparelho', ['Entrou em', hora(s.entrou_em)], ['Usada em', hora(s.usada_em)], ['Aparelho', s.navegador && nomeDoAparelho(s.navegador)], ['Endereço na internet (IP)', s.ip]),
         ),
-        d.digitais.map((x) => ficha('A digital ou o rosto', ['Aparelho', x.aparelho], ['Cadastrada em', hora(x.desde)], historico(x))),
+        (d.digitais ?? []).map((x) => ficha('A digital ou o rosto', ['Aparelho', x.aparelho], ['Cadastrada em', hora(x.desde)], historico(x))),
         d.codigos.map((x) =>
           ficha(
             `Código de acesso: ${FINALIDADE_DO_CODIGO[x.finalidade]}`,

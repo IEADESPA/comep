@@ -235,7 +235,7 @@ export function MinhaSeguranca({ trocarSenha }: { trocarSenha: ReactNode }) {
             Os aparelhos em que você entrou
           </h2>
           <p className="aparelho-linha">
-            <Icone nome={tipoDesteAparelho() === 'Computador' ? 'telao' : 'aparelho'} />
+            <Icone nome={digital && tipoDesteAparelho() === 'Computador' ? 'telao' : 'aparelho'} />
             <span>
               <strong>Este {tipoDesteAparelho().toLowerCase()}</strong>
               <small>{desde ? `entrou em ${formatarDataDeInstante(desde.toISOString())}, às ${horaCurta(desde.toISOString())}${digital ? ` · conectado por ${DIAS_CONECTADO} dias` : ''}` : 'conectado agora'}</small>

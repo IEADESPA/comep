@@ -151,13 +151,15 @@ export type MeusDados = {
     criado_em: string
   }
   /** os que nasceram com a conta, arquivados quando ela foi ligada à ficha da secretaria ("Tenho um código") */
-  cadastros_anteriores: (MeusDados['cadastro'] & { arquivado_em: string })[]
+  /** o banco pode não a devolver: antes da #112, ou depois da volta dela */
+  cadastros_anteriores?: (MeusDados['cadastro'] & { arquivado_em: string })[]
   conta: { email: string | null; criada_em: string | null; ultimo_acesso: string | null } | null
   sessoes: { entrou_em: string | null; usada_em: string | null; navegador: string | null; ip: string | null }[]
   codigos: ({ finalidade: 'primeiro_acesso' | 'nova_senha'; criado_em: string; expira_em: string; usado_em: string | null } & NoHistorico)[]
   tentativas_cpf: string[]
   perfis: ({ perfil: Perfil; desde: string } & NoHistorico)[]
-  digitais: ({ aparelho: string; desde: string } & NoHistorico)[]
+  /** o banco pode não a devolver: antes da #99, ou depois da volta dela */
+  digitais?: ({ aparelho: string; desde: string } & NoHistorico)[]
   associacao: ({
     numero: number
     situacao: SituacaoAssociado

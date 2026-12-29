@@ -183,6 +183,20 @@ describe('a digital nas telas (#99)', () => {
     for (const t of ['Obrigatória para o seu perfil: Secretaria.', 'cadastrada em 15/01/2027', 'Tirar', 'Cadastrar em outro aparelho', 'Cadastre em dois aparelhos']) assert.ok(confirmada.includes(t), `${t} em: ${confirmada}`)
   })
 
+  it('Segurança: o desenho de "Este computador" só muda com a digital ligada', async () => {
+    const icone = async (digital: MinhaDigital) => {
+      await abrir(digital, h(m.MinhaSeguranca, { trocarSenha: null }))
+      const [linha] = tela!.achar((n) => n.props.className === 'aparelho-linha')
+      const desenho = tela!.achar((n) => n.tipo === 'svg').filter((n) => n.lugar.startsWith(linha.lugar)).map((n) => JSON.stringify(n.filhos))
+      tela!.desmontar()
+      assert.equal(desenho.length, 1)
+      return desenho[0]
+    }
+    const [desligada, comEla] = [await icone({ ligada: false }), await icone(ligada)]
+    assert.ok(desligada.includes('M11 18h2'), desligada)
+    assert.notEqual(desligada, comEla)
+  })
+
   it('Perfis de acesso, desligada: a tela de hoje, sem perguntar das digitais', async () => {
     const texto = await abrir({ ligada: false }, h(m.Acessos))
     for (const t of ['Quem deu', 'Todo perfil tem data', '1 perfil ainda está sem data: Lucas Inventado', 'até 22/01/2027', 'vence em 7 dias']) assert.ok(texto.includes(t), `${t} em: ${texto}`)
