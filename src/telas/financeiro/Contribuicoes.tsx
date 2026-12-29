@@ -23,6 +23,7 @@ import { contribuicoesPorIgreja } from '../../dados/prestacao'
 import { useCarregar } from '../../estado/useCarregar'
 import { useUmaVez } from '../../estado/useUmaVez'
 import { contemTexto, hojeIso, iniciaisDe } from '../../utilitarios/formatos'
+import { semEnterSegurado } from '../../utilitarios/teclado'
 import { TaxaInscricao, Valores, Vencimentos } from './ConfigFinanceiro'
 import { abrirOReciboQueSaiu } from './depoisDoPagamento'
 import { EscolherExercicio, Medidor } from './comum'
@@ -431,6 +432,7 @@ function RegistrarPagamento({ pessoaId, nome, concluir }: { pessoaId: string; no
               <form
                 className="form-linha form-compacto"
                 aria-label={`Cancelar contribuição de ${nome}`}
+                onKeyDown={semEnterSegurado}
                 onSubmit={async (e) => {
                   e.preventDefault()
                   const c = cobrancas.find((x) => x.id === cobrancaId)

@@ -18,6 +18,7 @@ import { useCarregar } from '../../estado/useCarregar'
 import { useUmaVez } from '../../estado/useUmaVez'
 import { formatarData, hojeIso } from '../../utilitarios/formatos'
 import { comoPagou, numeroDoRecibo } from '../../utilitarios/recibo'
+import { semEnterSegurado } from '../../utilitarios/teclado'
 import { CartaoDeLinhas } from './PecasDoRecibo'
 import type { Concluir } from './util'
 
@@ -186,6 +187,7 @@ function ModeloEsperando({
         <form
           className="modelo-exclusivo-receber"
           aria-label={`Receber o pagamento de ${m.nome}`}
+          onKeyDown={semEnterSegurado}
           onSubmit={(e) => {
             e.preventDefault()
             aoComecar()
@@ -272,6 +274,7 @@ function ModeloPago({
             <form
               className="form-linha"
               aria-label={`Desfazer o pagamento de ${m.nome}`}
+              onKeyDown={semEnterSegurado}
               onSubmit={(e) => {
                 e.preventDefault()
                 aoComecar()

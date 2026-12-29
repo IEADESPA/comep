@@ -31,6 +31,7 @@ import { informarAssembleiaDosValores } from '../../dados/liberacao'
 import { useCarregar } from '../../estado/useCarregar'
 import { useUmaVez } from '../../estado/useUmaVez'
 import { formatarData, hojeIso } from '../../utilitarios/formatos'
+import { semEnterSegurado } from '../../utilitarios/teclado'
 import { DICA_VALOR, lerValor, PADRAO_VALOR, valorParaCampo } from '../../utilitarios/valores'
 
 // As configurações do dinheiro: os valores da contribuição, a taxa de inscrição, os vencimentos e as contas e
@@ -322,6 +323,7 @@ function LancarValor({ aoLancar }: { aoLancar: (r: { erro: string | null }, text
 export function Vencimentos({ podeEditar }: { podeEditar: boolean }) {
   const [carga, recarregar] = useCarregar(buscarConfigFinanceiro)
   const [retorno, setRetorno] = useState<Retorno>({})
+  const [enviando, umaVez] = useUmaVez()
   return (
     <section className="painel" id="vencimentos" aria-labelledby="titulo-vencimentos">
       <h2 id="titulo-vencimentos">Vencimentos</h2>
@@ -333,14 +335,17 @@ export function Vencimentos({ podeEditar }: { podeEditar: boolean }) {
         {(config) => (
           <form
             className="form-linha"
-            onSubmit={async (e) => {
+            onKeyDown={semEnterSegurado}
+            onSubmit={(e) => {
               e.preventDefault()
               const dados = new FormData(e.currentTarget)
-              const r = await salvarConfigFinanceiro({
-                dia_vencimento_mensal: Number(dados.get('mensal')),
-                dia_vencimento_anual: Number(dados.get('anual')),
+              void umaVez(async () => {
+                const r = await salvarConfigFinanceiro({
+                  dia_vencimento_mensal: Number(dados.get('mensal')),
+                  dia_vencimento_anual: Number(dados.get('anual')),
+                })
+                setRetorno(r.erro !== null ? { erro: r.erro } : { sucesso: 'Vencimentos salvos.' })
               })
-              setRetorno(r.erro !== null ? { erro: r.erro } : { sucesso: 'Vencimentos salvos.' })
             }}
           >
             <label className="campo-curto">
@@ -355,7 +360,7 @@ export function Vencimentos({ podeEditar }: { podeEditar: boolean }) {
               Convocada a AGO de abril, a anuidade passa a vencer na data dela: o associado tem os dias do edital para pagar.
             </p>
             {podeEditar && (
-              <button type="submit" className="botao">
+              <button type="submit" className="botao" disabled={enviando}>
                 Salvar vencimentos
               </button>
             )}
@@ -642,11 +647,14 @@ export function ContasECategorias({ semTitulo = false }: { semTitulo?: boolean }
             <form
               className="form-linha"
               aria-label="Nova categoria"
-              onSubmit={async (e) => {
+              onKeyDown={semEnterSegurado}
+              onSubmit={(e) => {
                 e.preventDefault()
-                if (concluir(await criarCategoriaFinanceira(nomeCategoria, tipoCategoria), `Categoria "${nomeCategoria.trim()}" criada.`)) {
-                  setNomeCategoria('')
-                }
+                void umaVez(async () => {
+                  if (concluir(await criarCategoriaFinanceira(nomeCategoria, tipoCategoria), `Categoria "${nomeCategoria.trim()}" criada.`)) {
+                    setNomeCategoria('')
+                  }
+                })
               }}
             >
               <label>
@@ -660,7 +668,7 @@ export function ContasECategorias({ semTitulo = false }: { semTitulo?: boolean }
                   <option value="entrada">Entrada</option>
                 </select>
               </label>
-              <button type="submit" className="botao">
+              <button type="submit" className="botao" disabled={enviando}>
                 Adicionar
               </button>
             </form>
@@ -694,6 +702,7 @@ function AjustarSaldo({
       <form
         className="form-linha form-compacto"
         aria-label={`Ajustar o saldo inicial de ${conta.nome}`}
+        onKeyDown={semEnterSegurado}
         onSubmit={(e) => {
           e.preventDefault()
           void umaVez(async () => {

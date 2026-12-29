@@ -30,6 +30,7 @@ import { useUmaVez } from '../../estado/useUmaVez'
 import { avisoDoMotivo } from '../../utilitarios/avisosDaMensalidade'
 import { formatarData, hojeIso } from '../../utilitarios/formatos'
 import { prepararComprovante } from '../../utilitarios/imagens'
+import { semEnterSegurado } from '../../utilitarios/teclado'
 import { DICA_VALOR, lerValor, PADRAO_VALOR } from '../../utilitarios/valores'
 import { ContasECategorias } from './ConfigFinanceiro'
 import { LinkComprovante, Valor } from './comum'
@@ -475,6 +476,7 @@ function LinhaDoExtrato({
           <summary>Cancelar lançamento</summary>
           <form
             className="form-linha form-compacto"
+            onKeyDown={semEnterSegurado}
             onSubmit={(e) => {
               e.preventDefault()
               void umaVez(async () => concluir(await cancelarLancamento(lc.id, motivo), volta ? `Lançamento cancelado. ${volta}` : 'Lançamento cancelado.'))
@@ -624,12 +626,17 @@ function FormTransferencia({ contas, concluir }: { contas: SaldoConta[]; conclui
     <section className="bloco fin-form" aria-labelledby="titulo-transferencia">
       <h2 id="titulo-transferencia">Transferência entre contas</h2>
       <form
+        onKeyDown={semEnterSegurado}
         onSubmit={(e) => {
           e.preventDefault()
           void umaVez(async () => {
             const numero = lerValor(valor)
             if (numero === null || numero <= 0) return concluir({ erro: `Valor inválido. ${DICA_VALOR}.` }, '')
-            concluir(await transferir(origem, destino, data, numero, descricao), 'Transferência registrada.')
+            // registrada, sai do formulário: outra igual, só digitando de novo (#260)
+            if (concluir(await transferir(origem, destino, data, numero, descricao), 'Transferência registrada.')) {
+              setValor('')
+              setDescricao('')
+            }
           })
         }}
       >
