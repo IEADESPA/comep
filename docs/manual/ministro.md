@@ -108,11 +108,17 @@ Em **Meu perfil** › **Privacidade**, ligue **Receber avisos pelo WhatsApp**. P
 Leia tudo antes: é o pedido de desligamento.
 
 1. Em **Meu perfil** › **Privacidade**, toque em **Retirar o consentimento**.
-2. Leia os quatro passos da tela. Você sai do COMEP, e o seu acesso fecha, quando a secretaria atende o pedido.
+2. Leia os cinco passos da tela. Quando a secretaria atende o pedido, você sai do COMEP, e o sistema fecha, menos a página dos seus dados.
 3. Se quiser, diga o motivo.
 4. Marque a caixa **Entendi: vou sair do COMEP e os meus dados serão apagados, menos o que fica guardado.**
 5. Toque em **Pedir o desligamento e a exclusão**.
 
-**O que fica guardado:** o seu nome e o número de associado e, pelo prazo da lei, os pagamentos. Mensalidade em aberto não impede o pedido.
+**O que fica guardado:** a tela mostra a lista inteira, com o seu nome, o número de associado e os pagamentos. Mensalidade em aberto não impede o pedido.
 
-**O que acontece:** a secretaria responde em até 15 dias. Se precisar de mais tempo, ela avisa o motivo e o novo prazo. Se você mudar de ideia antes da resposta, fale com ela. Se você é da diretoria, quem responde é a presidência.
+**O que acontece:** a secretaria responde em até 15 dias. Se precisar de mais tempo, ela avisa o motivo e o novo prazo. Se você é da diretoria, quem responde é a presidência.
+
+**Mudou de ideia?**
+
+- **Antes da resposta:** na mesma tela, toque em **Desistir do pedido**. Nada muda no seu cadastro.
+- **Até 30 dias depois da saída:** entre com o seu e-mail e a sua senha e toque em **Mudei de ideia**. A secretaria desfaz a saída dentro desses 30 dias, e você volta com o mesmo número. Os perfis de acesso, os cargos e as comissões não voltam sozinhos.
+- **Depois dos 30 dias:** fale com a secretaria. A volta é pela assembleia.

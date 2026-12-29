@@ -56,6 +56,14 @@ Sem o documento do título, o pedido fica com pendência até você mandar.
 
 **O que acontece:** o pedido fica encerrado. Depois, se quiser, toque em **Fazer um novo pedido**.
 
+## Ver, baixar ou apagar os meus dados
+
+1. Toque em **Meu perfil** e na aba **Privacidade**.
+2. Para guardar uma cópia, toque em **Baixar os meus dados (PDF)**. Para acertar um dado, toque em **Corrigir**.
+3. Para desistir e apagar, toque em **Apagar os meus dados**, leia os passos, marque **Entendi** e toque no botão do fim da tela.
+
+**O que acontece:** o pedido de associação fecha, e a secretaria é avisada. Por 30 dias, dá para voltar atrás: entre de novo e, na mesma aba, toque em **Continuar com o pedido**. Ele volta do ponto em que estava. Se o pedido já foi para a assembleia, fale com a secretaria.
+
 ## Quando o pedido é aprovado
 
 Aparece **Bem-vindo ao COMEP!**, com o seu número de associado. O sistema se abre para você. Continue no manual do [Ministro](ministro.md).

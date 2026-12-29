@@ -17,9 +17,11 @@
 | Ver os dados | a própria pessoa baixa o PDF, em Meu perfil › Privacidade |
 | Corrigir | a pessoa abre a correção, e vale o [POP 02](POP-02-documentos-e-correcoes.md) |
 | Apagar só um dado e continuar associado | anote o pedido e a data (onde anotar: a definir pela coordenação) e leve à presidência. Não oriente a pessoa a usar **Retirar o consentimento** |
-| Sair do COMEP e excluir os dados | a pessoa usa **Retirar o consentimento**, em Meu perfil › Privacidade. Fale com ela antes de responder. Depois, "Atender" ou "A pessoa desistiu" |
+| Sair do COMEP e excluir os dados | a pessoa usa **Retirar o consentimento**, em Meu perfil › Privacidade. Fale com ela antes de responder. Depois, **Responder** e "Atender" ou "A pessoa desistiu" |
+| Desistir do pedido de associação e apagar os dados | a pessoa usa **Apagar os meus dados**, em Meu perfil › Privacidade. Não precisa de resposta |
+| Voltar atrás, até 30 dias depois da saída | a pessoa toca em **Mudei de ideia**, ou pede à secretaria. A secretaria usa **Desfazer a saída** ou **Parar a exclusão**, na mesma lista, dentro dos 30 dias |
 
-4. **Antes de atender a retirada, leia o que a tela avisa.** Não tem volta: registra o desligamento a pedido (Estatuto, Art. 8º, I) e tira os perfis de acesso.
+4. **Antes de atender a retirada, leia o que a tela avisa.** Registra o desligamento a pedido (Estatuto, Art. 8º, I) e tira os perfis de acesso. Só se desfaz a pedido da pessoa e em 30 dias; depois, a volta é pela assembleia.
 5. **Escreva a resposta com o que foi feito de verdade.**
 
 ## Depois de responder
@@ -30,7 +32,8 @@ Avise a presidência e a equipe técnica no mesmo dia. Só diga que apagou depoi
 
 - Ninguém responde o próprio pedido. A retirada de quem tem cargo ou perfil da diretoria só a presidência responde.
 - Mensalidade em aberto **não impede** a saída.
-- Ficam guardados o nome e o número de associado, e os pagamentos, pelo prazo da lei.
+- Ficam guardados o nome, o número de associado, os pagamentos e o que mais a tela **Retirar o consentimento** lista em "O que fica guardado".
+- Em **Pedidos de exclusão**, quem está em **Quer voltar** espera a secretaria, com prazo: olhe essa lista toda semana (*proposta*).
 
 ## Quando dá errado
 
@@ -42,4 +45,4 @@ Avise a presidência e a equipe técnica no mesmo dia. Só diga que apagou depoi
 
 - **Saídas:** a resposta, que a pessoa lê em Meu perfil › Privacidade.
 - **Indicador (proposta):** pedidos respondidos no prazo.
-- **Manual:** [secretaria](../manual/secretaria.md). **Última revisão:** 22/12/2026 (minuta, sem revisão de advogado).
+- **Manual:** [secretaria](../manual/secretaria.md). **Última revisão:** 29/12/2026 (minuta, sem revisão de advogado).

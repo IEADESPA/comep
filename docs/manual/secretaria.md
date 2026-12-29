@@ -257,7 +257,7 @@ Em **Igrejas**, abra **Central de regularização**. Ela mostra as suspensas, as
 
 1. Abra **Configurações** e, na lista das funções, **Termo de uso de dados** (veja [como chegar](#lembrar-quem-ainda-não-aceitou-o-termo)).
 2. Em **Pedidos de exclusão**, veja o prazo de cada um, em **Responder até**.
-3. Fale com a pessoa antes de decidir.
+3. Fale com a pessoa antes de decidir. Depois, toque em **Responder**.
 4. Se o pedido é de **Retirada do consentimento**, a pessoa quer sair do COMEP. Escolha uma das duas opções e escreva a resposta:
    - **Atender: registrar o desligamento**. Depois, toque em **Confirmar o desligamento**.
    - **A pessoa desistiu**. Depois, toque em **Fechar o pedido: a pessoa desistiu**.
@@ -267,4 +267,17 @@ Em **Igrejas**, abra **Central de regularização**. Ela mostra as suspensas, as
 
 **Depois de responder:** avise a presidência e a equipe técnica no mesmo dia. Só diga à pessoa que os dados foram apagados depois que elas confirmarem.
 
-**Atenção:** confirmar o desligamento não se desfaz. Se a pessoa é da diretoria, só a presidência responde. Ninguém responde o próprio pedido.
+**Atenção:** depois de confirmado, o desligamento só se desfaz a pedido da pessoa e nos primeiros 30 dias. Depois, a volta é pela assembleia. Se a pessoa é da diretoria, só a presidência responde. Ninguém responde o próprio pedido.
+
+**Quem desistiu do pedido de associação e pediu para apagar os dados** também aparece na lista. Esse não precisa de resposta.
+
+## Parar uma exclusão, quando a pessoa muda de ideia
+
+Só a pedido da pessoa, e dentro dos 30 dias. A linha dela mostra até que dia.
+
+1. Em **Pedidos de exclusão**, ache a pessoa. Se ela já tocou em **Mudei de ideia**, a linha diz **Quer voltar**.
+2. Toque em **Parar a exclusão** (ou em **Desfazer a saída**, se a linha diz **Quer voltar**).
+3. Em **Como ela pediu**, escreva, por exemplo, "telefonou para a secretaria". A pessoa pode vir a ler esse texto.
+4. Toque de novo em **Parar a exclusão** (ou **Desfazer a saída**).
+
+**O que acontece:** a pessoa volta ao COMEP na hora, com o mesmo número, sem assembleia. Os perfis de acesso, os cargos e as comissões não voltam sozinhos. Se ela só tinha o pedido de associação, ele volta ao ponto em que estava.
