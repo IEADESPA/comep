@@ -383,6 +383,7 @@ function RegistrarPagamento({ pessoaId, nome, concluir }: { pessoaId: string; no
             <form
               className="form-linha form-compacto"
               aria-label={`Registrar pagamento de ${nome}`}
+              onKeyDown={semEnterSegurado}
               onSubmit={async (e) => {
                 e.preventDefault()
                 const c = cobrancas.find((x) => x.id === cobrancaId)

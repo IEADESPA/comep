@@ -33,6 +33,7 @@ import {
   type PreviaDoReajuste,
   type SituacaoDosReajustes,
 } from '../../utilitarios/reajusteDasCobrancas'
+import { semEnterSegurado } from '../../utilitarios/teclado'
 import { useExercicio } from './util'
 
 // Financeiro › Contribuições › Cobranças do ano › Reajustar (issue #136; a 10.13 da rodada 42, aprovada pelo presidente
@@ -448,6 +449,7 @@ function Confirmar({ g, p, exercicio, larga, aoFechar }: { g: GrupoDoReajuste; p
     <form
       className="liberar-confirmar"
       noValidate
+      onKeyDown={semEnterSegurado}
       onSubmit={(e) => {
         e.preventDefault()
         void conferido.confirmar()
