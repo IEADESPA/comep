@@ -159,8 +159,12 @@ export function montarTela(raiz: unknown) {
   let foco: string | null = null
   /** quantas vezes a escolha do arquivo abriu */
   let escolhas = 0
-  /** o que a tela trouxe para a parte visível (o `scrollIntoView()` de um ref), na ordem */
-  const trazidos: string[] = []
+  /** o que a tela rolou sozinha, na ordem: o `scrollBy()` do `main` ("110") ou o `scrollIntoView()` de um ref ("até" e o texto dele) */
+  const rolagens: string[] = []
+  /** onde cada elemento está na janela (o `getBoundingClientRect()`): o teste diz */
+  let onde: (n: No) => { top: number; bottom: number } = () => ({ top: 0, bottom: 0 })
+  /** quem escuta o clique na caixa em volta de um ref, fora do React */
+  const escutasDoClique = new Set<(e: object) => void>()
   let pedido = true
   let montada = true
 
@@ -223,12 +227,22 @@ export function montarTela(raiz: unknown) {
       for (const n of nos) if (n.props.ref && !lugares.has(n.lugar)) (n.props.ref as { current: unknown }).current = null
       nos = agora
       for (const n of agora) {
-        if (n.props.ref) (n.props.ref as { current: unknown }).current = { focus: () => void (focavel(n) && (foco = n.lugar)), scrollIntoView: () => void trazidos.push(texto(n)), click: () => clicarPeloRef(n), showModal() {}, close() {} }
+        if (n.props.ref) (n.props.ref as { current: unknown }).current = { focus: () => void (focavel(n) && (foco = n.lugar)), scrollIntoView: () => void rolagens.push(`até ${texto(n)}`), click: () => clicarPeloRef(n), showModal() {}, close() {}, ...naPagina(n) }
         if (n.props.autoFocus && !antes.has(n.lugar)) foco = n.lugar
       }
       for (const instancia of ordem.values()) for (const efeito of instancia.efeitos.splice(0)) efeito()
     }
   }
+
+  /** O lugar de um ref na página: onde ele está na janela, a caixa em volta (que ouve os cliques) e o `main` que rola. */
+  const naPagina = (n: No) => ({
+    getBoundingClientRect: () => onde(n),
+    parentElement: {
+      addEventListener: (_: string, escuta: (e: object) => void) => void escutasDoClique.add(escuta),
+      removeEventListener: (_: string, escuta: (e: object) => void) => void escutasDoClique.delete(escuta),
+    },
+    closest: () => ({ scrollBy: (_: number, quanto: number) => void rolagens.push(String(quanto)) }),
+  })
 
   const corpo = {}
   /** o último foi o teclado, e não o mouse ou o toque: é o que o navegador olha no `:focus-visible` de um botão */
@@ -313,6 +327,7 @@ export function montarTela(raiz: unknown) {
       apontar()
       if (toque && !chegou('onTouchEnd')) return
       if (chegou('onMouseDown')) foco = n.lugar
+      for (const escuta of escutasDoClique) escuta({ target: { closest: () => (n.tipo === 'button' ? naPagina(n) : null) } })
       if (chegou('onClick') && n.props.type === 'submit') this.enviar(n)
     },
     /**
@@ -353,10 +368,12 @@ export function montarTela(raiz: unknown) {
     get escolhas(): number {
       return escolhas
     },
-    /** O texto do que a tela trouxe para a parte visível (o `scrollIntoView()` de um ref), na ordem. */
-    get trazidos(): string[] {
-      return [...trazidos]
+    /** O que a tela rolou sozinha, na ordem: quanto (o `scrollBy()` do `main`) ou até onde (o `scrollIntoView()` de um ref). */
+    get rolagens(): string[] {
+      return [...rolagens]
     },
+    /** Diz onde cada elemento está na janela. */
+    porNaJanela: (lugar: typeof onde) => void (onde = lugar),
     /** Desenha de novo: mudou algo de fora do React (o endereço da página, por exemplo). */
     redesenhar: pedirDesenho,
     desmontar() {

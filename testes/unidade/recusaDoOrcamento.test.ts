@@ -1,6 +1,7 @@
 // A recusa ao salvar o orçamento (issue #263): no celular, a mensagem aparecia só no alto da página, fora da tela de quem tocou no
-// botão, no fim dos cartões. Agora ela fica logo acima do botão, como em Conferir a diretoria, uma vez só (um alerta), e o alto não
-// guarda a mensagem de antes. O que dá certo continua no alto. O teste monta a tela de verdade no React de mentira
+// botão, no fim dos cartões. Agora ela fica depois do botão, na peça que o Meu perfil já usa (`MensagemNoCartao`, #181), uma vez só
+// (um alerta), e o alto não guarda a mensagem de antes. Quem foi para outro ponto no meio do envio não é puxado de volta: a mensagem
+// fica à vista embaixo, onde a pessoa estiver. O que dá certo continua no alto. O teste monta a tela de verdade no React de mentira
 // (apoio/reactDeMentira.ts), com o alto da página como no Financeiro. Rodar: npm test
 
 import assert from 'node:assert/strict'
@@ -72,27 +73,49 @@ describe('#263: a recusa ao salvar o orçamento aparece junto do botão', () => 
   const dizer = (n: No | string): string => (typeof n === 'string' ? n : n.filhos.map(dizer).join(''))
   const alertas = () => tela.achar((n) => n.props.role === 'alert').map(dizer)
   const alto = () => tela.achar((n) => n.props['aria-label'] === 'alto').map(dizer)[0]
-  /** O que vem logo antes do bloco do botão "Salvar o orçamento", na mesma altura da página. */
-  const acimaDoBotao = () => {
-    const pai = tela.achar((n) => n.filhos.some((f) => typeof f !== 'string' && f.props.className === 'acoes'))[0]
-    const antes = pai.filhos[pai.filhos.findIndex((f) => typeof f !== 'string' && f.props.className === 'acoes') - 1]
-    return typeof antes !== 'string' && antes.props.role === 'alert' ? dizer(antes) : null
+  /** A mensagem que fica à vista embaixo: logo depois do botão "Salvar o orçamento" e na mesma caixa dos cartões, que é até onde ela acompanha a tela. */
+  const juntoDoBotao = () => {
+    const [pai] = tela.achar((n) => n.filhos.some((f) => typeof f !== 'string' && f.props.className === 'acoes'))
+    assert.ok(pai.filhos.some((f) => typeof f !== 'string' && f.props['aria-label'] === 'Despesas previstas'), 'na caixa dos cartões')
+    const depois = pai.filhos[pai.filhos.findIndex((f) => typeof f !== 'string' && f.props.className === 'acoes') + 1]
+    return depois && typeof depois !== 'string' && depois.props.className === 'mensagem-no-cartao' ? dizer(depois) || null : null
   }
+  /** O botão a esta altura da janela, que rola com a página, e a mensagem no pé dela (690 a 790). */
+  const porBotaoEm = (top: number) =>
+    tela.porNaJanela((n) => {
+      const rolou = tela.rolagens.reduce((soma, r) => soma + Number(r), 0)
+      return n.tipo === 'button' ? { top: top - rolou, bottom: top + 45 - rolou } : { top: 690, bottom: 790 }
+    })
 
-  it('recusado pelo banco: a mensagem fica logo acima do botão, uma vez só, e não no alto', async () => {
+  it('recusado pelo banco: a mensagem fica junto do botão, uma vez só, e não no alto', async () => {
     await tocar('Salvar o orçamento')
-    assert.deepEqual([acimaDoBotao(), alertas(), alto()], [RECUSA, [RECUSA], ''])
+    assert.deepEqual([juntoDoBotao(), alertas(), alto()], [RECUSA, [RECUSA], ''])
   })
 
-  it('a cada recusa, e só nela, o botão vem para a parte visível, com a mensagem logo acima: ela empurra o botão', async () => {
+  it('a cada recusa, e só nela, a tela rola o que falta para a mensagem não cobrir o botão', async () => {
+    porBotaoEm(750)
     recusar = false
     await tocar('Salvar o orçamento')
-    assert.deepEqual(tela.trazidos, [])
+    assert.deepEqual(tela.rolagens, [])
     recusar = true
     await tocar('Salvar o orçamento')
-    assert.deepEqual(tela.trazidos, ['Salvar o orçamento'])
-    await tocar('Salvar o orçamento')
-    assert.deepEqual(tela.trazidos, ['Salvar o orçamento', 'Salvar o orçamento'])
+    assert.deepEqual(tela.rolagens, ['105'])
+  })
+
+  it('quem rolou para longe no meio do envio não é puxado de volta: a mensagem fica à vista embaixo', async () => {
+    porBotaoEm(750)
+    tela.clicar(tela.botao('Salvar o orçamento'), { toque: true })
+    porBotaoEm(1900)
+    await esperar()
+    assert.deepEqual([tela.rolagens, juntoDoBotao()], [[], RECUSA])
+  })
+
+  it('quem foi para um campo no meio do envio também não: a tela não rola debaixo de quem digita', async () => {
+    porBotaoEm(750)
+    tela.clicar(tela.botao('Salvar o orçamento'), { toque: true })
+    tela.clicar(tela.achar((n) => n.tipo === 'input')[0], { toque: true })
+    await esperar()
+    assert.deepEqual([tela.rolagens, juntoDoBotao()], [[], RECUSA])
   })
 
   it('salvo e depois recusado: o alto não continua dizendo que salvou, também com um valor inválido', async () => {
@@ -107,7 +130,7 @@ describe('#263: a recusa ao salvar o orçamento aparece junto do botão', () => 
       await esperar()
       await tocar('Salvar o orçamento')
       assert.deepEqual([alto(), alertas().length], ['', 1], valor)
-      assert.match(acimaDoBotao() ?? '', valor === '10,00' ? /O banco recusou/ : /^Valor inválido em "Energia"/)
+      assert.match(juntoDoBotao() ?? '', valor === '10,00' ? /O banco recusou/ : /^Valor inválido em "Energia"/)
     }
   })
 
@@ -115,7 +138,7 @@ describe('#263: a recusa ao salvar o orçamento aparece junto do botão', () => 
     await tocar('Salvar o orçamento')
     recusar = false
     await tocar('Salvar o orçamento')
-    assert.deepEqual([alertas(), acimaDoBotao()], [[], null])
+    assert.deepEqual([alertas(), juntoDoBotao()], [[], null])
     assert.match(alto(), /^Orçamento .+ salvo\.$/)
   })
 
@@ -123,6 +146,6 @@ describe('#263: a recusa ao salvar o orçamento aparece junto do botão', () => 
     await tocar('Salvar o orçamento')
     await tocar('Mandar para a assembleia')
     await tocar('Confirmar e mandar')
-    assert.deepEqual([alertas(), alto(), acimaDoBotao()], [[RECUSA], RECUSA, null])
+    assert.deepEqual([alertas(), alto(), juntoDoBotao()], [[RECUSA], RECUSA, null])
   })
 })
