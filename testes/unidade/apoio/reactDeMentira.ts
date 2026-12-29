@@ -147,8 +147,8 @@ type Elemento = { type: unknown; key?: string | null; props: Record<string, unkn
  * sai quando some da tela. O foco do teclado segue as regras do navegador: vai para quem é tocado, para quem aparece com
  * `autoFocus` e para quem recebe o `focus()` de um ref (só o que o navegador foca: o botão, o campo e o link, não
  * desligados, e o resto só com `tabIndex`); perde-se quando o elemento sai da tela ou fica desligado. O `document` de
- * mentira só tem o `activeElement` (com o `tagName`, o `focus()` e quem escuta a tecla), o `body` e os eventos (a aba fica
- * sempre à vista).
+ * mentira só tem o `activeElement` (com o `tagName`, o `focus()`, quem escuta a tecla e o `:focus-visible`: se a pessoa veio pelo
+ * teclado), o `body` e os eventos (o `keydown` e o `pointerdown` de quem usa a tela; a aba fica sempre à vista).
  */
 export function montarTela(raiz: unknown) {
   const instancias = new Map<string, Instancia>()
@@ -229,6 +229,8 @@ export function montarTela(raiz: unknown) {
   }
 
   const corpo = {}
+  /** o último foi o teclado, e não o mouse ou o toque: é o que o navegador olha no `:focus-visible` de um botão */
+  let doTeclado = false
   /** quem escuta a tecla num elemento, fora do React (o `addEventListener`) */
   const escutas = new Map<string, Set<(e: object) => void>>()
   function elementoComFoco() {
@@ -237,6 +239,7 @@ export function montarTela(raiz: unknown) {
     return {
       lugar,
       tagName: String(todos(tela).find((n) => n.lugar === lugar)?.tipo).toUpperCase(),
+      matches: (seletor: string) => seletor === ':focus-visible' && doTeclado,
       focus: () => void (todos(tela).some((n) => n.lugar === lugar && focavel(n)) && (foco = lugar)),
       addEventListener: (_: string, escuta: (e: object) => void) => void escutas.set(lugar, (escutas.get(lugar) ?? new Set()).add(escuta)),
     }
@@ -249,6 +252,14 @@ export function montarTela(raiz: unknown) {
   })
   Object.defineProperty(globalThis, 'document', { configurable: true, value: documento })
   desenhar()
+  const apertar = (key: string) => {
+    doTeclado = true
+    documento.dispatchEvent(Object.assign(new Event('keydown'), { key }))
+  }
+  const apontar = () => {
+    doTeclado = false
+    documento.dispatchEvent(new Event('pointerdown'))
+  }
 
   const nome = (n: No) => String(n.props['aria-label'] ?? texto(n)).trim()
   const achar = (serve: (n: No) => boolean) => todos(tela).filter(serve)
@@ -278,6 +289,7 @@ export function montarTela(raiz: unknown) {
     tocar(n: No) {
       if (n.props.disabled) throw new Error(`"${nome(n)}" está desligado.`)
       foco = n.lugar
+      apertar('Enter')
       if (n.props.onClick) disparar(n, 'onClick', { detail: 0 })
       if (!n.props.onClick || n.props.type === 'submit') this.enviar(n)
     },
@@ -296,6 +308,7 @@ export function montarTela(raiz: unknown) {
         if (!parado && n.props[evento]) disparar(n, evento, e)
         return !impedido
       }
+      apontar()
       if (toque && !chegou('onTouchEnd')) return
       if (chegou('onMouseDown')) foco = n.lugar
       if (chegou('onClick') && n.props.type === 'submit') this.enviar(n)
@@ -317,6 +330,13 @@ export function montarTela(raiz: unknown) {
       if (envia?.props.onClick) disparar(envia, 'onClick', { detail: 0 })
       this.enviar(n)
     },
+    /** Clica num ponto da página que não recebe o foco (um texto, o fundo). */
+    clicarFora() {
+      apontar()
+      foco = null
+    },
+    /** Aperta uma tecla que não envia nada (as setas e o Tab de quem sai andando pela página). */
+    apertar,
     escrever: (n: No, valor: string) => disparar(n, 'onChange', { target: { value: valor } }),
     /** Envia o formulário, ou o que tem `de` dentro, se a tela tem mais de um (o `required` fica por conta do teste). */
     enviar: (de?: No) => disparar(um('o formulário', achar((n) => n.tipo === 'form' && (!de || todos(n.filhos).includes(de)))), 'onSubmit'),
