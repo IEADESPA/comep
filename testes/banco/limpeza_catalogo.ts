@@ -164,7 +164,7 @@ export const FICA: Grupo[] = [
       pedidos_associacao_itens: 'item situacao motivo conferido_em',
       pedidos_correcao: 'situacao respondido_em campo',
       pedidos_troca_igreja: 'igreja_informada funcao a_partir_de situacao motivo_recusa decidido_em',
-      perfis_acesso: 'perfil motivo motivo_retirada',
+      perfis_acesso: 'perfil motivo motivo_retirada valido_ate motivo_data data_antes_da_saida guardada_desde',
     },
   },
   {

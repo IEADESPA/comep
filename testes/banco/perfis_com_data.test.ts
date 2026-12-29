@@ -14,8 +14,8 @@ import { aplicarMigracao, como, criarBanco, criarUsuario, darPerfil, erroComCodi
 
 const SEM_PERMISSAO = '42501'
 const BLOQUEADO = 'P0001'
-const MIGRACAO = '20261223160000'
-const ROTINA = '20261223161000'
+const MIGRACAO = '20261228220000'
+const ROTINA = '20261228221000'
 
 /** O dia de hoje em Parauapebas, mais `n` dias (AAAA-MM-DD). */
 const dia = (n: number, de = hojeEmBelem()) => {

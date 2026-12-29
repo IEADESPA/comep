@@ -82,6 +82,7 @@ returns text
 language sql
 immutable
 set search_path = ''
+set timezone to 'America/Belem'
 as $$
   select case p_cargo
            when 'presidente' then 'presidente'
@@ -102,6 +103,7 @@ returns date
 language sql
 stable
 set search_path = ''
+set timezone to 'America/Belem'
 as $$
   select coalesce(
     (select max(interno.fim_efetivo(m)) from public.mandatos m
@@ -114,6 +116,7 @@ returns date
 language sql
 stable
 set search_path = ''
+set timezone to 'America/Belem'
 as $$
   select interno.fim_do_mandato_da_diretoria(p_dia, (select c.fim_mandato from public.config_credencial c where c.id));
 $$;
@@ -124,6 +127,7 @@ returns date
 language sql
 stable
 set search_path = ''
+set timezone to 'America/Belem'
 as $$
   select coalesce(interno.fim_do_mandato_da_diretoria(p_dia), (p_dia + interval '1 year')::date);
 $$;
@@ -134,6 +138,7 @@ returns boolean
 language sql
 stable
 set search_path = ''
+set timezone to 'America/Belem'
 as $$
   select exists (
     select 1 from public.mandatos m
@@ -148,6 +153,7 @@ returns boolean
 language sql
 stable
 set search_path = ''
+set timezone to 'America/Belem'
 as $$
   select exists (
     select 1 from public.mandatos m
@@ -161,6 +167,7 @@ returns boolean
 language sql
 stable
 set search_path = ''
+set timezone to 'America/Belem'
 as $$
   select exists (
     select 1
@@ -180,6 +187,7 @@ returns uuid
 language sql
 stable
 set search_path = ''
+set timezone to 'America/Belem'
 as $$
   with quem as (
     select pa.id, pa.criado_em, coalesce(pa.valido_ate >= p_dia, true) as na_data
@@ -208,6 +216,7 @@ returns uuid
 language sql
 stable
 set search_path = ''
+set timezone to 'America/Belem'
 as $$
   select interno.presidencia_guardada(p_dia) where not interno.alguem_preside_pelo_cargo(p_dia);
 $$;
@@ -218,6 +227,7 @@ returns boolean
 language sql
 stable
 set search_path = ''
+set timezone to 'America/Belem'
 as $$
   select p_perfil.arquivado_em is null
      and (p_perfil.valido_ate is null
@@ -236,6 +246,7 @@ returns boolean
 language sql
 stable security definer
 set search_path = ''
+set timezone to 'America/Belem'
 as $$
   select exists (
     select 1
@@ -270,6 +281,7 @@ returns text[]
 language sql
 stable security definer
 set search_path = ''
+set timezone to 'America/Belem'
 as $$
   select coalesce(array_agg(distinct x.perfil::text order by x.perfil::text), '{}')
   from (
@@ -297,6 +309,7 @@ returns uuid[]
 language sql
 stable security definer
 set search_path = ''
+set timezone to 'America/Belem'
 as $$
   select coalesce(array_agg(distinct pa.pessoa_id), '{}')
   from public.perfis_acesso pa
@@ -310,6 +323,7 @@ returns uuid[]
 language sql
 stable security definer
 set search_path = ''
+set timezone to 'America/Belem'
 as $$
   select coalesce(array_agg(distinct x.pessoa_id), '{}')
   from (
@@ -334,6 +348,7 @@ returns table(pessoa_id uuid, nome text)
 language plpgsql
 stable security definer
 set search_path = ''
+set timezone to 'America/Belem'
 as $$
 begin
   if not (select interno.tenho_perfil('conselho_fiscal', 'tesouraria', 'presidencia')) then
@@ -364,6 +379,7 @@ returns boolean
 language sql
 stable security definer
 set search_path = ''
+set timezone to 'America/Belem'
 as $$
   select exists (
     select 1 from public.perfis_acesso pa
@@ -383,6 +399,7 @@ returns text
 language sql
 stable
 set search_path = ''
+set timezone to 'America/Belem'
 as $$
   select coalesce(
     (select case m.cargo
@@ -411,6 +428,7 @@ returns uuid[]
 language sql
 stable security definer
 set search_path = ''
+set timezone to 'America/Belem'
 as $$
   select coalesce(array_agg(distinct pa.pessoa_id), '{}')
   from public.perfis_acesso pa
@@ -423,6 +441,7 @@ create or replace function interno.validar_mandato()
 returns trigger
 language plpgsql
 set search_path = ''
+set timezone to 'America/Belem'
 as $$
 declare
   v_fim date := interno.fim_efetivo(new);
@@ -491,6 +510,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
+set timezone to 'America/Belem'
 as $$
 begin
   if old.perfil = 'presidencia' and old.arquivado_em is null and new.arquivado_em is not null then
@@ -522,6 +542,7 @@ returns void
 language plpgsql
 stable
 set search_path = ''
+set timezone to 'America/Belem'
 as $$
 declare
   v_maxima date := interno.data_maxima_do_perfil(current_date);
@@ -541,6 +562,7 @@ create function interno.arquivar_perfil_vencido(p_perfil public.perfis_acesso)
 returns void
 language plpgsql
 set search_path = ''
+set timezone to 'America/Belem'
 as $$
 declare
   v_motivo text;
@@ -569,6 +591,7 @@ returns uuid
 language plpgsql
 security definer
 set search_path = ''
+set timezone to 'America/Belem'
 as $$
 declare
   v_eu     uuid := (select interno.minha_pessoa_id());
@@ -644,7 +667,7 @@ end;
 $$;
 
 create function public.dar_perfil(p_pessoa_id uuid, p_perfil public.perfil_acesso, p_motivo text, p_ate date default null)
-returns uuid language sql security invoker set search_path = '' as $$
+returns uuid language sql security invoker set search_path = '' set timezone to 'America/Belem' as $$
   select interno.dar_perfil(p_pessoa_id, p_perfil, p_motivo, p_ate);
 $$;
 
@@ -653,6 +676,7 @@ returns void
 language plpgsql
 security definer
 set search_path = ''
+set timezone to 'America/Belem'
 as $$
 declare
   v_eu     uuid := (select interno.minha_pessoa_id());
@@ -700,7 +724,7 @@ end;
 $$;
 
 create function public.mudar_data_do_perfil(p_perfil_id uuid, p_ate date, p_motivo text)
-returns void language sql security invoker set search_path = '' as $$
+returns void language sql security invoker set search_path = '' set timezone to 'America/Belem' as $$
   select interno.mudar_data_do_perfil(p_perfil_id, p_ate, p_motivo);
 $$;
 
@@ -710,6 +734,7 @@ returns void
 language plpgsql
 security definer
 set search_path = ''
+set timezone to 'America/Belem'
 as $$
 declare
   v_motivo text := nullif(interno.sem_invisiveis(p_motivo), '');
@@ -755,6 +780,7 @@ returns void
 language plpgsql
 security definer
 set search_path = ''
+set timezone to 'America/Belem'
 as $$
 declare
   v_saida date := coalesce(p_mandato.encerrado_em, p_mandato.fim);
@@ -792,6 +818,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
+set timezone to 'America/Belem'
 as $$
 begin
   perform interno.dar_os_7_dias(new, current_date);
@@ -803,7 +830,7 @@ $$;
 create trigger dar_os_7_dias_ao_encerrar
   after update of encerrado_em on public.mandatos
   for each row
-  when (old.encerrado_em is null and new.encerrado_em <= current_date and new.arquivado_em is null)
+  when (old.encerrado_em is null and new.encerrado_em <= interno.hoje_comep() and new.arquivado_em is null)
   execute function interno.ao_encerrar_mandato();
 
 -- Quem deixou o cargo antes desta migração continua como está: nada muda no dia da publicação
@@ -819,6 +846,7 @@ returns integer
 language plpgsql
 security definer
 set search_path = ''
+set timezone to 'America/Belem'
 as $$
 declare
   -- o último dia para a presidência marcar a data de quem não tem (P9)
@@ -970,6 +998,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
+set timezone to 'America/Belem'
 as $$
 declare
   v_dia    constant date := greatest(current_date, date '2027-02-01'); -- quando o sem data ganha a data
@@ -1003,6 +1032,7 @@ language plpgsql
 stable
 security definer
 set search_path = ''
+set timezone to 'America/Belem'
 as $$
 declare
   c_marcar_ate constant date := date '2027-01-31';
@@ -1047,7 +1077,7 @@ end;
 $$;
 
 create function public.prazos_dos_perfis()
-returns jsonb language sql stable security invoker set search_path = '' as $$
+returns jsonb language sql stable security invoker set search_path = '' set timezone to 'America/Belem' as $$
   select interno.prazos_dos_perfis();
 $$;
 

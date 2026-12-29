@@ -1,8 +1,8 @@
 -- =====================================================================
 -- A rotina do dia cuida dos perfis com data (issue #102)
 --
--- interno.gerar_avisos_do_dia_em é a de 20261221140000_avisos_atrasados.sql, com só duas mudanças: a chamada de
--- interno.cuidar_dos_perfis (20261223160000) e o texto do lembrete de 31/01/2027, que agora pede a data de quem está sem.
+-- interno.gerar_avisos_do_dia_em é a de 20261221140000_avisos_atrasados.sql, com só duas mudanças (e o fuso, da #209): a chamada de
+-- interno.cuidar_dos_perfis (20261228220000) e o texto do lembrete de 31/01/2027, que agora pede a data de quem está sem.
 -- O create or replace guarda as permissões. Nenhuma tabela nem dado muda aqui.
 -- =====================================================================
 
@@ -11,6 +11,7 @@ returns integer
 language plpgsql
 security definer
 set search_path = ''
+set timezone to 'America/Belem'
 as $$
 declare
   -- o dia em que a presidência revê os perfis dados à mão (o mesmo de src/utilitarios/perfisAMao.ts)

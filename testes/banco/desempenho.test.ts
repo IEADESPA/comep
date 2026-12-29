@@ -30,7 +30,7 @@ const atributos = async (db: PGlite, funcao: string) =>
     )
   ).rows[0]
 
-/** Quem gera o dia pega duas: a dos avisos e, desde a 20261223161000 (#102), a dos perfis de acesso, que também vencem na rotina. */
+/** Quem gera o dia pega duas: a dos avisos e, desde a 20261228221000 (#102), a dos perfis de acesso, que também vencem na rotina. */
 const TRAVAS_DA_GERACAO = 2
 
 describe('Desempenho — o sino não pega a trava dos avisos do dia quando o dia já foi gerado', () => {
