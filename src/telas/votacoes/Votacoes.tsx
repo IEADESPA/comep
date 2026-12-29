@@ -614,25 +614,28 @@ function AcoesDeQuemOrganiza({
           />
         )}
       </div>
-      <details className="acao-recolhida">
-        <summary>Cancelar</summary>
-        <form
-          className="form-linha"
-          aria-label="Cancelar a votação"
-          onSubmit={(e) => {
-            e.preventDefault()
-            void umaVez(async () => aoConcluir(await cancelarVotacao(v.id, motivo), 'Votação cancelada.'))
-          }}
-        >
-          <label>
-            Motivo *
-            <input required minLength={3} maxLength={500} value={motivo} onChange={(e) => setMotivo(e.target.value)} />
-          </label>
-          <button type="submit" className="botao botao-perigo" disabled={enviando}>
-            Cancelar a votação
-          </button>
-        </form>
-      </details>
+      {/* terminado o prazo, o resultado já aparece: não se cancela mais, só se encerra */}
+      {!r.fechada && (
+        <details className="acao-recolhida">
+          <summary>Cancelar</summary>
+          <form
+            className="form-linha"
+            aria-label="Cancelar a votação"
+            onSubmit={(e) => {
+              e.preventDefault()
+              void umaVez(async () => aoConcluir(await cancelarVotacao(v.id, motivo), 'Votação cancelada.'))
+            }}
+          >
+            <label>
+              Motivo *
+              <input required minLength={3} maxLength={500} value={motivo} onChange={(e) => setMotivo(e.target.value)} />
+            </label>
+            <button type="submit" className="botao botao-perigo" disabled={enviando}>
+              Cancelar a votação
+            </button>
+          </form>
+        </details>
+      )}
     </section>
   )
 }

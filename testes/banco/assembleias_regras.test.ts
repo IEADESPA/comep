@@ -294,6 +294,25 @@ describe('#109: as regras das votações e da presença', () => {
       }
     })
   })
+
+  describe('o resultado que já pode ser visto não se cancela', () => {
+    it('com o prazo vencido, só dá para encerrar; antes dele, cancela', async () => {
+      const fecha_em = new Date(Date.now() + 3_600_000).toISOString()
+      const v = await c.abrir({ fecha_em, secreta: false })
+      await c.votos(v, 'CC')
+      await c.vencerPrazo(v)
+      for (const quem of [c.u.secretaria, c.u.presidencia]) {
+        await assert.rejects(c.chamar(quem, "select public.cancelar_votacao($1, 'Não gostei do resultado')", [v]), BLOQUEADO)
+      }
+      assert.deepEqual(placar(await c.encerrar(v)), [0, 2, 0])
+      await assert.rejects(c.chamar(c.u.secretaria, "select public.cancelar_votacao($1, 'Não gostei do resultado')", [v]), BLOQUEADO)
+
+      const noPrazo = await c.abrir({ fecha_em })
+      await c.votos(noPrazo, 'F')
+      await c.chamar(c.u.secretaria, "select public.cancelar_votacao($1, 'Pergunta mal feita')", [noPrazo])
+      assert.equal((await c.resultado(c.m[6], noPrazo)).aprovada, null)
+    })
+  })
 })
 
 describe('#109: a decisão que já existia quando a migração chega', () => {

@@ -2,6 +2,7 @@
 --   1. No voto aberto, ninguém vê os votos antes do fim (regra 2 de 22/12/2026, docs/gestao/MUDANCAS.md).
 --   2. Encerrar a votação não trava quando quem já votou deixa de estar entre os presentes em dia.
 --   3. No voto secreto com menos de 5 votos, aparece só "aprovado" ou "não aprovado" (regra 1 de 22/12/2026).
+--   4. O resultado que já pode ser visto não se cancela.
 -- O módulo continua em "Em breve". Cada função parte da versão que vale hoje e já leva o fuso de Parauapebas (a regra da #209).
 -- Nenhum voto muda. A volta (o plano de volta do PR) é uma migração nova.
 
@@ -392,3 +393,32 @@ as $$ select * from interno.placares_para_a_ata(p_encontro_id); $$;
 revoke all on function interno.placares_para_a_ata(uuid) from public;
 revoke all on function public.placares_para_a_ata(uuid) from public, anon;
 grant execute on function interno.placares_para_a_ata(uuid), public.placares_para_a_ata(uuid) to authenticated;
+
+
+-- ---------------------------------------------------------------------
+-- 4. O resultado que já pode ser visto não se cancela
+-- ---------------------------------------------------------------------
+create or replace function interno.cancelar_votacao(p_id uuid, p_motivo text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+set timezone to 'America/Belem'
+as $$
+begin
+  if not interno.organizo_votacoes() then
+    raise exception 'Só a secretaria ou a presidência cancelam as votações.' using errcode = '42501';
+  end if;
+  if coalesce(length(trim(p_motivo)), 0) < 3 then
+    raise exception 'Diga o motivo do cancelamento.' using errcode = 'P0001';
+  end if;
+  if exists (select 1 from public.votacoes where id = p_id and arquivado_em is null and situacao = 'aberta' and fecha_em <= now()) then
+    raise exception 'O prazo para votar terminou, e o resultado já aparece: não dá mais para cancelar. Encerre a votação.' using errcode = 'P0001';
+  end if;
+  update public.votacoes set situacao = 'cancelada', motivo_cancelamento = trim(p_motivo)
+  where id = p_id and arquivado_em is null and situacao in ('rascunho', 'aberta');
+  if not found then
+    raise exception 'Só se cancela uma votação em preparo ou aberta.' using errcode = 'P0001';
+  end if;
+end;
+$$;

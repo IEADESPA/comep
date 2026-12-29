@@ -181,4 +181,13 @@ describe('as votações na tela (#109)', () => {
       }
     })
   })
+
+  describe('o Cancelar da votação', () => {
+    it('some quando o prazo vence, e o Encerrar fica', () => {
+      const noPrazo = detalhe({ situacao: 'aberta' }, resultado({ fechada: false, aprovada: null }))
+      assert.ok(noPrazo.includes('Cancelar a votação') && noPrazo.includes('Encerrar'), noPrazo)
+      const vencida = detalhe({ situacao: 'aberta', fecha_em: '2026-12-29T15:10:00Z' }, resultado({ placar_reservado: true }))
+      assert.ok(!vencida.includes('Cancelar') && vencida.includes('Encerrar'), vencida)
+    })
+  })
 })
