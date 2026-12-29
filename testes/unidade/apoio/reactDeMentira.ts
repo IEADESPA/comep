@@ -159,6 +159,8 @@ export function montarTela(raiz: unknown) {
   let foco: string | null = null
   /** quantas vezes a escolha do arquivo abriu */
   let escolhas = 0
+  /** o que a tela trouxe para a parte visível (o `scrollIntoView()` de um ref), na ordem */
+  const trazidos: string[] = []
   let pedido = true
   let montada = true
 
@@ -221,7 +223,7 @@ export function montarTela(raiz: unknown) {
       for (const n of nos) if (n.props.ref && !lugares.has(n.lugar)) (n.props.ref as { current: unknown }).current = null
       nos = agora
       for (const n of agora) {
-        if (n.props.ref) (n.props.ref as { current: unknown }).current = { focus: () => void (focavel(n) && (foco = n.lugar)), scrollIntoView() {}, click: () => clicarPeloRef(n), showModal() {}, close() {} }
+        if (n.props.ref) (n.props.ref as { current: unknown }).current = { focus: () => void (focavel(n) && (foco = n.lugar)), scrollIntoView: () => void trazidos.push(texto(n)), click: () => clicarPeloRef(n), showModal() {}, close() {} }
         if (n.props.autoFocus && !antes.has(n.lugar)) foco = n.lugar
       }
       for (const instancia of ordem.values()) for (const efeito of instancia.efeitos.splice(0)) efeito()
@@ -350,6 +352,10 @@ export function montarTela(raiz: unknown) {
     /** Quantas vezes a escolha do arquivo abriu (pelo `click()` de um ref). */
     get escolhas(): number {
       return escolhas
+    },
+    /** O texto do que a tela trouxe para a parte visível (o `scrollIntoView()` de um ref), na ordem. */
+    get trazidos(): string[] {
+      return [...trazidos]
     },
     /** Desenha de novo: mudou algo de fora do React (o endereço da página, por exemplo). */
     redesenhar: pedirDesenho,

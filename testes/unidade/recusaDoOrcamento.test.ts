@@ -84,6 +84,17 @@ describe('#263: a recusa ao salvar o orçamento aparece junto do botão', () => 
     assert.deepEqual([acimaDoBotao(), alertas(), alto()], [RECUSA, [RECUSA], ''])
   })
 
+  it('a cada recusa, e só nela, o botão vem para a parte visível, com a mensagem logo acima: ela empurra o botão', async () => {
+    recusar = false
+    await tocar('Salvar o orçamento')
+    assert.deepEqual(tela.trazidos, [])
+    recusar = true
+    await tocar('Salvar o orçamento')
+    assert.deepEqual(tela.trazidos, ['Salvar o orçamento'])
+    await tocar('Salvar o orçamento')
+    assert.deepEqual(tela.trazidos, ['Salvar o orçamento', 'Salvar o orçamento'])
+  })
+
   it('salvo e depois recusado: o alto não continua dizendo que salvou, também com um valor inválido', async () => {
     for (const valor of ['10,00', 'dez reais']) {
       recusar = false
