@@ -5,6 +5,7 @@
 --   4. O resultado que já pode ser visto não se cancela.
 --   5. A credencial vencida marca a presença, com o aviso a quem está na entrada (regra 3 de 22/12/2026).
 --   6. Cancelar a assembleia já convocada avisa quem recebeu a convocação.
+--   7. "Em dia na assembleia" é o que foi pago antes de ela começar (decisão 19, PROJETO.md, seção 11).
 -- O módulo continua em "Em breve". Cada função parte da versão que vale hoje e já leva o fuso de Parauapebas (a regra da #209).
 -- Nenhum voto muda. A volta (o plano de volta do PR) é uma migração nova.
 
@@ -506,5 +507,51 @@ begin
     v_nome || ' em ' || interno.dia_mes(new.inicio) || ', às ' || interno.hora_curta(new.inicio) || ', ' || new.local || '. Confirme a presença.',
     '/assembleias/' || new.id, 'encontro:' || new.id, false, coalesce(new.convocado_em, now()));
   return null;
+end;
+$$;
+
+
+-- ---------------------------------------------------------------------
+-- 7. Em dia na assembleia: pago antes de ela começar
+-- ---------------------------------------------------------------------
+create or replace function interno.em_dia_no_encontro(p_pessoa_id uuid, p_encontro_id uuid)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = ''
+set timezone to 'America/Belem'
+as $$
+declare
+  v_inicio timestamptz;
+  v_dia date;
+begin
+  select e.inicio into v_inicio from public.encontros e where e.id = p_encontro_id;
+  if not found then
+    return interno.esta_em_dia(p_pessoa_id);
+  end if;
+  v_dia := (v_inicio at time zone 'America/Belem')::date;
+  -- vencido até o dia da assembleia, inclusive (o anual vence no dia da AGO — pergunta 19)
+  return not exists (
+    select 1 from public.cobrancas c
+    where c.pessoa_id = p_pessoa_id and c.arquivado_em is null and c.vencimento <= v_dia
+      and (
+        (c.situacao = 'aberta' and not exists (
+          select 1 from public.informes_pagamento i
+          where i.cobranca_id = c.id and i.situacao = 'pendente' and i.arquivado_em is null
+            and (i.criado_em at time zone 'America/Belem')::date <= c.vencimento
+            and i.criado_em <= v_inicio
+        ))
+        -- paga: vale a data do pagamento. No próprio dia, que não traz a hora, conta o que a tesouraria registrou ou a pessoa
+        -- informou antes do começo, mesmo conferido depois (o informe que a tesouraria trocou pelo registro direto também)
+        or (c.situacao = 'paga' and (c.pago_em > v_dia or (
+          c.pago_em = v_dia and c.confirmado_em > v_inicio and not exists (
+            select 1 from public.informes_pagamento i
+            where i.cobranca_id = c.id and i.arquivado_em is null and i.criado_em <= v_inicio
+              and (i.situacao = 'confirmado' or (i.situacao = 'cancelado' and i.analisado_em = c.confirmado_em))
+          )
+        )))
+      )
+  );
 end;
 $$;

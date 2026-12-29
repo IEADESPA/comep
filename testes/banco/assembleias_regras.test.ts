@@ -388,6 +388,107 @@ describe('#109: as regras das votações e da presença', () => {
       assert.deepEqual(await avisos(rascunho), [])
     })
   })
+
+  describe('em dia na assembleia: pago antes de ela começar (decisão 19)', () => {
+    const emDia = async (pessoa: string, e: string) => (await c.um<{ r: boolean }>('select interno.em_dia_no_encontro($1, $2) as r', [pessoa, e])).r
+    const registrar = (cobranca: string, data: string) =>
+      c.chamar(c.u.tesouraria, `select public.registrar_pagamento($1, ${data}, 20, 'Dinheiro', null)`, [cobranca])
+    const quorum = (e: string) => c.valor<{ aptos: number; presentes_aptos: number }>(c.u.secretaria, 'select public.contagem_quorum($1) as r', [e])
+
+    it('o pagamento de hoje registrado depois do começo não faz votar nem mexe no quórum', async () => {
+      const a = await c.associado('Paga depois do começo')
+      const cobranca = await c.cobranca(a.pessoa, hojeEmBelem())
+      const { e, v } = await c.naAssembleia([0, 1])
+      await c.presente(e, a.pessoa)
+      const antes = await quorum(e)
+      await registrar(cobranca, 'current_date')
+      assert.equal(await emDia(a.pessoa, e), false)
+      assert.deepEqual(await quorum(e), antes)
+      await assert.rejects(c.votar(a.login, v, 'A favor'), SEM_PERMISSAO)
+      const lista = await c.valor<{ pessoa_id: string; em_dia: boolean }[]>(c.u.secretaria, 'select public.lista_presenca($1) as r', [e])
+      assert.equal(lista.find((l) => l.pessoa_id === a.pessoa)?.em_dia, false)
+      // para o resto do sistema, está em dia
+      assert.equal((await c.um<{ r: boolean }>('select interno.esta_em_dia($1) as r', [a.pessoa])).r, true)
+    })
+
+    it('vale a data do pagamento: o de ontem registrado depois do começo conta', async () => {
+      const a = await c.associado('Pagou ontem')
+      const cobranca = await c.cobranca(a.pessoa, hojeEmBelem())
+      const e = await c.encontro(61)
+      assert.equal(await emDia(a.pessoa, e), false)
+      await registrar(cobranca, 'current_date - 1')
+      assert.equal(await emDia(a.pessoa, e), true)
+    })
+
+    it('no dia da assembleia: conta o registrado ou o informado antes do começo, confirmado depois', async () => {
+      const e = await c.encontro(61)
+      const registrado = await c.associado('Registrado antes')
+      const r = await c.cobranca(registrado.pessoa, hojeEmBelem())
+      await registrar(r, 'current_date')
+      await c.db.query("update public.cobrancas set confirmado_em = now() - interval '90 minutes' where id = $1", [r])
+      assert.equal(await emDia(registrado.pessoa, e), true)
+
+      // informado antes do começo; a tesouraria confere, ou registra direto, só depois
+      for (const [nome, conferir] of [
+        ['Informou e foi conferido', (_: string, informe: string) => c.chamar(c.u.tesouraria, 'select public.analisar_informe($1, true, null)', [informe])],
+        ['Informou e foi registrado', (cobranca: string) => registrar(cobranca, 'current_date')],
+      ] as const) {
+        const a = await c.associado(nome)
+        const cobranca = await c.cobranca(a.pessoa, hojeEmBelem())
+        await c.chamar(a.login, "select public.informar_pagamento(array[$1]::uuid[], current_date, 'PIX', null, null)", [cobranca])
+        const informe = (await c.um<{ id: string }>("update public.informes_pagamento set criado_em = now() - interval '2 hours' where cobranca_id = $1 returning id", [cobranca])).id
+        await conferir(cobranca, informe)
+        assert.equal(await emDia(a.pessoa, e), true, nome)
+      }
+
+      // informado depois do começo: não conta, mesmo conferido
+      const tarde = await c.associado('Informou tarde')
+      const cobranca = await c.cobranca(tarde.pessoa, hojeEmBelem())
+      await c.chamar(tarde.login, "select public.informar_pagamento(array[$1]::uuid[], current_date, 'PIX', null, null)", [cobranca])
+      const informe = (await c.um<{ id: string }>('select id from public.informes_pagamento where cobranca_id = $1', [cobranca])).id
+      await c.chamar(c.u.tesouraria, 'select public.analisar_informe($1, true, null)', [informe])
+      assert.equal(await emDia(tarde.pessoa, e), false)
+    })
+
+    it('o informe recusado antes não vale como prova do pagamento feito depois', async () => {
+      const a = await c.associado('Recusado e pagou depois')
+      const e = await c.encontro(61)
+      const cobranca = await c.cobranca(a.pessoa, hojeEmBelem())
+      await c.db.query(
+        `insert into public.informes_pagamento (cobranca_id, pessoa_id, data_pagamento, valor, forma, situacao, motivo_recusa, criado_em)
+         values ($1, $2, current_date, 20, 'PIX', 'recusado', 'Comprovante ilegível', now() - interval '2 hours')`,
+        [cobranca, a.pessoa],
+      )
+      await registrar(cobranca, 'current_date')
+      assert.equal(await emDia(a.pessoa, e), false)
+    })
+
+    it('o pago num dia depois do da assembleia não conta para ela; o que vence depois dela não importa', async () => {
+      const a = await c.associado('Pagou no dia seguinte')
+      const ontem = await c.encontro(26 * 60)
+      const cobranca = await c.cobranca(a.pessoa, '2025-05-10')
+      await registrar(cobranca, 'current_date')
+      assert.equal(await emDia(a.pessoa, ontem), false)
+      assert.equal(await emDia(a.pessoa, await c.encontro(-24 * 60)), true, 'na próxima, está em dia')
+      const b = await c.associado('Vence depois')
+      await registrar(await c.cobranca(b.pessoa, hojeEmBelem()), 'current_date')
+      assert.equal(await emDia(b.pessoa, ontem), true)
+    })
+  })
+
+  it('toda função desta migração leva o caminho vazio e o fuso de Parauapebas (a regra da #209)', async () => {
+    const nomes = [
+      'aptos_da_votacao', 'resultado_votacao', 'placar_reservado', 'registrar_votacao_do_item', 'registrar_votacao', 'encerrar_votacao', 'placares_para_a_ata',
+      'cancelar_votacao', 'registrar_presenca_por_codigo', 'notificar_encontro', 'em_dia_no_encontro', 'mascarar_votos_na_auditoria',
+    ]
+    const { rows } = await c.db.query<{ f: string; certa: boolean }>(
+      `select p.oid::regprocedure::text as f, coalesce(p.proconfig @> array['search_path=""', 'TimeZone=America/Belem'], false) as certa from pg_proc p
+        where p.proname = any ($1) and (p.pronamespace = 'interno'::regnamespace or p.proname = 'placares_para_a_ata') order by 1`,
+      [nomes],
+    )
+    assert.equal(rows.length, nomes.length + 1)
+    assert.deepEqual(rows.filter((r) => !r.certa), [])
+  })
 })
 
 describe('#109: a decisão que já existia quando a migração chega', () => {
