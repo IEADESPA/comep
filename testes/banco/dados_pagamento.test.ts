@@ -40,11 +40,15 @@ describe('os dados para pagar (issue #182)', () => {
   const ler = (quem: string | null) => como(db, quem, async () => (await db.query<Dados>(`select ${COLUNAS} from public.dados_pagamento`)).rows)
   /** O que está gravado, com o instante da última mudança. */
   const gravado = async () => (await db.query<Dados & { visto: string }>(`select ${COLUNAS}, atualizado_em::text as visto from public.dados_pagamento`)).rows[0]
+  /** A mudança seguinte é sempre depois: no mesmo milissegundo (o relógio do PGlite), não haveria a primeira nem a última (#256). */
+  const passarOInstante = () => db.exec('do $$ begin while clock_timestamp() <= now() loop null; end loop; end $$')
   /** Como a tela: lê o que está gravado, muda os campos dados e salva. `viu` é o instante que a tela leu ao abrir. */
   const mudar = async (quem: string | null, dados: Partial<Dados>, viu?: string) => {
     const { visto, ...antes } = await gravado()
     const pedido = [viu ?? visto, ...Object.values({ ...antes, ...dados })]
-    return como(db, quem, async () => (await db.query<Dados>(`select ${COLUNAS} from public.salvar_dados_pagamento($1, $2, $3, $4, $5, $6, $7)`, pedido)).rows[0])
+    const salvos = await como(db, quem, async () => (await db.query<Dados>(`select ${COLUNAS} from public.salvar_dados_pagamento($1, $2, $3, $4, $5, $6, $7)`, pedido)).rows[0])
+    await passarOInstante()
+    return salvos
   }
   const avisos = async () =>
     (
@@ -86,6 +90,7 @@ describe('os dados para pagar (issue #182)', () => {
   beforeEach(async () => {
     const campos = Object.keys(VAZIO).map((c) => `${c} = null`)
     await db.exec(`update public.dados_pagamento set ${campos.join(', ')}`)
+    await passarOInstante()
   })
 
   it('nasce vazia, numa linha só', async () => {
