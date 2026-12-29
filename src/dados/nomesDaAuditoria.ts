@@ -97,6 +97,8 @@ export const AREAS: Record<string, AreaDaAuditoria> = {
   pedidos_correcao_anexos: { onde: 'Ministros', nome: 'Documentos dos pedidos de correção', coisa: 'o documento[ ({documento})] de um pedido de correção', criar: 'Enviou {}', quando: { apagado_em: 'Apagou o arquivo d{}, no prazo' } },
   codigos_acesso: { onde: 'Ministros', nome: 'Códigos de acesso', coisa: `o código de acesso${daPessoa}`, criar: 'Gerou {}', quando: { usado_em: 'Usou {}' } },
   tentativas_cpf: { onde: 'Ministros', nome: 'Tentativas de gravar o CPF', coisa: `uma tentativa de gravar o CPF${daPessoa}` },
+  ligacoes_cadastro: { onde: 'Ministros', nome: 'Contas ligadas a um cadastro', coisa: `a ligação de uma conta ao cadastro${daPessoa}`, criar: 'Preparou {}', quando: { ligado_em: 'Concluiu {}' } },
+  tentativas_codigo: { onde: 'Ministros', nome: 'Tentativas de usar um código', coisa: 'uma tentativa de usar um código' },
   numeracao_associados: { onde: 'Ministros', nome: 'Numeração dos associados', coisa: 'a numeração dos associados' },
 
   // ---------- as inscrições ----------
@@ -191,6 +193,7 @@ export const AREAS: Record<string, AreaDaAuditoria> = {
   recibos: { onde: 'Financeiro', nome: 'Recibos', coisa: (l) => `o recibo${l.numero && l.ano ? ` nº ${numeroDoRecibo(l as { numero: number; ano: number })}` : ''}[ de {nome}]`, criar: 'Emitiu {}', quando: daSituacao({ cancelado: 'Cancelou {}' }) },
   planos_contribuicao: { onde: 'Financeiro', nome: 'Planos de contribuição', coisa: `o plano de contribuição${daPessoa}` },
   geracoes_isentas: { onde: 'Financeiro', nome: 'Meses isentos por R$ 0,00', coisa: 'o primeiro dia com isentos[ de {exercicio}]' },
+  isencoes: { onde: 'Financeiro', nome: 'Quem não paga mensalidade', coisa: 'o período sem mensalidade[ de {pessoa_id}]' },
   reajustes_cobrancas: { onde: 'Financeiro', nome: 'Reajustes das mensalidades', coisa: 'o reajuste das mensalidades[ de {exercicio}]', criar: 'Aplicou {}' },
   cobrancas_reajustadas: { onde: 'Financeiro', nome: 'Mensalidades reajustadas', coisa: 'o reajuste de uma contribuição', criar: 'Reajustou uma contribuição[ de {valor_antes}][ para {valor_depois}]' },
   lancamentos: {
@@ -328,6 +331,15 @@ export const AREAS: Record<string, AreaDaAuditoria> = {
     criar: 'Fez {}',
     quando: daSituacao({ atendido: 'Atendeu {}', recusado: 'Não atendeu {}', desistiu: 'Desistiu d{}' }),
   },
+  limpeza_config: { onde: 'Privacidade', nome: 'Limpeza dos dados de quem saiu', coisa: 'a limpeza dos dados de quem saiu', unica: true },
+  limpezas_dados: { onde: 'Privacidade', nome: 'Dados apagados a pedido', coisa: `os dados${daPessoa}`, criar: 'Apagou, a pedido, {}' },
+  limpeza_guardas: {
+    onde: 'Privacidade',
+    nome: 'Dados guardados por um motivo da lei',
+    coisa: `a guarda dos dados${daPessoa}`,
+    criar: (l) => (l.pedido_id ? `Conferiu e soltou a exclusão recusada${daPessoa}` : 'Abriu {}'),
+    quando: { arquivado_em: 'Encerrou {}' },
+  },
   notificacoes: { onde: 'Avisos', nome: 'Avisos no sino', coisa: 'o aviso[ “{titulo}”][ a {pessoa_id}]', criar: 'Mandou {}', quando: { lida_em: 'Leu o aviso[ “{titulo}”]', push_enviado_em: 'Mandou ao celular {}' } },
   notificacao_preferencias: { onde: 'Avisos', nome: 'O que chega no celular', coisa: `as escolhas de avisos no celular${daPessoa}` },
   inscricoes_push: { onde: 'Avisos', nome: 'Aparelhos que recebem avisos', coisa: `os avisos no aparelho${daPessoa}`, criar: 'Ligou {}', quando: { arquivado_em: 'Desligou {}', 'arquivado_em=': 'Ligou de novo {}' } },
@@ -358,6 +370,7 @@ export const CAMPOS: Record<string, string> = {
   autor_id: 'o autor', responsavel_id: 'o responsável', solicitante_id: 'a pessoa que pediu', igreja_pedida_id: 'a igreja pedida', titulo_pedido_id: 'o título pedido', pedido_id: 'o pedido',
   conta_banco_id: 'a conta do banco', conta_dinheiro_id: 'a conta do dinheiro', exclusivo_igreja_id: 'a igreja do modelo', orcamento_encontro_id: 'a assembleia do orçamento',
   desligamento_pessoa_id: 'o associado do desligamento', jubilacao_pessoa_id: 'o associado da jubilação',
+  conta_pessoa_id: 'o cadastro da conta', em_maos: 'a marca de entrega em mãos',
   // as pessoas e os ministros
   cpf: 'o CPF', nome_mae: 'o nome da mãe', nome_pai: 'o nome do pai', foto_caminho: 'a foto', numero_registro: 'o número de registro', forma_admissao: 'a forma de entrada',
   admitido_em: 'a data de admissão', assembleia_data: 'a data da assembleia', assembleia_ata: 'a ata da assembleia', jubilado: 'a marca de jubilado', suspenso_em: 'a suspensão do título',
@@ -398,7 +411,7 @@ export const CAMPOS: Record<string, string> = {
   aprovada: 'a aprovação', desligamento_inciso: 'o motivo do desligamento', protocolada_em: 'a data do protocolo', anulada_em: 'a data da anulação', motivo_anulacao: 'o motivo da anulação',
   assinada_presidente_em: 'a assinatura da presidência', assinada_secretario_em: 'a assinatura da secretaria', assinada_presidente_cargo: 'o cargo de quem assinou pela presidência',
   assinada_secretario_cargo: 'o cargo de quem assinou pela secretaria', justificativa: 'a justificativa', pauta: 'a pauta', atingido_em: 'a data em que completou as assinaturas', retirada_em: 'a retirada da assinatura',
-  area: 'a área', encerrada_em: 'a data de encerramento', coordenador: 'a marca de coordenador', 'comissao_membros.ate': 'a data de saída', quem_vota: 'a regra de quem vota', secreta: 'a marca de voto secreto', max_escolhas: 'o número de escolhas',
+  area: 'a área', encerrada_em: 'a data de encerramento', coordenador: 'a marca de coordenador', 'comissao_membros.ate': 'a data de saída', 'isencoes.ate': 'o dia em que voltou a pagar', quem_vota: 'a regra de quem vota', secreta: 'a marca de voto secreto', max_escolhas: 'o número de escolhas',
   parcial_visivel: 'a marca de parcial à vista', fecha_em: 'o fim da votação', aberta_em: 'a data de abertura', aptos: 'a quantidade de aptos', votou_em: 'a hora do voto',
   // os eventos, o patrimônio e o mural
   orcamento: 'o orçamento', orcamento_aprovado_em: 'a data da aprovação do orçamento', orcamento_definido_em: 'a data do orçamento', inscricao: 'a marca de inscrição aberta', inscricao_publica: 'a marca de inscrição pelo site',
@@ -425,7 +438,8 @@ export const CAMPOS: Record<string, string> = {
   dado_sensivel: 'a autorização do dado sobre a fé', primeiro_em: 'a primeira vez', receber_whatsapp: 'os avisos pelo WhatsApp', aparecer_aniversariantes: 'a presença na lista de aniversariantes',
   responder_ate: 'o prazo da resposta', urgente: 'a marca de urgente', quando: 'a data do aviso', lida_em: 'a data da leitura', push_enviado_em: 'o envio ao celular', ativou_em: 'a data em que ligou os avisos',
   recusou_em: 'a data em que não quis os avisos', tipos_desligados: 'os avisos desligados', silencio_noite: 'o silêncio à noite', ultimo_envio_em: 'o último aviso enviado', motivo_arquivo: 'o motivo de parar',
-  ultimo_dia_gerado: 'o dia dos últimos avisos',
+  ultimo_dia_gerado: 'o dia dos últimos avisos', ligada: 'a limpeza ligada', por_dia: 'o máximo de pessoas por dia', marca: 'o banco em que ligou', ligada_em: 'a data em que ligou',
+  desistiu_em: 'a data em que voltou atrás', como_desistiu: 'a forma como a pessoa pediu para voltar atrás', situacao_antes: 'a situação de antes',
 }
 
 /**
@@ -437,7 +451,10 @@ export const SO_DO_SISTEMA = new Set([
   'falhas', 'push_tentativas', 'conta_no_atingimento', 'atingido_por', 'valor_anterior', 'valor_novo', 'opcoes', 'roteiro_atual', 'evento_inscricoes.origem', 'sistema',
   'transferencia_id', 'cobranca_id', 'lancamento_id', 'exclusivo_lancamento_id', 'vinculo_id', 'titulo_pessoa_id', 'termo_id', 'versao_id', 'modelo_id', 'documento_id', 'recompoe_id', 'substitui_id',
   'diretoria_id', 'deliberacao_id', 'pauta_id', 'reajuste_id', 'orcamento_id', 'balanco_id', 'mes_id', 'emprestimo_id', 'pedidos_associacao.associado_id', 'balancos.resumo',
-  'saida_mandato_id', 'saida_revista', 'data_antes_da_saida', 'guardada_desde', 'mandatos_encerrados_vistos.mandato_id', 'pedidos_correcao_anexos.pedido_id', 'pedido_age_assinaturas.pedido_id', 'notas_da_secretaria.pedido_id', 'ministros_a_ligar.pedido_id',
+  'saida_mandato_id', 'saida_revista', 'data_antes_da_saida', 'guardada_desde', 'mandatos_encerrados_vistos.mandato_id',
+  'pedidos_correcao_anexos.pedido_id', 'pedido_age_assinaturas.pedido_id', 'notas_da_secretaria.pedido_id', 'ministros_a_ligar.pedido_id',
+  'codigo_id', 'ligacoes_cadastro.divergencias',
+  'limpezas_dados.pedido_id', 'pedidos_titular.pedido_associacao_id', 'limpezas_dados.o_que', 'limpeza_guardas.pedido_id',
 ])
 export const escondido = (tabela: string, coluna: string) => SO_DO_SISTEMA.has(coluna) || SO_DO_SISTEMA.has(`${tabela}.${coluna}`) || coluna.endsWith('_por')
 
@@ -518,7 +535,7 @@ export const CODIGOS: Record<string, Record<string, string>> = {
   },
   'mudancas_igreja.papel': { preside: 'Preside a igreja', secretario: 'Secretário da igreja, com acesso' },
   'notas_da_secretaria.tipo': { recado: 'Recado', anotacao: 'Anotação interna' },
-  'notificacoes.tipo': { ...NOME_DO_TIPO_AVISO, pedido: 'Pedido de associação', recado: 'Recado da secretaria' },
+  'notificacoes.tipo': { ...NOME_DO_TIPO_AVISO, pedido: 'Pedido de associação', recado: 'Recado do COMEP' },
   'notificacao_preferencias.tipos_desligados': NOME_DO_TIPO_AVISO,
   'pedidos_age.situacao': SITUACAO_DO_PEDIDO_DE_AGE,
   'pedidos_associacao.situacao': NOME_DA_SITUACAO_PEDIDO,
@@ -528,6 +545,7 @@ export const CODIGOS: Record<string, Record<string, string>> = {
   'pedidos_correcao.situacao': SITUACAO_DA_CORRECAO,
   'pedidos_correcao_anexos.documento': NOME_DO_DOCUMENTO,
   'pedidos_correcao_anexos.papel': { prova: 'A prova do dado', ata: 'A ata que mudou o estatuto' },
+  'pedidos_titular.situacao_antes': NOME_DA_SITUACAO_PEDIDO,
   'pedidos_titular.situacao': { pendente: 'Esperando a secretaria', atendido: 'Atendido', recusado: 'Não atendido', desistiu: 'A pessoa desistiu do pedido' },
   'pedidos_titular.tipo': { exclusao: 'Exclusão dos dados', retirada: 'Retirada do consentimento' },
   'pedidos_troca_igreja.situacao': NOME_DA_SITUACAO_TROCA,
@@ -565,7 +583,7 @@ export const ARQUIVOS = new Set(['foto_caminho', 'foto_publica', 'comprovante_ca
  */
 export const LIGACOES: Record<string, string> = {
   pessoa_id: 'pessoas', autor_id: 'pessoas', responsavel_id: 'pessoas', solicitante_id: 'pessoas', desligamento_pessoa_id: 'pessoas', jubilacao_pessoa_id: 'pessoas',
-  quem_tem_id: 'pessoas', eleito_id: 'pessoas',
+  quem_tem_id: 'pessoas', eleito_id: 'pessoas', conta_pessoa_id: 'pessoas',
   igreja_id: 'igrejas', igreja_pedida_id: 'igrejas', exclusivo_igreja_id: 'igrejas',
   titulo_id: 'titulos_ministeriais', titulo_pedido_id: 'titulos_ministeriais', bairro_id: 'bairros', denominacao_id: 'denominacoes', categoria_id: 'categorias_financeiras',
   conta_id: 'contas_financeiras', conta_banco_id: 'contas_financeiras', conta_dinheiro_id: 'contas_financeiras', comissao_id: 'comissoes', item_id: 'patrimonio_itens', filial_id: 'igreja_filiais',
@@ -582,6 +600,6 @@ export const NOMES_ESCRITOS = [
 export const SO_NAS_AREAS: Record<string, string[]> = {
   autor_id: ['avisos', 'comissao_registros', 'pedidos_age'], responsavel_id: ['eventos', 'igreja_filiais'], solicitante_id: ['emprestimos'], associado_id: ['desligamentos'],
   desligamento_pessoa_id: ['deliberacoes', 'encontro_pauta'], jubilacao_pessoa_id: ['encontro_pauta'], pedido_id: ['pedidos_associacao_itens'], igreja_pedida_id: ['pedidos_correcao'],
-  exclusivo_igreja_id: ['credencial_modelos'], presidente_nome: ['igrejas'], nomes_conhecidos: ['igrejas'], recebido_por_nome: ['recibos'], cancelado_por_nome: ['recibos'],
+  conta_pessoa_id: ['ligacoes_cadastro'], exclusivo_igreja_id: ['credencial_modelos'], presidente_nome: ['igrejas'], nomes_conhecidos: ['igrejas'], recebido_por_nome: ['recibos'], cancelado_por_nome: ['recibos'],
   retirado_por_nome: ['emprestimos'], responsavel: ['plano_atividades'], igreja: ['evento_inscricoes'], igreja_informada: ['ministros_a_ligar', 'pedidos_associacao', 'pedidos_troca_igreja'],
 }

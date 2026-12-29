@@ -9,6 +9,8 @@ export const EDITAM_LISTAS: readonly Perfil[] = ['secretaria', 'presidencia', 'a
 export const EDITAM_VALORES: readonly Perfil[] = ['tesouraria', 'presidencia']
 /** A Auditoria inteira: a presidência. O administrador técnico vê só que houve uma mudança, onde e quando (22/12/2026). */
 export const LEEM_A_AUDITORIA: readonly Perfil[] = ['presidencia']
+/** O recado pelo aplicativo, na ficha do ministro (interno.mandar_recado). */
+export const MANDAM_RECADO: readonly Perfil[] = ['secretaria', 'tesouraria', 'presidencia']
 
 export function usePerfisDaConta(): readonly Perfil[] {
   const { estado } = useSessao()

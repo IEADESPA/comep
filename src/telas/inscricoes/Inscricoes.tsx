@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
-import { Aviso, Carregando, Mensagem, MostrarCarga } from '../../componentes/Basicos'
+import { Aviso, Carregando, Mensagem, MensagemNoCartao, MostrarCarga } from '../../componentes/Basicos'
 import { Icone, Ladrilho, type NomeIcone } from '../../componentes/Icone'
 import { ListaDeParecidos } from '../../componentes/Parecidos'
 import type { Parecido } from '../../dados/associados'
@@ -50,6 +50,7 @@ import {
 } from '../../utilitarios/formatos'
 import { mesmaIgreja } from '../../utilitarios/nomeDeIgreja'
 import { mandadoEm, type PassoDoPedido } from '../../utilitarios/passosDoPedido'
+import { semEnterSegurado } from '../../utilitarios/teclado'
 import { PassosEmTrilho } from '../pedido/PassosDoPedido'
 
 // Ministros e inscrições › Pedidos de associação (rodada 38, `inscricoes-ao-vivo`, 13.11, aprovada em 27/11/2026).
@@ -64,9 +65,10 @@ import { PassosEmTrilho } from '../pedido/PassosDoPedido'
 //   4. aprovado: o número, o recado (ele vê) e a anotação interna (só a secretaria e a presidência);
 //   5. depois de 10/12 (o fim da carga inicial): o caminho do estatuto, com a assembleia.
 
-type Retorno = { sucesso?: string; erro?: string }
+/** `noCartao`: o erro aparece no cartão do botão tocado, e não no alto da página */
+type Retorno = { sucesso?: string; erro?: string; noCartao?: boolean }
 /** Mostra o resultado da ação e, dando certo, busca de novo; devolve se deu certo. */
-type Concluir = (r: { erro: string | null }, sucesso: string) => boolean
+type Concluir = (r: { erro: string | null }, sucesso: string, noCartao?: boolean) => boolean
 
 const SEGUNDOS_PARA_ATUALIZAR = 15
 const RECADO_DE_BOAS_VINDAS = 'Seja bem-vindo ao COMEP!'
@@ -505,8 +507,8 @@ function Detalhe({ id }: { id: string }) {
     })
   })
 
-  const concluir: Concluir = (r, sucesso) => {
-    setRetorno(r.erro !== null ? { erro: r.erro } : { sucesso })
+  const concluir: Concluir = (r, sucesso, noCartao) => {
+    setRetorno(r.erro !== null ? { erro: r.erro, noCartao } : { sucesso })
     if (r.erro === null) recarregar()
     return r.erro === null
   }
@@ -560,7 +562,7 @@ function Detalhe({ id }: { id: string }) {
           if (params.get('vista') === 'igreja' && !pedido.igreja_id && pedido.igreja_informada) {
             return <VistaIgreja {...props} escolha={escolha} aoEscolher={setEscolha} aoContinuar={() => verIgreja(false)} />
           }
-          return <Conferir {...props} escolha={escolha} aoLigarIgreja={() => verIgreja(true)} />
+          return <Conferir {...props} escolha={escolha} aoLigarIgreja={() => verIgreja(true)} aoLimpar={() => setRetorno({})} />
         }}
       </MostrarCarga>
     </div>
@@ -655,7 +657,14 @@ const nomeParaOCandidato = (item: ItemPedido) => ITENS_DO_PEDIDO.find((i) => i.c
 
 const itensRecusados = (p: Pedido) => p.itens.filter((i) => i.situacao === 'recusado')
 
-function Conferir({ dados, retorno, concluir, escolha, aoLigarIgreja }: PropsVista & { escolha: EscolhaIgreja | null; aoLigarIgreja: () => void }) {
+function Conferir({
+  dados,
+  retorno,
+  concluir,
+  escolha,
+  aoLigarIgreja,
+  aoLimpar,
+}: PropsVista & { escolha: EscolhaIgreja | null; aoLigarIgreja: () => void; aoLimpar: () => void }) {
   const { pedido, fimDaCarga } = dados
   const eu = useMinhaPessoa()
   const [voltando, setVoltando] = useState<ItemPedido | 'escolher' | null>(null)
@@ -667,7 +676,7 @@ function Conferir({ dados, retorno, concluir, escolha, aoLigarIgreja }: PropsVis
     <>
       <TopoDaVista titulo="Conferir o pedido" />
       <CabecalhoDoPedido pedido={pedido} comVoce={editavel && eu !== null && quemConfere(pedido) === eu} />
-      <Mensagem sucesso={retorno.sucesso} erro={retorno.erro} />
+      <Mensagem sucesso={retorno.sucesso} erro={retorno.noCartao ? null : retorno.erro} />
       <div className="conferir-colunas">
         <div className="conferir-principal">
           <section className="bloco itens-conferir" aria-label="O que ele mandou">
@@ -700,9 +709,15 @@ function Conferir({ dados, retorno, concluir, escolha, aoLigarIgreja }: PropsVis
           </span>
         </div>
         {cargaAberta ? (
-          <CartaoAprovar dados={dados} igrejaId={igrejaId} escolha={escolha} concluir={concluir} />
+          <CartaoAprovar dados={dados} igrejaId={igrejaId} escolha={escolha} concluir={concluir} aoLimpar={aoLimpar} />
         ) : (
-          <CartaoMandarParaAgo dados={dados} igrejaId={igrejaId} concluir={concluir} />
+          <CartaoMandarParaAgo
+            dados={dados}
+            igrejaId={igrejaId}
+            erro={retorno.noCartao ? retorno.erro : null}
+            concluir={(r, sucesso) => concluir(r, sucesso, true)}
+            aoLimpar={aoLimpar}
+          />
         )}
       </div>
       {editavel && (
@@ -952,7 +967,19 @@ function TirarMarcaDePresidente({ pedido, concluir }: { pedido: Pedido; concluir
  * num passo só, como associado anterior ao sistema (Art. 7º, a), sem a AGO e sem a taxa de inscrição. O banco confere
  * tudo de novo (aprovar_na_carga_inicial) e dá o nº na ordem das aprovações. Depois, o recado e a anotação.
  */
-function CartaoAprovar({ dados, igrejaId, escolha, concluir }: { dados: DadosDoPedido; igrejaId: string; escolha: EscolhaIgreja | null; concluir: Concluir }) {
+function CartaoAprovar({
+  dados,
+  igrejaId,
+  escolha,
+  concluir,
+  aoLimpar,
+}: {
+  dados: DadosDoPedido
+  igrejaId: string
+  escolha: EscolhaIgreja | null
+  concluir: Concluir
+  aoLimpar: () => void
+}) {
   const { pedido, fimDaCarga, proximo, prazo } = dados
   const [recado, setRecado] = useState(RECADO_DE_BOAS_VINDAS)
   const [anotacao, setAnotacao] = useState('')
@@ -960,7 +987,6 @@ function CartaoAprovar({ dados, igrejaId, escolha, concluir }: { dados: DadosDoP
   const [parecidos, setParecidos] = useState<Parecido[]>([])
   // o número lido de novo ao abrir a confirmação (M-5): a secretaria e a presidência podem estar aprovando ao mesmo tempo
   const [proximoNaHora, setProximoNaHora] = useState<number | null>(null)
-  const tituloDoAviso = useRef<HTMLHeadingElement>(null)
   const [enviando, umaVez] = useUmaVez()
   const nome = pedido.pessoa?.nome ?? 'O candidato'
   const comIgrejaEscrita = !igrejaId && escolha?.tipo !== 'sistema'
@@ -979,11 +1005,11 @@ function CartaoAprovar({ dados, igrejaId, escolha, concluir }: { dados: DadosDoP
         concluir(achados, '')
         return
       }
+      aoLimpar()
       setParecidos(achados.dados)
       // sem a leitura nova, fica o número de quando a tela abriu (o banco dá o certo na aprovação, e o aviso diz qual)
       setProximoNaHora(proximoDeAgora.erro === null ? proximoDeAgora.dados : null)
       setConfirmando(true)
-      if (achados.dados.length > 0) setTimeout(() => tituloDoAviso.current?.focus(), 0)
     })
 
   const aprovar = () =>
@@ -1043,13 +1069,7 @@ function CartaoAprovar({ dados, igrejaId, escolha, concluir }: { dados: DadosDoP
       ) : (
         <div className="confirmar-caixa" role="group" aria-label="Confirmar a aprovação como associado">
           {parecidos.length > 0 && (
-            <section className="aviso aviso-parecidos" aria-labelledby="titulo-parecidos-pedido">
-              <h3 id="titulo-parecidos-pedido" ref={tituloDoAviso} tabIndex={-1}>
-                Já existe no cadastro
-              </h3>
-              <p>Confira se não é a mesma pessoa. Cadastrada duas vezes, ela fica com dois números de registro.</p>
-              <ListaDeParecidos parecidos={parecidos} />
-            </section>
+            <JaExisteNoCadastro parecidos={parecidos} />
           )}
           <p>
             Aprovar {nome} como associado anterior ao sistema, com o <strong>{numero}</strong>? Você assina eletronicamente a ficha como diretor (Art. 7º).
@@ -1069,9 +1089,43 @@ function CartaoAprovar({ dados, igrejaId, escolha, concluir }: { dados: DadosDoP
   )
 }
 
+/**
+ * O aviso de repetido antes de decidir o pedido: na aprovação da carga inicial e no "Mandar para a assembleia" (#255).
+ * Ao aparecer, o foco vai para o título (no efeito: num setTimeout depois da busca, a tela ainda não tinha o aviso).
+ */
+function JaExisteNoCadastro({ parecidos, children }: { parecidos: Parecido[]; children?: ReactNode }) {
+  const titulo = useRef<HTMLHeadingElement>(null)
+  useEffect(() => titulo.current?.focus(), [])
+  return (
+    <section className="aviso aviso-parecidos" aria-labelledby="titulo-parecidos-pedido">
+      <h3 id="titulo-parecidos-pedido" ref={titulo} tabIndex={-1}>
+        Já existe no cadastro
+      </h3>
+      <p>Confira se não é a mesma pessoa. Cadastrada duas vezes, ela fica com dois números de registro.</p>
+      <ListaDeParecidos parecidos={parecidos} />
+      {children}
+    </section>
+  )
+}
+
 /** Depois da carga inicial: a secretaria confere, aprova os itens e manda para a Assembleia Ordinária (Art. 7º). */
-function CartaoMandarParaAgo({ dados, igrejaId, concluir }: { dados: DadosDoPedido; igrejaId: string; concluir: Concluir }) {
+function CartaoMandarParaAgo({
+  dados,
+  igrejaId,
+  erro,
+  concluir,
+  aoLimpar,
+}: {
+  dados: DadosDoPedido
+  igrejaId: string
+  erro?: string | null
+  concluir: Concluir
+  aoLimpar: () => void
+}) {
   const { pedido, fimDaCarga } = dados
+  // quem já está no cadastro com o mesmo nome, e-mail ou telefone (#255): com alguém, a tela avisa antes de mandar
+  const [parecidos, setParecidos] = useState<Parecido[]>([])
+  const botaoMandar = useRef<HTMLButtonElement>(null)
   const [enviando, umaVez] = useUmaVez()
   const impedimento = !pedido.comprovante_caminho
     ? 'Falta o documento do título: o pedido espera ele mandar (pelo Meu pedido).'
@@ -1081,8 +1135,20 @@ function CartaoMandarParaAgo({ dados, igrejaId, concluir }: { dados: DadosDoPedi
         ? 'Para a assembleia, o pedido precisa de uma igreja que já está no sistema: use "Ligar a uma igreja", no item "A igreja".'
         : null
 
-  const mandar = () =>
+  const mandar = (conferiu: boolean) =>
     umaVez(async () => {
+      if (!conferiu) {
+        const achados = await procurarParecidosDoPedido(pedido.id)
+        if (achados.erro !== null) {
+          concluir(achados, '')
+          return
+        }
+        if (achados.dados.length > 0) {
+          aoLimpar()
+          setParecidos(achados.dados)
+          return
+        }
+      }
       // os itens ainda em análise ficam aprovados por quem manda (a conferência numa tela só)
       for (const item of ITENS_DO_PEDIDO) {
         const c = pedido.itens.find((i) => i.item === item.chave)
@@ -1096,18 +1162,54 @@ function CartaoMandarParaAgo({ dados, igrejaId, concluir }: { dados: DadosDoPedi
       concluir(await encaminharParaAssembleia(pedido.id, igrejaId), 'Ficha aceita e pedido encaminhado à Assembleia Ordinária.')
     })
 
+  const cancelar = () => {
+    setParecidos([])
+    setTimeout(() => botaoMandar.current?.focus(), 0)
+  }
+
   return (
-    <section className="bloco cartao-decidir" aria-labelledby="titulo-mandar">
+    <section className="bloco cartao-decidir" aria-labelledby="titulo-mandar" onKeyDown={semEnterSegurado}>
       <span className="rotulo-area area-eventos">{fimDaCarga ? `A carga inicial terminou em ${formatarData(fimDaCarga)}` : 'O caminho do estatuto'}</span>
       <h2 id="titulo-mandar">Mandar para a assembleia</h2>
       <p>
         O pedido segue o estatuto (Art. 7º): aprova os itens e você assina eletronicamente a ficha como diretor. Depois da assembleia, registre a aprovação
         aqui.
       </p>
-      <button type="button" className="botao botao-cheio inscricoes-botao-largo" disabled={enviando || impedimento !== null} onClick={() => void mandar()}>
-        Mandar para a assembleia
-      </button>
+      {parecidos.length === 0 ? (
+        <button
+          type="button"
+          className="botao botao-cheio inscricoes-botao-largo"
+          ref={botaoMandar}
+          disabled={enviando || impedimento !== null}
+          onClick={() => void mandar(false)}
+        >
+          Mandar para a assembleia
+        </button>
+      ) : (
+        <div className="confirmar-caixa" role="group" aria-label="Confirmar o envio para a assembleia">
+          <JaExisteNoCadastro parecidos={parecidos}>
+            {parecidos.some((p) => p.situacao === 'ativo') && (
+              <p className="parecidos-o-que-fazer">
+                Se é a mesma pessoa e ela já é associada, não mande. Abra a ficha e veja a aba Acesso. <strong>Ainda sem login:</strong> ligue a conta dela à
+                ficha; o pedido se encerra quando ela usar o código. <strong>Tem acesso:</strong> recuse este pedido, com esse motivo.
+              </p>
+            )}
+            {parecidos.some((p) => p.situacao === 'desligado') && (
+              <p className="parecidos-o-que-fazer">Se é quem foi desligado, pode mandar: a pessoa volta por um pedido, e a assembleia decide.</p>
+            )}
+          </JaExisteNoCadastro>
+          <span className="acoes">
+            <button type="button" className="botao" disabled={enviando || impedimento !== null} onClick={() => void mandar(true)}>
+              Mandar mesmo assim
+            </button>
+            <button type="button" className="botao-texto" disabled={enviando} onClick={cancelar}>
+              Cancelar
+            </button>
+          </span>
+        </div>
+      )}
       {impedimento && <p className="aviso-campo">{impedimento}</p>}
+      <MensagemNoCartao erro={erro} />
     </section>
   )
 }

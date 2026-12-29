@@ -1,5 +1,5 @@
 // /minhas-mensalidades/como-pagar — como o ministro paga (issue #182, tela 10.9 da rodada 38, aprovada em 27/11/2026): o PIX
-// com o QR e a chave, o depósito e o dinheiro, e o caminho para informar o pagamento (só quando há contribuição em aberto). A
+// com o QR (no celular, o botão que copia o mesmo código) e a chave, o depósito e o dinheiro, e o caminho para informar o pagamento (só quando há contribuição em aberto). A
 // chave e a conta são as de Configurações › Pagamentos; a que a tesouraria ainda não cadastrou não aparece.
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
@@ -17,6 +17,8 @@ import { useCarregar } from '../../estado/useCarregar'
 import { erroDaLeitura } from '../../utilitarios/carga'
 import { hojeIso } from '../../utilitarios/formatos'
 import { codigoPix, escreverChave, NOME_DO_TIPO } from '../../utilitarios/pix'
+
+const CODIGO_DO_PIX = 'O código do PIX'
 
 export function ComoPagar() {
   const { estado } = useSessao()
@@ -128,6 +130,7 @@ function Conteudo({ pessoaId }: { pessoaId: string }) {
             )
           }
           const { pix_tipo, pix_chave, pix_nome, banco, agencia, conta } = dados.pagamento
+          const copiouOCodigo = copia?.linha === CODIGO_DO_PIX && copia.deu && pix_chave !== null && pix_nome !== null && copia.texto === codigoPix(pix_chave, pix_nome)
           return (
             <>
               <ParteQueFaltou faltou={dados.faltou} erro={erroDaLeitura(dados.erro ?? '')} recarregar={recarregar} />
@@ -147,6 +150,14 @@ function Conteudo({ pessoaId }: { pessoaId: string }) {
                       <Chip area="financas">na hora</Chip>
                     </div>
                     <QrCode texto={codigoPix(pix_chave, pix_nome)} rotulo="QR Code do PIX do COMEP" className="como-pagar-qr so-computador" />
+                    {/* no celular não dá para apontar a câmera para a própria tela: o mesmo código do QR, para colar no banco */}
+                    <button type="button" className="botao botao-com-icone so-celular" onClick={() => void copiar(CODIGO_DO_PIX, codigoPix(pix_chave, pix_nome))}>
+                      <Icone nome={copiouOCodigo ? 'check' : 'camadas'} tamanho={18} />
+                      {copiouOCodigo ? 'Código do PIX copiado' : 'Copiar o código do PIX'}
+                    </button>
+                    {copia?.linha === CODIGO_DO_PIX && !copia.deu && (
+                      <Mensagem erro="Não deu para copiar o código. Use a chave, logo abaixo." />
+                    )}
                     {linha(`A chave (${NOME_DO_TIPO[pix_tipo]})`, escreverChave(pix_tipo, pix_chave), pix_chave)}
                     <p className="detalhe">Em nome de {pix_nome}.</p>
                   </section>

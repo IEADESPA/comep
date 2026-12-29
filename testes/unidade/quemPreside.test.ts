@@ -268,7 +268,7 @@ describe('9.32: o bloco "Quem preside a igreja?" na ficha › Diretoria', () => 
       { para: '/ministros/pessoa-ficticia/igreja', texto: 'Abrir a ficha de Elias Barbosa' },
     ])
     assert.deepEqual(textoDe(t, 'quem-preside-caso'), [
-      'Já é ministro associado ao COMEPPrimeiro, na ficha de Elias Barbosa, toque em "Desmarcar presidente da igreja".Depois, na ficha do novo presidente, toque em "Marcar como presidente desta igreja". Se ele está em outra igreja, registre ali a troca de igreja, com "Presidente da nova igreja" marcado.Procurar nos ministros',
+      'Já é ministro associado ao COMEPPrimeiro, na ficha de Elias Barbosa, toque em "Desmarcar presidente da igreja". Este aviso vai sumir. Falta marcar o novo presidente.Depois, na ficha do novo presidente, toque em "Marcar como presidente desta igreja". Se ele está em outra igreja, registre ali a troca de igreja, com "Presidente da nova igreja" marcado.Procurar nos ministros',
       'Ainda não é associadoNa ficha de Elias Barbosa, toque em "Desmarcar presidente da igreja". A igreja fica sem o acesso até o novo presidente se associar.Abrir a ficha de Elias Barbosa',
     ])
     assert.deepEqual(textoDe(t, 'quem-preside-nota'), ['Marcou ou desmarcou na ficha do ministro: esta pendência some sozinha, aqui e no Início.'])

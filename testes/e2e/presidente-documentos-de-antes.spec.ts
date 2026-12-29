@@ -85,7 +85,7 @@ async function tirarPresidenciaSeTiver(page: Page, pastor: string) {
   await expect(mensagemNaTela(page, `Perfil Presidência tirado de ${pastor}.`)).toBeVisible()
 }
 
-test('o presidente confere sozinho os 4 documentos que lançou pela tela de antes: a diretoria vale e a igreja suspensa volta a ser regular, sem pendências (A1)', async ({ page }, info) => {
+test('o presidente confere sozinho os 4 documentos que lançou pela tela de antes: a diretoria vale e a igreja suspensa volta a ser regular, sem pendências (A1)', { tag: '@so-computador' }, async ({ page }, info) => {
   test.setTimeout(240_000)
   const sufixo = sufixoUnico(info.project.name)
   const igreja = `Igreja do Presidente E2E ${sufixo}`

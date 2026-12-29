@@ -31,12 +31,19 @@ export default defineConfig({
   reporter: 'list',
   // Rede de verdade: o login no Supabase às vezes passa de 5 s (padrão do Playwright)
   timeout: 60_000,
+  // No GitHub, a rodada para sozinha antes do limite do job (40 min, no workflow): assim saem o resumo do que falhou e as
+  // fotos. Cortada pelo GitHub (22/12/2026), a rodada perdeu os dois.
+  globalTimeout: process.env.CI ? 35 * 60_000 : 0,
   // Mais que o tempo limite da leitura do app (testes/e2e/carga.ts): com 15 s, o teste desistia da tela antes do app
   // (o comep-teste lento, 14/12/2026)
   expect: { timeout: ESPERA_DA_TELA },
   use: {
     baseURL: urlExterna ?? 'http://localhost:4173/comep/',
     locale: 'pt-BR',
+    // O clique ou o preenchimento que não acha o alvo falha em 30 s. Sem limite, ele esperava até o fim do teste: em
+    // 22/12/2026, a repetição da regularizacao gastou 4 minutos parada num "Tentar de novo".
+    actionTimeout: ESPERA_DA_TELA,
+    navigationTimeout: ESPERA_DA_TELA,
     // No GitHub (repositório público), nada de rastro: ele guarda a senha digitada no login e a sessão. A foto da tela
     // que falhou, sim: os dados do comep-teste são fictícios e o campo de senha sai com bolinhas. O workflow sobe SÓ as
     // fotos (.png), por poucos dias; o error-context.md fica de fora, porque o resumo da tela dele mostra o texto
@@ -51,7 +58,9 @@ export default defineConfig({
     // Cada usuário fictício entra UMA vez; os testes reaproveitam a sessão (o Supabase limita logins por minuto)
     { name: 'preparar', testMatch: /.*\.setup\.ts/, use: { ...devices['Desktop Chrome'], channel: canal } },
     { name: 'computador', use: { ...devices['Desktop Chrome'], channel: canal }, dependencies: ['preparar'] },
-    { name: 'celular', use: { ...devices['Pixel 7'], channel: canal }, dependencies: ['preparar'] },
+    // Todo teste novo roda nos dois tamanhos. Só no computador, com a etiqueta @so-computador: o teste que não confere nada
+    // próprio do celular (regra, acesso ou falha simulada) e cujas telas outro teste já abre no celular.
+    { name: 'celular', grepInvert: /@so-computador/, use: { ...devices['Pixel 7'], channel: canal }, dependencies: ['preparar'] },
   ],
   webServer: urlExterna
     ? undefined

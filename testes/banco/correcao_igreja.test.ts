@@ -57,6 +57,18 @@ describe('D-10 — a correção do nome e do CNPJ da igreja', () => {
     chamar(quem, 'select public.pedir_correcao_da_igreja($1, $2, $3, $4::jsonb) as id', [igreja, campo, valor, await cartao(igreja)]).then(
       (r) => (r.rows[0] as { id: string }).id,
     )
+  // rodada 35: o nome vai com o documento, na pasta de quem pede
+  const pedirDado = async (quem: string, de: string, campo: string, valor: string) => {
+    let anexo: string | null = null
+    if (campo === 'nome') {
+      const caminho = `${pessoa[quem]}/rg-${++cartoes}.jpg`
+      await db.query("insert into storage.objects (bucket_id, name) values ('correcoes', $1)", [caminho])
+      anexo = JSON.stringify({ caminho, documento: 'rg' })
+    }
+    return chamar(quem, 'select public.pedir_correcao_dado($1, $2, $3, null, $4::jsonb) as id', [pessoa[de], campo, valor, anexo]).then(
+      (r) => (r.rows[0] as { id: string }).id,
+    )
+  }
   const responder = (quem: string, id: string, aceito: boolean, motivo: string | null = null) =>
     chamar(quem, 'select public.responder_correcao($1, $2, $3)', [id, aceito, motivo])
   const mensagemDoErro = (p: Promise<unknown>) =>
@@ -242,18 +254,6 @@ describe('D-10 — a correção do nome e do CNPJ da igreja', () => {
   })
 
   it('o pedido da pessoa também avisa quem pediu, sem o dado no aviso (ele pode aparecer na tela do celular)', async () => {
-    // rodada 35: o nome vai com o documento, na pasta de quem pede
-    const pedirDado = async (quem: string, de: string, campo: string, valor: string) => {
-      let anexo: string | null = null
-      if (campo === 'nome') {
-        const caminho = `${pessoa[quem]}/rg-${++cartoes}.jpg`
-        await db.query("insert into storage.objects (bucket_id, name) values ('correcoes', $1)", [caminho])
-        anexo = JSON.stringify({ caminho, documento: 'rg' })
-      }
-      return chamar(quem, 'select public.pedir_correcao_dado($1, $2, $3, null, $4::jsonb) as id', [pessoa[de], campo, valor, anexo]).then(
-        (r) => (r.rows[0] as { id: string }).id,
-      )
-    }
     // o próprio ministro pede o telefone; quem preside a igreja dele pede o nome
     const telefone = await pedirDado(ministroA, ministroA, 'telefone', '(94) 98888-7777')
     const nome = await pedirDado(pastorA, ministroA, 'nome', 'Ministro A da Silva Fictício')
@@ -351,6 +351,86 @@ describe('D-10 — a correção do nome e do CNPJ da igreja', () => {
       assert.equal((await um<{ s: string }>("select interno.situacao_igreja($1) ->> 'situacao' as s", [c.igreja])).s, 'suspensa')
       await responder(presidencia, c.cnpj, true)
       assert.deepEqual(await cadastro(c.igreja), { nome: `Igreja Fictícia do Vale Novo ${c.k}`, cnpj: c.cnpjNovo })
+    })
+  })
+
+  describe('o pedido pelo ministro, de quem deixou de presidir a igreja dele (22/12/2026)', () => {
+    const NAO_PRESIDE_MAIS = `${BLOQUEADO_PELO_BANCO}: Quem pediu não preside mais a igreja. Recuse o pedido com esse motivo.`
+    let n = 0
+    /** Uma igreja só do teste, com quem a preside, um ministro e dois pedidos de quem preside pelo ministro. */
+    async function igrejaComMinistro() {
+      const k = ++n
+      const igreja = (await um<{ id: string }>('insert into public.igrejas (nome) values ($1) returning id', [`Igreja Fictícia da Serra ${k}`])).id
+      const pastor = await usuarioAssociado(`serra${k}@teste.local`, `Pastor da Serra ${k}`, igreja, true)
+      const ministro = await usuarioAssociado(`ministro.serra${k}@teste.local`, `Ministro da Serra ${k}`, igreja, false)
+      const telefone = await pedirDado(pastor, ministro, 'telefone', '(94) 90000-1111')
+      const nome = await pedirDado(pastor, ministro, 'nome', `Ministro Fictício da Serra ${k}`)
+      return { k, igreja, pastor, ministro, telefone, nome }
+    }
+    const sairDaPresidencia = (quem: string) => db.query('update public.vinculos_igreja set pastor_presidente = false where pessoa_id = $1', [pessoa[quem]])
+    const cadastro = (quem: string) => um<{ nome: string; telefone: string | null }>('select nome, telefone from public.pessoas where id = $1', [pessoa[quem]])
+    const naoValem = async (quem: string | null) =>
+      (await chamar(quem, 'select public.correcoes_de_quem_nao_preside() as id')).rows.map((r) => (r as { id: string }).id)
+
+    it('aceitar é recusado com a explicação, nada muda no cadastro, e a tela sabe antes: os dois pedidos dele, e só eles', async () => {
+      const c = await igrejaComMinistro()
+      const outra = await igrejaComMinistro()
+      const antes = await naoValem(secretaria)
+      assert.ok(![c.telefone, c.nome].some((id) => antes.includes(id)), 'enquanto ele preside, valem')
+      const cadastroDeAntes = await cadastro(c.ministro)
+      await sairDaPresidencia(c.pastor)
+      assert.equal(await mensagemDoErro(responder(secretaria, c.telefone, true)), NAO_PRESIDE_MAIS)
+      assert.equal(await mensagemDoErro(responder(presidencia, c.nome, true)), NAO_PRESIDE_MAIS)
+      assert.deepEqual(await cadastro(c.ministro), cadastroDeAntes)
+      for (const quem of [secretaria, presidencia]) {
+        assert.deepEqual((await naoValem(quem)).filter((id) => !antes.includes(id)).sort(), [c.telefone, c.nome].sort())
+      }
+      await responder(secretaria, outra.telefone, true)
+      assert.equal((await cadastro(outra.ministro)).telefone, '(94) 90000-1111')
+    })
+
+    it('o pedido do próprio ministro continua valendo, com a igreja sem presidente ou ele sem igreja', async () => {
+      const c = await igrejaComMinistro()
+      await responder(secretaria, c.telefone, false, 'Pedido fictício recusado.')
+      const dele = await pedirDado(c.ministro, c.ministro, 'telefone', '(94) 90000-2222')
+      await sairDaPresidencia(c.pastor)
+      await db.query('update public.vinculos_igreja set fim = current_date where pessoa_id = $1', [pessoa[c.ministro]])
+      assert.ok(!(await naoValem(secretaria)).includes(dele))
+      await responder(secretaria, dele, true)
+      assert.equal((await cadastro(c.ministro)).telefone, '(94) 90000-2222')
+    })
+
+    it('quem preside agora também não faz valer o pedido do anterior: recusado, ele pede de novo e é aceito', async () => {
+      const c = await igrejaComMinistro()
+      await sairDaPresidencia(c.pastor)
+      const novo = await usuarioAssociado(`serra.novo${c.k}@teste.local`, 'Pastor Novo da Serra', c.igreja, true)
+      assert.equal(await mensagemDoErro(responder(secretaria, c.telefone, true)), NAO_PRESIDE_MAIS)
+      await responder(secretaria, c.telefone, false, 'Quem pediu não preside mais a igreja.')
+      assert.ok(!(await naoValem(secretaria)).includes(c.telefone), 'o respondido sai da lista')
+      const aviso = await um<{ pessoa_id: string }>('select pessoa_id from public.notificacoes where chave = $1', [`correcao:${c.telefone}`])
+      assert.equal(aviso.pessoa_id, pessoa[c.pastor])
+      await responder(secretaria, await pedirDado(novo, c.ministro, 'telefone', '(94) 90000-3333'), true)
+      assert.equal((await cadastro(c.ministro)).telefone, '(94) 90000-3333')
+    })
+
+    it('quem voltou a presidir, ou preside a igreja suspensa, não perde o pedido', async () => {
+      const c = await igrejaComMinistro()
+      await sairDaPresidencia(c.pastor)
+      await db.query('update public.vinculos_igreja set pastor_presidente = true where pessoa_id = $1', [pessoa[c.pastor]])
+      await db.query('update public.igrejas set ativada_em = current_date - 60 where id = $1', [c.igreja])
+      assert.equal((await um<{ s: string }>("select interno.situacao_igreja($1) ->> 'situacao' as s", [c.igreja])).s, 'suspensa')
+      assert.ok(!(await naoValem(secretaria)).some((id) => [c.telefone, c.nome].includes(id)))
+      await responder(secretaria, c.telefone, true)
+      assert.equal((await cadastro(c.ministro)).telefone, '(94) 90000-1111')
+    })
+
+    it('a tela sabe também do pedido da igreja (#212); e só a secretaria e a presidência consultam', async () => {
+      const c = await igrejaComMinistro()
+      const daIgreja = await pedir(c.pastor, c.igreja, 'igreja_nome', `Igreja Fictícia da Serra Nova ${c.k}`)
+      assert.ok(!(await naoValem(secretaria)).includes(daIgreja))
+      await sairDaPresidencia(c.pastor)
+      assert.ok((await naoValem(presidencia)).includes(daIgreja))
+      for (const quem of [c.pastor, ministroA, null]) await assert.rejects(naoValem(quem), erroComCodigo(SEM_PERMISSAO))
     })
   })
 

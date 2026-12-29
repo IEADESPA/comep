@@ -106,7 +106,7 @@ function FormPagamentos({ inicial, podeEditar }: { inicial: PagamentoGravado; po
     })
   }
 
-  const campo = (qual: Campo, maximo: number, modo?: 'email' | 'tel') => (
+  const campo = (qual: Campo, maximo: number, modo?: 'email' | 'tel', nota?: string) => (
     <label className="config-campo">
       {ROTULO[qual]}
       <input
@@ -114,6 +114,7 @@ function FormPagamentos({ inicial, podeEditar }: { inicial: PagamentoGravado; po
         maxLength={maximo}
         inputMode={modo}
         autoComplete="off"
+        aria-describedby={nota}
         disabled={!podeEditar}
         onChange={(e) => {
           setRetorno({})
@@ -150,7 +151,10 @@ function FormPagamentos({ inicial, podeEditar }: { inicial: PagamentoGravado; po
             </button>
           ))}
         </div>
-        {campo('chave', 77, tipo === 'email' ? 'email' : tipo === 'telefone' ? 'tel' : undefined)}
+        {campo('chave', 77, tipo === 'email' ? 'email' : tipo === 'telefone' ? 'tel' : undefined, 'nota-da-chave')}
+        <p id="nota-da-chave" className="config-nota">
+          Use uma chave do COMEP, de preferência o CNPJ.
+        </p>
         {perguntar && chave && (
           <label className="caixa-marcar">
             <input

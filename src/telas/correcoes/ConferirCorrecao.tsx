@@ -9,6 +9,7 @@ import {
   anexosDosPedidos,
   buscarPedidoCorrecao,
   conferenciaDaCorrecao,
+  correcoesDeQuemNaoPreside,
   type AnexoDoPedido,
   type ConferenciaDoSistema,
 } from '../../dados/correcoes'
@@ -16,7 +17,7 @@ import { responderCorrecao, type PedidoCorrecao } from '../../dados/igrejas'
 import { useSessao } from '../../estado/contexto'
 import { useCarregar } from '../../estado/useCarregar'
 import { useUmaVez } from '../../estado/useUmaVez'
-import { COM_O_DOCUMENTO, CONFIRA_NO_DOCUMENTO, NOME_DO_DOCUMENTO, oSistemaConferiu, valorParaLer } from '../../utilitarios/correcao'
+import { COM_O_DOCUMENTO, CONFIRA_NO_DOCUMENTO, NAO_PRESIDE_MAIS, NOME_DO_DOCUMENTO, oSistemaConferiu, valorParaLer } from '../../utilitarios/correcao'
 import { formatarData, formatarDataDeInstante, formatarDiaEHora, hojeIso } from '../../utilitarios/formatos'
 
 /**
@@ -37,18 +38,23 @@ const VOLTAR_DA_CORRECAO = { igreja: '/igrejas/conferir/correcoes', ministro: '/
 
 function Conteudo({ id, daIgreja }: { id: string; daIgreja: boolean }) {
   const [carga, recarregar] = useCarregar(async () => {
-    const [pedido, anexos, conferencia] = await Promise.all([buscarPedidoCorrecao(id), anexosDosPedidos([id]), conferenciaDaCorrecao(id)])
+    const [pedido, anexos, conferencia, naoPresidem] = await Promise.all([
+      buscarPedidoCorrecao(id),
+      anexosDosPedidos([id]),
+      conferenciaDaCorrecao(id),
+      correcoesDeQuemNaoPreside(),
+    ])
     if (pedido.erro !== null) return pedido
     if (anexos.erro !== null) return anexos
     // o pedido respondido não tem mais o que conferir: o banco recusa, e a tela não mostra o quadro
-    return ok({ pedido: pedido.dados, anexos: anexos.dados, conferencia: conferencia.erro === null ? conferencia.dados : null })
+    return ok({ pedido: pedido.dados, anexos: anexos.dados, conferencia: conferencia.erro === null ? conferencia.dados : null, naoPresidem })
   })
   const modulo = daIgreja ? 'Igrejas › Para conferir' : 'Ministros e inscrições › Correções pedidas'
   const voltar = daIgreja ? VOLTAR_DA_CORRECAO.igreja : VOLTAR_DA_CORRECAO.ministro
   return (
     <div className="tela-nova">
       <MostrarCarga carga={carga} recarregar={recarregar}>
-        {({ pedido, anexos, conferencia }) =>
+        {({ pedido, anexos, conferencia, naoPresidem }) =>
           // o pedido de outro tipo (do ministro no endereço da igreja e vice-versa) é tratado como o que não existe
           !pedido || !pedido.campo || (pedido.pessoa_id === null) !== daIgreja ? (
             <>
@@ -65,6 +71,7 @@ function Conteudo({ id, daIgreja }: { id: string; daIgreja: boolean }) {
               campo={pedido.campo}
               anexos={anexos}
               conferencia={conferencia}
+              naoPreside={naoPresidem.has(pedido.id)}
               daIgreja={daIgreja}
               modulo={modulo}
               voltar={voltar}
@@ -111,6 +118,7 @@ function Conferir({
   campo,
   anexos,
   conferencia,
+  naoPreside,
   daIgreja,
   modulo,
   voltar,
@@ -119,6 +127,8 @@ function Conferir({
   campo: Campo
   anexos: AnexoDoPedido[]
   conferencia: ConferenciaDoSistema | null
+  /** quem pediu presidia a igreja e não a preside mais: o banco não aceita */
+  naoPreside: boolean
   daIgreja: boolean
   modulo: string
   voltar: string
@@ -138,11 +148,13 @@ function Conferir({
   const pendente = pedido.situacao === 'pendente'
   const nome = daIgreja ? (pedido.igreja?.nome ?? 'Igreja') : (pedido.pessoa?.nome ?? 'Ministro')
   const proprio = !daIgreja && pedido.pedido_por === pedido.pessoa_id
-  const quemPediu = daIgreja
-    ? `pedido por ${pedido.autor?.nome ?? 'quem preside'}, que preside a igreja`
-    : proprio
-      ? 'pedido por ele mesmo'
-      : `pedido por ${pedido.autor?.nome ?? 'quem preside a igreja dele'}, que preside a igreja dele`
+  const quemPediu = naoPreside
+    ? `pedido por ${pedido.autor?.nome ?? 'quem presidia a igreja'}`
+    : daIgreja
+      ? `pedido por ${pedido.autor?.nome ?? 'quem preside'}, que preside a igreja`
+      : proprio
+        ? 'pedido por ele mesmo'
+        : `pedido por ${pedido.autor?.nome ?? 'quem preside a igreja dele'}, que preside a igreja dele`
 
   async function aceitar() {
     if (marcados.some((m) => !m)) {
@@ -229,6 +241,11 @@ function Conferir({
             </button>
           </div>
         </form>
+      )}
+      {naoPreside && (
+        <Aviso titulo={daIgreja ? NAO_PRESIDE_MAIS.igreja : NAO_PRESIDE_MAIS.ministro}>
+          <p>{NAO_PRESIDE_MAIS.recuse}</p>
+        </Aviso>
       )}
       {!pendente && (
         <Aviso titulo={pedido.situacao === 'atendido' ? 'Esta correção já foi aceita' : 'Esta correção já foi recusada'}>

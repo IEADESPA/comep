@@ -532,8 +532,10 @@ describe('Meu perfil (#181)', () => {
     it('quem ainda não é associado continua com as três abas e o convite', async () => {
       banco[FICHA] = []
       await abrir(undefined, [])
+      mostra('Você ainda não é associado', 'Tenho um código')
+      naoMostra('Correções', 'No COMEP', 'Salvar meus dados')
+      await tocar('Mudar os meus dados')
       mostra('Você ainda não é associado', 'Salvar meus dados')
-      naoMostra('Correções', 'No COMEP')
     })
   })
 
@@ -748,6 +750,7 @@ describe('Meu perfil (#181)', () => {
       banco[FICHA] = []
       banco[IDENTIDADE] = { cpf: '12345678909', nome_pai: null, nome_mae: null }
       await abrir(undefined, [])
+      await tocar('Mudar os meus dados')
       assert.deepEqual(correcoes(), [])
       mostra('Fale com a secretaria')
     })

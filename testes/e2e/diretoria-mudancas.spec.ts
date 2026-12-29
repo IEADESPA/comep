@@ -24,7 +24,7 @@ test.use({ storageState: arquivoDaSessao('presidencia') })
 /** A data de daqui a N dias (aaaa-mm-dd), no fuso de Parauapebas. */
 const dia = (dias: number) => new Date(Date.now() + dias * 86_400_000).toLocaleDateString('sv-SE', { timeZone: 'America/Belem' })
 
-test('pela ficha da igreja: o limite do estatuto, a ata, o cargo acrescentado à mesma ata e a eleição parcial', async ({ page }, info) => {
+test('pela ficha da igreja: o limite do estatuto, a ata, o cargo acrescentado à mesma ata e a eleição parcial', { tag: '@so-computador' }, async ({ page }, info) => {
   test.setTimeout(240_000)
   const sufixo = sufixoUnico(info.project.name)
   const igreja = `Igreja Diretoria E2E ${sufixo}`

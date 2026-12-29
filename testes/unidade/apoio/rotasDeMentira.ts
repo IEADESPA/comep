@@ -2,3 +2,6 @@
 export const useLocation = () => ({ state: null })
 export const Link = 'link'
 export const Navigate = 'navegar'
+export const NavLink = 'link'
+export const useParams = () => ({})
+export const useNavigate = () => () => {}

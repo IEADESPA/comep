@@ -134,7 +134,8 @@ export type Inscricao = {
   evento_id: string
   numero: number
   nome: string
-  telefone: string
+  /** Vazio só na inscrição de quem retirou o consentimento e já teve os dados apagados (#97). */
+  telefone: string | null
   igreja: string | null
   pessoa_id: string | null
   situacao: SituacaoInscricao

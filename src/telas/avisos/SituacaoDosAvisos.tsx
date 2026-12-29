@@ -1,9 +1,12 @@
 import { MostrarCarga } from '../../componentes/Basicos'
 import { CabecalhoFuncao } from '../../componentes/MenuDoModulo'
-import { situacaoDosAvisos } from '../../dados/notificacoes'
+import { situacaoDosAvisos, type SituacaoDosAvisos } from '../../dados/notificacoes'
 import { chavePublicaDoEnvio } from '../../estado/avisosNoAparelho'
 import { useCarregar } from '../../estado/useCarregar'
 import { formatarDataDeInstante, horaCurta } from '../../utilitarios/formatos'
+import { algumDe, MANDAM_RECADO, usePerfisDaConta } from '../administracao/quemMuda'
+import { plural } from '../financeiro/util'
+import { FaixaDeAviso } from '../pedido/PecasDoPedido'
 
 // Administração › Avisos e notificações (parte 11; o desenho da rodada 19 só trazia o item no menu de Configurações):
 // quantos ativaram os avisos no celular, os aparelhos, o último envio e o que o sistema avisa sozinho.
@@ -25,12 +28,22 @@ const O_QUE_AVISA: readonly [string, string][] = [
   ['Item da igreja devolvido', 'a quem mandou, quando a secretaria devolve um documento ou um item da análise'],
   ['Nome conhecido retirado', 'ao presidente da igreja, quando um nome de "Também conhecida como" vira a sigla de outra igreja'],
   ['Lembrete da contribuição', 'quando a tesouraria aperta "Lembrar todos"'],
-  ['Recado da secretaria', 'quando a secretaria usa "Mandar pelo aplicativo", na ficha do ministro'],
+  ['Recado do COMEP', 'quando a secretaria, a tesouraria ou a presidência usa "Mandar pelo aplicativo", na ficha do ministro'],
 ]
+
+const diaEHora = (instante: string) => `${formatarDataDeInstante(instante)} às ${horaCurta(instante)}`
+
+/** "desde 28/12/2026 às 14h32"; com mais de um, "o mais antigo desde…". */
+const desde = (n: number, instante: string | null) => (instante ? `, ${n > 1 ? 'o mais antigo ' : ''}desde ${diaEHora(instante)}` : '')
+
+/** "3 avisos esperam o envio, o mais antigo desde 28/12/2026 às 14h32." */
+const espera = (s: SituacaoDosAvisos) =>
+  `${plural(s.esperando_envio, 'aviso espera', 'avisos esperam')} o envio${desde(s.esperando_envio, s.esperando_desde)}.`
 
 export function SituacaoDosAvisosPagina() {
   const [carga, recarregar] = useCarregar(situacaoDosAvisos)
   const chave = chavePublicaDoEnvio() !== null
+  const mandaRecado = algumDe(usePerfisDaConta(), MANDAM_RECADO)
   return (
     <div className="tela-nova">
       <CabecalhoFuncao
@@ -68,17 +81,50 @@ export function SituacaoDosAvisosPagina() {
 
             <section className="bloco" aria-labelledby="titulo-envio-celular">
               <h2 id="titulo-envio-celular">O envio para o celular</h2>
-              {chave && s.ultimo_envio ? (
-                <p className="texto-bloco">
-                  Ligado. Os avisos chegam ao celular de quem ativou, respeitando o que cada um escolheu e o silêncio à noite.
-                </p>
+              {chave && s.pessoas_sem_receber > 0 ? (
+                <>
+                  <FaixaDeAviso area="eventos" icone="alerta">
+                    <strong>Os últimos envios ao celular falharam.</strong> Nenhum deu certo{' '}
+                    {s.ultimo_envio ? `desde ${diaEHora(s.ultimo_envio)}` : 'até agora'}, e os avisos de {s.pessoas_sem_receber} pessoas
+                    ficaram só no sino. Para saber se já estão chegando,{' '}
+                    {mandaRecado
+                      ? 'mande um recado de teste a um ministro que ativou os avisos: na ficha dele, "Falar pelo WhatsApp" e depois "Mandar pelo aplicativo".'
+                      : 'peça à secretaria que mande um recado de teste a um ministro que ativou os avisos.'}{' '}
+                    Se chegar ao celular, este destaque some. Se não chegar em 15 minutos,{' '}
+                    {mandaRecado ? 'avise a equipe técnica' : 'siga o roteiro em docs/avisos-no-celular.md'}. À noite, quem escolheu o
+                    silêncio só recebe a partir das 7h.
+                  </FaixaDeAviso>
+                  {s.esperando_envio > 0 && <p className="detalhe">{espera(s)}</p>}
+                </>
+              ) : chave && s.ultimo_envio ? (
+                s.atrasados > 0 ? (
+                  <>
+                    <FaixaDeAviso area="eventos" icone="relogio">
+                      <strong>{plural(s.atrasados, 'aviso atrasado', 'avisos atrasados')}</strong>
+                      {desde(s.atrasados, s.atrasados_desde)}. O normal é o aviso sair em poucos minutos; depois de 30, conta como
+                      atraso. O envio pode ter parado: avise a equipe técnica.
+                    </FaixaDeAviso>
+                    {s.esperando_envio > s.atrasados && <p className="texto-bloco">Ao todo, {s.esperando_envio} avisos esperam o envio.</p>}
+                  </>
+                ) : (
+                  <>
+                    <p className="texto-bloco">
+                      Ligado. Os avisos chegam ao celular de quem ativou, respeitando o que cada um escolheu e o silêncio à noite.
+                    </p>
+                    <p className="detalhe">
+                      {s.esperando_envio > 0
+                        ? `${espera(s)} O sistema manda a cada 5 minutos; quem escolheu o silêncio à noite recebe a partir das 7h.`
+                        : 'Nenhum aviso está esperando o envio.'}
+                    </p>
+                  </>
+                )
               ) : (
                 <>
                   <p className="texto-bloco">
                     {chave
                       ? 'A chave pública já está no aplicativo, mas ainda não houve envio. Confira se a função de envio está publicada e agendada.'
                       : 'Ainda não ligado: os avisos aparecem no sino de cada pessoa, mas não chegam ao celular.'}
-                    {s.esperando_envio > 0 ? ` ${s.esperando_envio} avisos estão esperando o envio.` : ''}
+                    {s.esperando_envio > 0 ? ` ${espera(s)}` : ''}
                   </p>
                   <p className="detalhe">
                     Para ligar, a equipe técnica segue o roteiro em docs/avisos-no-celular.md (as chaves do envio, a função e o

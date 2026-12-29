@@ -321,8 +321,8 @@ describe('O título suspenso pela igreja não some pela ficha do ministro (I-A, 
        order by 1`,
     )
     assert.deepEqual(comoDono.rows, [
-      { funcao: 'interno.suspensao_do_titulo(uuid)', dono: true, caminho: ['search_path=""'] },
-      { funcao: 'interno.titulo_suspenso_nao_muda()', dono: true, caminho: ['search_path=""'] },
+      { funcao: 'interno.suspensao_do_titulo(uuid)', dono: true, caminho: ['search_path=""', 'TimeZone=America/Belem'] },
+      { funcao: 'interno.titulo_suspenso_nao_muda()', dono: true, caminho: ['search_path=""', 'TimeZone=America/Belem'] },
     ])
   })
 

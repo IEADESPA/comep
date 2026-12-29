@@ -10,7 +10,7 @@ export function PassosEmTrilho({ passos, rotulo = 'Os passos do pedido' }: { pas
   return (
     <ol className="passos-trilho" aria-label={rotulo}>
       {passos.map((p, i) => (
-        <li key={p.titulo} className={`passo-${p.estado}`} aria-current={p.estado === 'agora' ? 'step' : undefined}>
+        <li key={`${i} ${p.titulo}`} className={`passo-${p.estado}`} aria-current={p.estado === 'agora' ? 'step' : undefined}>
           <span className="passo-trilho-bola" aria-hidden="true">
             {p.estado === 'feito' ? <Icone nome="check" tamanho={14} traco={3} /> : i + 1}
           </span>

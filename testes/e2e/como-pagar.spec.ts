@@ -41,11 +41,19 @@ test('a tesouraria cadastra a chave e a conta; o ministro vê em Como pagar; a p
     const pix = page.getByRole('region', { name: 'PIX', exact: true })
     await expect(pix).toContainText(FICTICIOS[0])
     await expect(pix).toContainText(`Em nome de ${nome}.`)
-    // o QR é só do computador: no celular, a pessoa copia a chave
+    // o QR é só do computador: no celular, a pessoa copia o código do PIX ou a chave
     const qr = page.getByRole('img', { name: 'QR Code do PIX do COMEP' })
-    if (noCelular(page)) await expect(qr).toBeHidden()
-    else await expect(qr).toBeVisible()
     await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+    const copiarCodigo = pix.getByRole('button', { name: 'Copiar o código do PIX' })
+    if (noCelular(page)) {
+      await expect(qr).toBeHidden()
+      await copiarCodigo.click()
+      await expect(pix.getByRole('button', { name: 'Código do PIX copiado' })).toBeVisible()
+      expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('11222333000181')
+    } else {
+      await expect(qr).toBeVisible()
+      await expect(copiarCodigo).toBeHidden()
+    }
     await pix.getByRole('button', { name: 'Copiar A chave (CNPJ)' }).click()
     await expect(pix.getByRole('button', { name: 'Copiado A chave (CNPJ)' })).toBeVisible()
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('11222333000181')

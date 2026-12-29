@@ -7,7 +7,7 @@ import { Mensagem, MostrarCarga } from '../../componentes/Basicos'
 import { Icone } from '../../componentes/Icone'
 import { Selo } from '../../componentes/Telas'
 import { ok } from '../../dados/cliente'
-import { anexosDosPedidos } from '../../dados/correcoes'
+import { anexosDosPedidos, correcoesDeQuemNaoPreside } from '../../dados/correcoes'
 import {
   listarPedidosCorrecao,
   NOME_DA_SITUACAO_PEDIDO,
@@ -17,7 +17,7 @@ import {
 } from '../../dados/igrejas'
 import { useCarregar } from '../../estado/useCarregar'
 import { useUmaVez } from '../../estado/useUmaVez'
-import { valorParaLer } from '../../utilitarios/correcao'
+import { NAO_PRESIDE_MAIS, valorParaLer } from '../../utilitarios/correcao'
 import { formatarDataDeInstante } from '../../utilitarios/formatos'
 
 const CLASSE = { pendente: 'etiqueta etiqueta-conferencia', atendido: 'etiqueta etiqueta-ok', recusado: 'etiqueta etiqueta-atraso' }
@@ -87,12 +87,12 @@ export function ListaDePedidos({ pedidos, nomes }: { pedidos: PedidoCorrecao[]; 
 export function CorrecoesPendentes() {
   const location = useLocation()
   const [carga, recarregar] = useCarregar(async () => {
-    const r = await listarPedidosCorrecao({ pendentes: true })
+    const [r, naoPresidem] = await Promise.all([listarPedidosCorrecao({ pendentes: true }), correcoesDeQuemNaoPreside()])
     if (r.erro !== null) return r
     const pedidos = r.dados.filter((p) => p.pessoa_id !== null)
     const anexos = await anexosDosPedidos(pedidos.map((p) => p.id))
     if (anexos.erro !== null) return anexos
-    return ok({ pedidos, comDocumento: new Set(anexos.dados.filter((a) => a.papel === 'prova').map((a) => a.pedido_id)) })
+    return ok({ pedidos, naoPresidem, comDocumento: new Set(anexos.dados.filter((a) => a.papel === 'prova').map((a) => a.pedido_id)) })
   })
   // a resposta dada na página de conferir volta para cá como mensagem
   const [retorno, setRetorno] = useState<{ sucesso?: string; erro?: string }>({
@@ -104,7 +104,7 @@ export function CorrecoesPendentes() {
   }
   return (
     <MostrarCarga carga={carga} recarregar={recarregar}>
-      {({ pedidos, comDocumento }) => (
+      {({ pedidos, naoPresidem, comDocumento }) => (
         <section className="painel" aria-labelledby="titulo-correcoes">
           <h2 id="titulo-correcoes">Correções no cadastro ({pedidos.length})</h2>
           <p className="detalhe">Aceita, a correção entra sozinha no cadastro. Para recusar, diga o motivo.</p>
@@ -114,7 +114,7 @@ export function CorrecoesPendentes() {
           ) : (
             <ul className="lista-linhas bloco" aria-label="Pedidos de correção pendentes">
               {pedidos.map((p) => (
-                <Pendente key={p.id} p={p} comDocumento={comDocumento.has(p.id)} aoConcluir={concluir} />
+                <Pendente key={p.id} p={p} naoPreside={naoPresidem.has(p.id)} comDocumento={comDocumento.has(p.id)} aoConcluir={concluir} />
               ))}
             </ul>
           )}
@@ -126,10 +126,12 @@ export function CorrecoesPendentes() {
 
 function Pendente({
   p,
+  naoPreside,
   comDocumento,
   aoConcluir,
 }: {
   p: PedidoCorrecao
+  naoPreside: boolean
   comDocumento: boolean
   aoConcluir: (r: { erro: string | null }, s: string) => void
 }) {
@@ -149,6 +151,11 @@ function Pendente({
         <span>
           Pedido por {p.autor?.nome ?? '—'} em {formatarDataDeInstante(p.criado_em)}
         </span>
+        {naoPreside && (
+          <span className="aviso-texto">
+            {NAO_PRESIDE_MAIS.ministro}. {NAO_PRESIDE_MAIS.recuse}
+          </span>
+        )}
         {comDocumento && (
           <span className="correcao-com-documento">
             <Icone nome="clipe" tamanho={14} /> Com o documento anexo: confira antes de aceitar
