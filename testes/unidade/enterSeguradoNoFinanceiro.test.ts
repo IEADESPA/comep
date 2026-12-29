@@ -13,7 +13,7 @@ import type { montarTela } from './apoio/reactDeMentira.ts'
 type Concluir = (r: { erro: string | null }, sucesso: string) => boolean
 type Tela = ComponentType<Record<string, unknown>>
 type Modulo = Record<
-  'Transferencias' | 'ExtratoCaixa' | 'ContasECategorias' | 'Vencimentos' | 'ComprovantesParaConferir' | 'DespesasEsperando' | 'PainelContribuicoes' | 'ModelosExclusivosNoCaixa',
+  'CobrancasDoAno' | 'ReajustarCobrancas' | 'Transferencias' | 'ExtratoCaixa' | 'ContasECategorias' | 'Vencimentos' | 'ComprovantesParaConferir' | 'DespesasEsperando' | 'PainelContribuicoes' | 'ModelosExclusivosNoCaixa',
   Tela
 > & { montarTela: typeof montarTela }
 
@@ -31,9 +31,18 @@ const LEITURAS: Record<string, unknown> = {
   vw_situacao_contribuicao: [{ pessoa_id: 'p-outra', nome: 'Pr. Fictício', numero_registro: 1, igreja: 'Igreja Fictícia', categoria_contribuicao: 'nao_presidente', jubilado: false, cobrancas_vencidas: 1, valor_vencido: 20, em_dia: false }],
   cobrancas: [cobranca],
   'rpc/caixa_no_periodo': { inicio: hojeIso(), fim: hojeIso(), saldo_inicio: 0, saldo_fim: 0, aberturas: [] },
+  'rpc/situacao_da_liberacao': {
+    exercicio: 2026, dia_vencimento: 10, liberada_em: null, ativos: 1, jubilados: 0, exercicio_dos_valores: 2026, hoje: '2026-12-21', pode_liberar: true, valores: [],
+    nasce: { exercicio: 2026, primeira_competencia: '2027-01-01', mensalidades: 3, primeiro_vencimento: '2027-01-10', meses_do_anual: 3, vencimento_anual: '2027-01-10', anual: [] },
+  },
+  'rpc/situacao_dos_reajustes': {
+    hoje: '2026-12-21', exercicio: 2026, reajustes: [], reajustadas: [],
+    grupos: [{ vigente_desde: '2027-01-01', primeiro_mes: '2027-01-01', a_partir_de: '2027-01-01', aprovado_em_assembleia: '2026-12-18', ata: '05/2026', assembleia: 'AGE', sem_assembleia: false, lancado_por: 'Pr. Fictício', lancado_em: '2026-12-19T13:20:00Z', valor_de_hoje: false, valores: [{ categoria: 'nao_presidente', tipo: 'mensal', valor: 25 }], pendentes: 3, a_conferir: 0, associados: 1, linhas: [{ categoria: 'nao_presidente', tipo: 'mensal', cobrancas: 3 }] }],
+  },
+  'rpc/previa_do_reajuste': { vigente_desde: '2027-01-01', a_partir_de: '2027-01-01', exercicio: 2026, linhas: [{ categoria: 'nao_presidente', tipo: 'mensal', valor_antes: 20, valor_depois: 25, cobrancas: 3, diferenca: 15 }], anuais: [], cobrancas: 3, associados: 1, diferenca: 15, ficam_de_fora: { anuais_pagos: 0, mensais_pagas: 0, a_conferir: 0 } },
   'rpc/painel_modelos': { modelos: [modelo('a pagar', false), modelo('pago', true)] },
 }
-const GRAVAM = /^rpc\/(transferir|cancelar_lancamento|alterar_conta|analisar_informe|autorizar_despesa|cancelar_cobranca|receber_pagamento_exclusivo|desfazer_pagamento_exclusivo)$/
+const GRAVAM = /^rpc\/(transferir|cancelar_lancamento|alterar_conta|analisar_informe|autorizar_despesa|cancelar_cobranca|registrar_pagamento|liberar_cobranca_automatica|reajustar_cobrancas|receber_pagamento_exclusivo|desfazer_pagamento_exclusivo)$/
 
 describe('o Enter segurado no Financeiro grava uma vez só (#260)', () => {
   let m: Modulo
@@ -57,11 +66,13 @@ describe('o Enter segurado no Financeiro grava uma vez só (#260)', () => {
        export { DespesasEsperando } from './src/telas/financeiro/Despesas'
        export { PainelContribuicoes } from './src/telas/financeiro/Contribuicoes'
        export { ModelosExclusivosNoCaixa } from './src/telas/financeiro/ModelosExclusivos'
+       export { CobrancasDoAno } from './src/telas/financeiro/CobrancasDoAno'
+       export { ReajustarCobrancas } from './src/telas/financeiro/ReajustarCobrancas'
        export { montarTela } from 'react'`,
       { VITE_SUPABASE_URL: 'https://exemplo.invalido', VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_ficticia' },
       { react: 'testes/unidade/apoio/reactDeMentira.ts', 'react-router': 'testes/unidade/apoio/semEndereco.ts' },
     )
-    Object.assign(globalThis, { window: { location: { origin: 'https://exemplo.invalido' }, scrollTo() {} } })
+    Object.assign(globalThis, { window: { location: { origin: 'https://exemplo.invalido', search: '' }, scrollTo() {}, matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) } })
     globalThis.fetch = (async (endereco: RequestInfo | URL, init?: RequestInit) => {
       const caminho = new URL(String(endereco)).pathname.replace('/rest/v1/', '')
       const responder = (corpo: unknown, status = 200) => new Response(JSON.stringify(corpo), { status, headers: { 'content-type': 'application/json' } })
@@ -156,18 +167,50 @@ describe('o Enter segurado no Financeiro grava uma vez só (#260)', () => {
     })
   }
 
-  it('cancelar uma contribuição: segurado no campo "Motivo", grava uma vez', async () => {
-    // com um comprovante esperando, a linha leva para os Comprovantes, sem este formulário
-    leituras.informes_pagamento = []
-    const numeros = { exercicio: 2026, contribuicoes: { previsto: 0, recebido: 0, em_aberto: 0 } }
-    await abrir(m.PainelContribuicoes, { pessoaId: 'p-ficticia', opera: true, renovarNumeros() {}, lerNumeros: async () => ({ dados: numeros, erro: null }) })
-    tela.clicar(tela.botoes('Registrar pagamento recebido')[0])
-    await andar()
-    const [escolha] = tela.achar((n) => n.tipo === 'select' && n.props.required === true)
-    tela.escrever(escolha, 'b1')
-    await andar()
-    await escrever('Motivo *', 'Texto fictício')
-    await segurarEnter('Motivo *')
-    assert.deepEqual(gravou, ['rpc/cancelar_cobranca'])
+  describe('o pagamento recebido de um ministro', () => {
+    beforeEach(async () => {
+      // com um comprovante esperando, a linha leva para os Comprovantes, sem este formulário
+      leituras.informes_pagamento = []
+      const numeros = { exercicio: 2026, contribuicoes: { previsto: 0, recebido: 0, em_aberto: 0 } }
+      await abrir(m.PainelContribuicoes, { pessoaId: 'p-ficticia', opera: true, renovarNumeros() {}, lerNumeros: async () => ({ dados: numeros, erro: null }) })
+      tela.clicar(tela.botoes('Registrar pagamento recebido')[0])
+      await andar()
+      const [escolha] = tela.achar((n) => n.tipo === 'select' && n.props.required === true)
+      tela.escrever(escolha, 'b1')
+      await andar()
+    })
+
+    it('registrar: segurado no campo "Observação", grava uma vez', async () => {
+      await segurarEnter('Observação')
+      assert.deepEqual(gravou, ['rpc/registrar_pagamento'])
+    })
+
+    it('cancelar a contribuição: segurado no campo "Motivo", grava uma vez', async () => {
+      await escrever('Motivo *', 'Texto fictício')
+      await segurarEnter('Motivo *')
+      assert.deepEqual(gravou, ['rpc/cancelar_cobranca'])
+    })
   })
+
+  // a confirmação fecha mudando o endereço, e continua na tela um instante depois de gravar: era quando repetia
+  const confirmacoes: { nome: string; tela: 'CobrancasDoAno' | 'ReajustarCobrancas'; search: string; grava: string }[] = [
+    { nome: 'liberar a cobrança', tela: 'CobrancasDoAno', search: '?liberar=1', grava: 'rpc/liberar_cobranca_automatica' },
+    { nome: 'reajustar as cobranças em aberto', tela: 'ReajustarCobrancas', search: '?exercicio=2026&valor=2027-01-01&a-partir-de=2027-01-01&confirmar=1', grava: 'rpc/reajustar_cobrancas' },
+  ]
+  for (const { nome, tela: qual, search, grava } of confirmacoes) {
+    it(`${nome}: segurado no "Conferi", grava uma vez`, async () => {
+      window.location.search = search
+      await abrir(m[qual], { perfis: ['tesouraria'], somenteLeitura: false })
+      const conferi = () => tela.achar((n) => n.tipo === 'input' && n.props.type === 'checkbox')[0]
+      ;(conferi().props.onChange as (e: unknown) => void)({ target: { checked: true } })
+      await andar()
+      tela.enter(conferi())
+      await andar()
+      for (let i = 0; i < 5; i++) {
+        tela.enter(conferi(), { segurada: true })
+        await andar()
+      }
+      assert.deepEqual(gravou, [grava])
+    })
+  }
 })
