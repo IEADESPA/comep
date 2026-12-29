@@ -50,6 +50,8 @@ describe('Fase 5.5, parte 10 — o Conselho Fiscal mês a mês', () => {
   }
 
   const doMes = (lista: Mes[], comp: string) => lista.find((m) => m.competencia === comp)!
+  /** O outro membro assina no dia seguinte: numa máquina rápida, os dois assinavam no mesmo milissegundo, sem primeiro nem segundo (#256). */
+  const passarUmDia = () => db.query("update public.conselho_assinaturas set assinado_em = assinado_em - interval '1 day'")
 
   before(async () => {
     db = await criarBanco()
@@ -119,6 +121,7 @@ describe('Fase 5.5, parte 10 — o Conselho Fiscal mês a mês', () => {
     assert.deepEqual(maio.aprovacao?.assinaturas.map((a) => a.nome), ['Conselheiro Um'])
     await assert.rejects(chamar(conselheiro2, "select public.decidir_mes('2024-05-01', 'aprovado', null)"), erroComCodigo(BLOQUEADO_PELO_BANCO))
 
+    await passarUmDia()
     await chamar(conselheiro2, 'select public.assinar_mes($1)', [maio.aprovacao!.id])
     await assert.rejects(chamar(conselheiro2, 'select public.assinar_mes($1)', [maio.aprovacao!.id]), erroComCodigo(BLOQUEADO_PELO_BANCO))
     maio = doMes(await meses(tesoureiro, 2024), '2024-05-01')
@@ -218,6 +221,7 @@ describe('Fase 5.5, parte 10 — o Conselho Fiscal mês a mês', () => {
     )
     await chamar(conselheiro, "select public.decidir_mes('2024-07-01', 'aprovado', null)")
     await chamar(conselheiro, "select public.parecer_balanco($1, 'favoravel', 'Contas em ordem')", [balanco])
+    await passarUmDia()
     await chamar(conselheiro2, 'select public.assinar_parecer($1)', [balanco])
     await assert.rejects(chamar(conselheiro2, 'select public.assinar_parecer($1)', [balanco]), erroComCodigo(BLOQUEADO_PELO_BANCO))
     // S6-04: o nome de quem assinou vem da visão do financeiro (a tesouraria não lê a tabela das pessoas)
