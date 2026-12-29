@@ -66,7 +66,7 @@ export const FICA: Grupo[] = [
       igreja_analise_itens: 'item situacao motivo decidido_em',
       igreja_documento_partes: 'ordem arquivo_caminho nome_arquivo tamanho acrescentada_em',
       igreja_documentos:
-        'tipo descricao arquivo_caminho situacao motivo_recusa conferido_em valido_de valido_ate natureza canal motivo_conferencia',
+        'tipo descricao arquivo_caminho situacao motivo_recusa conferido_em valido_de valido_ate natureza canal motivo_conferencia conferir_quem_preside_em',
       igreja_filiais: 'tipo nome latitude longitude',
       igrejas:
         'nome cnpj endereco bairro telefone presidente_nome sigla cadastro natureza_juridica natureza_prazo fundada_em membros cep email site convencao ativada_em natureza_desde nomes_conhecidos mandato_max_anos',

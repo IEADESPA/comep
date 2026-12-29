@@ -29,9 +29,10 @@ import { useSessao } from '../../estado/contexto'
 import { buscasDoBloco } from '../../estado/resumos'
 import { useCarregar } from '../../estado/useCarregar'
 import { useUmaVez } from '../../estado/useUmaVez'
-import { avisoDoEstatutoAoConferir, cargosDaAtaPrincipal, ehParcial, estatutoParaConferir, mudancasEsperando } from '../../utilitarios/diretoria'
+import { avisoDoEstatutoAoConferir, cargosDaAtaPrincipal, ehParcial, estatutoParaConferir, mudancasEsperando, type Faixa } from '../../utilitarios/diretoria'
 import { FormAcrescentarCargo, FormEleicaoParcial } from './MudancasDaDiretoria'
 import { cnpjValido, formatarCnpj, formatarData, formatarDataDeInstante, hojeIso } from '../../utilitarios/formatos'
+import { avisoAoAceitarAAta } from '../../utilitarios/quemPreside'
 import { MANDE_AQUI, NOME_DO_ITEM, oQueSuspendeu, textoDosDiasParaMandar } from '../../utilitarios/regularizacao'
 import { Limitacoes } from './CadastrarIgreja'
 import { ConferirNaPagina, FaixaDoResultado, FormDocumento, LinhaDocumento, SeloNivel, type Concluir } from './componentes'
@@ -159,7 +160,7 @@ function Ficha({ id, aba }: { id: string; aba: string }) {
               <Mensagem sucesso={mensagem.sucesso} erro={mensagem.erro} />
               <ParteQueFaltou {...d.falta} recarregar={recarregar} />
               {aba === 'documentos' ? (
-                <AbaDocumentos igreja={igreja} documentos={d.documentos} diretoria={d.diretoria} ministros={d.ministros} concluir={concluir} />
+                <AbaDocumentos igreja={igreja} documentos={d.documentos} diretoria={d.diretoria} ministros={d.ministros} duvida={d.duvida} eu={eu} concluir={concluir} />
               ) : aba === 'diretoria' ? (
                 <AbaDiretoria igreja={igreja} documentos={d.documentos} diretoria={d.diretoria} duvida={d.duvida} eu={eu} concluir={concluir} recarregar={recarregar} />
               ) : aba === 'ministros' ? (
@@ -379,16 +380,21 @@ function AbaDocumentos({
   documentos,
   diretoria,
   ministros,
+  duvida,
+  eu,
   concluir,
 }: {
   igreja: Igreja
   documentos: DocumentoIgreja[]
   diretoria: MembroDiretoriaIgreja[]
   ministros: MinistroDaIgreja[]
+  duvida: DuvidaQuemPreside | null
+  eu: string | null
   concluir: Concluir
 }) {
   return (
     <div className="aba-conteudo">
+      <FaixaDoResultado faixa={avisoAoAceitarAAta(documentos, diretoria, duvida, eu, hojeIso())} />
       {documentos.length === 0 ? (
         <p className="vazio">Nenhum documento enviado.</p>
       ) : (
@@ -465,6 +471,7 @@ function AbaDiretoria({
           estatutoPronto={lido.pronto}
           erroDoEstatuto={lido.erro}
           lerEstatutoDeNovo={recarregarEstatuto}
+          aviso={avisoAoAceitarAAta([ata], diretoria, duvida, eu, hojeIso())}
           concluir={concluir}
         />
       ))}
@@ -646,6 +653,7 @@ function MudancaParaConferir({
   estatutoPronto,
   erroDoEstatuto,
   lerEstatutoDeNovo,
+  aviso,
   concluir,
 }: {
   ata: DocumentoIgreja
@@ -655,6 +663,8 @@ function MudancaParaConferir({
   estatutoPronto: boolean
   erroDoEstatuto: string | null
   lerEstatutoDeNovo: () => void
+  /** a pergunta "Quem preside a igreja?" que esta ata pode fechar */
+  aviso: Faixa | null
   concluir: Concluir
 }) {
   const [recusando, setRecusando] = useState(false)
@@ -693,6 +703,7 @@ function MudancaParaConferir({
         })}
       </ul>
       <FaixaDoResultado faixa={avisoDoEstatutoAoConferir(nova, maxAnos)} />
+      <FaixaDoResultado faixa={aviso} />
       {erroDoEstatuto && (
         <div className="erro-carga" role="alert">
           <p>

@@ -135,13 +135,24 @@ Se quem pediu presidia a igreja do ministro e não preside mais, a tela avisa. R
 
 ## Responder "Quem preside a igreja?"
 
-O aviso aparece no **Início** e na ficha da igreja, em **Diretoria**, quando uma eleição deixou dúvida.
+O aviso aparece no **Início** e na ficha da igreja, em **Diretoria**, quando a ata conferida deixou dúvida. Pode ser a da eleição de um cargo ou a da diretoria toda.
 
 1. Confira na ata ou com a igreja.
 2. Se é a mesma pessoa, toque em **Continua com** (o botão termina com o nome). Escreva como você conferiu e toque em **Sim, continua com**.
 3. Se mudou, toque em **Mudou de presidente** e siga o que a tela diz. Depois de desmarcar quem saiu, o aviso some: falta ainda marcar o novo presidente.
 
-**O que acontece:** nada muda sozinho. O acesso fica com quem já tinha até alguém acertar.
+**O que acontece:** o acesso não muda sozinho. Ele fica com quem já tinha até alguém acertar.
+
+**Quando o aviso some sozinho:** chegou a ata da diretoria toda com o mesmo presidente, escolhido na lista de ministros, e quem conferiu foi outra pessoa. Antes de você aceitar uma ata assim, mandada pela igreja, a ficha avisa. Na ata que você mesma lança pela ficha, não há esse aviso.
+
+**Se a posse ainda vai acontecer:** a ata da diretoria toda mandada antes da posse não abre o aviso na hora. Ele aparece na madrugada do dia da posse, com os 7 dias inteiros. Até lá, não mexa no acesso: quem preside hoje continua. Se a ata traz o mesmo presidente, é também nesse dia que o aviso de hoje some. Mas, se entre uma coisa e outra chegou outra ata com dúvida, ele fica, e você responde.
+
+**Se a ata não traz ninguém como presidente:** por exemplo, ela só tem "Pastor titular", "Secretário" e "Tesoureiro", ou só um vice-presidente, um presidente de honra ou o presidente de um grupo da igreja, como a mocidade.
+
+- O aviso aparece se o sistema não encontra na ata quem tem hoje o acesso de presidente. Exemplo: Elias tem o acesso, e a ata traz Natan como "Pastor titular" e não traz Elias. Se o nome dele está abreviado ("E. Barbosa"), o aviso também aparece: confira na ata e responda.
+- O aviso **não** aparece se quem tem o acesso está na ata em outro cargo, como "Pastor titular" ou "Conselheiro". Se você souber que ele deixou de presidir, acerte nas fichas dos ministros.
+
+**Se a igreja não tem ninguém com o acesso de presidente:** o aviso não aparece. Marque o presidente na ficha do ministro.
 
 ## Ligar um ministro "em regularização" a uma igreja
 
