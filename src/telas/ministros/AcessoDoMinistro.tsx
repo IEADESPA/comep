@@ -42,6 +42,7 @@ export function AbaAcesso({ ficha, naDiretoria }: { ficha: FichaAssociado; naDir
   const contas = acesso?.contas ?? null
   // quem já tem login e nunca foi ligado vê a aba de sempre
   const comLigacao = !associado.tem_login || carga.situacao === 'erro' || vigente !== undefined
+  const digital = <DigitalNaFicha pessoa={{ id: associado.pessoa_id, nome: associado.nome }} />
 
   return (
     <>
@@ -90,9 +91,10 @@ export function AbaAcesso({ ficha, naDiretoria }: { ficha: FichaAssociado; naDir
           )}
           {!comLigacao && <Perfis associado={associado} />}
         </div>
+        {!comLigacao && digital}
       </div>
       {comLigacao && <Perfis associado={associado} />}
-      <DigitalNaFicha pessoa={{ id: associado.pessoa_id, nome: associado.nome }} />
+      {comLigacao && digital}
     </>
   )
 }
