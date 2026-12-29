@@ -7,7 +7,8 @@
 // presidente ali já acerta a pendência (o banco). Nada muda sozinho no prazo: em atraso, o selo e a faixa ficam vermelhos.
 // Decisões da coordenação de 22/12/2026: ninguém confirma o próprio acesso (para quem tem o acesso, a frase no lugar dos dois
 // caminhos: a ficha do ministro também não deixa a pessoa se marcar nem se desmarcar), e o caso de quem já é associado tem os dois passos, porque a ficha não troca o presidente sozinha.
-// #254 (28/12/2026): a mesma pendência vem também da ata da diretoria toda; só muda a frase do que a ata diz.
+// #254 (28/12/2026): a mesma pendência vem também da ata da diretoria toda; só muda a frase do que a ata diz. E, desde 29/12/2026,
+// da ata que não traz ninguém como presidente, quando quem tem o acesso não aparece nela (sem eleito nem cargo).
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { Mensagem } from '../../componentes/Basicos'
@@ -22,6 +23,7 @@ import { somarDias } from '../../utilitarios/regularizacao'
 import type { Concluir } from './componentes'
 
 const COMO_CURTO = 'Escreva como você conferiu (de 3 a 500 letras): fica na auditoria.'
+const NOME_DE_OUTRO_JEITO = ' O nome pode estar abreviado ou escrito de outro jeito: confira na ata ou com a igreja.'
 const MARCAR = '"Marcar como presidente desta igreja"'
 const DESMARCAR = '"Desmarcar presidente da igreja"'
 const PRESIDENTE_DA_NOVA = '"Presidente da nova igreja"'
@@ -65,6 +67,7 @@ export function BlocoQuemPreside({
   const conferida = formatarData(duvida.conferida_em)
   const [ata, diz, como] = duvida.parcial ? ['A eleição parcial', 'elegeu', 'para'] : ['A ata da diretoria', 'traz', 'como']
   const soPeloNome = duvida.eleito_ligado ? '' : ', escrito só pelo nome'
+  const ninguem = duvida.eleito === null
   return (
     <section className="bloco quem-preside" aria-labelledby={idTitulo}>
       <div className="quem-preside-cabeca">
@@ -85,20 +88,34 @@ export function BlocoQuemPreside({
       </div>
       <p className="quem-preside-texto">
         <span className="so-computador">
-          {ata} com posse em {formatarData(duvida.posse)}, conferida em <strong>{conferida}</strong>, {diz} <strong>{duvida.eleito}</strong> {como}{' '}
-          {duvida.cargo}
-          {soPeloNome}.{' '}
-          {duvida.eleito_ligado ? 'O sistema não sabe se quem preside a igreja mudou: hoje o acesso de presidente da igreja é de ' : 'O sistema não sabe se é a mesma pessoa que tem hoje o acesso de presidente da igreja: '}
+          {ata} com posse em {formatarData(duvida.posse)}, conferida em <strong>{conferida}</strong>,{' '}
+          {ninguem ? (
+            'não traz ninguém como presidente, e o sistema não encontrou nela quem tem hoje o acesso de presidente da igreja: '
+          ) : (
+            <>
+              {diz} <strong>{duvida.eleito}</strong> {como} {duvida.cargo}
+              {soPeloNome}.{' '}
+              {duvida.eleito_ligado ? 'O sistema não sabe se quem preside a igreja mudou: hoje o acesso de presidente da igreja é de ' : 'O sistema não sabe se é a mesma pessoa que tem hoje o acesso de presidente da igreja: '}
+            </>
+          )}
           <strong>{quem}</strong>
-          {numero && `, ministro nº ${numero}`}.
+          {numero && `, ministro nº ${numero}`}.{ninguem && NOME_DE_OUTRO_JEITO}
         </span>
         <span className="so-celular">
           {ata} {!duvida.parcial && `com posse em ${formatarData(duvida.posse)}, `}conferida em <strong>{conferida}</strong>
-          {!duvida.parcial && ','} {diz} <strong>{duvida.eleito}</strong> {como} {duvida.cargo}
-          {soPeloNome}. {duvida.eleito_ligado ? 'Não dá para saber se quem preside a igreja mudou: hoje o acesso é de ' : 'Não dá para saber se é '}
+          {!duvida.parcial && ','}{' '}
+          {ninguem ? (
+            'não traz ninguém como presidente, e o sistema não encontrou nela '
+          ) : (
+            <>
+              {diz} <strong>{duvida.eleito}</strong> {como} {duvida.cargo}
+              {soPeloNome}. {duvida.eleito_ligado ? 'Não dá para saber se quem preside a igreja mudou: hoje o acesso é de ' : 'Não dá para saber se é '}
+            </>
+          )}
           <strong>{quem}</strong>
           {numero && ` (nº ${numero})`}
           {duvida.eleito_ligado ? '.' : ', que tem hoje o acesso de presidente da igreja.'}
+          {ninguem && NOME_DE_OUTRO_JEITO}
         </span>
       </p>
       {vista !== 'mudou' &&

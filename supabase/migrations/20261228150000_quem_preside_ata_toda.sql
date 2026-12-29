@@ -5,7 +5,9 @@
 -- projeto de 22/12/2026: a ata da diretoria toda também. Quando ela é conferida (pela página ou lançada já conferida):
 --   * traz outro presidente: a pendência abre, com o prazo de 7 dias da posse, ou atualiza a que já está aberta;
 --   * traz como presidente, ligado ao cadastro, quem já tem o acesso: a pendência aberta fecha como "continua", se quem
---     conferiu a ata é outra pessoa (ninguém confirma o próprio acesso).
+--     conferiu a ata é outra pessoa (ninguém confirma o próprio acesso);
+--   * não traz ninguém como presidente, e quem tem o acesso não aparece nela em cargo nenhum: a pendência abre também, sem nome
+--     de eleito (decisão da coordenação de 29/12/2026).
 -- O acesso de presidente NUNCA muda aqui: só a secretaria ou a presidência o passam, como antes. As respostas são as da #160.
 --
 -- Abrir nunca muda acesso; não abrir pode esconder uma troca. Por isso (portão de 28/12/2026):
@@ -15,9 +17,9 @@
 --     madrugada: antes da posse não há pergunta, e nenhuma resposta dada cedo esconde a troca;
 --   * a ata não fecha a dúvida que chegou depois de ela ser conferida (reconferência de 29/12/2026): fica para a secretaria.
 --
--- O que a decisão não diz fica como estava, sem abrir nem fechar: a ata sem nenhum cargo de presidente; a que traz o nome igual
--- ao do cadastro escrito à mão, sem a ligação; a igreja sem ninguém com o acesso (R4a da #160); a ata vencida ou mais antiga
--- que outra em vigor.
+-- Não abrem nem fecham (as duas primeiras, decisões da coordenação de 29/12/2026): a ata que traz como presidente o nome igual ao
+-- do cadastro escrito à mão, sem a ligação; a igreja sem ninguém com o acesso (R4a da #160); a ata vencida ou mais antiga que
+-- outra em vigor.
 --
 -- A eleição parcial não muda: interno.efeitos_da_parcial e interno.acesso_na_parcial são as mesmas. Nenhum dado existente muda.
 -- As funções daqui já levam o fuso de Parauapebas junto do caminho (issue #209). A volta está no plano de volta do PR.
@@ -28,6 +30,12 @@
 -- ---------------------------------------------------------------------
 -- 1. Abrir a pendência: a conta do "Filho", "Júnior" e "Neto" pela parcial é só da parcial
 -- ---------------------------------------------------------------------
+-- A ata sem ninguém como presidente não tem eleito: o nome e o cargo ficam vazios, os dois juntos
+alter table public.duvidas_quem_preside
+  alter column eleito_nome drop not null,
+  alter column cargo drop not null,
+  add constraint duvidas_quem_preside_eleito check ((eleito_nome is null) = (cargo is null) and (eleito_nome is not null or eleito_id is null));
+
 -- A de 20261221160000, igual, com uma diferença: interno.acesso_na_parcial só é consultada na eleição parcial.
 create or replace function interno.abrir_duvida_quem_preside(p_doc public.igreja_documentos, p_mudanca jsonb)
 returns void
@@ -98,7 +106,7 @@ revoke all on function interno.pode_ser_cargo_de_presidente(text) from public;
 -- A ata do mandato que ainda vai começar espera o dia da posse
 alter table public.igreja_documentos add column conferir_quem_preside_em date;
 comment on column public.igreja_documentos.conferir_quem_preside_em is
-  'A ata da diretoria toda conferida antes da posse do presidente: o dia da posse, em que a rotina interno.conferir_quem_preside_na_posse confere quem preside (#254). Nulo: nada a esperar.';
+  'A ata da diretoria toda conferida antes da posse do presidente (sem presidente nela, do começo do mandato): o dia da posse, em que a rotina interno.conferir_quem_preside_na_posse confere quem preside (#254). Nulo: nada a esperar.';
 create index igreja_documentos_posse_a_conferir on public.igreja_documentos (conferir_quem_preside_em) where conferir_quem_preside_em is not null;
 
 create function interno.conferir_quem_preside(p_doc public.igreja_documentos)
@@ -112,6 +120,7 @@ declare
   v_atual uuid;                         -- quem tem o acesso de presidente da igreja
   v_nome text;
   v_espera date;                        -- a próxima posse de presidente desta ata, ainda por vir
+  v_ninguem boolean;                    -- a ata não traz ninguém como presidente, nem com a posse por vir
   v_outro public.igreja_diretoria;      -- o cargo de presidente que não é dele
   v_posse date;                         -- a posse dele como presidente nesta ata
 begin
@@ -119,10 +128,15 @@ begin
     return;
   end if;
   -- a posse que ainda vem fica para o dia dela; hoje, valem só os cargos já empossados
-  select min(coalesce(g.inicio, p_doc.valido_de)) into v_espera
+  select min(coalesce(g.inicio, p_doc.valido_de)) filter (where coalesce(g.inicio, p_doc.valido_de) > current_date), count(*) = 0
+    into v_espera, v_ninguem
   from public.igreja_diretoria g
   where g.documento_id = p_doc.id and g.arquivado_em is null and coalesce(g.conferencia, 'conferido') = 'conferido'
-    and coalesce(g.inicio, p_doc.valido_de) > current_date and interno.pode_ser_cargo_de_presidente(g.cargo);
+    and interno.pode_ser_cargo_de_presidente(g.cargo);
+  -- sem ninguém como presidente, o dia é o do começo do mandato
+  if v_ninguem and p_doc.valido_de > current_date then
+    v_espera := p_doc.valido_de;
+  end if;
   update public.igreja_documentos set conferir_quem_preside_em = v_espera
   where id = p_doc.id and conferir_quem_preside_em is distinct from v_espera;
   if p_doc.valido_ate < current_date then
@@ -147,6 +161,18 @@ begin
              where o.igreja_id = p_doc.igreja_id and o.tipo = 'ata_diretoria' and o.recompoe_id is null
                and o.situacao = 'conferido' and o.arquivado_em is null
                and o.valido_de > p_doc.valido_de and current_date between o.valido_de and o.valido_ate) then
+    return;
+  end if;
+
+  -- Ninguém como presidente: a dúvida é só quando quem tem o acesso não está na ata em cargo nenhum. Só dão certeza de que é ele a
+  -- ligação com o cadastro e o nome igual ao do cadastro; o nome abreviado, ou o igual ligado a outra pessoa, não: abre.
+  if v_ninguem then
+    if v_espera is null and not exists (
+         select 1 from public.igreja_diretoria g
+         where g.documento_id = p_doc.id and g.arquivado_em is null and coalesce(g.conferencia, 'conferido') = 'conferido'
+           and (g.pessoa_id = v_atual or (g.pessoa_id is null and interno.partes_do_nome(g.nome) = interno.partes_do_nome(v_nome)))) then
+      perform interno.abrir_duvida_quem_preside(p_doc, jsonb_build_object('efeito', 'duvida', 'de_id', v_atual));
+    end if;
     return;
   end if;
 
@@ -187,7 +213,7 @@ begin
 end;
 $$;
 comment on function interno.conferir_quem_preside(public.igreja_documentos) is
-  'A ata da diretoria toda conferida (#254): com outro presidente, abre a pendência "Quem preside a igreja?"; com quem já tem o acesso, ligado ao cadastro e conferida por outra pessoa, fecha a que já estava aberta. O acesso não muda.';
+  'A ata da diretoria toda conferida (#254): com outro presidente, ou sem presidente e sem quem tem o acesso, abre a pendência "Quem preside a igreja?"; com quem já tem o acesso, ligado ao cadastro e conferida por outra pessoa, fecha a que já estava aberta. O acesso não muda.';
 revoke all on function interno.conferir_quem_preside(public.igreja_documentos) from public;
 
 -- A rotina da madrugada: a ata que esperava a posse. Uma igreja por subtransação: a falha de uma não para as outras, e a ata dela
@@ -361,5 +387,7 @@ $$;
 -- ---------------------------------------------------------------------
 comment on table public.duvidas_quem_preside is
   'A dúvida sobre quem preside a igreja (a ata conferida, da eleição parcial ou da diretoria toda, não deixa claro): a pendência da secretaria e da presidência (#160 e #254).';
-comment on column public.duvidas_quem_preside.cargo is 'O cargo do eleito, como a ata escreve.';
+comment on column public.duvidas_quem_preside.eleito_nome is 'O eleito, como a ata escreve. Vazio, com o cargo: a ata da diretoria toda não traz ninguém como presidente.';
+comment on column public.duvidas_quem_preside.cargo is 'O cargo do eleito, como a ata escreve. Vazio, com o nome: a ata não traz ninguém como presidente.';
+comment on column public.duvidas_quem_preside.posse is 'A posse do eleito, escrita na ata; sem eleito, o começo do mandato da ata.';
 comment on column public.duvidas_quem_preside.prazo is 'Acertar até: 7 dias depois da posse (R2); com mais de uma ata em dúvida, o que vence antes. Passado o prazo, nada muda sozinho (R1).';

@@ -231,8 +231,9 @@ export type DuvidaQuemPreside = {
   igreja_id: string
   igreja: string
   /** o cargo do eleito, como a ata escreve (com mais de uma ata em dúvida, a de posse mais nova) */
-  cargo: string
-  eleito: string
+  cargo: string | null
+  /** nulo, com o cargo: a ata não traz ninguém como presidente, nem quem tem o acesso em outro cargo (29/12/2026) */
+  eleito: string | null
   /** a linha do eleito é ligada ao cadastro de um ministro (senão, só o nome) */
   eleito_ligado: boolean
   posse: string

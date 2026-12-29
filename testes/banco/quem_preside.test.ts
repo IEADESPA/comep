@@ -11,7 +11,8 @@
 // #254 (28/12/2026, migração 20261228150000): a mesma pendência na ata da diretoria toda. Abre quando a ata traz outro
 // presidente; fecha quando a ata em vigor traz, ligado ao cadastro, quem já tem o acesso e quem conferiu foi outra pessoa.
 // O acesso nunca muda sozinho. O cargo de nome composto ("Presidente e Pastor Titular") abre, mas não fecha; e a ata do mandato que
-// ainda vai começar só é conferida no dia da posse, pela rotina da madrugada (portão de 28/12/2026).
+// ainda vai começar só é conferida no dia da posse, pela rotina da madrugada (portão de 28/12/2026). A ata sem ninguém como
+// presidente abre quando quem tem o acesso não aparece nela em cargo nenhum (decisão da coordenação de 29/12/2026).
 
 import type { PGlite } from '@electric-sql/pglite'
 import assert from 'node:assert/strict'
@@ -30,8 +31,9 @@ type Duvida = {
   documento_id: string
   igreja_id: string
   igreja: string
-  cargo: string
-  eleito: string
+  /** nulos quando a ata não traz ninguém como presidente (#254) */
+  cargo: string | null
+  eleito: string | null
   eleito_ligado: boolean
   posse: string
   prazo: string
@@ -609,6 +611,14 @@ describe('#160: a dúvida sobre quem preside a igreja vira pendência da secreta
     }
     const ehParcial = async (ig: string) =>
       ((await chamar(secretaria, 'select parcial from public.listar_duvidas_quem_preside($1)', [ig])).rows as { parcial: boolean }[]).map((r) => r.parcial)
+    const rotina = async () => (await um<{ n: number }>('select interno.conferir_quem_preside_na_posse() as n')).n
+    const espera = async (doc: string) => (await um<{ d: string | null }>('select conferir_quem_preside_em::text as d from public.igreja_documentos where id = $1', [doc])).d
+    /** Passam os dias: a ata que tomaria posse daqui a 30 dias toma posse hoje. */
+    const chegaAPosse = async (doc: string, dias = 30) => {
+      await db.query('update public.igreja_diretoria set inicio = inicio - $2::int where documento_id = $1', [doc, dias])
+      await db.query('update public.igreja_documentos set valido_de = valido_de - $2::int, conferir_quem_preside_em = conferir_quem_preside_em - $2::int where id = $1', [doc, dias])
+    }
+    const presidir = (p: string, ig: string, sim: boolean) => chamar(secretaria, 'update public.vinculos_igreja set pastor_presidente = $3 where pessoa_id = $1 and igreja_id = $2', [pessoa[p], ig, sim])
 
     describe('a ata traz outro presidente: abre, e o acesso continua com quem tem', () => {
       it('lançada pela secretaria na ficha ou mandada pela igreja e conferida; o presidente novo só pelo nome', async () => {
@@ -743,15 +753,15 @@ describe('#160: a dúvida sobre quem preside a igreja vira pendência da secreta
       })
     })
 
-    // Os casos que a decisão não diz: nada muda no acesso nem na pendência, até a coordenação responder
-    describe('os casos sem resposta da coordenação: nem abre nem fecha', () => {
+    // Os casos em que nada muda no acesso nem na pendência (decisões da coordenação de 29/12/2026)
+    describe('os casos que nem abrem nem fecham', () => {
       const presidentesDe = (c: { pastor: string; nome: string }): [string, Linha[]][] => [
-        ['sem cargo de presidente', [{ cargo: 'Pastor titular', nome: ADAO }, { cargo: '1º Vice-presidente', nome: ADAO }]],
         ['quem tem o acesso num cargo de outro nome', [{ cargo: 'Pastor titular', pessoa_id: pessoa[c.pastor] }]],
+        ['quem tem o acesso num cargo de outro nome, escrito à mão', [{ cargo: 'Conselheiro', nome: `Pr. ${c.nome.toUpperCase()}` }]],
         ['o mesmo nome do cadastro, escrito à mão', [{ cargo: 'Presidente', nome: `Pr. ${c.nome.toUpperCase()}` }]],
       ]
 
-      it('a ata sem presidente, ou com o nome igual escrito à mão, sem a ligação com o cadastro', async () => {
+      it('a ata com quem tem o acesso noutro cargo, ou como presidente com o nome igual escrito à mão, sem a ligação com o cadastro', async () => {
         const livre = await igrejaCom('Sem')
         const aberta = await cenario('SemAberta')
         const antes = await pendencias(aberta.ig)
@@ -783,10 +793,72 @@ describe('#160: a dúvida sobre quem preside a igreja vira pendência da secreta
 
       it('o cargo de presidente acrescentado depois à mesma ata não abre', async () => {
         const c = await igrejaCom('Acrescenta')
-        const ata = await ataNova(c, [])
+        const ata = await ataNova(c, [{ cargo: 'Pastor titular', pessoa_id: pessoa[c.pastor] }])
         await chamar(secretaria, 'select public.acrescentar_cargos($1, $2::jsonb)', [ata, JSON.stringify({ diretoria: [linhaDe({ cargo: 'Presidente', nome: ADAO }, -1)], pela_secretaria: true })])
         assert.equal((await um<{ n: number }>("select count(*)::int as n from public.igreja_diretoria where documento_id = $1 and cargo = 'Presidente'", [ata])).n, 1)
         assert.deepEqual(await linhas(c.ig), [])
+      })
+    })
+
+    // -----------------------------------------------------------------
+    // A ata sem ninguém como presidente (decisão da coordenação de 29/12/2026): a pergunta abre quando quem tem o acesso não está nela
+    // -----------------------------------------------------------------
+    describe('a ata não traz ninguém como presidente, e quem tem o acesso não aparece nela', () => {
+      const SEM_PRESIDENTE: Linha[] = [{ cargo: 'Pastor titular', nome: ADAO }, { cargo: '1º Vice-presidente', nome: ADAO }, { cargo: 'Presidente de honra', nome: ADAO }]
+
+      it('abre, sem nome nem cargo de eleito, com 7 dias da posse; o acesso não muda, e as respostas são as mesmas', async () => {
+        for (const pelaIgreja of [false, true]) {
+          const c = await igrejaCom(`Ninguem${pelaIgreja}`)
+          const doc = await ataNova(c, SEM_PRESIDENTE, { pelaIgreja })
+          const abertas = await pendencias(c.ig)
+          assert.deepEqual(
+            abertas.map((d) => [d.documento_id, d.eleito, d.cargo, d.eleito_ligado, d.posse, d.prazo, d.quem_tem]),
+            [[doc, null, null, false, somar(hoje, -1), somar(hoje, 6), c.nome]],
+          )
+          assert.deepEqual(await ehParcial(c.ig), [false])
+          assert.deepEqual(await quemPreside(c.ig), [c.nome])
+          if (pelaIgreja) await chamar(secretaria, 'update public.vinculos_igreja set pastor_presidente = false where pessoa_id = $1 and igreja_id = $2', [pessoa[c.pastor], c.ig])
+          else await continua(secretaria, abertas[0].id)
+          assert.deepEqual((await linhas(c.ig)).map((l) => l.acerto), [pelaIgreja ? 'mudou' : 'continua'])
+        }
+      })
+
+      it('o nome abreviado, e o de outra pessoa do cadastro com o mesmo nome, não dão certeza de que é ele: abre', async () => {
+        const c = await igrejaCom('NinguemAbreviado')
+        await ataNova(c, [{ cargo: 'Pastor titular', nome: 'Pr. P. NinguemAbreviado' }])
+        assert.deepEqual((await pendencias(c.ig)).map((d) => d.eleito), [null])
+        const h = await igrejaCom('NinguemHomonimo')
+        const outro = await ministro('homonimo.ninguem@quem-preside.local', h.nome, h.ig)
+        await ataNova(h, [{ cargo: 'Secretário', pessoa_id: pessoa[outro] }])
+        assert.deepEqual((await pendencias(h.ig)).map((d) => d.eleito), [null])
+      })
+
+      it('a posse por vir: a pergunta só abre no dia dela, e só se quem tem o acesso nesse dia não está na ata', async () => {
+        const [c, d] = [await igrejaCom('NinguemSeguinte'), await igrejaCom('NinguemSeguinteDois')]
+        const novo = await ministro('novo.ninguem@quem-preside.local', 'Presidente Fictício Novo', d.ig)
+        const docs = [await ataNova(c, SEM_PRESIDENTE, { posseEm: 30 }), await ataNova(d, [{ cargo: 'Pastor titular', pessoa_id: pessoa[novo] }], { posseEm: 30 })]
+        assert.deepEqual([await espera(docs[0]), await linhas(c.ig), await linhas(d.ig)], [somar(hoje, 30), [], []])
+        await presidir(d.pastor, d.ig, false)
+        await presidir(novo, d.ig, true)
+        for (const doc of docs) await chegaAPosse(doc)
+        assert.equal(await rotina(), 2)
+        assert.deepEqual((await pendencias(c.ig)).map((p) => [p.eleito, p.posse, p.prazo]), [[null, hoje, somar(hoje, 7)]])
+        assert.deepEqual(await linhas(d.ig), [])
+        assert.equal(await espera(docs[0]), null)
+      })
+
+      it('a ata traz um presidente com posse por vir: não é uma ata sem presidente, espera o dia dele', async () => {
+        const c = await igrejaCom('NinguemPorVir')
+        await mandarAta(secretaria, c.ig, [linhaDe({ cargo: 'Vice-presidente', nome: ADAO }, -1), linhaDe({ cargo: 'Presidente', nome: ADAO }, 30)], true)
+        assert.deepEqual(await linhas(c.ig), [])
+      })
+
+      it('uma igreja = uma pendência: atualiza a que já está aberta, e a ata que traz quem tem o acesso como presidente fecha', async () => {
+        const c = await cenario('NinguemAberta')
+        const doc = await ataNova(c, SEM_PRESIDENTE)
+        assert.deepEqual((await pendencias(c.ig)).map((d) => [d.documento_id, d.eleito, d.cargo]), [[doc, null, null]])
+        await ataNova(c, [{ cargo: 'Presidente', pessoa_id: pessoa[c.pastor] }])
+        assert.deepEqual((await linhas(c.ig)).map((l) => l.acerto), ['continua'])
       })
     })
 
@@ -848,14 +920,6 @@ describe('#160: a dúvida sobre quem preside a igreja vira pendência da secreta
     // -----------------------------------------------------------------
     describe('a ata do mandato que ainda vai começar', () => {
       const br = (d: string) => d.split('-').reverse().join('/')
-      const rotina = async () => (await um<{ n: number }>('select interno.conferir_quem_preside_na_posse() as n')).n
-      const espera = async (doc: string) => (await um<{ d: string | null }>('select conferir_quem_preside_em::text as d from public.igreja_documentos where id = $1', [doc])).d
-      /** Passam os dias: a ata que tomaria posse daqui a 30 dias toma posse hoje. */
-      const chegaAPosse = async (doc: string, dias = 30) => {
-        await db.query('update public.igreja_diretoria set inicio = inicio - $2::int where documento_id = $1', [doc, dias])
-        await db.query('update public.igreja_documentos set valido_de = valido_de - $2::int, conferir_quem_preside_em = conferir_quem_preside_em - $2::int where id = $1', [doc, dias])
-      }
-      const presidir = (p: string, ig: string, sim: boolean) => chamar(secretaria, 'update public.vinculos_igreja set pastor_presidente = $3 where pessoa_id = $1 and igreja_id = $2', [pessoa[p], ig, sim])
 
       it('com outro presidente: antes da posse, nenhuma pergunta e nada a responder; no dia, ela abre com os 7 dias inteiros', async () => {
         for (const pelaIgreja of [false, true]) {
