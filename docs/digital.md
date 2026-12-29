@@ -44,8 +44,8 @@ from (select distinct pessoa_id from public.digitais where arquivado_em is null)
 ## A ordem das migrações
 
 A trava está dentro de `tenho_perfil`, `meus_perfis` e das seis funções de quem preside a igreja. Uma migração mais antiga aplicada **depois** da
-`20261223190000`, ou uma nova que reescreva uma delas, tiraria a trava. Por isso, a `20261223140000` e a `20261223160000` (com as que vêm junto)
-entram **antes**, em cada banco. A conferência, depois de toda migração que mexa nestas funções, tem de devolver **8**:
+`20261228230000`, ou uma nova que reescreva uma delas, tiraria a trava. Por isso, a `20261223140000` e as duas
+dos perfis com data (#102) entram **antes**, em cada banco. Ela também entra **depois** da `20261228140000` (#213): antes, a da #213 pararia. A conferência, depois de toda migração que mexa nestas funções, tem de devolver **8**:
 
 ```sql
 select count(*) from interno.conferir_a_trava() where com_a_trava;
@@ -89,7 +89,7 @@ O dono do banco (a IEADESPA), depois de conferir quem é, por telefone ou pessoa
 
 ## Onde está
 
-- Banco: `supabase/migrations/20261223190000_digital_ligada.sql`; testes em `testes/banco/digital.test.ts`.
+- Banco: `supabase/migrations/20261228230000_digital_ligada.sql`; testes em `testes/banco/digital.test.ts`.
 - Telas: `src/telas/acesso/Digital.tsx` (logo depois de entrar), `src/telas/privacidade/CartaoDaDigital.tsx` (Segurança),
   `src/componentes/LiberarDigital.tsx`, os Perfis de acesso e a ficha do ministro.
 - Quem redefinir `interno.tenho_perfil`, `interno.meus_perfis` ou `interno.meus_dados` numa migração depois desta redefine a versão

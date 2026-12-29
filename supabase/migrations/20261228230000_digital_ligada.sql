@@ -79,6 +79,7 @@ returns uuid
 language sql
 stable
 set search_path = ''
+set timezone to 'America/Belem'
 as $$ select nullif((select auth.jwt()) ->> 'session_id', '')::uuid; $$;
 
 -- A sessão foi aberta com a senha? Vem do "amr" do token, que a Auth assina. Pergunta pela senha, e não pela chave: se a Auth
@@ -88,6 +89,7 @@ returns boolean
 language sql
 stable
 set search_path = ''
+set timezone to 'America/Belem'
 as $$ select coalesce((select auth.jwt()) -> 'amr' @> '[{"method": "password"}]', false); $$;
 
 create function interno.sessao_com_digital()
@@ -96,6 +98,7 @@ language sql
 stable
 security definer
 set search_path = ''
+set timezone to 'America/Belem'
 as $$
   select exists (
     select 1
@@ -114,6 +117,7 @@ language sql
 stable
 security definer
 set search_path = ''
+set timezone to 'America/Belem'
 as $$
   select case
     when exists (select 1 from public.config_digital c where c.id and c.ligada_em is not null and current_date > c.prazo_ate)
@@ -156,6 +160,7 @@ language sql
 stable
 security definer
 set search_path = ''
+set timezone to 'America/Belem'
 as $$
   select case
     when (select interno.falta_a_digital()) then 'ministro' = any (p_perfis) and interno.tenho_perfil_sem_digital('ministro')
@@ -169,6 +174,7 @@ language sql
 stable
 security definer
 set search_path = ''
+set timezone to 'America/Belem'
 as $$
   select case
     when (select interno.falta_a_digital()) then array(select x from unnest(interno.meus_perfis_sem_digital()) x where x = 'ministro')
@@ -187,6 +193,7 @@ language sql
 stable
 security definer
 set search_path = ''
+set timezone to 'America/Belem'
 as $$
   select v.igreja_id
   from public.vinculos_igreja v
@@ -206,6 +213,7 @@ language sql
 stable
 security definer
 set search_path = ''
+set timezone to 'America/Belem'
 as $$
   select not (select interno.falta_a_digital())
      and exists (select 1 from interno.quem_preside_a_igreja(p_igreja_id) q where q = (select interno.minha_pessoa_id()));
@@ -217,6 +225,7 @@ language sql
 stable
 security definer
 set search_path = ''
+set timezone to 'America/Belem'
 as $$
   select v.igreja_id
   from public.vinculos_igreja v
@@ -240,6 +249,7 @@ language sql
 stable
 security definer
 set search_path = ''
+set timezone to 'America/Belem'
 as $$
   select v.igreja_id
   from public.vinculos_igreja v
@@ -258,6 +268,7 @@ language plpgsql
 stable
 security definer
 set search_path = ''
+set timezone to 'America/Belem'
 as $$
 declare
   v_eu uuid := (select interno.minha_pessoa_id());
@@ -292,6 +303,7 @@ language sql
 stable
 security definer
 set search_path = ''
+set timezone to 'America/Belem'
 as $$
   with presido as (
     select v.igreja_id
@@ -330,6 +342,7 @@ language sql
 stable
 security definer
 set search_path = ''
+set timezone to 'America/Belem'
 as $$
   select p_pessoa_id = any (interno.pessoas_com_perfil_ou_cargo(array['secretaria', 'tesouraria', 'presidencia', 'conselho_fiscal', 'admin_tecnico']::public.perfil_acesso[]))
       or exists (
@@ -350,6 +363,7 @@ language sql
 stable
 security definer
 set search_path = ''
+set timezone to 'America/Belem'
 as $$ select exists (select 1 from public.config_digital c where c.id and c.ligada_em is not null); $$;
 
 create function interno.minha_digital()
@@ -358,6 +372,7 @@ language plpgsql
 stable
 security definer
 set search_path = ''
+set timezone to 'America/Belem'
 as $$
 declare
   v_eu     uuid := (select interno.minha_pessoa_id());
@@ -403,6 +418,7 @@ language plpgsql
 stable
 security definer
 set search_path = ''
+set timezone to 'America/Belem'
 as $$
 begin
   if not (select interno.tenho_perfil('secretaria', 'presidencia')) then
@@ -430,6 +446,7 @@ returns void
 language plpgsql
 security definer
 set search_path = ''
+set timezone to 'America/Belem'
 as $$
 begin
   delete from auth.webauthn_credentials k
@@ -444,6 +461,7 @@ returns uuid
 language plpgsql
 security definer
 set search_path = ''
+set timezone to 'America/Belem'
 as $$
 declare
   v_eu uuid := (select interno.minha_pessoa_id());
@@ -475,6 +493,7 @@ returns void
 language plpgsql
 security definer
 set search_path = ''
+set timezone to 'America/Belem'
 as $$
 begin
   perform interno.conferir_cadastro_digital();
@@ -487,6 +506,7 @@ returns void
 language plpgsql
 security definer
 set search_path = ''
+set timezone to 'America/Belem'
 as $$
 declare
   v_eu       uuid := interno.conferir_cadastro_digital();
@@ -515,6 +535,7 @@ returns boolean
 language plpgsql
 security definer
 set search_path = ''
+set timezone to 'America/Belem'
 as $$
 declare
   v_eu      uuid := (select interno.minha_pessoa_id());
@@ -555,6 +576,7 @@ returns void
 language plpgsql
 security definer
 set search_path = ''
+set timezone to 'America/Belem'
 as $$
 declare
   v_chave uuid;
@@ -584,6 +606,7 @@ language sql
 stable
 security definer
 set search_path = ''
+set timezone to 'America/Belem'
 as $$
   select p_pessoa_id is distinct from (select interno.minha_pessoa_id())
      and case
@@ -600,6 +623,7 @@ returns integer
 language plpgsql
 security definer
 set search_path = ''
+set timezone to 'America/Belem'
 as $$
 declare
   v_usuario uuid := (select p.usuario_id from public.pessoas p where p.id = p_pessoa_id);
@@ -621,6 +645,7 @@ returns void
 language plpgsql
 security definer
 set search_path = ''
+set timezone to 'America/Belem'
 as $$
 declare
   v_motivo text := nullif(interno.sem_invisiveis(p_motivo), '');
@@ -660,6 +685,7 @@ returns void
 language plpgsql
 security definer
 set search_path = ''
+set timezone to 'America/Belem'
 set lock_timeout = '2s'
 set request.jwt.claims = ''
 set request.jwt.claim.sub = ''
@@ -680,6 +706,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
+set timezone to 'America/Belem'
 set lock_timeout = '2s'
 as $$
 declare
@@ -708,6 +735,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
+set timezone to 'America/Belem'
 set lock_timeout = '2s'
 as $$
 begin
@@ -728,6 +756,7 @@ create function interno.limpar_digital()
 returns void
 language sql
 set search_path = ''
+set timezone to 'America/Belem'
 as $$
   delete from interno.digital_sessoes s where not exists (select 1 from auth.sessions a where a.id = s.sessao_id);
   select interno.apagar_chaves_sem_cadastro(null, '10 minutes');
@@ -745,6 +774,7 @@ returns table (funcao text, com_a_trava boolean)
 language sql
 stable
 set search_path = ''
+set timezone to 'America/Belem'
 as $$
   select f, exists (
     select 1 from pg_catalog.pg_proc p
@@ -760,6 +790,7 @@ create function interno.ligar_digital(p_quem text, p_dias integer default 30)
 returns date
 language plpgsql
 set search_path = ''
+set timezone to 'America/Belem'
 set lock_timeout = '5s'
 as $$
 declare
@@ -824,6 +855,7 @@ create function interno.desligar_digital(p_quem text default null)
 returns text
 language plpgsql
 set search_path = ''
+set timezone to 'America/Belem'
 set lock_timeout = '5s'
 as $$
 declare
@@ -865,10 +897,12 @@ language sql
 stable
 security definer
 set search_path = ''
+set timezone to 'America/Belem'
 as $$
   select interno.meus_dados_sem_digital() || jsonb_build_object('digitais', (
     select coalesce(jsonb_agg(jsonb_build_object('aparelho', d.aparelho, 'desde', d.criado_em, 'arquivado_em', d.arquivado_em) order by d.criado_em desc), '[]'::jsonb)
-    from public.digitais d where d.pessoa_id = (select interno.minha_pessoa_id())
+    -- a ficha, e não minha_pessoa_id: quem saiu e está na página única (#213) também baixa os dados dele
+    from public.digitais d where d.pessoa_id = (select interno.minha_ficha())
   ));
 $$;
 comment on function interno.meus_dados() is
@@ -891,22 +925,22 @@ grant execute on function interno.minha_digital(), interno.situacao_das_digitais
   interno.cadastrar_digital(uuid, text), interno.confirmar_digital(), interno.tirar_digital(uuid), interno.liberar_digital(uuid, text) to authenticated;
 grant execute on function interno.digital_ligada() to anon, authenticated;
 
-create function public.digital_ligada() returns boolean language sql stable security invoker set search_path = ''
+create function public.digital_ligada() returns boolean language sql stable security invoker set search_path = '' set timezone to 'America/Belem'
 as $$ select interno.digital_ligada(); $$;
-create function public.minha_digital() returns jsonb language sql stable security invoker set search_path = ''
+create function public.minha_digital() returns jsonb language sql stable security invoker set search_path = '' set timezone to 'America/Belem'
 as $$ select interno.minha_digital(); $$;
 create function public.situacao_das_digitais(p_pessoas uuid[])
-returns table (pessoa_id uuid, cadastrada boolean, obrigatoria boolean, posso_liberar boolean) language sql stable security invoker set search_path = ''
+returns table (pessoa_id uuid, cadastrada boolean, obrigatoria boolean, posso_liberar boolean) language sql stable security invoker set search_path = '' set timezone to 'America/Belem'
 as $$ select * from interno.situacao_das_digitais(p_pessoas); $$;
-create function public.preparar_digital() returns void language sql security invoker set search_path = ''
+create function public.preparar_digital() returns void language sql security invoker set search_path = '' set timezone to 'America/Belem'
 as $$ select interno.preparar_digital(); $$;
-create function public.cadastrar_digital(p_chave uuid, p_aparelho text) returns void language sql security invoker set search_path = ''
+create function public.cadastrar_digital(p_chave uuid, p_aparelho text) returns void language sql security invoker set search_path = '' set timezone to 'America/Belem'
 as $$ select interno.cadastrar_digital(p_chave, p_aparelho); $$;
-create function public.confirmar_digital() returns boolean language sql security invoker set search_path = ''
+create function public.confirmar_digital() returns boolean language sql security invoker set search_path = '' set timezone to 'America/Belem'
 as $$ select interno.confirmar_digital(); $$;
-create function public.tirar_digital(p_id uuid) returns void language sql security invoker set search_path = ''
+create function public.tirar_digital(p_id uuid) returns void language sql security invoker set search_path = '' set timezone to 'America/Belem'
 as $$ select interno.tirar_digital(p_id); $$;
-create function public.liberar_digital(p_pessoa_id uuid, p_motivo text) returns void language sql security invoker set search_path = ''
+create function public.liberar_digital(p_pessoa_id uuid, p_motivo text) returns void language sql security invoker set search_path = '' set timezone to 'America/Belem'
 as $$ select interno.liberar_digital(p_pessoa_id, p_motivo); $$;
 revoke all on function public.digital_ligada(), public.minha_digital(), public.situacao_das_digitais(uuid[]), public.preparar_digital(),
   public.cadastrar_digital(uuid, text), public.confirmar_digital(), public.tirar_digital(uuid), public.liberar_digital(uuid, text) from public, anon;

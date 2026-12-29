@@ -3,7 +3,7 @@
 //   - Depois do prazo, sem a digital, só o perfil de ministro vale, também nas políticas; ao cadastrar, tudo volta na hora.
 //   - Só vale a chave cadastrada aqui, e só a sessão aberta com ela.
 //   - Perdeu o celular: a presidência e a secretaria liberam; alguém da presidência, só outra pessoa da presidência.
-// Migração: supabase/migrations/20261223190000_digital_ligada.sql. Nomes fictícios. Rodar: npm test
+// Migração: supabase/migrations/20261228230000_digital_ligada.sql. Nomes fictícios. Rodar: npm test
 
 import type { PGlite } from '@electric-sql/pglite'
 import assert from 'node:assert/strict'
@@ -178,9 +178,9 @@ describe('a digital de quem tem perfil de acesso (#99)', () => {
   })
 
   it('num banco em que a Auth ainda não tem as chaves, a migração entra, nada muda e ligar recusa', async () => {
-    const outro = await criarBanco({ antesDe: '20261223190000' })
+    const outro = await criarBanco({ antesDe: '20261228230000' })
     await outro.exec('drop table auth.webauthn_credentials; drop table auth.mfa_amr_claims')
-    await aplicarMigracao(outro, '20261223190000')
+    await aplicarMigracao(outro, '20261228230000')
     await assert.rejects(outro.exec("select interno.ligar_digital('Fulana')"), /ainda não tem as chaves de acesso/)
     // nenhum gatilho nas tabelas da Auth antes de ligar
     assert.deepEqual((await outro.query("select tgname from pg_trigger where tgname in ('recusar_chave_sem_cadastro', 'trocou_a_senha')")).rows, [])

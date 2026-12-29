@@ -1,5 +1,5 @@
 // A digital ou o rosto do aparelho, para quem tem perfil de acesso ou preside a igreja (#99, tela 23.10). A chave fica no
-// aparelho e na Auth do Supabase; o banco guarda qual vale, confirma a sessão e corta o acesso (migração 20261223190000).
+// aparelho e na Auth do Supabase; o banco guarda qual vale, confirma a sessão e corta o acesso (migração 20261228230000).
 import { erroDaDigital } from '../utilitarios/digital'
 import { cliente, falha, ok, type Resultado } from './cliente'
 import type { Perfil } from './perfis'
