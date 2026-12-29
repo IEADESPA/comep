@@ -607,20 +607,25 @@ describe('"Tenho um código": a secretaria liga antes, a pessoa só digita', () 
     it('cada passo com quem e quando: trocada, desistida, vencida, esperando e ligada', async () => {
       const c = await caso()
       const estados = async () => (await historia(c.cadastro)).ligacoes.map((l) => l.estado)
+      // cada código sai um dia depois do anterior: numa máquina rápida, dois saíam no mesmo milissegundo, e a ordem era sorteada (#256)
+      const prepararNoDiaSeguinte = async (...p: Parameters<typeof preparar>) => {
+        await db.query("update public.ligacoes_cadastro set criado_em = criado_em - interval '1 day' where pessoa_id = $1", [c.cadastro])
+        return preparar(...p)
+      }
       assert.deepEqual(await estados(), [])
       await preparar(c.cadastro, c.conta)
-      const segunda = await preparar(c.cadastro, c.conta)
+      const segunda = await prepararNoDiaSeguinte(c.cadastro, c.conta)
       assert.deepEqual(await estados(), ['esperando', 'trocada'])
       await desistir(await ligacaoDe(segunda.codigo!), presidencia)
       const [desistida] = (await historia(c.cadastro)).ligacoes
       assert.deepEqual([desistida.estado, desistida.encerrada_por], ['desistida', 'Presidência de Teste'])
       assert.ok(desistida.encerrada_em)
-      await preparar(c.cadastro, c.conta)
+      await prepararNoDiaSeguinte(c.cadastro, c.conta)
       await db.query("update public.codigos_acesso set expira_em = now() - interval '1 second' where pessoa_id = $1 and arquivado_em is null", [c.cadastro])
       assert.deepEqual(await estados(), ['vencida', 'desistida', 'trocada'])
       await db.query("update public.pessoas set nome_mae = 'Mãe Certa' where id = $1", [c.cadastro])
       await db.query("update public.pessoas set nome_mae = 'Outra Mãe' where id = $1", [c.conta])
-      const r = await preparar(c.cadastro, c.conta, ['nome_mae'])
+      const r = await prepararNoDiaSeguinte(c.cadastro, c.conta, ['nome_mae'])
       const [l] = (await historia(c.cadastro, presidencia)).ligacoes
       assert.deepEqual(
         [l.estado, l.conta_id, l.preparada_por, l.conferidos, l.ligado_em, l.encerrada_em, l.encerrada_por],
