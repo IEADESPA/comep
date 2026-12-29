@@ -3,6 +3,7 @@
 --   2. Encerrar a votação não trava quando quem já votou deixa de estar entre os presentes em dia.
 --   3. No voto secreto com menos de 5 votos, aparece só "aprovado" ou "não aprovado" (regra 1 de 22/12/2026).
 --   4. O resultado que já pode ser visto não se cancela.
+--   5. A credencial vencida marca a presença, com o aviso a quem está na entrada (regra 3 de 22/12/2026).
 -- O módulo continua em "Em breve". Cada função parte da versão que vale hoje e já leva o fuso de Parauapebas (a regra da #209).
 -- Nenhum voto muda. A volta (o plano de volta do PR) é uma migração nova.
 
@@ -420,5 +421,43 @@ begin
   if not found then
     raise exception 'Só se cancela uma votação em preparo ou aberta.' using errcode = 'P0001';
   end if;
+end;
+$$;
+
+
+-- ---------------------------------------------------------------------
+-- 5. A credencial vencida marca a presença, com o aviso
+-- ---------------------------------------------------------------------
+create or replace function interno.registrar_presenca_por_codigo(p_encontro_id uuid, p_codigo text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+set timezone to 'America/Belem'
+as $$
+declare
+  v_credencial public.credenciais;
+  v_nome text;
+  v_resultado text;
+begin
+  if not (select interno.tenho_perfil('secretaria', 'presidencia')) then
+    raise exception 'Só a secretaria ou a presidência marcam presença.' using errcode = '42501';
+  end if;
+  select * into v_credencial from public.credenciais
+  where codigo = p_codigo and substituida_em is null and arquivado_em is null;
+  if not found then
+    raise exception 'Credencial não encontrada ou substituída: marque pela lista, conferindo o documento.' using errcode = 'P0001';
+  end if;
+  v_resultado := interno.registrar_presenca(p_encontro_id, v_credencial.pessoa_id, 'qr_code');
+  select nome into v_nome from public.pessoas where id = v_credencial.pessoa_id;
+  return jsonb_build_object(
+    'resultado', v_resultado,
+    'pessoa_id', v_credencial.pessoa_id,
+    'nome', v_nome,
+    'em_dia', interno.em_dia_no_encontro(v_credencial.pessoa_id, p_encontro_id),
+    -- a mesma conta da página do QR Code (interno.validar_credencial)
+    'credencial_vencida', coalesce(
+      coalesce(v_credencial.valida_ate, (select fim_mandato from public.config_credencial where id)) < interno.hoje_comep(), false)
+  );
 end;
 $$;

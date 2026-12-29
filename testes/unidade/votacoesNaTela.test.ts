@@ -12,6 +12,7 @@ import type { Deliberacao, EncontroCompleto } from '../../src/dados/encontros.ts
 import type { ResultadoVotacao, Votacao } from '../../src/dados/votacoes.ts'
 import type { ContextoSessao, ValorSessao } from '../../src/estado/contexto.ts'
 import { montar } from './apoio/montar.ts'
+import type { montarTela } from './apoio/reactDeMentira.ts'
 import type { cargaPronta } from './apoio/useCarregarDeMentira.ts'
 
 const FRASE = 'Voto secreto com menos de 5 votos: o placar não aparece, para ninguém descobrir o voto de ninguém.'
@@ -189,5 +190,66 @@ describe('as votações na tela (#109)', () => {
       const vencida = detalhe({ situacao: 'aberta', fecha_em: '2026-12-29T15:10:00Z' }, resultado({ placar_reservado: true }))
       assert.ok(!vencida.includes('Cancelar') && vencida.includes('Encerrar'), vencida)
     })
+  })
+})
+
+describe('a credencial lida na tela Presença (#109)', () => {
+  type Modulo = { PresencaDoEncontro: ComponentType; ContextoSessao: { valor: ValorSessao | null }; montarTela: typeof montarTela }
+
+  it('vencida: a presença é registrada do mesmo jeito, com o aviso; em dia, sem o aviso', async (t) => {
+    const m = await montar<Modulo>(
+      'presenca-credencial',
+      `export { PresencaDoEncontro } from './src/telas/assembleias/Presenca'
+       export { ContextoSessao } from './src/estado/contexto'
+       export { montarTela } from 'react'`,
+      ENV,
+      {
+        react: 'testes/unidade/apoio/reactDeMentira.ts',
+        'react-router': 'testes/unidade/apoio/rotasDeMentira.ts',
+        'src/telas/assembleias/LeitorQr.tsx': 'testes/unidade/apoio/leitorQrDeMentira.ts',
+      },
+    )
+    m.ContextoSessao.valor = sessao(['secretaria'])
+    let vencida = true
+    let resultadoDaLeitura = 'registrada'
+    const fetchDeVerdade = globalThis.fetch
+    globalThis.fetch = (async (endereco: RequestInfo | URL) => {
+      const { pathname } = new URL(String(endereco))
+      const dados = pathname.endsWith('/registrar_presenca_por_codigo')
+        ? { resultado: resultadoDaLeitura, pessoa_id: 'p2', nome: 'Pastor Fictício', em_dia: true, credencial_vencida: vencida }
+        : pathname.endsWith('/encontros')
+          ? { ...encontro, inicio: new Date().toISOString(), pauta: undefined }
+          : pathname.endsWith('/contagem_quorum')
+            ? { aptos: 6, presentes: 1, presentes_aptos: 1 }
+            : []
+      return new Response(JSON.stringify(dados), { status: 200, headers: { 'content-type': 'application/json' } })
+    }) as typeof fetch
+    const janela = Object.getOwnPropertyDescriptor(globalThis, 'window')
+    Object.defineProperty(globalThis, 'window', { configurable: true, value: globalThis })
+    const tela = m.montarTela(h(m.PresencaDoEncontro))
+    t.after(() => {
+      tela.desmontar()
+      globalThis.fetch = fetchDeVerdade
+      if (janela) Object.defineProperty(globalThis, 'window', janela)
+      else Reflect.deleteProperty(globalThis, 'window')
+    })
+    const andar = async () => {
+      for (let i = 0; i < 30; i++) await new Promise<void>((pronto) => setImmediate(pronto))
+    }
+    await andar()
+    const ler = async () => {
+      tela.tocar(tela.botao('Ler a credencial do ministro'))
+      await andar()
+    }
+    const AVISO = 'A credencial de Pastor Fictício está vencida. A presença vale do mesmo jeito.'
+    await ler()
+    assert.ok(tela.texto().includes('Presença registrada: Pastor Fictício.'), tela.texto())
+    assert.ok(tela.texto().includes(AVISO), tela.texto())
+    resultadoDaLeitura = 'ja_presente'
+    await ler()
+    assert.ok(tela.texto().includes('Pastor Fictício já estava presente.') && tela.texto().includes(AVISO), tela.texto())
+    vencida = false
+    await ler()
+    assert.ok(!tela.texto().includes('vencida'), tela.texto())
   })
 })

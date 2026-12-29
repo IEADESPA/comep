@@ -313,6 +313,30 @@ describe('#109: as regras das votações e da presença', () => {
       assert.equal((await c.resultado(c.m[6], noPrazo)).aprovada, null)
     })
   })
+
+  describe('a credencial vencida marca a presença, com o aviso (regra 3 de 22/12/2026)', () => {
+    const marcar = (e: string, codigo: string) =>
+      c.valor<Record<string, unknown>>(c.u.secretaria, 'select public.registrar_presenca_por_codigo($1, $2) as r', [e, codigo])
+
+    it('vencida ontem avisa; que vence hoje, não; sem a data dela, vale a do mandato', async () => {
+      await c.db.query('update public.config_credencial set fim_mandato = null where id')
+      const e = await c.encontro(10, 'reuniao_mensal', 'Reunião de teste')
+      const casos = [['current_date - 1', true], ['current_date', false], ['null', false]] as const
+      for (const [i, [ate, vencida]] of casos.entries()) {
+        const codigo = String(i + 1).repeat(32)
+        await c.db.query(`insert into public.credenciais (pessoa_id, codigo, valida_ate) values ($1, $2, ${ate})`, [c.p[i], codigo])
+        for (const resultado of ['registrada', 'ja_presente']) {
+          assert.deepEqual(await marcar(e, codigo), { resultado, pessoa_id: c.p[i], nome: `Associado ${i + 1}`, em_dia: true, credencial_vencida: vencida })
+        }
+      }
+      const n = await c.um<{ n: number }>('select count(*)::int as n from public.encontro_presencas where encontro_id = $1 and presente_em is not null', [e])
+      assert.equal(n.n, 3, 'a presença é marcada do mesmo jeito')
+      await c.db.query('update public.config_credencial set fim_mandato = current_date - 1 where id')
+      assert.equal((await marcar(e, '3'.repeat(32))).credencial_vencida, true)
+      assert.equal((await c.valor<{ situacao: string }>(null, 'select public.validar_credencial($1) as r', ['3'.repeat(32)])).situacao, 'vencida', 'a mesma conta da página do QR Code')
+      await c.db.query('update public.config_credencial set fim_mandato = null where id')
+    })
+  })
 })
 
 describe('#109: a decisão que já existia quando a migração chega', () => {

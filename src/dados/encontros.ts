@@ -267,7 +267,14 @@ export async function registrarPresenca(encontroId: string, pessoaId: string): P
   return error ? falha(error) : ok(data as 'registrada' | 'ja_presente')
 }
 
-export type PresencaPorCodigo = { resultado: 'registrada' | 'ja_presente'; pessoa_id: string; nome: string; em_dia: boolean }
+export type PresencaPorCodigo = {
+  resultado: 'registrada' | 'ja_presente'
+  pessoa_id: string
+  nome: string
+  em_dia: boolean
+  /** a presença vale do mesmo jeito; quem está na entrada é avisado (decisão de 22/12/2026) */
+  credencial_vencida: boolean
+}
 
 /** Pelo QR Code da credencial (o código de 32 caracteres). */
 export async function registrarPresencaPorCodigo(encontroId: string, codigo: string): Promise<Resultado<PresencaPorCodigo>> {

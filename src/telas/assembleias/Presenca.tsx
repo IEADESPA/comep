@@ -40,7 +40,7 @@ import { CabecalhoDoEncontro, CartaoQuorum, SoSecretaria } from './comum'
 import { ABRE_ANTES, FECHA_DEPOIS, horaDe, nomeCurto, presencaAberta, useAgora, useAtualizarACada } from './regras'
 import { LeitorQr } from './LeitorQr'
 
-type Retorno = { sucesso?: string; erro?: string }
+type Retorno = { sucesso?: string; erro?: string; aviso?: string }
 
 /** O endereço antigo (/assembleias/:id/presenca) leva ao novo. */
 export function PresencaEnderecoAntigo() {
@@ -92,6 +92,7 @@ function ConteudoPresenca({ id }: { id: string }) {
           r.dados.resultado === 'ja_presente'
             ? `${r.dados.nome} já estava presente.`
             : `Presença registrada: ${r.dados.nome}${r.dados.em_dia ? '' : ' (contribuição em atraso: não vota)'}.`,
+        aviso: r.dados.credencial_vencida ? `A credencial de ${r.dados.nome} está vencida. A presença vale do mesmo jeito.` : undefined,
       })
       recarregar()
     })
@@ -132,6 +133,11 @@ function ConteudoPresenca({ id }: { id: string }) {
               }
             />
             <Mensagem sucesso={retorno.sucesso} erro={retorno.erro} />
+            {retorno.aviso && (
+              <p className="aviso-texto" role="status">
+                {retorno.aviso}
+              </p>
+            )}
             {encontro.situacao === 'realizado' && (
               <p className="aviso-texto" role="status">
                 Lista encerrada: quem não esteve presente tem falta.
