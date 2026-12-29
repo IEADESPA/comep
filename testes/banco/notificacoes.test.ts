@@ -221,6 +221,8 @@ describe('Fase 5.5, parte 11 — as notificações', () => {
       assert.equal(lista.itens.filter((n) => n.tipo === 'pedido').length, 1)
       assert.equal(lista.itens.find((n) => n.tipo === 'pedido')!.texto, 'Falta a foto 3x4.')
       await db.query("update public.pedidos_associacao set situacao = 'enviado' where id = $1", [pedido])
+      // a outra pendência é depois: no mesmo milissegundo (o relógio do PGlite), seria o mesmo aviso (#256)
+      await db.exec('do $$ begin while clock_timestamp() <= now() loop null; end loop; end $$')
       await db.query(
         "update public.pedidos_associacao set situacao = 'pendencia', mensagem_pendencia = 'Falta o comprovante.' where id = $1",
         [pedido],
