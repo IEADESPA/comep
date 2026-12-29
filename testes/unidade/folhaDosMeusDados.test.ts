@@ -94,6 +94,16 @@ describe('a folha dos meus dados', () => {
     assert.ok(!folha(DADOS).includes('cadastro anterior'))
   })
 
+  it('o banco que ainda não devolve (ou deixou de devolver) uma lista nova não quebra a folha: depois da volta da #99 ou da #112', () => {
+    const inteira = folha(DADOS)
+    for (const chave of ['digitais', 'cadastros_anteriores'] as const) {
+      const { [chave]: _, ...semAChave } = DADOS
+      assert.equal(folha(semAChave as MeusDados), inteira, chave)
+    }
+    const comDigital = folha({ ...DADOS, digitais: [{ aparelho: 'Celular · Chrome', desde: '2027-01-15T12:00:00Z', arquivado_em: null }] })
+    assert.match(comDigital, /A digital ou o rosto\nAparelho\nCelular · Chrome\n/)
+  })
+
   it('a cobrança cancelada diz por quê, também a que passou a R$ 0,00 (#172)', () => {
     const cancelada = { ...DADOS.contribuicoes[0], situacao: 'cancelada', cancelada_como: 'isenta', pago_em: null, valor_pago: null, forma_pagamento: null } as const
     const texto = folha({ ...DADOS, contribuicoes: [cancelada] }).replaceAll('\u00a0', ' ')
