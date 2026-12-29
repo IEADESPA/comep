@@ -18917,12 +18917,22 @@ button.busca-igreja-linha:hover {
 
   .com-digital .tabela-perfis-cabecalho,
   .com-digital .linha-perfil {
-    /* a última cabe o "Perdeu o celular?", o "Data" e o "Tirar"; na janela estreita, eles descem */
-    grid-template-columns: minmax(110px, 1fr) 128px 118px 104px minmax(92px, 236px);
+    /* a última cabe o "Perdeu o celular?", o "Data" e o "Tirar" */
+    grid-template-columns: minmax(0, 1fr) 128px 118px 104px 236px;
+  }
+
+}
+
+/* na janela estreita, o "Data" e o "Tirar" descem para baixo do "Perdeu o celular?" */
+@media (min-width: 900px) and (max-width: 1279.98px) {
+  .com-digital .tabela-perfis-cabecalho,
+  .com-digital .linha-perfil {
+    grid-template-columns: minmax(0, 1.1fr) 110px 110px 100px minmax(90px, 1fr);
   }
 
   .com-digital .linha-perfil-acao {
     flex-wrap: wrap;
+    text-align: right;
   }
 }
 
