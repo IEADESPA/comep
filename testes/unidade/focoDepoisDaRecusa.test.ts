@@ -125,6 +125,15 @@ describe('o foco volta ao botão só depois de um envio recusado (#258)', () => 
       }
     })
 
+    it('uma tecla só modificadora no meio do envio não conta como sair: o leitor de tela usa o Control para calar a fala', async () => {
+      for (const tecla of ['Control', 'Shift', 'Alt', 'AltGraph', 'Meta', 'CapsLock']) {
+        await enviarPeloTeclado()
+        tela.apertar(tecla)
+        await banco('recusa')
+        assert.equal(tela.foco, 'Marcar', tecla)
+      }
+    })
+
     it('enviado pelo campo, o foco continua no campo', async () => {
       tela.clicar(tela.campo('Motivo'))
       tela.enter(tela.campo('Motivo'))
