@@ -5,7 +5,7 @@
 import type { PGlite } from '@electric-sql/pglite'
 import assert from 'node:assert/strict'
 import { before, describe, it } from 'node:test'
-import { como, criarBanco, criarUsuario, darPerfil, erroComCodigo, hojeEmBelem } from './ambiente.ts'
+import { aplicarMigracao, como, criarBanco, criarUsuario, darPerfil, erroComCodigo, hojeEmBelem } from './ambiente.ts'
 
 type Exclusao = {
   situacao: 'nenhuma' | 'esperando' | 'nos_30_dias' | 'voltando' | 'passou'
@@ -751,6 +751,31 @@ describe('A exclusão a pedido (#213 e #97)', () => {
       assert.deepEqual(sobrou, [])
       // o nome do associado fica no registro do COMEP; o de outra pessoa não é tocado
       assert.deepEqual([(await avisos(membro))[0], (await avisos(outro))[0]], [comNome(membro), comNome(outro)])
+    })
+
+    it('o aviso da ligação que já tinha sido mandado, com o nome no título, fica como os novos; o de outro assunto não muda', async () => {
+      const antigo = await criarBanco({ antesDe: '20261228140000' })
+      const quem = await criarUsuario(antigo, 'secretaria.antiga@teste.local', 'Secretaria Antiga Fictícia')
+      await darPerfil(antigo, quem, 'secretaria')
+      const nome = "Maria d'Ávila $1 & Fictícia"
+      const conta = await criarUsuario(antigo, 'maria.antiga@teste.local', nome)
+      const { rows: [{ codigo }] } = await como(antigo, quem, async () => {
+        const { rows: [ficha] } = await antigo.query<{ id: string }>('insert into public.pessoas (nome) values ($1) returning id', [nome])
+        return antigo.query<{ codigo: string }>(
+          "select public.preparar_ligacao($1, (select id from public.pessoas where usuario_id = $2), '{}', true, true) ->> 'codigo' as codigo", [ficha.id, conta])
+      })
+      await como(antigo, conta, () => antigo.query('select public.usar_codigo_ligado($1)', [codigo]))
+      await antigo.query(
+        `insert into public.notificacoes (pessoa_id, tipo, titulo, texto, link, chave)
+         select id, 'recado', 'Fulano Fictício ligou a conta ao cadastro', 'Usou outra coisa.', '/painel', 'recado-ficticio:1' from public.pessoas where usuario_id = $1`, [quem])
+      const avisos = async () => (await antigo.query<{ titulo: string; texto: string }>(
+        "select titulo, texto from public.notificacoes where chave like 'ligacao:%' or chave = 'recado-ficticio:1' order by chave")).rows
+      const outro = { titulo: 'Fulano Fictício ligou a conta ao cadastro', texto: 'Usou outra coisa.' }
+      const resto = `o código que a secretaria gerou em ${hojeEmBelem().slice(8, 10)}/${hojeEmBelem().slice(5, 7)}.`
+      assert.deepEqual(await avisos(), [{ titulo: `${nome} ligou a conta ao cadastro`, texto: `Usou ${resto}` }, outro])
+
+      await aplicarMigracao(antigo, '20261228140000')
+      assert.deepEqual(await avisos(), [{ titulo: 'Conta ligada ao cadastro', texto: `${nome} usou ${resto}` }, outro])
     })
 
     it('quem pediu para apagar e voltou atrás ainda pode ter a conta ligada', async () => {
