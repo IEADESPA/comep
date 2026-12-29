@@ -337,6 +337,57 @@ describe('#109: as regras das votações e da presença', () => {
       await c.db.query('update public.config_credencial set fim_mandato = null where id')
     })
   })
+
+  describe('cancelar a assembleia já convocada avisa quem recebeu a convocação', () => {
+    const cancelar = (e: string) => c.chamar(c.u.presidencia, "select public.cancelar_encontro($1, 'O salão alagou')", [e])
+    const avisos = async (e: string) =>
+      (
+        await c.db.query<{ pessoa_id: string; titulo: string; texto: string; link: string; tipo: string }>(
+          'select pessoa_id, titulo, texto, link, tipo from public.notificacoes where chave = $1',
+          [`encontro-cancelado:${e}`],
+        )
+      ).rows
+
+    it('a AGO, a AGE e a reunião mensal: os mesmos que receberam, uma vez, com o dia; e ninguém mais', async () => {
+      for (const [tipo, titulo, comeco] of [
+        ['ago', 'AGO cancelada', 'A Assembleia Geral Ordinária'],
+        ['age', 'AGE cancelada', 'A Assembleia Geral Extraordinária'],
+        ['reuniao_mensal', 'Reunião mensal cancelada', 'A Reunião mensal'],
+      ]) {
+        const e = await c.encontro(-20 * 24 * 60, tipo)
+        const convocados = (await c.db.query<{ pessoa_id: string }>('select pessoa_id from public.notificacoes where chave = $1', [`encontro:${e}`])).rows.map((x) => x.pessoa_id)
+        assert.ok(convocados.length >= 7)
+        // entrou depois da convocação: não recebeu a convocação
+        const novo = await c.associado(`Associado novo ${tipo}`)
+        // morreu depois de recebê-la: o aviso não vai para o celular da família
+        const falecido = convocados.find((x) => !c.p.includes(x)) ?? c.p[6]
+        await c.db.query("update public.associados set situacao = 'falecido' where pessoa_id = $1", [falecido])
+        await cancelar(e)
+        const r = await avisos(e)
+        assert.deepEqual(r.map((x) => x.pessoa_id).sort(), convocados.filter((x) => x !== falecido).sort())
+        assert.ok(!r.some((x) => x.pessoa_id === novo.pessoa))
+        const quando = await c.um<{ d: string }>("select interno.dia_mes(inicio) || ', às ' || interno.hora_curta(inicio) as d from public.encontros where id = $1", [e])
+        assert.deepEqual([r[0].titulo, r[0].texto, r[0].link, r[0].tipo], [titulo, `${comeco} de ${quando.d}, foi cancelada. Motivo: O salão alagou`, `/assembleias/${e}`, 'assembleias'])
+        await c.db.query("update public.associados set situacao = 'ativo' where pessoa_id = $1", [falecido])
+      }
+    })
+
+    it('no dia, depois da hora marcada, ainda avisa; a de um dia que já passou e a que não foi convocada, não', async () => {
+      const hoje = await c.encontro(5)
+      await c.db.query("insert into public.notificacoes (pessoa_id, tipo, titulo, texto, chave) values ($1, 'assembleias', 'AGO convocada', 'Texto de teste', $2)", [c.p[0], `encontro:${hoje}`])
+      await cancelar(hoje)
+      assert.deepEqual((await avisos(hoje)).map((x) => x.pessoa_id), [c.p[0]])
+
+      const antiga = await c.encontro(3 * 24 * 60)
+      await c.db.query("insert into public.notificacoes (pessoa_id, tipo, titulo, texto, chave) values ($1, 'assembleias', 'AGO convocada', 'Texto de teste', $2)", [c.p[0], `encontro:${antiga}`])
+      await cancelar(antiga)
+      assert.deepEqual(await avisos(antiga), [])
+
+      const rascunho = (await c.um<{ id: string }>("insert into public.encontros (tipo, titulo, inicio, local) values ('ago', 'Só em preparo', now() + interval '40 days', 'Sede') returning id")).id
+      await cancelar(rascunho)
+      assert.deepEqual(await avisos(rascunho), [])
+    })
+  })
 })
 
 describe('#109: a decisão que já existia quando a migração chega', () => {

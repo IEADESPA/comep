@@ -4,6 +4,7 @@
 --   3. No voto secreto com menos de 5 votos, aparece só "aprovado" ou "não aprovado" (regra 1 de 22/12/2026).
 --   4. O resultado que já pode ser visto não se cancela.
 --   5. A credencial vencida marca a presença, com o aviso a quem está na entrada (regra 3 de 22/12/2026).
+--   6. Cancelar a assembleia já convocada avisa quem recebeu a convocação.
 -- O módulo continua em "Em breve". Cada função parte da versão que vale hoje e já leva o fuso de Parauapebas (a regra da #209).
 -- Nenhum voto muda. A volta (o plano de volta do PR) é uma migração nova.
 
@@ -459,5 +460,51 @@ begin
     'credencial_vencida', coalesce(
       coalesce(v_credencial.valida_ate, (select fim_mandato from public.config_credencial where id)) < interno.hoje_comep(), false)
   );
+end;
+$$;
+
+
+-- ---------------------------------------------------------------------
+-- 6. Cancelar a assembleia já convocada avisa quem recebeu a convocação
+-- ---------------------------------------------------------------------
+create or replace function interno.notificar_encontro()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+set timezone to 'America/Belem'
+as $$
+declare
+  v_titulo text;
+  v_nome text;
+begin
+  if new.arquivado_em is not null then
+    return null;
+  end if;
+  v_titulo := case new.tipo when 'reuniao_mensal' then 'Reunião mensal' when 'ago' then 'AGO' else 'AGE' end;
+  v_nome := case new.tipo when 'reuniao_mensal' then 'Reunião mensal' when 'ago' then 'Assembleia Geral Ordinária' else 'Assembleia Geral Extraordinária' end;
+
+  -- cancelada: enquanto ainda poderia acontecer (a lista de presença vai até 18 horas depois da hora marcada)
+  if new.situacao = 'cancelado' and tg_op = 'UPDATE' and new.inicio > now() - interval '18 hours' then
+    if old.situacao = 'convocado' then
+      perform interno.notificar(
+        array(select n.pessoa_id from public.notificacoes n
+              where n.chave = 'encontro:' || new.id and n.pessoa_id = any (interno.associados_ativos())),
+        'assembleias', v_titulo || ' cancelada',
+        'A ' || v_nome || ' de ' || interno.dia_mes(new.inicio) || ', às ' || interno.hora_curta(new.inicio) || ', foi cancelada.'
+          || coalesce(' Motivo: ' || new.motivo_cancelamento, ''),
+        '/assembleias/' || new.id, 'encontro-cancelado:' || new.id, false, coalesce(new.cancelado_em, now()));
+    end if;
+    return null;
+  end if;
+
+  if new.situacao <> 'convocado' or new.inicio < now() or (tg_op = 'UPDATE' and old.situacao = 'convocado') then
+    return null;
+  end if;
+  perform interno.notificar(
+    interno.associados_ativos(), 'assembleias', v_titulo || ' convocada',
+    v_nome || ' em ' || interno.dia_mes(new.inicio) || ', às ' || interno.hora_curta(new.inicio) || ', ' || new.local || '. Confirme a presença.',
+    '/assembleias/' || new.id, 'encontro:' || new.id, false, coalesce(new.convocado_em, now()));
+  return null;
 end;
 $$;
