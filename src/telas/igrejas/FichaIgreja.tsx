@@ -394,7 +394,7 @@ function AbaDocumentos({
 }) {
   return (
     <div className="aba-conteudo">
-      <FaixaDoResultado faixa={avisoAoAceitarAAta(documentos, duvida, eu, hojeIso())} />
+      <FaixaDoResultado faixa={avisoAoAceitarAAta(documentos, diretoria, duvida, eu, hojeIso())} />
       {documentos.length === 0 ? (
         <p className="vazio">Nenhum documento enviado.</p>
       ) : (
@@ -471,7 +471,7 @@ function AbaDiretoria({
           estatutoPronto={lido.pronto}
           erroDoEstatuto={lido.erro}
           lerEstatutoDeNovo={recarregarEstatuto}
-          aviso={avisoAoAceitarAAta([ata], duvida, eu, hojeIso())}
+          aviso={avisoAoAceitarAAta([ata], diretoria, duvida, eu, hojeIso())}
           concluir={concluir}
         />
       ))}

@@ -443,6 +443,7 @@ describe('9.32: a ficha da igreja com a dúvida', () => {
   const fetchDeVerdade = globalThis.fetch
   let lista: () => Response
   let documentos: unknown[] = []
+  let diretoria: unknown[] = []
 
   const json = (corpo: unknown, status = 200) => new Response(JSON.stringify(corpo), { status, headers: { 'content-type': 'application/json' } })
 
@@ -459,6 +460,7 @@ describe('9.32: a ficha da igreja com a dúvida', () => {
       const caminho = new URL(String(endereco)).pathname.replace('/rest/v1/', '')
       if (caminho === 'rpc/listar_duvidas_quem_preside') return lista()
       if (caminho === 'igreja_documentos') return json(documentos)
+      if (caminho === 'igreja_diretoria') return json(diretoria)
       if (caminho === 'rpc/fichas_das_igrejas') return json([{ id: 'igreja-ficticia', nome: 'Igreja Missão Rio Verde', cadastro: 'completo', nomes_conhecidos: [], denominacao: null, bairro: null }])
       return json(caminho === 'rpc/situacao_da_igreja' ? { situacao: 'regular', vencidos: [], pendencias: [], perfil_bloqueado: false, mandato_ate: null } : [])
     }) as typeof fetch
@@ -511,19 +513,26 @@ describe('9.32: a ficha da igreja com a dúvida', () => {
   it('#254: a ata da diretoria toda esperando, com a pergunta aberta: antes de aceitar, o aviso de que ela pode se fechar', async () => {
     const ata = { id: 'ata-esperando', igreja_id: 'igreja-ficticia', tipo: 'ata_diretoria', situacao: 'pendente', recompoe_id: null, valido_de: hoje, valido_ate: somar(hoje, 900), criado_em: `${hoje}T12:00:00Z`, partes: [] }
     const TITULO = 'Aceitar esta ata pode fechar a pergunta “Quem preside a igreja?”'
-    const TEXTO = 'Ela se fecha se a ata traz Elias Barbosa como Presidente, escolhido na lista de ministros, e nenhum outro presidente'
-    const casos: [string, unknown[], string, unknown[], string | null][] = [
-      ['a posse já veio', [ata], 'outra-pessoa', [NO_PRAZO], `${TEXTO}.`],
-      ['a posse ainda vem', [{ ...ata, valido_de: somar(hoje, 30) }], 'outra-pessoa', [NO_PRAZO], `${TEXTO}. Isso só acontece no dia da posse, ${br(somar(hoje, 30))}.`],
-      ['sem pergunta aberta', [ata], 'outra-pessoa', [], null],
-      ['quem confere é quem tem o acesso: a ata não fecha', [ata], 'pessoa-ficticia', [NO_PRAZO], null],
-      ['a ata é de posse mais antiga que a da pergunta: não fecha', [{ ...ata, valido_de: somar(hoje, -2) }], 'outra-pessoa', [NO_PRAZO], null],
-      ['a eleição parcial', [{ ...ata, recompoe_id: 'ata-de-antes' }], 'outra-pessoa', [NO_PRAZO], null],
-      ['a ata já conferida', [{ ...ata, situacao: 'conferido' }], 'outra-pessoa', [NO_PRAZO], null],
+    const TEXTO = 'Ela traz Elias Barbosa como Presidente. Se não traz também outro presidente, a pergunta se fecha.'
+    const cargo = (dias: number, extra: object = {}) => ({ id: `cargo${dias}`, documento_id: ata.id, ordem: 1, cargo: 'Presidente', pessoa_id: 'pessoa-ficticia', nome: 'Elias Barbosa', inicio: somar(hoje, dias), fim: somar(hoje, 900), ...extra })
+    const casos: [string, unknown[], unknown[], string, unknown[], string | null][] = [
+      ['a posse já veio', [ata], [cargo(0)], 'outra-pessoa', [NO_PRAZO], TEXTO],
+      ['a posse ainda vem', [ata], [cargo(30)], 'outra-pessoa', [NO_PRAZO], `${TEXTO} Isso só acontece no dia da posse, ${br(somar(hoje, 30))}, e só se até lá não chegar outra ata com dúvida.`],
+      ['a ata começa antes da pergunta, mas a posse dele é depois: vale a posse, como no banco', [{ ...ata, valido_de: somar(hoje, -5) }], [cargo(-5, { id: 'tes', cargo: 'Tesoureiro', pessoa_id: null }), cargo(0)], 'outra-pessoa', [NO_PRAZO], TEXTO],
+      ['a ata começa hoje, mas a posse dele é mais antiga que a da pergunta', [ata], [cargo(-2)], 'outra-pessoa', [NO_PRAZO], null],
+      ['ele não está como Presidente', [ata], [cargo(0, { cargo: 'Tesoureiro' })], 'outra-pessoa', [NO_PRAZO], null],
+      ['o cargo de nome composto não fecha', [ata], [cargo(0, { cargo: 'Presidente e Pastor Titular' })], 'outra-pessoa', [NO_PRAZO], null],
+      ['o nome dele escrito à mão não fecha', [ata], [cargo(0, { pessoa_id: null })], 'outra-pessoa', [NO_PRAZO], null],
+      ['o cargo é de outra ata', [ata], [cargo(0, { documento_id: 'outra-ata' })], 'outra-pessoa', [NO_PRAZO], null],
+      ['sem pergunta aberta', [ata], [cargo(0)], 'outra-pessoa', [], null],
+      ['quem confere é quem tem o acesso: a ata não fecha', [ata], [cargo(0)], 'pessoa-ficticia', [NO_PRAZO], null],
+      ['a eleição parcial', [{ ...ata, recompoe_id: 'ata-de-antes' }], [cargo(0)], 'outra-pessoa', [NO_PRAZO], null],
+      ['a ata já conferida', [{ ...ata, situacao: 'conferido' }], [cargo(0)], 'outra-pessoa', [NO_PRAZO], null],
     ]
     try {
-      for (const [caso, docs, eu, duvidas, esperado] of casos) {
+      for (const [caso, docs, cargos, eu, duvidas, esperado] of casos) {
         documentos = docs
+        diretoria = cargos
         lista = () => json(duvidas)
         for (const aba of ['diretoria', 'documentos']) {
           const html = await abrir(aba, eu)
@@ -533,6 +542,7 @@ describe('9.32: a ficha da igreja com a dúvida', () => {
       }
     } finally {
       documentos = []
+      diretoria = []
     }
   })
 })
