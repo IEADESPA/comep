@@ -43,14 +43,19 @@ describe('O título suspenso pela igreja não some pela ficha do ministro (I-A, 
       (e: { code?: string; message?: string }) => `${e.code}: ${e.message}`,
     )
 
-  const suspender = (quem: string, de: string, motivo: string) =>
-    valor<string>(quem, 'select public.igreja_suspender_titulo($1, $2) as v', [de, motivo])
-  const devolver = (quem: string, de: string) => valor<string>(quem, 'select public.igreja_devolver_titulo($1, null) as v', [de])
+  /** A mudança da igreja; a seguinte é sempre depois: no mesmo milissegundo (o relógio do PGlite), não haveria a mais nova (#256). */
+  const mudar = async (quem: string, sql: string, params: unknown[]) => {
+    const id = await valor<string>(quem, sql, params)
+    await db.exec('do $$ begin while clock_timestamp() <= now() loop null; end loop; end $$')
+    return id
+  }
+  const suspender = (quem: string, de: string, motivo: string) => mudar(quem, 'select public.igreja_suspender_titulo($1, $2) as v', [de, motivo])
+  const devolver = (quem: string, de: string) => mudar(quem, 'select public.igreja_devolver_titulo($1, null) as v', [de])
   const desfazer = (quem: string, id: string, motivo: string) =>
     chamar(quem, 'select public.desfazer_mudanca_igreja($1, $2)', [id, motivo])
   /** A igreja muda o título (Minha igreja › Ministros): a linha nova entra, e a antiga fica (não se arquiva). */
   const mudarTitulo = (quem: string, de: string, t: string) =>
-    valor<string>(quem, "select public.igreja_mudar_titulo($1, $2, '2025-03-01', null) as v", [de, t])
+    mudar(quem, "select public.igreja_mudar_titulo($1, $2, '2025-03-01', null) as v", [de, t])
   /** Desarquivar (ou arquivar) uma linha de título pela API, como a ficha poderia mandar. */
   const arquivarLinha = (quem: string, id: string, arquivar: boolean) =>
     chamar(quem, `update public.titulos_pessoa set arquivado_em = ${arquivar ? 'now()' : 'null'} where id = $1`, [id])
