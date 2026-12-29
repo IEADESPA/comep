@@ -26,7 +26,7 @@ A presidência também pode fazer tudo o que está aqui.
 
 **O que acontece:** na aprovação direta, o número de associado sai na hora, e a pessoa recebe o aviso. O pedido fica com você por 10 minutos; se você largar, ele volta para a fila.
 
-**Se aparecer "Já existe no cadastro":** confira se não é a mesma pessoa. Só toque em **Aprovar mesmo assim** se for outra. Se for a mesma, veja [Quando quem pediu já é associado](#quando-quem-pediu-já-é-associado).
+**Se aparecer "Já existe no cadastro":** confira se não é a mesma pessoa. Só toque em **Aprovar mesmo assim** ou em **Mandar mesmo assim** se for outra. Se for a mesma, toque em **Cancelar** e veja [Quando quem pediu já é associado](#quando-quem-pediu-já-é-associado).
 
 **Ele escreveu o nome da igreja, e ela já está no sistema?** No item da igreja, toque em **Ligar a uma igreja**.
 
@@ -34,9 +34,9 @@ A presidência também pode fazer tudo o que está aqui.
 
 Não aprove nem mande para a assembleia: a pessoa ficaria com duas fichas e dois números.
 
-**Antes de tocar em Mandar para a assembleia**, procure o nome em **Ministros**. O aviso **Já existe no cadastro** só aparece na carga inicial, quando você toca em **Aprovar como associado**.
+O aviso **Já existe no cadastro** aparece quando você toca em **Aprovar como associado** ou em **Mandar para a assembleia**, se há alguém com o mesmo nome, e-mail ou telefone. Se o nome pode estar escrito de outro jeito, procure também em **Ministros**.
 
-**A ficha é de quem foi desligado?** É outro caso: para voltar, a pessoa faz mesmo um pedido, e a assembleia decide.
+**A ficha é de quem foi desligado?** É outro caso: para voltar, a pessoa faz mesmo um pedido, e a assembleia decide. Pode tocar em **Mandar mesmo assim**.
 
 **A ficha é de quem está ativo?** Confira se é a mesma pessoa. Na aba **Acesso**, em **Login no sistema**, veja o selo:
 

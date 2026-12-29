@@ -7544,6 +7544,11 @@ a.cabecalho-funcao-modulo:hover {
   margin-bottom: 0;
 }
 
+/* o que fazer, depois da lista (#255) */
+.cartao-decidir .confirmar-caixa .parecidos-o-que-fazer {
+  margin-top: 0.625rem;
+}
+
 /* O recado (ele vê) e a anotação interna (ele não vê): a caixa para escrever */
 .caixa-nota {
   display: flex;

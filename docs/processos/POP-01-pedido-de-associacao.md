@@ -18,7 +18,7 @@ A data que vale está em Configurações › Carga inicial dos associados. Só a
 
 1. **Pegue o pedido** da fila. Ele fica com você por 10 minutos, para duas pessoas não conferirem o mesmo.
 2. **Confira os itens**: os dados, o título com o documento e a igreja. O documento precisa ser da própria pessoa e mostrar o título pedido.
-3. **Veja se a pessoa já tem ficha**, antes de aprovar ou de mandar para a assembleia. Na carga inicial, o sistema avisa ("Já existe no cadastro") quando você toca em aprovar. Depois dela, ele não avisa: procure o nome em Ministros. Se já tem ficha, siga "Quando dá errado".
+3. **Veja se a pessoa já tem ficha**, antes de aprovar ou de mandar para a assembleia. O sistema avisa ("Já existe no cadastro") quando você toca em **Aprovar como associado** ou em **Mandar para a assembleia**, se há alguém com o mesmo nome, e-mail ou telefone. Abra a ficha e confira: pode ser outra pessoa com o mesmo nome. Se é a mesma, toque em **Cancelar** e siga "Quando dá errado". O aviso não acha o nome escrito de outro jeito: na dúvida, procure em Ministros.
 4. **Item errado:** devolva só o item (os dados, a foto ou o documento), com o motivo. O candidato corrige e manda de novo. A igreja não se devolve: se ele escreveu o nome dela e ela já está no sistema, ligue o pedido a ela.
 5. **Igreja fora do sistema:** durante a carga inicial, dá para aprovar com o nome que ele escreveu. Ele fica "em regularização", e a secretaria liga o cadastro à igreja até 28/04/2027.
 6. **Decida:**
