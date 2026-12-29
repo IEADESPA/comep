@@ -1,4 +1,4 @@
-// O foco do teclado depois de uma gravação mandada pelo botão (issue #252, menor 2 do portão, 28/12/2026): enquanto envia, o
+// O foco do teclado depois de uma gravação mandada pelo botão (issue #258; menor 2 do portão da #252, 28/12/2026): enquanto envia, o
 // botão fica desligado, e o navegador tira o foco dele. Se ele continua na tela (o banco recusou, por exemplo), o foco volta
 // para ele, em toda tela que envia pelo useUmaVez, e não fica no começo da página. O teste monta um formulário com o gancho
 // de verdade no React de mentira (apoio/reactDeMentira.ts). Rodar: npm test
@@ -12,7 +12,7 @@ import type { montarTela } from './apoio/reactDeMentira.ts'
 type Props = { enviar: () => Promise<boolean> }
 type Modulo = { Formulario: ComponentType<Props>; montarTela: typeof montarTela }
 
-describe('o foco volta ao botão depois do envio (#252)', () => {
+describe('o foco volta ao botão depois do envio (#258)', () => {
   let m: Modulo
   let tela: ReturnType<typeof montarTela>
   let envios: number

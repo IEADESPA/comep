@@ -7,7 +7,7 @@ import { semEnterSegurado } from '../utilitarios/teclado'
  * Devolve [ocupado, executar]; use `ocupado` para desabilitar o botão.
  *
  * O botão desligado perde o foco do teclado. Se no fim ele continua na tela (o banco recusou, por exemplo) e ninguém pegou
- * o foco, ele volta para o botão, e a tecla Enter que ainda está segurada não envia de novo (#252).
+ * o foco, ele volta para o botão, e a tecla Enter que ainda está segurada não envia de novo (#258).
  */
 export function useUmaVez(): [boolean, <T>(acao: () => Promise<T>) => Promise<T | undefined>] {
   const travado = useRef(false)

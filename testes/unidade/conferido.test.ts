@@ -42,7 +42,7 @@ describe('o "Conferi" de liberar a cobrança e de reajustar as cobranças (o I6 
       {},
       { react: 'testes/unidade/apoio/reactDeMentira.ts' },
     )
-    // o useUmaVez pergunta quem está com o foco (#252); aqui, sem tela, ninguém
+    // o useUmaVez pergunta quem está com o foco (#258); aqui, sem tela, ninguém
     Object.defineProperty(globalThis, 'document', { configurable: true, value: { activeElement: null } })
   })
   after(() => void Reflect.deleteProperty(globalThis, 'document'))
