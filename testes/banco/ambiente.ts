@@ -201,6 +201,11 @@ export async function aplicarMigracao(db: PGlite, comecoDoNome: string): Promise
   await aplicar(db, achadas[0])
 }
 
+/** O passo do dia em que o módulo Assembleias abrir: enquanto ele está "Em breve", o pedido de AGE fica fechado no banco. */
+export async function abrirPedidoDeAge(db: PGlite): Promise<void> {
+  await db.exec(readFileSync(join(PASTA_MIGRACOES, '..', 'ao_abrir', 'pedido_de_age.sql'), 'utf8'))
+}
+
 /**
  * Simula alguém criando login no app (com metadados extras, ex.: código de acesso), já com uma sessão aberta, de mesmo id
  * do usuário (a que o `como` usa). Devolve o id do usuário.

@@ -90,6 +90,7 @@ Depois da reunião de 14/12/2026:
 - **A ficha do ministro avisa quando a situação da contribuição não carrega** (issue #231): em vez de "Sem cobrança", aparece o aviso das outras telas, com o "Tentar de novo". No Início e em Contribuições, um "Tentar de novo" atualiza de uma vez tudo o que depende da mesma busca.
 - **As telas de decidir mostram todos os pedidos que esperam resposta** (issue #230): as justificativas de falta, os empréstimos em andamento e as correções no cadastro e das igrejas, também os mais antigos, e a lista bate com o número do menu. Os já decididos continuam limitados aos últimos. No Início, as correções das igrejas têm linha própria, que abre a tela delas. No menu, quando uma parte da conta não carrega, a função fica sem número, em vez de um número menor.
 - **As perguntas do Conselho Fiscal sem resposta aparecem todas** (issue #232), também as mais antigas, na tela, no menu e no Início; as respondidas continuam limitadas às últimas 300. As trocas de igreja que esperam a decisão também vêm todas. No Início, se um dos números das correções não carregar, o aviso diz qual, e o outro continua.
+- **O pedido de AGE só funciona com o módulo Assembleias aberto** (issue #109), como as telas dele, que continuam em "Em breve".
 
 Da Onda 1, que não vai à produção na semana da reunião:
 

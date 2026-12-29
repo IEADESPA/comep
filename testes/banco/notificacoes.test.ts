@@ -6,7 +6,7 @@
 import type { PGlite } from '@electric-sql/pglite'
 import assert from 'node:assert/strict'
 import { before, describe, it } from 'node:test'
-import { como, criarBanco, criarUsuario, darPerfil, erroComCodigo } from './ambiente.ts'
+import { abrirPedidoDeAge, como, criarBanco, criarUsuario, darPerfil, erroComCodigo } from './ambiente.ts'
 
 const SEM_PERMISSAO = '42501'
 const BLOQUEADO_PELO_BANCO = 'P0001'
@@ -56,6 +56,7 @@ describe('Fase 5.5, parte 11 — as notificações', () => {
 
   before(async () => {
     db = await criarBanco()
+    await abrirPedidoDeAge(db)
     secretaria = await criarUsuario(db, 'secretaria@teste.local', 'Secretaria de Teste')
     tesouraria = await criarUsuario(db, 'tesouraria@teste.local', 'Tesouraria de Teste')
     presidencia = await criarUsuario(db, 'presidencia@teste.local', 'Presidência de Teste')
