@@ -20,10 +20,24 @@ type Modulo = {
   cadastrarDigital: typeof cadastrarDigital
   cliente: typeof cliente
   ContextoSessao: { valor: ValorSessao | null }
+  endereco: { foi?: { para: unknown }[] }
   montarTela: typeof montarTela
 }
 
 const ligada = { ligada: true, prazo_ate: '2027-02-14', dias: 30, venceu: false, obrigatoria: true, confirmada: false, perfis: ['secretaria'], aparelhos: [] } satisfies MinhaDigital
+/** Até quando vão os dois perfis da lista (#102): o de Rute (l1) e o de Lucas (l2). */
+const prazos = (rute: object, lucas: object) => ({
+  hoje: '2027-01-15',
+  marcar_ate: '2027-01-31',
+  fim_do_mandato: '2027-05-01',
+  data_maxima: '2027-05-01',
+  sem_data_ate: '2027-05-01',
+  sem_data_no_mandato: true,
+  perfis: [
+    { id: 'l1', pessoa_id: 'p1', nome: 'Rute Fictícia', perfil: 'secretaria', nao_sai: false, guardada: false, deixou: null, ...rute },
+    { id: 'l2', pessoa_id: 'p2', nome: 'Lucas Inventado', perfil: 'tesouraria', nao_sai: false, guardada: false, deixou: null, ...lucas },
+  ],
+})
 const aparelho = { id: 'd1', aparelho: 'Celular · Chrome', cadastrada_em: '2027-01-15T12:00:00Z', usada_em: null }
 
 describe('a digital nas telas (#99)', () => {
@@ -54,6 +68,7 @@ describe('a digital nas telas (#99)', () => {
        export { cadastrarDigital } from './src/dados/digital'
        export { cliente } from './src/dados/cliente'
        export { ContextoSessao } from './src/estado/contexto'
+       export { endereco } from 'react-router'
        export { montarTela } from 'react'`,
       { VITE_SUPABASE_URL: 'https://exemplo.invalido', VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_ficticia' },
       { react: 'testes/unidade/apoio/reactDeMentira.ts', 'react-router': 'testes/unidade/apoio/abaDeMentira.ts' },
@@ -76,6 +91,7 @@ describe('a digital nas telas (#99)', () => {
         { pessoa_id: 'p1', cadastrada: true, obrigatoria: true, posso_liberar: true },
         { pessoa_id: 'p2', cadastrada: false, obrigatoria: true, posso_liberar: false },
       ],
+      prazos_dos_perfis: prazos({ valido_ate: '2027-01-22' }, { valido_ate: null }),
     }
   })
   afterEach(() => {
@@ -169,8 +185,75 @@ describe('a digital nas telas (#99)', () => {
 
   it('Perfis de acesso, desligada: a tela de hoje, sem perguntar das digitais', async () => {
     const texto = await abrir({ ligada: false }, h(m.Acessos))
-    assert.ok(texto.includes('Quem deu') && !texto.includes('A digital') && !texto.includes('Perdeu o celular?'), texto)
+    for (const t of ['Quem deu', 'Todo perfil tem data', '1 perfil ainda está sem data: Lucas Inventado', 'até 22/01/2027', 'vence em 7 dias']) assert.ok(texto.includes(t), `${t} em: ${texto}`)
+    assert.ok(!texto.includes('A digital') && !texto.includes('Perdeu o celular?'), texto)
+    assert.deepEqual(acoes(), [
+      'Mudar a data do perfil Secretaria de Rute Fictícia',
+      'Tirar o perfil Secretaria de Rute Fictícia',
+      'Mudar a data do perfil Tesouraria de Lucas Inventado',
+      'Tirar o perfil Tesouraria de Lucas Inventado',
+    ])
     assert.ok(!pedidos.includes('situacao_das_digitais'))
+  })
+
+  /** Os botões das linhas, pelo nome que o leitor de tela diz. */
+  const acoes = () => tela!.achar((n) => n.tipo === 'button' && n.props.className === 'linha-perfil-tirar').map((b) => b.props['aria-label'])
+  const tocar = async (nome: string) => {
+    tela!.tocar(tela!.achar((n) => n.tipo === 'button' && n.props['aria-label'] === nome)[0])
+    await andar()
+  }
+
+  it('Perfis de acesso, ligada, no computador: a digital e a data (#102) na mesma linha, com todos os botões', async () => {
+    const texto = await abrir({ ...ligada, confirmada: true }, h(m.Acessos))
+    for (const t of ['1 perfil ainda está sem data', '1 de 2 ainda sem a digital.', 'até 22/01/2027', 'vence em 7 dias', 'marque a data']) assert.ok(texto.includes(t), `${t} em: ${texto}`)
+    assert.deepEqual(acoes(), [
+      'Perdeu o celular? Liberar a digital de Rute Fictícia',
+      'Mudar a data do perfil Secretaria de Rute Fictícia',
+      'Tirar o perfil Secretaria de Rute Fictícia',
+      'Mudar a data do perfil Tesouraria de Lucas Inventado',
+      'Tirar o perfil Tesouraria de Lucas Inventado',
+    ])
+    await tocar('Perdeu o celular? Liberar a digital de Rute Fictícia')
+    assert.match(tela!.texto(), /Liberar um cadastro novo da digital para Rute Fictícia\?/)
+  })
+
+  it('Perfis de acesso, ligada, no celular: um toque só por linha, e a pessoa escolhe a data, o "Tirar" ou o celular perdido', async () => {
+    larga = false
+    const confirmada = { ...ligada, confirmada: true }
+    const texto = await abrir(confirmada, h(m.Acessos))
+    assert.ok(texto.includes('Toque na pessoa para mudar a data, tirar o perfil ou liberar um cadastro novo da digital.'), texto)
+    assert.deepEqual(acoes(), ['Mexer no acesso de Rute Fictícia', 'Mudar a data do perfil Tesouraria de Lucas Inventado'])
+    const escolher = async (botao: string) => {
+      await tocar('Mexer no acesso de Rute Fictícia')
+      tela!.tocar(tela!.botao(botao))
+      await andar()
+      assert.equal(tela!.achar((n) => n.props.id === 'mexer-perfil-titulo').length, 0, 'a escolha se fecha')
+    }
+    m.endereco.foi = []
+    await escolher('Mudar a data')
+    assert.deepEqual(m.endereco.foi.map((f) => f.para), [{ search: '?perfil=l1' }])
+    delete m.endereco.foi
+    await escolher('Tirar o perfil Secretaria')
+    assert.match(tela!.texto(), /Tirar o perfil Secretaria de Rute Fictícia\?/)
+    tela!.desmontar()
+    await abrir(confirmada, h(m.Acessos))
+    await escolher('Perdeu o celular?')
+    assert.match(tela!.texto(), /Liberar um cadastro novo da digital para Rute Fictícia\?/)
+  })
+
+  it('Perfis de acesso, ligada, no celular: de quem deixou o cargo, "Rever"; a Presidência guardada só se tira', async () => {
+    larga = false
+    for (const [prazo, tem, naoTem] of [
+      [{ valido_ate: '2027-01-17', deixou: { cargo: '1ª secretária', em: '2027-01-10' } }, 'Rever o perfil Secretaria', ['Mudar a data', 'Tirar o perfil Secretaria']],
+      [{ valido_ate: '2027-01-10', guardada: true }, 'Tirar o perfil Secretaria', ['Mudar a data', 'Rever o perfil Secretaria']],
+    ] as const) {
+      respostas.prazos_dos_perfis = prazos(prazo, { valido_ate: null })
+      await abrir({ ...ligada, confirmada: true }, h(m.Acessos))
+      await tocar('Mexer no acesso de Rute Fictícia')
+      const botoes = tela!.achar((n) => n.tipo === 'button' && n.props.className === 'botao botao-secundario').map((b) => b.filhos.join(''))
+      assert.ok(botoes.includes(tem) && botoes.includes('Perdeu o celular?') && !naoTem.some((n) => botoes.includes(n)), botoes.join(' | '))
+      tela!.desmontar()
+    }
   })
 
   it('Perfis de acesso, ligada: a faixa, quem falta e o "Perdeu o celular?" só de quem dá para liberar', async () => {

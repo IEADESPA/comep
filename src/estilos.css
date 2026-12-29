@@ -18904,11 +18904,12 @@ button.busca-igreja-linha:hover {
 
   .com-digital .tabela-perfis-cabecalho,
   .com-digital .linha-perfil {
-    grid-template-columns: minmax(0, 1.2fr) 150px 110px 120px 200px;
+    /* a última cabe o "Perdeu o celular?", o "Data" e o "Tirar"; na janela estreita, eles descem */
+    grid-template-columns: minmax(110px, 1fr) 128px 118px 104px minmax(92px, 236px);
   }
 
   .com-digital .linha-perfil-acao {
-    gap: 14px;
+    flex-wrap: wrap;
   }
 }
 
