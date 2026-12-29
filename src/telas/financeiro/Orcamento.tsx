@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router'
-import { BotaoConfirmarNaLinha, Mensagem, MostrarCarga } from '../../componentes/Basicos'
+import { BotaoConfirmarNaLinha, Mensagem, MensagemNoCartao, MostrarCarga } from '../../componentes/Basicos'
 import { Icone } from '../../componentes/Icone'
 import { Chip } from '../../componentes/Telas'
 import type { Area } from '../../componentes/Icone'
@@ -174,13 +174,8 @@ function TelaOrcamento({
   const resultado = total('entrada') - total('saida')
   const doPlano = (id: string) => (o?.atividades ?? []).filter((a) => a.categoria_id === id)
 
-  // a recusa aparece logo acima do botão: para quem está no fim dos cartões, o alto da página fica fora da tela (#263).
+  // a recusa aparece junto do botão: para quem está no fim dos cartões, o alto da página fica fora da tela (#263).
   // O alto se limpa: uma mensagem só, para quem vê e para o leitor de tela
-  const acoes = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    // a mensagem empurra o botão para baixo da janela: os dois voltam à parte visível
-    if (erro) acoes.current?.scrollIntoView({ block: 'nearest' })
-  }, [erro])
   function recusar(motivo: string) {
     setErro(motivo)
     return concluir({ erro: '' }, '')
@@ -344,14 +339,14 @@ function TelaOrcamento({
           {ref === exercicio ? 'realizado' : `em ${nomeDoExercicio(ref)}, até agora`}: {formatarReais(Number(d.realizado.total_entradas) - Number(d.realizado.total_saidas))}
         </span>
       </p>
-      <Mensagem erro={erro} />
       {pode && (
-        <div className="acoes" ref={acoes}>
+        <div className="acoes">
           <button type="button" className="botao" disabled={enviando} onClick={() => void salvar()}>
             Salvar o orçamento
           </button>
         </div>
       )}
+      <MensagemNoCartao erro={erro} />
       {!opera && <p className="detalhe">O orçamento é preparado pela tesouraria e aprovado pela assembleia (Art. 15, I).</p>}
     </>
   )

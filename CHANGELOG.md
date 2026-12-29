@@ -140,7 +140,7 @@ Da Onda 1 (a produção até 23/12/2026, depois da reunião):
 - **O "Renomear" de Denominações e, no Orçamento, "Mandar para a assembleia" e "Registrar a aprovação da assembleia"** abrem com os campos e os botões à esquerda, sem o espaço vazio (issue #251).
 - **Ainda em Conferir a diretoria, "Recusar" já abre com o cursor no motivo**, e "Cancelar" devolve o teclado ao "Recusar". O motivo só com espaços não é enviado: a tela diz "Para recusar, diga o motivo (de 3 a 500 letras)." (issue #252).
 - **Em Conferir a diretoria e no Orçamento, quem usa o teclado não perde mais o lugar quando o sistema recusa o que foi mandado** (issue #258): o teclado volta ao botão que enviou, e não ao começo da página.
-- **No Orçamento por categoria, quando o sistema não aceita o que a tesouraria mandou salvar, o motivo aparece logo acima do botão Salvar o orçamento** (issue #263). Antes ele saía no alto da página, fora da tela de quem tocou no botão, no celular e no computador.
+- **No Orçamento por categoria, quando o sistema não aceita o que a tesouraria mandou salvar, o motivo aparece junto do botão Salvar o orçamento** (issue #263), e fica à vista embaixo se a pessoa já foi para outro ponto da página. Antes ele saía no alto da página, fora da tela de quem tocou no botão, no celular e no computador.
 
 Mudanças feitas na configuração da produção, sem versão nova (decisões do presidente): a cobrança passou a começar em
 01/04/2027, e a carga inicial dos associados vai até a AGO de 28/04/2027 (07/12/2026).
