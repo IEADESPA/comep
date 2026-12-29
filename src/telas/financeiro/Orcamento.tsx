@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { BotaoConfirmarNaLinha, Mensagem, MostrarCarga } from '../../componentes/Basicos'
 import { Icone } from '../../componentes/Icone'
@@ -174,7 +174,13 @@ function TelaOrcamento({
   const resultado = total('entrada') - total('saida')
   const doPlano = (id: string) => (o?.atividades ?? []).filter((a) => a.categoria_id === id)
 
-  // a recusa aparece logo acima do botão: o alto, no fim dos cartões, está fora da tela (#263). Ele se limpa, sem mensagem nenhuma
+  // a recusa aparece logo acima do botão: para quem está no fim dos cartões, o alto da página fica fora da tela (#263).
+  // O alto se limpa: uma mensagem só, para quem vê e para o leitor de tela
+  const acoes = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    // a mensagem empurra o botão para baixo da janela: os dois voltam à parte visível
+    if (erro) acoes.current?.scrollIntoView({ block: 'nearest' })
+  }, [erro])
   function recusar(motivo: string) {
     setErro(motivo)
     return concluir({ erro: '' }, '')
@@ -340,7 +346,7 @@ function TelaOrcamento({
       </p>
       <Mensagem erro={erro} />
       {pode && (
-        <div className="acoes">
+        <div className="acoes" ref={acoes}>
           <button type="button" className="botao" disabled={enviando} onClick={() => void salvar()}>
             Salvar o orçamento
           </button>

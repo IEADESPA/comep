@@ -2510,6 +2510,8 @@ a.lista-item:hover {
   display: flex;
   flex-wrap: wrap;
   gap: 0.75rem;
+  /* a folga embaixo, quando a tela traz os botões para a parte visível (scrollIntoView) */
+  scroll-margin-bottom: calc(8px + env(safe-area-inset-bottom));
 }
 
 /* Formulário curto numa linha (quebra no celular) */
