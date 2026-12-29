@@ -209,14 +209,25 @@ describe('o Enter segurado no Financeiro grava uma vez só (#260)', () => {
       assert.deepEqual(gravou, [grava, grava])
     })
 
-    it(`${nome}: recusado, o Enter apertado de novo manda outra vez`, async () => {
+    it(`${nome}: recusado, a tecla segurada não manda outra vez; apertada de novo, manda`, async () => {
       recusa = true
       await abre()
       await preencher(campo)
+      await segurarEnter(campo)
+      assert.equal(gravou.length, 1)
       await apertarDeNovo(campo)
-      assert.equal(gravou.length, 5)
+      assert.equal(gravou.length, 6)
     })
   }
+
+  it('ajustar o saldo inicial: o campo mudado enquanto grava vale para o próximo envio', async () => {
+    await abrir(m.ContasECategorias)
+    tela.enter(tela.campo('Saldo inicial (R$)'))
+    tela.escrever(tela.campo('Saldo inicial (R$)'), '20,00')
+    await andar()
+    await apertarDeNovo('Saldo inicial (R$)')
+    assert.equal(gravou.length, 2)
+  })
 
   it('receber o pagamento de um modelo exclusivo: o Enter apertado de novo não apaga a faixa do recibo', async () => {
     leituras.recibos = [{ id: 'r1', ano: 2026, numero: 7, origem: 'modelo_exclusivo', nome: 'Igreja Fictícia', valor: 300, forma: 'PIX', situacao: 'valido', modelo_id: 'a pagar' }]
@@ -295,11 +306,13 @@ describe('o Enter segurado no Financeiro grava uma vez só (#260)', () => {
       assert.deepEqual(gravou, ['rpc/cancelar_cobranca', 'rpc/cancelar_cobranca'])
     })
 
-    it('cancelar a contribuição: recusada, o Enter apertado de novo manda outra vez', async () => {
+    it('cancelar a contribuição: recusada, a tecla segurada não manda outra vez; apertada de novo, manda', async () => {
       recusa = true
       await escrever('Motivo *', 'Texto fictício')
+      await segurarEnter('Motivo *')
+      assert.equal(gravou.length, 1)
       await apertarDeNovo('Motivo *')
-      assert.equal(gravou.length, 5)
+      assert.equal(gravou.length, 6)
     })
   })
 

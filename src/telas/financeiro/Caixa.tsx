@@ -26,7 +26,7 @@ import { formatarReais } from '../../dados/configuracoes'
 import { NINGUEM_DESFAZ_O_PROPRIO, painelModelos } from '../../dados/credencial'
 import { idsDasMinhasPagas } from '../../dados/financeiro'
 import { useCarregar } from '../../estado/useCarregar'
-import { useUmaVez } from '../../estado/useUmaVez'
+import { useFormularioUmaVez, useUmaVez } from '../../estado/useUmaVez'
 import { avisoDoMotivo } from '../../utilitarios/avisosDaMensalidade'
 import { formatarData, hojeIso } from '../../utilitarios/formatos'
 import { prepararComprovante } from '../../utilitarios/imagens'
@@ -423,7 +423,7 @@ function LinhaDoExtrato({
   somenteLeitura: boolean
 }) {
   const [motivo, setMotivo] = useState('')
-  const [enviando, umaVez] = useUmaVez()
+  const [enviando, formulario] = useFormularioUmaVez()
   const idAvisoMotivo = useId()
   const lc = l.linha
   const desfeito = lc !== null && ['cancelado', 'recusado'].includes(lc.situacao)
@@ -476,11 +476,7 @@ function LinhaDoExtrato({
           <summary>Cancelar lançamento</summary>
           <form
             className="form-linha form-compacto"
-            onKeyDown={semEnterSegurado}
-            onSubmit={(e) => {
-              e.preventDefault()
-              void umaVez(async () => concluir(await cancelarLancamento(lc.id, motivo), volta ? `Lançamento cancelado. ${volta}` : 'Lançamento cancelado.'))
-            }}
+            {...formulario(async () => concluir(await cancelarLancamento(lc.id, motivo), volta ? `Lançamento cancelado. ${volta}` : 'Lançamento cancelado.'))}
           >
             {volta && <span className="detalhe">{volta}</span>}
             {avisoMotivo && (

@@ -15,10 +15,9 @@ import {
 } from '../../dados/credencial'
 import { reciboDoModelo, recibosDosModelos, type ReciboDaIgreja } from '../../dados/recibos'
 import { useCarregar } from '../../estado/useCarregar'
-import { useUmaVez } from '../../estado/useUmaVez'
+import { useFormularioUmaVez } from '../../estado/useUmaVez'
 import { formatarData, hojeIso } from '../../utilitarios/formatos'
 import { comoPagou, numeroDoRecibo } from '../../utilitarios/recibo'
-import { semEnterSegurado } from '../../utilitarios/teclado'
 import { CartaoDeLinhas } from './PecasDoRecibo'
 import type { Concluir } from './util'
 
@@ -172,7 +171,7 @@ function ModeloEsperando({
 }) {
   const [pagoEm, setPagoEm] = useState(hojeIso())
   const [forma, setForma] = useState('PIX')
-  const [enviando, umaVez] = useUmaVez()
+  const [enviando, formulario] = useFormularioUmaVez()
   const valor = formatarReais(Number(m.valor ?? 0))
   return (
     <li aria-label={m.nome} className="modelo-exclusivo">
@@ -187,22 +186,18 @@ function ModeloEsperando({
         <form
           className="modelo-exclusivo-receber"
           aria-label={`Receber o pagamento de ${m.nome}`}
-          onKeyDown={semEnterSegurado}
-          onSubmit={(e) => {
-            e.preventDefault()
+          {...formulario(async () => {
             aoComecar()
-            void umaVez(async () => {
-              const r = await receberPagamentoExclusivo(m.id, pagoEm, forma)
-              if (r.erro !== null) return concluir(r, '')
-              // o banco já deu o recibo da igreja (rodada 43): a faixa verde diz o número
-              const recibo = await reciboDoModelo(m.id)
-              if (recibo.erro === null && recibo.dados) {
-                aoSair(recibo.dados)
-                return concluir(r, '')
-              }
-              return concluir(r, `Pagamento de ${m.nome} recebido: a entrada está no caixa e o modelo vale para os ministros da igreja.`)
-            })
-          }}
+            const r = await receberPagamentoExclusivo(m.id, pagoEm, forma)
+            if (r.erro !== null) return concluir(r, '')
+            // o banco já deu o recibo da igreja (rodada 43): a faixa verde diz o número
+            const recibo = await reciboDoModelo(m.id)
+            if (recibo.erro === null && recibo.dados) {
+              aoSair(recibo.dados)
+              return concluir(r, '')
+            }
+            return concluir(r, `Pagamento de ${m.nome} recebido: a entrada está no caixa e o modelo vale para os ministros da igreja.`)
+          })}
         >
           <label>
             Pago em
@@ -241,7 +236,7 @@ function ModeloPago({
   aoComecar: () => void
 }) {
   const [motivo, setMotivo] = useState('')
-  const [enviando, umaVez] = useUmaVez()
+  const [enviando, formulario] = useFormularioUmaVez()
   const detalhe = [formatarReais(Number(m.valor ?? 0)), recibo?.forma, m.pedido_por_nome && `pedido por ${m.pedido_por_nome}`].filter(Boolean)
   return (
     <li aria-label={m.nome} className="modelo-exclusivo">
@@ -274,16 +269,12 @@ function ModeloPago({
             <form
               className="form-linha"
               aria-label={`Desfazer o pagamento de ${m.nome}`}
-              onKeyDown={semEnterSegurado}
-              onSubmit={(e) => {
-                e.preventDefault()
+              {...formulario(async () => {
                 aoComecar()
-                void umaVez(async () => {
-                  const r = await desfazerPagamentoExclusivo(m.id, motivo)
-                  const doRecibo = recibo ? `, o recibo nº ${numeroDoRecibo(recibo)} foi cancelado` : ''
-                  concluir(r, `Pagamento de ${m.nome} desfeito: a entrada do caixa foi cancelada${doRecibo} e o modelo deixou de valer.`)
-                })
-              }}
+                const r = await desfazerPagamentoExclusivo(m.id, motivo)
+                const doRecibo = recibo ? `, o recibo nº ${numeroDoRecibo(recibo)} foi cancelado` : ''
+                return concluir(r, `Pagamento de ${m.nome} desfeito: a entrada do caixa foi cancelada${doRecibo} e o modelo deixou de valer.`)
+              })}
             >
               <label>
                 Motivo para desfazer (vai para o caixa e para o recibo) *

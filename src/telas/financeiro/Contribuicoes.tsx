@@ -21,9 +21,8 @@ import {
 import { lembrarContribuicoesEmAtraso } from '../../dados/notificacoes'
 import { contribuicoesPorIgreja } from '../../dados/prestacao'
 import { useCarregar } from '../../estado/useCarregar'
-import { useUmaVez } from '../../estado/useUmaVez'
+import { useFormularioUmaVez } from '../../estado/useUmaVez'
 import { contemTexto, hojeIso, iniciaisDe } from '../../utilitarios/formatos'
-import { semEnterSegurado } from '../../utilitarios/teclado'
 import { TaxaInscricao, Valores, Vencimentos } from './ConfigFinanceiro'
 import { abrirOReciboQueSaiu } from './depoisDoPagamento'
 import { EscolherExercicio, Medidor } from './comum'
@@ -370,7 +369,8 @@ function RegistrarPagamento({ pessoaId, nome, concluir }: { pessoaId: string; no
   const [forma, setForma] = useState<string>('Dinheiro')
   const [observacao, setObservacao] = useState('')
   const [motivo, setMotivo] = useState('')
-  const [enviando, umaVez] = useUmaVez()
+  // os dois formulários juntos: a contribuição que se cancela é a escolhida no de registrar
+  const [enviando, formulario] = useFormularioUmaVez()
   const navegar = useNavigate()
 
   return (
@@ -383,17 +383,15 @@ function RegistrarPagamento({ pessoaId, nome, concluir }: { pessoaId: string; no
             <form
               className="form-linha form-compacto"
               aria-label={`Registrar pagamento de ${nome}`}
-              onKeyDown={semEnterSegurado}
-              onSubmit={async (e) => {
-                e.preventDefault()
+              {...formulario(async () => {
                 const c = cobrancas.find((x) => x.id === cobrancaId)
-                if (!c) return
-                await umaVez(async () => {
-                  const r = await registrarPagamento(c.id, data, Number(c.valor), forma, observacao)
-                  // saiu o recibo: a tesouraria vai para os pagamentos e recibos do ministro (rodada 39, tela 10.11)
-                  if (concluir(r, `Pagamento de ${nome} registrado (${nomeDaCobranca(c)}).`)) await abrirOReciboQueSaiu(navegar, pessoaId, c.id)
-                })
-              }}
+                if (!c) return false
+                const r = await registrarPagamento(c.id, data, Number(c.valor), forma, observacao)
+                const certo = concluir(r, `Pagamento de ${nome} registrado (${nomeDaCobranca(c)}).`)
+                // saiu o recibo: a tesouraria vai para os pagamentos e recibos do ministro (rodada 39, tela 10.11)
+                if (certo) await abrirOReciboQueSaiu(navegar, pessoaId, c.id)
+                return certo
+              })}
             >
               <label>
                 Contribuição
@@ -433,15 +431,11 @@ function RegistrarPagamento({ pessoaId, nome, concluir }: { pessoaId: string; no
               <form
                 className="form-linha form-compacto"
                 aria-label={`Cancelar contribuição de ${nome}`}
-                onKeyDown={semEnterSegurado}
-                onSubmit={async (e) => {
-                  e.preventDefault()
+                {...formulario(async () => {
                   const c = cobrancas.find((x) => x.id === cobrancaId)
                   if (!c) return concluir({ erro: 'Escolha acima qual contribuição cancelar.' }, '')
-                  await umaVez(async () =>
-                    concluir(await cancelarCobranca(c.id, motivo), `Contribuição cancelada: ${nomeDaCobranca(c)} de ${nome}.`),
-                  )
-                }}
+                  return concluir(await cancelarCobranca(c.id, motivo), `Contribuição cancelada: ${nomeDaCobranca(c)} de ${nome}.`)
+                })}
               >
                 <label>
                   Motivo *

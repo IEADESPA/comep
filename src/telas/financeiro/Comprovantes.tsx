@@ -4,9 +4,8 @@ import { Chip } from '../../componentes/Telas'
 import { formatarReais } from '../../dados/configuracoes'
 import { analisarInforme, informesConferidos, informesPendentes, nomeDaCobranca, type InformePendente } from '../../dados/financeiro'
 import { useCarregar } from '../../estado/useCarregar'
-import { useUmaVez } from '../../estado/useUmaVez'
+import { useFormularioUmaVez } from '../../estado/useUmaVez'
 import { formatarData, formatarDataDeInstante, iniciaisDe } from '../../utilitarios/formatos'
-import { semEnterSegurado } from '../../utilitarios/teclado'
 import { LinkComprovante } from './comum'
 import { type Concluir } from './util'
 
@@ -49,16 +48,14 @@ export function ComprovantesParaConferir({ pessoaId, concluir }: { pessoaId: str
 function Informe({ informe: i, meu, concluir }: { informe: InformePendente; meu: boolean; concluir: Concluir }) {
   const [recusando, setRecusando] = useState(false)
   const [motivo, setMotivo] = useState('')
-  const [enviando, umaVez] = useUmaVez()
+  const [enviando, formulario, umaVez] = useFormularioUmaVez()
   const nome = i.pessoa?.nome ?? 'Associado'
   const contribuicao = i.cobranca ? nomeDaCobranca(i.cobranca) : 'Contribuição'
 
-  function analisar(confirmar: boolean) {
-    return umaVez(async () =>
-      concluir(
-        await analisarInforme(i.id, confirmar, motivo),
-        confirmar ? `Pagamento de ${nome} confirmado (${contribuicao}).` : `Pagamento de ${nome} recusado.`,
-      ),
+  async function analisar(confirmar: boolean) {
+    return concluir(
+      await analisarInforme(i.id, confirmar, motivo),
+      confirmar ? `Pagamento de ${nome} confirmado (${contribuicao}).` : `Pagamento de ${nome} recusado.`,
     )
   }
 
@@ -87,7 +84,7 @@ function Informe({ informe: i, meu, concluir }: { informe: InformePendente; meu:
           <button type="button" className="botao botao-secundario" disabled={enviando} onClick={() => setRecusando((r) => !r)} aria-expanded={recusando}>
             Recusar
           </button>
-          <button type="button" className="botao" disabled={enviando} onClick={() => void analisar(true)}>
+          <button type="button" className="botao" disabled={enviando} onClick={() => void umaVez(() => analisar(true))}>
             Confirmar
           </button>
         </span>
@@ -96,11 +93,7 @@ function Informe({ informe: i, meu, concluir }: { informe: InformePendente; meu:
         <form
           className="form-linha form-compacto fin-linha-largura"
           aria-label={`Recusar o pagamento de ${nome}`}
-          onKeyDown={semEnterSegurado}
-          onSubmit={(e) => {
-            e.preventDefault()
-            void analisar(false)
-          }}
+          {...formulario(() => analisar(false))}
         >
           <label>
             Motivo *
