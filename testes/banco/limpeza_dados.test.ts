@@ -1023,6 +1023,34 @@ describe('A limpeza dos dados de quem saiu (#97)', () => {
       })
     })
 
+    it('apagar o texto de um aviso que tinha falhado não é sinal do envio: o destaque "avisos atrasados" continua (#253)', async () => {
+      await seFosse(async () => {
+        const [c, d] = [await pessoa(), await pessoa('nenhuma')]
+        // d nunca foi associado: o texto sai também do sino da secretaria
+        for (const t of ['associados', 'perfis_acesso']) await direto(`delete from public.${t} where pessoa_id = $1`, [d.id])
+        await direto("delete from public.auditoria where tabela = 'associados' and dados_depois ->> 'pessoa_id' = $1", [d.id])
+        await direto("update public.pedidos_associacao set situacao = 'enviado', decisao_em = null where pessoa_id = $1", [d.id])
+        await como(db, d.usuario, () => db.query('select public.apagar_meu_pedido(null, true)'))
+        // b espera um aviso há 50 minutos, com o envio parado: nenhuma tentativa nos últimos 20
+        await direto("insert into public.notificacao_preferencias (pessoa_id, ativou_em, silencio_noite) values ($1, now() - interval '5 hours', false)", [b.id])
+        await direto("update public.inscricoes_push set criado_em = now() - interval '5 hours'")
+        await direto("insert into public.notificacoes (pessoa_id, tipo, titulo, texto, criado_em) values ($1, 'recado', 'Aviso fictício', 'Um texto.', now() - interval '50 minutes')", [b.id])
+        const daSecretaria = "n.pessoa_id <> $2 and n.chave like 'exclusao-do-pedido:%' and n.texto like '%Ministro Fictício%'"
+        const falharam = (
+          await muitos<{ id: string }>(`select n.id from public.notificacoes n where (n.pessoa_id = $1 and n.titulo like 'Recado segredo%') or (${daSecretaria})`, [c.id, d.id])
+        ).map((x) => x.id)
+        assert.ok(falharam.length >= 2, 'o de c e o da secretaria sobre d')
+        await direto('update public.notificacoes set push_tentativas = 3 where id = any ($1)', [falharam])
+        await direto("update public.notificacoes set atualizado_em = now() - interval '20 minutes', push_enviado_em = null")
+        const atrasados = async () =>
+          (await como(db, secretaria, () => db.query<{ s: { atrasados: number } }>('select public.situacao_dos_avisos() as s'))).rows[0].s.atrasados
+        assert.equal(await atrasados(), 1)
+        assert.equal((await rodar()).apagadas, 2)
+        assert.deepEqual(await muitos('select distinct texto from public.notificacoes where id = any ($1)', [falharam]), [{ texto: TROCA }], 'a limpeza continua limpando')
+        assert.equal(await atrasados(), 1)
+      })
+    })
+
     it('os arquivos: a foto, o comprovante do título e a pasta da credencial; o comprovante de pagamento e os de outra pessoa ficam', async () => {
       const lista = await muitos<{ balde: string; caminho: string }>('select * from interno.arquivos_da_limpeza(500) order by 1, 2')
       const pasta = `pessoas/${a.id}`

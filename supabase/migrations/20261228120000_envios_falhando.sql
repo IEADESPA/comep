@@ -73,11 +73,13 @@ begin
   end if;
   select max(push_enviado_em) into v_ultimo_envio from public.notificacoes;
   -- a rotina deu sinal nos últimos 15 minutos (3 rodadas): um envio certo, ou uma tentativa que falhou. A hora da tentativa é
-  -- a da última mudança do aviso; o lido e o arquivado ficam de fora, porque a mudança deles pode ser essa
+  -- a da última mudança do aviso; o lido, o arquivado e o que a limpeza dos dados apagou (#97) ficam de fora, porque a mudança
+  -- deles pode ser essa
   v_rodando := coalesce(v_ultimo_envio > now() - interval '15 minutes', false) or exists (
     select 1 from public.notificacoes n
     where n.push_enviado_em is null and n.push_tentativas > 0 and n.lida_em is null and n.arquivado_em is null
       and n.atualizado_em > now() - interval '15 minutes'
+      and n.texto <> 'Apagado a pedido (LGPD).'
   );
   return jsonb_build_object(
     'pessoas', cardinality(interno.pessoas_do_comep()),
