@@ -23,7 +23,7 @@ import {
   type Resumo,
 } from '../../dados/prestacao'
 import { useCarregar } from '../../estado/useCarregar'
-import { useUmaVez } from '../../estado/useUmaVez'
+import { useUmaVez, useUmaVezComFoco } from '../../estado/useUmaVez'
 import { imprimir } from '../../utilitarios/exportar'
 import { formatarData, formatarDataDeInstante, hojeIso } from '../../utilitarios/formatos'
 import { DICA_VALOR, lerValor, PADRAO_VALOR, valorParaCampo } from '../../utilitarios/valores'
@@ -166,7 +166,7 @@ function TelaOrcamento({
   const [data, setData] = useState(hojeIso())
   const [ata, setAta] = useState('')
   const [erro, setErro] = useState<string | null>(null)
-  const [enviando, umaVez] = useUmaVez()
+  const [enviando, umaVez] = useUmaVezComFoco()
 
   const valorDigitado = (id: string) => lerValor(valores[id]?.trim() || '0')
   const total = (tipo: 'entrada' | 'saida') =>
@@ -263,7 +263,9 @@ function TelaOrcamento({
           onSubmit={(e) => {
             e.preventDefault()
             void umaVez(async () => {
-              if (concluir(await mandarOrcamento(exercicio, encontro || null), `Orçamento ${nome} mandado para a assembleia.`)) setAbrir(null)
+              const mandou = concluir(await mandarOrcamento(exercicio, encontro || null), `Orçamento ${nome} mandado para a assembleia.`)
+              if (mandou) setAbrir(null)
+              return mandou
             })
           }}
         >
@@ -291,7 +293,9 @@ function TelaOrcamento({
           onSubmit={(e) => {
             e.preventDefault()
             void umaVez(async () => {
-              if (concluir(await aprovarOrcamento(exercicio, data, ata), `Orçamento ${nome} aprovado.`)) setAbrir(null)
+              const aprovou = concluir(await aprovarOrcamento(exercicio, data, ata), `Orçamento ${nome} aprovado.`)
+              if (aprovou) setAbrir(null)
+              return aprovou
             })
           }}
         >

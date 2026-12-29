@@ -5,27 +5,13 @@ import { semEnterSegurado } from '../utilitarios/teclado'
  * Evita o clique duplo nas ações que gravam (lançar, transferir, autorizar…):
  * enquanto uma ação está rodando, as outras chamadas são ignoradas.
  * Devolve [ocupado, executar]; use `ocupado` para desabilitar o botão.
- *
- * O botão desligado perde o foco do teclado. Se no fim ele continua na tela (o banco recusou, por exemplo) e ninguém pegou
- * o foco, ele volta para o botão, e a tecla Enter que ainda está segurada não envia de novo (#258).
  */
 export function useUmaVez(): [boolean, <T>(acao: () => Promise<T>) => Promise<T | undefined>] {
   const travado = useRef(false)
   const [ocupado, setOcupado] = useState(false)
-  const botao = useRef<HTMLElement | null>(null)
-  useEffect(() => {
-    if (ocupado || !botao.current) return
-    if (document.activeElement === document.body) {
-      botao.current.addEventListener('keydown', semEnterSegurado)
-      botao.current.focus({ preventScroll: true })
-    }
-    botao.current = null
-  }, [ocupado])
   const executar = useCallback(async <T>(acao: () => Promise<T>): Promise<T | undefined> => {
     if (travado.current) return undefined
     travado.current = true
-    const comFoco = document.activeElement as HTMLElement | null
-    botao.current = comFoco?.tagName === 'BUTTON' ? comFoco : null
     setOcupado(true)
     try {
       return await acao()
@@ -34,5 +20,49 @@ export function useUmaVez(): [boolean, <T>(acao: () => Promise<T>) => Promise<T 
       setOcupado(false)
     }
   }, [])
+  return [ocupado, executar]
+}
+
+/**
+ * O `useUmaVez` da tela em que o foco volta ao botão quando o banco recusa (#258): o botão desligado durante o envio perde o
+ * foco do teclado, que ia para o começo da página. A ação diz se gravou: `false`, recusada. O foco não volta:
+ * - depois do que deu certo, nem para quem usou o mouse ou o toque: outro Enter ou Espaço gravaria de novo;
+ * - se a pessoa clicou ou apertou outra tecla no meio do envio: ela já saiu dali.
+ */
+export function useUmaVezComFoco(): [boolean, (acao: () => Promise<boolean>) => Promise<boolean | undefined>] {
+  const [ocupado, umaVez] = useUmaVez()
+  const voltarPara = useRef<HTMLElement | null>(null)
+  useEffect(() => {
+    const botao = voltarPara.current
+    if (ocupado || !botao) return
+    voltarPara.current = null
+    if (document.activeElement !== document.body) return
+    // a tecla Enter que ainda está segurada não envia de novo
+    botao.addEventListener('keydown', semEnterSegurado)
+    botao.focus({ preventScroll: true })
+  }, [ocupado])
+  const executar = useCallback(
+    (acao: () => Promise<boolean>) =>
+      umaVez(async () => {
+        const comFoco = document.activeElement as HTMLElement | null
+        const doTeclado = comFoco?.tagName === 'BUTTON' && comFoco.matches(':focus-visible')
+        voltarPara.current = null
+        let saiu = false
+        const reparar = (evento: Event) => {
+          if ((evento as KeyboardEvent).key !== 'Enter') saiu = true
+        }
+        document.addEventListener('pointerdown', reparar, true)
+        document.addEventListener('keydown', reparar, true)
+        try {
+          const gravou = await acao()
+          if (!gravou && doTeclado && !saiu) voltarPara.current = comFoco
+          return gravou
+        } finally {
+          document.removeEventListener('pointerdown', reparar, true)
+          document.removeEventListener('keydown', reparar, true)
+        }
+      }),
+    [umaVez],
+  )
   return [ocupado, executar]
 }
