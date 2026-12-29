@@ -551,6 +551,7 @@ function NovoLancamento({
     <section className="bloco fin-form" aria-labelledby="titulo-novo-lancamento">
       <h2 id="titulo-novo-lancamento">{entrada ? 'Nova entrada' : 'Nova despesa'}</h2>
       <form
+        onKeyDown={semEnterSegurado}
         onSubmit={(e) => {
           e.preventDefault()
           void umaVez(enviar)
