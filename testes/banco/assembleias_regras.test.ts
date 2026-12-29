@@ -4,7 +4,9 @@
 import type { PGlite } from '@electric-sql/pglite'
 import assert from 'node:assert/strict'
 import { after, before, describe, it } from 'node:test'
-import { como, criarBanco, criarUsuario, darPerfil, erroComCodigo, hojeEmBelem } from './ambiente.ts'
+import { aplicarMigracao, como, criarBanco, criarUsuario, darPerfil, erroComCodigo, hojeEmBelem } from './ambiente.ts'
+
+const MIGRACAO = '20261229100000'
 
 // O banco dos testes lê a hora pelo Date.now(): aqui é sempre meio-dia em Parauapebas, para a assembleia que "começou há uma hora"
 // ser de hoje a qualquer hora em que o teste rode.
@@ -23,6 +25,7 @@ type Resultado = {
   aptos: number
   minhas_opcoes: string[] | null
   mostra_contagem: boolean
+  placar_reservado: boolean
   opcoes: { texto: string; votos: number | null }[]
   aprovada: boolean | null
   nominal: { nome: string; opcoes: string[] }[] | null
@@ -163,5 +166,103 @@ describe('#109: as regras das votações e da presença', () => {
       const d = await c.um('select a_favor, contra, abstencoes, votantes from public.deliberacoes where pauta_id = $1 and arquivado_em is null', [pauta])
       assert.deepEqual(d, { a_favor: 1, contra: 1, abstencoes: 0, votantes: 2 })
     })
+  })
+
+  describe('no voto secreto com menos de 5 votos, só "aprovado" ou "não aprovado" (regra 1 de 22/12/2026)', () => {
+    it('com 4 votos, ninguém recebe o placar, nem quem organiza; com 5, todos veem', async () => {
+      const quatro = await c.abrir({})
+      await c.votos(quatro, 'FFFC')
+      const volta = await c.encerrar(quatro)
+      for (const r of [volta, await c.resultado(c.u.presidencia, quatro), await c.resultado(c.m[6], quatro)]) {
+        assert.deepEqual([r.fechada, r.votantes, r.mostra_contagem, r.placar_reservado, placar(r), r.aprovada, r.nominal], [true, 4, false, true, [null, null, null], true, null])
+      }
+      const cinco = await c.abrir({})
+      await c.votos(cinco, 'FFCCC')
+      const r = await c.encerrar(cinco)
+      assert.deepEqual([r.mostra_contagem, r.placar_reservado, placar(r), r.aprovada], [true, false, [2, 3, 0], false])
+    })
+
+    it('vale também com o prazo vencido sem encerrar, e na enquete', async () => {
+      const v = await c.abrir({ fecha_em: new Date(Date.now() + 3_600_000).toISOString() })
+      await c.votos(v, 'CC')
+      assert.equal((await c.resultado(c.m[6], v)).placar_reservado, false, 'aberta, nada a dizer do placar')
+      await c.vencerPrazo(v)
+      const r = await c.resultado(c.m[6], v)
+      assert.deepEqual([r.fechada, r.placar_reservado, placar(r), r.aprovada], [true, true, [null, null, null], false])
+
+      const enquete = await c.abrir({ tipo: 'enquete', maioria: null, opcoes: ['Sim', 'Não'] })
+      await c.votar(c.m[0], enquete, 'Sim')
+      const e = await c.encerrar(enquete)
+      assert.deepEqual([e.placar_reservado, placar(e), e.aprovada], [true, [null, null], null])
+    })
+
+    it('no voto aberto, o placar aparece com qualquer número de votos', async () => {
+      const v = await c.abrir({ secreta: false })
+      await c.votos(v, 'F')
+      const r = await c.encerrar(v)
+      assert.deepEqual([r.placar_reservado, placar(r)], [false, [1, 0, 0]])
+    })
+
+    it('no item da pauta: a decisão não guarda os votos, e nem a auditoria os tem; a ata lê por uma função só da secretaria e da presidência', async () => {
+      const { e, pauta, v } = await c.naAssembleia([0, 1, 2])
+      await c.votos(v, 'FFC')
+      assert.equal((await c.encerrar(v)).aprovada, true)
+      for (const quem of [c.u.secretaria, c.u.conselho_fiscal]) {
+        const d = await c.chamar(quem, 'select a_favor, contra, abstencoes, votantes, aprovada from public.deliberacoes where pauta_id = $1', [pauta])
+        assert.deepEqual(d.rows, [{ a_favor: null, contra: null, abstencoes: null, votantes: 3, aprovada: true }])
+      }
+      const auditoria = await c.chamar(
+        c.u.presidencia,
+        "select dados_depois -> 'a_favor' as f, dados_depois -> 'contra' as c, dados_depois -> 'abstencoes' as a from public.auditoria where tabela = 'deliberacoes' and dados_depois ->> 'pauta_id' = $1",
+        [pauta],
+      )
+      assert.deepEqual(auditoria.rows, [{ f: null, c: null, a: null }])
+
+      const daAta = 'select * from public.placares_para_a_ata($1)'
+      for (const quem of [c.u.secretaria, c.u.presidencia]) {
+        assert.deepEqual((await c.chamar(quem, daAta, [e])).rows, [{ pauta_id: pauta, a_favor: 2, contra: 1, abstencoes: 0 }])
+      }
+      for (const quem of [c.u.tesouraria, c.u.conselho_fiscal, c.m[0], null]) await assert.rejects(c.chamar(quem, daAta, [e]), SEM_PERMISSAO)
+      // a que não existe responde igual, para quem pode e para quem não pode
+      assert.deepEqual((await c.chamar(c.u.secretaria, daAta, ['00000000-0000-0000-0000-000000000000'])).rows, [])
+      await assert.rejects(c.chamar(c.m[0], daAta, ['00000000-0000-0000-0000-000000000000']), SEM_PERMISSAO)
+    })
+
+    it('com 5 votos ou mais, a decisão do item guarda o placar, como antes', async () => {
+      const { e, pauta, v } = await c.naAssembleia([0, 1, 2, 4, 5])
+      for (const [i, texto] of [[0, 'A favor'], [1, 'A favor'], [2, 'A favor'], [4, 'Contra'], [5, 'Abstenção']] as const) await c.votar(c.m[i], v, texto)
+      await c.encerrar(v)
+      const d = await c.um('select a_favor, contra, abstencoes from public.deliberacoes where pauta_id = $1', [pauta])
+      assert.deepEqual(d, { a_favor: 3, contra: 1, abstencoes: 1 })
+      assert.deepEqual((await c.chamar(c.u.secretaria, 'select * from public.placares_para_a_ata($1)', [e])).rows, [])
+    })
+
+    it('a contagem e a função que registra a decisão continuam fechadas para a API', async () => {
+      await assert.rejects(c.chamar(c.u.secretaria, 'select * from public.votacao_apuracao'), SEM_PERMISSAO)
+      for (const quem of [c.u.secretaria, null]) {
+        await assert.rejects(c.chamar(quem, 'select interno.registrar_votacao_do_item($1, 1, 0, 0, null, null, null, $1)', ['00000000-0000-0000-0000-000000000000']), SEM_PERMISSAO)
+      }
+    })
+  })
+})
+
+describe('#109: a decisão que já existia quando a migração chega', () => {
+  it('a do voto secreto com menos de 5 votos perde o placar, e a auditoria da troca não o mostra; as outras ficam', async (t) => {
+    const c = await montar(await criarBanco({ antesDe: MIGRACAO }))
+    t.after(() => c.db.close())
+    const pouca = await c.naAssembleia([0, 1])
+    await c.votos(pouca.v, 'FC')
+    await c.encerrar(pouca.v)
+    const aberta = await c.naAssembleia([0, 1], { secreta: false })
+    await c.votos(aberta.v, 'FC')
+    await c.encerrar(aberta.v)
+    const antes = (await c.um<{ n: number }>('select coalesce(max(id), 0)::int as n from public.auditoria')).n
+    await aplicarMigracao(c.db, MIGRACAO)
+    const de = (pauta: string) => c.um('select a_favor, contra, abstencoes, aprovada from public.deliberacoes where pauta_id = $1', [pauta])
+    assert.deepEqual(await de(pouca.pauta), { a_favor: null, contra: null, abstencoes: null, aprovada: false })
+    assert.deepEqual(await de(aberta.pauta), { a_favor: 1, contra: 1, abstencoes: 0, aprovada: false })
+    const { rows } = await c.db.query("select dados_antes -> 'a_favor' as antes, dados_depois -> 'a_favor' as depois from public.auditoria where tabela = 'deliberacoes' and id > $1", [antes])
+    assert.deepEqual(rows, [{ antes: '(protegido)', depois: null }])
+    assert.deepEqual((await c.chamar(c.u.secretaria, 'select a_favor, contra from public.placares_para_a_ata($1)', [pouca.e])).rows, [{ a_favor: 1, contra: 1 }])
   })
 })

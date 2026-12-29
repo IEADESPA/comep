@@ -72,6 +72,7 @@ export const FUNCOES_DE_LEITURA: ReadonlySet<string> = new Set([
   'parecidos_do_pedido',
   'parecidos_no_cadastro',
   'pontos_da_igreja_para_editar',
+  'placares_para_a_ata',
   'prazo_ligar_igreja',
   'previa_do_reajuste',
   'privacidade_de',

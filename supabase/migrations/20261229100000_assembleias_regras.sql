@@ -1,5 +1,6 @@
 -- As regras das votações e da presença, antes de abrir o módulo Assembleias (issue #109; a revisão de 29/12/2026).
 --   2. Encerrar a votação não trava quando quem já votou deixa de estar entre os presentes em dia.
+--   3. No voto secreto com menos de 5 votos, aparece só "aprovado" ou "não aprovado" (regra 1 de 22/12/2026).
 -- O módulo continua em "Em breve". Cada função parte da versão que vale hoje e já leva o fuso de Parauapebas (a regra da #209).
 -- Nenhum voto muda. A volta (o plano de volta do PR) é uma migração nova.
 
@@ -30,6 +31,77 @@ as $$
   ) x;
 $$;
 
+
+-- ---------------------------------------------------------------------
+-- 3. No voto secreto com menos de 5 votos, só "aprovado" ou "não aprovado"
+-- ---------------------------------------------------------------------
+create function interno.placar_reservado(p_votacao_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+set timezone to 'America/Belem'
+as $$
+  select v.secreta and (
+    select count(*) from public.votacao_votantes vv where vv.votacao_id = v.id and vv.arquivado_em is null
+  ) < 5
+  from public.votacoes v
+  where v.id = p_votacao_id;
+$$;
+comment on function interno.placar_reservado(uuid) is
+  'No voto secreto com menos de 5 votos, o placar não aparece: daria para descobrir o voto de cada um (decisão de 22/12/2026).';
+revoke all on function interno.placar_reservado(uuid) from public, anon, authenticated;
+
+-- A decisão do item não guarda o placar reservado: assim não há o que vazar por ela, nem pela auditoria. O número fica só na
+-- contagem (votacao_apuracao), que ninguém lê.
+alter table public.deliberacoes
+  alter column a_favor drop not null,
+  alter column contra drop not null,
+  alter column abstencoes drop not null,
+  add constraint deliberacoes_placar_inteiro check (num_nulls(a_favor, contra, abstencoes) in (0, 3));
+comment on table public.deliberacoes is
+  'Votação de cada item da pauta: votos, maioria exigida, votantes (presentes em dia) e o resultado. Sem os votos: placar reservado '
+  '(voto secreto com menos de 5 votos).';
+
+-- A auditoria, que a presidência lê, não guarda o placar que saiu da decisão.
+create function interno.mascarar_votos_na_auditoria()
+returns trigger
+language plpgsql
+set search_path = ''
+set timezone to 'America/Belem'
+as $$
+declare
+  v_campo text;
+begin
+  foreach v_campo in array array['a_favor', 'contra', 'abstencoes'] loop
+    if new.dados_antes ->> v_campo is not null then
+      new.dados_antes := jsonb_set(new.dados_antes, array[v_campo], to_jsonb('(protegido)'::text));
+    end if;
+    if new.dados_depois ->> v_campo is not null then
+      new.dados_depois := jsonb_set(new.dados_depois, array[v_campo], to_jsonb('(protegido)'::text));
+    end if;
+  end loop;
+  return new;
+end;
+$$;
+comment on function interno.mascarar_votos_na_auditoria() is
+  'O placar que deixou de aparecer (deliberacoes) vai para a auditoria sem o valor (#109).';
+revoke all on function interno.mascarar_votos_na_auditoria() from public, anon, authenticated;
+
+create trigger mascarar_votos_na_auditoria
+  before insert on public.auditoria
+  for each row
+  -- só quando o placar sai da decisão: o das outras continua na auditoria
+  when (new.tabela = 'deliberacoes' and new.dados_depois ->> 'a_favor' is null)
+  execute function interno.mascarar_votos_na_auditoria();
+
+-- As que já existiam
+update public.deliberacoes d
+set a_favor = null, contra = null, abstencoes = null
+from public.votacoes v
+where v.deliberacao_id = d.id and interno.placar_reservado(v.id);
+
 -- Registra a decisão do item. Com a votação pelo sistema (p_votacao_id), os votantes são os aptos dela; na contagem à mão, os
 -- presentes em dia de agora.
 create function interno.registrar_votacao_do_item(
@@ -54,6 +126,7 @@ declare
   v_anterior public.deliberacoes;
   v_votantes integer;
   v_aprovada boolean;
+  v_reservado boolean := coalesce(interno.placar_reservado(p_votacao_id), false);
   v_id uuid;
   v_associado public.associados;
 begin
@@ -114,7 +187,8 @@ begin
   v_aprovada := interno.aprovada(v_item.maioria, v_votantes, p_a_favor, p_contra);
   insert into public.deliberacoes (encontro_id, pauta_id, maioria, votantes, a_favor, contra, abstencoes, aprovada,
                                    desligamento_pessoa_id, desligamento_inciso, observacao)
-  values (v_encontro.id, p_pauta_id, v_item.maioria, v_votantes, p_a_favor, p_contra, p_abstencoes, v_aprovada,
+  values (v_encontro.id, p_pauta_id, v_item.maioria, v_votantes, case when not v_reservado then p_a_favor end,
+          case when not v_reservado then p_contra end, case when not v_reservado then p_abstencoes end, v_aprovada,
           v_item.desligamento_pessoa_id, p_desligamento_inciso, nullif(trim(p_observacao), ''))
   returning id into v_id;
 
@@ -200,3 +274,108 @@ begin
   return interno.resultado_votacao(p_id);
 end;
 $$;
+
+create or replace function interno.resultado_votacao(p_id uuid)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+set timezone to 'America/Belem'
+as $$
+declare
+  v public.votacoes;
+  v_eu uuid := (select interno.minha_pessoa_id());
+  v_organizo boolean := interno.organizo_votacoes();
+  v_fechada boolean;
+  v_reservado boolean;
+  v_mostra boolean;
+  v_favor integer;
+  v_contra integer;
+begin
+  if not (select interno.sou_do_comep()) then
+    raise exception 'As votações são de quem é do COMEP.' using errcode = '42501';
+  end if;
+  select * into v from public.votacoes where id = p_id and arquivado_em is null;
+  if not found or (v.situacao = 'rascunho' and not v_organizo) then
+    return null;
+  end if;
+  v_fechada := interno.votacao_fechada(p_id);
+  -- no voto secreto com menos de 5 votos, a contagem não aparece nem no fim
+  v_reservado := v_fechada and interno.placar_reservado(p_id);
+  v_mostra := not v_reservado and (v_fechada or (v.parcial_visivel and not v.secreta));
+  select coalesce(sum(a.votos) filter (where o.papel = 'a_favor'), 0), coalesce(sum(a.votos) filter (where o.papel = 'contra'), 0)
+  into v_favor, v_contra
+  from public.votacao_apuracao a join public.votacao_opcoes o on o.id = a.opcao_id
+  where a.votacao_id = p_id;
+  return jsonb_build_object(
+    'id', v.id,
+    'fechada', v_fechada,
+    'votantes', (select count(*) from public.votacao_votantes where votacao_id = p_id and arquivado_em is null),
+    'aptos', coalesce(v.aptos, interno.aptos_da_votacao(p_id)),
+    'eu_votei', exists (select 1 from public.votacao_votantes where votacao_id = p_id and pessoa_id = v_eu and arquivado_em is null),
+    'posso_votar', v.situacao = 'aberta' and not v_fechada and v_eu is not null and interno.pode_votar(p_id, v_eu),
+    'minhas_opcoes', (select to_jsonb(opcoes) from public.votacao_votantes where votacao_id = p_id and pessoa_id = v_eu and arquivado_em is null),
+    'mostra_contagem', v_mostra,
+    'placar_reservado', v_reservado,
+    'opcoes', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'id', o.id, 'texto', o.texto, 'papel', o.papel,
+        'votos', case when v_mostra then coalesce(a.votos, 0) end
+      ) order by o.ordem)
+      from public.votacao_opcoes o
+      left join public.votacao_apuracao a on a.votacao_id = p_id and a.opcao_id = o.id
+      where o.votacao_id = p_id and o.arquivado_em is null
+    ), '[]'::jsonb),
+    'aprovada', case when v.tipo = 'votacao' and v_fechada then interno.aprovada(v.maioria, 0, v_favor, v_contra) end,
+    -- voto aberto: depois do fim, quem votou em quê
+    'nominal', case when not v.secreta and v_fechada then coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'nome', pe.nome,
+        'opcoes', (select jsonb_agg(o.texto order by o.ordem) from public.votacao_opcoes o where o.id = any (vv.opcoes))
+      ) order by pe.nome)
+      from public.votacao_votantes vv join public.pessoas pe on pe.id = vv.pessoa_id
+      where vv.votacao_id = p_id and vv.arquivado_em is null
+    ), '[]'::jsonb) end
+  );
+end;
+$$;
+
+-- A ata continua com os votos (a coordenação ainda vai dizer se ela também fica sem eles). Só quem a redige lê o placar reservado, e só
+-- para escrevê-la.
+create function interno.placares_para_a_ata(p_encontro_id uuid)
+returns table (pauta_id uuid, a_favor integer, contra integer, abstencoes integer)
+language plpgsql
+stable
+security definer
+set search_path = ''
+set timezone to 'America/Belem'
+as $$
+begin
+  if not (select interno.tenho_perfil('secretaria', 'presidencia')) then
+    raise exception 'Só a secretaria ou a presidência redigem a ata.' using errcode = '42501';
+  end if;
+  return query
+    select d.pauta_id,
+      coalesce(sum(a.votos) filter (where o.papel = 'a_favor'), 0)::integer,
+      coalesce(sum(a.votos) filter (where o.papel = 'contra'), 0)::integer,
+      coalesce(sum(a.votos) filter (where o.papel = 'abstencao'), 0)::integer
+    from public.deliberacoes d
+    join public.votacoes v on v.deliberacao_id = d.id
+    join public.votacao_apuracao a on a.votacao_id = v.id
+    join public.votacao_opcoes o on o.id = a.opcao_id
+    where d.encontro_id = p_encontro_id and d.arquivado_em is null and d.a_favor is null
+    group by d.pauta_id;
+end;
+$$;
+create function public.placares_para_a_ata(p_encontro_id uuid)
+returns table (pauta_id uuid, a_favor integer, contra integer, abstencoes integer)
+language sql
+stable
+security invoker
+set search_path = ''
+set timezone to 'America/Belem'
+as $$ select * from interno.placares_para_a_ata(p_encontro_id); $$;
+revoke all on function interno.placares_para_a_ata(uuid) from public;
+revoke all on function public.placares_para_a_ata(uuid) from public, anon;
+grant execute on function interno.placares_para_a_ata(uuid), public.placares_para_a_ata(uuid) to authenticated;

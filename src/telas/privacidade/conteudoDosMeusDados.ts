@@ -27,6 +27,7 @@ import { NOME_DA_SITUACAO_DO_TITULAR, NOME_DO_PEDIDO_DO_TITULAR, type MeusDados 
 import { nomeDoAparelho } from '../../estado/avisosNoAparelho'
 import { NOME_DO_DOCUMENTO } from '../../utilitarios/correcao'
 import { formatarDesde } from '../../utilitarios/desdeDoTitulo'
+import { PLACAR_RESERVADO } from '../../utilitarios/encontros'
 import { formatarCnpj, formatarCpf, formatarData, formatarDataDeInstante, numeroDoRegistro } from '../../utilitarios/formatos'
 import { historicoParaMostrar } from '../../utilitarios/historicoDosDados'
 import { numeroDoRecibo, oQuePagou } from '../../utilitarios/recibo'
@@ -368,7 +369,7 @@ function todasAsSecoes(d: MeusDados): Secao[] {
             `Votação sobre o seu desligamento: ${x.encontro}, ${hora(x.inicio)}`,
             ['Motivo no estatuto (Art. 8º)', x.inciso && NOME_DO_INCISO[x.inciso]],
             ['Maioria pedida', NOME_DA_MAIORIA[x.maioria]],
-            ['Votos', `${x.a_favor} a favor, ${x.contra} contra e ${x.abstencoes} abstenções, de ${x.votantes} votantes`],
+            ['Votos', x.a_favor === null ? PLACAR_RESERVADO : `${x.a_favor} a favor, ${x.contra} contra e ${x.abstencoes} abstenções, de ${x.votantes} votantes`],
             ['Resultado', x.aprovada ? 'Aprovado' : 'Não aprovado'],
           ),
         ),

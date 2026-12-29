@@ -56,12 +56,16 @@ test('enquete secreta: preparar, abrir, o ministro vota, encerrar e o resultado'
     await page.getByText('Encerrar e apurar', { exact: true }).click()
     await page.getByRole('button', { name: 'Confirmar — encerrar e apurar' }).click()
     await expect(mensagemNaTela(page, 'Votação encerrada e apurada.')).toBeVisible()
-    await expect(page.getByRole('list', { name: 'Contagem' })).toContainText('Quinta-feira: 1 voto (100%)')
+    // com menos de 5 votos secretos, o placar não aparece, nem para quem organiza
+    const semPlacar = 'Voto secreto com menos de 5 votos: o placar não aparece'
+    await expect(page.getByText(semPlacar)).toBeVisible()
+    await expect(page.getByRole('list', { name: 'Contagem' })).toHaveCount(0)
 
     // o ministro vê o resultado
     await m.reload()
     await expect(m.getByRole('heading', { name: 'Resultado' })).toBeVisible()
-    await expect(m.getByRole('list', { name: 'Contagem' })).toContainText('Segunda-feira: 0 votos (0%)')
+    await expect(m.getByText(semPlacar)).toBeVisible()
+    await expect(m.getByRole('list', { name: 'Contagem' })).toHaveCount(0)
     await contexto.close()
   } finally {
     // se algo falhou no meio, não deixa a enquete aberta no banco de teste

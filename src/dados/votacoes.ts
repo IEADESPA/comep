@@ -84,6 +84,8 @@ export type ResultadoVotacao = {
   /** só no voto aberto */
   minhas_opcoes: string[] | null
   mostra_contagem: boolean
+  /** voto secreto com menos de 5 votos: só o resultado, sem o placar */
+  placar_reservado: boolean
   opcoes: { id: string; texto: string; papel: 'a_favor' | 'contra' | 'abstencao' | null; votos: number | null }[]
   aprovada: boolean | null
   nominal: { nome: string; opcoes: string[] | null }[] | null

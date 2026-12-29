@@ -100,6 +100,15 @@ describe('a folha dos meus dados', () => {
     assert.match(texto, /Cancelada · porque o valor passou a R\$ 0,00\n/)
   })
 
+  it('a votação sobre o desligamento mostra os votos; com menos de 5 votos secretos, só o resultado (#109)', () => {
+    const votacao = { encontro: 'AGE fictícia', inicio: '2026-12-03T22:00:00Z', inciso: 'II', maioria: 'tres_quintos', votantes: 9, aprovada: false } as const
+    const inteiro = folha({ ...DADOS, deliberacoes_sobre_mim: [{ ...votacao, a_favor: 2, contra: 6, abstencoes: 1 }] })
+    assert.match(inteiro, /Votos\n2 a favor, 6 contra e 1 abstenções, de 9 votantes\nResultado\nNão aprovado\n/)
+    const reservado = folha({ ...DADOS, deliberacoes_sobre_mim: [{ ...votacao, a_favor: null, contra: null, abstencoes: null }] })
+    assert.match(reservado, /Votos\nVoto secreto com menos de 5 votos: o placar não aparece, para ninguém descobrir o voto de ninguém\.\nResultado\nNão aprovado\n/)
+    assert.doesNotMatch(reservado, /null|a favor/)
+  })
+
   it('o CPF e o telefone com a pontuação de sempre, também no pedido de correção', () => {
     const pedido = (campo: 'cpf' | 'telefone', valor_atual: string | null, valor_pedido: string): MeusDados['correcoes'][number] => ({
       de: 'mim', pedi_eu: true, campo, valor_atual, valor_pedido, texto: `Era ${valor_atual} e é ${valor_pedido}`, igreja: null, situacao: 'pendente',

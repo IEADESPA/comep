@@ -378,20 +378,25 @@ export const NOME_DO_INCISO: Record<IncisoDesligamento, string> = {
   V: 'V — falecimento',
 }
 
+type Placar = { a_favor: number; contra: number; abstencoes: number }
+
+/** Sem os votos: o placar reservado (voto secreto com menos de 5 votos; decisão de 22/12/2026). */
+export type PlacarDoItem = Placar | { a_favor: null; contra: null; abstencoes: null }
+
 export type Deliberacao = {
   id: string
   pauta_id: string
   maioria: Maioria
   votantes: number
-  a_favor: number
-  contra: number
-  abstencoes: number
   aprovada: boolean
   desligamento_pessoa_id: string | null
   desligamento_inciso: IncisoDesligamento | null
   observacao: string | null
   criado_em: string
-}
+} & PlacarDoItem
+
+/** A votação como vai para a ata: sempre com os votos. */
+export type DeliberacaoNaAta = Extract<Deliberacao, Placar>
 
 export async function listarDeliberacoes(encontroId: string): Promise<Resultado<Deliberacao[]>> {
   const { data, error } = await cliente()
@@ -401,6 +406,12 @@ export async function listarDeliberacoes(encontroId: string): Promise<Resultado<
     .is('arquivado_em', null)
     .returns<Deliberacao[]>()
   return error ? falha(error) : ok(data)
+}
+
+/** Os placares reservados, só para o texto da ata, que ainda os leva (a coordenação vai decidir). Só a secretaria e a presidência. */
+export async function placaresParaAAta(encontroId: string): Promise<Resultado<({ pauta_id: string } & Placar)[]>> {
+  const { data, error } = await cliente().rpc('placares_para_a_ata', { p_encontro_id: encontroId })
+  return error ? falha(error) : ok((data ?? []) as ({ pauta_id: string } & Placar)[])
 }
 
 export type NovaVotacao = {

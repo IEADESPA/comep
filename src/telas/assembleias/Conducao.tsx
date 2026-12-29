@@ -45,7 +45,7 @@ import {
 } from '../../dados/votacoes'
 import { useCarregar } from '../../estado/useCarregar'
 import { useUmaVez } from '../../estado/useUmaVez'
-import { explicarMaioria, oQueMudaNaConducao } from '../../utilitarios/encontros'
+import { explicarMaioria, oQueMudaNaConducao, PLACAR_RESERVADO, resultadoDaVotacao } from '../../utilitarios/encontros'
 import { CabecalhoDoEncontro, CartaoQuorum, SoSecretaria } from './comum'
 import { horaDe, itensDoRoteiro, quemAssinou, useAtualizarACada, votacaoDoItem } from './regras'
 
@@ -534,9 +534,10 @@ function CartaoVotacao({
       )}
       {voto && (
         <p>
-          <span className={voto.aprovada ? 'etiqueta etiqueta-ok' : 'etiqueta etiqueta-atraso'}>{voto.aprovada ? 'Aprovado' : 'Rejeitado'}</span>{' '}
-          {voto.a_favor} a favor, {voto.contra} contra, {voto.abstencoes} abstenções — exigido:{' '}
-          {explicarMaioria(voto.maioria, voto.a_favor + voto.contra)}.
+          <span className={voto.aprovada ? 'etiqueta etiqueta-ok' : 'etiqueta etiqueta-atraso'}>{resultadoDaVotacao(voto.aprovada, voto.a_favor === null)}</span>{' '}
+          {voto.a_favor === null
+            ? PLACAR_RESERVADO
+            : `${voto.a_favor} a favor, ${voto.contra} contra, ${voto.abstencoes} abstenções — exigido: ${explicarMaioria(voto.maioria, voto.a_favor + voto.contra)}.`}
           {desligado && voto.aprovada && ` Desligado(a): ${desligado} (Art. 8º, ${voto.desligamento_inciso}).`}
           {jubilando && voto.aprovada && ` Jubilado(a): ${jubilando}.`}
         </p>
@@ -591,7 +592,7 @@ function ParcialAoVivo({ votacaoId, aoConcluir }: { votacaoId: string; aoConclui
               onClick={() =>
                 void umaVez(async () => {
                   const fim = await encerrarVotacao(votacaoId)
-                  aoConcluir(fim, fim.erro === null ? `Votação apurada: ${fim.dados.aprovada ? 'aprovado' : 'rejeitado'}.` : '')
+                  aoConcluir(fim, fim.erro === null ? `Votação apurada: ${resultadoDaVotacao(fim.dados.aprovada === true, fim.dados.placar_reservado).toLowerCase()}.` : '')
                 })
               }
             >
@@ -731,8 +732,8 @@ export function ResultadoDaAssembleia({ e }: { e: EncontroCompleto }) {
                     const v = votos.find((x) => x.pauta_id === p.id)!
                     return (
                       <li key={p.id}>
-                        {p.ordem}. {p.titulo}: <strong>{v.aprovada ? 'aprovado' : 'rejeitado'}</strong> ({v.a_favor} a favor, {v.contra} contra,{' '}
-                        {v.abstencoes} abstenções)
+                        {p.ordem}. {p.titulo}: <strong>{resultadoDaVotacao(v.aprovada, v.a_favor === null).toLowerCase()}</strong>{' '}
+                        {v.a_favor === null ? '(voto secreto, sem o placar)' : `(${v.a_favor} a favor, ${v.contra} contra, ${v.abstencoes} abstenções)`}
                       </li>
                     )
                   })}

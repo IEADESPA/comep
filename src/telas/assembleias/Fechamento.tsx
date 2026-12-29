@@ -24,10 +24,12 @@ import {
   listarDeliberacoes,
   listarResolucoes,
   numeroDaResolucao,
+  placaresParaAAta,
   protocolarResolucao,
   salvarAta,
   type Ata,
   type Deliberacao,
+  type DeliberacaoNaAta,
   type EncontroCompleto,
   type Resolucao,
 } from '../../dados/encontros'
@@ -55,6 +57,7 @@ export function FechamentoDoEncontro() {
 /** "aprovada por 31 a 2, 1 abstenção" (o resultado da votação do item, que vem do sistema). */
 function resultadoDoItem(v: Deliberacao | undefined): string {
   if (!v) return 'sem votação'
+  if (v.a_favor === null) return `${v.aprovada ? 'aprovada' : 'não aprovada'} (voto secreto, sem o placar)`
   if (v.contra === 0 && v.abstencoes === 0 && v.a_favor > 0) return `${v.aprovada ? 'aprovada' : 'rejeitada'} por unanimidade`
   const abst = v.abstencoes === 0 ? '' : `, ${v.abstencoes} ${v.abstencoes === 1 ? 'abstenção' : 'abstenções'}`
   return `${v.aprovada ? 'aprovada' : 'rejeitada'} por ${v.a_favor} a ${v.contra}${abst}`
@@ -62,11 +65,12 @@ function resultadoDoItem(v: Deliberacao | undefined): string {
 
 function ConteudoFechamento({ id }: { id: string }) {
   const [carga, recarregar] = useCarregar(async () => {
-    const [encontro, lista, quorum, votos, resolucoes, ata, convidados, associados] = await Promise.all([
+    const [encontro, lista, quorum, votos, placares, resolucoes, ata, convidados, associados] = await Promise.all([
       buscarEncontro(id),
       listaPresenca(id),
       contagemQuorum(id),
       listarDeliberacoes(id),
+      placaresParaAAta(id),
       listarResolucoes(id),
       buscarAta(id),
       listarConvidados(id),
@@ -76,6 +80,7 @@ function ConteudoFechamento({ id }: { id: string }) {
     if (lista.erro !== null) return lista
     if (quorum.erro !== null) return quorum
     if (votos.erro !== null) return votos
+    if (placares.erro !== null) return placares
     if (resolucoes.erro !== null) return resolucoes
     if (ata.erro !== null) return ata
     if (convidados.erro !== null) return convidados
@@ -85,6 +90,8 @@ function ConteudoFechamento({ id }: { id: string }) {
       lista: lista.dados,
       quorum: quorum.dados,
       votos: votos.dados,
+      // a ata leva os votos também do placar reservado (até a coordenação decidir)
+      votosDaAta: votos.dados.flatMap((v) => (v.a_favor !== null ? [v] : placares.dados.filter((p) => p.pauta_id === v.pauta_id).map((p) => ({ ...v, ...p })))),
       resolucoes: resolucoes.dados,
       ata: ata.dados,
       convidados: convidados.dados,
@@ -99,7 +106,7 @@ function ConteudoFechamento({ id }: { id: string }) {
 
   return (
     <MostrarCarga carga={carga} recarregar={recarregar}>
-      {({ encontro: e, lista, quorum, votos, resolucoes, ata, convidados, todos }) => {
+      {({ encontro: e, lista, quorum, votos, votosDaAta, resolucoes, ata, convidados, todos }) => {
         if (!e || (e.situacao !== 'convocado' && e.situacao !== 'realizado')) {
           return (
             <Aviso titulo="Encontro não encontrado">
@@ -163,7 +170,7 @@ function ConteudoFechamento({ id }: { id: string }) {
               <div className="coluna-pilha">
                 <Resolucoes e={e} resolucoes={resolucoes} votos={votos} travada={algumaAssinatura} aoConcluir={concluir} />
                 {assembleia && (
-                  <ResumoDaAta e={e} ata={ata} votos={votos} presentes={quorum.presentes} todos={todos} aoConcluir={concluir} />
+                  <ResumoDaAta e={e} ata={ata} votos={votosDaAta} presentes={quorum.presentes} todos={todos} aoConcluir={concluir} />
                 )}
               </div>
               <div className="coluna-pilha">
@@ -182,7 +189,7 @@ function ConteudoFechamento({ id }: { id: string }) {
                   )}
                 </section>
                 {assembleia && e.instalada_em && (
-                  <TextoParaWord e={e} votos={votos} resolucoes={resolucoes} convidados={convidados.map((c) => (c.quem_e ? `${c.nome} (${c.quem_e})` : c.nome))} presentes={quorum.presentes} todos={todos} />
+                  <TextoParaWord e={e} votos={votosDaAta} resolucoes={resolucoes} convidados={convidados.map((c) => (c.quem_e ? `${c.nome} (${c.quem_e})` : c.nome))} presentes={quorum.presentes} todos={todos} />
                 )}
               </div>
             </div>
@@ -366,7 +373,7 @@ function ResumoDaAta({
 }: {
   e: EncontroCompleto
   ata: Ata | null
-  votos: Deliberacao[]
+  votos: DeliberacaoNaAta[]
   presentes: number
   todos: { pessoa_id: string; nome: string }[]
   aoConcluir: Concluir
@@ -458,7 +465,7 @@ function ResumoDaAta({
   )
 }
 
-function dadosDaAta(e: EncontroCompleto, votos: Deliberacao[], presentes: number, todos: { pessoa_id: string; nome: string }[]) {
+function dadosDaAta(e: EncontroCompleto, votos: DeliberacaoNaAta[], presentes: number, todos: { pessoa_id: string; nome: string }[]) {
   return {
     tipo: e.tipo,
     inicio: e.inicio,
@@ -486,7 +493,7 @@ function TextoParaWord({
   todos,
 }: {
   e: EncontroCompleto
-  votos: Deliberacao[]
+  votos: DeliberacaoNaAta[]
   resolucoes: Resolucao[]
   convidados: string[]
   presentes: number

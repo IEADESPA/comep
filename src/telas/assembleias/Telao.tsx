@@ -1,6 +1,6 @@
 // O telão da assembleia (rodada 15, asm-conducao opção 2, aprovada junto com o painel e o roteiro): a tela para a
-// TV ou o projetor da sede, fora da moldura. Mostra o quórum, o item de agora do roteiro e a votação dele (a parcial
-// só no voto aberto; no secreto, só quantos já votaram; encerrada, o resultado). Os controles ficam na condução,
+// TV ou o projetor da sede, fora da moldura. Mostra o quórum, o item de agora do roteiro e a votação dele (aberta,
+// só quantos já votaram; encerrada, o resultado, sem o placar no voto secreto com menos de 5 votos). Os controles ficam na condução,
 // no celular ou no computador de quem conduz. Sem fundo preto (decisão do usuário): segue o tema claro ou escuro.
 // Sem votação para mostrar (a reunião mensal, a abertura, um item de informe), o telão fica numa coluna só, no centro:
 // o lado direito vazio deixava o título do encontro solto ao lado do número (revisão da parte 14, achado 10).
@@ -12,7 +12,7 @@ import { ok } from '../../dados/cliente'
 import { buscarEncontro, contagemQuorum, listarDeliberacoes, NOME_DO_TIPO } from '../../dados/encontros'
 import { resultadoVotacao, votacoesDoEncontro } from '../../dados/votacoes'
 import { useCarregar } from '../../estado/useCarregar'
-import { quorumPrimeiraChamada } from '../../utilitarios/encontros'
+import { PLACAR_RESERVADO, quorumPrimeiraChamada, resultadoDaVotacao } from '../../utilitarios/encontros'
 import { BarrasDaVotacao } from './Conducao'
 import { SoSecretaria } from './comum'
 import { itensDoRoteiro, nomeCurto, useAtualizarACada, votacaoDoItem } from './regras'
@@ -134,15 +134,19 @@ function ConteudoTelao({ id }: { id: string }) {
                     ) : voto ? (
                       <>
                         <p className={voto.aprovada ? 'telao-resultado telao-aprovado' : 'telao-resultado telao-rejeitado'}>
-                          {voto.aprovada ? 'Aprovado' : 'Rejeitado'}
+                          {resultadoDaVotacao(voto.aprovada, voto.a_favor === null)}
                         </p>
-                        <BarrasDaVotacao
-                          opcoes={[
-                            { id: 'a', texto: 'A favor', papel: 'a_favor', votos: voto.a_favor },
-                            { id: 'c', texto: 'Contra', papel: 'contra', votos: voto.contra },
-                            { id: 'b', texto: 'Abstenções', papel: 'abstencao', votos: voto.abstencoes },
-                          ]}
-                        />
+                        {voto.a_favor === null ? (
+                          <p className="telao-secreto">{PLACAR_RESERVADO}</p>
+                        ) : (
+                          <BarrasDaVotacao
+                            opcoes={[
+                              { id: 'a', texto: 'A favor', papel: 'a_favor', votos: voto.a_favor },
+                              { id: 'c', texto: 'Contra', papel: 'contra', votos: voto.contra },
+                              { id: 'b', texto: 'Abstenções', papel: 'abstencao', votos: voto.abstencoes },
+                            ]}
+                          />
+                        )}
                       </>
                     ) : (
                       <p className="telao-secreto">Este item vai a votação. Aguarde a abertura.</p>

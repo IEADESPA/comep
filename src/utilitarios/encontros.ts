@@ -250,6 +250,10 @@ type VotoNaAta = {
   desligado?: string | null
 }
 
+/** O voto secreto com menos de 5 votos (decisão de 22/12/2026): só o resultado, com as palavras da decisão. */
+export const PLACAR_RESERVADO = 'Voto secreto com menos de 5 votos: o placar não aparece, para ninguém descobrir o voto de ninguém.'
+export const resultadoDaVotacao = (aprovada: boolean, reservado: boolean) => (aprovada ? 'Aprovado' : reservado ? 'Não aprovado' : 'Rejeitado')
+
 /** Texto da ata a partir do que o sistema registrou (o 1º secretário completa e ajusta). */
 export function textoDaAta(d: {
   tipo: 'ago' | 'age' | 'reuniao_mensal'

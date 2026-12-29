@@ -32,7 +32,7 @@ import {
 import { useSessao } from '../../estado/contexto'
 import { useCarregar } from '../../estado/useCarregar'
 import { useUmaVez } from '../../estado/useUmaVez'
-import { doCampoDataHora, paraCampoDataHora } from '../../utilitarios/encontros'
+import { doCampoDataHora, paraCampoDataHora, PLACAR_RESERVADO, resultadoDaVotacao } from '../../utilitarios/encontros'
 import { formatarDataHora } from '../../utilitarios/formatos'
 import { semEnterSegurado } from '../../utilitarios/teclado'
 
@@ -519,6 +519,21 @@ function FormVoto({ v, aoConcluir }: { v: Votacao; aoConcluir: (r: { erro: strin
 }
 
 function Apuracao({ v, r }: { v: Votacao; r: ResultadoVotacao }) {
+  const etiqueta = r.aprovada !== null && (
+    <p>
+      <span className={r.aprovada ? 'etiqueta etiqueta-ok' : 'etiqueta etiqueta-atraso'}>{resultadoDaVotacao(r.aprovada, r.placar_reservado)}</span>
+      {v.deliberacao_id && ' — registrado na votação do item da pauta (vai para a ata).'}
+    </p>
+  )
+  if (r.placar_reservado) {
+    return (
+      <section className="painel" aria-labelledby="titulo-apuracao">
+        <h2 id="titulo-apuracao">Resultado</h2>
+        {etiqueta}
+        <p className="detalhe">{PLACAR_RESERVADO}</p>
+      </section>
+    )
+  }
   if (!r.mostra_contagem) {
     return (
       <p className="detalhe">
@@ -530,13 +545,8 @@ function Apuracao({ v, r }: { v: Votacao; r: ResultadoVotacao }) {
   const base = v.tipo === 'votacao' ? r.opcoes.filter((o) => o.papel !== 'abstencao').reduce((s, o) => s + (o.votos ?? 0), 0) : r.votantes
   return (
     <section className="painel" aria-labelledby="titulo-apuracao">
-      <h2 id="titulo-apuracao">{r.fechada ? 'Resultado' : 'Parcial'}</h2>
-      {r.aprovada !== null && (
-        <p>
-          <span className={r.aprovada ? 'etiqueta etiqueta-ok' : 'etiqueta etiqueta-atraso'}>{r.aprovada ? 'Aprovado' : 'Rejeitado'}</span>
-          {v.deliberacao_id && ' — registrado na votação do item da pauta (vai para a ata).'}
-        </p>
-      )}
+      <h2 id="titulo-apuracao">Resultado</h2>
+      {etiqueta}
       <ul className="resultado-opcoes" aria-label="Contagem">
         {r.opcoes.map((o) => {
           const votos = o.votos ?? 0

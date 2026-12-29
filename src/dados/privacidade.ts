@@ -7,7 +7,7 @@ import type { FormaAdmissao, SituacaoAssociado } from './associados'
 import { cliente, falha, ok, type Resultado } from './cliente'
 import type { CategoriaContribuicao, TipoValor } from './configuracoes'
 import type { Cargo } from './diretoria'
-import type { FormaDaPresenca, IncisoDesligamento, Maioria } from './encontros'
+import type { FormaDaPresenca, IncisoDesligamento, Maioria, PlacarDoItem } from './encontros'
 import type { SituacaoInscricao, TipoEvento } from './eventos'
 import type { ItemDoHistorico } from './igrejaEdita'
 import type { CampoCorrecao, CampoCorrecaoIgreja, SituacaoPedidoCorrecao, TipoFilial } from './igrejas'
@@ -288,17 +288,14 @@ export type MeusDados = {
   } & NoHistorico)[]
   /** os itens de pauta, de encontro já convocado, sobre o meu desligamento ou a minha jubilação */
   pauta_sobre_mim: { encontro: string; inicio: string; sobre: 'desligamento' | 'jubilacao'; item: string; descricao: string | null }[]
-  deliberacoes_sobre_mim: {
+  deliberacoes_sobre_mim: ({
     encontro: string
     inicio: string
     inciso: IncisoDesligamento | null
     maioria: Maioria
     votantes: number
-    a_favor: number
-    contra: number
-    abstencoes: number
     aprovada: boolean
-  }[]
+  } & PlacarDoItem)[]
   /** `escolhas`: só no voto aberto; no secreto, o sistema não guarda em quem a pessoa votou */
   votos: ({ votacao: string; votou_em: string; secreta: boolean; escolhas: string[] } & NoHistorico)[]
   pedidos_age: ({

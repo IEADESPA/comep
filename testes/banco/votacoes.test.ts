@@ -17,6 +17,7 @@ type Resultado = {
   posso_votar: boolean
   minhas_opcoes: string[] | null
   mostra_contagem: boolean
+  placar_reservado: boolean
   opcoes: { id: string; texto: string; papel: string | null; votos: number | null }[]
   aprovada: boolean | null
   nominal: { nome: string; opcoes: string[] }[] | null
@@ -138,17 +139,18 @@ describe('Fase 5.5.2 — votações e enquetes on-line', () => {
       assert.equal((await chamar(m[3], 'select id from public.votacao_votantes where votacao_id = $1', [enquete])).rows.length, 1)
     })
 
-    it('encerrar: só quem organiza; depois, a contagem aparece e não se vota mais', async () => {
+    it('encerrar: só quem organiza; com menos de 5 votos, o voto secreto fica sem o placar; e não se vota mais', async () => {
       await assert.rejects(encerrar(m[0], enquete), erroComCodigo(SEM_PERMISSAO))
       const r = await encerrar(presidencia, enquete)
       assert.equal(r.fechada, true)
       assert.equal(r.aptos, 4)
+      assert.equal(r.placar_reservado, true)
       assert.deepEqual(
         r.opcoes.map((o) => [o.texto, o.votos]),
         [
-          ['Segunda', 1],
-          ['Terça', 0],
-          ['Quinta', 2],
+          ['Segunda', null],
+          ['Terça', null],
+          ['Quinta', null],
         ],
       )
       assert.equal(r.aprovada, null)
@@ -208,6 +210,7 @@ describe('Fase 5.5.2 — votações e enquetes on-line', () => {
         tipo: 'enquete',
         titulo: 'Tema do congresso',
         quem_vota: 'associados',
+        secreta: false,
         opcoes: ['Família', 'Missões'],
         fecha_em: new Date(Date.now() + 3_600_000).toISOString(),
       })
@@ -285,14 +288,15 @@ describe('Fase 5.5.2 — votações e enquetes on-line', () => {
       assert.equal(r.aprovada, true)
       assert.equal(r.aptos, 2)
       const d = (
-        await db.query<{ votantes: number; a_favor: number; contra: number; abstencoes: number; aprovada: boolean; ligada: boolean }>(
+        await db.query<{ votantes: number; a_favor: number | null; contra: number | null; abstencoes: number | null; aprovada: boolean; ligada: boolean }>(
           `select d.votantes, d.a_favor, d.contra, d.abstencoes, d.aprovada, v.deliberacao_id = d.id as ligada
            from public.deliberacoes d join public.votacoes v on v.id = $2
            where d.pauta_id = $1 and d.arquivado_em is null`,
           [item, votacao],
         )
       ).rows[0]
-      assert.deepEqual(d, { votantes: 2, a_favor: 1, contra: 0, abstencoes: 1, aprovada: true, ligada: true })
+      // voto secreto com 2 votos: a decisão fica sem o placar (assembleias_regras.test.ts)
+      assert.deepEqual(d, { votantes: 2, a_favor: null, contra: null, abstencoes: null, aprovada: true, ligada: true })
     })
   })
 })
