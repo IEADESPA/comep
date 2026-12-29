@@ -192,7 +192,6 @@ function FormVotacao({ votacao, encontros, item }: { votacao: Votacao | null; en
     secreta: votacao?.secreta ?? true,
     max_escolhas: String(votacao?.max_escolhas ?? 1),
     maioria: (votacao?.maioria ?? item?.maioria ?? 'simples') as Maioria,
-    parcial_visivel: votacao?.parcial_visivel ?? false,
     fecha_em: votacao?.fecha_em ? paraCampoDataHora(votacao.fecha_em) : '',
     opcoes: votacao?.tipo === 'enquete' ? votacao.opcoes.map((o) => o.texto).join('\n') : '',
   })
@@ -221,7 +220,6 @@ function FormVotacao({ votacao, encontros, item }: { votacao: Votacao | null; en
           secreta: d.secreta,
           max_escolhas: d.tipo === 'enquete' ? Number(d.max_escolhas) : 1,
           maioria: d.tipo === 'votacao' ? d.maioria : null,
-          parcial_visivel: !d.secreta && d.parcial_visivel,
           fecha_em: d.fecha_em ? doCampoDataHora(d.fecha_em) : '',
           opcoes: d.tipo === 'enquete' ? opcoes : [],
         }
@@ -314,17 +312,11 @@ function FormVotacao({ votacao, encontros, item }: { votacao: Votacao | null; en
           <input type="datetime-local" value={d.fecha_em} onChange={(e) => mudar({ fecha_em: e.target.value })} />
         </label>
         <label className="caixa-marcar largura-total">
-          <input type="checkbox" checked={d.secreta} onChange={(e) => mudar({ secreta: e.target.checked, parcial_visivel: false })} />
+          <input type="checkbox" checked={d.secreta} onChange={(e) => mudar({ secreta: e.target.checked })} />
           Voto secreto (o sistema guarda quem votou, não em quê)
         </label>
-        {!d.secreta && (
-          <label className="caixa-marcar largura-total">
-            <input type="checkbox" checked={d.parcial_visivel} onChange={(e) => mudar({ parcial_visivel: e.target.checked })} />
-            Mostrar a parcial enquanto a votação estiver aberta
-          </label>
-        )}
       </div>
-      {!d.secreta && <p className="detalhe">Voto aberto: quando terminar, todos veem quem votou em quê.</p>}
+      {!d.secreta && <p className="detalhe">Voto aberto: ninguém vê os votos antes do fim. Quando terminar, todos veem quem votou em quê.</p>}
       <Mensagem erro={erro} />
       <div className="acoes">
         <button type="submit" className="botao" disabled={enviando}>
@@ -358,7 +350,7 @@ function ConteudoDetalhe({ id }: { id: string }) {
     return mensagem ? { sucesso: mensagem } : {}
   })
   const aberta = carga.situacao === 'ok' && carga.dados.v?.situacao === 'aberta' && !carga.dados.r?.fechada
-  // aberta, a tela se atualiza sozinha (a participação e, se houver, a parcial) — bom para o telão da assembleia
+  // aberta, a tela se atualiza sozinha (a participação)
   useEffect(() => {
     if (!aberta) return
     const relogio = window.setInterval(recarregar, 10_000)

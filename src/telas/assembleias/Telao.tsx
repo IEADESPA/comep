@@ -40,7 +40,7 @@ function ConteudoTelao({ id }: { id: string }) {
     if (votos.erro !== null) return votos
     if (votacoes.erro !== null) return votacoes
     const e = encontro.dados
-    // a votação aberta do item de agora: a parcial (ou só quantos já votaram, no voto secreto)
+    // a votação aberta do item de agora: quantos já votaram
     const atual = e ? (itensDoRoteiro(e).find((i) => i.chave === e.roteiro_atual) ?? null) : null
     const votacao = atual?.pauta ? votacaoDoItem(votacoes.dados, atual.pauta.id) : null
     const parcial = votacao?.situacao === 'aberta' ? await resultadoVotacao(votacao.id) : ok(null)
@@ -121,11 +121,9 @@ function ConteudoTelao({ id }: { id: string }) {
                   <section className="telao-direita" aria-live="polite">
                     {votacaoAberta ? (
                       <>
-                        {votacaoAberta.mostra_contagem ? (
-                          <BarrasDaVotacao opcoes={votacaoAberta.opcoes} />
-                        ) : (
-                          <p className="telao-secreto">Voto secreto: o resultado aparece quando a votação for apurada.</p>
-                        )}
+                        <p className="telao-secreto">
+                          Voto {votacao?.secreta ? 'secreto' : 'aberto'}: o resultado aparece quando a votação for apurada.
+                        </p>
                         <p className="telao-sub">
                           {votacaoAberta.votantes} de {votacaoAberta.aptos} votantes em dia já votaram.
                         </p>

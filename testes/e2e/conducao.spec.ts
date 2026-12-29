@@ -139,8 +139,8 @@ test('assembleia ao vivo: roteiro, instalar, votar, telão, convidado, resoluç�
     await expect(telao).toContainText('Rejeitado')
     await expect(telao).toContainText('instalada')
 
-    // o item 2: a votação pelo celular dos presentes em dia, aberta pela condução, em voto aberto (a parcial aparece na
-    // condução e no telão). O único presente está em atraso: 0 de 0 votantes, e o resultado vai para o item
+    // o item 2: a votação pelo celular dos presentes em dia, aberta pela condução, em voto aberto (os votos não
+    // aparecem antes do fim). O único presente está em atraso: 0 de 0 votantes, e o resultado vai para o item
     await page.goto(`assembleias/conducao/${id}`)
     await roteiro.getByRole('button', { name: `Ir para: 2. ${ITEM2}` }).click()
     await expect(mensagemNaTela(page, `Agora: ${ITEM2}.`)).toBeVisible()
@@ -149,10 +149,11 @@ test('assembleia ao vivo: roteiro, instalar, votar, telão, convidado, resoluç�
     await cartao2.getByRole('button', { name: 'Abrir a votação pelo celular' }).click()
     await expect(mensagemNaTela(page, 'Votação aberta: os presentes em dia votam pelo celular.')).toBeVisible()
     await expect(cartao2.getByText('0 de 0 votantes em dia já votaram pelo celular.')).toBeVisible()
-    await expect(cartao2.getByRole('list', { name: 'Votos até agora' })).toContainText('A favor')
+    await expect(cartao2.getByRole('list', { name: 'Votos' })).toHaveCount(0)
     await page.goto(`assembleias/telao/${id}`)
     await expect(telao).toContainText(`2 · ${ITEM2}`)
-    await expect(telao.getByRole('list', { name: 'Votos até agora' })).toBeVisible()
+    await expect(telao).toContainText('Voto aberto: o resultado aparece quando a votação for apurada.')
+    await expect(telao.getByRole('list', { name: 'Votos' })).toHaveCount(0)
     await expect(telao).toContainText('0 de 0 votantes em dia já votaram.')
     await expect(telao).toContainText('Vote pelo celular')
     await page.goto(`assembleias/conducao/${id}`)

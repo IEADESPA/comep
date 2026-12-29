@@ -48,7 +48,6 @@ export type Votacao = {
   secreta: boolean
   max_escolhas: number
   maioria: Maioria | null
-  parcial_visivel: boolean
   fecha_em: string | null
   situacao: SituacaoVotacao
   aberta_em: string | null
@@ -63,7 +62,7 @@ export async function buscarVotacao(id: string): Promise<Resultado<Votacao | nul
   const { data, error } = await cliente()
     .from('votacoes')
     .select(
-      `id, tipo, titulo, descricao, encontro_id, pauta_id, quem_vota, secreta, max_escolhas, maioria, parcial_visivel, fecha_em, situacao,
+      `id, tipo, titulo, descricao, encontro_id, pauta_id, quem_vota, secreta, max_escolhas, maioria, fecha_em, situacao,
        aberta_em, encerrada_em, deliberacao_id, motivo_cancelamento, encontro:encontros(titulo),
        opcoes:votacao_opcoes!votacao_opcoes_votacao_id_fkey(id, ordem, texto, arquivado_em)`,
     )
@@ -106,7 +105,6 @@ export type DadosVotacao = {
   secreta: boolean
   max_escolhas: number
   maioria: Maioria | null
-  parcial_visivel: boolean
   /** instante com fuso, ou vazio */
   fecha_em: string
   opcoes: string[]
@@ -161,7 +159,6 @@ export type VotacaoDoItem = {
   titulo: string
   situacao: SituacaoVotacao
   secreta: boolean
-  parcial_visivel: boolean
   aberta_em: string | null
 }
 
@@ -169,7 +166,7 @@ export type VotacaoDoItem = {
 export async function votacoesDoEncontro(encontroId: string): Promise<Resultado<VotacaoDoItem[]>> {
   const { data, error } = await cliente()
     .from('votacoes')
-    .select('id, pauta_id, titulo, situacao, secreta, parcial_visivel, aberta_em')
+    .select('id, pauta_id, titulo, situacao, secreta, aberta_em')
     .eq('encontro_id', encontroId)
     .not('pauta_id', 'is', null)
     .is('arquivado_em', null)

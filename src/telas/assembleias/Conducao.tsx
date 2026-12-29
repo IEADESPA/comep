@@ -501,8 +501,6 @@ function CartaoVotacao({
       secreta,
       max_escolhas: 1,
       maioria: item.maioria,
-      // no voto aberto, a parcial aparece no telão
-      parcial_visivel: !secreta,
       fecha_em: '',
       opcoes: [],
     })
@@ -542,7 +540,7 @@ function CartaoVotacao({
           {jubilando && voto.aprovada && ` Jubilado(a): ${jubilando}.`}
         </p>
       )}
-      {aberta && votacao && <ParcialAoVivo votacaoId={votacao.id} aoConcluir={aoConcluir} />}
+      {aberta && votacao && <ParticipacaoAoVivo votacaoId={votacao.id} aoConcluir={aoConcluir} />}
       {votacao?.situacao === 'rascunho' && !bloqueio && (
         <p className="detalhe">
           Há uma votação em preparo para este item: <Link to={`/votacoes/${votacao.id}`}>abrir ou ajustar</Link>.
@@ -562,7 +560,7 @@ function CartaoVotacao({
           </div>
           <label className="caixa-marcar">
             <input type="checkbox" checked={secreta} onChange={(ev) => setSecreta(ev.target.checked)} />
-            Voto secreto (ninguém vê a parcial nem quem votou em quê)
+            Voto secreto (nem depois do fim se vê quem votou em quê)
           </label>
           {aMao && <ContarAMao item={item} voto={voto} alvo={alvo} aoConcluir={aoConcluir} />}
         </>
@@ -571,8 +569,8 @@ function CartaoVotacao({
   )
 }
 
-/** Os votos pelo celular, enquanto a votação está aberta (a parcial só no voto aberto). */
-function ParcialAoVivo({ votacaoId, aoConcluir }: { votacaoId: string; aoConcluir: Concluir }) {
+/** Quantos já votaram pelo celular, enquanto a votação está aberta (ninguém vê os votos antes do fim). */
+function ParticipacaoAoVivo({ votacaoId, aoConcluir }: { votacaoId: string; aoConcluir: Concluir }) {
   const [carga, recarregar] = useCarregar(() => resultadoVotacao(votacaoId))
   const [enviando, umaVez] = useUmaVez()
   useAtualizarACada(recarregar, 4)
@@ -581,7 +579,6 @@ function ParcialAoVivo({ votacaoId, aoConcluir }: { votacaoId: string; aoConclui
       {(r) =>
         r ? (
           <>
-            {r.mostra_contagem && <BarrasDaVotacao opcoes={r.opcoes} />}
             <p className="detalhe" role="status">
               {r.votantes} de {r.aptos} votantes em dia já votaram pelo celular.
             </p>
@@ -605,11 +602,11 @@ function ParcialAoVivo({ votacaoId, aoConcluir }: { votacaoId: string; aoConclui
   )
 }
 
-/** As barras de A favor, Contra e Abstenção (a condução e o telão). */
+/** As barras de A favor, Contra e Abstenção (o resultado, no telão). */
 export function BarrasDaVotacao({ opcoes }: { opcoes: { id: string; texto: string; papel: string | null; votos: number | null }[] }) {
   const total = Math.max(1, opcoes.reduce((s, o) => s + (o.votos ?? 0), 0))
   return (
-    <ul className="barras-votacao" aria-label="Votos até agora">
+    <ul className="barras-votacao" aria-label="Votos">
       {opcoes.map((o) => (
         <li key={o.id} className={`barra-${o.papel ?? 'opcao'}`}>
           <span className="barras-votacao-linha">

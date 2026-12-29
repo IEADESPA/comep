@@ -1,4 +1,5 @@
 -- As regras das votações e da presença, antes de abrir o módulo Assembleias (issue #109; a revisão de 29/12/2026).
+--   1. No voto aberto, ninguém vê os votos antes do fim (regra 2 de 22/12/2026, docs/gestao/MUDANCAS.md).
 --   2. Encerrar a votação não trava quando quem já votou deixa de estar entre os presentes em dia.
 --   3. No voto secreto com menos de 5 votos, aparece só "aprovado" ou "não aprovado" (regra 1 de 22/12/2026).
 -- O módulo continua em "Em breve". Cada função parte da versão que vale hoje e já leva o fuso de Parauapebas (a regra da #209).
@@ -6,6 +7,50 @@
 
 -- Pede as tabelas por um instante. Se alguma estiver ocupada, a migração desiste em 5 s, sem mudar nada, e é só repetir.
 set local lock_timeout = '5s';
+
+
+-- ---------------------------------------------------------------------
+-- 1. No voto aberto, ninguém vê os votos antes do fim
+-- ---------------------------------------------------------------------
+-- A tabela diz a quem organiza QUEM votou. EM QUÊ, só o resultado diz: o próprio voto na hora, e o de todos depois do fim.
+revoke select on public.votacao_votantes from authenticated;
+grant select (id, votacao_id, pessoa_id, votou_em, arquivado_em, criado_por, criado_em, atualizado_em) on public.votacao_votantes to authenticated;
+comment on column public.votacao_votantes.opcoes is
+  'Só no voto aberto. No secreto fica vazio: o voto vai direto para a contagem, sem o nome. Ninguém lê direto: só pelo resultado, depois do fim.';
+comment on column public.votacoes.parcial_visivel is
+  'Sem efeito desde 29/12/2026: ninguém vê a parcial, nem no voto aberto (regra de 22/12/2026).';
+
+-- A auditoria, que a presidência lê, guarda que a pessoa votou, sem o voto. No voto secreto, ele já não chega aqui.
+create function interno.mascarar_votos_na_auditoria()
+returns trigger
+language plpgsql
+set search_path = ''
+set timezone to 'America/Belem'
+as $$
+declare
+  v_campo text;
+begin
+  foreach v_campo in array array['opcoes', 'a_favor', 'contra', 'abstencoes'] loop
+    if new.dados_antes ->> v_campo is not null then
+      new.dados_antes := jsonb_set(new.dados_antes, array[v_campo], to_jsonb('(protegido)'::text));
+    end if;
+    if new.dados_depois ->> v_campo is not null then
+      new.dados_depois := jsonb_set(new.dados_depois, array[v_campo], to_jsonb('(protegido)'::text));
+    end if;
+  end loop;
+  return new;
+end;
+$$;
+comment on function interno.mascarar_votos_na_auditoria() is
+  'O voto de cada um (votacao_votantes) e o placar que deixou de aparecer (deliberacoes) vão para a auditoria sem o valor (#109).';
+revoke all on function interno.mascarar_votos_na_auditoria() from public, anon, authenticated;
+
+create trigger mascarar_votos_na_auditoria
+  before insert on public.auditoria
+  for each row
+  -- a decisão, só quando o placar sai dela (a parte 3): o das outras continua na auditoria
+  when (new.tabela = 'votacao_votantes' or (new.tabela = 'deliberacoes' and new.dados_depois ->> 'a_favor' is null))
+  execute function interno.mascarar_votos_na_auditoria();
 
 
 -- ---------------------------------------------------------------------
@@ -63,38 +108,6 @@ alter table public.deliberacoes
 comment on table public.deliberacoes is
   'Votação de cada item da pauta: votos, maioria exigida, votantes (presentes em dia) e o resultado. Sem os votos: placar reservado '
   '(voto secreto com menos de 5 votos).';
-
--- A auditoria, que a presidência lê, não guarda o placar que saiu da decisão.
-create function interno.mascarar_votos_na_auditoria()
-returns trigger
-language plpgsql
-set search_path = ''
-set timezone to 'America/Belem'
-as $$
-declare
-  v_campo text;
-begin
-  foreach v_campo in array array['a_favor', 'contra', 'abstencoes'] loop
-    if new.dados_antes ->> v_campo is not null then
-      new.dados_antes := jsonb_set(new.dados_antes, array[v_campo], to_jsonb('(protegido)'::text));
-    end if;
-    if new.dados_depois ->> v_campo is not null then
-      new.dados_depois := jsonb_set(new.dados_depois, array[v_campo], to_jsonb('(protegido)'::text));
-    end if;
-  end loop;
-  return new;
-end;
-$$;
-comment on function interno.mascarar_votos_na_auditoria() is
-  'O placar que deixou de aparecer (deliberacoes) vai para a auditoria sem o valor (#109).';
-revoke all on function interno.mascarar_votos_na_auditoria() from public, anon, authenticated;
-
-create trigger mascarar_votos_na_auditoria
-  before insert on public.auditoria
-  for each row
-  -- só quando o placar sai da decisão: o das outras continua na auditoria
-  when (new.tabela = 'deliberacoes' and new.dados_depois ->> 'a_favor' is null)
-  execute function interno.mascarar_votos_na_auditoria();
 
 -- As que já existiam
 update public.deliberacoes d
@@ -301,9 +314,9 @@ begin
     return null;
   end if;
   v_fechada := interno.votacao_fechada(p_id);
-  -- no voto secreto com menos de 5 votos, a contagem não aparece nem no fim
+  -- a contagem só aparece no fim, também no voto aberto; no secreto com menos de 5 votos, nem no fim
   v_reservado := v_fechada and interno.placar_reservado(p_id);
-  v_mostra := not v_reservado and (v_fechada or (v.parcial_visivel and not v.secreta));
+  v_mostra := v_fechada and not v_reservado;
   select coalesce(sum(a.votos) filter (where o.papel = 'a_favor'), 0), coalesce(sum(a.votos) filter (where o.papel = 'contra'), 0)
   into v_favor, v_contra
   from public.votacao_apuracao a join public.votacao_opcoes o on o.id = a.opcao_id

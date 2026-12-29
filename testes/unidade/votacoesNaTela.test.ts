@@ -166,4 +166,19 @@ describe('as votações na tela (#109)', () => {
       assert.match(texto, /Item fictício: APROVADO, com 7 votos a favor, 6 contra e 9 abstenções/, 'a ata continua com os votos')
     })
   })
+
+  describe('a votação aberta: ninguém vê os votos antes do fim', () => {
+    it('no telão, no voto aberto e no secreto: só quantos já votaram', () => {
+      for (const secreta of [false, true]) {
+        const texto = desenhar(telas.TelaoDoEncontro, {
+          e: encontro, quorum: { aptos: 6, presentes: 5, presentes_aptos: 5 }, votos: [], votacao: votacao({ situacao: 'aberta', secreta }),
+          // mesmo que o banco mandasse os votos
+          parcial: resultado({ fechada: false, aprovada: null, votantes: 3 }, 7),
+          atual: { chave: 'item-p1', titulo: 'Item fictício', pauta: encontro.pauta[0] },
+        })
+        assert.ok(texto.includes(`Voto ${secreta ? 'secreto' : 'aberto'}: o resultado aparece quando a votação for apurada. 3 de 5 votantes em dia já votaram.`), texto)
+        assert.ok(!texto.includes('A favor'), texto)
+      }
+    })
+  })
 })

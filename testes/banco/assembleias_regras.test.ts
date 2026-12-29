@@ -118,6 +118,56 @@ describe('#109: as regras das votações e da presença', () => {
   // fechar é preciso: com o relógio mexido, o banco deixa uma espera marcada, e o processo não terminaria
   after(() => c.db.close())
 
+  describe('no voto aberto, ninguém vê os votos antes do fim (regra 2 de 22/12/2026)', () => {
+    let v: string
+    before(async () => {
+      v = await c.abrir({ secreta: false, parcial_visivel: true })
+      await c.votos(v, 'FC')
+    })
+
+    it('nem a parcial, para ninguém, mesmo que a votação tenha sido criada com ela', async () => {
+      for (const quem of [c.u.secretaria, c.u.presidencia, c.m[0], c.m[6]]) {
+        const r = await c.resultado(quem, v)
+        assert.deepEqual([r.fechada, r.votantes, r.mostra_contagem, placar(r), r.aprovada, r.nominal], [false, 2, false, [null, null, null], null, null])
+      }
+      // cada um continua vendo o próprio voto
+      assert.equal((await c.resultado(c.m[0], v)).minhas_opcoes?.length, 1)
+    })
+
+    it('nem quem organiza, lendo a tabela: vê quem votou, não em quê', async () => {
+      const quem = await c.chamar(c.u.secretaria, 'select pessoa_id, votou_em from public.votacao_votantes where votacao_id = $1', [v])
+      assert.equal(quem.rows.length, 2)
+      for (const conta of [c.u.secretaria, c.u.presidencia, c.m[0]]) {
+        await assert.rejects(c.chamar(conta, 'select opcoes from public.votacao_votantes where votacao_id = $1', [v]), SEM_PERMISSAO)
+        await assert.rejects(c.chamar(conta, 'select * from public.votacao_votantes where votacao_id = $1', [v]), SEM_PERMISSAO)
+        await assert.rejects(c.chamar(conta, 'select id from public.votacao_votantes where opcoes is not null'), SEM_PERMISSAO)
+      }
+    })
+
+    it('nem a presidência, pela auditoria', async () => {
+      const lidas = () =>
+        c.chamar(
+          c.u.presidencia,
+          "select operacao, dados_antes -> 'opcoes' as antes, dados_depois -> 'opcoes' as depois from public.auditoria where tabela = 'votacao_votantes' and dados_depois ->> 'votacao_id' = $1 order by id",
+          [v],
+        )
+      assert.deepEqual((await lidas()).rows, Array(2).fill({ operacao: 'INSERT', antes: null, depois: '(protegido)' }))
+      await c.db.query('update public.votacao_votantes set arquivado_em = now() where votacao_id = $1 and pessoa_id = $2', [v, c.p[1]])
+      await c.db.query('update public.votacao_votantes set arquivado_em = null where votacao_id = $1 and pessoa_id = $2', [v, c.p[1]])
+      assert.deepEqual((await lidas()).rows.slice(2), Array(2).fill({ operacao: 'UPDATE', antes: '(protegido)', depois: '(protegido)' }))
+    })
+
+    it('depois do fim, continua como era: o placar e quem votou em quê, para todos', async () => {
+      await c.encerrar(v)
+      const r = await c.resultado(c.m[6], v)
+      assert.deepEqual([placar(r), r.mostra_contagem, r.placar_reservado], [[1, 1, 0], true, false])
+      assert.deepEqual(r.nominal, [
+        { nome: 'Associado 1', opcoes: ['A favor'] },
+        { nome: 'Associado 2', opcoes: ['Contra'] },
+      ])
+    })
+  })
+
   describe('encerrar não trava quando quem já votou deixa de estar entre os presentes em dia', () => {
     it('com a presença desfeita: os votos ficam todos, sem mudar', async () => {
       const { e, pauta, v } = await c.naAssembleia([0, 1, 2], { secreta: false })

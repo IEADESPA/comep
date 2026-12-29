@@ -159,10 +159,10 @@ describe('Fase 5.5.2 — votações e enquetes on-line', () => {
     })
   })
 
-  describe('votação com voto aberto e parcial', () => {
+  describe('votação com voto aberto', () => {
     let votacao: string
 
-    it('só os em dia votam; a parcial aparece; no fim, a maioria e quem votou em quê', async () => {
+    it('só os em dia votam; ninguém vê a parcial; no fim, o placar, a maioria e quem votou em quê', async () => {
       votacao = await salvar(secretaria, null, {
         tipo: 'votacao',
         titulo: 'Apoiar a marcha para Jesus',
@@ -177,15 +177,20 @@ describe('Fase 5.5.2 — votações e enquetes on-line', () => {
       await votar(m[0], votacao, ['A favor'])
       await votar(m[1], votacao, ['Contra'])
       await votar(m[2], votacao, ['A favor'])
-      const parcial = await resultado(m[3], votacao)
-      assert.equal(parcial?.posso_votar, false)
-      assert.equal(parcial?.aptos, 3)
+      // a regra 2 de 22/12/2026: a marca de parcial, dos rascunhos antigos, não mostra mais nada
+      const antes = await resultado(m[3], votacao)
+      assert.equal(antes?.posso_votar, false)
+      assert.equal(antes?.aptos, 3)
       assert.deepEqual(
-        parcial?.opcoes.map((o) => o.votos),
+        antes?.opcoes.map((o) => o.votos),
+        [null, null, null],
+      )
+      assert.equal(antes?.aprovada, null)
+      const r = await encerrar(secretaria, votacao)
+      assert.deepEqual(
+        r.opcoes.map((o) => o.votos),
         [2, 1, 0],
       )
-      assert.equal(parcial?.aprovada, null)
-      const r = await encerrar(secretaria, votacao)
       assert.equal(r.aprovada, true)
       assert.deepEqual(r.nominal, [
         { nome: 'Associado 1', opcoes: ['A favor'] },
