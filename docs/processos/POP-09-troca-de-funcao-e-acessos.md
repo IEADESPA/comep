@@ -6,16 +6,16 @@
 - **Prazo para tirar o acesso de quem saiu:** a definir pela coordenação. *Proposta:* no mesmo dia.
 - **Entradas:** a ata ou o documento da mudança.
 
-O perfil dado à mão **vale até alguém tirar**: a lista mostra "sem prazo". Quando o módulo Diretoria entrar em uso, o acesso também virá do cargo e acabará com o mandato. O perfil dado à mão continuará valendo até ser tirado.
+O perfil dado à mão **tem data**, no máximo até o fim do mandato: no dia marcado, sai sozinho, com aviso 7 dias antes. Quem está "sem data" precisa ter a data marcada até 31/01/2027; depois, vale até o fim do mandato. Quando o módulo Diretoria entrar em uso, o acesso também virá do cargo e acabará com o mandato; o perfil dado à mão a quem deixar o cargo sairá em até 7 dias, se a presidência não decidir antes.
 
 ## Passo a passo
 
 1. **Confira a ata:** quem sai, quem entra, qual função e desde quando.
 2. **Confira quem entra:** precisa ser associado ativo e já ter acesso ao sistema.
-3. **Dê o perfil da função**, e só ele. No motivo, cite a ata.
+3. **Dê o perfil da função**, e só ele, com a data em **Até quando**. No motivo, cite a ata.
 4. **Passe o trabalho:** quem sai mostra a quem entra o que está esperando e os POPs da função.
-5. **Tire o perfil de quem saiu**, com o motivo.
-6. **Confira a lista** em Configurações, na lista das funções, **Perfis de acesso**.
+5. **Tire o perfil de quem saiu**, com o motivo. Se a pessoa ainda ajuda na passagem, marque uma data próxima.
+6. **Confira a lista** em Configurações, na lista das funções, **Perfis de acesso**: quem está, com que perfil e até quando.
 7. **Troque o que fica fora do sistema:** conta do banco, telefone e WhatsApp do COMEP, chaves e documentos. Quem cuida de cada um: a definir pela coordenação.
 8. **Registre a passagem em ata**, com a lista do que foi trocado. Não escreva senha nenhuma.
 
@@ -33,6 +33,7 @@ O perfil dado à mão **vale até alguém tirar**: a lista mostra "sem prazo". Q
 | --- | --- |
 | O sistema não deixa tirar a última Presidência | dê o perfil primeiro a quem entra |
 | Só há uma pessoa na presidência, e ela falta | avise a IEADESPA, que mantém o sistema. Para isso não acontecer, dê o perfil a uma segunda pessoa |
+| O perfil venceu e a pessoa ainda precisa dele | dê o perfil de novo, com a data nova |
 | Deu o perfil à pessoa errada | tire na hora, com o motivo, e veja na Auditoria o que ela fez |
 | O menu de quem recebeu não mudou | a pessoa fecha e abre o sistema |
 | Quem saiu foi desligado do COMEP | os perfis saem com o desligamento. Confira a lista assim mesmo |

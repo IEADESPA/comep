@@ -23,14 +23,35 @@ A pessoa precisa ser associada ativa e já ter entrado no sistema.
 1. Abra **Perfis de acesso** (em **Módulos**, no celular, o nome curto é **Acessos**).
 2. Toque em **Dar um perfil**.
 3. Em **Para quem**, procure e escolha a pessoa.
-4. Escolha o perfil e escreva o motivo.
-5. Toque em **Dar o perfil**.
+4. Escolha o perfil.
+5. Em **Até quando**, deixe **Fim do mandato** ou toque em **Outra data** e escolha o dia. A tela mostra a data máxima.
+6. Escreva o motivo e toque em **Dar o perfil**.
 
-**O que acontece:** a pessoa recebe o aviso no sino. Dê só o perfil de que ela precisa. Quem preside uma igreja não precisa de perfil: o acesso vem da ficha do ministro.
+**O que acontece:** a pessoa recebe o aviso no sino. No dia marcado, o perfil sai sozinho; ela e a presidência são avisadas 7 dias antes. Dê só o perfil de que ela precisa. Quem preside uma igreja não precisa de perfil: o acesso vem da ficha do ministro.
+
+## Mudar a data de um perfil
+
+1. Em **Perfis de acesso**, toque em **Data**, ao lado do nome. No celular, toque na pessoa.
+2. Escolha **Fim do mandato** ou **Outra data**.
+3. Escreva o motivo e toque em **Guardar a data**.
+
+**O que acontece:** a pessoa recebe a data nova no sino. Ninguém muda a data do próprio perfil: peça a outra pessoa da presidência.
+
+**Quem está "sem data":** marque a data até 31/01/2027. Depois desse dia, o perfil vale até o fim do mandato.
+
+## Quando alguém deixa o cargo
+
+O **Início** avisa, em **Precisa de você**, e a lista mostra "deixou o cargo".
+
+1. Toque em **Rever**. Na lista, no celular, toque na pessoa.
+2. Escolha **Tirar agora** ou **Ainda ajuda: marcar outra data**.
+3. Escreva o motivo e toque em **Tirar o perfil** ou em **Guardar a data**.
+
+**O que acontece:** se ninguém decidir, o perfil dado à mão sai sozinho em até 7 dias.
 
 ## Tirar um perfil de acesso
 
-1. Em **Perfis de acesso**, toque em **Tirar**, ao lado do nome. No celular, o botão é uma seta, sem a palavra.
+1. Em **Perfis de acesso**, toque em **Tirar**, ao lado do nome. No celular, toque na pessoa e, embaixo, em **Tirar o perfil**.
 2. Escreva o motivo e toque em **Tirar o perfil**.
 
 **O que acontece:** a pessoa perde o perfil na hora. O que ela fez continua guardado.
