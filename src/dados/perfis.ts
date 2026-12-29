@@ -1,4 +1,6 @@
+import { entrouComDigital } from './autenticacao'
 import { cliente, ehBancoNaoPreparado } from './cliente'
+import type { MinhaDigital } from './digital'
 import type { MinhaExclusao } from './privacidade'
 
 // Mesma lista do tipo "perfil_acesso" no banco (supabase/migrations).
@@ -38,6 +40,8 @@ export type MinhaConta = {
   perfis: Perfil[]
   /** as igrejas em que a pessoa é parte no pagamento: outra pessoa registra e desfaz (#173). Vem de `igrejas_em_que_sou_parte` */
   igrejasEmQueSouParte: string[]
+  /** a digital de quem tem perfil de acesso (#99): desligada, nada muda */
+  digital?: MinhaDigital
   /** saiu do COMEP e espera a exclusão dos dados: o sistema abre só a página dela (o banco recusa o resto) */
   saiu?: MinhaExclusao | null
 }
@@ -62,7 +66,7 @@ function ehFuncaoQueFalta(codigo: string | undefined): boolean {
 }
 
 /** Busca o cadastro e os perfis de quem está logado. O banco (RLS) só devolve o que a pessoa pode ver. */
-export async function buscarMinhaConta(usuarioId: string): Promise<ResultadoConta> {
+export async function buscarMinhaConta(usuarioId: string, jaConfirmou = false): Promise<ResultadoConta> {
   const { data, error } = await cliente()
     .from('pessoas')
     .select('id, nome, perfis_acesso(perfil)')
@@ -81,19 +85,31 @@ export async function buscarMinhaConta(usuarioId: string): Promise<ResultadoCont
   // a função, ficam os dados à mão.
   // O secretário da igreja com o acesso de quem preside (rodada 36) ganha o perfil calculado `secretario_igreja`; quem
   // tem o acesso "Recibos" (rodada 43), o `tesouraria_igreja`.
-  const [osQueValem, editar, recibos, parte] = await Promise.all([
+  const [osQueValem, editar, recibos, parte, minhaDigital] = await Promise.all([
     cliente().rpc('meus_perfis'),
     cliente().rpc('minhas_igrejas_para_editar'),
     cliente().rpc('minhas_igrejas_dos_recibos'),
     cliente().rpc('igrejas_em_que_sou_parte'),
+    cliente().rpc('minha_digital'),
   ])
   // Outro erro (sem internet, ou o servidor não respondeu a tempo): a conta fica em erro, com o "Tentar de novo". Com os
   // perfis a menos, o menu encolheria e o módulo aberto mostraria "Sem acesso" de engano (portão do tempo limite, I-2).
-  if ([osQueValem.error, editar.error, recibos.error, parte.error].some((e) => e && !ehFuncaoQueFalta(e.code))) return { tipo: 'erro', mensagem: CADASTRO_NAO_CHEGOU }
-  const valem = osQueValem.error ? data.perfis_acesso.map((p) => p.perfil) : ((osQueValem.data as string[] | null) ?? [])
+  if ([osQueValem.error, editar.error, recibos.error, parte.error, minhaDigital.error].some((e) => e && !ehFuncaoQueFalta(e.code))) return { tipo: 'erro', mensagem: CADASTRO_NAO_CHEGOU }
+
+  const digital: MinhaDigital = (minhaDigital.data as MinhaDigital | null) ?? { ligada: false }
+  // Entrou com a digital: o banco confirma a sessão uma vez, e o que ele devolveu acima ainda era sem ela
+  if (digital.ligada && !digital.confirmada && !jaConfirmou && (await entrouComDigital())) {
+    const { data: confirmou, error: naoChegou } = await cliente().rpc('confirmar_digital')
+    if (naoChegou) return { tipo: 'erro', mensagem: CADASTRO_NAO_CHEGOU }
+    if (confirmou) return buscarMinhaConta(usuarioId, true)
+  }
+  // Passou o prazo sem a digital: vale só o que o banco devolve (os perfis à mão continuam no cadastro, mas sem acesso)
+  const semAcesso = digital.ligada && digital.venceu && digital.obrigatoria && !digital.confirmada
+  const aMao = semAcesso ? [] : data.perfis_acesso.map((p) => p.perfil)
+  const valem = osQueValem.error ? aMao : ((osQueValem.data as string[] | null) ?? [])
   const perfis = new Set<Perfil>(PERFIS.filter((p) => valem.includes(p)))
   // quem preside igreja suspensa há mais de 30 dias não tem o perfil no banco, mas continua a ver a "Minha igreja" e os recibos
-  if (data.perfis_acesso.some((p) => p.perfil === 'presidente_igreja')) perfis.add('presidente_igreja')
+  if (aMao.includes('presidente_igreja')) perfis.add('presidente_igreja')
   if (!editar.error && ((editar.data as { papel: string }[] | null) ?? []).some((i) => i.papel === 'secretario')) perfis.add('secretario_igreja')
   if (!recibos.error && ((recibos.data as { papel: string }[] | null) ?? []).some((i) => i.papel === 'recibos')) perfis.add('tesouraria_igreja')
 
@@ -112,6 +128,7 @@ export async function buscarMinhaConta(usuarioId: string): Promise<ResultadoCont
       nome: data.nome,
       perfis: [...perfis],
       igrejasEmQueSouParte: parte.error ? [] : ((parte.data as string[] | null) ?? []),
+      digital,
       saiu,
     },
   }

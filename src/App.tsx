@@ -43,6 +43,7 @@ import { PortaoDaExclusao } from './telas/privacidade/OsSeusDados'
 import { EtapasDaExclusaoPagina } from './telas/privacidade/PedidosDeExclusao'
 import { ApagarOsMeusDados } from './telas/privacidade/PrivacidadeDoPedido'
 import { RetirarConsentimento } from './telas/privacidade/RetirarConsentimento'
+import { PortaoDaDigitalRota } from './telas/acesso/Digital'
 import { PortaoDoTermoRota, TermoCompleto } from './telas/privacidade/Termo'
 import { TermoSecretaria } from './telas/privacidade/TermoSecretaria'
 import { DetalheEmprestimo, Patrimonio } from './telas/patrimonio/Patrimonio'
@@ -148,6 +149,7 @@ export default function App() {
           <Route element={<RotaProtegida />}>
           {/* quem saiu do COMEP e espera a exclusão dos dados: uma página só, em qualquer endereço (23.8) */}
           <Route element={<PortaoDaExclusao />}>
+          <Route element={<PortaoDaDigitalRota />}>
           <Route element={<PortaoDoTermoRota />}>
             {/* o termo completo (para ler e baixar), na tela inteira */}
             <Route path="termo-de-uso" element={<TermoCompleto />} />
@@ -378,6 +380,7 @@ export default function App() {
               <Route path="educacao" element={<Area caminho="/educacao" />} />
               <Route path="assessoria" element={<Area caminho="/assessoria" />} />
             </Route>
+          </Route>
           </Route>
           </Route>
 

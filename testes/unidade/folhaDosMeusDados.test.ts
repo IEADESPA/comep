@@ -13,7 +13,7 @@ type Papel = ComponentType<{ dados: MeusDados; comep: DadosComep | null }>
 
 const SEM_NADA = Object.fromEntries(
   [
-    'sessoes', 'codigos', 'tentativas_cpf', 'perfis', 'associacao', 'pedidos_associacao', 'recados', 'titulos', 'igrejas', 'igrejas_a_ligar',
+    'sessoes', 'codigos', 'tentativas_cpf', 'perfis', 'digitais', 'associacao', 'pedidos_associacao', 'recados', 'titulos', 'igrejas', 'igrejas_a_ligar',
     'trocas_de_igreja', 'diretorias', 'acessos_da_igreja', 'pontos_de_encontro', 'igrejas_cadastradas', 'mandatos', 'comissoes',
     'eventos_responsavel', 'assinaturas', 'planos', 'contribuicoes', 'pagamentos_informados', 'recibos', 'credenciais', 'presencas',
     'justificativas', 'pauta_sobre_mim', 'deliberacoes_sobre_mim', 'votos', 'pedidos_age', 'assinaturas_age', 'inscricoes', 'emprestimos',

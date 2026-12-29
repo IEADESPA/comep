@@ -19,6 +19,7 @@ import type { montarGancho, montarTela } from './apoio/reactDeMentira.ts'
 
 type Modulo = typeof AvisosNoAparelho & {
   ProvedorSessao: (props: { children: null }) => { props: { value: ValorSessao } }
+  ContextoSessao: { valor: ValorSessao | null }
   MinhaSeguranca: (props: { trocarSenha: null }) => Elemento
   AtivarAvisos: (props: { pessoaId: string }) => Elemento | null
   PreferenciasDeAvisos: (props: { pessoaId: string; pastor: boolean }) => Elemento
@@ -185,6 +186,7 @@ describe('os avisos deste aparelho: ao sair do sistema (#101) e ao parar de rece
       '/rest/v1/rpc/minhas_igrejas_para_editar': { status: 200, corpo: [] },
       '/rest/v1/rpc/minhas_igrejas_dos_recibos': { status: 200, corpo: [] },
       '/rest/v1/rpc/igrejas_em_que_sou_parte': { status: 200, corpo: [] },
+      '/rest/v1/rpc/minha_digital': { status: 200, corpo: { ligada: false } },
       // sem perfil nenhum: o banco responde que não é quem saiu do COMEP (23.8)
       '/rest/v1/rpc/minha_exclusao': { status: 200, corpo: { situacao: 'nenhuma', so_esta_pagina: false } },
       [CANCELAR]: { status: 204, corpo: null },
@@ -207,6 +209,7 @@ describe('os avisos deste aparelho: ao sair do sistema (#101) e ao parar de rece
       'sair-avisos',
       `export { ProvedorSessao } from './src/estado/ProvedorSessao'
        export * from './src/estado/avisosNoAparelho'
+       export { ContextoSessao } from './src/estado/contexto'
        export { MinhaSeguranca } from './src/telas/privacidade/Privacidade'
        export { AtivarAvisos, PreferenciasDeAvisos } from './src/telas/avisos/AvisosNoCelular'
        export { aoMudarSessao, entrarComEmail } from './src/dados/autenticacao'
@@ -251,6 +254,7 @@ describe('os avisos deste aparelho: ao sair do sistema (#101) e ao parar de rece
   }
   /** Meu perfil › Segurança: toca em "Sair de todos os outros aparelhos" e devolve a mensagem que a tela mostra. */
   async function sairDosOutros() {
+    m.ContextoSessao.valor = { estado: { situacao: 'carregando' }, sair: async () => {}, saindo: false, recarregarConta: () => {} }
     const seguranca = m.montarGancho(m.MinhaSeguranca, { trocarSenha: null })
     const [botao] = achar(seguranca.atual, (e) => e.type === 'button' && [e.props.children].flat().includes('Sair de todos os outros aparelhos'))
     await (botao.props.onClick as () => Promise<void>)()

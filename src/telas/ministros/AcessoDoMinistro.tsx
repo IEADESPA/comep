@@ -1,15 +1,18 @@
 // Ficha do ministro › Acesso: o login no sistema e, para quem já abriu uma conta no site, a ligação dela a esta ficha (#112,
 // telas 13.13 e 13.17, aprovadas em 22/12/2026). Só a secretaria e a presidência abrem a ficha; quem pode ligar, o que impede
 // e o código, o banco decide.
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { Carregando, MostrarCarga } from '../../componentes/Basicos'
+import { Carregando, Mensagem, MostrarCarga } from '../../componentes/Basicos'
 import { GerarCodigo } from '../../componentes/GerarCodigo'
 import { Icone } from '../../componentes/Icone'
+import { JanelaLiberarDigital } from '../../componentes/LiberarDigital'
 import { Chip } from '../../componentes/Telas'
 import type { Associado, FichaAssociado } from '../../dados/associados'
 import { ok } from '../../dados/cliente'
+import { situacaoDasDigitais } from '../../dados/digital'
 import { acessoDaFicha, contasParaLigar, type AcessoDaFicha, type ContaAchada } from '../../dados/ligacoes'
+import { useSessao } from '../../estado/contexto'
 import { useCarregar } from '../../estado/useCarregar'
 import { formatarDataDeInstante, iniciaisDe } from '../../utilitarios/formatos'
 import { contagens, linhaDoTempo, motivosQueImpedem } from '../../utilitarios/ligacaoDeConta'
@@ -39,6 +42,7 @@ export function AbaAcesso({ ficha, naDiretoria }: { ficha: FichaAssociado; naDir
   const contas = acesso?.contas ?? null
   // quem já tem login e nunca foi ligado vê a aba de sempre
   const comLigacao = !associado.tem_login || carga.situacao === 'erro' || vigente !== undefined
+  const digital = <DigitalNaFicha pessoa={{ id: associado.pessoa_id, nome: associado.nome }} />
 
   return (
     <>
@@ -87,8 +91,10 @@ export function AbaAcesso({ ficha, naDiretoria }: { ficha: FichaAssociado; naDir
           )}
           {!comLigacao && <Perfis associado={associado} />}
         </div>
+        {!comLigacao && digital}
       </div>
       {comLigacao && <Perfis associado={associado} />}
+      {comLigacao && digital}
     </>
   )
 }
@@ -349,6 +355,55 @@ function Perfis({ associado }: { associado: Associado }) {
         .
       </p>
       <p className="detalhe">Os perfis da diretoria (secretaria, tesouraria…) a presidência concede em Administração › Perfis de acesso.</p>
+    </section>
+  )
+}
+
+/** A digital na ficha (#99, tela 23.10): se cadastrou e o "Perdeu o celular?", para a secretaria e a presidência. */
+function DigitalNaFicha({ pessoa }: { pessoa: { id: string; nome: string } }) {
+  const { estado } = useSessao()
+  const conta = estado.situacao === 'logado' && estado.conta?.tipo === 'ok' ? estado.conta.conta : null
+  const vejo = Boolean(conta?.digital?.ligada && conta.perfis.some((p) => p === 'secretaria' || p === 'presidencia'))
+  const [carga, recarregar] = useCarregar(() => (vejo ? situacaoDasDigitais([pessoa.id]) : Promise.resolve(ok([]))))
+  const [liberando, setLiberando] = useState(false)
+  const [sucesso, setSucesso] = useState<string | null>(null)
+  if (!vejo) return null
+  return (
+    <section className="bloco" aria-labelledby="titulo-digital-ficha">
+      <h2 id="titulo-digital-ficha">A digital ou o rosto</h2>
+      <MostrarCarga carga={carga} recarregar={recarregar}>
+        {([s]) =>
+          s && (
+            <>
+              <span className="chips">
+                {s.cadastrada ? <Chip area="financas">Cadastrada</Chip> : s.obrigatoria ? <Chip area="eventos">Falta</Chip> : <Chip area="assembleias">Opcional</Chip>}
+              </span>
+              {s.posso_liberar && (
+                <div className="digital-acoes">
+                  <button type="button" className="botao botao-secundario" onClick={() => setLiberando(true)}>
+                    Perdeu o celular?
+                  </button>
+                </div>
+              )}
+              {s.cadastrada && !s.posso_liberar && pessoa.id !== conta?.pessoaId && (
+                <p className="detalhe">Perdeu o celular? A digital de quem é da presidência, só outra pessoa da presidência libera.</p>
+              )}
+            </>
+          )
+        }
+      </MostrarCarga>
+      <Mensagem sucesso={sucesso} />
+      {liberando && (
+        <JanelaLiberarDigital
+          pessoa={pessoa}
+          aoFechar={() => setLiberando(false)}
+          aoLiberar={(mensagem) => {
+            setLiberando(false)
+            setSucesso(mensagem)
+            recarregar()
+          }}
+        />
+      )}
     </section>
   )
 }

@@ -3,13 +3,17 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import { Mensagem, MostrarCarga } from '../../componentes/Basicos'
 import { Icone } from '../../componentes/Icone'
 import { CampoMotivo, Janela } from '../../componentes/Janela'
+import { JanelaLiberarDigital } from '../../componentes/LiberarDigital'
 import { CabecalhoFuncao } from '../../componentes/MenuDoModulo'
 import { Chip } from '../../componentes/Telas'
 import { darPerfil, listarPerfisDadosAMao, listarQuemPodeReceber, tirarPerfil } from '../../dados/acessos'
+import { ok, type Resultado } from '../../dados/cliente'
+import { situacaoDasDigitais, type SituacaoDaDigital } from '../../dados/digital'
 import { NOME_DO_PERFIL, type Perfil } from '../../dados/perfis'
 import { useSessao } from '../../estado/contexto'
 import { useCarregar, type Carga } from '../../estado/useCarregar'
 import { useTelaLarga } from '../../estado/useTelaLarga'
+import { faixaDaDigital } from '../../utilitarios/digital'
 import { formatarData, formatarDataDeInstante, iniciaisDe, numeroDoRegistro } from '../../utilitarios/formatos'
 import {
   acessoQuePerde,
@@ -40,27 +44,46 @@ import { EscolhaDaData, JanelaDeixouOCargo, JanelaMudarData } from './DataDoPerf
 // tira (o banco garante).
 // No computador, "Dar um perfil" é uma janela sobre a lista; no celular, uma tela própria (?dar=1: o "voltar" do
 // telefone fecha). "Data", "Rever" (?perfil=<id>, o endereço dos avisos) e "Tirar" são janelas nos dois.
+// Com a digital ligada no banco (#99, tela 23.10), "A digital" entra no lugar de "Quem deu", com a faixa de quem falta e o
+// "Perdeu o celular?"; desligada, a tela não muda.
+
+type Lista = { linhas: LinhaPerfil[]; prazos: PrazosDosPerfis; /** null: a digital está desligada */ digitais: SituacaoDaDigital[] | null }
+
+async function listar(comDigital: boolean): Promise<Resultado<Lista>> {
+  const r = await listarPerfisDadosAMao()
+  if (r.erro !== null) return r
+  if (!comDigital) return ok({ ...r.dados, digitais: null })
+  const digitais = await situacaoDasDigitais(r.dados.linhas.map((l) => l.pessoa.id))
+  return digitais.erro !== null ? digitais : ok({ ...r.dados, digitais: digitais.dados })
+}
 
 /** Quantas pessoas o "Para quem" mostra de uma vez (com o aviso "Mostrando 6 de 9"). */
 const ACHADOS_NA_TELA = 6
 
 export function Acessos() {
   const { estado } = useSessao()
-  const eu = estado.situacao === 'logado' && estado.conta?.tipo === 'ok' ? estado.conta.conta.pessoaId : null
+  const conta = estado.situacao === 'logado' && estado.conta?.tipo === 'ok' ? estado.conta.conta : null
+  const eu = conta?.pessoaId ?? null
+  const comDigital = conta?.digital?.ligada === true
   const larga = useTelaLarga()
   const [parametros, setParametros] = useSearchParams()
   const navigate = useNavigate()
   const location = useLocation()
   const dando = parametros.get('dar') === '1'
-  const [carga, recarregar] = useCarregar(listarPerfisDadosAMao)
+  const [carga, recarregar] = useCarregar(() => listar(comDigital))
   const [busca, setBusca] = useState('')
   const [tirando, setTirando] = useState<LinhaPerfil | null>(null)
+  const [liberando, setLiberando] = useState<LinhaPerfil | null>(null)
+  /** no celular, a pessoa tocada, com o que dá para fazer */
+  const [escolhendo, setEscolhendo] = useState<LinhaPerfil | null>(null)
   const [sucesso, setSucesso] = useState<string | null>(null)
 
   function abrir(endereco: string) {
     setSucesso(null)
     navigate({ search: endereco }, { state: { daqui: true } })
   }
+
+  const mexer = (l: LinhaPerfil) => abrir(`?perfil=${l.id}`)
 
   function fechar() {
     // aberto por esta tela: volta no histórico (o "voltar" do telefone faz o mesmo); por um link: só limpa o endereço
@@ -80,6 +103,7 @@ export function Acessos() {
 
   const dados = carga.situacao === 'ok' ? carga.dados : null
   const faixa = dados && faixaSemData(dados.prazos, eu)
+  const faixaDigital = dados?.digitais ? faixaDaDigital(dados.digitais, conta?.digital) : null
   // "Data" ou "Rever": o próprio perfil, o de Administrador técnico e a Presidência guardada não abrem, nem por um link
   const mexendo = dados?.linhas.find((l) => l.id === parametros.get('perfil') && l.pessoa.id !== eu && !l.prazo?.guardada)
 
@@ -126,40 +150,70 @@ export function Acessos() {
         </p>
       )}
 
-      <div className="perfis-corpo">
+      {faixaDigital && (
+        <p className="faixa-icone area-eventos perfis-faixa-digital">
+          <Icone nome="digital" tamanho={18} />
+          <span>
+            <strong>{faixaDigital.forte}</strong> {faixaDigital.texto}
+          </span>
+        </p>
+      )}
+
+      <div className={comDigital ? 'perfis-corpo com-digital' : 'perfis-corpo'}>
         <MostrarCarga carga={carga} recarregar={recarregar}>
-          {({ linhas, prazos }) => (
+          {({ linhas, prazos, digitais }) => (
             <ListaDePerfis
               linhas={linhas}
+              digitais={digitais}
               termo={larga ? busca : ''}
               eu={eu}
               hoje={prazos.hoje}
               larga={larga}
-              aoMexer={(l) => abrir(`?perfil=${l.id}`)}
+              aoMexer={mexer}
               aoTirar={setTirando}
+              aoLiberar={setLiberando}
+              aoEscolher={setEscolhendo}
             />
           )}
         </MostrarCarga>
-        <aside className="bloco perfis-lado so-computador" aria-labelledby="perfis-lado-titulo">
-          <h2 id="perfis-lado-titulo">Todo perfil tem data</h2>
-          <p className="perfis-lado-linha">
-            <Icone nome="relogio" tamanho={18} />
-            <span>No dia marcado, sai sozinho. A pessoa e a presidência são avisadas 7 dias antes.</span>
-          </p>
-          <p className="perfis-lado-linha">
-            <Icone nome="ministros" tamanho={18} />
-            <span>Quem deixa o cargo perde em até 7 dias o perfil dado à mão.</span>
-          </p>
-          <p className="perfis-lado-linha">
-            <Icone nome="cadeado" tamanho={18} />
-            <span>Se ninguém preside pelo cargo, o último perfil de Presidência não sai sozinho.</span>
-          </p>
-        </aside>
+        {!comDigital && (
+          <aside className="bloco perfis-lado so-computador" aria-labelledby="perfis-lado-titulo">
+            <h2 id="perfis-lado-titulo">Todo perfil tem data</h2>
+            <p className="perfis-lado-linha">
+              <Icone nome="relogio" tamanho={18} />
+              <span>No dia marcado, sai sozinho. A pessoa e a presidência são avisadas 7 dias antes.</span>
+            </p>
+            <p className="perfis-lado-linha">
+              <Icone nome="ministros" tamanho={18} />
+              <span>Quem deixa o cargo perde em até 7 dias o perfil dado à mão.</span>
+            </p>
+            <p className="perfis-lado-linha">
+              <Icone nome="cadeado" tamanho={18} />
+              <span>Se ninguém preside pelo cargo, o último perfil de Presidência não sai sozinho.</span>
+            </p>
+          </aside>
+        )}
       </div>
-      <p className="perfis-nota-celular so-celular">
-        <Icone nome="relogio" tamanho={18} />
-        <span>No dia marcado, o perfil sai sozinho. A pessoa e a presidência são avisadas 7 dias antes.</span>
-      </p>
+      {comDigital ? (
+        <>
+          <p className="perfis-nota-celular so-computador">
+            <Icone nome="igreja" tamanho={18} />
+            <span>
+              Quem preside uma igreja também cadastra a digital, mas não aparece aqui: o acesso dele vem da igreja, e o "Perdeu o celular?"
+              fica na ficha do ministro.
+            </span>
+          </p>
+          <p className="perfis-nota-celular so-celular">
+            <Icone nome="digital" tamanho={18} />
+            <span>Toque na pessoa para mudar a data, tirar o perfil ou liberar um cadastro novo da digital.</span>
+          </p>
+        </>
+      ) : (
+        <p className="perfis-nota-celular so-celular">
+          <Icone nome="relogio" tamanho={18} />
+          <span>No dia marcado, o perfil sai sozinho. A pessoa e a presidência são avisadas 7 dias antes.</span>
+        </p>
+      )}
 
       {dando && larga && (
         <Janela tituloId="dar-perfil-titulo" classe="janela-dar" aoFechar={fechar}>
@@ -182,6 +236,25 @@ export function Acessos() {
           }}
         />
       )}
+      {escolhendo && (
+        <JanelaEscolher
+          linha={escolhendo}
+          aoFechar={() => setEscolhendo(null)}
+          aoMexer={mexer}
+          aoTirar={setTirando}
+          aoLiberar={setLiberando}
+        />
+      )}
+      {liberando && (
+        <JanelaLiberarDigital
+          pessoa={liberando.pessoa}
+          aoFechar={() => setLiberando(null)}
+          aoLiberar={(mensagem) => {
+            setLiberando(null)
+            concluido(mensagem)
+          }}
+        />
+      )}
       {tirando && (
         <JanelaTirar
           linha={tirando}
@@ -200,9 +273,10 @@ export function Acessos() {
 /** Quem deixou o cargo: "Rever"; os outros: "Mudar a data". */
 const JanelaDaData = (p: ComponentProps<typeof JanelaMudarData>) => (p.prazo.deixou ? <JanelaDeixouOCargo {...p} /> : <JanelaMudarData {...p} />)
 
-type AcoesDaLista = { hoje: string; larga: boolean; aoMexer: (l: LinhaPerfil) => void; aoTirar: (l: LinhaPerfil) => void }
+type AcoesDaLinha = Record<'aoMexer' | 'aoTirar' | 'aoLiberar', (l: LinhaPerfil) => void>
+type AcoesDaLista = { hoje: string; larga: boolean; aoEscolher: (l: LinhaPerfil) => void } & AcoesDaLinha
 
-export function ListaDePerfis({ linhas, termo, eu, ...acoes }: { linhas: LinhaPerfil[]; termo: string; eu: string | null } & AcoesDaLista) {
+export function ListaDePerfis({ linhas, digitais, termo, eu, ...acoes }: Omit<Lista, 'prazos'> & { termo: string; eu: string | null } & AcoesDaLista) {
   const todas = ordenarPerfis(linhas)
   const visiveis = filtrarPerfis(todas, termo)
   if (todas.length === 0) return <p className="vazio">Nenhum perfil dado à mão por enquanto.</p>
@@ -215,14 +289,15 @@ export function ListaDePerfis({ linhas, termo, eu, ...acoes }: { linhas: LinhaPe
           <div className="tabela-perfis-cabecalho so-computador" aria-hidden="true">
             <span>Quem</span>
             <span>Perfil</span>
-            <span>Quem deu</span>
+            {!digitais && <span>Quem deu</span>}
             <span>Até quando</span>
+            {digitais && <span>A digital</span>}
             <span />
           </div>
           <ul aria-label="Perfis dados à mão">
             {visiveis.map((l) => (
               <li key={l.id} aria-label={`${l.pessoa.nome}, ${NOME_DO_PERFIL[l.perfil]}`}>
-                <LinhaDoPerfil l={l} minha={l.pessoa.id === eu} {...acoes} />
+                <LinhaDoPerfil l={l} digital={digitais?.find((d) => d.pessoa_id === l.pessoa.id)} minha={l.pessoa.id === eu} {...acoes} />
               </li>
             ))}
           </ul>
@@ -237,18 +312,37 @@ export function ListaDePerfis({ linhas, termo, eu, ...acoes }: { linhas: LinhaPe
   )
 }
 
-function LinhaDoPerfil({ l, minha, hoje, larga, aoMexer, aoTirar }: { l: LinhaPerfil; minha: boolean } & AcoesDaLista) {
+/** O que se faz com o perfil: a Presidência guardada só se tira; de quem deixou o cargo, "Rever" (é dali que se tira ou se marca a data). */
+function oQueSeFaz(l: LinhaPerfil) {
+  const guardada = Boolean(l.prazo?.guardada)
+  return { guardada, deixou: Boolean(l.prazo?.deixou) && !guardada }
+}
+
+function LinhaDoPerfil({
+  l,
+  digital,
+  minha,
+  hoje,
+  larga,
+  aoMexer,
+  aoTirar,
+  aoLiberar,
+  aoEscolher,
+}: { l: LinhaPerfil; digital?: SituacaoDaDigital; minha: boolean } & AcoesDaLista) {
   const nome = NOME_DO_PERFIL[l.perfil]
   const { ate, aviso, area } = prazoDaLinha(l, hoje, minha)
   const cor = area ? `area-${area} linha-perfil-aviso` : ''
   // o Administrador técnico fica na lista, mas só a IEADESPA o tira, pelo banco: no lugar do botão, o porquê
   const fixo = !tiraPelaTela(l.perfil)
-  // a Presidência guardada não muda de data: só se tira
-  const guardada = Boolean(l.prazo?.guardada)
-  const deixou = Boolean(l.prazo?.deixou) && !guardada
+  // no próprio perfil, nada: ninguém muda a própria data (o banco barra), e o "Tirar" é de outra pessoa da presidência
+  const mexe = !minha && !fixo
+  const libera = digital?.posso_liberar === true
+  // no celular, a linha inteira é um toque só: com o perfil e a digital, a pessoa escolhe
+  const escolhe = !larga && mexe && libera
+  const { guardada, deixou } = oQueSeFaz(l)
   const tirar = `Tirar o perfil ${nome} de ${l.pessoa.nome}`
   return (
-    <div className={minha || fixo ? 'linha-perfil' : 'linha-perfil com-acao'}>
+    <div className={mexe || libera ? 'linha-perfil com-acao' : 'linha-perfil'}>
       <span className="linha-perfil-quem">
         <span className="avatar-ministro" aria-hidden="true">
           {iniciaisDe(l.pessoa.nome)}
@@ -261,19 +355,36 @@ function LinhaDoPerfil({ l, minha, hoje, larga, aoMexer, aoTirar }: { l: LinhaPe
       <span className="so-computador">
         <Chip area="assembleias">{nome}</Chip>
       </span>
-      <span className="linha-perfil-quem-deu so-computador">
-        <span className="somente-leitor">{quemDeuLido(l)}</span>
-        <span aria-hidden="true">{quemDeuTexto(l)}</span>
-      </span>
+      {!digital && (
+        <span className="linha-perfil-quem-deu so-computador">
+          <span className="somente-leitor">{quemDeuLido(l)}</span>
+          <span aria-hidden="true">{quemDeuTexto(l)}</span>
+        </span>
+      )}
       <span className={`linha-perfil-prazo so-computador ${cor}`}>
         {ate}
         {aviso && <br />}
         {aviso}
       </span>
+      {digital && (
+        <span>
+          <span className="somente-leitor">A digital: </span>
+          {digital.cadastrada ? <Chip area="financas">Cadastrada</Chip> : <Chip area="eventos">Falta</Chip>}
+        </span>
+      )}
       <span className="linha-perfil-acao">
         {fixo && <span className="linha-perfil-fixo">Dado na instalação</span>}
-        {/* no próprio perfil, nada: ninguém muda a própria data (o banco barra), e o "Tirar" é de outra pessoa da presidência */}
-        {!minha && !fixo && !(guardada && larga) && (
+        {escolhe && (
+          <button type="button" className="linha-perfil-tirar" aria-label={`Mexer no acesso de ${l.pessoa.nome}`} onClick={() => aoEscolher(l)}>
+            <Icone nome="seta" tamanho={18} />
+          </button>
+        )}
+        {libera && !escolhe && (
+          <button type="button" className="linha-perfil-tirar" aria-label={`Perdeu o celular? Liberar a digital de ${l.pessoa.nome}`} onClick={() => aoLiberar(l)}>
+            {larga ? 'Perdeu o celular?' : <Icone nome="seta" tamanho={18} />}
+          </button>
+        )}
+        {mexe && !escolhe && !(guardada && larga) && (
           <button
             type="button"
             className="linha-perfil-tirar"
@@ -283,13 +394,48 @@ function LinhaDoPerfil({ l, minha, hoje, larga, aoMexer, aoTirar }: { l: LinhaPe
             {!larga ? <Icone nome="seta" tamanho={18} /> : deixou ? 'Rever' : 'Data'}
           </button>
         )}
-        {!minha && !fixo && larga && !deixou && (
+        {mexe && larga && !deixou && (
           <button type="button" className="linha-perfil-tirar" aria-label={tirar} onClick={() => aoTirar(l)}>
             Tirar
           </button>
         )}
       </span>
     </div>
+  )
+}
+
+/** No celular, com a digital: o que se faz no computador pelos botões da linha, um embaixo do outro. */
+function JanelaEscolher({ linha, aoFechar, aoMexer, aoTirar, aoLiberar }: { linha: LinhaPerfil; aoFechar: () => void } & AcoesDaLinha) {
+  const nome = NOME_DO_PERFIL[linha.perfil]
+  const { guardada, deixou } = oQueSeFaz(linha)
+  const acoes: [texto: string, fazer: (l: LinhaPerfil) => void][] = []
+  if (!guardada) acoes.push([deixou ? `Rever o perfil ${nome}` : 'Mudar a data', aoMexer])
+  if (!deixou) acoes.push([`Tirar o perfil ${nome}`, aoTirar])
+  acoes.push(['Perdeu o celular?', aoLiberar])
+  return (
+    <Janela tituloId="mexer-perfil-titulo" classe="janela-tirar" aoFechar={aoFechar}>
+      <div className="perfis-form">
+        <h2 id="mexer-perfil-titulo">{linha.pessoa.nome}</h2>
+        {acoes.map(([texto, fazer]) => (
+          <button
+            key={texto}
+            type="button"
+            className="botao botao-secundario"
+            onClick={() => {
+              aoFechar()
+              fazer(linha)
+            }}
+          >
+            {texto}
+          </button>
+        ))}
+        <div className="perfis-botoes">
+          <button type="button" className="botao botao-secundario" onClick={aoFechar}>
+            Cancelar
+          </button>
+        </div>
+      </div>
+    </Janela>
   )
 }
 

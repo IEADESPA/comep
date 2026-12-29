@@ -278,6 +278,18 @@ describe('A exclusão a pedido (#213 e #97)', () => {
       const dados = await rpc<unknown>(p.usuario, 'meus_dados()')
       assert.match(JSON.stringify(dados), /"situacao":"desligado"/)
     })
+    it('baixar os dados leva também as digitais cadastradas (#99), só as dela', async () => {
+      const q = await associado()
+      const outra = await associado()
+      for (const [dono, aparelho] of [[q, 'Celular fictício'], [outra, 'Computador fictício']] as const)
+        await db.query('insert into public.digitais (pessoa_id, chave_id, aparelho) values ($1, gen_random_uuid(), $2)', [dono.id, aparelho])
+      const aparelhos = async (d: Pessoa) => (await rpc<{ digitais: { aparelho: string }[] }>(d.usuario, 'meus_dados()')).digitais.map((x) => x.aparelho)
+      assert.deepEqual(await aparelhos(q), ['Celular fictício'])
+      await sair(q)
+      assert.equal((await exclusao(q)).so_esta_pagina, true)
+      assert.deepEqual(await aparelhos(q), ['Celular fictício'])
+      assert.deepEqual(await aparelhos(outra), ['Computador fictício'])
+    })
     it('depois dos 30 dias, com a limpeza desligada, continua numa página só (limite conhecido)', async () => {
       assert.equal((await daquiA(45, () => exclusao(p))).so_esta_pagina, true)
     })

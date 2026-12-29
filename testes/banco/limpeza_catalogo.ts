@@ -47,6 +47,7 @@ export const FICA: Grupo[] = [
         'antecedencia_dias meses_ago dia_minimo_ago minutos_segunda_chamada faltas_aviso faltas_pauta anos_mandato membros_conselho_fiscal prazo_pedido_age_dias',
       config_carga_inicial: 'termina_em prazo_ligar_igreja',
       config_credencial: 'fim_mandato texto_verso',
+      config_digital: 'ligada_em prazo_ate mudada_por falhou_em falha',
       config_financeiro: 'dia_vencimento_mensal dia_vencimento_anual prazo_taxa_inscricao cobranca_automatica_desde',
       config_igrejas:
         'transicao_ate dias_para_mandar dias_cartao_cnpj readequacao_ate dias_tolerancia_alvara dias_apos_recusa dias_natureza dias_readequacao',
@@ -168,6 +169,10 @@ export const FICA: Grupo[] = [
     },
   },
   {
+    motivo: 'a digital (#99): se sai com os dados da pessoa, a coordenação ainda vai dizer, antes de ligar a digital ou a limpeza',
+    colunas: { digitais: 'aparelho motivo_arquivo' },
+  },
+  {
     motivo: 'o histórico de mudanças de antes da limpeza: o prazo ainda vai ser definido (a gravação da limpeza vai sem o valor apagado)',
     colunas: { auditoria: 'tabela registro_id operacao dados_antes dados_depois usuario_id ocorrido_em' },
   },
@@ -175,8 +180,10 @@ export const FICA: Grupo[] = [
     motivo: 'só código técnico ou data, sem dizer nada da pessoa',
     colunas: {
       'interno.codigos_segredos': 'hash',
+      'interno.digital_sessoes': 'sessao_id confirmada_em',
       codigos_acesso: 'finalidade expira_em usado_em',
       credenciais: 'codigo substituida_em motivo_substituicao valida_ate renovada_em',
+      digitais: 'chave_id',
       inscricoes_push: 'ultimo_envio_em falhas motivo_arquivo',
       // divergencias: só o nome do campo que era diferente ("cpf"), nunca o valor. ligado_em: sem ela, a limpeza não acha a segunda ficha
       ligacoes_cadastro: 'divergencias ligado_em desistiu_por',

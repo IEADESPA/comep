@@ -306,6 +306,14 @@ export const AREAS: Record<string, AreaDaAuditoria> = {
     criar: 'Deu o perfil[ {perfil}][ a {pessoa_id}][, até {valido_ate}]',
     quando: { arquivado_em: 'Tirou {}', 'arquivado_em=': 'Devolveu o perfil[ {perfil}][ a {pessoa_id}]', valido_ate: 'Mudou a data d{} para {valido_ate}' },
   },
+  digitais: {
+    onde: 'Perfis de acesso',
+    nome: 'A digital',
+    coisa: `a digital${daPessoa}[ no aparelho “{aparelho}”]`,
+    criar: 'Cadastrou {}',
+    quando: { arquivado_em: 'Tirou {}' },
+  },
+  config_digital: { onde: 'Perfis de acesso', nome: 'A digital obrigatória', coisa: 'a digital obrigatória', unica: true, quando: { ligada_em: 'Ligou {}', 'ligada_em=': 'Desligou {}' } },
   dados_pagamento: { onde: 'Configurações', nome: 'Dados para pagar', coisa: 'os dados para pagar', unica: true },
   dados_comep: { onde: 'Configurações', nome: 'Dados do COMEP', coisa: 'o COMEP' },
   valores_contribuicao: { onde: 'Configurações', nome: 'Valores da contribuição', coisa: 'o valor da contribuição[ ({categoria}, {tipo})]', criar: 'Lançou {}[: {valor}]', quando: { assembleia_informada_em: 'Informou a assembleia que aprovou {}' } },
@@ -440,6 +448,8 @@ export const CAMPOS: Record<string, string> = {
   recusou_em: 'a data em que não quis os avisos', tipos_desligados: 'os avisos desligados', silencio_noite: 'o silêncio à noite', ultimo_envio_em: 'o último aviso enviado', motivo_arquivo: 'o motivo de parar',
   ultimo_dia_gerado: 'o dia dos últimos avisos', ligada: 'a limpeza ligada', por_dia: 'o máximo de pessoas por dia', marca: 'o banco em que ligou', ligada_em: 'a data em que ligou',
   desistiu_em: 'a data em que voltou atrás', como_desistiu: 'a forma como a pessoa pediu para voltar atrás', situacao_antes: 'a situação de antes',
+  // a digital ou o rosto do aparelho
+  'config_digital.ligada_em': 'a data em que passou a valer', prazo_ate: 'o prazo para cadastrar', mudada_por: 'o nome de quem ligou ou desligou', falhou_em: 'a data do último erro', falha: 'o último erro', 'digitais.motivo_arquivo': 'o motivo',
 }
 
 /**
@@ -450,7 +460,7 @@ export const SO_DO_SISTEMA = new Set([
   'id', 'criado_por', 'criado_em', 'atualizado_em', 'arquivado_em', 'por', 'usuario_id', 'auth', 'p256dh', 'endpoint', 'segredo', 'impressao', 'balde', 'caminho', 'chave', 'link',
   'falhas', 'push_tentativas', 'conta_no_atingimento', 'atingido_por', 'valor_anterior', 'valor_novo', 'opcoes', 'roteiro_atual', 'evento_inscricoes.origem', 'sistema',
   'transferencia_id', 'cobranca_id', 'lancamento_id', 'exclusivo_lancamento_id', 'vinculo_id', 'titulo_pessoa_id', 'termo_id', 'versao_id', 'modelo_id', 'documento_id', 'recompoe_id', 'substitui_id',
-  'diretoria_id', 'deliberacao_id', 'pauta_id', 'reajuste_id', 'orcamento_id', 'balanco_id', 'mes_id', 'emprestimo_id', 'pedidos_associacao.associado_id', 'balancos.resumo',
+  'diretoria_id', 'deliberacao_id', 'pauta_id', 'reajuste_id', 'orcamento_id', 'balanco_id', 'chave_id', 'mes_id', 'emprestimo_id', 'pedidos_associacao.associado_id', 'balancos.resumo',
   'saida_mandato_id', 'saida_revista', 'data_antes_da_saida', 'guardada_desde', 'mandatos_encerrados_vistos.mandato_id',
   'pedidos_correcao_anexos.pedido_id', 'pedido_age_assinaturas.pedido_id', 'notas_da_secretaria.pedido_id', 'ministros_a_ligar.pedido_id',
   'codigo_id', 'ligacoes_cadastro.divergencias',
