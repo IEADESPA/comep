@@ -31,7 +31,7 @@ import {
   type MembroDiretoriaIgreja,
 } from '../../dados/igrejas'
 import { useCarregar } from '../../estado/useCarregar'
-import { useUmaVez } from '../../estado/useUmaVez'
+import { useUmaVezComFoco } from '../../estado/useUmaVez'
 import { formatarData, formatarDataDeInstante } from '../../utilitarios/formatos'
 import { semEnterSegurado } from '../../utilitarios/teclado'
 import { AtaDoSistema, FaixaDoResultado } from './componentes'
@@ -205,13 +205,17 @@ function Decisao({ aoDecidir, rotulo }: { aoDecidir: (aceito: boolean, motivo: s
   const [erro, setErro] = useState<string | null>(null)
   const idErro = useId()
   const semMotivo = erro === DIGA_O_MOTIVO
-  const [enviando, umaVez] = useUmaVez()
+  const [enviando, umaVez] = useUmaVezComFoco()
   const decidir = (aceito: boolean) =>
     umaVez(async () => {
       setErro(null)
       const r = await aoDecidir(aceito, motivo.trim())
-      if (r.erro !== null) return setErro(r.erro)
+      if (r.erro !== null) {
+        setErro(r.erro)
+        return false
+      }
       navigate(paraOndeVoltar(state), { state: { mensagem: aceito ? `${rotulo}: conferido e aceito.` : `${rotulo}: recusado. Quem preside recebe o motivo no sino.` } })
+      return true
     })
   return (
     <>

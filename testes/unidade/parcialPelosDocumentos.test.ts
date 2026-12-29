@@ -145,6 +145,8 @@ describe('depois de decidir na página Conferir a diretoria, a volta (M1 do port
   let m: Pagina
   let tela: ReturnType<typeof montarTela> | null = null
   let gravou: string[] = []
+  /** O banco não aceita a conferência. */
+  let recusa = false
   const fetchDeVerdade = globalThis.fetch
 
   before(async () => {
@@ -169,6 +171,7 @@ describe('depois de decidir na página Conferir a diretoria, a volta (M1 do port
       // o link temporário do arquivo (o storage) só é lido; a conferência é a única gravação da página
       if (caminho.startsWith('/storage/')) return Response.json({ signedURL: '/object/sign/igrejas/ficticio.pdf?token=ficticio' })
       gravou.push(caminho)
+      if (recusa) return Response.json({ code: 'P0001', message: 'O banco recusou (de mentira).' }, { status: 400 })
       return Response.json(null)
     }) as typeof fetch
   })
@@ -180,6 +183,7 @@ describe('depois de decidir na página Conferir a diretoria, a volta (M1 do port
     tela?.desmontar()
     tela = null
     gravou = []
+    recusa = false
     m.navegou.length = 0
   })
 
@@ -307,6 +311,23 @@ describe('depois de decidir na página Conferir a diretoria, a volta (M1 do port
       await andar()
       assert.equal(t.campo('Motivo').props.value, 'O nome não está na ata.')
       assert.deepEqual(gravou, [])
+    })
+
+    it(`${nome}: recusado pelo banco, o foco do teclado volta ao botão que enviou, no "Recusar" e no "Conferir e aceitar" (#258)`, async () => {
+      recusa = true
+      const t = abrirAPagina(null, caso)
+      t.tocar(t.botao('Conferir e aceitar'))
+      await andar()
+      assert.deepEqual(alertas(), ['O banco recusou (de mentira).'])
+      assert.equal(t.foco, 'Conferir e aceitar')
+      t.tocar(t.botao('Recusar'))
+      await andar()
+      t.escrever(t.campo('Motivo'), 'O nome não está na ata.')
+      await andar()
+      t.tocar(t.botao('Recusar'))
+      await andar()
+      assert.equal(t.foco, 'Recusar')
+      assert.equal(gravou.length, 2)
     })
 
     it(`${nome}: o motivo só com espaços não é enviado, e a tela e o campo dizem o que falta; com o motivo, envia uma vez`, async () => {
