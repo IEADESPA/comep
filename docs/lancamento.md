@@ -208,6 +208,25 @@ Faz parte da trava 4.
 - [ ] O próximo backup (domingo, ou rodado na hora) traz os dados de produção e abre com a chave — não registrada (o teste de restauração está no plano de manutenção do `docs/PROJETO.md`)
 - [x] O banco de produção **não** está marcado como de teste: `select de_teste from interno.ambiente` dá `false` (Claude Code, só leitura; a marca existe só no comep-teste) — 30/11/2026 (Situação, "Migrações da produção")
 
+**Depois de cada `db push`, também nas versões seguintes:** nenhuma função do banco sem o fuso de Parauapebas, e nenhum lugar fora delas com o dia da sessão (a regra está no `README.md`). Os dois números têm de ser 0:
+
+```sql
+select
+  (select count(*) from pg_proc p
+    where p.pronamespace in ('public'::regnamespace, 'interno'::regnamespace) and p.prokind in ('f', 'p')
+      and not coalesce(p.proconfig @> array['TimeZone=America/Belem'], false)
+      and not exists (select 1 from pg_depend d where d.classid = 'pg_proc'::regclass and d.objid = p.oid and d.deptype = 'e')) as funcoes,
+  (select count(*) from (
+      select concat(pg_get_expr(polqual, polrelid), pg_get_expr(polwithcheck, polrelid)) from pg_policy
+      union all select pg_get_viewdef(oid) from pg_class where relkind in ('v', 'm') and relnamespace in ('public'::regnamespace, 'interno'::regnamespace)
+      union all select pg_get_expr(d.adbin, d.adrelid) from pg_attrdef d join pg_class c on c.oid = d.adrelid
+        where c.relnamespace in ('public'::regnamespace, 'interno'::regnamespace)
+      union all select pg_get_triggerdef(oid) from pg_trigger where not tgisinternal
+      union all select pg_get_function_arguments(oid) from pg_proc
+        where pronargdefaults > 0 and pronamespace in ('public'::regnamespace, 'interno'::regnamespace)
+    ) x (texto) where texto ~ 'CURRENT_DATE|LOCALTIME') as lugares;
+```
+
 ### 4. Marcar a versão
 
 O Claude Code faz: cria a marca `v1.0.0` no GitHub (issue #92) e registra o aceite e a data em `docs/revisoes/fase-1.md`.

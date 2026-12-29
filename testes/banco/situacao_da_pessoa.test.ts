@@ -252,7 +252,7 @@ describe('A situação da contribuição de uma pessoa (#221)', () => {
       select p.pronamespace::regnamespace::text as esquema, p.prosecdef as como_dono, p.provolatile as tipo, p.proconfig as config,
              has_function_privilege('authenticated', p.oid, 'execute') as login, has_function_privilege('anon', p.oid, 'execute') as visitante
       from pg_proc p where p.proname = 'situacao_contribuicao_de' order by 1`)
-    const iguais = { tipo: 's', config: ['search_path=""'], login: true, visitante: false }
+    const iguais = { tipo: 's', config: ['search_path=""', 'TimeZone=America/Belem'], login: true, visitante: false }
     assert.deepEqual(rows, [{ esquema: 'interno', como_dono: true, ...iguais }, { esquema: 'public', como_dono: false, ...iguais }])
   })
 })

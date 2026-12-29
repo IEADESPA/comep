@@ -390,8 +390,8 @@ describe('Sobras do e2e â€” quem pode chamar public.arquivar_sobras_e2e (o comeÃ
        order by 1`,
     )
     assert.deepEqual(atributos.rows, [
-      { funcao: 'arquivar_sobras_e2e()', dono: true, caminho: ['search_path=""'] },
-      { funcao: 'interno.arquivar_sobras_e2e(timestamp with time zone)', dono: true, caminho: ['search_path=""'] },
+      { funcao: 'arquivar_sobras_e2e()', dono: true, caminho: ['search_path=""', 'TimeZone=America/Belem'] },
+      { funcao: 'interno.arquivar_sobras_e2e(timestamp with time zone)', dono: true, caminho: ['search_path=""', 'TimeZone=America/Belem'] },
     ])
     const pode = async (papel: string, funcao: string) =>
       (await db.query<{ p: boolean }>("select has_function_privilege($1, $2, 'execute') as p", [papel, funcao])).rows[0].p
