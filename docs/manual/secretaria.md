@@ -145,7 +145,7 @@ O aviso aparece no **Início** e na ficha da igreja, em **Diretoria**, quando a 
 
 **Quando o aviso some sozinho:** chegou a ata da diretoria toda com o mesmo presidente, escolhido na lista de ministros, e quem conferiu foi outra pessoa. Antes de você aceitar uma ata assim, mandada pela igreja, a ficha avisa. Na ata que você mesma lança pela ficha, não há esse aviso.
 
-**Se a posse ainda vai acontecer:** a ata da diretoria toda mandada antes da posse não abre o aviso na hora. Ele aparece na madrugada do dia da posse, com os 7 dias inteiros. Até lá, não mexa no acesso: quem preside hoje continua. Se a ata traz o mesmo presidente, é também nesse dia que o aviso de hoje some. Mas, se entre uma coisa e outra chegou outra ata com dúvida, ele fica, e você responde.
+**Se a posse ainda vai acontecer:** a ata mandada antes da posse, da eleição de um cargo ou da diretoria toda, não abre o aviso na hora. Ele aparece na madrugada do dia da posse, com os 7 dias inteiros. Até lá, não mexa no acesso: quem preside hoje continua. Se a ata da diretoria toda traz o mesmo presidente, é também nesse dia que o aviso de hoje some. Mas, se entre uma coisa e outra chegou outra ata com dúvida, ele fica, e você responde.
 
 **Se a ata não traz ninguém como presidente:** por exemplo, ela só tem "Pastor titular", "Secretário" e "Tesoureiro", ou só um vice-presidente, um presidente de honra ou o presidente de um grupo da igreja, como a mocidade.
 

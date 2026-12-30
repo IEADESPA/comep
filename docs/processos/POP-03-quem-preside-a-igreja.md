@@ -33,8 +33,8 @@
 | A mesma ata, mas com quem tem o acesso em outro cargo, como "Pastor titular" | **a pendência não abre, e nada avisa.** Quem confere a ata precisa ver se ele ainda preside. Se mudou, acerte nas fichas dos ministros |
 | Ninguém tem o acesso de presidente daquela igreja, e a ata traz um presidente | a pendência não abre. Marque o presidente na ficha do ministro |
 | O cargo tem outro nome junto, como "Presidente e Pastor Titular" ou "Presidente em exercício" | se é outra pessoa, a pendência abre. Se é quem já tem o acesso, ela não fecha sozinha: acerte você |
-| A ata da diretoria toda chegou antes da posse | a pendência só abre, ou fecha, na madrugada do dia da posse. Até lá, não tire o acesso de quem ainda preside |
-| Entre a conferência dessa ata e a posse, chegou outra ata com dúvida | a pendência não fecha sozinha no dia da posse, mesmo que a primeira ata traga quem já tem o acesso. Leia as duas atas, fale com a igreja e acerte você |
+| A ata chegou antes da posse, a da eleição parcial ou a da diretoria toda | a pendência só abre na madrugada do dia da posse. A da diretoria toda com o mesmo presidente só fecha nesse dia. Até lá, não tire o acesso de quem ainda preside |
+| Entre a conferência da ata da diretoria toda e a posse, chegou outra ata com dúvida | a pendência não fecha sozinha no dia da posse, mesmo que a primeira ata traga quem já tem o acesso. Leia as duas atas, fale com a igreja e acerte você |
 | Chegou o aviso "A conferência de quem preside falhou" | o sistema tenta de novo na madrugada seguinte. Se o aviso se repetir, chame o administrador técnico e confira você as atas com posse nesses dias |
 | O eleito ainda não é associado | ele faz o pedido de associação ([POP 01](POP-01-pedido-de-associacao.md)). Na ficha de quem saiu, toque em **Desmarcar presidente da igreja**. A igreja fica sem o acesso até o novo presidente se associar |
 | A igreja discorda sobre quem preside | não decida pela igreja. Leve à presidência do COMEP |
@@ -42,4 +42,4 @@
 
 - **Saídas:** o acesso com a pessoa certa e a pendência fechada.
 - **Indicador (proposta):** pendências em atraso no fim do mês.
-- **Manual:** [secretaria](../manual/secretaria.md). **Última revisão:** 29/12/2026 (minuta).
+- **Manual:** [secretaria](../manual/secretaria.md). **Última revisão:** 30/12/2026 (minuta).
