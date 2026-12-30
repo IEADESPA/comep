@@ -147,6 +147,16 @@ O aviso aparece no **Início** e na ficha da igreja, em **Diretoria**, quando a 
 
 **Se a posse ainda vai acontecer:** a ata mandada antes da posse, da eleição de um cargo ou da diretoria toda, não abre o aviso na hora. Ele aparece na madrugada do dia da posse, com os 7 dias inteiros. Até lá, não mexa no acesso: quem preside hoje continua. Se a ata da diretoria toda traz o mesmo presidente, é também nesse dia que o aviso de hoje some. Mas, se entre uma coisa e outra chegou outra ata com dúvida, ele fica, e você responde.
 
+**Quando o aviso não aparece no dia da posse:** não espere por ele nestes casos.
+
+- Quem tomou posse já tem o acesso de presidente.
+- Ninguém tem o acesso naquela igreja. Marque o presidente na ficha do ministro.
+- A ata foi arquivada, ou o mandato da diretoria dela já terminou.
+- Outra ata da diretoria toda, mais nova, já está valendo.
+- A ata não deixou dúvida quando foi conferida. Exemplo: a igreja só trocou o tesoureiro, que não era quem tem o acesso.
+
+Em qualquer outro caso, o aviso aparece, mesmo que o acesso tenha passado a outro ministro antes da posse. Se você souber que o presidente mudou e nada apareceu, acerte nas fichas dos ministros.
+
 **Se a ata não traz ninguém como presidente:** por exemplo, ela só tem "Pastor titular", "Secretário" e "Tesoureiro", ou só um vice-presidente, um presidente de honra ou o presidente de um grupo da igreja, como a mocidade.
 
 - O aviso aparece se o sistema não encontra na ata quem tem hoje o acesso de presidente. Exemplo: Elias tem o acesso, e a ata traz Natan como "Pastor titular" e não traz Elias. Se o nome dele está abreviado ("E. Barbosa"), o aviso também aparece: confira na ata e responda.
