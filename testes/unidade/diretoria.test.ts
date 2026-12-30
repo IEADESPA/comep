@@ -34,6 +34,7 @@ import {
   ondeProcurarNaAta,
   pesoDoCargo,
 } from '../../src/utilitarios/diretoria.ts'
+import { fimDoMandato, somarDias } from '../../src/utilitarios/regularizacao.ts'
 
 const HOJE = '2027-03-01'
 
@@ -160,7 +161,7 @@ describe('a faixa do mandato e o aviso do estatuto (pergunta 1: avisa e não bar
     assert.deepEqual(faixaDoMandato(longo, 4), {
       tipo: 'atencao',
       titulo: 'Passa dos 4 anos do estatuto',
-      texto: 'De 15/03/2025 a 31/12/2030 são 5 anos e 9 meses. Confira a ata: se estiver certo, mande assim; a secretaria vê este aviso ao conferir.',
+      texto: 'De 15/03/2025 a 31/12/2030 são 5 anos, 9 meses e 17 dias. Confira a ata: se estiver certo, mande assim; a secretaria vê este aviso ao conferir.',
     })
     // sem o limite informado, nada a avisar
     assert.equal(faixaDoMandato(longo, null)?.tipo, 'ok')
@@ -170,14 +171,14 @@ describe('a faixa do mandato e o aviso do estatuto (pergunta 1: avisa e não bar
     assert.deepEqual(avisoDoEstatutoAoConferir(longo, 4), {
       tipo: 'atencao',
       titulo: 'Passa dos 4 anos do estatuto',
-      texto: 'De 15/03/2025 a 31/12/2030 são 5 anos e 9 meses, e o estatuto desta igreja diz até 4 anos. Confira na ata: se ela diz isso mesmo, pode aceitar (o aviso não barra).',
+      texto: 'De 15/03/2025 a 31/12/2030 são 5 anos, 9 meses e 17 dias, e o estatuto desta igreja diz até 4 anos. Confira na ata: se ela diz isso mesmo, pode aceitar (o aviso não barra).',
     })
     // os cargos com datas diferentes: diz qual passa
     const um = [todos[0], { cargo: 'Tesoureiro', inicio: '2026-03-01', fim: '2028-12-31' }]
     assert.deepEqual(avisoDoEstatutoAoConferir(um, 1), {
       tipo: 'atencao',
       titulo: 'Passa de 1 ano do estatuto',
-      texto: 'Presidente: de 15/03/2025 a 31/12/2028 são 3 anos e 9 meses, e o estatuto desta igreja diz até 1 ano. Confira na ata: se ela diz isso mesmo, pode aceitar (o aviso não barra).',
+      texto: 'Presidente: de 15/03/2025 a 31/12/2028 são 3 anos, 9 meses e 17 dias, e o estatuto desta igreja diz até 1 ano. Confira na ata: se ela diz isso mesmo, pode aceitar (o aviso não barra).',
     })
     // dentro do limite, sem o limite informado ou sem as datas: nada a avisar
     assert.equal(avisoDoEstatutoAoConferir(todos, 4), null)
@@ -186,6 +187,24 @@ describe('a faixa do mandato e o aviso do estatuto (pergunta 1: avisa e não bar
     assert.equal(avisoDoEstatutoAoConferir([], 4), null)
     // o cargo sem as datas (como vem do banco) fica fora da conta, e o texto segue o dos que têm as datas
     assert.equal(avisoDoEstatutoAoConferir([...longo, { cargo: 'Vogal', inicio: null, fim: null }], 4)?.texto, avisoDoEstatutoAoConferir(longo, 4)?.texto)
+  })
+  it('os dias que passam do limite aparecem nos dois avisos (#257)', () => {
+    // 4 anos a partir de 18/12/2026 acabam em 17/12/2030: até 31/12/2030 são 14 dias a mais
+    const passa = [{ cargo: 'Presidente', inicio: '2026-12-18', fim: '2030-12-31' }]
+    assert.equal(
+      faixaDoMandato(passa, 4)?.texto,
+      'De 18/12/2026 a 31/12/2030 são 4 anos e 14 dias. Confira a ata: se estiver certo, mande assim; a secretaria vê este aviso ao conferir.',
+    )
+    assert.equal(
+      avisoDoEstatutoAoConferir(passa, 4)?.texto,
+      'De 18/12/2026 a 31/12/2030 são 4 anos e 14 dias, e o estatuto desta igreja diz até 4 anos. Confira na ata: se ela diz isso mesmo, pode aceitar (o aviso não barra).',
+    )
+    // quando o aviso aparece não muda: no último dia do limite, não; um dia depois, sim
+    const ate = (fim: string) => avisoDoEstatutoAoConferir([{ ...passa[0], fim }], 4)?.texto
+    assert.equal(ate('2030-12-17'), undefined)
+    assert.match(ate('2030-12-18') ?? '', /são 4 anos e 1 dia, e o estatuto/)
+    // os anos exatos acima do limite seguem sem dias
+    assert.match(ate('2031-12-17') ?? '', /são 5 anos, e o estatuto/)
   })
   it('o "Conferir e aceitar" espera o limite do estatuto lido; se a leitura falhou, fica desligado e mostra o erro (N6)', () => {
     assert.deepEqual(estatutoParaConferir({ situacao: 'carregando' }), { pronto: false, maxAnos: null, erro: null })
@@ -196,9 +215,23 @@ describe('a faixa do mandato e o aviso do estatuto (pergunta 1: avisa e não bar
   })
   it('o tempo por extenso', () => {
     assert.equal(duracaoEmTexto('2025-03-15', '2029-03-14'), '4 anos')
-    assert.equal(duracaoEmTexto('2025-03-15', '2030-12-31'), '5 anos e 9 meses')
+    assert.equal(duracaoEmTexto('2025-03-15', '2030-12-31'), '5 anos, 9 meses e 17 dias')
     assert.equal(duracaoEmTexto('2025-01-01', '2026-01-31'), '1 ano e 1 mês')
     assert.equal(duracaoEmTexto('2025-01-01', '2025-11-30'), '11 meses')
+    assert.equal(duracaoEmTexto('2025-01-01', '2025-01-20'), '20 dias')
+    // a posse no fim do mês: o mês seguinte mais curto acaba no último dia dele
+    assert.equal(duracaoEmTexto('2025-01-31', '2026-02-28'), '1 ano, 1 mês e 1 dia')
+  })
+  it('o tempo por extenso segue a conta do fim do mandato: anos exatos sem dias, e um dia depois, "e 1 dia" (#257)', () => {
+    // todos os dias de posse de quatro anos, com o 29/02
+    for (let posse = '2024-01-01'; posse < '2028-01-01'; posse = somarDias(posse, 1)) {
+      for (const n of [1, 4, 20]) {
+        const anos = n === 1 ? '1 ano' : `${n} anos`
+        const fim = fimDoMandato(posse, n)
+        assert.equal(duracaoEmTexto(posse, fim), anos, `${posse} a ${fim}`)
+        assert.equal(duracaoEmTexto(posse, somarDias(fim, 1)), `${anos} e 1 dia`, `${posse} a ${somarDias(fim, 1)}`)
+      }
+    }
   })
 })
 
