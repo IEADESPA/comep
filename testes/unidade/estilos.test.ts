@@ -252,9 +252,10 @@ describe('estilos.css', () => {
     assert.deepEqual(formularios.filter((f) => f.direcao === 'column').map((f) => f.onde), [])
   })
 
-  it('no orçamento, o campo que recebe o foco para acima da mensagem grudada no pé da tela (#263)', () => {
-    // a mensagem tem até 91 px no celular (três linhas) e fica a 8 px do pé: sem a folga, o Tab parava no campo coberto por ela
-    const folga = valor(regrasDeCima(CSS), '.fin-cartao-orcamento input', 'scroll-margin-bottom') ?? ''
+  it('no orçamento, com a mensagem da recusa no pé da tela, o que recebe o foco para acima dela (#263)', () => {
+    // a mensagem tem até 91 px no celular (três linhas) e fica a 8 px do pé: sem a folga, o Tab parava no campo coberto por ela. A
+    // folga é da área que rola, para valer também para o botão de salvar, e só enquanto há mensagem
+    const folga = valor(regrasDeCima(CSS), '.area-conteudo:has(.fin-cartoes-orcamento ~ .mensagem-no-cartao > *)', 'scroll-padding-bottom') ?? ''
     assert.ok(Number(folga.match(/(\d+)px/)?.[1]) >= 99, `folga: ${folga || 'nenhuma'}`)
     assert.match(folga, /safe-area-inset-bottom/, 'a barra do celular também empurra a mensagem para cima')
   })
