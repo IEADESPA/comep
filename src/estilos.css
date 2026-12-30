@@ -14650,6 +14650,11 @@ p.nota-com-icone:not(.bloco) > svg {
   font-size: 13px;
 }
 
+/* o campo que recebe o foco pelo teclado para acima da mensagem da recusa, grudada no pé da tela (#263) */
+.fin-cartao-orcamento input {
+  scroll-margin-bottom: calc(128px + env(safe-area-inset-bottom));
+}
+
 .fin-previsto {
   display: flex;
   justify-content: space-between;
