@@ -1163,7 +1163,13 @@ function Cancelar({ e, aoConcluir }: { e: Emprestimo; aoConcluir: Concluir }) {
           texto="Cancelar o pedido"
           confirmar="Confirmar — cancelar o pedido"
           desabilitado={enviando}
-          aoConfirmar={() => void umaVez(async () => aoConcluir(await cancelarEmprestimo(e.id, motivo), 'Pedido cancelado: os itens voltaram a ficar livres.'))}
+          aoConfirmar={() =>
+            umaVez(async () => {
+              const r = await cancelarEmprestimo(e.id, motivo)
+              aoConcluir(r, 'Pedido cancelado: os itens voltaram a ficar livres.')
+              return r.erro === null
+            })
+          }
         />
       </div>
     </details>

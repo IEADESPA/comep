@@ -2,7 +2,7 @@
 // Ver (digital), imprimir (tamanho real) e conferir a página de validação.
 // Fase 5.5 (parte 7): cada credencial sai no MODELO da pessoa (um por grupo; o de readequação para o ministro da igreja
 // sem registro); a lista do módulo é a tabela aprovada (rodada 7), com a caixinha para marcar quem vai para a impressão.
-import { useEffect, useMemo, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { Aviso, Carregando, Mensagem, MostrarCarga, Respostas } from '../../componentes/Basicos'
 import { FaceCredencial } from '../../componentes/CartaoCredencial'
@@ -24,7 +24,7 @@ import {
 import { linkDoArquivo } from '../../dados/pedidos'
 import { useSessao } from '../../estado/contexto'
 import { useCarregar } from '../../estado/useCarregar'
-import { useUmaVez } from '../../estado/useUmaVez'
+import { useUmaVezComFoco } from '../../estado/useUmaVez'
 import { contemTexto, formatarData, formatarDataDeInstante, hojeIso, iniciaisDe, numeroDoRegistro } from '../../utilitarios/formatos'
 import { imprimir } from '../../utilitarios/exportar'
 import {
@@ -488,7 +488,8 @@ function ConteudoDe({ pessoaId }: { pessoaId: string }) {
   const [retorno, setRetorno] = useState<{ sucesso?: string; erro?: string }>({})
   const [perguntando, setPerguntando] = useState(false)
   const [peloTeclado, setPeloTeclado] = useState(false)
-  const [enviando, umaVez] = useUmaVez()
+  const quemAbriu = useRef<HTMLButtonElement>(null)
+  const [enviando, umaVez] = useUmaVezComFoco(quemAbriu)
   return (
     <>
       <p className="nao-imprimir">
@@ -541,6 +542,7 @@ function ConteudoDe({ pessoaId }: { pessoaId: string }) {
                         setMotivo('')
                         recarregar()
                       }
+                      return r.erro === null
                     })
                   }}
                 >
@@ -566,7 +568,7 @@ function ConteudoDe({ pessoaId }: { pessoaId: string }) {
                       </button>
                     </Respostas>
                   ) : (
-                    <button type="submit" className="botao botao-perigo-cheio" disabled={enviando} onClick={(e) => setPeloTeclado(foiDoTeclado(e))}>
+                    <button type="submit" className="botao botao-perigo-cheio" ref={quemAbriu} disabled={enviando} onClick={(e) => setPeloTeclado(foiDoTeclado(e))}>
                       Emitir nova credencial
                     </button>
                   )}

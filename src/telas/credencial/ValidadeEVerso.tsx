@@ -1,7 +1,7 @@
 // Credenciais › Validade e verso (rodada 7, aprovada como está). Saiu de Configurações › Credencial (Fase 5.5, parte 7).
 // À esquerda, a validade: todas valem até o fim do mandato da diretoria; corrigir a data e, à parte, registrar a posse
 // da nova diretoria (com confirmação). À direita, o texto do verso, com a prévia do verso.
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Mensagem, MostrarCarga, Respostas } from '../../componentes/Basicos'
 import { FaceCredencial } from '../../componentes/CartaoCredencial'
 import { CabecalhoFuncao } from '../../componentes/MenuDoModulo'
@@ -14,7 +14,7 @@ import {
   type ConfigCredencial,
 } from '../../dados/credencial'
 import { useCarregar } from '../../estado/useCarregar'
-import { useUmaVez } from '../../estado/useUmaVez'
+import { useUmaVez, useUmaVezComFoco } from '../../estado/useUmaVez'
 import { formatarData, hojeIso } from '../../utilitarios/formatos'
 import { DADOS_EXEMPLO, MODELO_PADRAO, valoresDaCredencial } from '../../utilitarios/modeloCredencial'
 import { foiDoTeclado, semEnterSegurado } from '../../utilitarios/teclado'
@@ -126,7 +126,8 @@ function NovoMandato({
   const [fim, setFim] = useState('')
   const [perguntando, setPerguntando] = useState(false)
   const [peloTeclado, setPeloTeclado] = useState(false)
-  const [enviando, umaVez] = useUmaVez()
+  const quemAbriu = useRef<HTMLButtonElement>(null)
+  const [enviando, umaVez] = useUmaVezComFoco(quemAbriu)
   return (
     <details className="acao-recolhida">
       <summary>Registrar a posse da nova diretoria</summary>
@@ -153,6 +154,7 @@ function NovoMandato({
               setFim('')
               aoRegistrar(r.dados)
             }
+            return r.erro === null
           })
         }}
       >
@@ -179,7 +181,7 @@ function NovoMandato({
             </button>
           </Respostas>
         ) : (
-          <button type="submit" className="botao" disabled={enviando} onClick={(e) => setPeloTeclado(foiDoTeclado(e))}>
+          <button type="submit" className="botao" ref={quemAbriu} disabled={enviando} onClick={(e) => setPeloTeclado(foiDoTeclado(e))}>
             Registrar o novo mandato
           </button>
         )}

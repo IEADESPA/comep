@@ -106,7 +106,13 @@ function LinhaAviso({
             texto="Tirar do mural"
             confirmar="Confirmar — tirar do mural"
             desabilitado={enviando}
-            aoConfirmar={() => void umaVez(async () => aoConcluir(await arquivarAviso(a.id), 'Aviso tirado do mural (fica guardado).'))}
+            aoConfirmar={() =>
+              umaVez(async () => {
+                const r = await arquivarAviso(a.id)
+                aoConcluir(r, 'Aviso tirado do mural (fica guardado).')
+                return r.erro === null
+              })
+            }
           />
         )}
       </span>

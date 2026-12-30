@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent as TeclaDoReact } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent as TeclaDoReact, type RefObject } from 'react'
 import { semEnterSegurado } from '../utilitarios/teclado'
 
 /**
@@ -75,19 +75,20 @@ const SO_MODIFICADORA = ['Control', 'Shift', 'Alt', 'AltGraph', 'Meta', 'CapsLoc
  * - se a pessoa clicou ou apertou outra tecla no meio do envio: ela já saiu dali.
  * Vale o anel, e não como o botão foi acionado: quem chegou pelo Tab e clicou com o mouse também recebe o foco de volta, e só
  * reenviaria o que foi recusado. O `foiDoTeclado` não serve: o `submit` do formulário não traz a conta de cliques.
+ * Na confirmação feita na própria linha, o "Confirmar" sai da tela ao ser tocado: o foco vai para `quemAbriu` a pergunta (#259).
  */
-export function useUmaVezComFoco(): [boolean, (acao: () => Promise<boolean>) => Promise<boolean | undefined>] {
+export function useUmaVezComFoco(quemAbriu?: RefObject<HTMLButtonElement | null>): [boolean, (acao: () => Promise<boolean>) => Promise<boolean | undefined>] {
   const [ocupado, umaVez] = useUmaVez()
   const voltarPara = useRef<HTMLElement | null>(null)
   useEffect(() => {
-    const botao = voltarPara.current
-    if (ocupado || !botao) return
+    if (ocupado || !voltarPara.current) return
+    const botao = quemAbriu?.current ?? voltarPara.current
     voltarPara.current = null
     if (document.activeElement !== document.body) return
     // a tecla Enter que ainda está segurada não envia de novo
     botao.addEventListener('keydown', semEnterSegurado)
     botao.focus({ preventScroll: true })
-  }, [ocupado])
+  }, [ocupado, quemAbriu])
   const executar = useCallback(
     (acao: () => Promise<boolean>) =>
       umaVez(async () => {

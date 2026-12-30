@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode, type SyntheticEvent } from 'react'
 import type { Resumo } from '../estado/resumos'
 import type { Carga } from '../estado/useCarregar'
+import { useUmaVezComFoco } from '../estado/useUmaVez'
 import { juntarComE } from '../utilitarios/configuracoes'
 
 export function Carregando({ texto = 'Carregando…' }: { texto?: string }) {
@@ -253,7 +254,10 @@ export function Respostas(props: ComponentProps<'span'>) {
   )
 }
 
-/** Ação sem volta, na própria linha: o primeiro clique só pergunta ("Confirmar — …" ou "Não"). O foco, como no `BotaoArquivar`. */
+/**
+ * Ação sem volta, na própria linha: o primeiro clique só pergunta ("Confirmar — …" ou "Não"). O foco, como no `BotaoArquivar`.
+ * Com `desabilitado` durante o envio, o botão perde o foco: `aoConfirmar` devolve `false` se o banco recusou, e ele volta (#259).
+ */
 export function BotaoConfirmarNaLinha({
   texto,
   confirmar,
@@ -262,13 +266,15 @@ export function BotaoConfirmarNaLinha({
 }: {
   texto: string
   confirmar: string
-  aoConfirmar: () => void
+  aoConfirmar: () => void | Promise<boolean | undefined>
   desabilitado?: boolean
 }) {
   const [perguntando, setPerguntando] = useState<boolean | null>(null)
+  const quemAbriu = useRef<HTMLButtonElement>(null)
+  const [, comFoco] = useUmaVezComFoco(quemAbriu)
   if (!perguntando) {
     return (
-      <button type="button" className="botao-texto" disabled={desabilitado} autoFocus={perguntando === false} onClick={() => setPerguntando(true)}>
+      <button type="button" className="botao-texto" ref={quemAbriu} disabled={desabilitado} autoFocus={perguntando === false} onClick={() => setPerguntando(true)}>
         {texto}
       </button>
     )
@@ -281,7 +287,7 @@ export function BotaoConfirmarNaLinha({
         disabled={desabilitado}
         onClick={() => {
           setPerguntando(false)
-          aoConfirmar()
+          void comFoco(async () => (await aoConfirmar()) !== false)
         }}
       >
         {confirmar}

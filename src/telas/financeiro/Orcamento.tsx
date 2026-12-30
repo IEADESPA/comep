@@ -254,7 +254,7 @@ function TelaOrcamento({
               texto="Voltar para o rascunho"
               confirmar="Confirmar — voltar para o rascunho"
               desabilitado={enviando}
-              aoConfirmar={() => void umaVez(async () => concluir(await voltarOrcamento(exercicio), `O orçamento ${nome} voltou para o rascunho.`))}
+              aoConfirmar={() => umaVez(async () => concluir(await voltarOrcamento(exercicio), `O orçamento ${nome} voltou para o rascunho.`))}
             />
           )}
           {presidencia && o?.enviado_em && !o.aprovado_em_assembleia && (
@@ -522,7 +522,7 @@ function CartaoAtividade({
             texto="Tirar do plano"
             confirmar="Confirmar — tirar do plano"
             desabilitado={enviando}
-            aoConfirmar={() => void umaVez(async () => concluir(await arquivarAtividade(a.id), `"${a.titulo}" saiu do plano.`))}
+            aoConfirmar={() => umaVez(async () => concluir(await arquivarAtividade(a.id), `"${a.titulo}" saiu do plano.`))}
           />
         </span>
       )}

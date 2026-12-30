@@ -142,7 +142,13 @@ function ArquivarFilial({ filial, aoConcluir }: { filial: Filial; aoConcluir: (r
       texto="Arquivar"
       confirmar={`Confirmar: arquivar ${filial.nome}`}
       desabilitado={enviando}
-      aoConfirmar={() => void umaVez(async () => aoConcluir(await arquivarFilial(filial.id)))}
+      aoConfirmar={() =>
+        umaVez(async () => {
+          const r = await arquivarFilial(filial.id)
+          aoConcluir(r)
+          return r.erro === null
+        })
+      }
     />
   )
 }

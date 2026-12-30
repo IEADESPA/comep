@@ -536,7 +536,13 @@ function MinhaInscricao({ e, agora, aoConcluir }: { e: Evento; agora: number; ao
                     texto="Cancelar a minha inscrição"
                     confirmar="Confirmar — cancelar (a vaga fica livre)"
                     desabilitado={enviando}
-                    aoConfirmar={() => void umaVez(async () => local(await cancelarInscricao(minha.id, 'Cancelada pelo inscrito'), 'Inscrição cancelada.'))}
+                    aoConfirmar={() =>
+                      umaVez(async () => {
+                        const r = await cancelarInscricao(minha.id, 'Cancelada pelo inscrito')
+                        local(r, 'Inscrição cancelada.')
+                        return r.erro === null
+                      })
+                    }
                   />
                 )}
               </>
@@ -758,7 +764,13 @@ function LinhaInscricao({
               texto="Cancelar a inscrição"
               confirmar="Confirmar — cancelar (a vaga fica livre)"
               desabilitado={enviando}
-              aoConfirmar={() => void umaVez(async () => aoConcluir(await cancelarInscricao(i.id, 'Cancelada pela secretaria'), `Inscrição nº ${i.numero} cancelada.`))}
+              aoConfirmar={() =>
+                umaVez(async () => {
+                  const r = await cancelarInscricao(i.id, 'Cancelada pela secretaria')
+                  aoConcluir(r, `Inscrição nº ${i.numero} cancelada.`)
+                  return r.erro === null
+                })
+              }
             />
           )}
         </span>
@@ -770,7 +782,13 @@ function LinhaInscricao({
             texto="Cancelar a inscrição"
             confirmar="Confirmar — cancelar (a vaga fica livre)"
             desabilitado={enviando}
-            aoConfirmar={() => void umaVez(async () => aoConcluir(await cancelarInscricao(i.id, 'Cancelada pela secretaria'), `Inscrição nº ${i.numero} cancelada.`))}
+            aoConfirmar={() =>
+              umaVez(async () => {
+                const r = await cancelarInscricao(i.id, 'Cancelada pela secretaria')
+                aoConcluir(r, `Inscrição nº ${i.numero} cancelada.`)
+                return r.erro === null
+              })
+            }
           />
         </span>
       )}

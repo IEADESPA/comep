@@ -374,7 +374,13 @@ function LinhaMembro({
             texto="Tirar da comissão"
             confirmar={`Confirmar — tirar ${nome}`}
             desabilitado={enviando}
-            aoConfirmar={() => void umaVez(async () => aoConcluir(await retirarMembro(m.id, hojeIso()), `${nome} saiu da comissão.`))}
+            aoConfirmar={() =>
+              umaVez(async () => {
+                const r = await retirarMembro(m.id, hojeIso())
+                aoConcluir(r, `${nome} saiu da comissão.`)
+                return r.erro === null
+              })
+            }
           />
         </span>
       )}
@@ -478,7 +484,13 @@ function Registros({
                     texto="Tirar (registrado por engano)"
                     confirmar="Confirmar — tirar o registro"
                     desabilitado={enviando}
-                    aoConfirmar={() => void umaVez(async () => aoConcluir(await arquivarRegistro(r.id), 'Registro tirado (fica guardado).'))}
+                    aoConfirmar={() =>
+                      umaVez(async () => {
+                        const tirado = await arquivarRegistro(r.id)
+                        aoConcluir(tirado, 'Registro tirado (fica guardado).')
+                        return tirado.erro === null
+                      })
+                    }
                   />
                 </span>
               )}

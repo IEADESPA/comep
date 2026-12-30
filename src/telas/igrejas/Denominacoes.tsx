@@ -171,7 +171,13 @@ function LinhaDenominacao({ d, igrejas, aoConcluir }: { d: Denominacao; igrejas:
             texto="Arquivar"
             confirmar={`Confirmar: arquivar ${d.nome}`}
             desabilitado={enviando}
-            aoConfirmar={() => void umaVez(async () => aoConcluir(await arquivarItem('denominacoes', d.id), `Denominação "${d.nome}" arquivada.`))}
+            aoConfirmar={() =>
+              umaVez(async () => {
+                const r = await arquivarItem('denominacoes', d.id)
+                aoConcluir(r, `Denominação "${d.nome}" arquivada.`)
+                return r.erro === null
+              })
+            }
           />
         </>
       )}
