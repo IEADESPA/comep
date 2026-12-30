@@ -83,12 +83,12 @@ describe('confirmar na própria linha: recusado, o foco vai para o botão que ab
       'foco-na-linha',
       `import { BotaoConfirmarNaLinha } from './src/componentes/Basicos'
        import { useUmaVez } from './src/estado/useUmaVez'
-       export function Linha({ enviar }) {
+       export function Linha({ enviar, outro }) {
          const [enviando, umaVez] = useUmaVez()
          return (
            <>
              <BotaoConfirmarNaLinha texto="Tirar" confirmar="Confirmar — tirar" desabilitado={enviando} aoConfirmar={() => umaVez(enviar)} />
-             <button type="button">Outro</button>
+             <button type="button" ref={outro}>Outro</button>
            </>
          )
        }
@@ -149,9 +149,11 @@ describe('confirmar na própria linha: recusado, o foco vai para o botão que ab
 
   describe('as regras do foco', () => {
     let responder: (certo: boolean) => void
+    const outro: { current: HTMLButtonElement | null } = { current: null }
     beforeEach(() => {
       tela = m.montarTela(
         h(m.Linha, {
+          outro,
           enviar: () => {
             envios++
             return new Promise<boolean>((pronto) => (responder = pronto))
@@ -214,6 +216,14 @@ describe('confirmar na própria linha: recusado, o foco vai para o botão que ab
         await banco('recusa')
         assert.equal(tela.foco, null)
       }
+    })
+
+    it('se o foco já está em outro lugar, sem tecla nem toque (o leitor de tela o leva), ele não é puxado', async () => {
+      await confirmar()
+      outro.current?.focus()
+      assert.equal(tela.foco, 'Outro')
+      await banco('recusa')
+      assert.equal(tela.foco, 'Outro')
     })
   })
 })
