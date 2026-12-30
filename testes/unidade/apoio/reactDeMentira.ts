@@ -303,7 +303,11 @@ export function montarTela(raiz: unknown) {
       if (envia?.props.onClick) disparar(envia, 'onClick', { detail: 0 })
       this.enviar(n)
     },
-    escrever: (n: No, valor: string) => disparar(n, 'onChange', { target: { value: valor } }),
+    /** Muda o campo; o formulário em volta também recebe o `onChange`, como no React. O campo sem `onChange` guarda o próprio valor. */
+    escrever(n: No, valor: string) {
+      const emVolta = achar((x) => todos(x.filhos).includes(n)).reverse()
+      for (const x of [n, ...emVolta]) if (x.props.onChange) disparar(x, 'onChange', { target: { value: valor } })
+    },
     /** Envia o formulário, ou o que tem `de` dentro, se a tela tem mais de um (o `required` fica por conta do teste). */
     enviar: (de?: No) => disparar(um('o formulário', achar((n) => n.tipo === 'form' && (!de || todos(n.filhos).includes(de)))), 'onSubmit'),
     /** O nome de quem está com o foco; null quando ele se perdeu (no navegador, volta ao começo da página). */
