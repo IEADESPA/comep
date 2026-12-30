@@ -803,9 +803,9 @@ describe('A diretoria das igrejas: as correções da reconferência de 09/12/202
     // A reconferência da #147 (14/12/2026): R-B1, R-I1 e as guardas que nenhum teste segurava
     // -----------------------------------------------------------------
     /** Na dúvida, o acesso fica com quem tem, e a página e o aviso dizem isso, numa frase só. */
-    function ficaADuvida(r: Pick<Awaited<ReturnType<typeof varios>>, 'antes' | 'depois' | 'aviso'>, rotulo: string, quem = `Presidente Fictício ${rotulo}`) {
+    function ficaADuvida(r: Pick<Awaited<ReturnType<typeof varios>>, 'antes' | 'depois' | 'aviso'>, rotulo: string, quem = `Presidente Fictício ${rotulo}`, frase = DUVIDA(quem)) {
       assert.deepEqual(r.depois, [quem], rotulo)
-      assert.match(r.aviso, DUVIDA(quem), rotulo)
+      assert.match(r.aviso, frase, rotulo)
       assert.deepEqual(r.antes, [['duvida', quem]], rotulo)
     }
 
@@ -1246,7 +1246,8 @@ describe('A diretoria das igrejas: as correções da reconferência de 09/12/202
 
     it('#176: na dúvida, a conferência não espera o dia da posse: nenhum acesso muda', async () => {
       const r = await varios('RePosse', (p) => [{ cargo: 'Presidente', pessoa_id: p }], [{ sai: 'Presidente', quem: 'Re', escrito: CADASTRO }], { nome: CADASTRO, posseEm: 5 })
-      ficaADuvida(r, 'RePosse', CADASTRO)
+      // com a posse por vir, o aviso diz o dia dela (#261)
+      ficaADuvida(r, 'RePosse', CADASTRO, new RegExp(`continua com ${CADASTRO}: pela ata, não dá para saber se quem preside a igreja vai mudar na posse, em \\d{2}/\\d{2}/\\d{4}\\. Se mudar, peça à secretaria`))
     })
 
     it('#176: o eleito escrito à mão que não pode ser quem tem o acesso: continua como era (quem presidia deixa o acesso)', async () => {
