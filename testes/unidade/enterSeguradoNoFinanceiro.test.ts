@@ -3,11 +3,14 @@
 // vezes). O teste monta as telas com um servidor que aceita e um React de mentira (apoio/reactDeMentira.ts). Os formulários
 // que se fecham ou se limpam ao gravar ficam na prova do navegador; com a resposta perdida (o banco grava e a tela não fica
 // sabendo), eles também repetiam. E o Enter apertado de novo depois de gravar não manda o mesmo outra vez: só depois de mudar um
-// campo, ou se o banco recusou. Dados fictícios. Rodar: npm test
+// campo, ou se o banco recusou. No fim, a conferência de todos os formulários do Financeiro, lidos do código: o que não tem a
+// proteção derruba o teste, a não ser as exceções, com o motivo (#265). Dados fictícios. Rodar: npm test
 
 import assert from 'node:assert/strict'
+import { readdirSync, readFileSync } from 'node:fs'
 import { after, afterEach, before, beforeEach, describe, it } from 'node:test'
 import { createElement as h, type ComponentType } from 'react'
+import { parseAst } from 'rolldown/parseAst'
 import type { ValorSessao } from '../../src/estado/contexto.ts'
 import { hojeIso } from '../../src/utilitarios/formatos.ts'
 import { montar } from './apoio/montar.ts'
@@ -16,7 +19,7 @@ import type { montarTela } from './apoio/reactDeMentira.ts'
 type Concluir = (r: { erro: string | null }, sucesso: string) => boolean
 type Tela = ComponentType<Record<string, unknown>>
 type Modulo = Record<
-  'CobrancasDoAno' | 'ReajustarCobrancas' | 'Transferencias' | 'ExtratoCaixa' | 'ContasECategorias' | 'Vencimentos' | 'ComprovantesParaConferir' | 'DespesasEsperando' | 'PlanoAnual' | 'DetalheEvento' | 'QuemRecebe' | 'PainelContribuicoes' | 'ModelosExclusivosNoCaixa',
+  'CobrancasDoAno' | 'ReajustarCobrancas' | 'Transferencias' | 'ExtratoCaixa' | 'ContasECategorias' | 'Vencimentos' | 'ComprovantesParaConferir' | 'DespesasEsperando' | 'PlanoAnual' | 'DetalheEvento' | 'QuemRecebe' | 'PainelContribuicoes' | 'ModelosExclusivosNoCaixa' | 'OrcamentoPorCategoria' | 'PrestacaoExercicio' | 'MinhasMensalidades' | 'Valores' | 'TaxaInscricao',
   Tela
 > & { montarTela: typeof montarTela; ContextoSessao: { valor: ValorSessao | null } }
 
@@ -48,7 +51,7 @@ const LEITURAS: Record<string, unknown> = {
   'rpc/financas_do_evento': { receitas: 0, despesas: 0, aguardando: 0 },
   'rpc/painel_modelos': { modelos: [modelo('a pagar', false), modelo('pago', true)] },
 }
-const GRAVAM = /^rpc\/(transferir|lancar|salvar_atividade_plano|lancar_no_evento|cancelar_lancamento|alterar_conta|analisar_informe|autorizar_despesa|cancelar_cobranca|registrar_pagamento|liberar_cobranca_automatica|reajustar_cobrancas|receber_pagamento_exclusivo|desfazer_pagamento_exclusivo)$/
+const GRAVAM = /^rpc\/(transferir|lancar|salvar_atividade_plano|lancar_no_evento|cancelar_lancamento|alterar_conta|analisar_informe|autorizar_despesa|cancelar_cobranca|registrar_pagamento|liberar_cobranca_automatica|reajustar_cobrancas|receber_pagamento_exclusivo|desfazer_pagamento_exclusivo|aprovar_orcamento|assembleia_balanco|criar_conta|definir_taxa_inscricao|informar_assembleia_dos_valores|informar_pagamento)$/
 
 describe('o Enter segurado no Financeiro grava uma vez só (#260)', () => {
   let m: Modulo
@@ -69,14 +72,16 @@ describe('o Enter segurado no Financeiro grava uma vez só (#260)', () => {
     m = await montar<Modulo>(
       'enter-segurado-no-financeiro',
       `export { ExtratoCaixa, Transferencias } from './src/telas/financeiro/Caixa'
-       export { ContasECategorias, Vencimentos } from './src/telas/financeiro/ConfigFinanceiro'
+       export { ContasECategorias, TaxaInscricao, Valores, Vencimentos } from './src/telas/financeiro/ConfigFinanceiro'
        export { ComprovantesParaConferir } from './src/telas/financeiro/Comprovantes'
        export { DespesasEsperando } from './src/telas/financeiro/Despesas'
        export { PainelContribuicoes } from './src/telas/financeiro/Contribuicoes'
        export { ModelosExclusivosNoCaixa } from './src/telas/financeiro/ModelosExclusivos'
        export { CobrancasDoAno } from './src/telas/financeiro/CobrancasDoAno'
        export { ReajustarCobrancas } from './src/telas/financeiro/ReajustarCobrancas'
-       export { PlanoAnual } from './src/telas/financeiro/Orcamento'
+       export { MinhasMensalidades } from './src/telas/financeiro/MinhasMensalidades'
+       export { OrcamentoPorCategoria, PlanoAnual } from './src/telas/financeiro/Orcamento'
+       export { PrestacaoExercicio } from './src/telas/financeiro/PrestacaoContas'
        export { DetalheEvento } from './src/telas/eventos/Eventos'
        export { QuemRecebe } from './src/telas/credencial/Modelos'
        export { ContextoSessao } from './src/estado/contexto'
@@ -271,6 +276,69 @@ describe('o Enter segurado no Financeiro grava uma vez só (#260)', () => {
     })
   }
 
+  // os que se fecham ou se limpam ao gravar: recusados ou sem resposta, continuam na tela, e a tecla segurada repetia (#265)
+  const dia = '2026-12-20T12:00:00Z'
+  const semNumeros = { exercicio: 2026, entradas: [], saidas: [], total_entradas: 0, total_saidas: 0, contas: [], transferencias: 0, despesas_aguardando: { quantidade: 0, total: 0 }, contribuicoes: { previsto: 0, recebido: 0, em_aberto: 0, vencido: 0 }, encerrado: true, calculado_em: dia }
+  const seFecham: { nome: string; campo: string; grava: string; abre: () => Promise<void> }[] = [
+    { nome: 'registrar a aprovação do orçamento', campo: 'Ata *', grava: 'rpc/aprovar_orcamento', abre: async () => {
+      leituras['rpc/resumo_exercicio'] = semNumeros
+      leituras.orcamentos = { id: 'o1', exercicio: 2026, plano_trabalho: null, aprovado_em_assembleia: null, ata: null, enviado_em: dia, enviado_por: null, encontro: null, itens: [], atividades: [] }
+      await abrir(m.OrcamentoPorCategoria, { perfis: ['presidencia'] })
+      tela.tocar(tela.botao('Registrar a aprovação da assembleia'))
+      await andar()
+    } },
+    { nome: 'registrar a decisão da assembleia sobre o balanço', campo: 'Ata *', grava: 'rpc/assembleia_balanco', abre: async () => {
+      leituras['rpc/resumo_exercicio'] = semNumeros
+      leituras.balancos = [{ id: 'ba1', exercicio: 2026, situacao: 'aguardando_assembleia', resumo: semNumeros, fechado_em: dia, analisado_em: dia, parecer: 'favoravel', parecer_em: dia }]
+      await abrir(m.PrestacaoExercicio, { perfis: ['presidencia'], pessoaId: 'p-ficticia' })
+    } },
+    { nome: 'informar um pagamento, em Minhas mensalidades', campo: 'Observação', grava: 'rpc/informar_pagamento', abre: async () => {
+      leituras['rpc/situacao_contribuicao_de'] = { pessoa_id: 'p-ficticia', jubilado: false, cobrancas_vencidas: 1, valor_vencido: 20, em_dia: false, categoria_contribuicao: 'nao_presidente' }
+      leituras['rpc/meus_reajustes'] = { reajustes: [], cobrancas: {} }
+      await abrir(m.MinhasMensalidades)
+      const [marcar] = tela.achar((n) => n.tipo === 'input' && n.props.type === 'checkbox')
+      ;(marcar.props.onChange as (e: unknown) => void)({ target: { checked: true } })
+      const [forma] = tela.achar((n) => n.tipo === 'select' && n.props.value === 'PIX')
+      tela.escrever(forma, 'Dinheiro')
+      await andar()
+    } },
+    { nome: 'informar a assembleia dos valores', campo: 'Ata', grava: 'rpc/informar_assembleia_dos_valores', abre: async () => {
+      leituras.valores_contribuicao = [{ id: 'v1', categoria: 'nao_presidente', tipo: 'mensal', valor: 20, vigente_desde: '2026-04-01', aprovado_em_assembleia: null, ata: null, observacao: null }]
+      await abrir(m.Valores, { podeEditar: true, aoMudar() {} })
+    } },
+    { nome: 'lançar um valor da contribuição', campo: 'Valor (R$)', grava: 'valores_contribuicao', abre: () => abrir(m.Valores, { podeEditar: true, aoMudar() {} }) },
+    { nome: 'personalizar a taxa de inscrição', campo: 'Valor da taxa (R$)', grava: 'rpc/definir_taxa_inscricao', abre: async () => {
+      leituras.config_financeiro = { prazo_taxa_inscricao: 30 }
+      await abrir(m.TaxaInscricao, { podeEditar: true, aoMudar() {} })
+    } },
+    { nome: 'criar uma conta', campo: 'Nova conta', grava: 'rpc/criar_conta', abre: () => abrir(m.ContasECategorias) },
+  ]
+  for (const { nome, campo, grava, abre } of seFecham) {
+    for (const banco of ['aceita', 'recusa', 'não responde'] as const) {
+      it(`${nome}: o banco ${banco}, a tecla segurada no campo "${campo}" manda uma vez só`, async () => {
+        recusa = banco === 'recusa'
+        cai = banco === 'não responde'
+        await abre()
+        await escrever(campo, campo.startsWith('Valor') ? '20,00' : 'Texto fictício')
+        tela.enter(tela.campo(campo))
+        await andar()
+        const naTela = () => tela.achar((n) => n.tipo === 'label' && n.filhos.some((f) => typeof f === 'string' && f.trim().startsWith(campo))).length > 0
+        for (let i = 0; i < 5 && naTela(); i++) {
+          // em branco e obrigatório, o navegador não envia
+          if (tela.campo(campo).props.required && valorDe(campo) === '') break
+          tela.enter(tela.campo(campo), { segurada: true })
+          await andar()
+        }
+        assert.deepEqual(gravou, [grava])
+        if (banco === 'aceita') return
+        // a tecla solta e apertada de novo tenta outra vez
+        tela.enter(tela.campo(campo))
+        await andar()
+        assert.deepEqual(gravou, [grava, grava])
+      })
+    }
+  }
+
   describe('o pagamento recebido de um ministro', () => {
     beforeEach(async () => {
       // com um comprovante esperando, a linha leva para os Comprovantes, sem este formulário
@@ -337,4 +405,71 @@ describe('o Enter segurado no Financeiro grava uma vez só (#260)', () => {
       assert.deepEqual(gravou, [grava])
     })
   }
+})
+
+describe('todo formulário do Financeiro que grava para a tecla Enter segurada (#265)', () => {
+  // Medido no Edge em 30/12/2026: a tecla segurada envia de novo no campo de uma linha, na data e na caixa de marcar; no texto
+  // de várias linhas ela pula linha, na lista de escolha não envia, e o botão se desliga enquanto envia.
+  const SEM_CAMPO = 'só tem texto de várias linhas ou lista de escolha: a tecla segurada não envia'
+  const EXCECOES: Record<string, string> = {
+    'ConferirRecibo.tsx: Conferir': 'não grava: só abre o recibo do código digitado',
+    'Orcamento.tsx: Mandar para a assembleia': SEM_CAMPO,
+    'Orcamento.tsx: Apresentação do plano': SEM_CAMPO,
+    'PrestacaoContas.tsx: Devolver': SEM_CAMPO,
+    'PrestacaoContas.tsx: Fechar o exercício': SEM_CAMPO,
+    'PrestacaoContas.tsx: Análise da diretoria': SEM_CAMPO,
+  }
+
+  type No = { type: string; [chave: string]: unknown }
+  const todos = (no: No): No[] => [no, ...Object.values(no).flat().filter((v): v is No => typeof (v as No | null)?.type === 'string').flatMap(todos)]
+  const nomeDe = (no: unknown) => (no as { name?: string } | null | undefined)?.name
+  const elementos = (no: No) => todos(no).filter((n) => n.type === 'JSXOpeningElement')
+  const atributos = (abertura: No) => abertura.attributes as No[]
+
+  /** Os <form> de um arquivo sem a proteção: o nome (o aria-label ou o texto do botão) e o que há dentro que a tecla envia. */
+  function semProtecao(arquivo: string, codigo: string) {
+    const nos = todos(parseAst(codigo, { lang: 'tsx' }) as unknown as No)
+    // const [enviando, formulario] = useFormularioUmaVez()
+    const doGancho = nos
+      .filter((n) => n.type === 'VariableDeclarator' && nomeDe((n.init as No | null)?.callee) === 'useFormularioUmaVez')
+      .map((n) => nomeDe((n.id as { elements: unknown[] }).elements[1]))
+    return nos
+      .filter((n) => n.type === 'JSXElement' && nomeDe((n.openingElement as No).name) === 'form')
+      .filter((form) => !atributos(form.openingElement as No).some((a) =>
+        a.type === 'JSXSpreadAttribute'
+          ? doGancho.includes(nomeDe((a.argument as No).callee))
+          : nomeDe(a.name) === 'onKeyDown' && nomeDe((a.value as No).expression) === 'semEnterSegurado'))
+      .map((form) => {
+        const rotulo = atributos(form.openingElement as No).find((a) => nomeDe(a.name) === 'aria-label')?.value as No | undefined
+        const botao = todos(form).filter((n) => n.type === 'JSXElement' && nomeDe((n.openingElement as No).name) === 'button').at(-1)
+        const nome = rotulo?.value ?? (botao && todos(botao).filter((n) => n.type === 'JSXText').map((n) => String(n.value).trim()).join(''))
+        // o campo de uma linha, ou uma peça do projeto, que pode ter um dentro
+        const campos = elementos(form).map((n) => nomeDe(n.name) ?? 'peça').filter((n) => n === 'input' || /^[A-Z]|^peça$/.test(n))
+        return { qual: `${arquivo}: ${nome || `linha ${codigo.slice(0, form.start as number).split('\n').length}`}`, campos }
+      })
+  }
+
+  const pasta = new URL('../../src/telas/financeiro/', import.meta.url)
+  const soltos = readdirSync(pasta, { recursive: true, encoding: 'utf8' })
+    .filter((arquivo) => arquivo.endsWith('.tsx'))
+    .flatMap((arquivo) => semProtecao(arquivo.replaceAll('\\', '/'), readFileSync(new URL(arquivo.replaceAll('\\', '/'), pasta), 'utf8')))
+
+  it('sem a proteção, só as exceções: um formulário novo leva o useFormularioUmaVez ou o onKeyDown={semEnterSegurado}', () => {
+    assert.deepEqual(soltos.map((f) => f.qual).sort(), Object.keys(EXCECOES).sort())
+  })
+
+  it('a exceção por não ter campo de uma linha continua sem nenhum', () => {
+    assert.deepEqual(soltos.filter((f) => EXCECOES[f.qual] === SEM_CAMPO && f.campos.length > 0), [])
+  })
+
+  it('a conferência acusa o formulário novo sem a proteção, e só ele', () => {
+    const tela = (protecao: string) => `function Nova() {
+      const [enviando, enviar] = useFormularioUmaVez()
+      return <form ${protecao}><label>Valor <input required /></label><button type="submit" disabled={enviando}>Gravar</button></form>
+    }`
+    assert.deepEqual(semProtecao('Nova.tsx', tela('onSubmit={gravar}')), [{ qual: 'Nova.tsx: Gravar', campos: ['input'] }])
+    assert.deepEqual(semProtecao('Nova.tsx', tela('{...outraCoisa(gravar)}')).length, 1)
+    assert.deepEqual(semProtecao('Nova.tsx', tela('{...enviar(gravar)}')), [])
+    assert.deepEqual(semProtecao('Nova.tsx', tela('onKeyDown={semEnterSegurado} onSubmit={gravar}')), [])
+  })
 })

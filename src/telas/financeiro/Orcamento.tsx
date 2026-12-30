@@ -300,6 +300,7 @@ function TelaOrcamento({
         <form
           className="bloco fin-form-linha"
           aria-label="Aprovação do orçamento"
+          onKeyDown={semEnterSegurado}
           onSubmit={(e) => {
             e.preventDefault()
             void umaVez(async () => {

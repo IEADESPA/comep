@@ -159,6 +159,7 @@ function InformarAssembleia({ valores, aoInformar }: { valores: ValorContribuica
         Informar a assembleia ({pendentes.length === 1 ? '1 valor sem ela' : `${pendentes.length} valores sem ela`})
       </summary>
       <form
+        onKeyDown={semEnterSegurado}
         onSubmit={(e) => {
           e.preventDefault()
           void umaVez(informar)
@@ -238,6 +239,7 @@ function LancarValor({ aoLancar }: { aoLancar: (r: { erro: string | null }, text
     <details className="acao-recolhida">
       <summary>Lançar novo valor</summary>
       <form
+        onKeyDown={semEnterSegurado}
         onSubmit={(e) => {
           e.preventDefault()
           void umaVez(lancar)
@@ -439,6 +441,7 @@ export function TaxaInscricao({ podeEditar, aoMudar }: { podeEditar: boolean; ao
                   <summary>Personalizar a taxa de inscrição</summary>
                   <form
                     aria-label="Personalizar a taxa de inscrição"
+                    onKeyDown={semEnterSegurado}
                     onSubmit={async (e) => {
                       e.preventDefault()
                       const numero = lerValor(valor)
@@ -574,6 +577,7 @@ export function ContasECategorias({ semTitulo = false }: { semTitulo?: boolean }
             <form
               className="form-linha"
               aria-label="Nova conta"
+              onKeyDown={semEnterSegurado}
               onSubmit={(e) => {
                 e.preventDefault()
                 void umaVez(async () => {
