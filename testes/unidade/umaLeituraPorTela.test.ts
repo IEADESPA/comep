@@ -234,6 +234,8 @@ describe('cada leitura uma vez por tela (#221)', () => {
       pedidos = []
       for (const saldo of [980, 960]) {
         respostas[NUMEROS] = numeros(saldo)
+        // um motivo a cada vez: gravado, o mesmo envio não sai de novo (#260)
+        tela.escrever(tela.campo('Motivo *'), `Motivo fictício ${saldo}`)
         tela.enviar(tela.botao('Cancelar a contribuição escolhida'))
         await andar()
       }

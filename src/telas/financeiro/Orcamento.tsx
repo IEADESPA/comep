@@ -26,6 +26,7 @@ import { useCarregar } from '../../estado/useCarregar'
 import { useUmaVez, useUmaVezComFoco } from '../../estado/useUmaVez'
 import { imprimir } from '../../utilitarios/exportar'
 import { formatarData, formatarDataDeInstante, hojeIso } from '../../utilitarios/formatos'
+import { semEnterSegurado } from '../../utilitarios/teclado'
 import { DICA_VALOR, lerValor, PADRAO_VALOR, valorParaCampo } from '../../utilitarios/valores'
 import { mesesDoExercicio, nomeDoMes, porcento, plural, useExercicio, type Concluir } from './util'
 
@@ -555,6 +556,7 @@ function FormAtividade({
     <form
       className={nova ? 'bloco nao-imprimir' : 'nao-imprimir'}
       aria-label={nova ? 'Nova atividade' : `Corrigir ${atividade.titulo}`}
+      onKeyDown={semEnterSegurado}
       onSubmit={(e) => {
         e.preventDefault()
         setErro(null)

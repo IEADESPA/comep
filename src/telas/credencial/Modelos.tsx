@@ -46,6 +46,7 @@ import { useCarregar } from '../../estado/useCarregar'
 import { useUmaVez } from '../../estado/useUmaVez'
 import { formatarData, hojeIso, iniciaisDe } from '../../utilitarios/formatos'
 import { DADOS_EXEMPLO, desenhoDoModelo, PRONTOS, valoresDaCredencial, type ModeloCredencial } from '../../utilitarios/modeloCredencial'
+import { semEnterSegurado } from '../../utilitarios/teclado'
 import { DICA_VALOR, lerValor, PADRAO_VALOR, valorParaCampo } from '../../utilitarios/valores'
 
 type Retorno = { sucesso?: string; erro?: string }
@@ -926,6 +927,7 @@ function Exclusivo({
         <form
           className="form-linha"
           aria-label="Desfazer o pagamento do modelo exclusivo"
+          onKeyDown={semEnterSegurado}
           onSubmit={(e) => {
             e.preventDefault()
             void umaVez(async () => {
@@ -948,6 +950,7 @@ function Exclusivo({
           <form
             className="form-linha"
             aria-label="Pagamento do modelo exclusivo"
+            onKeyDown={semEnterSegurado}
             onSubmit={(e) => {
               e.preventDefault()
               void umaVez(async () => {
