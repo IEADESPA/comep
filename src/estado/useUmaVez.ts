@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { useCallback, useRef, useState, type FormEvent, type KeyboardEvent as TeclaDoReact } from 'react'
 import { semEnterSegurado } from '../utilitarios/teclado'
 
 /**
@@ -24,7 +24,7 @@ export function useUmaVez(): [boolean, <T>(acao: () => Promise<T>) => Promise<T 
 }
 
 type PropsDoFormulario = {
-  onKeyDown: (e: KeyboardEvent) => void
+  onKeyDown: (e: TeclaDoReact) => void
   onChange: () => void
   onSubmit: (e: FormEvent<HTMLFormElement>) => void
 }
