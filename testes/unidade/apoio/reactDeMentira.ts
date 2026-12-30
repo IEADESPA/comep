@@ -227,8 +227,8 @@ export function montarTela(raiz: unknown) {
       for (const n of nos) if (n.props.ref && !lugares.has(n.lugar)) (n.props.ref as { current: unknown }).current = null
       nos = agora
       for (const n of agora) {
-        if (n.props.ref) (n.props.ref as { current: unknown }).current = { focus: () => void (focavel(n) && (foco = n.lugar)), scrollIntoView: () => void rolagens.push(`até ${texto(n)}`), querySelector: () => null, click: () => clicarPeloRef(n), showModal() {}, close() {}, ...naPagina(n) }
-        if (n.props.autoFocus && !antes.has(n.lugar)) foco = n.lugar
+        if (n.props.ref) (n.props.ref as { current: unknown }).current = { focus: () => void (focavel(n) && (foco = n.lugar)), scrollIntoView: () => void rolagens.push(`até ${texto(n)}`), querySelector: () => null, click: () => clicarPeloRef(n), showModal() {}, close() {}, addEventListener: escutaEm(n.lugar), ...naPagina(n) }
+        if (n.props.autoFocus && focavel(n) && !antes.has(n.lugar)) foco = n.lugar
       }
       for (const instancia of ordem.values()) for (const efeito of instancia.efeitos.splice(0)) efeito()
     }
@@ -249,6 +249,7 @@ export function montarTela(raiz: unknown) {
   let doTeclado = false
   /** quem escuta a tecla num elemento, fora do React (o `addEventListener`) */
   const escutas = new Map<string, Set<(e: object) => void>>()
+  const escutaEm = (lugar: string) => (_: string, escuta: (e: object) => void) => void escutas.set(lugar, (escutas.get(lugar) ?? new Set()).add(escuta))
   function elementoComFoco() {
     if (foco === null) return corpo
     const lugar = foco
@@ -257,7 +258,7 @@ export function montarTela(raiz: unknown) {
       tagName: String(todos(tela).find((n) => n.lugar === lugar)?.tipo).toUpperCase(),
       matches: (seletor: string) => seletor === ':focus-visible' && doTeclado,
       focus: () => void (todos(tela).some((n) => n.lugar === lugar && focavel(n)) && (foco = lugar)),
-      addEventListener: (_: string, escuta: (e: object) => void) => void escutas.set(lugar, (escutas.get(lugar) ?? new Set()).add(escuta)),
+      addEventListener: escutaEm(lugar),
     }
   }
   const documentoDeAntes = Object.getOwnPropertyDescriptor(globalThis, 'document')

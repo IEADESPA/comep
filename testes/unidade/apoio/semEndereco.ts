@@ -5,4 +5,5 @@ export const useLocation = () => ({ pathname: '/', search: '', hash: '', state: 
 export const useNavigate = () => () => {}
 export const useSearchParams = () => [new URLSearchParams(globalThis.window?.location?.search ?? ''), () => {}]
 export const Link = () => null
+export const Navigate = () => null
 export const NavLink = Link
