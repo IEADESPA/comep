@@ -616,6 +616,9 @@ describe('A diretoria das igrejas: as correções da reconferência de 09/12/202
     const previa = async (parcial: string) =>
       ((await chamar(secretaria, 'select public.acesso_ao_aceitar_parcial($1) as a', [parcial])).rows as { a: Acesso[] }[])[0].a
     const DUVIDA = (quem: string) => new RegExp(`O acesso de presidente da igreja continua com ${quem}: pela ata, não dá para saber se quem preside a igreja mudou\\.`)
+    /** Com a posse por vir, o aviso diz o dia dela (#261). */
+    const ESPERA = (quem: string, posse: string) =>
+      new RegExp(`O acesso de presidente da igreja continua com ${quem}: pela ata, não dá para saber se quem preside a igreja vai mudar na posse, em ${posse.split('-').reverse().join('/')}\\.`)
     /** Quem tem o acesso é "Pastor titular" e "Tesoureiro"; o secretário é outra pessoa. */
     const DOIS_CARGOS = (p: string) => [{ cargo: 'Pastor titular', pessoa_id: p }, { cargo: 'Tesoureiro', pessoa_id: p }, { cargo: 'Secretário', nome: 'Secretário Fictício do Portão' }]
     type Troca = { sai: string; quem: string; associado?: boolean; escrito?: string; como?: string }
@@ -796,7 +799,7 @@ describe('A diretoria das igrejas: as correções da reconferência de 09/12/202
       })
       await conferir(secretaria, parcial2, true)
       assert.deepEqual(await quemPreside(ig2), ['Presidente Fictício Posse Dois'])
-      assert.match(await avisoDaParcial(pastor2), DUVIDA('Presidente Fictício Posse Dois'))
+      assert.match(await avisoDaParcial(pastor2), ESPERA('Presidente Fictício Posse Dois', daqui5))
     })
 
     // -----------------------------------------------------------------
@@ -1246,8 +1249,7 @@ describe('A diretoria das igrejas: as correções da reconferência de 09/12/202
 
     it('#176: na dúvida, a conferência não espera o dia da posse: nenhum acesso muda', async () => {
       const r = await varios('RePosse', (p) => [{ cargo: 'Presidente', pessoa_id: p }], [{ sai: 'Presidente', quem: 'Re', escrito: CADASTRO }], { nome: CADASTRO, posseEm: 5 })
-      // com a posse por vir, o aviso diz o dia dela (#261)
-      ficaADuvida(r, 'RePosse', CADASTRO, new RegExp(`continua com ${CADASTRO}: pela ata, não dá para saber se quem preside a igreja vai mudar na posse, em \\d{2}/\\d{2}/\\d{4}\\. Se mudar, peça à secretaria`))
+      ficaADuvida(r, 'RePosse', CADASTRO, ESPERA(CADASTRO, somar(hoje, 5)))
     })
 
     it('#176: o eleito escrito à mão que não pode ser quem tem o acesso: continua como era (quem presidia deixa o acesso)', async () => {
