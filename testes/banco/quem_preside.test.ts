@@ -17,7 +17,7 @@
 import type { PGlite } from '@electric-sql/pglite'
 import assert from 'node:assert/strict'
 import { before, describe, it } from 'node:test'
-import { como, criarBanco, criarUsuario, darPerfil, erroComCodigo, hojeEmBelem } from './ambiente.ts'
+import { aplicarMigracao, como, criarBanco, criarUsuario, darPerfil, erroComCodigo, hojeEmBelem } from './ambiente.ts'
 
 /** A data de N dias a partir de uma data aaaa-mm-dd. */
 function somar(data: string, dias: number): string {
@@ -64,6 +64,8 @@ type Cenario = {
   semAcesso?: boolean
 }
 
+/** A migração da espera pela posse na eleição parcial (#261). */
+const MIGRACAO_261 = '20261229110000'
 const COMO = 'Liguei para a igreja e conferi a ata: ele continua presidindo.'
 
 describe('#160: a dúvida sobre quem preside a igreja vira pendência da secretaria', () => {
@@ -181,8 +183,7 @@ describe('#160: a dúvida sobre quem preside a igreja vira pendência da secreta
     return { ig, ata, parcial, pastor, nome }
   }
 
-  before(async () => {
-    db = await criarBanco()
+  const criarAsPessoas = async () => {
     const comPerfil = async (email: string, nome: string, perfil: string) => {
       const usuario = await criarUsuario(db, email, nome)
       await darPerfil(db, usuario, perfil)
@@ -192,6 +193,10 @@ describe('#160: a dúvida sobre quem preside a igreja vira pendência da secreta
     secretaria = await comPerfil('secretaria@quem-preside.local', 'Secretária Fictícia de Quem Preside', 'secretaria')
     presidencia = await comPerfil('presidencia@quem-preside.local', 'Presidente Fictício do COMEP', 'presidencia')
     tesouraria = await comPerfil('tesouraria@quem-preside.local', 'Tesoureira Fictícia de Quem Preside', 'tesouraria')
+  }
+  before(async () => {
+    db = await criarBanco()
+    await criarAsPessoas()
   })
 
   // -------------------------------------------------------------------
@@ -234,9 +239,9 @@ describe('#160: a dúvida sobre quem preside a igreja vira pendência da secreta
       assert.deepEqual((await pendencias(ig)).map((d) => [d.posse, d.prazo]), [[somar(hoje, -20), somar(hoje, -13)]])
     })
 
-    it('a posse no futuro: a dúvida confere antes, e o prazo conta da posse', async () => {
-      const { ig } = await cenario('PosseFutura', { posseEm: 3 })
-      assert.deepEqual((await pendencias(ig)).map((d) => [d.posse, d.prazo]), [[somar(hoje, 3), somar(hoje, 10)]])
+    it('a posse de hoje abre na hora, com os 7 dias inteiros (a que ainda vem espera: #261)', async () => {
+      const { ig } = await cenario('PosseHoje', { posseEm: 0 })
+      assert.deepEqual((await pendencias(ig)).map((d) => [d.posse, d.prazo]), [[hoje, somar(hoje, 7)]])
     })
 
     it('lançada pela secretaria na ficha (já conferida), também abre (R4b)', async () => {
@@ -615,6 +620,8 @@ describe('#160: a dúvida sobre quem preside a igreja vira pendência da secreta
     const espera = async (doc: string) => (await um<{ d: string | null }>('select conferir_quem_preside_em::text as d from public.igreja_documentos where id = $1', [doc])).d
     /** Passam os dias: a ata que tomaria posse daqui a 30 dias toma posse hoje. */
     const chegaAPosse = async (doc: string, dias = 30) => {
+      // na eleição parcial, quem sai deixa o cargo na véspera da posse
+      await db.query('update public.igreja_diretoria s set encerrado_em = s.encerrado_em - $2::int from public.igreja_diretoria e where e.documento_id = $1 and e.substitui_id = s.id', [doc, dias])
       await db.query('update public.igreja_diretoria set inicio = inicio - $2::int where documento_id = $1', [doc, dias])
       await db.query('update public.igreja_documentos set valido_de = valido_de - $2::int, conferir_quem_preside_em = conferir_quem_preside_em - $2::int where id = $1', [doc, dias])
     }
@@ -1061,6 +1068,178 @@ describe('#160: a dúvida sobre quem preside a igreja vira pendência da secreta
 
       it('a rotina é só do banco: não se chama de fora', async () => {
         for (const quem of [secretaria, null]) await assert.rejects(chamar(quem, 'select interno.conferir_quem_preside_na_posse()'), erroComCodigo('42501'))
+      })
+    })
+
+    // -----------------------------------------------------------------
+    // #261: a eleição parcial mandada antes da posse espera o dia dela
+    // -----------------------------------------------------------------
+    describe('#261: a eleição parcial conferida antes da posse', () => {
+      const br = (d: string) => d.split('-').reverse().join('/')
+      const ESPERA = (quem: string, posse: string) =>
+        `O acesso de presidente da igreja continua com ${quem}: pela ata, não dá para saber se quem preside a igreja vai mudar na posse, em ${br(posse)}. Se mudar, peça à secretaria do COMEP que passe o acesso a partir desse dia.`
+
+      it('antes da posse, nenhuma pergunta e nada a responder; no dia, ela abre com os 7 dias inteiros; o acesso não muda', async () => {
+        for (const pelaFicha of [false, true]) {
+          const c = await cenario(`ParcialEspera${pelaFicha}`, { posseEm: 30, pelaFicha })
+          assert.equal(await espera(c.parcial), somar(hoje, 30))
+          await rotina()
+          assert.deepEqual(await linhas(c.ig), [])
+          const aviso = await avisoDaParcial(c.pastor)
+          assert.ok(aviso.includes(ESPERA(c.nome, somar(hoje, 30))), aviso)
+          await chegaAPosse(c.parcial)
+          assert.equal(await rotina(), 1)
+          assert.deepEqual((await pendencias(c.ig)).map((d) => [d.documento_id, d.cargo, d.eleito, d.quem_tem, d.posse, d.prazo]), [[c.parcial, 'Presidente', c.nome, c.nome, hoje, somar(hoje, 7)]])
+          assert.deepEqual(await ehParcial(c.ig), [true])
+          assert.deepEqual(await quemPreside(c.ig), [c.nome])
+          // respondida, não volta na noite seguinte
+          await continua(secretaria, (await pendencias(c.ig))[0].id)
+          assert.equal(await espera(c.parcial), null)
+          assert.equal(await rotina(), 0)
+          assert.deepEqual((await linhas(c.ig)).map((l) => l.acerto), ['continua'])
+        }
+      })
+
+      it('com a posse de hoje ou já passada, nada espera; a de outro cargo também não', async () => {
+        for (const o of [{ posseEm: 0 }, { posseEm: -2 }, { posseEm: 30, sai: 'Tesoureiro', eleito: 'Tesoureiro Novo Fictício' }]) {
+          const c = await cenario(`ParcialAgora${o.posseEm}`, o)
+          assert.equal(await espera(c.parcial), null)
+          assert.equal((await pendencias(c.ig)).length, o.sai ? 0 : 1)
+          await rotina()
+          assert.equal((await linhas(c.ig)).length, o.sai ? 0 : 1)
+        }
+      })
+
+      it('a pergunta que já estava aberta segue com as respostas dela; o "Continua com ..." dado cedo não esconde a da posse', async () => {
+        const c = await igrejaCom('ParcialAberta')
+        const ata = await ataNova(c, [{ cargo: 'Presidente', nome: ADAO }], { posseEm: -5 })
+        const antes = await pendencias(c.ig)
+        const parcial = await mandarAta(secretaria, c.ig, [{ ...linhaDe({ cargo: 'Presidente', nome: c.nome }, 30), substitui_id: await linhaAtual(c.ig, 'Presidente') }], true, { recompoe_id: ata })
+        assert.deepEqual(await pendencias(c.ig), antes)
+        await continua(secretaria, antes[0].id)
+        await chegaAPosse(parcial)
+        await rotina()
+        assert.deepEqual((await linhas(c.ig)).map((l) => l.acerto), ['continua', null])
+        assert.deepEqual((await pendencias(c.ig)).map((d) => [d.documento_id, d.prazo]), [[parcial, somar(hoje, 7)]])
+      })
+
+      it('no dia, com outra pergunta aberta: é a mesma pendência, com a posse mais nova e o prazo que vence antes', async () => {
+        const c = await igrejaCom('ParcialJunta')
+        const ata = await ataNova(c, [{ cargo: 'Presidente', nome: ADAO }], { posseEm: -5 })
+        const [antes] = await pendencias(c.ig)
+        const parcial = await mandarAta(secretaria, c.ig, [{ ...linhaDe({ cargo: 'Presidente', nome: c.nome }, 30), substitui_id: await linhaAtual(c.ig, 'Presidente') }], true, { recompoe_id: ata })
+        await chegaAPosse(parcial)
+        await rotina()
+        assert.deepEqual((await pendencias(c.ig)).map((d) => [d.id, d.documento_id, d.eleito, d.posse, d.prazo]), [[antes.id, parcial, c.nome, hoje, antes.prazo]])
+      })
+
+      it('a igreja trocou o presidente enquanto a ata esperava: no dia, a pergunta é sobre quem tem o acesso agora, e ele não muda sozinho', async () => {
+        const c = await cenario('ParcialTroca', { posseEm: 30 })
+        const outro = await ministro('outro.parcial@quem-preside.local', 'Presidente Fictício do Intervalo', c.ig)
+        await presidir(c.pastor, c.ig, false)
+        await presidir(outro, c.ig, true)
+        await chegaAPosse(c.parcial)
+        await rotina()
+        assert.deepEqual(await quemPreside(c.ig), ['Presidente Fictício do Intervalo'])
+        assert.deepEqual((await pendencias(c.ig)).map((d) => [d.eleito, d.quem_tem]), [[c.nome, 'Presidente Fictício do Intervalo']])
+      })
+
+      /** A ata com dois cargos de presidente, os dois de quem tem o acesso, e o eleito já tesoureiro dela. */
+      const doisCargos = async (rotulo: string) => {
+        const c = await igrejaCom(rotulo)
+        const novo = await ministro(`novo.${rotulo.toLowerCase()}@quem-preside.local`, `Eleito Fictício ${rotulo}`, c.ig)
+        const meu = { pessoa_id: pessoa[c.pastor] }
+        const ata = await mandarAta(secretaria, c.ig, [{ cargo: 'Presidente', ...meu }, { cargo: 'Presidente da Diretoria', ...meu }, { cargo: 'Tesoureiro', pessoa_id: pessoa[novo] }].map((l) => linhaDe(l, -100)), true)
+        const eleger = async (eleitos: Linha[]) => {
+          const membros: Membro[] = []
+          for (const l of eleitos) membros.push({ ...linhaDe(l, 30), substitui_id: await linhaAtual(c.ig, l.cargo) })
+          return mandarAta(secretaria, c.ig, membros, true, { recompoe_id: ata })
+        }
+        return { ...c, novo, eleger }
+      }
+
+      it('no dia, quem tomou posse já tem o acesso: nada abre; se ainda não tem, abre', async () => {
+        for (const marcou of [true, false]) {
+          const c = await doisCargos(`ParcialPronto${marcou}`)
+          const parcial = await c.eleger([{ cargo: 'Presidente', pessoa_id: pessoa[c.novo] }])
+          assert.equal(await espera(parcial), somar(hoje, 30))
+          if (marcou) {
+            await presidir(c.pastor, c.ig, false)
+            await presidir(c.novo, c.ig, true)
+          }
+          await chegaAPosse(parcial)
+          assert.equal(await rotina(), 1)
+          assert.equal((await linhas(c.ig)).length, marcou ? 0 : 1)
+        }
+      })
+
+      it('dois presidentes eleitos, quem tem o acesso e outro: a pergunta abre no dia', async () => {
+        const c = await doisCargos('ParcialDois')
+        const parcial = await c.eleger([{ cargo: 'Presidente', pessoa_id: pessoa[c.pastor] }, { cargo: 'Presidente da Diretoria', nome: ADAO }])
+        assert.deepEqual(await linhas(c.ig), [])
+        await chegaAPosse(parcial)
+        await rotina()
+        assert.equal((await pendencias(c.ig)).length, 1)
+      })
+
+      it('a igreja ficou sem ninguém com o acesso: nada abre, como na R4a', async () => {
+        const c = await cenario('ParcialVazia', { posseEm: 30 })
+        await presidir(c.pastor, c.ig, false)
+        await chegaAPosse(c.parcial)
+        assert.equal(await rotina(), 1)
+        assert.deepEqual(await linhas(c.ig), [])
+      })
+
+      it('a parcial arquivada, a ata dela arquivada ou vencida, e outra ata da diretoria toda em vigor: nada abre no dia', async () => {
+        const casos: [string, number, (c: { ig: string; ata: string; parcial: string; pastor: string }) => Promise<unknown>][] = [
+          ['Arquivada', 0, (c) => db.query('update public.igreja_documentos set arquivado_em = now() where id = $1', [c.parcial])],
+          ['AtaArquivada', 1, (c) => db.query('update public.igreja_documentos set arquivado_em = now() where id = $1', [c.ata])],
+          ['AtaVencida', 1, (c) => db.query('update public.igreja_documentos set valido_ate = $2 where id = $1', [c.ata, somar(hoje, -1)])],
+          ['OutraAta', 1, (c) => ataNova(c, [{ cargo: 'Presidente', pessoa_id: pessoa[c.pastor] }])],
+        ]
+        for (const [rotulo, conferidas, mudar] of casos) {
+          const c = await cenario(`Parcial${rotulo}`, { posseEm: 30 })
+          await mudar(c)
+          await chegaAPosse(c.parcial)
+          assert.equal(await rotina(), conferidas, rotulo)
+          assert.deepEqual(await linhas(c.ig), [], rotulo)
+          assert.equal(await rotina(), 0, rotulo)
+        }
+      })
+
+      it('a outra ata que ainda não está em vigor não atrapalha: a parcial abre no dia dela', async () => {
+        const c = await cenario('ParcialProxima', { posseEm: 30 })
+        await ataNova(c, [{ cargo: 'Presidente', pessoa_id: pessoa[c.pastor] }], { posseEm: 60 })
+        await chegaAPosse(c.parcial)
+        await rotina()
+        assert.deepEqual((await pendencias(c.ig)).map((d) => d.documento_id), [c.parcial])
+      })
+
+      it('a pergunta aberta antes desta mudança, com a posse por vir, fica como está: a mesma, com o mesmo prazo, e a rotina não mexe nela', async () => {
+        const daqui = { db, secretaria, presidencia, tesouraria }
+        db = await criarBanco({ antesDe: MIGRACAO_261 })
+        try {
+          await criarAsPessoas()
+          const c = await cenario('ParcialDeAntes', { posseEm: 30 })
+          const antes = await pendencias(c.ig)
+          assert.deepEqual(antes.map((d) => [d.posse, d.prazo]), [[somar(hoje, 30), somar(hoje, 37)]])
+          await aplicarMigracao(db, MIGRACAO_261)
+          assert.equal(await rotina(), 0)
+          assert.deepEqual(await pendencias(c.ig), antes)
+          assert.equal(await espera(c.parcial), null)
+          await continua(secretaria, antes[0].id)
+          assert.deepEqual(await pendencias(c.ig), [])
+        } finally {
+          await db.close()
+          ;({ db, secretaria, presidencia, tesouraria } = daqui)
+        }
+      })
+
+      it('conferir a parcial na posse é só do banco: não se chama de fora', async () => {
+        const c = await cenario('ParcialFora', { posseEm: 30 })
+        for (const quem of [secretaria, c.pastor, null]) {
+          await assert.rejects(chamar(quem, 'select interno.conferir_parcial_na_posse(d) from public.igreja_documentos d where d.id = $1', [c.parcial]), erroComCodigo('42501'))
+        }
       })
     })
 
