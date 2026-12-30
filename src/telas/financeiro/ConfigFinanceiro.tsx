@@ -29,8 +29,9 @@ import {
 import { buscarConfigFinanceiro, salvarConfigFinanceiro } from '../../dados/financeiro'
 import { informarAssembleiaDosValores } from '../../dados/liberacao'
 import { useCarregar } from '../../estado/useCarregar'
-import { useUmaVez } from '../../estado/useUmaVez'
+import { useFormularioUmaVez, useUmaVez } from '../../estado/useUmaVez'
 import { formatarData, hojeIso } from '../../utilitarios/formatos'
+import { semEnterSegurado } from '../../utilitarios/teclado'
 import { DICA_VALOR, lerValor, PADRAO_VALOR, valorParaCampo } from '../../utilitarios/valores'
 
 // As configurações do dinheiro: os valores da contribuição, a taxa de inscrição, os vencimentos e as contas e
@@ -322,6 +323,7 @@ function LancarValor({ aoLancar }: { aoLancar: (r: { erro: string | null }, text
 export function Vencimentos({ podeEditar }: { podeEditar: boolean }) {
   const [carga, recarregar] = useCarregar(buscarConfigFinanceiro)
   const [retorno, setRetorno] = useState<Retorno>({})
+  const [enviando, formulario] = useFormularioUmaVez()
   return (
     <section className="painel" id="vencimentos" aria-labelledby="titulo-vencimentos">
       <h2 id="titulo-vencimentos">Vencimentos</h2>
@@ -333,15 +335,15 @@ export function Vencimentos({ podeEditar }: { podeEditar: boolean }) {
         {(config) => (
           <form
             className="form-linha"
-            onSubmit={async (e) => {
-              e.preventDefault()
+            {...formulario(async (e) => {
               const dados = new FormData(e.currentTarget)
               const r = await salvarConfigFinanceiro({
                 dia_vencimento_mensal: Number(dados.get('mensal')),
                 dia_vencimento_anual: Number(dados.get('anual')),
               })
               setRetorno(r.erro !== null ? { erro: r.erro } : { sucesso: 'Vencimentos salvos.' })
-            }}
+              return r.erro === null
+            })}
           >
             <label className="campo-curto">
               Dia do mês (mensalidade)
@@ -355,7 +357,7 @@ export function Vencimentos({ podeEditar }: { podeEditar: boolean }) {
               Convocada a AGO de abril, a anuidade passa a vencer na data dela: o associado tem os dias do edital para pagar.
             </p>
             {podeEditar && (
-              <button type="submit" className="botao">
+              <button type="submit" className="botao" disabled={enviando}>
                 Salvar vencimentos
               </button>
             )}
@@ -642,11 +644,14 @@ export function ContasECategorias({ semTitulo = false }: { semTitulo?: boolean }
             <form
               className="form-linha"
               aria-label="Nova categoria"
-              onSubmit={async (e) => {
+              onKeyDown={semEnterSegurado}
+              onSubmit={(e) => {
                 e.preventDefault()
-                if (concluir(await criarCategoriaFinanceira(nomeCategoria, tipoCategoria), `Categoria "${nomeCategoria.trim()}" criada.`)) {
-                  setNomeCategoria('')
-                }
+                void umaVez(async () => {
+                  if (concluir(await criarCategoriaFinanceira(nomeCategoria, tipoCategoria), `Categoria "${nomeCategoria.trim()}" criada.`)) {
+                    setNomeCategoria('')
+                  }
+                })
               }}
             >
               <label>
@@ -660,7 +665,7 @@ export function ContasECategorias({ semTitulo = false }: { semTitulo?: boolean }
                   <option value="entrada">Entrada</option>
                 </select>
               </label>
-              <button type="submit" className="botao">
+              <button type="submit" className="botao" disabled={enviando}>
                 Adicionar
               </button>
             </form>
@@ -687,25 +692,22 @@ function AjustarSaldo({
 }) {
   const [valor, setValor] = useState(valorParaCampo(conta.saldo_inicial))
   const [desde, setDesde] = useState(conta.saldo_inicial_em)
-  const [enviando, umaVez] = useUmaVez()
+  const [enviando, formulario] = useFormularioUmaVez()
   return (
     <details className="acao-recolhida">
       <summary>Ajustar saldo inicial</summary>
       <form
         className="form-linha form-compacto"
         aria-label={`Ajustar o saldo inicial de ${conta.nome}`}
-        onSubmit={(e) => {
-          e.preventDefault()
-          void umaVez(async () => {
-            const numero = lerValor(valor)
-            if (numero === null) return concluir({ erro: `Saldo inicial inválido. ${DICA_VALOR}.` }, '')
-            if (numero < 0) return concluir({ erro: SALDO_NEGATIVO }, '')
-            concluir(
-              await alterarConta(conta.id, { nome: conta.nome, saldo_inicial: numero, saldo_inicial_em: desde }),
-              `Saldo inicial de "${conta.nome}" ajustado.`,
-            )
-          })
-        }}
+        {...formulario(async () => {
+          const numero = lerValor(valor)
+          if (numero === null) return concluir({ erro: `Saldo inicial inválido. ${DICA_VALOR}.` }, '')
+          if (numero < 0) return concluir({ erro: SALDO_NEGATIVO }, '')
+          return concluir(
+            await alterarConta(conta.id, { nome: conta.nome, saldo_inicial: numero, saldo_inicial_em: desde }),
+            `Saldo inicial de "${conta.nome}" ajustado.`,
+          )
+        })}
       >
         <label className="campo-curto">
           Saldo inicial (R$)

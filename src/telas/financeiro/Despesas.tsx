@@ -5,7 +5,7 @@ import { autorizarDespesa, despesasAutorizadasNoMes, despesasPorSituacao, type L
 import { ok } from '../../dados/cliente'
 import { formatarReais } from '../../dados/configuracoes'
 import { useCarregar } from '../../estado/useCarregar'
-import { useUmaVez } from '../../estado/useUmaVez'
+import { useFormularioUmaVez } from '../../estado/useUmaVez'
 import { formatarData, formatarDataDeInstante, hojeIso } from '../../utilitarios/formatos'
 import { LinkComprovante } from './comum'
 import { plural, type Concluir } from './util'
@@ -67,7 +67,7 @@ export function DespesasEsperando({ podeAutorizar, pessoaId, concluir }: { podeA
 function CartaoDespesa({ d, podeAutorizar, minha, concluir }: { d: LinhaCaixa; podeAutorizar: boolean; minha: boolean; concluir: Concluir }) {
   const [recusando, setRecusando] = useState(false)
   const [motivo, setMotivo] = useState('')
-  const [enviando, umaVez] = useUmaVez()
+  const [enviando, formulario, umaVez] = useFormularioUmaVez()
   const decide = podeAutorizar && !minha
   return (
     <li className="bloco fin-cartao-despesa" aria-label={`Despesa: ${d.descricao}`}>
@@ -102,10 +102,7 @@ function CartaoDespesa({ d, podeAutorizar, minha, concluir }: { d: LinhaCaixa; p
             <form
               className="form-linha form-compacto"
               aria-label={`Recusar a despesa ${d.descricao}`}
-              onSubmit={(e) => {
-                e.preventDefault()
-                void umaVez(async () => concluir(await autorizarDespesa(d.id, false, motivo), `Despesa recusada: ${d.descricao}.`))
-              }}
+              {...formulario(async () => concluir(await autorizarDespesa(d.id, false, motivo), `Despesa recusada: ${d.descricao}.`))}
             >
               <label>
                 Motivo *

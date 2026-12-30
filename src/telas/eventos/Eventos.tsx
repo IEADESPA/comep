@@ -41,6 +41,7 @@ import { useUmaVez } from '../../estado/useUmaVez'
 import { doCampoDataHora, paraCampoDataHora } from '../../utilitarios/encontros'
 import { formatarDataHora, hojeIso } from '../../utilitarios/formatos'
 import { podeLigarAoEvento } from '../../utilitarios/ligarAoEvento'
+import { semEnterSegurado } from '../../utilitarios/teclado'
 import { DICA_VALOR, lerValor, PADRAO_VALOR, valorParaCampo } from '../../utilitarios/valores'
 
 type Retorno = { sucesso?: string; erro?: string }
@@ -831,6 +832,7 @@ function LancarNoEvento({
     <form
       className="evento-lancar"
       aria-label="Lançar no evento"
+      onKeyDown={semEnterSegurado}
       onSubmit={(ev) => {
         ev.preventDefault()
         const numero = lerValor(valor)

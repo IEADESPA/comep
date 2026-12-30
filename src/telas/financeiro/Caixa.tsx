@@ -26,10 +26,11 @@ import { formatarReais } from '../../dados/configuracoes'
 import { NINGUEM_DESFAZ_O_PROPRIO, painelModelos } from '../../dados/credencial'
 import { idsDasMinhasPagas } from '../../dados/financeiro'
 import { useCarregar } from '../../estado/useCarregar'
-import { useUmaVez } from '../../estado/useUmaVez'
+import { useFormularioUmaVez, useUmaVez } from '../../estado/useUmaVez'
 import { avisoDoMotivo } from '../../utilitarios/avisosDaMensalidade'
 import { formatarData, hojeIso } from '../../utilitarios/formatos'
 import { prepararComprovante } from '../../utilitarios/imagens'
+import { semEnterSegurado } from '../../utilitarios/teclado'
 import { DICA_VALOR, lerValor, PADRAO_VALOR } from '../../utilitarios/valores'
 import { ContasECategorias } from './ConfigFinanceiro'
 import { LinkComprovante, Valor } from './comum'
@@ -422,7 +423,7 @@ function LinhaDoExtrato({
   somenteLeitura: boolean
 }) {
   const [motivo, setMotivo] = useState('')
-  const [enviando, umaVez] = useUmaVez()
+  const [enviando, formulario] = useFormularioUmaVez()
   const idAvisoMotivo = useId()
   const lc = l.linha
   const desfeito = lc !== null && ['cancelado', 'recusado'].includes(lc.situacao)
@@ -475,10 +476,7 @@ function LinhaDoExtrato({
           <summary>Cancelar lançamento</summary>
           <form
             className="form-linha form-compacto"
-            onSubmit={(e) => {
-              e.preventDefault()
-              void umaVez(async () => concluir(await cancelarLancamento(lc.id, motivo), volta ? `Lançamento cancelado. ${volta}` : 'Lançamento cancelado.'))
-            }}
+            {...formulario(async () => concluir(await cancelarLancamento(lc.id, motivo), volta ? `Lançamento cancelado. ${volta}` : 'Lançamento cancelado.'))}
           >
             {volta && <span className="detalhe">{volta}</span>}
             {avisoMotivo && (
@@ -549,6 +547,7 @@ function NovoLancamento({
     <section className="bloco fin-form" aria-labelledby="titulo-novo-lancamento">
       <h2 id="titulo-novo-lancamento">{entrada ? 'Nova entrada' : 'Nova despesa'}</h2>
       <form
+        onKeyDown={semEnterSegurado}
         onSubmit={(e) => {
           e.preventDefault()
           void umaVez(enviar)
@@ -624,12 +623,17 @@ function FormTransferencia({ contas, concluir }: { contas: SaldoConta[]; conclui
     <section className="bloco fin-form" aria-labelledby="titulo-transferencia">
       <h2 id="titulo-transferencia">Transferência entre contas</h2>
       <form
+        onKeyDown={semEnterSegurado}
         onSubmit={(e) => {
           e.preventDefault()
           void umaVez(async () => {
             const numero = lerValor(valor)
             if (numero === null || numero <= 0) return concluir({ erro: `Valor inválido. ${DICA_VALOR}.` }, '')
-            concluir(await transferir(origem, destino, data, numero, descricao), 'Transferência registrada.')
+            // registrada, sai do formulário: outra igual, só digitando de novo (#260)
+            if (concluir(await transferir(origem, destino, data, numero, descricao), 'Transferência registrada.')) {
+              setValor('')
+              setDescricao('')
+            }
           })
         }}
       >
