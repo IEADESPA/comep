@@ -65,7 +65,7 @@ type Cenario = {
 }
 
 /** A migração da espera pela posse na eleição parcial (#261). */
-const MIGRACAO_261 = '20261229110000'
+const MIGRACAO_261 = '20261228210000'
 const COMO = 'Liguei para a igreja e conferi a ata: ele continua presidindo.'
 
 describe('#160: a dúvida sobre quem preside a igreja vira pendência da secretaria', () => {
