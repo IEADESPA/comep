@@ -1133,17 +1133,6 @@ describe('#160: a dúvida sobre quem preside a igreja vira pendência da secreta
         assert.deepEqual((await pendencias(c.ig)).map((d) => [d.id, d.documento_id, d.eleito, d.posse, d.prazo]), [[antes.id, parcial, c.nome, hoje, antes.prazo]])
       })
 
-      it('a igreja trocou o presidente enquanto a ata esperava: no dia, a pergunta é sobre quem tem o acesso agora, e ele não muda sozinho', async () => {
-        const c = await cenario('ParcialTroca', { posseEm: 30 })
-        const outro = await ministro('outro.parcial@quem-preside.local', 'Presidente Fictício do Intervalo', c.ig)
-        await presidir(c.pastor, c.ig, false)
-        await presidir(outro, c.ig, true)
-        await chegaAPosse(c.parcial)
-        await rotina()
-        assert.deepEqual(await quemPreside(c.ig), ['Presidente Fictício do Intervalo'])
-        assert.deepEqual((await pendencias(c.ig)).map((d) => [d.eleito, d.quem_tem]), [[c.nome, 'Presidente Fictício do Intervalo']])
-      })
-
       /** A ata com dois cargos de presidente, os dois de quem tem o acesso, e o eleito já tesoureiro dela. */
       const doisCargos = async (rotulo: string) => {
         const c = await igrejaCom(rotulo)
@@ -1182,12 +1171,34 @@ describe('#160: a dúvida sobre quem preside a igreja vira pendência da secreta
         assert.equal((await pendencias(c.ig)).length, 1)
       })
 
-      it('a igreja ficou sem ninguém com o acesso: nada abre, como na R4a', async () => {
-        const c = await cenario('ParcialVazia', { posseEm: 30 })
-        await presidir(c.pastor, c.ig, false)
-        await chegaAPosse(c.parcial)
-        assert.equal(await rotina(), 1)
-        assert.deepEqual(await linhas(c.ig), [])
+      // refeita no dia, a conta diria que o acesso passa ao eleito ligado ao cadastro, ou que sai de quem o tem: nenhum dos dois acontece
+      it('a igreja trocou o presidente enquanto a ata esperava: no dia, a pergunta é sobre quem tem o acesso agora, e ele não muda sozinho', async () => {
+        for (const ligado of [true, false]) {
+          const c = await doisCargos(`ParcialTroca${ligado}`)
+          const parcial = await c.eleger([ligado ? { cargo: 'Presidente', pessoa_id: pessoa[c.novo] } : { cargo: 'Presidente', nome: ADAO }])
+          const outro = await ministro(`outro.parcial${ligado}@quem-preside.local`, 'Carlos Pereira de Mentira', c.ig)
+          // o segundo cargo de presidente também saiu: quem tinha o acesso deixou a diretoria
+          await db.query("update public.igreja_diretoria set encerrado_em = $2 where igreja_id = $1 and cargo = 'Presidente da Diretoria'", [c.ig, somar(hoje, -1)])
+          await presidir(c.pastor, c.ig, false)
+          await presidir(outro, c.ig, true)
+          await chegaAPosse(parcial)
+          assert.equal((await um<{ e: string }>("select interno.acesso_na_parcial(d, false) ->> 'efeito' as e from public.igreja_documentos d where id = $1", [parcial])).e, ligado ? 'passa' : 'sai')
+          await rotina()
+          assert.deepEqual(await quemPreside(c.ig), ['Carlos Pereira de Mentira'])
+          assert.deepEqual((await pendencias(c.ig)).map((d) => [d.eleito, d.quem_tem]), [[ligado ? `Eleito Fictício ParcialTroca${ligado}` : ADAO, 'Carlos Pereira de Mentira']])
+        }
+      })
+
+      it('a igreja ficou sem ninguém com o acesso: nada abre, como na R4a, e o eleito ligado ao cadastro não o recebe sozinho', async () => {
+        for (const ligado of [true, false]) {
+          const c = await doisCargos(`ParcialVazia${ligado}`)
+          const parcial = await c.eleger([ligado ? { cargo: 'Presidente', pessoa_id: pessoa[c.novo] } : { cargo: 'Presidente', nome: ADAO }])
+          await presidir(c.pastor, c.ig, false)
+          await chegaAPosse(parcial)
+          assert.equal(await rotina(), 1)
+          assert.deepEqual(await linhas(c.ig), [])
+          assert.deepEqual(await quemPreside(c.ig), [])
+        }
       })
 
       it('a parcial arquivada, a ata dela arquivada ou vencida, e outra ata da diretoria toda em vigor: nada abre no dia', async () => {
