@@ -70,6 +70,13 @@ describe('confirmar na própria linha: recusado, o foco vai para o botão que ab
   const esperar = async () => {
     for (let i = 0; i < 60; i++) await andar()
   }
+  /** O meio do envio. No navegador, o autoFocus não pega o botão desligado; a tela de mentira só tira o foco dele no desenho seguinte. */
+  const desligar = async () => {
+    await andar()
+    tela.redesenhar()
+    await andar()
+    assert.equal(tela.foco, null, 'no meio do envio, o botão está desligado')
+  }
 
   before(async () => {
     m = await montar<Modulo>(
@@ -110,6 +117,7 @@ describe('confirmar na própria linha: recusado, o foco vai para o botão que ab
       const caminho = new URL(String(endereco)).pathname.replace('/rest/v1/', '')
       if (GRAVAM.test(caminho) || init?.method === 'PATCH') {
         envios++
+        for (let i = 0; i < 5; i++) await andar()
         return Response.json({ code: 'P0001', message: 'O banco recusou (de mentira).' }, { status: 400 })
       }
       return Response.json(leituras[caminho] ?? [])
@@ -132,6 +140,7 @@ describe('confirmar na própria linha: recusado, o foco vai para o botão que ab
       tela.tocar(tela.botao(abre))
       await andar()
       tela.tocar(tela.botao(confirma))
+      await desligar()
       await esperar()
       assert.equal(envios, 1)
       assert.equal(tela.foco, abre)
@@ -154,11 +163,7 @@ describe('confirmar na própria linha: recusado, o foco vai para o botão que ab
       comoTocar(tela.botao('Tirar'))
       await andar()
       comoTocar(tela.botao('Confirmar — tirar'))
-      await andar()
-      // o autoFocus não pega o botão desligado, no navegador; a tela de mentira só tira o foco dele no desenho seguinte
-      tela.redesenhar()
-      await andar()
-      assert.equal(tela.foco, null, 'no meio do envio, o botão está desligado')
+      await desligar()
     }
     async function banco(resposta: 'aceita' | 'recusa') {
       responder(resposta === 'aceita')
