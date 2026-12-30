@@ -499,12 +499,12 @@ describe('o acesso de presidente da igreja ao aceitar a eleição parcial (N16 d
       'O acesso de presidente da igreja continua com Pessoa Fictícia Antiga: pela ata, não dá para saber se quem preside a igreja mudou. Se mudou, marque o novo presidente na ficha do ministro.',
     ])
   })
-  it('na dúvida com a posse por vir (#261): marcar o novo presidente só a partir dela; no dia, a frase de sempre', () => {
-    const duvida = [{ efeito: 'duvida' as const, de: 'Pessoa Fictícia Antiga', para: 'Pessoa Fictícia Eleita' }]
-    assert.deepEqual(frasesDoAcesso(duvida, '2027-01-20', '2027-01-19'), [
+  it('na dúvida com a posse por vir (#261): marcar o novo presidente só a partir do dia que o banco vai esperar; sem ele, a frase de sempre', () => {
+    const duvida = { efeito: 'duvida' as const, de: 'Pessoa Fictícia Antiga', para: 'Pessoa Fictícia Eleita' }
+    assert.deepEqual(frasesDoAcesso([{ ...duvida, posse_por_vir: '2027-01-20' }]), [
       'O acesso de presidente da igreja continua com Pessoa Fictícia Antiga: pela ata, não dá para saber se quem preside a igreja vai mudar na posse, em 20/01/2027. Se mudar, marque o novo presidente na ficha do ministro a partir desse dia.',
     ])
-    for (const posse of ['2027-01-19', '', null]) assert.deepEqual(frasesDoAcesso(duvida, posse, '2027-01-19'), frasesDoAcesso(duvida))
+    assert.match(frasesDoAcesso([duvida])[0], /mudou\. Se mudou, marque o novo presidente na ficha do ministro\.$/)
   })
   it('a parcial de outro cargo: nada sobre o acesso', () => {
     assert.deepEqual(frasesDoAcesso([]), [])
