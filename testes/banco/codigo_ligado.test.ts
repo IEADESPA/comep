@@ -95,6 +95,9 @@ describe('"Tenho um código": a secretaria liga antes, a pessoa só digita', () 
     chamar<Preparo>(quem, 'select public.preparar_ligacao($1, $2, $3, $4, $5) as v', cadastro, conta, conferidas, confirmo, emMaos)
   const historia = (cadastro: string | null, quem: string | null = secretaria) =>
     chamar<{ so_presidencia: boolean; ficha_impede: string[]; ligacoes: Ligacao[] }>(quem, 'select public.ligacoes_da_ficha($1) as v', cadastro)
+  /** O código seguinte sai um dia depois: numa máquina rápida, dois saíam no mesmo milissegundo, e a ordem era sorteada (#256). */
+  const passarUmDia = (cadastro: string) =>
+    db.query("update public.ligacoes_cadastro set criado_em = criado_em - interval '1 day' where pessoa_id = $1", [cadastro])
   const arquivado = (ligacao: string | null, quem: string | null = secretaria) => chamar<Arquivado>(quem, 'select public.cadastro_arquivado($1) as v', ligacao)
   const usar = (login: string | null, codigo: string | null) => chamar<Uso>(login, 'select public.usar_codigo_ligado($1) as v', codigo)
   const desistir = (ligacao: string | null, quem: string | null = secretaria) =>
@@ -595,6 +598,7 @@ describe('"Tenho um código": a secretaria liga antes, a pessoa só digita', () 
       const c = await caso()
       await db.query("update public.pessoas set telefone = '(94) 90000-3344' where id = $1", [c.cadastro])
       for (const emMaos of [false, true]) {
+        await passarUmDia(c.cadastro)
         const r = await prepararInteiro(c.cadastro, c.conta, [], true, emMaos)
         assert.equal(r.situacao, 'pronta')
         assert.equal(r.expira_em, (await historia(c.cadastro)).ligacoes[0].expira_em)
@@ -607,9 +611,8 @@ describe('"Tenho um código": a secretaria liga antes, a pessoa só digita', () 
     it('cada passo com quem e quando: trocada, desistida, vencida, esperando e ligada', async () => {
       const c = await caso()
       const estados = async () => (await historia(c.cadastro)).ligacoes.map((l) => l.estado)
-      // cada código sai um dia depois do anterior: numa máquina rápida, dois saíam no mesmo milissegundo, e a ordem era sorteada (#256)
       const prepararNoDiaSeguinte = async (...p: Parameters<typeof preparar>) => {
-        await db.query("update public.ligacoes_cadastro set criado_em = criado_em - interval '1 day' where pessoa_id = $1", [c.cadastro])
+        await passarUmDia(c.cadastro)
         return preparar(...p)
       }
       assert.deepEqual(await estados(), [])
