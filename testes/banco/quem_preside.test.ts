@@ -1263,6 +1263,8 @@ describe('#160: a dúvida sobre quem preside a igreja vira pendência da secreta
           assert.deepEqual([await espera(c.parcial), await espera(corrigida)], [somar(hoje, 30), somar(hoje, 45)], cargo)
           assert.deepEqual(await linhas(c.ig), [])
           for (const [doc, dias] of [[c.parcial, 30], [corrigida, 45]] as const) {
+            // para a segunda, a primeira também já tem 15 dias
+            if (doc === corrigida) await chegaAPosse(c.parcial, 15)
             await chegaAPosse(doc, dias)
             assert.equal(await rotina(), 1, cargo)
             const [d, ...resto] = await pendencias(c.ig)
@@ -1276,7 +1278,7 @@ describe('#160: a dúvida sobre quem preside a igreja vira pendência da secreta
       it('duas parciais esperando na mesma igreja, de cargos diferentes: cada uma no seu dia; no mesmo dia, uma pergunta só', async () => {
         for (const juntas of [false, true]) {
           const c = await igrejaCom(`ParcialDuas${juntas}`)
-          const ata = await mandarAta(secretaria, c.ig, [{ cargo: 'Presidente', pessoa_id: pessoa[c.pastor] }, { cargo: 'Pastor titular', nome: c.nome }].map((l) => linhaDe(l, -100)), true)
+          const ata = await mandarAta(secretaria, c.ig, [{ cargo: 'Presidente', nome: c.nome }, { cargo: 'Pastor titular', nome: c.nome }].map((l) => linhaDe(l, -100)), true)
           const eleger = async (cargo: string, nome: string, posseEm: number) =>
             mandarAta(secretaria, c.ig, [{ ...linhaDe({ cargo, nome }, posseEm), substitui_id: await linhaAtual(c.ig, cargo) }], true, { recompoe_id: ata })
           const primeira = await eleger('Presidente', ADAO, 30)

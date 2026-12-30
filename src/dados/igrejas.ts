@@ -210,9 +210,10 @@ export async function conferirDocumentoIgreja(id: string, aceito: boolean, motiv
 /**
  * O que a conferência da eleição parcial faz com o acesso de presidente da igreja (N16 da #147): passa ao eleito, quem
  * preside o deixa (o eleito não é associado) ou, na dúvida, continua com quem tem. O banco decide, com a mesma função
- * da conferência; só a secretaria e a presidência leem. A parcial de outro cargo não traz nada.
+ * da conferência; só a secretaria e a presidência leem. A parcial de outro cargo não traz nada. `posse_por_vir`: na dúvida
+ * com a posse ainda por vir, o dia em que o banco abre a pergunta "Quem preside a igreja?" (#261).
  */
-export type AcessoNaParcial = { efeito: 'passa' | 'sai' | 'duvida'; de: string | null; para: string }
+export type AcessoNaParcial = { efeito: 'passa' | 'sai' | 'duvida'; de: string | null; para: string; posse_por_vir?: string }
 
 export async function acessoAoAceitarParcial(id: string): Promise<Resultado<AcessoNaParcial[]>> {
   const { data, error } = await cliente().rpc('acesso_ao_aceitar_parcial', { p_id: id })

@@ -448,7 +448,7 @@ function ConferirParcial({
     saem.map(({ e, saiu }) => ({ nome: e.nome, inicio: e.inicio, saiu: saiu?.nome })),
     posse,
   )
-  const frasesDeAcesso = frasesDoAcesso(acesso, posse)
+  const frasesDeAcesso = frasesDoAcesso(acesso)
   const validade =
     comoFica.validade < fimDaDiretoria
       ? `A diretoria passa a valer só até ${formatarData(comoFica.validade)}: é o menor mandato.`

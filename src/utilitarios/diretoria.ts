@@ -199,16 +199,16 @@ export function ehCargoDePresidente(cargo: string): boolean {
 /**
  * O que a conferência da eleição parcial faz com o acesso de presidente da igreja, dito antes de aceitar (N16 da
  * #147). Quem decide é o banco (interno.acesso_na_parcial, a mesma função da conferência); aqui, só as frases. Na dúvida
- * com a posse por vir, a pergunta "Quem preside a igreja?" só abre no dia dela (#261): antes, não há o que marcar.
+ * com a posse por vir, a pergunta "Quem preside a igreja?" só abre no dia dela, que o banco diz (#261): antes, não há o que marcar.
  */
-export function frasesDoAcesso(acessos: AcessoNaParcial[], posse: string | null = null, hoje = hojeIso()): string[] {
+export function frasesDoAcesso(acessos: AcessoNaParcial[]): string[] {
   return acessos.map((a) =>
     a.efeito === 'passa'
       ? `O acesso de presidente da igreja passa ${a.de ? `de ${a.de} ` : ''}para ${a.para}.`
       : a.efeito === 'sai'
         ? `${a.de} deixa o acesso de presidente da igreja, e a igreja fica sem esse acesso até ${a.para} se associar ao COMEP.`
-        : posse && posse > hoje
-          ? `O acesso de presidente da igreja continua com ${a.de}: pela ata, não dá para saber se quem preside a igreja vai mudar na posse, em ${formatarData(posse)}. Se mudar, marque o novo presidente na ficha do ministro a partir desse dia.`
+        : a.posse_por_vir
+          ? `O acesso de presidente da igreja continua com ${a.de}: pela ata, não dá para saber se quem preside a igreja vai mudar na posse, em ${formatarData(a.posse_por_vir)}. Se mudar, marque o novo presidente na ficha do ministro a partir desse dia.`
           : `O acesso de presidente da igreja continua com ${a.de}: pela ata, não dá para saber se quem preside a igreja mudou. Se mudou, marque o novo presidente na ficha do ministro.`,
   )
 }
