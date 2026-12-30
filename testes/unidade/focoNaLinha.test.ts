@@ -155,6 +155,9 @@ describe('confirmar na própria linha: recusado, o foco vai para o botão que ab
       await andar()
       comoTocar(tela.botao('Confirmar — tirar'))
       await andar()
+      // o autoFocus não pega o botão desligado, no navegador; a tela de mentira só tira o foco dele no desenho seguinte
+      tela.redesenhar()
+      await andar()
       assert.equal(tela.foco, null, 'no meio do envio, o botão está desligado')
     }
     async function banco(resposta: 'aceita' | 'recusa') {

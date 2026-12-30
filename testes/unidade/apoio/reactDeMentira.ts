@@ -228,7 +228,7 @@ export function montarTela(raiz: unknown) {
       nos = agora
       for (const n of agora) {
         if (n.props.ref) (n.props.ref as { current: unknown }).current = { focus: () => void (focavel(n) && (foco = n.lugar)), scrollIntoView: () => void rolagens.push(`até ${texto(n)}`), querySelector: () => null, click: () => clicarPeloRef(n), showModal() {}, close() {}, addEventListener: escutaEm(n.lugar), ...naPagina(n) }
-        if (n.props.autoFocus && focavel(n) && !antes.has(n.lugar)) foco = n.lugar
+        if (n.props.autoFocus && !antes.has(n.lugar)) foco = n.lugar
       }
       for (const instancia of ordem.values()) for (const efeito of instancia.efeitos.splice(0)) efeito()
     }
