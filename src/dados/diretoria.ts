@@ -75,3 +75,9 @@ export async function encerrarMandato(id: string, data: string, motivo: string, 
   const { error } = await cliente().rpc('encerrar_mandato', { p_id: id, p_data: data, p_motivo: motivo, p_encontro_id: encontroId })
   return error ? falha(error) : ok(null)
 }
+
+/** Encerrando este mandato nesta data, o COMEP fica sem ninguém na Presidência? A tela avisa antes de confirmar. */
+export async function ficaSemPresidencia(id: string, data: string): Promise<Resultado<boolean>> {
+  const { data: fica, error } = await cliente().rpc('fica_sem_presidencia', { p_mandato_id: id, p_data: data })
+  return error ? falha(error) : ok(fica as boolean)
+}

@@ -36,6 +36,7 @@ export const FUNCOES_DE_LEITURA: ReadonlySet<string> = new Set([
   'etapas_da_exclusao',
   'eventos_publicos',
   'faltas_dos_associados',
+  'fica_sem_presidencia',
   'fichas_das_igrejas',
   'fim_da_carga_inicial',
   'financas_do_evento',
