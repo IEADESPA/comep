@@ -1050,6 +1050,37 @@ describe('A mensalidade de R$ 0,00 isenta de verdade (#172)', () => {
       })
     })
 
+    // Os dois casos em que não dá para saber se o mês era devido: o que já venceu fica isento (coordenação, 31/12/2026)
+    describe('na dúvida, o mês que já venceu fica isento: o valor certo só cobra dali em diante', () => {
+      it('o R$ 0,00 errado veio primeiro, com um R$ 0,00 do ano anterior em vigor', async () => {
+        const m = await comeca([0, 0])
+        await m.lancar('nao_presidente', 'mensal', 0, '2026-04-01', '2026-03-21')
+        await m.preside('presidente', false, '2027-08-04')
+        assert.deepEqual(await m.madrugada('2027-08-05'), [7, 0])
+        await m.arquivar('mensal', '2027-04-01', '2027-10-14')
+        await m.lancar('nao_presidente', 'mensal', 20, '2027-04-01', '2027-10-14')
+        await m.madrugada('2027-10-15')
+        // setembro e outubro, já vencidos, não viram dívida para ninguém
+        assert.deepEqual(await m.cobrancas('presidente'), [...TODAS.slice(0, 5), ...mensais(MESES.slice(7), '20.00')])
+        assert.deepEqual(await m.cobrancas('demais'), mensais(MESES.slice(7), '20.00'))
+        assert.deepEqual(await m.madrugada('2027-10-16'), [0, 0])
+      })
+
+      it('o valor valia desde abril, e a correção o lança só desde junho, com o R$ 0,00 do ano anterior de novo', async () => {
+        const m = await comeca([20, 240])
+        await m.lancar('nao_presidente', 'mensal', 0, '2026-04-01', '2026-03-21')
+        await m.arquivar('mensal', '2027-04-01', '2027-08-04')
+        await m.lancar('nao_presidente', 'mensal', 0, '2027-04-01', '2027-08-04')
+        await m.madrugada('2027-08-05')
+        assert.deepEqual(await m.cobrancas('demais'), mensais(MESES.slice(0, 5), '20.00'))
+        await m.arquivar('mensal', '2026-04-01', '2027-10-14')
+        await m.lancar('nao_presidente', 'mensal', 0, '2026-04-01', '2027-10-14')
+        await m.lancar('nao_presidente', 'mensal', 20, '2027-06-01', '2027-10-14')
+        await m.madrugada('2027-10-15')
+        assert.deepEqual(await m.cobrancas('demais'), mensais([...MESES.slice(0, 5), ...MESES.slice(7)], '20.00'))
+      })
+    })
+
     // O outro lado: houve um valor maior que zero lançado em tempo, mas quem valia de verdade no vencimento era o R$ 0,00
     describe('o R$ 0,00 de verdade no vencimento, com um valor maior que zero antes dele: o lançado depois não cobra (#247)', () => {
       /** De 40,00 (quem preside) ao R$ 0,00 dos demais em agosto; em janeiro sobram só fevereiro e março, a R$ 20,00. */

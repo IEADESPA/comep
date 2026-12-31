@@ -255,16 +255,21 @@ describe('"Tenho um código" nas telas', () => {
       mostra('Já abriu uma conta no site?', 'Esta ficha é de quem foi desligado do COMEP.', 'a assembleia decide')
       naoMostra('Nenhuma conta achada', 'Achou', 'recebe conta')
       assert.equal(ultimo('contas_para_ligar'), undefined)
-      // o código de sempre continua, com o que ele faz (e o que não faz) por quem foi desligado
-      mostra('O código de primeiro acesso abre esta ficha antiga', 'não consegue pedir para voltar ao COMEP')
-      naoMostra('Nunca abriu uma conta?')
-      assert.equal(tela.botoes('Gerar código de primeiro acesso').length, 1)
+      // o de primeiro acesso também não sai: quem saiu volta pela assembleia (coordenação, 31/12/2026)
+      mostra('Ainda sem login')
+      naoMostra('Nunca abriu uma conta?', 'ficha antiga', 'Gerar código')
+      tela.desmontar()
+      // quem já tinha login continua com o código de nova senha: entra só para ver e baixar os próprios dados
+      associado.tem_login = true
+      await abrir('DetalheMinistro', 'acesso')
+      assert.equal(tela.botoes('Gerar código para nova senha').length, 1)
+      associado.tem_login = false
       tela.desmontar()
       associado.situacao = 'falecido'
       banco[`${RPC}/ligacoes_da_ficha`] = { so_presidencia: false, ficha_impede: ['ficha_falecido'], ligacoes: [] }
       await abrir('DetalheMinistro', 'acesso')
       mostra('Nenhuma conta se liga a ela.')
-      naoMostra('Nunca abriu uma conta?', 'ficha antiga')
+      naoMostra('Nunca abriu uma conta?', 'ficha antiga', 'Gerar código')
       tela.desmontar()
       // desligado com o código já mandado: só dá para desistir
       banco[`${RPC}/ligacoes_da_ficha`] = { so_presidencia: false, ficha_impede: ['ficha_desligado'], ligacoes: [ESPERANDO] }
