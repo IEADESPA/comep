@@ -116,6 +116,7 @@ const FORA_DO_ARQUIVO: Record<string, string> = {
   'evento_inscricoes.origem': CHAVE_TECNICA,
   'igreja_diretoria.acrescentado_em': 'quando a igreja escreveu o cargo na ata: dado da ata',
   'igreja_diretoria.conferido_em': 'a conferência da ata da igreja; entra o resultado dela',
+  'igreja_diretoria.decide_quem_preside': 'a fila de trabalho da secretaria: a ata deixou dúvida sobre quem preside; entram o cargo e o mandato',
   'igreja_diretoria.motivo_recusa': SO_A_SECRETARIA,
   'igreja_diretoria.ordem': 'a ordem dos cargos na ata: dado da ata',
   'igreja_editores.confirmou_estatuto': 'a declaração é de quem deu o acesso, não de quem recebeu',

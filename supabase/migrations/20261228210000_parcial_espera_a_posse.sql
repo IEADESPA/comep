@@ -7,12 +7,17 @@
 --
 -- Agora, com a posse por vir, a conferência só marca o dia em igreja_documentos.conferir_quem_preside_em (a coluna da #254), e a rotina
 -- da #254 (02h40 de Parauapebas) abre a pergunta nesse dia, com os 7 dias inteiros e com quem tem o acesso NESSE dia.
--- O acesso de presidente NUNCA muda pela rotina: o que na conferência passaria ou tiraria o acesso, nela vira pergunta.
+-- O acesso de presidente NUNCA muda pela rotina.
+--
+-- A conferência em dúvida também marca as linhas dos eleitos que a deixaram (igreja_diretoria.decide_quem_preside). Com a marca:
+--   * dois cargos que decidem, com posses diferentes na mesma parcial: a pergunta abre em cada posse;
+--   * a parcial que troca um eleito marcado (a posse corrigida, por exemplo) herda a dúvida, também depois do dia da primeira; a que só
+--     troca outro cargo dela, não.
 --
 -- No dia, só não abre em cinco casos: a parcial arquivada; a ata que ela recompõe arquivada ou vencida; outra ata da diretoria toda já em
 -- vigor; a igreja sem ninguém com o acesso (R4a da #160); quem tomou posse já com o acesso. Na dúvida, pergunta.
--- Não fica esperando a parcial que não deixou dúvida ao ser conferida, nem a que não abriria a pergunta na hora (R5 da #160: "Filho").
--- A que troca o eleito de outra que ainda espera (a posse corrigida, por exemplo) também espera, o dia dela.
+-- Não fica esperando a parcial que não deixou dúvida ao ser conferida, nem a que não abriria a pergunta na hora (R5 da #160: "Filho"); a
+-- frase dela, na tela e no aviso, não fala em dia nenhum.
 -- Não muda: a parcial com a posse de hoje ou já passada; a que passa ou tira o acesso (interno.efeitos_da_parcial já recusa conferir antes
 -- da posse). Nenhum dado existente muda: a pergunta que já estava aberta segue com o prazo e as respostas dela.
 -- A volta está no plano de volta do PR. O teste: testes/banco/quem_preside.test.ts.
@@ -20,6 +25,11 @@
 
 -- Com uma das tabelas ocupada, desiste em 5 s sem mudar nada, em vez de esperar segurando as outras pessoas; é só repetir
 set local lock_timeout = '5s';
+
+-- O eleito que deixou a dúvida sobre quem preside, marcado na conferência
+alter table public.igreja_diretoria add column decide_quem_preside boolean not null default false;
+comment on column public.igreja_diretoria.decide_quem_preside is
+  'A eleição parcial foi conferida em dúvida sobre quem preside a igreja por causa deste eleito (#261): a pergunta "Quem preside a igreja?" abre na posse dele, e a parcial que o trocar herda a dúvida.';
 
 
 -- ---------------------------------------------------------------------
@@ -33,11 +43,17 @@ set search_path = ''
 set timezone to 'America/Belem'
 as $$
 declare
+  -- as posses de hoje, e as de antes que a rotina perdeu; a volta desta migração chama a função antes do dia, e abre a que esperava
+  v_ate date := greatest(p_doc.conferir_quem_preside_em, current_date);
   v_principal public.igreja_documentos;
   v_atual uuid;                         -- quem tem o acesso de presidente da igreja hoje
-  v_mudanca jsonb;
+  v_eleito public.igreja_diretoria;
 begin
-  update public.igreja_documentos set conferir_quem_preside_em = null where id = p_doc.id;
+  -- a posse seguinte da mesma parcial espera o dia dela
+  update public.igreja_documentos
+  set conferir_quem_preside_em = (select min(e.inicio) from public.igreja_diretoria e
+                                  where e.documento_id = p_doc.id and e.arquivado_em is null and e.decide_quem_preside and e.inicio > v_ate)
+  where id = p_doc.id;
   select * into v_principal from public.igreja_documentos where id = p_doc.recompoe_id;
   -- a ata que ela recompõe já não vale, ou a de uma diretoria mais nova já está em vigor: esta não diz quem preside hoje
   if v_principal.situacao <> 'conferido' or v_principal.arquivado_em is not null or v_principal.valido_ate < current_date
@@ -59,32 +75,22 @@ begin
   if v_atual is null then
     return;
   end if;
-  v_mudanca := interno.acesso_na_parcial(p_doc, false);
-  -- Se o acesso passou a outro no intervalo, a conta de hoje pode não achar o cargo que deixou a dúvida ("Pastor titular", de quem tinha
-  -- o acesso): a pergunta é sobre o eleito que toma posse no dia esperado. Com mais de um, o do cargo com o nome de presidente; depois, o
-  -- do cargo de quem é ou foi ligado à igreja; por fim, a ordem da ata.
-  if (v_mudanca ->> 'posse')::date is distinct from p_doc.conferir_quem_preside_em then
-    select jsonb_build_object('de_id', v_atual, 'para_id', e.pessoa_id, 'para', e.nome, 'posse', e.inicio, 'cargo', e.cargo) into v_mudanca
-    from public.igreja_diretoria e join public.igreja_diretoria s on s.id = e.substitui_id
-    where e.documento_id = p_doc.id and e.arquivado_em is null
-    order by (e.inicio = p_doc.conferir_quem_preside_em) desc,
-      interno.cargo_de_presidente(s.cargo) desc,
-      exists (select 1 from public.vinculos_igreja v join public.pessoas p on p.id = v.pessoa_id
-              where v.igreja_id = p_doc.igreja_id and interno.linha_pode_ser_de(s.pessoa_id, s.nome, v.pessoa_id, p.nome, false)) desc,
-      e.ordem
-    limit 1;
-  end if;
-  -- o eleito já tem o acesso, e a parcial não traz outro presidente: não há o que perguntar
-  if (v_mudanca ->> 'para_id')::uuid = v_atual and not exists (
-       select 1 from public.igreja_diretoria e join public.igreja_diretoria s on s.id = e.substitui_id
-       where e.documento_id = p_doc.id and e.arquivado_em is null and interno.cargo_de_presidente(s.cargo)
-         and e.pessoa_id is distinct from v_atual) then
+  -- o eleito que toma posse: com mais de um, o do cargo com o nome de presidente; depois, o que ainda não tem o acesso; por fim, a ordem da ata
+  select e.* into v_eleito
+  from public.igreja_diretoria e join public.igreja_diretoria s on s.id = e.substitui_id
+  where e.documento_id = p_doc.id and e.arquivado_em is null and e.decide_quem_preside
+    and e.inicio between p_doc.conferir_quem_preside_em and v_ate
+  order by interno.cargo_de_presidente(s.cargo) desc, e.pessoa_id is not distinct from v_atual, e.ordem
+  limit 1;
+  -- o eleito já tem o acesso: não há o que perguntar
+  if not found or v_eleito.pessoa_id = v_atual then
     return;
   end if;
   -- a dúvida já foi decidida na conferência: sem recompoe_id, interno.abrir_duvida_quem_preside não refaz a conta da parcial, que hoje
   -- pode dizer que nada muda
   p_doc.recompoe_id := null;
-  perform interno.abrir_duvida_quem_preside(p_doc, v_mudanca || '{"efeito": "duvida"}');
+  perform interno.abrir_duvida_quem_preside(p_doc, jsonb_build_object(
+    'efeito', 'duvida', 'de_id', v_atual, 'para', v_eleito.nome, 'para_id', v_eleito.pessoa_id, 'cargo', v_eleito.cargo, 'posse', v_eleito.inicio));
 end;
 $$;
 comment on function interno.conferir_parcial_na_posse(public.igreja_documentos) is
@@ -152,37 +158,66 @@ comment on column public.igreja_documentos.conferir_quem_preside_em is
 
 
 -- ---------------------------------------------------------------------
--- 3. O que a conferência decide, com a dúvida da parcial que ainda espera
+-- 3. O que a conferência decide, e que eleitos deixam a dúvida
 -- ---------------------------------------------------------------------
--- A decisão de interno.acesso_na_parcial. Só quando ela não acha nada: a parcial que troca o eleito de outra que ainda espera a posse (a
--- data corrigida, por exemplo) herda a dúvida daquela, no dia dela. Sem isto, responder no dia da primeira escondia a segunda.
+-- A decisão de interno.acesso_na_parcial, com duas diferenças na dúvida:
+--   * a parcial que troca um eleito que deixou dúvida em outra (a posse corrigida, por exemplo) também a deixa. Sem isto, responder no dia
+--     da primeira escondia a segunda. A de antes desta migração não tem a marca: a pergunta dela diz qual é o eleito;
+--   * `linhas` são os eleitos que a deixam, e `espera`, a primeira posse deles ainda por vir. O eleito, o cargo e a posse são os da pergunta
+--     que abre primeiro. Sem `linhas`, a pergunta não abre (R5 da #160).
 create function interno.acesso_ao_conferir_parcial(p_doc public.igreja_documentos)
 returns jsonb
-language sql
+language plpgsql
 stable
 security definer
 set search_path = ''
 set timezone to 'America/Belem'
 as $$
-  select coalesce(interno.acesso_na_parcial(p_doc, false), (
-    select jsonb_build_object('efeito', 'duvida', 'de_id', v.pessoa_id, 'de', p.nome, 'para_id', e.pessoa_id, 'para', e.nome,
-                              'posse', e.inicio, 'cargo', e.cargo, 'herdada', true)
-    from public.igreja_diretoria e
-    join public.igreja_diretoria s on s.id = e.substitui_id
-    join public.igreja_documentos d on d.id = s.documento_id and d.recompoe_id is not null and d.arquivado_em is null
-                                   and d.conferir_quem_preside_em = s.inicio
-    join public.vinculos_igreja v on v.igreja_id = p_doc.igreja_id and v.pastor_presidente and v.fim is null and v.arquivado_em is null
-    join public.pessoas p on p.id = v.pessoa_id
-    where e.documento_id = p_doc.id and e.arquivado_em is null and e.inicio > current_date
-    order by e.ordem
-    limit 1));
+declare
+  v_mudanca jsonb := interno.acesso_na_parcial(p_doc, false);
+  v_nova boolean := v_mudanca is not null and interno.acesso_na_parcial(p_doc, true) is not null;
+  v_atual uuid;                         -- quem tem o acesso de presidente da igreja
+  v_nome text;
+  v_linhas uuid[];
+  v_espera date;
+  v_eleito public.igreja_diretoria;
+begin
+  if v_mudanca ->> 'efeito' in ('passa', 'sai') then
+    return v_mudanca;
+  end if;
+  select v.pessoa_id, p.nome into v_atual, v_nome
+  from public.vinculos_igreja v join public.pessoas p on p.id = v.pessoa_id
+  where v.igreja_id = p_doc.igreja_id and v.pastor_presidente and v.fim is null and v.arquivado_em is null
+  limit 1;
+  if v_atual is null then
+    return null;
+  end if;
+  -- a posse de hoje ou já passada antes da que vem; no mesmo dia, o cargo com o nome de presidente
+  select array_agg(e.id order by greatest(e.inicio, current_date), interno.cargo_de_presidente(s.cargo) desc, e.ordem),
+         min(e.inicio) filter (where e.inicio > current_date)
+    into v_linhas, v_espera
+  from public.igreja_diretoria e join public.igreja_diretoria s on s.id = e.substitui_id
+  where e.documento_id = p_doc.id and e.arquivado_em is null
+    and ((v_nova and (interno.cargo_de_presidente(s.cargo) or interno.linha_pode_ser_de(s.pessoa_id, s.nome, v_atual, v_nome, true)))
+      -- a dúvida herdada; se ele já tomou posse e tem o acesso, não há o que perguntar
+      or ((e.inicio > current_date or e.pessoa_id is distinct from v_atual)
+        and (s.decide_quem_preside or (s.substitui_id is not null and exists (
+              select 1 from public.duvidas_quem_preside q
+              where q.documento_id = s.documento_id and q.eleito_nome = s.nome and q.cargo = s.cargo)))));
+  if v_linhas is null then
+    return v_mudanca;
+  end if;
+  select * into v_eleito from public.igreja_diretoria where id = v_linhas[1];
+  return jsonb_build_object('efeito', 'duvida', 'de_id', v_atual, 'de', v_nome, 'para_id', v_eleito.pessoa_id, 'para', v_eleito.nome,
+                            'posse', v_eleito.inicio, 'cargo', v_eleito.cargo, 'linhas', v_linhas, 'espera', v_espera);
+end;
 $$;
 comment on function interno.acesso_ao_conferir_parcial(public.igreja_documentos) is
-  'O que a conferência da eleição parcial faz com o acesso de presidente da igreja: interno.acesso_na_parcial ou, sem ela, a dúvida da parcial que ainda espera a posse e tem o eleito trocado (#261).';
+  'O que a conferência da eleição parcial faz com o acesso de presidente da igreja: interno.acesso_na_parcial, mais a dúvida herdada da parcial que tem o eleito trocado; na dúvida, as linhas que a deixam e o dia a esperar (#261).';
 revoke all on function interno.acesso_ao_conferir_parcial(public.igreja_documentos) from public;
 
 -- A de 20261214120000, igual, com uma diferença: na dúvida com a posse por vir, o dia que a conferência vai esperar. A parcial pode ter
--- mais de uma posse, e a página de conferir mostrava a primeira delas.
+-- mais de uma posse, e a página de conferir mostrava a primeira delas. Quando nada vai abrir (R5), não há dia.
 create or replace function interno.acesso_ao_aceitar_parcial(p_id uuid)
 returns jsonb
 language plpgsql
@@ -208,8 +243,8 @@ begin
     return '[]'::jsonb;
   end if;
   return jsonb_build_array(jsonb_strip_nulls(jsonb_build_object('posse_por_vir',
-      case when v_mudanca ->> 'efeito' = 'duvida' and (v_mudanca ->> 'posse')::date > current_date then v_mudanca -> 'posse' end))
-    || (v_mudanca - 'de_id' - 'para_id' - 'posse' - 'cargo' - 'herdada'));
+      case when v_mudanca ? 'linhas' and (v_mudanca ->> 'posse')::date > current_date then v_mudanca -> 'posse' end))
+    || (v_mudanca - 'de_id' - 'para_id' - 'posse' - 'cargo' - 'linhas' - 'espera'));
 end;
 $$;
 
@@ -217,8 +252,8 @@ $$;
 -- ---------------------------------------------------------------------
 -- 4. A conferência da parcial em dúvida, com a posse por vir, marca o dia em vez de abrir a pergunta
 -- ---------------------------------------------------------------------
--- A de 20261221160000 (com o fuso de 20261228200000), igual, com duas diferenças: a dúvida da parcial que ainda espera, e a dúvida com a
--- posse por vir, com a frase dela no aviso.
+-- A de 20261221160000 (com o fuso de 20261228200000), igual, com duas diferenças: a decisão vem de
+-- interno.acesso_ao_conferir_parcial, e a dúvida marca as linhas e espera a posse que ainda vem, com a frase dela no aviso.
 create or replace function interno.efeitos_da_parcial(p_id uuid)
 returns void
 language plpgsql
@@ -280,18 +315,24 @@ begin
       and fim is null and arquivado_em is null;
     v_acesso := ' ' || (v_mudanca ->> 'de') || ' deixou o acesso de presidente da igreja, e a igreja fica sem esse acesso até '
       || (v_mudanca ->> 'para') || ' se associar ao COMEP.';
-  elsif v_mudanca ->> 'efeito' = 'duvida' and (v_mudanca ->> 'posse')::date > current_date then
-    -- #261: a pergunta espera o dia da posse; interno.conferir_quem_preside_na_posse a abre. A que não abriria hoje (R5) não espera
-    v_acesso := ' O acesso de presidente da igreja continua com ' || (v_mudanca ->> 'de')
-      || ': pela ata, não dá para saber se quem preside a igreja vai mudar na posse, em ' || to_char((v_mudanca ->> 'posse')::date, 'DD/MM/YYYY')
-      || '. Se mudar, peça à secretaria do COMEP que passe o acesso a partir desse dia.';
-    update public.igreja_documentos set conferir_quem_preside_em = (v_mudanca ->> 'posse')::date
-    where id = p_id and (v_mudanca ? 'herdada' or interno.acesso_na_parcial(v_doc, true) is not null);
   elsif v_mudanca ->> 'efeito' = 'duvida' then
     v_acesso := ' O acesso de presidente da igreja continua com ' || (v_mudanca ->> 'de')
-      || ': pela ata, não dá para saber se quem preside a igreja mudou. Se mudou, peça à secretaria do COMEP que passe o acesso.';
-    -- #160: a dúvida vira pendência da secretaria e da presidência, com o prazo de 7 dias da posse
-    perform interno.abrir_duvida_quem_preside(v_doc, v_mudanca);
+      || ': pela ata, não dá para saber se quem preside a igreja '
+      || case when v_mudanca ? 'linhas' and (v_mudanca ->> 'posse')::date > current_date
+           then 'vai mudar na posse, em ' || to_char((v_mudanca ->> 'posse')::date, 'DD/MM/YYYY')
+             || '. Se mudar, peça à secretaria do COMEP que passe o acesso a partir desse dia.'
+           else 'mudou. Se mudou, peça à secretaria do COMEP que passe o acesso.' end;
+    -- #160: a dúvida vira pendência da secretaria e da presidência, com o prazo de 7 dias da posse. #261: a posse que ainda vem espera o
+    -- dia dela, e interno.conferir_quem_preside_na_posse a abre. A que não abre (R5) não tem `linhas`
+    if v_mudanca ? 'linhas' then
+      update public.igreja_diretoria set decide_quem_preside = true
+      where id in (select l::uuid from jsonb_array_elements_text(v_mudanca -> 'linhas') l);
+      update public.igreja_documentos set conferir_quem_preside_em = (v_mudanca ->> 'espera')::date where id = p_id;
+      if (v_mudanca ->> 'posse')::date <= current_date then
+        v_doc.recompoe_id := null;      -- a conta da parcial já foi feita: a dúvida herdada não passa por ela
+        perform interno.abrir_duvida_quem_preside(v_doc, v_mudanca);
+      end if;
+    end if;
   end if;
 
   perform interno.recalcular_validade_da_ata(v_principal.id);

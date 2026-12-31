@@ -385,7 +385,7 @@ export const CAMPOS: Record<string, string> = {
   bairro: 'o bairro escrito', presidente_nome: 'o nome do presidente', cadastro: 'o tipo de cadastro', natureza_juridica: 'a natureza jurídica', natureza_prazo: 'o prazo da natureza jurídica',
   natureza_desde: 'a data da natureza jurídica', natureza: 'a natureza jurídica', fundada_em: 'o ano de fundação', membros: 'o número de membros', site: 'o site', convencao: 'a convenção',
   ativada_em: 'a data de ativação', nomes_conhecidos: 'os outros nomes da igreja', mandato_max_anos: 'o mandato máximo da diretoria', arquivo_caminho: 'o arquivo', valido_de: 'o começo da validade',
-  conferir_quem_preside_em: 'o dia da posse, em que o sistema confere quem preside',
+  conferir_quem_preside_em: 'o dia da posse, em que o sistema confere quem preside', decide_quem_preside: 'a marca de que o cargo deixou dúvida sobre quem preside',
   valido_ate: 'a validade', muda_natureza: 'a marca de mudança da natureza', canal: 'o caminho do envio', motivo_conferencia: 'o motivo da conferência', encerrado_em: 'a data de encerramento',
   acrescentado_em: 'a data do acréscimo', acrescentada_em: 'a data do acréscimo', conferencia: 'a conferência', confirmou_estatuto: 'a confirmação do estatuto', retirado_em: 'a data da retirada',
   latitude: 'a localização (latitude)', longitude: 'a localização (longitude)', tamanho: 'o tamanho do arquivo', antes: 'o antes', depois: 'o depois', desfeita_em: 'a data em que foi desfeita',
