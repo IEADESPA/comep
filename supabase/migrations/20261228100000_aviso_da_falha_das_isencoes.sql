@@ -4,6 +4,7 @@
 --   2. Se alguma mensalidade pode ter vencido enquanto a rotina falhava, o aviso diz os meses que a tesouraria confere.
 --   3. Com todos falhando, o aviso não diz que os outros foram conferidos.
 --   4. O erro ao mandar o aviso não desfaz mais as isenções da noite.
+--   5. O aviso abre "Situação dos ministros", onde está quem está em atraso (coordenação, 31/12/2026), e não mais "Cobranças do ano".
 -- A rotina é a da 20261223122000; o resto igual, letra por letra. Quem fica isento não muda, e nenhuma cobrança muda aqui. A volta (o plano
 -- de volta do PR): a rotina na versão de antes. A máscara da auditoria fica: sem ela, o aviso já mandado iria inteiro para a auditoria ao
 -- ser lido.
@@ -162,10 +163,10 @@ begin
       perform interno.notificar(
         interno.pessoas_com_perfil(array['admin_tecnico']::public.perfil_acesso[]), 'recado', 'A rotina das isenções falhou',
         v_aviso || ' Código do erro: ' || array_to_string(v_codigos, ', ') || '.',
-        '/financeiro/contribuicoes/cobrancas', 'isencoes-falhou:' || to_char(v_hoje, 'YYYY-MM-DD'));
+        '/financeiro/contribuicoes', 'isencoes-falhou:' || to_char(v_hoje, 'YYYY-MM-DD'));
       perform interno.notificar(
         interno.quem_cuida_das_cobrancas(), 'recado', 'A rotina das isenções falhou', v_aviso,
-        '/financeiro/contribuicoes/cobrancas', 'isencoes-falhou:' || to_char(v_hoje, 'YYYY-MM-DD'));
+        '/financeiro/contribuicoes', 'isencoes-falhou:' || to_char(v_hoje, 'YYYY-MM-DD'));
     exception when others then
       -- as isenções da noite ficam: só o aviso se perde, com o código no registro do servidor
       raise warning 'comep: o aviso da falha das isenções não saiu (SQLSTATE %)', sqlstate;

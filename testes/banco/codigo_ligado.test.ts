@@ -668,7 +668,7 @@ describe('"Tenho um código": a secretaria liga antes, a pessoa só digita', () 
     })
   })
 
-  // Até a coordenação decidir outra coisa: a ficha de quem foi desligado, ou faleceu, não recebe conta (o_que_impede_a_ficha)
+  // A ficha de quem foi desligado, ou faleceu, não recebe conta (o_que_impede_a_ficha; coordenação, 31/12/2026)
   describe('a ficha de quem foi desligado, ou faleceu', () => {
     const mudar = (cadastro: string, situacao: string) => db.query('update public.associados set situacao = $2::public.situacao_associado where pessoa_id = $1', [cadastro, situacao])
 
@@ -696,6 +696,18 @@ describe('"Tenho um código": a secretaria liga antes, a pessoa só digita', () 
         assert.ok(await pedirAssociacao(c.login))
       })
     }
+
+    it('o código de primeiro acesso não sai para ela, nem pela presidência; com a ficha ativa, sai', async () => {
+      const cadastro = await cadastrar('Pr. Saiu de Teste')
+      assert.ok(await gerarComum(cadastro))
+      for (const [situacao, motivo] of [['desligado', /de quem foi desligado do COMEP: para voltar, a pessoa faz um pedido de associação/], ['falecido', /de um associado falecido/]] as const) {
+        await db.exec('set session_replication_role = replica')
+        await mudar(cadastro, situacao)
+        await db.exec('set session_replication_role = origin')
+        for (const quem of [secretaria, presidencia]) await assert.rejects(gerarComum(cadastro, quem), motivo)
+        assert.equal(await um('select count(*)::int as v from public.codigos_acesso where pessoa_id = $1', cadastro), 1)
+      }
+    })
 
     it('quem voltou, com a ficha ativa de novo, pode ser ligado', async () => {
       const c = await caso()
