@@ -14,6 +14,8 @@ A sua igreja ainda não está no COMEP? Veja [como cadastrar](ministro.md#cadast
 
 **O que acontece:** vale na hora, sem esperar a secretaria. Em **Também conhecida como**, ponha os nomes pelos quais o povo chama a igreja. Eles ajudam na busca.
 
+**A sigla:** é o nome curto da igreja, e vai na credencial. Preencha desde já: quando as Credenciais abrirem, a credencial de quem é da igreja só será impressa com a sigla.
+
 ## Corrigir o nome ou o CNPJ da igreja
 
 1. Em **Dados**, toque em **Pedir correção**, ao lado do **Nome** ou do **CNPJ**.

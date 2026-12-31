@@ -204,6 +204,8 @@ Serve para a pessoa duplicada ou errada. Quem saiu do COMEP não se arquiva: vej
 
 **O que acontece:** a igreja com registro já entra ativa, porque é a secretaria que confere os documentos. A sem registro tem limitações, que a tela mostra.
 
+**A sigla:** é o nome curto da igreja, e vai na credencial. Quando as Credenciais abrirem, a credencial de quem é da igreja só será impressa com a sigla. Para pôr depois, abra a igreja, escreva em **Sigla**, na aba **Dados**, e toque em **Salvar**.
+
 ## Conferir uma igreja nova
 
 1. Em **Igrejas**, abra **Para conferir** e **Igrejas novas**.
