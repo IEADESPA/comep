@@ -16,12 +16,13 @@ export const emAtraso = (prazo: string, hoje: string) => prazo < hoje
 /**
  * Antes de aceitar a ata da diretoria toda, com a pergunta aberta: o aviso de que ela pode se fechar (#254). Quem decide é o banco
  * (interno.conferir_quem_preside); aqui, só quando a ata traz quem tem o acesso como Presidente, ligado ao cadastro, com a posse
- * dele (a do cargo, não o começo da ata) igual ou mais nova que a da pergunta; e nunca para ele, que não confirma o próprio acesso.
+ * dele (a do cargo, não o começo da ata) igual ou mais nova que a da pergunta; e nunca para ele, que não confirma o próprio acesso. A
+ * pergunta que nasceu de um cargo tirado (#244) se fecha com qualquer posse: ela pergunta pelo cargo que falta.
  */
 export function avisoAoAceitarAAta(
   atas: Pick<DocumentoIgreja, 'id' | 'tipo' | 'recompoe_id' | 'situacao'>[],
   diretoria: Pick<MembroDiretoriaIgreja, 'documento_id' | 'cargo' | 'pessoa_id' | 'inicio'>[],
-  duvida: Pick<DuvidaQuemPreside, 'posse' | 'quem_tem' | 'quem_tem_id'> | null,
+  duvida: Pick<DuvidaQuemPreside, 'posse' | 'quem_tem' | 'quem_tem_id' | 'cargo_tirado'> | null,
   eu: string | null,
   hoje: string,
 ): Faixa | null {
@@ -29,7 +30,7 @@ export function avisoAoAceitarAAta(
   const esperando = atas.filter((d) => d.tipo === 'ata_diretoria' && !ehParcial(d) && d.situacao === 'pendente').map((d) => d.id)
   const posses = diretoria
     .filter((g) => g.documento_id && esperando.includes(g.documento_id) && g.pessoa_id === duvida.quem_tem_id && ehCargoDePresidente(g.cargo))
-    .flatMap((g) => (g.inicio && g.inicio >= duvida.posse ? [g.inicio] : []))
+    .flatMap((g) => (g.inicio && (duvida.cargo_tirado || g.inicio >= duvida.posse) ? [g.inicio] : []))
   if (posses.length === 0) return null
   const posse = posses.sort()[0]
   return {

@@ -9,6 +9,7 @@ import { listarItens, type ItemLista } from '../../dados/configuracoes'
 import { anexosDosPedidos, avisosDasCorrecoesDaIgreja, type AnexoDoPedido, type AvisoDaCorrecao } from '../../dados/correcoes'
 import { minhasIgrejasParaEditar, type IgrejaParaEditar } from '../../dados/igrejaEdita'
 import {
+  cargosTirados,
   DOCUMENTOS_DA_REGULARIDADE,
   listarDiretoriaIgreja,
   listarDocumentosIgreja,
@@ -103,12 +104,19 @@ export function MinhaIgreja() {
     const vazio: CargaMinhaIgreja = { minha: minha.dados, base: null, regular: null, secretario, tesouraria }
     if (!minha.dados || minha.dados.cadastro !== 'completo') return ok<CargaMinhaIgreja>(vazio)
     const id = minha.dados.igreja_id
-    const [igreja, documentos, diretoria] = await Promise.all([buscarIgreja(id), listarDocumentosIgreja(id), listarDiretoriaIgreja(id)])
+    const [igreja, documentos, diretoria, tirados] = await Promise.all([buscarIgreja(id), listarDocumentosIgreja(id), listarDiretoriaIgreja(id), cargosTirados(id)])
     if (igreja.erro !== null) return igreja
     if (documentos.erro !== null) return documentos
     if (diretoria.erro !== null) return diretoria
     if (!igreja.dados) return ok<CargaMinhaIgreja>(vazio)
-    const base = { igreja: igreja.dados, situacao: minha.dados.situacao, documentos: documentos.dados, diretoria: diretoria.dados }
+    // sem os tirados, a página abre com o histórico de antes: só faltam as linhas deles
+    const base = {
+      igreja: igreja.dados,
+      situacao: minha.dados.situacao,
+      documentos: documentos.dados,
+      diretoria: diretoria.dados,
+      tirados: tirados.erro === null ? tirados.dados : [],
+    }
     // suspensa, só o caminho de volta (o banco não abre o resto)
     if (minha.dados.situacao.situacao !== 'regular') return ok<CargaMinhaIgreja>({ minha: minha.dados, base, regular: null, secretario, tesouraria })
     const [ministros, bairros, pedidos, avisos, estatuto] = await Promise.all([

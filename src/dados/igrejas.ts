@@ -245,6 +245,8 @@ export type DuvidaQuemPreside = {
   quem_tem_numero: number | null
   /** a ata é a da eleição parcial (senão, a da diretoria toda) */
   parcial: boolean
+  /** a pergunta nasceu de um cargo tirado por engano (#244): `eleito` e `cargo` são os do cargo tirado, e `posse`, o dia da retirada */
+  cargo_tirado: boolean
 }
 
 /** No lugar dos dois caminhos, para quem tem o acesso de presidente da igreja: o texto da recusa do banco. */
@@ -412,6 +414,64 @@ export async function listarDiretoriaIgreja(igrejaId: string): Promise<Resultado
     .order('criado_em')
     .returns<MembroDiretoriaIgreja[]>()
   return error ? falha(error) : ok(data)
+}
+
+// ---------- O cargo lançado por engano na diretoria (#244) ----------
+
+/** O que o banco diz antes de tirar ou de devolver um cargo: as mesmas contas da hora em que muda. */
+type ContaDoCargo = {
+  /** a frase de quando não dá; nulo: dá */
+  impede: string | null
+  /** até quando a diretoria passa a valer */
+  valido_ate: string
+  /** abre a pendência "Quem preside a igreja?" */
+  pergunta: boolean
+  /** quem tem o acesso de presidente da igreja */
+  acesso: string | null
+  /** quem é avisado no sino */
+  avisado: string | null
+}
+
+export type CargoParaTirar = ContaDoCargo & {
+  /** a linha da diretoria */
+  id: string
+  /** a linha de quem tinha saído pela eleição parcial, e volta ao cargo */
+  volta_id: string | null
+  fica_sem_presidente: boolean
+}
+
+/** O cargo tirado, com a linha dele guardada. O resto só chega à secretaria e à presidência do COMEP. */
+export type CargoTirado = Partial<ContaDoCargo> & {
+  id: string
+  tirado_em: string
+  devolvido_em: string | null
+  linha: MembroDiretoriaIgreja
+  tirado_por?: string
+  motivo?: string
+  /** a linha de quem voltou ao cargo com a retirada, e deixa o cargo de novo */
+  sai_id?: string | null
+}
+
+export type CargoMudou = Pick<ContaDoCargo, 'pergunta' | 'avisado'>
+
+export async function cargosParaTirar(igrejaId: string): Promise<Resultado<CargoParaTirar[]>> {
+  const { data, error } = await cliente().rpc('cargos_para_tirar', { p_igreja_id: igrejaId })
+  return error ? falha(error) : ok((data ?? []) as CargoParaTirar[])
+}
+
+export async function cargosTirados(igrejaId: string): Promise<Resultado<CargoTirado[]>> {
+  const { data, error } = await cliente().rpc('cargos_tirados', { p_igreja_id: igrejaId })
+  return error ? falha(error) : ok((data ?? []) as CargoTirado[])
+}
+
+export async function tirarCargoPorEngano(id: string, motivo: string): Promise<Resultado<CargoMudou>> {
+  const { data, error } = await cliente().rpc('tirar_cargo_por_engano', { p_id: id, p_motivo: motivo })
+  return error ? falha(error) : ok(data as CargoMudou)
+}
+
+export async function devolverCargo(id: string, motivo: string): Promise<Resultado<CargoMudou>> {
+  const { data, error } = await cliente().rpc('devolver_cargo', { p_id: id, p_motivo: motivo })
+  return error ? falha(error) : ok(data as CargoMudou)
 }
 
 // ---------- A situação da igreja (calculada no banco, pela data) ----------

@@ -25,6 +25,7 @@ export {
   documentosDoTipo,
   ehParcial,
   faixaDoMandato,
+  faixaSemOCargo,
   faltaNaDiretoria,
   frasesDoAcesso,
   historicoDaDiretoria,

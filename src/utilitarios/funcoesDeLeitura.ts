@@ -18,6 +18,8 @@ export const FUNCOES_DE_LEITURA: ReadonlySet<string> = new Set([
   'buscar_igrejas',
   'cadastro_arquivado',
   'caixa_no_periodo',
+  'cargos_para_tirar',
+  'cargos_tirados',
   'conferencia_da_correcao',
   'conferir_codigo_acesso',
   'conferir_recibo',

@@ -9,6 +9,7 @@ import { salvarNomesConhecidos } from '../../dados/buscaDeIgreja'
 import { ok } from '../../dados/cliente'
 import { listarItens, type ItemLista } from '../../dados/configuracoes'
 import {
+  cargosTirados,
   conferirDocumentoIgreja,
   listarDiretoriaIgreja,
   listarDocumentosIgreja,
@@ -18,6 +19,7 @@ import {
   regularizarIgreja,
   salvarMandatoDoEstatuto,
   situacaoDaIgreja,
+  type CargoTirado,
   type DocumentoIgreja,
   type DuvidaQuemPreside,
   type MembroDiretoriaIgreja,
@@ -42,6 +44,7 @@ import { funcaoSemRepetir } from '../../utilitarios/funcaoNoVinculo'
 import { nomesMudaram } from '../../utilitarios/nomesConhecidos'
 import { CampoNomesConhecidos, ParaQueServemOsNomes, QuemProcurarAcha } from './NomesConhecidos'
 import { BlocoQuemPreside, SeloQuemPreside } from './QuemPreside'
+import { CargosTirados, FormTirarCargo } from './TirarCargo'
 
 // Igrejas › a igreja aberta pela secretaria (aprovada na rodada 8, "a igreja em abas"; a aba Situação na rodada 12):
 // Dados, Documentos (a secretaria confere e também manda pela igreja), Diretoria (a mudança para conferir, como
@@ -69,6 +72,8 @@ type DadosFicha = {
   situacao: SituacaoIgreja | null
   /** a dúvida sobre quem preside a igreja, aberta (#160); null também quando a lista não chegou (o `falta` avisa) */
   duvida: DuvidaQuemPreside | null
+  /** os cargos tirados por engano no lançamento (#244); vazio também quando a lista não chegou (o `falta` avisa) */
+  tirados: CargoTirado[]
   falta: { faltou: string[]; erro: string }
   documentos: DocumentoIgreja[]
   diretoria: MembroDiretoriaIgreja[]
@@ -86,10 +91,11 @@ function Ficha({ id, aba }: { id: string; aba: string }) {
   const eu = estado.situacao === 'logado' && estado.conta?.tipo === 'ok' ? estado.conta.conta.pessoaId : null
   const [carga, recarregar] = useCarregar(async () => {
     const { buscar, falta } = buscasDoBloco()
-    const [igreja, situacao, duvidas, documentos, diretoria, ministros, denominacoes, bairros] = await Promise.all([
+    const [igreja, situacao, duvidas, tirados, documentos, diretoria, ministros, denominacoes, bairros] = await Promise.all([
       buscarIgreja(id),
       situacaoDaIgreja(id),
       buscar(true, 'a dúvida sobre quem preside a igreja', () => listarDuvidasQuemPreside(id)),
+      buscar(true, 'os cargos tirados por engano', () => cargosTirados(id)),
       listarDocumentosIgreja(id),
       listarDiretoriaIgreja(id),
       ministrosDaIgreja(id),
@@ -101,6 +107,7 @@ function Ficha({ id, aba }: { id: string; aba: string }) {
       igreja: igreja.dados,
       situacao: situacao.erro === null ? situacao.dados : null,
       duvida: duvidas?.[0] ?? null,
+      tirados: tirados ?? [],
       falta: falta(),
       documentos: documentos.dados ?? [],
       diretoria: diretoria.dados ?? [],
@@ -162,7 +169,7 @@ function Ficha({ id, aba }: { id: string; aba: string }) {
               {aba === 'documentos' ? (
                 <AbaDocumentos igreja={igreja} documentos={d.documentos} diretoria={d.diretoria} ministros={d.ministros} duvida={d.duvida} eu={eu} concluir={concluir} />
               ) : aba === 'diretoria' ? (
-                <AbaDiretoria igreja={igreja} documentos={d.documentos} diretoria={d.diretoria} duvida={d.duvida} eu={eu} concluir={concluir} recarregar={recarregar} />
+                <AbaDiretoria igreja={igreja} documentos={d.documentos} diretoria={d.diretoria} tirados={d.tirados} duvida={d.duvida} eu={eu} concluir={concluir} recarregar={recarregar} />
               ) : aba === 'ministros' ? (
                 <AbaMinistros ministros={d.ministros} />
               ) : aba === 'filiais' ? (
@@ -429,6 +436,7 @@ function AbaDiretoria({
   igreja,
   documentos,
   diretoria,
+  tirados,
   duvida,
   eu,
   concluir,
@@ -437,6 +445,7 @@ function AbaDiretoria({
   igreja: Igreja
   documentos: DocumentoIgreja[]
   diretoria: MembroDiretoriaIgreja[]
+  tirados: CargoTirado[]
   duvida: DuvidaQuemPreside | null
   eu: string | null
   concluir: Concluir
@@ -449,7 +458,7 @@ function AbaDiretoria({
   const [estatuto, recarregarEstatuto] = useCarregar(() => mandatoDoEstatuto(igreja.id))
   const lido = estatutoParaConferir(estatuto)
   const maxAnos = lido.maxAnos
-  const [mudando, setMudando] = useState<'acrescentar' | 'parcial' | null>(null)
+  const [mudando, setMudando] = useState<'acrescentar' | 'parcial' | 'tirar' | null>(null)
   const { vigente, proxima, membros, daAta, antiga } = diretoriaEmVigor(documentos, diretoria)
   const pendentes = documentos.filter((d) => d.tipo === 'ata_diretoria' && !ehParcial(d) && d.situacao === 'pendente')
   // rodada 40: os cargos acrescentados à ata e a eleição parcial, conferidos na página própria
@@ -535,20 +544,26 @@ function AbaDiretoria({
             </span>
           </p>
         )}
+        <CargosTirados tirados={tirados} ata={vigente} diretoria={diretoria} concluir={concluir} />
       </section>
       {vigente && associados.situacao === 'ok' && (
         <section className="bloco" aria-label="Mudar a diretoria pela igreja">
-          <h2>Mudar a diretoria pela igreja</h2>
-          <p className="detalhe">Pela secretaria, a mudança entra já conferida, com o motivo na auditoria.</p>
+          <h2>{mudando === 'tirar' ? 'Tirar cargo lançado por engano' : 'Mudar a diretoria pela igreja'}</h2>
+          {mudando !== 'tirar' && <p className="detalhe">Pela secretaria, a mudança entra já conferida, com o motivo na auditoria.</p>}
           {mudando === null ? (
-            <span className="acoes-item">
+            <span className="acoes-item acoes-da-diretoria">
               <button type="button" className="botao botao-secundario" onClick={() => setMudando('acrescentar')}>
                 Acrescentar cargo à ata
               </button>
               <button type="button" className="botao botao-secundario" onClick={() => setMudando('parcial')}>
                 Registrar a eleição parcial
               </button>
+              <button type="button" className="botao botao-secundario" onClick={() => setMudando('tirar')}>
+                Tirar cargo lançado por engano
+              </button>
             </span>
+          ) : mudando === 'tirar' ? (
+            <FormTirarCargo igrejaId={igreja.id} ata={vigente} vigor={membros} diretoria={diretoria} aoConcluir={terminou} aoCancelar={() => setMudando(null)} />
           ) : mudando === 'acrescentar' ? (
             <FormAcrescentarCargo
               ata={vigente}

@@ -83,6 +83,9 @@ export function useRef<T>(inicial: T): { current: T } {
 
 export const useLayoutEffect = useEffect
 
+/** O mesmo símbolo do React: a tela desenha só o que tem dentro. */
+export const Fragment = Symbol.for('react.fragment')
+
 /** Só o valor de agora: nenhum teste muda o que está de fora (ex.: a largura da tela) com a tela montada. */
 export const useSyncExternalStore = <T>(_assinar: unknown, agora: () => T): T => agora()
 

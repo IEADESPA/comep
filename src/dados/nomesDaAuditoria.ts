@@ -138,6 +138,13 @@ export const AREAS: Record<string, AreaDaAuditoria> = {
     coisa: 'o cargo[ de {cargo}][ ({nome})][ na diretoria {da:igreja_id}]',
     quando: { 'conferencia=conferido': 'Conferiu {}', 'conferencia=recusado': 'Não aceitou {}', encerrado_em: 'Encerrou {}' },
   },
+  igreja_cargos_tirados: {
+    onde: 'Igrejas',
+    nome: 'Cargos tirados por engano no lançamento',
+    coisa: 'o cargo lançado por engano na diretoria[ {da:igreja_id}]',
+    criar: 'Tirou {}',
+    quando: { devolvido_em: 'Devolveu o cargo à diretoria[ {da:igreja_id}]' },
+  },
   igreja_analise_itens: {
     onde: 'Igrejas',
     nome: 'Análise das igrejas novas',
@@ -391,6 +398,7 @@ export const CAMPOS: Record<string, string> = {
   latitude: 'a localização (latitude)', longitude: 'a localização (longitude)', tamanho: 'o tamanho do arquivo', antes: 'o antes', depois: 'o depois', desfeita_em: 'a data em que foi desfeita',
   motivo_desfazer: 'o motivo de desfazer', decidido_em: 'a data da decisão', a_partir_de: 'a data de início',
   quem_tem_id: 'a pessoa com o acesso de presidente', eleito_nome: 'o nome do eleito', eleito_id: 'o eleito', posse: 'a posse', acerto: 'o acerto', motivo_acerto: 'a forma como conferiu',
+  tirado_em: 'a data da retirada',
   acertada_em: 'a data do acerto',
   // o financeiro
   vencimento: 'o vencimento', pago_em: 'a data do pagamento', valor_pago: 'o valor pago', forma_pagamento: 'a forma de pagamento', confirmado_em: 'a data da confirmação', cancelada_como: 'a forma do cancelamento',
@@ -452,7 +460,7 @@ export const SO_DO_SISTEMA = new Set([
   'transferencia_id', 'cobranca_id', 'lancamento_id', 'exclusivo_lancamento_id', 'vinculo_id', 'titulo_pessoa_id', 'termo_id', 'versao_id', 'modelo_id', 'documento_id', 'recompoe_id', 'substitui_id',
   'diretoria_id', 'deliberacao_id', 'pauta_id', 'reajuste_id', 'orcamento_id', 'balanco_id', 'mes_id', 'emprestimo_id', 'pedidos_associacao.associado_id', 'balancos.resumo',
   'pedidos_correcao_anexos.pedido_id', 'pedido_age_assinaturas.pedido_id', 'notas_da_secretaria.pedido_id', 'ministros_a_ligar.pedido_id',
-  'codigo_id', 'ligacoes_cadastro.divergencias',
+  'codigo_id', 'ligacoes_cadastro.divergencias', 'cargo_tirado_id',
   'limpezas_dados.pedido_id', 'pedidos_titular.pedido_associacao_id', 'limpezas_dados.o_que', 'limpeza_guardas.pedido_id',
 ])
 export const escondido = (tabela: string, coluna: string) => SO_DO_SISTEMA.has(coluna) || SO_DO_SISTEMA.has(`${tabela}.${coluna}`) || coluna.endsWith('_por')

@@ -44,6 +44,7 @@ const duvida = (campos: Partial<DuvidaQuemPreside> = {}): DuvidaQuemPreside => (
   quem_tem: 'Elias Barbosa',
   quem_tem_numero: 21,
   parcial: true,
+  cargo_tirado: false,
   ...campos,
 })
 const NO_PRAZO = duvida({ prazo: somar(hoje, 6), posse: somar(hoje, -1) })
@@ -131,6 +132,12 @@ describe('9.31: a pendência no "Precisa de você" do Início', () => {
     const [noPrazo, atrasada] = daDuvida(await itens(conta('secretaria')))
     assert.equal(noPrazo.texto, `a ata da diretoria conferida em ${br(somar(hoje, -1))} não deixa claro · acertar até ${br(somar(hoje, 6))}`)
     assert.equal(atrasada.texto, `o prazo era ${br(somar(hoje, -2))} (atrasado há 2 dias) · o acesso continua com Pr. Natan Ficticio`)
+  })
+
+  it('#244: a pergunta que nasceu de um cargo tirado diz o cargo e o dia da retirada', async () => {
+    respostas = { [LISTA]: [duvida({ parcial: false, cargo_tirado: true, posse: hoje, prazo: somar(hoje, 7) })] }
+    const [item] = daDuvida(await itens(conta('secretaria')))
+    assert.equal(item.texto, `o cargo de Presidente foi tirado em ${br(hoje)}, por engano no lançamento · acertar até ${br(somar(hoje, 7))}`)
   })
 
   it('no dia do prazo ainda não é atraso; um dia depois, "atrasado há 1 dia"', async () => {

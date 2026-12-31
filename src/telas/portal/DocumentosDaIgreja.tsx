@@ -9,6 +9,7 @@ import {
   enviarDocumentoIgreja,
   NOME_DA_NATUREZA,
   NOME_DO_DOCUMENTO,
+  type CargoTirado,
   type DocumentoIgreja,
   type MembroDiretoriaIgreja,
   type NaturezaJuridica,
@@ -56,6 +57,8 @@ export type DadosDaMinhaIgreja = {
   situacao: SituacaoIgreja
   documentos: DocumentoIgreja[]
   diretoria: MembroDiretoriaIgreja[]
+  /** os cargos tirados por engano no lançamento, para o histórico (#244) */
+  tirados: CargoTirado[]
   ministros: OpcaoMinistro[]
 }
 

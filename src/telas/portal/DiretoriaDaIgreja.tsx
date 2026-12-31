@@ -122,7 +122,7 @@ function VisaoDaDiretoria({ dados }: { dados: DadosDaMinhaIgreja }) {
   const esperando = vigente ? mudancasEsperando(vigente, documentos, diretoria) : null
   const acrescentados = esperando?.acrescentados ?? []
   const parcial = esperando?.parciais[0]
-  const historico = vigente ? historicoDaDiretoria(vigente, documentos, diretoria) : []
+  const historico = vigente ? historicoDaDiretoria(vigente, documentos, diretoria, dados.tirados) : []
   const temMudanca = acrescentados.length > 0 || parcial !== undefined
 
   return (

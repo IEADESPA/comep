@@ -2,7 +2,7 @@
 // duas datas e os atalhos (9.29, opção 2), o aviso do estatuto, a diretoria em vigor com os cargos acrescentados e as
 // eleições parciais, o que espera a secretaria, o histórico e o "como a diretoria vai ficar". As regras valem no banco
 // (interno.diretoria_que_vale, acrescentar_cargos e a eleição parcial); aqui é o que a tela mostra antes e depois.
-import type { AcessoNaParcial, DocumentoIgreja, MembroDiretoriaIgreja, MembroNovo } from '../dados/igrejas'
+import type { AcessoNaParcial, CargoParaTirar, CargoTirado, DocumentoIgreja, MembroDiretoriaIgreja, MembroNovo } from '../dados/igrejas'
 import type { Carga } from './carga.ts'
 import { diaIsoDeInstante, formatarData, formatarDataDeInstante, hojeIso } from './formatos.ts'
 import { fimDoMandato, somarDias } from './regularizacao.ts'
@@ -371,10 +371,22 @@ export function linhaNaFila(d: ItemDaFila, nomeDoDocumento: (d: ItemDaFila) => s
   return { tipo: 'Documento', texto, enviadoEm: d.criado_em, conferir: `/igrejas/${d.igreja_id}/documentos` }
 }
 
-export type EventoDaDiretoria = { tipo: 'ata' | 'acrescentados' | 'parcial'; titulo: string; detalhe: string }
+export type EventoDaDiretoria = { tipo: 'ata' | 'acrescentados' | 'parcial' | 'tirado'; titulo: string; detalhe: string }
 
-/** O histórico da diretoria da ata: a eleição, os cargos acrescentados (conferidos) e as eleições parciais (conferidas). */
-export function historicoDaDiretoria<D extends Doc>(ata: D, documentos: D[], diretoria: Membro[]): EventoDaDiretoria[] {
+/**
+ * O histórico da diretoria da ata: a eleição, os cargos acrescentados (conferidos), as eleições parciais (conferidas) e os
+ * cargos tirados por engano (#244). O cargo tirado continua no que aconteceu antes: ele entrou com a ata, o acréscimo ou a parcial.
+ */
+export function historicoDaDiretoria<D extends Doc>(
+  ata: D,
+  documentos: D[],
+  vivos: Membro[],
+  tirados: Pick<CargoTirado, 'tirado_em' | 'devolvido_em' | 'linha'>[] = [],
+): EventoDaDiretoria[] {
+  const daAta = tirados.filter((t) => t.linha.documento_id === ata.id || documentos.some((d) => d.id === t.linha.documento_id && d.recompoe_id === ata.id))
+  // o tirado duas vezes tem dois registros da mesma linha
+  const foraDaLista = daAta.map((t) => t.linha).filter((l, i, todas) => !vivos.some((m) => m.id === l.id) && todas.findIndex((x) => x.id === l.id) === i)
+  const diretoria = [...vivos, ...foraDaLista]
   const linhas = diretoria.filter((m) => m.documento_id === ata.id)
   const n = linhas.filter((m) => !m.acrescentado_em).length
   const eventos: (EventoDaDiretoria & { quando: string })[] = [
@@ -410,6 +422,14 @@ export function historicoDaDiretoria<D extends Doc>(ata: D, documentos: D[], dir
       titulo: `Eleição parcial · ${cargosEmTexto(eleitos.map((e) => e.cargo))}`,
       detalhe: `${formatarData(p.valido_de)} · ${trocas.join('; ')}`,
     })
+  }
+  const mudancas = daAta.flatMap((t) => [
+    { quando: t.tirado_em, titulo: 'Cargo tirado: lançado por engano', linha: t.linha },
+    ...(t.devolvido_em ? [{ quando: t.devolvido_em, titulo: 'Cargo devolvido à diretoria', linha: t.linha }] : []),
+  ])
+  // na ordem do relógio: no mesmo dia, a retirada vem antes da devolução, e as duas depois do que já estava na ata
+  for (const { quando, titulo, linha } of mudancas.sort((a, b) => a.quando.localeCompare(b.quando))) {
+    eventos.push({ quando: diaIsoDeInstante(quando), tipo: 'tirado', titulo, detalhe: `${formatarDataDeInstante(quando)} · ${linha.cargo} (${linha.nome})` })
   }
   return eventos.sort((a, b) => a.quando.localeCompare(b.quando)).map(({ tipo, titulo, detalhe }) => ({ tipo, titulo, detalhe }))
 }
@@ -521,5 +541,19 @@ export function faixaDoAcrescimo(ata: Pick<DocumentoIgreja, 'valido_de' | 'valid
     tipo: 'ok',
     titulo: `A diretoria continua valendo até ${formatarData(ata.valido_ate)}`,
     texto: mesmo ? 'Os cargos novos têm o mesmo mandato da ata. Nada de ata nova.' : 'Nada de ata nova: a diretoria continua com o mandato da ata.',
+  }
+}
+
+/** Tirar o cargo lançado por engano (#244): até quando a diretoria passa a valer sem ele, pela conta do banco. */
+export function faixaSemOCargo(ata: Pick<DocumentoIgreja, 'valido_ate'>, conta: Pick<CargoParaTirar, 'valido_ate' | 'fica_sem_presidente'>): Faixa {
+  if (conta.fica_sem_presidente) {
+    return { tipo: 'atencao', titulo: 'A diretoria fica sem Presidente', texto: 'Depois de tirar, acrescente o cargo certo à mesma ata.' }
+  }
+  const [hoje, depois] = [ata.valido_ate ?? '', conta.valido_ate]
+  if (depois === hoje) return { tipo: 'ok', titulo: `A diretoria continua valendo até ${formatarData(hoje)}`, texto: 'Tirar este cargo não muda a validade da diretoria.' }
+  return {
+    tipo: depois > hoje ? 'ok' : 'atencao',
+    titulo: `A diretoria passa a valer até ${formatarData(depois)}`,
+    texto: depois > hoje ? `Hoje ela vale só até ${formatarData(hoje)}, por causa do cargo lançado por engano.` : 'Quem volta ao cargo tem o mandato menor, e vale o menor mandato.',
   }
 }
