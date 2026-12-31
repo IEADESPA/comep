@@ -255,6 +255,17 @@ export function preencher(texto: string, valores: ValoresCredencial): string {
   )
 }
 
+/** Os dados que são nome de pessoa: o comprido abrevia os do meio (o da mãe e o do pai, decisão de 31/12/2026, #243). */
+const NOMES_DE_PESSOA = ['nome', 'mae', 'pai'] as const
+
+/** O texto do item com os dados, da forma completa para a mais curta; sem nome de pessoa, só a completa. */
+export function formasDoTexto(texto: string, valores: ValoresCredencial): string[] {
+  const nomes = NOMES_DE_PESSOA.filter((chave) => texto.includes(`{${chave}}`)).map((chave) => ({ chave, formas: abreviacoesDoNome(valores[chave]) }))
+  return Array.from({ length: Math.max(1, ...nomes.map((n) => n.formas.length)) }, (_, i) =>
+    preencher(texto, { ...valores, ...Object.fromEntries(nomes.map((n) => [n.chave, n.formas[Math.min(i, n.formas.length - 1)]])) }),
+  )
+}
+
 /** Dados FICTÍCIOS para a prévia do editor — com nome bem comprido, para conferir se tudo cabe. */
 export const DADOS_EXEMPLO: DadosCredencial = {
   pessoa_id: '00000000-0000-0000-0000-000000000000',
@@ -337,7 +348,7 @@ const rotulo = (id: string, x: number, y: number, w: number, conteudo: string) =
 const dado = (id: string, x: number, y: number, w: number, conteudo: string) =>
   texto(id, x, y, w, 3.4, conteudo, { tamanho: 7.5, peso: 700 })
 
-/** O nome da mãe e o do pai: o comprido diminui até 3 pt, a menor letra do editor, antes de sair cortado. */
+/** O nome da mãe e o do pai: o comprido é abreviado; se nem assim couber, diminui até 3 pt antes de sair cortado. */
 const FILIACAO: Partial<ElementoTexto> = { tamanho: 7, peso: 700, minimo: 3 }
 
 // Colunas dos dados na frente
@@ -800,6 +811,9 @@ export const MINIMO = {
   /** a norma de acessibilidade (WCAG 2.2, 1.4.3) para letra pequena; só o editor confere a cor e o que está por cima */
   contraste: 4.5,
 } as const
+
+/** Antes de a letra do nome de uma pessoa ficar menor que 60% do tamanho, ou que a menor letra legível, vale mais abreviar. */
+export const escalaConfortavel = (tamanho: number): number => Math.min(1, Math.max(0.6, MINIMO.letra / tamanho))
 
 const NOME_DO_LADO: Record<Lado, string> = { frente: 'Frente', verso: 'Verso' }
 

@@ -4,10 +4,11 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { urlImagemModelo } from '../dados/credencial'
 import {
-  abreviacoesDoNome,
   cartaoDe,
   cqi,
   cqiDaLetra,
+  escalaConfortavel,
+  formasDoTexto,
   preencher,
   type Elemento,
   type ElementoFaixa,
@@ -21,10 +22,8 @@ import {
 import { SIMBOLOS } from '../utilitarios/simbolos'
 import { QrCode } from './QrCode'
 
-/** A letra pode diminuir até 45% do tamanho escolhido. Não coube nem assim: o nome é abreviado; o resto, cortado. */
+/** A letra pode diminuir até 45% do tamanho escolhido. Não coube nem assim: o nome de pessoa é abreviado; o resto, cortado. */
 const ESCALA_MINIMA = 0.45
-/** Para o nome, antes de a letra ficar menor que 60%, vale mais abreviar um nome do meio (fica mais legível). */
-const ESCALA_CONFORTAVEL = 0.6
 
 const FONTES = {
   sans: 'system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif',
@@ -49,10 +48,10 @@ function escalaMinima(e: ElementoTexto): number {
 /**
  * Faz o texto caber na sua caixa: uma linha → diminui a letra até caber na largura (e na altura);
  * várias linhas → diminui até caber na altura. Nada empurra nem corta o item vizinho.
- * Devolve 'cabe', 'pequeno' (coube, mas com letra menor que 60%), 'cortado' (nem na menor letra) ou 'oculto'
+ * Devolve 'cabe', 'pequeno' (coube, mas com a letra menor que a confortável), 'cortado' (nem na menor letra) ou 'oculto'
  * (caixa sem tamanho: ainda não aparece).
  */
-function ajustarCaixa(caixa: HTMLElement, linhas: boolean, minima: number): 'cabe' | 'pequeno' | 'cortado' | 'oculto' {
+function ajustarCaixa(caixa: HTMLElement, linhas: boolean, minima: number, confortavel: number): 'cabe' | 'pequeno' | 'cortado' | 'oculto' {
   const texto = caixa.firstElementChild as HTMLElement | null
   caixa.classList.remove('cr-cortar')
   definirEscala(caixa, 1)
@@ -86,7 +85,7 @@ function ajustarCaixa(caixa: HTMLElement, linhas: boolean, minima: number): 'cab
       definirEscala(caixa, menor)
     }
   }
-  if (cabe()) return Number(caixa.style.getPropertyValue('--escala')) < ESCALA_CONFORTAVEL ? 'pequeno' : 'cabe'
+  if (cabe()) return Number(caixa.style.getPropertyValue('--escala')) < confortavel ? 'pequeno' : 'cabe'
   caixa.classList.add('cr-cortar')
   return 'cortado'
 }
@@ -104,17 +103,11 @@ const caixaDo = (e: Elemento, m: Medidas): CSSProperties => ({
 const bordaDe = (espessura: number, corBorda: string, m: Medidas) => (espessura > 0 ? `${m.u(espessura)} solid ${corBorda}` : undefined)
 
 /**
- * Texto do cartão. Em uma linha com o nome: se nem a menor letra der, tenta o nome abreviado
- * ("Antonio C. F. das C. N. de Oliveira"), como nos documentos; só no fim corta com "…".
+ * Texto do cartão. Em uma linha com o nome da pessoa, o da mãe ou o do pai: antes de a letra ficar pequena, tenta o nome
+ * abreviado ("Antonio C. F. das C. N. de Oliveira"), como nos documentos; só no fim corta com "…".
  */
 function Texto({ e, valores, versao, m }: { e: ElementoTexto; valores: ValoresCredencial; versao: number; m: Medidas }) {
-  const formas = useMemo(
-    () =>
-      !e.quebrar && e.texto.includes('{nome}')
-        ? abreviacoesDoNome(valores.nome).map((nome) => preencher(e.texto, { ...valores, nome }))
-        : [preencher(e.texto, valores)],
-    [e.texto, e.quebrar, valores],
-  )
+  const formas = useMemo(() => (e.quebrar ? [preencher(e.texto, valores)] : formasDoTexto(e.texto, valores)), [e.texto, e.quebrar, valores])
   const minima = escalaMinima(e)
   // Qualquer mudança (texto, caixa, letra, tamanho do cartão) recomeça da forma completa
   const assinatura = [formas[0], e.w, e.h, e.tamanho, e.peso, e.fonte, e.espacamento, e.maiusculas, e.italico, minima, versao].join('|')
@@ -125,11 +118,11 @@ function Texto({ e, valores, versao, m }: { e: ElementoTexto; valores: ValoresCr
 
   useLayoutEffect(() => {
     if (!caixa.current) return
-    const resultado = ajustarCaixa(caixa.current, e.quebrar, minima)
+    const resultado = ajustarCaixa(caixa.current, e.quebrar, minima, escalaConfortavel(e.tamanho))
     if ((resultado === 'cortado' || resultado === 'pequeno') && indice < formas.length - 1) {
       setEscolha({ assinatura, indice: indice + 1 })
     }
-  }, [assinatura, indice, formas.length, e.quebrar, minima])
+  }, [assinatura, indice, formas.length, e.quebrar, e.tamanho, minima])
 
   return (
     <div

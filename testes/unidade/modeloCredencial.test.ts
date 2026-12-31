@@ -10,6 +10,9 @@ import {
   CARTAO_PADRAO,
   conferirModelo,
   desenhoDoModelo,
+  escalaConfortavel,
+  formasDoTexto,
+  MINIMO,
   MODELO_READEQUACAO,
   modeloDaCredencial,
   posicaoDaFaixa,
@@ -204,6 +207,33 @@ describe('revisão da Fase 3', () => {
     const junior = abreviacoesDoNome('José da Silva Santos Júnior')
     assert.equal(junior.at(-1), 'José S. Santos Júnior')
     assert.deepEqual(abreviacoesDoNome('Maria Silva'), ['Maria Silva'])
+  })
+
+  it('o nome da mãe e o do pai têm as mesmas formas curtas do nome; os outros dados ficam inteiros (#243)', () => {
+    const valores = valoresDaCredencial(
+      { ...DADOS_EXEMPLO, nome: 'Ana Fictícia de Souza Lima', nome_mae: 'Francisca das Chagas Vasconcelos de Mendonça', nome_pai: 'José Lima' },
+      'Texto',
+    )
+    const daMae = ['Francisca das Chagas Vasconcelos de Mendonça', 'Francisca das Chagas V. de Mendonça', 'Francisca das C. V. de Mendonça', 'Francisca C. V. Mendonça']
+    assert.deepEqual(formasDoTexto('{mae}', valores), daMae)
+    assert.deepEqual(formasDoTexto('{pai}', valores), ['José Lima'])
+    assert.deepEqual(formasDoTexto('{nome}', valores), abreviacoesDoNome('Ana Fictícia de Souza Lima'))
+    // dois nomes na mesma linha encurtam juntos, e o que já não encurta fica
+    assert.deepEqual(formasDoTexto('Filha de {pai} e {mae}', valores), daMae.map((mae) => `Filha de José Lima e ${mae}`))
+    assert.deepEqual(formasDoTexto('Igreja: {igreja_nome}', valores), [`Igreja: ${DADOS_EXEMPLO.igreja}`])
+    // sem o nome no cadastro, o traço da mãe e o vazio do pai, como antes
+    const vazio = valoresDaCredencial({ ...DADOS_EXEMPLO, nome_mae: null, nome_pai: null }, 'Texto')
+    assert.deepEqual([formasDoTexto('{mae}', vazio), formasDoTexto('{pai}', vazio)], [['—'], ['']])
+  })
+
+  it('o nome abrevia antes de a letra ficar menor que 60% do tamanho ou que 5,2 pt, o que vier primeiro (#243)', () => {
+    // o do associado, como já era: 10 pt desce até 6
+    assert.equal(escalaConfortavel(10), 0.6)
+    assert.equal(escalaConfortavel(9.5), 0.6)
+    // o da mãe e o do pai: 7 pt desce até 5,2
+    assert.equal(escalaConfortavel(7) * 7, MINIMO.letra)
+    // a letra escolhida já menor que 5,2 pt não diminui sem antes abreviar
+    assert.equal(escalaConfortavel(4), 1)
   })
 
   it('id repetido feito de propósito não trava a conferência (antes: laço sem fim)', () => {

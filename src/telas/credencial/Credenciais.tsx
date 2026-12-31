@@ -31,6 +31,7 @@ import {
   ESPACO_MM,
   faltasParaImprimir,
   fotoCarregou,
+  IGREJA_SEM_SIGLA,
   montarFolhas,
   papelDoPedaco,
   porFolhaA4,
@@ -68,7 +69,7 @@ function FrenteEVerso({ modelo, textoVerso, c, foto }: { modelo: ModeloCredencia
   )
 }
 
-/** Sem a foto ou o CPF, o cartão da tela também não vai para o papel pela impressão do navegador (decisão de 16/12/2026). */
+/** Sem a foto, o CPF ou a sigla da igreja, o cartão da tela também não vai para o papel pela impressão do navegador. */
 const classeDoCartao = (classe: string, c: DadosCredencial) => (faltasParaImprimir(c).length > 0 ? `${classe} nao-imprimir` : classe)
 
 /** Frente e verso, lado a lado (computador) ou um embaixo do outro (celular). */
@@ -587,8 +588,8 @@ function ConteudoDe({ pessoaId }: { pessoaId: string }) {
 // Com um pedaço de folha já cortado, as primeiras vão nele e o resto em folhas inteiras.
 // Depois: recorta-se nas marcas, dobra-se ao meio (a frente e o verso continuam juntos), põe-se na capa plástica e
 // plastifica-se.
-// Sem a foto ou o CPF no cadastro, a credencial não se imprime (decisão de 16/12/2026): toda impressão passa por esta tela,
-// a própria, a de um ministro e o lote.
+// Sem a foto, o CPF (decisão de 16/12/2026) ou a sigla da igreja (31/12/2026) no cadastro, a credencial não se imprime: toda
+// impressão passa por esta tela, a própria, a de um ministro e o lote.
 // ---------------------------------------------------------------------
 
 export function ImprimirCredenciais() {
@@ -816,24 +817,44 @@ function ForaDaImpressao({ fora, propria }: { fora: DadosCredencial[]; propria: 
     : fora.length === 1
       ? '1 credencial ainda não pode ser impressa'
       : `${fora.length} credenciais ainda não podem ser impressas`
+  const semSigla = fora.filter((c) => faltasParaImprimir(c).includes(IGREJA_SEM_SIGLA))
+  const semFotoOuCpf = fora.some((c) => faltasParaImprimir(c).some((f) => f !== IGREJA_SEM_SIGLA))
+  const igrejas = [...new Set(semSigla.map((c) => c.igreja ?? ''))]
   return (
     <div className="nao-imprimir">
       <Aviso titulo={titulo}>
-        <p>Sem a foto ou o CPF no cadastro, a credencial não pode ser impressa. Falta:</p>
+        <p>Sem a foto, o CPF ou a sigla da igreja no cadastro, a credencial não pode ser impressa. Falta:</p>
         <ul>
           {fora.map((c) => (
             <li key={c.pessoa_id}>{`${c.nome} (${faltasParaImprimir(c).join(', ')})`}</li>
           ))}
         </ul>
-        <p>
-          {propria ? (
-            <>
-              Preencha em <Link to="/meu-perfil">Meu perfil</Link> e volte aqui.
-            </>
+        {semFotoOuCpf && (
+          <p>
+            {propria ? (
+              <>
+                {semSigla.length > 0 ? 'A foto e o CPF: preencha' : 'Preencha'} em <Link to="/meu-perfil">Meu perfil</Link> e volte aqui.
+              </>
+            ) : (
+              'A foto e o CPF: o próprio associado preenche em Meu perfil, ou a secretaria, na ficha do ministro.'
+            )}
+          </p>
+        )}
+        {semSigla.length > 0 &&
+          (propria ? (
+            <p>A sigla da igreja: o presidente da igreja cadastra em Minha igreja, na aba Dados, ou a secretaria do COMEP, na ficha da igreja.</p>
           ) : (
-            'A foto e o CPF: o próprio associado preenche em Meu perfil, ou a secretaria, na ficha do ministro.'
-          )}
-        </p>
+            <>
+              <p>A sigla da igreja: abra a ficha da igreja, preencha a Sigla na aba Dados, salve e volte aqui.</p>
+              <ul>
+                {igrejas.map((nome) => (
+                  <li key={nome}>
+                    <Link to={`/igrejas/lista?busca=${encodeURIComponent(nome)}`}>{nome}</Link>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ))}
       </Aviso>
     </div>
   )

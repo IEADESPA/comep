@@ -92,9 +92,10 @@ export function resumoDasFolhas<T>(folhas: readonly Folha<T>[]): string {
 }
 
 /** As pendências (a conta é do banco, vw_pendencias_credencial) que não deixam imprimir; as outras só avisam. */
-const IMPEDEM_A_IMPRESSAO = ['Sem foto', 'Sem CPF']
+export const IGREJA_SEM_SIGLA = 'Igreja sem sigla'
+const IMPEDEM_A_IMPRESSAO = ['Sem foto', 'Sem CPF', IGREJA_SEM_SIGLA]
 
-/** O que falta no cadastro para a credencial poder ser impressa (decisão de 16/12/2026); vazio = pode. */
+/** O que falta no cadastro para a credencial poder ser impressa (decisões de 16/12 e, a sigla, de 31/12/2026); vazio = pode. */
 export const faltasParaImprimir = (c: { pendencias: string[] }): string[] => c.pendencias.filter((p) => IMPEDEM_A_IMPRESSAO.includes(p))
 
 /** A imagem da foto chegou inteira? Nula = o endereço dela ainda não veio; largura zero = deu erro ao carregar. */

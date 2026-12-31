@@ -1,5 +1,5 @@
-// Sem a foto ou o CPF no cadastro, a credencial não se imprime (decisão de 16/12/2026, issue #163; PROJETO.md, 4.5), em
-// nenhum caminho: a própria, a de um ministro e o lote. Quem está completo imprime; quem não está fica de fora, com o nome
+// Sem a foto, o CPF (decisão de 16/12/2026, issue #163) ou a sigla da igreja (decisão de 31/12/2026, issue #243) no
+// cadastro, a credencial não se imprime (PROJETO.md, 4.5), em nenhum caminho: a própria, a de um ministro e o lote. Quem está completo imprime; quem não está fica de fora, com o nome
 // e o que falta à vista. As outras pendências só avisam, e a credencial na tela continua igual. A trava olha o cadastro, e
 // não a imagem: a foto que não carregou na hora é outra conferência, no botão. Dados fictícios. Rodar: npm test
 
@@ -17,17 +17,18 @@ import type { desenhados } from './apoio/jsxDeMentira.ts'
 import { montar } from './apoio/montar.ts'
 import type { cargaPronta } from './apoio/useCarregarDeMentira.ts'
 
-/** Todas as pendências que o banco conta hoje (vw_pendencias_credencial), fora a foto e o CPF. */
-const SO_AVISAM = ['Sem o nome da mãe', 'Sem título', 'Sem igreja', 'Sem a função na igreja', 'Igreja sem sigla', 'Igreja sem CNPJ']
+/** Todas as pendências que o banco conta hoje (vw_pendencias_credencial), fora a foto, o CPF e a sigla da igreja. */
+const SO_AVISAM = ['Sem o nome da mãe', 'Sem título', 'Sem igreja', 'Sem a função na igreja', 'Igreja sem CNPJ']
 
 describe('o que impede a impressão', () => {
-  it('só a falta da foto e a do CPF, tiradas da lista de pendências que o banco já conta', () => {
+  it('só a falta da foto, a do CPF e a da sigla da igreja, tiradas da lista de pendências que o banco já conta', () => {
     const faltas = (pendencias: string[]) => faltasParaImprimir({ pendencias })
     assert.deepEqual(faltas([]), [])
     assert.deepEqual(faltas(SO_AVISAM), [])
     assert.deepEqual(faltas(['Sem foto']), ['Sem foto'])
     assert.deepEqual(faltas(['Sem CPF']), ['Sem CPF'])
-    assert.deepEqual(faltas(['Sem foto', 'Sem CPF', ...SO_AVISAM]), ['Sem foto', 'Sem CPF'])
+    assert.deepEqual(faltas(['Igreja sem sigla']), ['Igreja sem sigla'])
+    assert.deepEqual(faltas(['Sem foto', 'Sem CPF', ...SO_AVISAM, 'Igreja sem sigla']), ['Sem foto', 'Sem CPF', 'Igreja sem sigla'])
   })
 
   it('a foto só conta como carregada quando a imagem chegou inteira', () => {
@@ -98,38 +99,69 @@ describe('as telas de impressão', () => {
   for (const faltas of [['Sem foto'], ['Sem CPF'], ['Sem foto', 'Sem CPF']]) {
     it(`${faltas.join(' e ')}: uma só, a própria ou a de um ministro, não tem folha nem botão, e a tela diz o que falta`, () => {
       for (const tela of ['ImprimirMinhaCredencial', 'ImprimirCredenciais'] as const) {
-        const html = desenhar(tela, [pessoa(1, 'Ana Fictícia', { pendencias: [...faltas, 'Igreja sem sigla'] })])
+        const html = desenhar(tela, [pessoa(1, 'Ana Fictícia', { pendencias: [...faltas, 'Igreja sem CNPJ'] })])
         assert.deepEqual(naFolha(html), [], tela)
         assert.ok(!html.includes('folha-a4'), `${tela}: nenhuma folha`)
         assert.deepEqual(botoesDeImprimir(html), [], tela)
-        // só o que impede: a sigla não barra ninguém
+        // só o que impede: o CNPJ da igreja não barra ninguém
         assert.ok(texto(html).includes(`Ana Fictícia (${faltas.join(', ')})`), tela)
         // para o próprio ministro, o caminho para resolver
         assert.equal(html.includes('href="/meu-perfil"'), tela === 'ImprimirMinhaCredencial', tela)
         // para a secretaria, os dois caminhos: ele, no perfil, ou ela, na ficha (a foto também, desde 16/12/2026, #170)
         assert.equal(html.includes('ou a secretaria, na ficha do ministro'), tela === 'ImprimirCredenciais', tela)
         assert.ok(!html.includes('só o próprio associado envia'), tela)
+        // a igreja tem a sigla: a tela não manda cadastrar
+        assert.doesNotMatch(texto(html), /A sigla/, tela)
       }
     })
   }
+
+  it('a igreja sem sigla: não tem folha nem botão, e a tela diz onde a sigla se cadastra', () => {
+    const semSigla = pessoa(1, 'Ana Fictícia', { pendencias: ['Igreja sem sigla'], igreja: 'Igreja Fictícia & Nova Esperança', igreja_sigla: null })
+    for (const tela of ['ImprimirMinhaCredencial', 'ImprimirCredenciais'] as const) {
+      const html = desenhar(tela, [semSigla])
+      assert.deepEqual(naFolha(html), [], tela)
+      assert.ok(!html.includes('folha-a4'), `${tela}: nenhuma folha`)
+      assert.deepEqual(botoesDeImprimir(html), [], tela)
+      assert.match(texto(html), /Sem a foto, o CPF ou a sigla da igreja no cadastro, a credencial não pode ser impressa/, tela)
+      assert.ok(texto(html).includes('Ana Fictícia (Igreja sem sigla)'), tela)
+      // a foto e o CPF estão no cadastro: a tela não manda preencher
+      assert.ok(!html.includes('href="/meu-perfil"') && !html.includes('na ficha do ministro'), tela)
+    }
+    // a secretaria e a presidência cadastram: a lista das igrejas já abre nela
+    const daSecretaria = desenhar('ImprimirCredenciais', [semSigla])
+    assert.ok(daSecretaria.includes(`href="/igrejas/lista?busca=${encodeURIComponent('Igreja Fictícia & Nova Esperança')}"`))
+    // o ministro comum não cadastra: a tela diz a quem pedir, sem um caminho que ele não abre
+    const daPropria = desenhar('ImprimirMinhaCredencial', [semSigla])
+    assert.ok(!daPropria.includes('/igrejas'))
+    assert.match(texto(daPropria), /o presidente da igreja cadastra .* ou a secretaria do COMEP/)
+  })
+
+  it('no lote, duas pessoas da mesma igreja sem sigla: a igreja aparece uma vez só', () => {
+    const da = (igreja: string) => ({ pendencias: ['Igreja sem sigla'], igreja, igreja_sigla: null })
+    const html = desenhar('ImprimirCredenciais', [pessoa(1, 'Ana Fictícia', da('Igreja A')), pessoa(2, 'Bento Fictício', da('Igreja A')), pessoa(3, 'Célia Fictícia', da('Igreja B'))])
+    assert.deepEqual([...html.matchAll(/href="\/igrejas\/lista\?busca=([^"]*)"/g)].map((m) => decodeURIComponent(m[1])), ['Igreja A', 'Igreja B'])
+  })
 
   it('no lote, quem está completo imprime; quem não está fica de fora, com o nome e o que falta', () => {
     const html = desenhar('ImprimirCredenciais', [
       pessoa(1, 'Ana Fictícia'),
       pessoa(2, 'Bento Fictício', { pendencias: ['Sem foto'], foto_caminho: null }),
-      pessoa(3, 'Célia Fictícia', { pendencias: ['Igreja sem sigla'] }),
+      pessoa(3, 'Célia Fictícia', { pendencias: ['Igreja sem CNPJ'] }),
       pessoa(4, 'Davi Fictício', { pendencias: ['Sem CPF', 'Sem título'], cpf: null }),
+      pessoa(5, 'Eva Fictícia', { pendencias: ['Igreja sem sigla'], igreja_sigla: null }),
     ])
     assert.deepEqual(naFolha(html), ['Ana Fictícia', 'Célia Fictícia'])
     assert.deepEqual(botoesDeImprimir(html), ['Imprimir 1 folha'])
     const t = texto(html)
-    assert.match(t, /2 credenciais ainda não podem ser impressas/)
+    assert.match(t, /3 credenciais ainda não podem ser impressas/)
     assert.match(t, /Bento Fictício \(Sem foto\)/)
     assert.match(t, /Davi Fictício \(Sem CPF\)/)
-    // as contas do lado: as 4 marcadas, 2 de fora, 2 na folha
-    assert.match(t, /Marcadas 4 credenciais Ficam de fora 2 Folhas 1, com 2 no alto/)
+    assert.match(t, /Eva Fictícia \(Igreja sem sigla\)/)
+    // as contas do lado: as 5 marcadas, 3 de fora, 2 na folha
+    assert.match(t, /Marcadas 5 credenciais Ficam de fora 3 Folhas 1, com 2 no alto/)
     // a outra pendência continua só com aviso, e quem ficou de fora não entra nele
-    assert.match(t, /Sairão incompletas \(com "—"\): Célia Fictícia \(Igreja sem sigla\)\./)
+    assert.match(t, /Sairão incompletas \(com "—"\): Célia Fictícia \(Igreja sem CNPJ\)\./)
   })
 
   it('com todos completos, nada muda: nem aviso de quem fica de fora, nem a linha na conta', () => {
@@ -208,10 +240,10 @@ describe('as telas de impressão', () => {
     assert.notEqual(chaveDaFoto(null), chaveDaFoto('https://exemplo.invalido/foto-1.jpg'))
   })
 
-  it('a credencial na tela continua aparecendo; sem a foto ou o CPF, só não vai para o papel (a impressão do navegador)', () => {
+  it('a credencial na tela continua aparecendo; sem a foto, o CPF ou a sigla da igreja, só não vai para o papel (a impressão do navegador)', () => {
     for (const tela of ['MinhaCredencial', 'CredencialDe'] as const) {
       const cartao = (pendencias: string[]) => /<div class="([^"]*)" aria-label="Credencial de Ana Fictícia">/.exec(desenhar(tela, [pessoa(1, 'Ana Fictícia', { pendencias })]))?.[1].split(' ')
-      for (const falta of ['Sem foto', 'Sem CPF']) assert.ok(cartao([falta])?.includes('nao-imprimir'), `${tela}: ${falta}`)
+      for (const falta of ['Sem foto', 'Sem CPF', 'Igreja sem sigla']) assert.ok(cartao([falta])?.includes('nao-imprimir'), `${tela}: ${falta}`)
       for (const pendencias of [[], SO_AVISAM]) assert.equal(cartao(pendencias)?.includes('nao-imprimir'), false, `${tela}: ${pendencias.join(', ')}`)
     }
   })
