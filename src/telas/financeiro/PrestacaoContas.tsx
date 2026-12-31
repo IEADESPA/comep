@@ -30,6 +30,7 @@ import { useCarregar } from '../../estado/useCarregar'
 import { useUmaVez } from '../../estado/useUmaVez'
 import { baixarCsv, imprimir, numeroPlanilha } from '../../utilitarios/exportar'
 import { formatarData, formatarDataHora, hojeIso } from '../../utilitarios/formatos'
+import { semEnterSegurado } from '../../utilitarios/teclado'
 import { mesesComValores, PRIMEIRO_EXERCICIO, useExercicio } from './util'
 
 // Financeiro › Prestação de contas (rodada 11, opção 1: as etapas e os números). Subfunções: o exercício (as etapas
@@ -333,6 +334,7 @@ function PainelBalanco({
         {presidencia && situacao === 'aguardando_assembleia' && (
           <form
             aria-label="Decisão da assembleia"
+            onKeyDown={semEnterSegurado}
             onSubmit={(e) => {
               e.preventDefault()
               if (balanco)

@@ -30,6 +30,7 @@ import { eraDaCobranca, faixaDoAssociado, reajusteQueVale, type MeusReajustes } 
 import { diaMes, formatarData, formatarDataDeInstante, hojeIso } from '../../utilitarios/formatos'
 import { numeroDoRecibo } from '../../utilitarios/recibo'
 import { prepararComprovante } from '../../utilitarios/imagens'
+import { semEnterSegurado } from '../../utilitarios/teclado'
 import { avisoDaTroca, explicacaoDaTroca, isencaoDoPlano, vencidasQueFicam } from './planos'
 import { plural } from './util'
 
@@ -589,6 +590,7 @@ function InformarPagamento({
       {cabeca}
       <p className="detalhe">Pagou pelo PIX, depósito ou transferência? Marque o que pagou e envie o comprovante: a tesouraria confere.</p>
       <form
+        onKeyDown={semEnterSegurado}
         onSubmit={(e) => {
           e.preventDefault()
           void umaVez(enviar)

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { BotaoConfirmarNaLinha, Mensagem, MostrarCarga } from '../../componentes/Basicos'
+import { BotaoConfirmarNaLinha, Mensagem, MensagemNoCartao, MostrarCarga } from '../../componentes/Basicos'
 import { Icone } from '../../componentes/Icone'
 import { Chip } from '../../componentes/Telas'
 import type { Area } from '../../componentes/Icone'
@@ -23,9 +23,10 @@ import {
   type Resumo,
 } from '../../dados/prestacao'
 import { useCarregar } from '../../estado/useCarregar'
-import { useUmaVez } from '../../estado/useUmaVez'
+import { useUmaVez, useUmaVezComFoco } from '../../estado/useUmaVez'
 import { imprimir } from '../../utilitarios/exportar'
 import { formatarData, formatarDataDeInstante, hojeIso } from '../../utilitarios/formatos'
+import { semEnterSegurado } from '../../utilitarios/teclado'
 import { DICA_VALOR, lerValor, PADRAO_VALOR, valorParaCampo } from '../../utilitarios/valores'
 import { mesesDoExercicio, nomeDoMes, porcento, plural, useExercicio, type Concluir } from './util'
 
@@ -166,7 +167,7 @@ function TelaOrcamento({
   const [data, setData] = useState(hojeIso())
   const [ata, setAta] = useState('')
   const [erro, setErro] = useState<string | null>(null)
-  const [enviando, umaVez] = useUmaVez()
+  const [enviando, umaVez] = useUmaVezComFoco()
 
   const valorDigitado = (id: string) => lerValor(valores[id]?.trim() || '0')
   const total = (tipo: 'entrada' | 'saida') =>
@@ -174,14 +175,22 @@ function TelaOrcamento({
   const resultado = total('entrada') - total('saida')
   const doPlano = (id: string) => (o?.atividades ?? []).filter((a) => a.categoria_id === id)
 
+  // a recusa aparece junto do botão: para quem está no fim dos cartões, o alto da página fica fora da tela (#263).
+  // O alto se limpa: uma mensagem só, para quem vê e para o leitor de tela
+  function recusar(motivo: string) {
+    setErro(motivo)
+    return concluir({ erro: '' }, '')
+  }
+
   function salvar() {
     setErro(null)
     const itens = categorias.map((c) => ({ categoria: c, valor: valorDigitado(c.id) }))
     const invalido = itens.find((i) => i.valor === null || i.valor < 0)
-    if (invalido) return setErro(`Valor inválido em "${invalido.categoria.nome}". ${DICA_VALOR}.`)
-    return umaVez(async () =>
-      concluir(await salvarOrcamento(exercicio, null, itens.map((i) => ({ categoria_id: i.categoria.id, valor: i.valor ?? 0 }))), `Orçamento ${nome} salvo.`),
-    )
+    if (invalido) return recusar(`Valor inválido em "${invalido.categoria.nome}". ${DICA_VALOR}.`)
+    return umaVez(async () => {
+      const r = await salvarOrcamento(exercicio, null, itens.map((i) => ({ categoria_id: i.categoria.id, valor: i.valor ?? 0 })))
+      return r.erro === null ? concluir(r, `Orçamento ${nome} salvo.`) : recusar(r.erro)
+    })
   }
 
   const cartao = (c: CategoriaFinanceira) => {
@@ -262,8 +271,11 @@ function TelaOrcamento({
           aria-label="Mandar para a assembleia"
           onSubmit={(e) => {
             e.preventDefault()
+            setErro(null)
             void umaVez(async () => {
-              if (concluir(await mandarOrcamento(exercicio, encontro || null), `Orçamento ${nome} mandado para a assembleia.`)) setAbrir(null)
+              const mandou = concluir(await mandarOrcamento(exercicio, encontro || null), `Orçamento ${nome} mandado para a assembleia.`)
+              if (mandou) setAbrir(null)
+              return mandou
             })
           }}
         >
@@ -288,10 +300,13 @@ function TelaOrcamento({
         <form
           className="bloco fin-form-linha"
           aria-label="Aprovação do orçamento"
+          onKeyDown={semEnterSegurado}
           onSubmit={(e) => {
             e.preventDefault()
             void umaVez(async () => {
-              if (concluir(await aprovarOrcamento(exercicio, data, ata), `Orçamento ${nome} aprovado.`)) setAbrir(null)
+              const aprovou = concluir(await aprovarOrcamento(exercicio, data, ata), `Orçamento ${nome} aprovado.`)
+              if (aprovou) setAbrir(null)
+              return aprovou
             })
           }}
         >
@@ -326,7 +341,6 @@ function TelaOrcamento({
           {ref === exercicio ? 'realizado' : `em ${nomeDoExercicio(ref)}, até agora`}: {formatarReais(Number(d.realizado.total_entradas) - Number(d.realizado.total_saidas))}
         </span>
       </p>
-      <Mensagem erro={erro} />
       {pode && (
         <div className="acoes">
           <button type="button" className="botao" disabled={enviando} onClick={() => void salvar()}>
@@ -334,6 +348,7 @@ function TelaOrcamento({
           </button>
         </div>
       )}
+      <MensagemNoCartao erro={erro} />
       {!opera && <p className="detalhe">O orçamento é preparado pela tesouraria e aprovado pela assembleia (Art. 15, I).</p>}
     </>
   )
@@ -542,6 +557,7 @@ function FormAtividade({
     <form
       className={nova ? 'bloco nao-imprimir' : 'nao-imprimir'}
       aria-label={nova ? 'Nova atividade' : `Corrigir ${atividade.titulo}`}
+      onKeyDown={semEnterSegurado}
       onSubmit={(e) => {
         e.preventDefault()
         setErro(null)

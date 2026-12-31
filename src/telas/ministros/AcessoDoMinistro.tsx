@@ -77,7 +77,7 @@ export function AbaAcesso({ ficha, naDiretoria }: { ficha: FichaAssociado; naDir
         )}
         <div className="acesso-lado">
           {contas && contas.length > 0 && contas.every((c) => c.impedimentos.length > 0) && <OQueImpede />}
-          <Login associado={associado} esperando={vigente?.estado === 'esperando'} quemGera={carga.situacao === 'carregando' ? 'conferindo' : acesso?.so_presidencia ? 'presidencia' : 'secretaria'} impede={acesso?.ficha_impede ?? []} />
+          <Login associado={associado} esperando={vigente?.estado === 'esperando'} quemGera={carga.situacao === 'carregando' ? 'conferindo' : acesso?.so_presidencia ? 'presidencia' : 'secretaria'} impede={(acesso?.ficha_impede.length ?? 0) > 0} />
           {vigente?.estado === 'ligada' && (
             <section className="bloco" aria-labelledby="titulo-arquivado">
               <h2 id="titulo-arquivado">Arquivado nesta ligação</h2>
@@ -294,8 +294,8 @@ function ContaECodigo({ acesso, vigente, pessoaId, nome }: { acesso: AcessoDaFic
   )
 }
 
-/** O login de sempre: o código de primeiro acesso, ou o de nova senha para quem já entra. */
-function Login({ associado, esperando, quemGera, impede }: { associado: Associado; esperando: boolean; quemGera: 'secretaria' | 'presidencia' | 'conferindo'; impede: string[] }) {
+/** O login de sempre: o código de primeiro acesso, ou o de nova senha para quem já entra. `impede`: a ficha é de quem foi desligado ou faleceu. */
+function Login({ associado, esperando, quemGera, impede }: { associado: Associado; esperando: boolean; quemGera: 'secretaria' | 'presidencia' | 'conferindo'; impede: boolean }) {
   const linhas = [
     ['Telefone', associado.telefone && telefoneFormatado(associado.telefone)],
     ['E-mail', associado.email],
@@ -321,14 +321,11 @@ function Login({ associado, esperando, quemGera, impede }: { associado: Associad
       ) : quemGera === 'conferindo' ? (
         // quem dirige só a presidência atende: o botão espera a resposta, para não aparecer e sumir
         <Carregando />
-      ) : quemGera === 'presidencia' ? (
+      ) : !associado.tem_login && impede ? null /* o motivo já está ao lado: quem saiu volta pela assembleia (coordenação, 31/12/2026) */ : quemGera === 'presidencia' ? (
         <p className="detalhe">O código {associado.tem_login ? 'de nova senha' : 'de primeiro acesso'} dele também só a presidência gera, como já é hoje.</p>
       ) : (
         <>
-          {!associado.tem_login && impede.includes('ficha_desligado') && (
-            <p>O código de primeiro acesso abre esta ficha antiga: a pessoa vê e baixa os dados dela, mas por ali não consegue pedir para voltar ao COMEP.</p>
-          )}
-          {!associado.tem_login && impede.length === 0 && (
+          {!associado.tem_login && (
             <p>
               <strong>Nunca abriu uma conta?</strong> Gere o código de primeiro acesso, como hoje.
             </p>

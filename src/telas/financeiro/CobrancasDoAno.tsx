@@ -52,6 +52,7 @@ import {
   type GrupoDoReajuste,
   type SituacaoDosReajustes,
 } from '../../utilitarios/reajusteDasCobrancas'
+import { semEnterSegurado } from '../../utilitarios/teclado'
 import { PassosEmTrilho } from '../pedido/PassosDoPedido'
 import { EscolherExercicio } from './comum'
 import { useExercicio, type Concluir } from './util'
@@ -413,6 +414,7 @@ function Confirmar({
     <form
       className="liberar-confirmar"
       noValidate
+      onKeyDown={semEnterSegurado}
       onSubmit={(e) => {
         e.preventDefault()
         void conferido.confirmar()

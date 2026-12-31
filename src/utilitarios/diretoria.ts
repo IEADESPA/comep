@@ -5,7 +5,7 @@
 import type { AcessoNaParcial, DocumentoIgreja, MembroDiretoriaIgreja, MembroNovo } from '../dados/igrejas'
 import type { Carga } from './carga.ts'
 import { diaIsoDeInstante, formatarData, formatarDataDeInstante, hojeIso } from './formatos.ts'
-import { fimDoMandato, somarDias } from './regularizacao.ts'
+import { diasEntre, fimDoMandato, somarDias } from './regularizacao.ts'
 
 export type OpcaoMinistro = { pessoa_id: string; nome: string; numero?: number | null }
 
@@ -85,15 +85,32 @@ export function faltaNaDiretoria(e: EstadoDiretoria): string | null {
   return null
 }
 
-/** "4 anos", "5 anos e 9 meses", "11 meses": o tempo do mandato, da posse ao último dia. */
+/** Os meses completos de `de` até `ate` (datas aaaa-mm-dd). */
+function mesesCompletos(de: string, ate: string): number {
+  const [a1, m1, d1] = de.split('-').map(Number)
+  const [a2, m2, d2] = ate.split('-').map(Number)
+  return (a2 - a1) * 12 + (m2 - m1) - (d2 < d1 ? 1 : 0)
+}
+
+/**
+ * "4 anos", "4 anos e 14 dias", "5 anos, 9 meses e 17 dias": o tempo do mandato, da posse ao último dia (os dois
+ * contam). Os anos seguem o fimDoMandato, a conta do limite do estatuto: um dia depois do limite é "e 1 dia" (#257).
+ */
 export function duracaoEmTexto(inicio: string, fim: string): string {
-  const [a1, m1, d1] = inicio.split('-').map(Number)
-  const [a2, m2, d2] = somarDias(fim, 1).split('-').map(Number)
-  const meses = (a2 - a1) * 12 + (m2 - m1) - (d2 < d1 ? 1 : 0)
-  const anos = Math.floor(meses / 12)
-  const resto = meses % 12
-  const partes = [anos > 0 ? textoDeAnos(anos) : '', resto > 0 ? (resto === 1 ? '1 mês' : `${resto} meses`) : ''].filter(Boolean)
-  return partes.length > 0 ? partes.join(' e ') : 'menos de um mês'
+  const depois = somarDias(fim, 1)
+  const anos = Math.floor(mesesCompletos(inicio, depois) / 12)
+  // o que passa dos anos completos: os meses e, do último mês completo, os dias
+  const resto = somarDias(fimDoMandato(inicio, anos), 1)
+  const meses = mesesCompletos(resto, depois)
+  const [a, m, d] = resto.split('-').map(Number)
+  const ultimoDoMes = new Date(Date.UTC(a, m + meses, 0)).getUTCDate()
+  const mesCompleto = new Date(Date.UTC(a, m - 1 + meses, Math.min(d, ultimoDoMes))).toISOString().slice(0, 10)
+  const dias = diasEntre(mesCompleto, depois)
+  return listaComE([
+    ...(anos > 0 ? [textoDeAnos(anos)] : []),
+    ...(meses > 0 ? [meses === 1 ? '1 mês' : `${meses} meses`] : []),
+    ...(dias > 0 ? [dias === 1 ? '1 dia' : `${dias} dias`] : []),
+  ])
 }
 
 export type Faixa = { tipo: 'ok' | 'atencao'; titulo: string; texto: string }

@@ -147,7 +147,8 @@ type Elemento = { type: unknown; key?: string | null; props: Record<string, unkn
  * sai quando some da tela. O foco do teclado segue as regras do navegador: vai para quem é tocado, para quem aparece com
  * `autoFocus` e para quem recebe o `focus()` de um ref (só o que o navegador foca: o botão, o campo e o link, não
  * desligados, e o resto só com `tabIndex`); perde-se quando o elemento sai da tela ou fica desligado. O `document` de
- * mentira só tem o `activeElement`, o `body` e os eventos (a aba fica sempre à vista).
+ * mentira só tem o `activeElement` (com o `tagName`, o `focus()`, quem escuta a tecla e o `:focus-visible`: se a pessoa veio pelo
+ * teclado), o `body` e os eventos (o `keydown` e o `pointerdown` de quem usa a tela; a aba fica sempre à vista).
  */
 export function montarTela(raiz: unknown) {
   const instancias = new Map<string, Instancia>()
@@ -158,6 +159,12 @@ export function montarTela(raiz: unknown) {
   let foco: string | null = null
   /** quantas vezes a escolha do arquivo abriu */
   let escolhas = 0
+  /** o que a tela rolou sozinha, na ordem: o `scrollBy()` do `main` ("110") ou o `scrollIntoView()` de um ref ("até" e o texto dele) */
+  const rolagens: string[] = []
+  /** onde cada elemento está na janela (o `getBoundingClientRect()`): o teste diz */
+  let onde: (n: No) => { top: number; bottom: number } = () => ({ top: 0, bottom: 0 })
+  /** quem escuta o clique na caixa em volta de um ref, fora do React */
+  const escutasDoClique = new Set<(e: object) => void>()
   let pedido = true
   let montada = true
 
@@ -220,22 +227,55 @@ export function montarTela(raiz: unknown) {
       for (const n of nos) if (n.props.ref && !lugares.has(n.lugar)) (n.props.ref as { current: unknown }).current = null
       nos = agora
       for (const n of agora) {
-        if (n.props.ref) (n.props.ref as { current: unknown }).current = { focus: () => void (focavel(n) && (foco = n.lugar)), scrollIntoView() {}, querySelector: () => null, click: () => clicarPeloRef(n), showModal() {}, close() {} }
+        if (n.props.ref) (n.props.ref as { current: unknown }).current = { focus: () => void (focavel(n) && (foco = n.lugar)), scrollIntoView: () => void rolagens.push(`até ${texto(n)}`), querySelector: () => null, click: () => clicarPeloRef(n), showModal() {}, close() {}, ...naPagina(n) }
         if (n.props.autoFocus && !antes.has(n.lugar)) foco = n.lugar
       }
       for (const instancia of ordem.values()) for (const efeito of instancia.efeitos.splice(0)) efeito()
     }
   }
 
+  /** O lugar de um ref na página: onde ele está na janela, a caixa em volta (que ouve os cliques) e o `main` que rola. */
+  const naPagina = (n: No) => ({
+    getBoundingClientRect: () => onde(n),
+    parentElement: {
+      addEventListener: (_: string, escuta: (e: object) => void) => void escutasDoClique.add(escuta),
+      removeEventListener: (_: string, escuta: (e: object) => void) => void escutasDoClique.delete(escuta),
+    },
+    closest: () => ({ scrollBy: (_: number, quanto: number) => void rolagens.push(String(quanto)) }),
+  })
+
   const corpo = {}
+  /** o último foi o teclado, e não o mouse ou o toque: é o que o navegador olha no `:focus-visible` de um botão */
+  let doTeclado = false
+  /** quem escuta a tecla num elemento, fora do React (o `addEventListener`) */
+  const escutas = new Map<string, Set<(e: object) => void>>()
+  function elementoComFoco() {
+    if (foco === null) return corpo
+    const lugar = foco
+    return {
+      lugar,
+      tagName: String(todos(tela).find((n) => n.lugar === lugar)?.tipo).toUpperCase(),
+      matches: (seletor: string) => seletor === ':focus-visible' && doTeclado,
+      focus: () => void (todos(tela).some((n) => n.lugar === lugar && focavel(n)) && (foco = lugar)),
+      addEventListener: (_: string, escuta: (e: object) => void) => void escutas.set(lugar, (escutas.get(lugar) ?? new Set()).add(escuta)),
+    }
+  }
   const documentoDeAntes = Object.getOwnPropertyDescriptor(globalThis, 'document')
   const documento = Object.defineProperties(new EventTarget(), {
     body: { value: corpo },
     visibilityState: { value: 'visible' },
-    activeElement: { get: () => (foco === null ? corpo : { lugar: foco }) },
+    activeElement: { get: elementoComFoco },
   })
   Object.defineProperty(globalThis, 'document', { configurable: true, value: documento })
   desenhar()
+  const apertar = (key: string) => {
+    doTeclado = true
+    documento.dispatchEvent(Object.assign(new Event('keydown'), { key }))
+  }
+  const apontar = () => {
+    doTeclado = false
+    documento.dispatchEvent(new Event('pointerdown'))
+  }
 
   const nome = (n: No) => String(n.props['aria-label'] ?? texto(n)).trim()
   const achar = (serve: (n: No) => boolean) => todos(tela).filter(serve)
@@ -265,6 +305,7 @@ export function montarTela(raiz: unknown) {
     tocar(n: No) {
       if (n.props.disabled) throw new Error(`"${nome(n)}" está desligado.`)
       foco = n.lugar
+      apertar('Enter')
       if (n.props.onClick) disparar(n, 'onClick', { detail: 0 })
       if (!n.props.onClick || n.props.type === 'submit') this.enviar(n)
     },
@@ -283,8 +324,10 @@ export function montarTela(raiz: unknown) {
         if (!parado && n.props[evento]) disparar(n, evento, e)
         return !impedido
       }
+      apontar()
       if (toque && !chegou('onTouchEnd')) return
       if (chegou('onMouseDown')) foco = n.lugar
+      for (const escuta of escutasDoClique) escuta({ target: { closest: () => (n.tipo === 'button' ? naPagina(n) : null) } })
       if (chegou('onClick') && n.props.type === 'submit') this.enviar(n)
     },
     /**
@@ -295,6 +338,7 @@ export function montarTela(raiz: unknown) {
       let impedido = false
       const e = { key: 'Enter', repeat: segurada, preventDefault: () => void (impedido = true) }
       const emVolta = achar((x) => todos(x.filhos).includes(n)).reverse()
+      for (const escuta of escutas.get(n.lugar) ?? []) escuta(e)
       for (const x of [n, ...emVolta]) if (x.props.onKeyDown) disparar(x, 'onKeyDown', e)
       if (impedido) return
       if (n.tipo === 'button') return this.tocar(n)
@@ -303,7 +347,18 @@ export function montarTela(raiz: unknown) {
       if (envia?.props.onClick) disparar(envia, 'onClick', { detail: 0 })
       this.enviar(n)
     },
-    escrever: (n: No, valor: string) => disparar(n, 'onChange', { target: { value: valor } }),
+    /** Clica num ponto da página que não recebe o foco (um texto, o fundo). */
+    clicarFora() {
+      apontar()
+      foco = null
+    },
+    /** Aperta uma tecla que não envia nada (as setas e o Tab de quem sai andando pela página). */
+    apertar,
+    /** Muda o campo; o formulário em volta também recebe o `onChange`, como no React. O campo sem `onChange` guarda o próprio valor. */
+    escrever(n: No, valor: string) {
+      const emVolta = achar((x) => todos(x.filhos).includes(n)).reverse()
+      for (const x of [n, ...emVolta]) if (x.props.onChange) disparar(x, 'onChange', { target: { value: valor } })
+    },
     /** Envia o formulário, ou o que tem `de` dentro, se a tela tem mais de um (o `required` fica por conta do teste). */
     enviar: (de?: No) => disparar(um('o formulário', achar((n) => n.tipo === 'form' && (!de || todos(n.filhos).includes(de)))), 'onSubmit'),
     /** O nome de quem está com o foco; null quando ele se perdeu (no navegador, volta ao começo da página). */
@@ -317,6 +372,12 @@ export function montarTela(raiz: unknown) {
     get escolhas(): number {
       return escolhas
     },
+    /** O que a tela rolou sozinha, na ordem: quanto (o `scrollBy()` do `main`) ou até onde (o `scrollIntoView()` de um ref). */
+    get rolagens(): string[] {
+      return [...rolagens]
+    },
+    /** Diz onde cada elemento está na janela. */
+    porNaJanela: (lugar: typeof onde) => void (onde = lugar),
     /** Desenha de novo: mudou algo de fora do React (o endereço da página, por exemplo). */
     redesenhar: pedirDesenho,
     desmontar() {

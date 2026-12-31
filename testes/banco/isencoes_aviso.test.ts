@@ -101,6 +101,14 @@ describe('O aviso de falha da rotina das isenções (#249)', () => {
       assert.match((await m.aviso('admin_tecnico', '2027-08-05'))!, /40P01/)
     })
 
+    it('o aviso abre "Situação dos ministros", onde está quem está em atraso', async () => {
+      const m = await montar()
+      await m.falhar({ ana: '40P01' })
+      await m.madrugada('2027-08-05')
+      const r = await m.db.query('select distinct link from public.notificacoes where titulo = $1', [TITULO])
+      assert.deepEqual(r.rows, [{ link: '/financeiro/contribuicoes' }])
+    })
+
     it('dois erros diferentes: os dois códigos, cada um uma vez', async () => {
       const m = await montar()
       await m.falhar({ ana: '40P01', bia: '22012' })

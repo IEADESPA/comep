@@ -220,19 +220,20 @@ export async function acessoAoAceitarParcial(id: string): Promise<Resultado<Aces
 }
 
 /**
- * A dúvida sobre quem preside a igreja (#160): a eleição parcial conferida não deixou claro se quem preside mudou, e o acesso
- * de presidente continua com quem tem. É a pendência da secretaria e da presidência, aberta até alguém acertar; o prazo é de
- * 7 dias da posse (com mais de uma parcial em dúvida, o que vence antes). Só elas leem.
+ * A dúvida sobre quem preside a igreja (#160 e #254): a ata conferida, da eleição parcial ou da diretoria toda, não deixou claro
+ * se quem preside mudou, e o acesso de presidente continua com quem tem. É a pendência da secretaria e da presidência, aberta
+ * até alguém acertar; o prazo é de 7 dias da posse (com mais de uma ata em dúvida, o que vence antes). Só elas leem.
  */
 export type DuvidaQuemPreside = {
   id: string
-  /** a ata da eleição parcial que a pendência mostra */
+  /** a ata que a pendência mostra */
   documento_id: string
   igreja_id: string
   igreja: string
-  /** o cargo do eleito, como a ata escreve (com mais de uma parcial em dúvida, a de posse mais nova) */
-  cargo: string
-  eleito: string
+  /** o cargo do eleito, como a ata escreve (com mais de uma ata em dúvida, a de posse mais nova) */
+  cargo: string | null
+  /** nulo, com o cargo: a ata não traz ninguém como presidente, nem quem tem o acesso em outro cargo (29/12/2026) */
+  eleito: string | null
   /** a linha do eleito é ligada ao cadastro de um ministro (senão, só o nome) */
   eleito_ligado: boolean
   posse: string
@@ -241,6 +242,8 @@ export type DuvidaQuemPreside = {
   quem_tem_id: string
   quem_tem: string
   quem_tem_numero: number | null
+  /** a ata é a da eleição parcial (senão, a da diretoria toda) */
+  parcial: boolean
 }
 
 /** No lugar dos dois caminhos, para quem tem o acesso de presidente da igreja: o texto da recusa do banco. */
@@ -249,8 +252,8 @@ export const NINGUEM_CONFIRMA_O_PROPRIO = 'Ninguém confirma o próprio acesso: 
 /** A recusa do banco quando outra pessoa acertou antes, com a janela aberta. */
 export const DUVIDA_JA_ACERTADA = 'Esta pendência já foi acertada. Atualize a página.'
 
-/** A recusa do banco quando a pendência já é de outra eleição parcial, que a janela aberta não mostrou. */
-export const DUVIDA_MUDOU = 'Chegou outra eleição parcial desta igreja, e esta pendência mudou. Confira de novo.'
+/** A recusa do banco quando a pendência já é de outra ata, que a janela aberta não mostrou. */
+export const DUVIDA_MUDOU = 'Chegou outra ata desta igreja, e esta pendência mudou. Confira de novo.'
 
 /** As dúvidas abertas, em ordem de prazo: as de uma igreja, ou de todas. */
 export async function listarDuvidasQuemPreside(igrejaId?: string): Promise<Resultado<DuvidaQuemPreside[]>> {
@@ -258,7 +261,7 @@ export async function listarDuvidasQuemPreside(igrejaId?: string): Promise<Resul
   return error ? falha(error) : ok((data ?? []) as DuvidaQuemPreside[])
 }
 
-/** "Continua com ...": quem tem o acesso continua presidindo a igreja; "como você conferiu" fica na auditoria. Vale para a parcial que a tela mostrou. */
+/** "Continua com ...": quem tem o acesso continua presidindo a igreja; "como você conferiu" fica na auditoria. Vale para a ata que a tela mostrou. */
 export async function continuaQuemPreside(duvida: Pick<DuvidaQuemPreside, 'id' | 'documento_id'>, como: string): Promise<Resultado<null>> {
   const { error } = await cliente().rpc('continua_quem_preside', { p_id: duvida.id, p_documento_id: duvida.documento_id, p_como: como })
   return error ? falha(error) : ok(null)

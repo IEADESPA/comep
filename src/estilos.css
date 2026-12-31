@@ -14758,6 +14758,11 @@ p.nota-com-icone:not(.bloco) > svg {
   font-size: 13px;
 }
 
+/* com a mensagem da recusa grudada no pé da tela, o que recebe o foco pelo teclado (o campo, o botão) para acima dela (#263) */
+.area-conteudo:has(.fin-cartoes-orcamento ~ .mensagem-no-cartao > *) {
+  scroll-padding-bottom: calc(128px + env(safe-area-inset-bottom));
+}
+
 .fin-previsto {
   display: flex;
   justify-content: space-between;
