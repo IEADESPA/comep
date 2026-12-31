@@ -171,6 +171,9 @@ describe('O aviso de falha da rotina das isenções (#249)', () => {
       assert.deepEqual(await m.abertas('bia'), MESES.slice(0, 5))
       assert.equal(await m.aviso('tesouraria', '2027-08-05'), null)
       assert.deepEqual(m.registro(), [
+        // os avisos de quem deixou de pagar (a bia) também não saíram
+        'WARNING: comep: o aviso da isenção a um associado não saiu (SQLSTATE 53100)',
+        'WARNING: comep: o aviso à tesouraria, de quem passou a isento, não saiu (SQLSTATE 53100)',
         'WARNING: comep: a rotina das isenções teve erro (SQLSTATE 40P01); 1 associado(s) para trás',
         'WARNING: comep: o aviso da falha das isenções não saiu (SQLSTATE 53100)',
       ])
