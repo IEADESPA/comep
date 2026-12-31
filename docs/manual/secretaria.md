@@ -68,6 +68,8 @@ A pessoa já abriu uma conta no site? Não use o primeiro acesso: [ligue a conta
 
 **O que acontece:** o código vale por 7 dias. Gerar outro cancela o anterior. Antes de mandar, confirme que está falando com a própria pessoa. O código de quem é da diretoria ou do Conselho Fiscal só a presidência gera.
 
+**O botão do primeiro acesso não aparece?** A ficha é de quem foi desligado ou faleceu. Quem foi desligado volta com um pedido de associação, pela assembleia.
+
 ## Ligar a conta que a pessoa já abriu no site
 
 Serve para quem já tem ficha e abriu sozinho uma conta no site. A conta passa a abrir a ficha, e a pessoa não fica com dois cadastros.
