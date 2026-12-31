@@ -1,4 +1,5 @@
-// Minha igreja › Recibos › Quem vê, com a igreja suspensa (o R6 da reconferência de 10/12/2026): quem preside vê quem
+// A igreja suspensa: em quantos dias a secretaria confere o documento (5 dias úteis, coordenação de 31/12/2026).
+// E Minha igreja › Recibos › Quem vê, com a igreja suspensa (o R6 da reconferência de 10/12/2026): quem preside vê quem
 // tem o acesso e pode tirar, mas o formulário "Dar o acesso" não aparece, porque o banco recusa dar o acesso enquanto a
 // igreja estiver suspensa; no lugar dele, a tela diz por quê. Com a igreja regular, o formulário continua lá.
 // O teste monta as telas de verdade (testes/unidade/apoio/montar.ts) e as desenha com o React; a busca do "Quem vê"
@@ -23,6 +24,7 @@ type Telas = {
     meuNome: string
     mensagem: { sucesso?: string; erro?: string }
   }>
+  IgrejaSuspensa: ComponentType<{ dados: unknown; concluir: () => void }>
   cargaPronta: typeof cargaPronta
 }
 
@@ -44,6 +46,7 @@ describe('Minha igreja › Recibos › Quem vê, com a igreja suspensa (R6 da re
     telas = await montar<Telas>(
       'recibos-suspensa',
       `export { QuemVeOsRecibosDaIgreja } from './src/telas/portal/RecibosDaIgreja'
+       export { IgrejaSuspensa } from './src/telas/portal/DocumentosDaIgreja'
        export { RecibosDaIgrejaSuspensa } from './src/telas/portal/MinhaIgreja'
        export { cargaPronta } from './testes/unidade/apoio/useCarregarDeMentira'`,
       { VITE_SUPABASE_URL: 'https://exemplo.invalido', VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_ficticia' },
@@ -71,6 +74,21 @@ describe('Minha igreja › Recibos › Quem vê, com a igreja suspensa (R6 da re
     assert.ok(!html.includes('<form'), 'sem o formulário')
     assert.ok(!html.includes('Pb. Simão Fictício'), 'sem a lista de quem pode receber')
     assert.ok(!/>Dar o acesso</.test(html), 'sem o botão "Dar o acesso"')
+  })
+
+  it('a tela da igreja suspensa diz que a secretaria confere em até 5 dias úteis', () => {
+    const html = desenhar(
+      h(telas.IgrejaSuspensa, {
+        dados: {
+          igreja: { id: 'igreja-ficticia', nome: 'Ministério Fictício Monte Sião', natureza_juridica: null },
+          situacao: { vencidos: ['alvara'], prazo_ate: '2027-01-31' },
+          documentos: [],
+          diretoria: [],
+        },
+        concluir: () => {},
+      }),
+    )
+    assert.match(html, /<strong>A secretaria confere<\/strong><span>em até 5 dias úteis<\/span>/)
   })
 
   it('a igreja regular: o formulário "Dar o acesso" continua, com quem pode receber', () => {

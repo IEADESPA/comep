@@ -490,7 +490,7 @@ export function IgrejaSuspensa({ dados, concluir }: { dados: DadosDaMinhaIgreja;
   const ministros: OpcaoMinistro[] = diretoria.filter((m) => m.pessoa_id).map((m) => ({ pessoa_id: m.pessoa_id!, nome: m.nome }))
   const passos = [
     { nome: `Mande ${listaCurta(vencidos)}`, sub: tudoMandado ? 'mandado' : 'agora', feito: tudoMandado, agora: !tudoMandado },
-    { nome: 'A secretaria confere', sub: 'em até 3 dias úteis', feito: false, agora: tudoMandado },
+    { nome: 'A secretaria confere', sub: 'em até 5 dias úteis', feito: false, agora: tudoMandado },
     { nome: 'A igreja volta a ser regular', sub: 'tudo se libera de novo', feito: false, agora: false },
   ]
   return (

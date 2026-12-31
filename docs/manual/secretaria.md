@@ -223,6 +223,8 @@ Serve para a pessoa duplicada ou errada. Quem saiu do COMEP não se arquiva: vej
 
 **O que acontece:** na diretoria, a tela mostra como estava e como fica. Compare com a ata antes de aceitar.
 
+**Em quanto tempo:** o documento de uma igreja suspensa, em até 5 dias úteis. É o prazo que a tela diz à igreja.
+
 ## Conferir a correção do nome ou do CNPJ de uma igreja
 
 1. Em **Para conferir**, abra **Correções da igreja** e toque em **Conferir**.

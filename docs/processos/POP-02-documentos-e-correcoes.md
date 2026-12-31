@@ -1,9 +1,9 @@
 # POP 02. Documentos e correções
 
-- **Dono do processo:** a definir pela coordenação. **Quem executa:** secretaria. **Substituto:** a definir pela coordenação.
+- **Dono do processo:** 1º e 2º secretários, com o mesmo acesso e as mesmas tarefas. **Quem executa:** secretaria. **Substituto:** qualquer um dos dois faz, sem esperar a ausência do outro.
 - **Objetivo:** manter as igrejas e os ministros com os dados certos, provados por documento.
 - **Quando:** as correções dos ministros e das igrejas aparecem no Início. As igrejas novas e os documentos ficam em **Igrejas › Para conferir**: abra essa tela também.
-- **Prazo:** documento de igreja suspensa, **até 3 dias úteis**, como a tela já diz à igreja. Os outros prazos, e de quanto em quanto tempo abrir Para conferir: a definir pela coordenação.
+- **Prazo:** documento de igreja suspensa, **até 5 dias úteis**, como a tela já diz à igreja. Os outros prazos, e de quanto em quanto tempo abrir Para conferir: a definir pela coordenação.
 - **Entradas:** a igreja nova, o documento da igreja ou o pedido de correção.
 
 ## Passo a passo
