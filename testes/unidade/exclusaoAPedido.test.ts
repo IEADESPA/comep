@@ -22,6 +22,7 @@ import {
 } from '../../src/utilitarios/exclusaoAPedido.ts'
 import type { cargaPronta } from './apoio/useCarregarDeMentira.ts'
 import { montar } from './apoio/montar.ts'
+import type { montarTela } from './apoio/reactDeMentira.ts'
 
 const minha = (m: Partial<MinhaExclusao> = {}): MinhaExclusao => ({
   situacao: 'nos_30_dias',
@@ -373,6 +374,56 @@ describe('quem saiu do COMEP vê uma página só', () => {
     assert.ok(falta.includes('>Confirmado com a pessoa<') && !falta.includes('Ver as etapas'))
     const feito = desenhar({ volta_confirmada_em: '2027-01-20T10:00:00-03:00' })
     assert.ok(!feito.includes('>Confirmado com a pessoa<') && feito.includes('Ver as etapas'))
+  })
+})
+
+describe('"Confirmado com a pessoa" pergunta antes: confirmada uma linha, a lista muda de ordem embaixo do dedo', () => {
+  type Modulo = { PedidosDeExclusao: Telas['PedidosDeExclusao']; montarTela: typeof montarTela }
+  const fetchDeVerdade = globalThis.fetch
+  let m: Modulo
+  let gravou: [string, unknown][]
+  before(async () => {
+    m = await montar<Modulo>(
+      'volta-confirmada',
+      `export { PedidosDeExclusao } from './src/telas/privacidade/PedidosDeExclusao'
+       export { montarTela } from 'react'`,
+      { VITE_SUPABASE_URL: 'https://exemplo.invalido', VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_ficticia' },
+      { react: 'testes/unidade/apoio/reactDeMentira.ts', 'react-router': 'testes/unidade/apoio/semEndereco.ts' },
+    )
+  })
+  afterEach(() => {
+    globalThis.fetch = fetchDeVerdade
+  })
+  const andar = async () => {
+    for (let i = 0; i < 30; i++) await new Promise<void>((pronto) => setImmediate(pronto))
+  }
+
+  it('o primeiro toque só pergunta, "Não" desiste, o segundo clique do clique duplo não confirma, e o "Confirmar" grava a pessoa da linha', async (t) => {
+    gravou = []
+    globalThis.fetch = (async (endereco: RequestInfo | URL, init?: RequestInit) => {
+      gravou.push([new URL(String(endereco)).pathname, JSON.parse(String(init?.body))])
+      return new Response('null', { status: 200, headers: { 'content-type': 'application/json' } })
+    }) as typeof fetch
+    const pedidos = [doPedido({ etapa: 'voltou', pode_parar: false, pode_confirmar: true })]
+    const tela = m.montarTela(h(m.PedidosDeExclusao, { pedidos, eu: 'p-ficticia', concluir: () => true }))
+    t.after(() => tela.desmontar())
+    const abre = 'Confirmado com a pessoa'
+    const confirma = 'Confirmar — a pessoa fica'
+
+    tela.clicar(tela.botao(abre))
+    await andar()
+    tela.clicar(tela.botao(confirma), { vez: 2 })
+    await andar()
+    assert.deepEqual(gravou, [])
+    tela.clicar(tela.botao('Não'))
+    await andar()
+    assert.deepEqual([gravou.length, tela.botoes(confirma).length, tela.botoes(abre).length], [0, 0, 1])
+
+    tela.clicar(tela.botao(abre))
+    await andar()
+    tela.clicar(tela.botao(confirma))
+    await andar()
+    assert.deepEqual(gravou, [['/rest/v1/rpc/confirmar_volta', { p_pessoa_id: 'p-outra' }]])
   })
 })
 

@@ -105,8 +105,8 @@ describe('A exclusão a pedido (#213 e #97)', () => {
     return p
   }
   /** O cadastro que a secretaria já tinha, ligado à conta que a pessoa abriu sozinha (#112). Sem associação: só o nome, pela API. */
-  async function comContaLigada(associada = true): Promise<Pessoa & { conta: string }> {
-    const conta = await pessoa()
+  async function comContaLigada(associada = true, conta?: Pessoa): Promise<Pessoa & { conta: string }> {
+    conta ??= await pessoa()
     const cadastro = associada
       ? await rpc<string>(secretaria, 'cadastrar_associado($1, null, null, $2, null, $3, null, null, null, null, false, false)', [conta.nome, titulo, igreja])
       : await como(db, secretaria, async () => (await db.query<{ id: string }>('insert into public.pessoas (nome) values ($1) returning id', [conta.nome])).rows[0].id)
@@ -816,13 +816,55 @@ describe('A exclusão a pedido (#213 e #97)', () => {
       const abertas = await muitos<{ f: string }>(
         `select p.oid::regprocedure::text as f from pg_proc p join pg_namespace s on s.oid = p.pronamespace
          where s.nspname = 'interno' and has_function_privilege('authenticated', p.oid, 'execute')
-           and p.proname in ('retirada_atendida', 'limpeza_dia', 'da_para_voltar_atras', 'desligamento_da_retirada', 'exclusao_ja_feita', 'so_esta_pagina', 'minha_ficha',
+           and p.proname in ('retirada_atendida', 'limpeza_dia', 'da_para_voltar_atras', 'desligamento_da_retirada', 'exclusao_ja_feita', 'so_esta_pagina', 'minha_ficha', 'e_cadastro_meu',
              'travar_para_a_exclusao', 'cancelar_exclusao', 'o_numero', 'so_tem_o_pedido', 'por_que_nao_parar', 'exclusao_json')`)
       assert.deepEqual(abertas, [])
     })
   })
 
   describe('com a conta que foi ligada ao cadastro (#112)', () => {
+    it('ninguém confirma a própria volta pelo pedido que fez com a conta, nem depois de trocar de login; outra pessoa confirma', async () => {
+      for (const associada of [false, true]) {
+        const conta = await candidato()
+        await apagarPedido(conta)
+        const eu = await comContaLigada(associada, conta)
+        await darPerfil(db, eu.usuario, 'secretaria')
+        const recusado = async (quando: string) => {
+          const linha = (await linhaDe(conta, eu.usuario))!
+          assert.deepEqual([linha.etapa, linha.pode_confirmar], ['voltou', false], quando)
+          assert.equal((await rpc<Linha>(eu.usuario, 'etapas_da_exclusao($1)', [linha.id])).pode_confirmar, false, quando)
+          await assert.rejects(confirmar(eu.usuario, conta), diz(/a própria volta/), quando)
+          assert.equal((await linhaDe(conta))?.pode_confirmar, true, 'a outra pessoa da secretaria pode')
+        }
+        await recusado('com o login da ligação')
+        await direto('update public.ligacoes_cadastro set usuario_id = gen_random_uuid() where pessoa_id = $1', [eu.id])
+        await recusado('com outro login')
+        await confirmar(secretaria, conta)
+        assert.equal((await linhaDe(conta))?.pode_confirmar, false)
+      }
+    })
+
+    it('ninguém para a própria exclusão, atendida com a conta antes da ligação; outra pessoa para', async () => {
+      const conta = await candidato(null)
+      await sair(conta)
+      const eu = await comContaLigada(false, conta)
+      await darPerfil(db, eu.usuario, 'secretaria')
+      const minha = (await linhaDe(conta, eu.usuario))!
+      assert.deepEqual([minha.pode_parar, minha.pode_confirmar], [false, false])
+      await assert.rejects(parar(eu.usuario, conta), diz(/a própria volta/))
+      assert.equal((await linhaDe(conta))?.pode_parar, true)
+      await parar(secretaria, conta)
+      assert.equal((await linhaDe(conta))?.etapa, 'desistiu')
+    })
+
+    it('com um pedido sem resposta na conta, a ligação espera: ninguém chega a responder o próprio pedido', async () => {
+      const conta = await candidato(null)
+      await rpc(conta.usuario, 'pedir_retirada($1, true)', [null])
+      const cadastro = await como(db, secretaria, async () => (await db.query<{ id: string }>('insert into public.pessoas (nome) values ($1) returning id', [conta.nome])).rows[0].id)
+      const preparo = await rpc<{ situacao: string; motivos: string[] }>(secretaria, 'preparar_ligacao($1, $2, $3, true, true)', [cadastro, conta.id, []])
+      assert.deepEqual([preparo.situacao, preparo.motivos], ['impedida', ['pedido_do_titular_sem_resposta']])
+    })
+
     type Dados = Record<string, unknown> & { cadastro: { nome: string }; cadastros_anteriores: { nome: string }[]; associacao: { situacao: string }[] }
     const meusDados = (p: Pessoa) => rpc<Dados>(p.usuario, 'meus_dados()')
 
