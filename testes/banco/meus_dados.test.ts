@@ -127,6 +127,7 @@ const FORA_DO_ARQUIVO: Record<string, string> = {
   'inscricoes_push.falhas': CHAVE_TECNICA,
   'inscricoes_push.motivo_arquivo': CHAVE_TECNICA,
   'inscricoes_push.p256dh': CHAVE_TECNICA,
+  'mandatos.tirado_pela_assembleia_em': 'a hora do registro; o motivo do encerramento, que entra no arquivo, já diz que foi a assembleia (#102)',
   'mudancas_igreja.arquivado_em': 'a mudança arquivada entra do mesmo jeito: é o histórico',
   'mudancas_igreja.motivo_desfazer': SO_A_SECRETARIA,
   'mudancas_igreja.observacao': SO_A_SECRETARIA,

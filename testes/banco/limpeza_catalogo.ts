@@ -106,7 +106,7 @@ export const FICA: Grupo[] = [
       encontros:
         'tipo titulo inicio local edital fundamento situacao convocado_em convocado_por cancelado_em motivo_cancelamento presenca_encerrada_em presenca_encerrada_por instalada_em chamada aptos_na_instalacao presentes_aptos_na_instalacao segunda_chamada_minutos presentes_na_instalacao roteiro_abertura roteiro_atual',
       justificativas_falta: 'enviada_em situacao decidida_por decidida_em motivo_decisao',
-      mandatos: 'cargo inicio fim encerrado_em motivo_encerramento documento',
+      mandatos: 'cargo inicio fim encerrado_em motivo_encerramento tirado_pela_assembleia_em documento',
       pedido_age_assinaturas: 'assinado_em retirada_em',
       pedidos_age:
         'titulo justificativa pauta prazo situacao atingido_em atingido_por conta_no_atingimento cancelado_em motivo_cancelamento',
