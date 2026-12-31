@@ -1,7 +1,7 @@
 // Fase 4.4 — Diretoria e Conselho Fiscal (Art. 12 e 14): quem é de cada cargo, o histórico e,
 // para a presidência, registrar a diretoria eleita e encerrar um mandato. O cargo dá o perfil de acesso
 // enquanto o mandato vale (na posse começa sozinho; no fim, termina sozinho).
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { Mensagem, MostrarCarga } from '../../componentes/Basicos'
 import { listarAssociados } from '../../dados/associados'
@@ -10,6 +10,7 @@ import { buscarConfigCredencial } from '../../dados/credencial'
 import {
   CARGOS,
   encerrarMandato,
+  ficaSemPresidencia,
   listarMandatos,
   NOME_DO_CARGO,
   registrarDiretoria,
@@ -29,6 +30,9 @@ const ORDEM = Object.fromEntries(CARGOS.map((c, i) => [c.cargo, i])) as Record<C
 
 /** Cargos que só a assembleia tira de alguém (fora a renúncia, que a própria pessoa faz). */
 const SO_PELA_ASSEMBLEIA: Cargo[] = ['presidente', 'vice_presidente', 'conselheiro_fiscal']
+
+/** Cargos que dão a Presidência: antes de encerrar, a tela confere se fica alguém. */
+const DA_PRESIDENCIA: Cargo[] = ['presidente', 'vice_presidente']
 
 /** Fim padrão do mandato (Art. 12; anos nas Configurações): o dia anterior ao mesmo dia, N anos depois. */
 function anosDepois(inicio: string, anos: number): string {
@@ -155,7 +159,25 @@ export function Diretoria() {
   )
 }
 
-function LinhaMandato({
+/** Encerrando o mandato nesta data, fica alguém na Presidência? A resposta é sempre a da data escolhida. */
+function useFicaAlguem(m: Mandato, data: string): 'nao-perguntou' | 'conferindo' | 'alguem' | 'ninguem' | 'falhou' {
+  const [resposta, setResposta] = useState<{ data: string; fica: 'alguem' | 'ninguem' | 'falhou' } | null>(null)
+  const pergunta = DA_PRESIDENCIA.includes(m.cargo) && data >= m.inicio && data <= m.fim
+  useEffect(() => {
+    if (!pergunta) return
+    let ativo = true
+    void ficaSemPresidencia(m.id, data).then((r) => {
+      if (ativo) setResposta({ data, fica: r.erro !== null ? 'falhou' : r.dados ? 'ninguem' : 'alguem' })
+    })
+    return () => {
+      ativo = false
+    }
+  }, [m.id, data, pergunta])
+  if (!pergunta) return 'nao-perguntou'
+  return resposta?.data === data ? resposta.fica : 'conferindo'
+}
+
+export function LinhaMandato({
   m,
   presidencia,
   meu,
@@ -177,6 +199,7 @@ function LinhaMandato({
   const aberto = !m.encerrado_em && m.fim >= hoje
   const podeEncerrar = aberto && (presidencia || meu)
   // tirar alguém (que já tomou posse) de presidente, vice ou do Conselho Fiscal: só com a assembleia; renúncia não
+  const fica = useFicaAlguem(m, data)
   const pedeAssembleia = !meu && SO_PELA_ASSEMBLEIA.includes(m.cargo) && m.inicio < hoje
   return (
     <li className="lista-item lista-item-estatico" aria-label={`${NOME_DO_CARGO[m.cargo]}: ${m.nome}`}>
@@ -224,8 +247,21 @@ function LinhaMandato({
                 </select>
               </label>
             )}
-            <button type="submit" className="botao botao-perigo-cheio" disabled={enviando}>
-              Encerrar o mandato
+            {fica === 'ninguem' && (
+              <p className="aviso-texto" role="alert">
+                <strong>O COMEP vai ficar sem ninguém na Presidência a partir de {formatarData(data)}.</strong> Ninguém poderá dar perfis de
+                acesso nem registrar a diretoria. Antes de encerrar, dê o perfil Presidência a outra pessoa, em{' '}
+                <Link to="/acessos">Perfis de acesso</Link>. Sem isso, só a IEADESPA devolve a Presidência.
+              </p>
+            )}
+            {fica === 'falhou' && (
+              <p className="aviso-texto" role="alert">
+                Não deu para conferir se alguém continua na Presidência.
+              </p>
+            )}
+            {/* sem ninguém, a tela só avisa; quem decide se o banco aceita é interno.encerrar_mandato */}
+            <button type="submit" className="botao botao-perigo-cheio" disabled={enviando || fica === 'conferindo'}>
+              {fica === 'ninguem' ? 'Encerrar mesmo assim' : 'Encerrar o mandato'}
             </button>
             {pedeAssembleia && (
               <p className="detalhe largura-total">

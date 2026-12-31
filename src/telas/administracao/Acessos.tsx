@@ -189,7 +189,9 @@ export function Acessos() {
             </p>
             <p className="perfis-lado-linha">
               <Icone nome="cadeado" tamanho={18} />
-              <span>Se ninguém preside pelo cargo, o último perfil de Presidência não sai sozinho.</span>
+              <span>
+                Se ninguém preside pelo cargo, o último perfil de Presidência não sai sozinho. A exceção é a decisão da assembleia.
+              </span>
             </p>
           </aside>
         )}

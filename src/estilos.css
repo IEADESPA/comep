@@ -2525,6 +2525,11 @@ a.lista-item:hover {
   flex: 1 1 180px;
 }
 
+.form-linha .aviso-texto {
+  flex: 1 1 100%;
+  margin: 0;
+}
+
 .form-compacto {
   margin: 0.5rem 0 0;
 }

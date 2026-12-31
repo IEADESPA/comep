@@ -47,7 +47,7 @@ O **Início** avisa, em **Precisa de você**, e a lista mostra "deixou o cargo".
 2. Escolha **Tirar agora** ou **Ainda ajuda: marcar outra data**.
 3. Escreva o motivo e toque em **Tirar o perfil** ou em **Guardar a data**.
 
-**O que acontece:** se ninguém decidir, o perfil dado à mão sai sozinho em até 7 dias.
+**O que acontece:** se ninguém decidir, o perfil dado à mão sai sozinho em até 7 dias. Quem a assembleia tira de presidente ou de vice perde a Presidência na hora. Se não houver outra pessoa, dê o perfil **Presidência** a alguém antes: sem isso, só a IEADESPA devolve a Presidência.
 
 ## Tirar um perfil de acesso
 
