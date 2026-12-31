@@ -7,7 +7,7 @@ import { cadastrarDigital, entrarComDigital, type MinhaDigital } from '../../dad
 import { nomeDoAparelho } from '../../estado/avisosNoAparelho'
 import { useSessao } from '../../estado/contexto'
 import { adiarDigital, digitalAdiada } from '../../estado/digitalAdiada'
-import { chipDosPerfis, faltamDias, oQueVolta, portaoDaDigital, semOQue, type PortaoDaDigital } from '../../utilitarios/digital'
+import { chipDosPerfis, faltamDias, oQueVolta, portaoDaDigital, quemLibera, semOQue, type PortaoDaDigital } from '../../utilitarios/digital'
 import { formatarData } from '../../utilitarios/formatos'
 import { TelaAcesso } from './TelaAcesso'
 
@@ -61,7 +61,7 @@ export function TelaDaDigital({ digital, portao, aoAdiar }: { digital: MinhaDigi
         </span>
         <h1>{confirmar ? 'Confirme que é você' : portao === 'prazo' ? 'Falta a sua digital' : 'Cadastre a sua digital'}</h1>
         {confirmar ? (
-          <p>É a primeira vez que você entra por este aparelho.</p>
+          <p>Você entrou com a senha. Confirme com a digital ou o rosto.</p>
         ) : portao === 'prazo' ? (
           <p>
             O prazo terminou em {formatarData(digital.prazo_ate)}. Sem ela, você entra só como ministro, sem {semOQue(perfis)}.
@@ -104,7 +104,7 @@ export function TelaDaDigital({ digital, portao, aoAdiar }: { digital: MinhaDigi
         )}
         {confirmar && (
           <p className="digital-nota">
-            <strong>Perdeu o celular?</strong> Fale com {perfis.includes('presidencia') ? 'outra pessoa da presidência' : 'a secretaria'}: ela libera um cadastro novo.
+            <strong>Perdeu o celular?</strong> Fale com {quemLibera(perfis)}: ela libera um cadastro novo.
           </p>
         )}
       </div>

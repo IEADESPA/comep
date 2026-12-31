@@ -10,6 +10,8 @@ import { useSessao } from '../../estado/contexto'
 import { nomesDosPerfis, usadaEm } from '../../utilitarios/digital'
 import { formatarDataDeInstante } from '../../utilitarios/formatos'
 
+const UNICA = 'Esta é a sua única digital. Se você tirar, cadastre outra em seguida, entrando com o e-mail e a senha.'
+
 /** Meu perfil › Segurança: a digital ligada, no lugar do "Em breve" (#99, tela 23.10). */
 export function CartaoDaDigital({ digital }: { digital: MinhaDigital & { ligada: true } }) {
   const { recarregarConta } = useSessao()
@@ -55,6 +57,7 @@ export function CartaoDaDigital({ digital }: { digital: MinhaDigital & { ligada:
                 <BotaoConfirmarNaLinha
                   texto="Tirar"
                   confirmar="Confirmar — tirar"
+                  aviso={aparelhos.length > 1 ? undefined : obrigatoria ? `${UNICA} Depois do prazo, sem a digital, você entra só como ministro.` : UNICA}
                   desabilitado={enviando}
                   aoConfirmar={() => void fazer(() => tirarDigital(a.id), 'Digital tirada: ela não vale mais neste sistema.')}
                 />

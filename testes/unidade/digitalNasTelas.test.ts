@@ -16,6 +16,7 @@ type Modulo = {
   TelaDaDigital: ComponentType<{ digital: MinhaDigital; portao: string; aoAdiar: () => void }>
   MinhaSeguranca: ComponentType<{ trocarSenha: null }>
   Acessos: ComponentType
+  AbaAcesso: ComponentType<{ ficha: { associado: object }; naDiretoria: boolean }>
   Entrar: ComponentType
   cadastrarDigital: typeof cadastrarDigital
   cliente: typeof cliente
@@ -64,6 +65,7 @@ describe('a digital nas telas (#99)', () => {
       `export { PortaoDaDigitalRota, TelaDaDigital } from './src/telas/acesso/Digital'
        export { MinhaSeguranca } from './src/telas/privacidade/Privacidade'
        export { Acessos } from './src/telas/administracao/Acessos'
+       export { AbaAcesso } from './src/telas/ministros/AcessoDoMinistro'
        export { Entrar } from './src/telas/Entrar'
        export { cadastrarDigital } from './src/dados/digital'
        export { cliente } from './src/dados/cliente'
@@ -142,6 +144,16 @@ describe('a digital nas telas (#99)', () => {
       assert.ok(texto.includes(t), `${t} em: ${texto}`)
   })
 
+  it('a confirmação, de quem entrou com a senha: a frase aprovada e com quem falar quando perde o celular', async () => {
+    for (const [perfil, quem] of [['secretaria', 'a secretaria'], ['tesouraria', 'a presidência'], ['presidencia', 'outra pessoa da presidência']] as const) {
+      const texto = await portao({ ...ligada, venceu: true, dias: 0, perfis: [perfil], aparelhos: [aparelho] }, 'confirmar')
+      for (const t of ['Confirme que é você', 'Você entrou com a senha. Confirme com a digital ou o rosto.', `Fale com ${quem} : ela libera um cadastro novo.`])
+        assert.ok(texto.replaceAll(' :', ':').includes(t.replaceAll(' :', ':')), `${t} em: ${texto}`)
+      assert.ok(!texto.includes('primeira vez') && !/confiar|aplicativo/i.test(texto), texto)
+      tela!.desmontar()
+    }
+  })
+
   it('o aparelho não confirmou: o erro aparece, a conta não é lida de novo e o botão volta', async () => {
     await portao(ligada, 'convite')
     m.cliente().auth.registerPasskey = (async () => ({ data: null, error: Object.assign(new Error('x'), { code: 'ERROR_CEREMONY_ABORTED' }) })) as never
@@ -181,6 +193,30 @@ describe('a digital nas telas (#99)', () => {
     tela!.desmontar()
     const confirmada = await abrir({ ...ligada, confirmada: true, aparelhos: [aparelho] }, h(m.MinhaSeguranca, { trocarSenha: null }))
     for (const t of ['Obrigatória para o seu perfil: Secretaria.', 'cadastrada em 15/01/2027', 'Tirar', 'Cadastrar em outro aparelho', 'Cadastre em dois aparelhos']) assert.ok(confirmada.includes(t), `${t} em: ${confirmada}`)
+  })
+
+  it('Segurança: tirar a única digital avisa antes de confirmar; com duas, não', async () => {
+    const AVISO = 'Esta é a sua única digital. Se você tirar, cadastre outra em seguida, entrando com o e-mail e a senha.'
+    const SO_MINISTRO = 'Depois do prazo, sem a digital, você entra só como ministro.'
+    const tocarEmTirar = async (d: MinhaDigital) => {
+      const antes = await abrir(d, h(m.MinhaSeguranca, { trocarSenha: null }))
+      assert.ok(!antes.includes('única digital'), antes)
+      tela!.tocar(tela!.achar((n) => n.tipo === 'button' && n.filhos.join('') === 'Tirar')[0])
+      await andar()
+      const texto = tela!.texto().replace(/\s+/g, ' ')
+      assert.ok(texto.includes('Confirmar — tirar') && !pedidos.includes('tirar_digital'), texto)
+      return texto
+    }
+    const confirmada = { ...ligada, confirmada: true, aparelhos: [aparelho] }
+    assert.ok((await tocarEmTirar(confirmada)).includes(`${AVISO} ${SO_MINISTRO}`))
+    // quem usa o leitor de tela ouve o aviso: o foco começa no "Não", que aponta para ele
+    const [aviso] = tela!.achar((n) => n.tipo === 'p' && n.props.className === 'confirmar-aviso')
+    assert.equal(tela!.botao('Não').props['aria-describedby'], aviso.props.id)
+    tela!.desmontar()
+    const doMinistro = await tocarEmTirar({ ...confirmada, obrigatoria: false, perfis: [] })
+    assert.ok(doMinistro.includes(AVISO) && !doMinistro.includes(SO_MINISTRO), doMinistro)
+    tela!.desmontar()
+    assert.ok(!(await tocarEmTirar({ ...confirmada, aparelhos: [aparelho, { ...aparelho, id: 'd2' }] })).includes('única digital'))
   })
 
   it('Segurança: o desenho de "Este computador" só muda com a digital ligada', async () => {
@@ -276,6 +312,19 @@ describe('a digital nas telas (#99)', () => {
     assert.ok(!texto.includes('Quem deu'), texto)
     const liberar = tela!.achar((n) => n.tipo === 'button' && String(n.props['aria-label']).startsWith('Perdeu o celular?'))
     assert.deepEqual(liberar.map((b) => b.props['aria-label']), ['Perdeu o celular? Liberar a digital de Rute Fictícia'])
+  })
+
+  it('a ficha: "Perdeu o celular?" só para quem pode liberar; os outros leem que é com a presidência', async () => {
+    respostas.ligacoes_da_ficha = { so_presidencia: false, ficha_impede: [], ligacoes: [] }
+    const ficha = { associado: { pessoa_id: 'p2', nome: 'Lucas Inventado', tem_login: true, telefone: null, email: 'b@exemplo.invalido', pastor_presidente: false } }
+    const SO_A_PRESIDENCIA = 'Perdeu o celular? A digital desta pessoa, só a presidência libera.'
+    for (const posso of [true, false]) {
+      respostas.situacao_das_digitais = [{ pessoa_id: 'p2', cadastrada: true, obrigatoria: true, posso_liberar: posso }]
+      const texto = await abrir({ ...ligada, confirmada: true }, h(m.AbaAcesso, { ficha, naDiretoria: false }))
+      assert.equal(texto.includes(SO_A_PRESIDENCIA), !posso, texto)
+      assert.equal(tela!.achar((n) => n.tipo === 'button' && n.filhos.join('') === 'Perdeu o celular?').length, posso ? 1 : 0)
+      tela!.desmontar()
+    }
   })
 
   it('Entrar: o botão da digital só com ela ligada no banco', async () => {

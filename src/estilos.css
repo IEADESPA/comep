@@ -18861,6 +18861,18 @@ button.busca-igreja-linha:hover {
   justify-content: space-between;
 }
 
+/* o aviso da única digital ocupa a linha inteira, entre o aparelho e as respostas */
+.digital-cartao .lista-linhas > li:has(> .confirmar-aviso) {
+  flex-wrap: wrap;
+}
+
+.confirmar-aviso {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
 .digital-cartao .lista-linhas {
   border-top: 1px solid var(--cor-borda);
 }

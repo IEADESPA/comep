@@ -386,7 +386,7 @@ function DigitalNaFicha({ pessoa }: { pessoa: { id: string; nome: string } }) {
                 </div>
               )}
               {s.cadastrada && !s.posso_liberar && pessoa.id !== conta?.pessoaId && (
-                <p className="detalhe">Perdeu o celular? A digital de quem é da presidência, só outra pessoa da presidência libera.</p>
+                <p className="detalhe">Perdeu o celular? A digital desta pessoa, só a presidência libera.</p>
               )}
             </>
           )
