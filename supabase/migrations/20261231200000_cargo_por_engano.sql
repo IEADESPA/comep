@@ -169,6 +169,20 @@ as $$
   limit 1;
 $$;
 
+-- Quem a tela diz que tem o acesso, e quem é avisado no sino (os dois nomes, ou nulo)
+create function interno.quem_preside_para_a_tela(p_igreja_id uuid)
+returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+set timezone to 'America/Belem'
+as $$
+  select jsonb_build_object(
+    'acesso', (select p.nome from public.pessoas p where p.id = interno.quem_tem_o_acesso(p_igreja_id)),
+    'avisado', (select string_agg(p.nome, ', ' order by p.nome) from public.pessoas p where p.id = any (interno.pastores_da_igreja(p_igreja_id))));
+$$;
+
 -- O que acontece se o cargo sair: `impede` (a frase de quando não dá), até quando a diretoria passa a valer, quem volta ao cargo, se
 -- abre a pergunta e se a diretoria fica sem ninguém como presidente
 create function interno.se_tirar_o_cargo(p_linha public.igreja_diretoria)
@@ -217,7 +231,7 @@ begin
     when v_ate < current_date then
       'Sem este cargo, a diretoria teria terminado em ' || to_char(v_ate, 'DD/MM/YYYY') || '. Registre a ata da diretoria que está valendo.'
   end;
-  return jsonb_build_object(
+  return interno.quem_preside_para_a_tela(p_linha.igreja_id) || jsonb_build_object(
     'impede', v_impede,
     'valido_ate', v_ate,
     'volta_id', v_volta.id,
@@ -271,7 +285,7 @@ begin
     when v_linha.pessoa_id is not null and not interno.associado_ativo(v_linha.pessoa_id) then
       'Não dá para devolver: ' || v_linha.nome || ' não é mais associado ao COMEP.'
   end;
-  return jsonb_build_object(
+  return interno.quem_preside_para_a_tela(p_tirado.igreja_id) || jsonb_build_object(
     'impede', v_impede,
     'valido_ate', interno.validade_da_ata_se(v_ata.id, case when v_sai.documento_id <> v_ata.id then v_sai.id end, v_linha.id),
     'sai_id', v_sai.id,
@@ -404,26 +418,21 @@ $$;
 -- ---------------------------------------------------------------------
 -- 5. Tirar e devolver
 -- ---------------------------------------------------------------------
--- Quem preside a igreja é avisado das duas coisas. Devolve o nome de quem foi avisado
+-- Quem preside a igreja é avisado das duas coisas
 create function interno.avisar_quem_preside_do_cargo(p_linha public.igreja_diretoria, p_titulo text, p_o_que text, p_chave text)
-returns text
-language plpgsql
+returns void
+language sql
 security definer
 set search_path = ''
 set timezone to 'America/Belem'
 as $$
-declare
-  v_quem uuid[] := interno.pastores_da_igreja(p_linha.igreja_id);
-begin
-  perform interno.notificar(v_quem, 'documentos', p_titulo,
+  select interno.notificar(interno.pastores_da_igreja(p_linha.igreja_id), 'documentos', p_titulo,
     (select i.nome from public.igrejas i where i.id = p_linha.igreja_id) || ': '
       || case when interno.tenho_perfil('secretaria') then 'a secretaria' else 'a presidência do COMEP' end || ' '
       || (select format(p_o_que, p_linha.cargo, p_linha.nome, to_char(d.valido_de, 'DD/MM/YYYY')) || ' A diretoria vale até '
              || (select to_char(a.valido_ate, 'DD/MM/YYYY') from public.igreja_documentos a where a.id = coalesce(d.recompoe_id, d.id)) || '.'
           from public.igreja_documentos d where d.id = p_linha.documento_id),
     '/minha-igreja/diretoria', p_chave, false, now());
-  return (select string_agg(p.nome, ', ' order by p.nome) from public.pessoas p where p.id = any (v_quem));
-end;
 $$;
 
 create function interno.tirar_cargo_por_engano(p_id uuid, p_motivo text)
@@ -505,10 +514,9 @@ begin
       'O seu cargo de ' || v_linha.cargo || ' saiu da diretoria da igreja: tinha sido lançado por engano. Com ele, acabou o seu acesso para mudar os dados dos ministros da igreja.',
       null, 'cargo-tirado-acesso:' || v_tirado);
   end if;
-  return jsonb_build_object(
-    'pergunta', v_conta -> 'pergunta',
-    'avisado', interno.avisar_quem_preside_do_cargo(v_linha, 'Cargo tirado da diretoria',
-      'tirou o cargo de %s (%s), lançado por engano na ata de %s.', 'cargo-tirado:' || v_tirado));
+  perform interno.avisar_quem_preside_do_cargo(v_linha, 'Cargo tirado da diretoria',
+    'tirou o cargo de %s (%s), lançado por engano na ata de %s.', 'cargo-tirado:' || v_tirado);
+  return jsonb_build_object('pergunta', v_conta -> 'pergunta', 'avisado', v_conta -> 'avisado');
 end;
 $$;
 
@@ -572,10 +580,9 @@ begin
     where igreja_id = v_linha.igreja_id and acertada_em is null and cargo_tirado_id = p_id;
   end if;
 
-  return jsonb_build_object(
-    'pergunta', v_conta -> 'pergunta',
-    'avisado', interno.avisar_quem_preside_do_cargo(v_linha,
-      'Cargo devolvido à diretoria', 'devolveu o cargo de %s (%s), da ata de %s.', 'cargo-devolvido:' || p_id));
+  perform interno.avisar_quem_preside_do_cargo(v_linha, 'Cargo devolvido à diretoria',
+    'devolveu o cargo de %s (%s), da ata de %s.', 'cargo-devolvido:' || p_id);
+  return jsonb_build_object('pergunta', v_conta -> 'pergunta', 'avisado', v_conta -> 'avisado');
 end;
 $$;
 
@@ -648,7 +655,7 @@ $$;
 -- os ajudantes só as outras funções do banco chamam (como dono)
 revoke all on function interno.duvida_deixa_o_cargo_tirado(), interno.ata_da_diretoria_de_hoje(uuid), interno.linhas_da_ata(uuid),
   interno.linha_e_de(public.igreja_diretoria, uuid), interno.cargo_para_comparar(text), interno.validade_da_ata_se(uuid, uuid, uuid),
-  interno.quem_tem_o_acesso(uuid), interno.se_tirar_o_cargo(public.igreja_diretoria), interno.se_devolver_o_cargo(public.igreja_cargos_tirados),
+  interno.quem_tem_o_acesso(uuid), interno.quem_preside_para_a_tela(uuid), interno.se_tirar_o_cargo(public.igreja_diretoria), interno.se_devolver_o_cargo(public.igreja_cargos_tirados),
   interno.cargo_certo_responde_a_duvida(), interno.cargo_que_muda_existe(),
   interno.avisar_quem_preside_do_cargo(public.igreja_diretoria, text, text, text) from public;
 revoke all on function interno.cargos_para_tirar(uuid), interno.cargos_tirados(uuid), interno.tirar_cargo_por_engano(uuid, text),

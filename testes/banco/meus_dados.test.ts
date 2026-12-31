@@ -167,6 +167,8 @@ const FORA_DO_ARQUIVO: Record<string, string> = {
   'conselho_meses.decidido_por': `${ATO_DO_CARGO} (a assinatura das contas entra, por conselho_assinaturas)`,
   'credencial_modelos.exclusivo_pedido_por': ATO_DO_CARGO,
   'duvidas_quem_preside.acertada_por': ATO_DO_CARGO,
+  'igreja_cargos_tirados.devolvido_por': ATO_DO_CARGO,
+  'igreja_cargos_tirados.tirado_por': ATO_DO_CARGO,
   'emprestimos.decidido_por': NOME_DE_OUTRO,
   'emprestimos.entregue_por': NOME_DE_OUTRO,
   'emprestimos.recebido_por': NOME_DE_OUTRO,
@@ -228,6 +230,9 @@ const FORA_DO_ARQUIVO: Record<string, string> = {
   'duvidas_quem_preside.eleito_id': `a fila de trabalho da secretaria; ${JA_VEM}: o cargo da pessoa na diretoria`,
   'duvidas_quem_preside.eleito_nome': `${SO_NOME}; quando há a ligação, vale o motivo de cima`,
   'duvidas_quem_preside.motivo_acerto': `${SO_A_SECRETARIA}; a folha avisa que há anotações assim e como pedir por elas`,
+  'igreja_cargos_tirados.diretoria_id': 'o registro de quem lançou errado, da secretaria; o cargo que valeu entra pela diretoria da igreja',
+  'igreja_cargos_tirados.motivo': `${SO_A_SECRETARIA}; a folha avisa que há anotações assim e como pedir por elas`,
+  'igreja_cargos_tirados.motivo_devolucao': `${SO_A_SECRETARIA}; a folha avisa que há anotações assim e como pedir por elas`,
   'duvidas_quem_preside.quem_tem_id': `a fila de trabalho da secretaria; ${JA_VEM}: a pessoa preside a igreja, com as datas`,
 
   // a conta que a pessoa abriu e a secretaria ligou ao cadastro dela (#112; a prova está em codigo_ligado.test.ts)

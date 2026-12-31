@@ -18,7 +18,7 @@ const somar = (data: string, dias: number) => new Date(Date.parse(`${data}T12:00
 const br = (data: string) => data.split('-').reverse().join('/')
 
 type Membro = { cargo: string; pessoa_id?: string; nome?: string; inicio?: string; fim?: string; substitui_id?: string }
-type ParaTirar = { id: string; impede: string | null; valido_ate: string; volta_id: string | null; pergunta: boolean; fica_sem_presidente: boolean }
+type ParaTirar = { id: string; impede: string | null; valido_ate: string; volta_id: string | null; pergunta: boolean; fica_sem_presidente: boolean; acesso: string | null; avisado: string | null }
 type Tirado = {
   id: string
   devolvido_em: string | null
@@ -126,7 +126,7 @@ describe('#244: o cargo lançado por engano na diretoria da igreja', () => {
     await acrescentar(g.ata, [{ cargo: '2º Tesoureiro', pessoa_id: davi.id, fim: cedo }])
     assert.equal(await validade(g.ata), cedo)
     const linha = await linhaDe(g.id, '2º Tesoureiro')
-    assert.deepEqual(await conta(g.id, linha), { id: linha, impede: null, valido_ate: fim, volta_id: null, pergunta: false, fica_sem_presidente: false })
+    assert.deepEqual(await conta(g.id, linha), { id: linha, impede: null, valido_ate: fim, volta_id: null, pergunta: false, fica_sem_presidente: false, acesso: g.preside.nome, avisado: g.preside.nome })
 
     assert.deepEqual(await tirar(linha), { pergunta: false, avisado: g.preside.nome })
     assert.equal(await validade(g.ata), fim)

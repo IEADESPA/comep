@@ -147,6 +147,7 @@ export const FICA: Grupo[] = [
     colunas: {
       duvidas_quem_preside: 'eleito_nome cargo posse prazo acerto motivo_acerto acertada_em',
       igreja_acessos_recibos: 'ate retirado_em',
+      igreja_cargos_tirados: 'motivo tirado_em motivo_devolucao devolvido_em',
       igreja_diretoria: 'cargo nome inicio fim ordem encerrado_em acrescentado_em conferencia conferido_em motivo_recusa',
       igreja_editores: 'cargo ate retirado_em',
       ministros_a_ligar: 'igreja_informada funcao ligado_em',
