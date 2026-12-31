@@ -3,7 +3,8 @@
 //     registrado, no máximo 1 ano;
 //   * a publicação não muda o perfil de ninguém; quem ficar sem data até 31/01/2027 passa a valer até o fim do mandato (P9);
 //   * vencida a data, o perfil deixa de valer na hora; a rotina do dia só arruma a lista e avisa 7 dias antes;
-//   * quem deixa o cargo, sem decisão da presidência, perde o dado à mão no 7º dia (P10);
+//   * quem deixa o cargo, sem decisão da presidência, perde o dado à mão no 7º dia (P10); a Presidência de quem a assembleia
+//     tirou de presidente ou vice sai na hora, também a sem data (31/12/2026);
 //   * havendo quem presida (pelo cargo ou na data), toda Presidência vencida cai; sem ninguém, fica uma, a dada por último:
 //     ninguém fica trancado para fora.
 // Dados fictícios. Rodar: npm test
@@ -47,6 +48,11 @@ async function montar(opcoes: { antesDe?: string } = {}) {
   const um = async <T>(sql: string, params: unknown[] = []) => (await linhas<T>(sql, params))[0]
   const chamar = async <T>(quem: string | null, sql: string, params: unknown[] = []) =>
     (await como(db, quem === null ? null : gente[quem].login, () => db.query(sql, params))).rows[0] as T
+  /** uma assembleia instalada */
+  const assembleia = async () =>
+    (await um<{ id: string }>(
+      "insert into public.encontros (tipo, titulo, inicio, local, situacao, convocado_em, instalada_em) values ('age', 'AGE fictícia', now(), 'Sede', 'realizado', now(), now()) returning id",
+    )).id
   return {
     db,
     gente,
@@ -84,11 +90,15 @@ async function montar(opcoes: { antesDe?: string } = {}) {
       (await chamar<{ r: { perfis: { id: string; perfil: string; valido_ate: string | null; guardada: boolean; deixou: { cargo: string } | null }[] } }>(quem, 'select public.prazos_dos_perfis() as r')).r.perfis,
     /** a assembleia (instalada) que tirou alguém do cargo, registrada por quem preside */
     async destituir(quem: string, mandato: string, em: string) {
-      const { id } = await um<{ id: string }>(
-        "insert into public.encontros (tipo, titulo, inicio, local, situacao, convocado_em, instalada_em) values ('age', 'AGE fictícia', now(), 'Sede', 'realizado', now(), now()) returning id",
-      )
-      await chamar(quem, "select public.encerrar_mandato($1, $2, 'Decisão da assembleia', $3)", [mandato, em, id])
+      await chamar(quem, "select public.encerrar_mandato($1, $2, 'Decisão da assembleia', $3)", [mandato, em, await assembleia()])
     },
+    assembleia,
+    /** a própria pessoa deixa o cargo */
+    renunciar: (quem: string, mandato: string, em: string, motivo = 'Renúncia', encontro: string | null = null) =>
+      chamar(quem, 'select public.encerrar_mandato($1, $2, $3, $4)', [mandato, em, motivo, encontro]),
+    /** a pergunta da tela, antes de confirmar: encerrando este mandato nesta data, fica ninguém na Presidência? */
+    ficaSem: async (quem: string | null, mandato: string, em: string) =>
+      (await chamar<{ s: boolean }>(quem, 'select public.fica_sem_presidencia($1, $2) as s', [mandato, em])).s,
     fimDoMandato: (fim: string | null) => db.query('update public.config_credencial set fim_mandato = $1 where id', [fim]),
     /** um mandato registrado (pelo dono do banco), como se já estivesse no sistema desde o começo dele */
     async mandato(quem: string, cargo: string, inicio: string, fim: string) {
@@ -441,18 +451,17 @@ describe('Os perfis com data (#102)', () => {
       const m = await c.mandato('paulo', 'presidente', dia(-300), dia(200))
       await c.mandato('andre', 'vice_presidente', dia(-300), dia(20))
       await c.destituir('andre', m, dia(0))
-      assert.deepEqual([(await c.linha(id)).ate, await c.tem('paulo', 'presidencia')], [dia(7), true])
-      for (const n of [1, 7, 8]) await c.rodar(dia(n))
+      assert.deepEqual([(await c.linha(id)).ate, await c.tem('paulo', 'presidencia')], [dia(200), false])
+      await c.rodar(dia(1))
       assert.equal((await c.linha(id)).arquivado, true)
       await c.rodar(dia(21))
       assert.equal(await c.vale(id, dia(21)), false)
       // na eleição seguinte, a presidência dá de novo
-      await c.db.query("update public.mandatos set encerrado_em = $2 where id = $1", [m, dia(-30)])
       const novo = await c.instalar('paulo', 'presidencia', dia(-1))
       assert.equal(await c.vale(novo, dia(21)), true)
     })
 
-    it('nos 7 dias de quem a assembleia tirou, a de outra pessoa que vence fica guardada', async () => {
+    it('com alguém tirado pela assembleia, a de outra pessoa que vence fica guardada', async () => {
       const id = await c.instalar('rute', 'presidencia', dia(3))
       await c.instalar('paulo', 'presidencia', dia(200))
       const m = await c.mandato('paulo', 'presidente', dia(-300), dia(200))
@@ -858,6 +867,270 @@ describe('Os perfis com data (#102)', () => {
       assert.equal((await c.linha(id)).arquivado, false)
       assert.equal((await c.um<{ v: boolean }>('select interno.perfil_vale(pa, $2) as v from public.perfis_acesso pa where id = $1', [id, dia(60)])).v, true)
       assert.deepEqual((await c.avisos('paulo')).filter((t) => /deixou|vence|vai até/.test(t)), [])
+    })
+  })
+
+  // As respostas da coordenação de 31/12/2026: quem a assembleia tira perde a Presidência na hora, mesmo que não fique ninguém
+  describe('quem a assembleia tira de presidente ou de vice perde a Presidência na hora', () => {
+    const NINGUEM_MAIS = /último perfil de Presidência/
+
+    it('a sem data e a com data caem na hora, no acesso e no menu; os outros perfis seguem com os 7 dias', async () => {
+      for (const ate of [null, dia(200)]) {
+        await c.limpar()
+        const id = await c.instalar('paulo', 'presidencia', ate)
+        const s = await c.instalar('paulo', 'secretaria', ate)
+        await c.mandato('andre', 'presidente', dia(-300), dia(300))
+        await c.destituir('andre', await c.mandato('paulo', 'vice_presidente', dia(-300), dia(300)), dia(0))
+        assert.deepEqual([await c.tem('paulo', 'presidencia'), await c.tem('paulo', 'secretaria')], [false, true], String(ate))
+        assert.deepEqual(await c.menu('paulo'), ['ministro', 'secretaria'])
+        assert.deepEqual([(await c.linha(id)).ate, (await c.linha(id)).saida], [ate, false])
+        assert.deepEqual([(await c.linha(s)).ate, (await c.linha(s)).saida], [dia(7), true])
+        assert.deepEqual((await c.lista('andre')).map((x) => x.perfil), ['secretaria'])
+        // a rotina tira da lista, avisa os dois uma vez, e a auditoria diz por quê
+        for (const n of [1, 2]) await c.rodar(dia(n))
+        assert.equal((await c.linha(id)).arquivado, true)
+        assert.equal((await c.linha(id)).motivo, `Deixou o cargo de vice-presidente em ${br(dia(0))}, por decisão da assembleia: o perfil saiu na hora.`)
+        assert.deepEqual((await c.avisos('paulo')).toSorted(), [
+          `Você deixou o cargo de vice-presidente | O perfil Presidência saiu com a decisão da assembleia; você continua como ministro.`,
+          `Você deixou o cargo de vice-presidente | O perfil Secretaria sai em ${br(dia(7))}; você continua como ministro.`,
+        ])
+        assert.deepEqual((await c.avisos('andre')).toSorted(), [
+          `Paulo Fictício deixou o cargo de vice-presidente | O perfil Presidência dele saiu com a decisão da assembleia.`,
+          `Paulo Fictício deixou o cargo de vice-presidente | O perfil Secretaria, dado à mão, sai sozinho em ${br(dia(7))}.`,
+        ])
+      }
+    })
+
+    it('quem a assembleia também desligou perde tudo na hora, e nenhum aviso diz que continua como ministro', async () => {
+      const id = await c.instalar('paulo', 'presidencia')
+      await c.mandato('andre', 'presidente', dia(-300), dia(300))
+      await c.destituir('andre', await c.mandato('paulo', 'vice_presidente', dia(-300), dia(300)), dia(0))
+      const situacao = (s: string) => c.db.query('update public.associados set situacao = $2 where pessoa_id = $1', [c.gente.paulo.pessoa, s])
+      await situacao('desligado')
+      try {
+        assert.equal((await c.linha(id)).arquivado, true)
+        await c.rodar(dia(1))
+        assert.deepEqual((await c.avisos('paulo')).filter((x) => x.includes('continua')), [])
+      } finally {
+        await situacao('ativo')
+      }
+    })
+
+    it('na hora, já não tira a Presidência de ninguém, não dá perfil e não muda data; depois, quem ficou preside', async () => {
+      const rute = await c.instalar('rute', 'presidencia', dia(3))
+      await c.instalar('paulo', 'presidencia', dia(200))
+      await c.destituir('rute', await c.mandato('paulo', 'presidente', dia(-300), dia(300)), dia(0))
+      await assert.rejects(c.tirar('paulo', rute), erroComCodigo(SEM_PERMISSAO))
+      await assert.rejects(c.dar('paulo', 'lucas', 'presidencia', dia(10)), erroComCodigo(SEM_PERMISSAO))
+      await assert.rejects(c.mudar('paulo', rute, dia(0)), erroComCodigo(SEM_PERMISSAO))
+      await assert.rejects(c.lista('paulo'), erroComCodigo(SEM_PERMISSAO))
+      for (const n of [1, 8, 60]) {
+        await c.rodar(dia(n))
+        assert.equal(await c.vale(rute, dia(n)), true, `dia ${n}`)
+      }
+      // a dele não conta como a outra pessoa da Presidência
+      await assert.rejects(c.tirar('rute', rute), NINGUEM_MAIS)
+    })
+
+    it('com a saída marcada para um dia que ainda vem: preside até o dia, mas não tira a última que ficaria', async () => {
+      const paulo = await c.instalar('paulo', 'presidencia')
+      const rute = await c.instalar('rute', 'presidencia', dia(200))
+      await c.destituir('rute', await c.mandato('paulo', 'presidente', dia(-300), dia(300)), dia(5))
+      assert.equal(await c.tem('paulo', 'presidencia'), true)
+      await assert.rejects(c.tirar('paulo', rute), NINGUEM_MAIS)
+      assert.deepEqual([await c.vale(paulo, dia(4)), await c.vale(paulo, dia(5))], [true, false])
+      // também sem o perfil dado à mão: o cargo de quem vai sair não conta
+      await c.limpar()
+      const outra = await c.instalar('rute', 'presidencia', dia(200))
+      const m = await c.mandato('paulo', 'presidente', dia(-300), dia(300))
+      await c.destituir('rute', m, dia(5))
+      await assert.rejects(c.tirar('paulo', outra), NINGUEM_MAIS)
+      // reeleito, com a posse já registrada, conta
+      await c.mandato('paulo', 'presidente', dia(5), dia(300))
+      await c.tirar('paulo', outra)
+    })
+
+    it('reeleito pela mesma assembleia: não saiu, e a Presidência dele continua depois que o mandato novo acaba', async () => {
+      const id = await c.instalar('paulo', 'presidencia', dia(200))
+      const m = await c.mandato('paulo', 'presidente', dia(-300), dia(20))
+      await c.mandato('andre', 'vice_presidente', dia(-300), dia(0))
+      await c.destituir('andre', m, dia(0))
+      assert.equal(await c.tem('paulo', 'presidencia'), false)
+      await c.mandato('paulo', 'presidente', dia(0), dia(100))
+      assert.equal(await c.tem('paulo', 'presidencia'), true)
+      for (const n of [1, 100, 101, 300]) await c.rodar(dia(n))
+      assert.deepEqual([await c.vale(id, dia(101)), await c.vale(id, dia(300))], [true, true])
+      assert.deepEqual((await c.avisos('paulo')).filter((x) => x.includes('deixou')), [])
+    })
+
+    it('a posse registrada com a data errada, encerrada e registrada de novo: não saiu', async () => {
+      await c.instalar('andre', 'presidencia', dia(40))
+      const id = await c.instalar('paulo', 'presidencia', dia(50))
+      await c.destituir('andre', await c.mandato('paulo', 'presidente', dia(-10), dia(100)), dia(-10))
+      await c.mandato('paulo', 'presidente', dia(-8), dia(100))
+      for (const n of [0, 60, 101]) await c.rodar(dia(n))
+      assert.equal(await c.vale(id, dia(101)), true)
+    })
+
+    it('o cargo registrado de novo por engano e desfeito não devolve a Presidência', async () => {
+      const id = await c.instalar('paulo', 'presidencia')
+      await c.mandato('andre', 'vice_presidente', dia(-300), dia(300))
+      await c.destituir('andre', await c.mandato('paulo', 'presidente', dia(-300), dia(300)), dia(0))
+      const engano = await c.mandato('paulo', 'presidente', dia(0), dia(300))
+      await c.chamar('andre', "select public.encerrar_mandato($1, $2, 'Engano', null)", [engano, dia(0)])
+      assert.equal(await c.vale(id, dia(0)), false)
+    })
+
+    it('dada de novo no mesmo dia, depois da assembleia, vale', async () => {
+      await c.mandato('andre', 'vice_presidente', dia(-300), dia(300))
+      const velho = await c.instalar('paulo', 'presidencia')
+      await c.destituir('andre', await c.mandato('paulo', 'presidente', dia(-300), dia(300)), dia(0))
+      const novo = await c.dar('andre', 'paulo', 'presidencia', dia(30))
+      assert.deepEqual([(await c.linha(velho)).arquivado, await c.tem('paulo', 'presidencia')], [true, true])
+      await c.rodar(dia(1))
+      assert.equal((await c.linha(novo)).arquivado, false)
+    })
+
+    it('o que vale é a assembleia registrada, e não o texto; a que não existe, ou não foi instalada, é recusada também na renúncia', async () => {
+      const id = await c.instalar('paulo', 'presidencia', dia(200))
+      const m = await c.mandato('paulo', 'presidente', dia(-300), dia(300))
+      const t = await c.mandato('carlos', 'primeiro_tesoureiro', dia(-300), dia(300))
+      const naoInstalada = (await c.um<{ id: string }>("insert into public.encontros (tipo, titulo, inicio, local) values ('age', 'AGE fictícia', now(), 'Sede') returning id")).id
+      for (const encontro of [c.gente.paulo.pessoa, naoInstalada]) {
+        await assert.rejects(c.renunciar('paulo', m, dia(0), 'Renúncia', encontro), erroComCodigo(BLOQUEADO))
+        await assert.rejects(c.renunciar('carlos', t, dia(0), 'Renúncia', encontro), erroComCodigo(BLOQUEADO))
+      }
+      await c.renunciar('paulo', m, dia(0), 'Renúncia (assembleia registrada no sistema)')
+      assert.deepEqual([(await c.linha(id)).ate, await c.tem('paulo', 'presidencia')], [dia(7), true])
+      assert.equal(await c.vale(id, dia(300)), true) // guardada: não há mais ninguém
+      // quem renuncia com a assembleia escolhida também não foi tirado por ela
+      const v = await c.mandato('andre', 'vice_presidente', dia(-300), dia(300))
+      const a = await c.instalar('andre', 'presidencia', dia(200))
+      await c.renunciar('andre', v, dia(0), 'Renúncia', await c.assembleia())
+      assert.equal(await c.vale(a, dia(7)), true)
+    })
+
+    it('o mandato reaberto pelo banco e acabado no dia certo não é mais o tirado pela assembleia', async () => {
+      const id = await c.instalar('paulo', 'presidencia', dia(200))
+      await c.mandato('andre', 'vice_presidente', dia(-300), dia(300))
+      const m = await c.mandato('paulo', 'presidente', dia(-300), dia(20))
+      await c.destituir('andre', m, dia(0))
+      await c.db.query('update public.mandatos set encerrado_em = null, motivo_encerramento = null where id = $1', [m])
+      assert.equal(await c.vale(id, dia(21)), true)
+    })
+
+    it('só para presidente e vice: tirado de outro cargo pela assembleia, a Presidência dada à mão segue com os 7 dias', async () => {
+      await c.mandato('andre', 'presidente', dia(-300), dia(300))
+      const id = await c.instalar('carlos', 'presidencia', dia(200))
+      await c.destituir('andre', await c.mandato('carlos', 'primeiro_tesoureiro', dia(-300), dia(300)), dia(0))
+      assert.deepEqual([(await c.linha(id)).ate, await c.tem('carlos', 'presidencia')], [dia(7), true])
+    })
+
+    it('a API não lê nem escreve a hora em que a assembleia tirou', async () => {
+      await c.instalar('paulo', 'presidencia')
+      await assert.rejects(c.chamar('paulo', 'select tirado_pela_assembleia_em from public.mandatos'), erroComCodigo(SEM_PERMISSAO))
+      await assert.rejects(c.chamar('paulo', 'update public.mandatos set tirado_pela_assembleia_em = now()'), erroComCodigo(SEM_PERMISSAO))
+    })
+  })
+
+  describe('antes de encerrar o mandato: fica alguém na Presidência?', () => {
+    it('sem outra pessoa, a assembleia tira, e fica ninguém: a resposta é sim antes de cada saída que deixa ninguém, e só nelas', async () => {
+      const id = await c.instalar('paulo', 'presidencia')
+      const p = await c.mandato('paulo', 'presidente', dia(-300), dia(300))
+      const v = await c.mandato('andre', 'vice_presidente', dia(-300), dia(300))
+      const t = await c.mandato('carlos', 'primeiro_tesoureiro', dia(-300), dia(300))
+      // com o vice no cargo, ou com o perfil de Paulo, que na renúncia fica, há alguém
+      assert.deepEqual([await c.ficaSem('andre', p, dia(0)), await c.ficaSem('andre', v, dia(0)), await c.ficaSem('andre', t, dia(0))], [false, false, false])
+      await c.destituir('andre', p, dia(0))
+      assert.deepEqual([await c.ficaSem('andre', v, dia(0)), await c.ficaSem('andre', v, dia(5)), await c.ficaSem('andre', t, dia(0))], [true, true, false])
+      await c.renunciar('andre', v, dia(0))
+      for (const quem of ['paulo', 'andre', 'carlos']) assert.equal(await c.tem(quem, 'presidencia'), false, quem)
+      await c.rodar(dia(1))
+      assert.equal((await c.linha(id)).arquivado, true)
+      // a IEADESPA devolve, pelo banco, também à mesma pessoa
+      await c.instalar('paulo', 'presidencia', dia(30))
+      assert.equal(await c.tem('paulo', 'presidencia'), true)
+    })
+
+    it('na destituição, o perfil dado à mão de quem sai não conta; o de outra pessoa, mesmo vencido e guardado, conta', async () => {
+      await c.instalar('paulo', 'presidencia')
+      const p = await c.mandato('paulo', 'presidente', dia(-300), dia(300))
+      const v = await c.mandato('andre', 'vice_presidente', dia(-300), dia(10))
+      assert.deepEqual([await c.ficaSem('andre', p, dia(10)), await c.ficaSem('andre', p, dia(11)), await c.ficaSem('paulo', p, dia(11))], [false, true, false])
+      await c.instalar('rute', 'presidencia', dia(-5))
+      assert.equal(await c.ficaSem('andre', p, dia(11)), false)
+      assert.equal(await c.ficaSem('andre', v, dia(0)), false)
+    })
+
+    it('quem não tem login, saiu ou é do Conselho Fiscal não conta; a posse já registrada conta', async () => {
+      const p = await c.mandato('paulo', 'presidente', dia(-300), dia(300))
+      const sem = (await c.um<{ id: string }>("insert into public.pessoas (nome) values ('Sem Login Fictício') returning id")).id
+      await c.db.query("insert into public.perfis_acesso (pessoa_id, perfil) values ($1, 'presidencia')", [sem])
+      assert.equal(await c.ficaSem('paulo', p, dia(5)), true)
+      await c.mandato('rute', 'vice_presidente', dia(6), dia(300))
+      assert.deepEqual([await c.ficaSem('paulo', p, dia(5)), await c.ficaSem('paulo', p, dia(6))], [true, false])
+    })
+
+    it('a saída registrada com atraso: conta quem preside hoje', async () => {
+      const p = await c.mandato('paulo', 'presidente', dia(-300), dia(300))
+      await c.mandato('andre', 'vice_presidente', dia(-2), dia(300))
+      assert.equal(await c.ficaSem('andre', p, dia(-20)), false)
+    })
+
+    it('só quem preside, ou a própria pessoa, pergunta; o mandato que não existe responde igual', async () => {
+      const p = await c.mandato('paulo', 'presidente', dia(-300), dia(300))
+      const t = await c.mandato('carlos', 'primeiro_tesoureiro', dia(-300), dia(300))
+      await c.instalar('lucas', 'secretaria')
+      assert.equal(await c.ficaSem('carlos', t, dia(0)), false)
+      const recusa = async (quem: string | null, m: string) => {
+        try {
+          await c.ficaSem(quem, m, dia(0))
+        } catch (e) {
+          return `${(e as { code: string }).code} ${(e as Error).message}`
+        }
+        return 'passou'
+      }
+      for (const quem of ['carlos', 'lucas', 'jose']) {
+        assert.match(await recusa(quem, p), /^42501 /, quem)
+        assert.equal(await recusa(quem, p), await recusa(quem, c.gente.paulo.pessoa), quem)
+      }
+      assert.match(await recusa(null, p), /^42501 /)
+    })
+  })
+
+  describe('a eleição antecipada, pelas funções da tela', () => {
+    const registrar = async (quem: string, cargo: string, eleito: string, assembleia: string, inicio = dia(0)) =>
+      c.chamar(quem, 'select public.registrar_diretoria($1)', [
+        JSON.stringify({ inicio, fim: dia(300), encontro_id: assembleia, documento: '', membros: [{ cargo, pessoa_id: c.gente[eleito].pessoa }] }),
+      ])
+
+    it('a ordem que funciona: encerrar o presidente, registrar o novo e só então encerrar o vice', async () => {
+      const id = await c.instalar('paulo', 'presidencia')
+      const p = await c.mandato('paulo', 'presidente', dia(-300), dia(300))
+      const v = await c.mandato('andre', 'vice_presidente', dia(-300), dia(300))
+      const age = await c.assembleia()
+      assert.equal(await c.ficaSem('andre', p, dia(0)), false)
+      await c.chamar('andre', "select public.encerrar_mandato($1, $2, 'Eleição antecipada', $3)", [p, dia(0), age])
+      assert.equal(await c.ficaSem('andre', v, dia(0)), true) // a ordem errada: a tela avisa
+      await registrar('andre', 'presidente', 'rute', age)
+      assert.equal(await c.ficaSem('andre', v, dia(0)), false)
+      await c.chamar('rute', "select public.encerrar_mandato($1, $2, 'Eleição antecipada', $3)", [v, dia(0), age])
+      await registrar('rute', 'vice_presidente', 'lucas', age)
+      assert.deepEqual([await c.tem('rute', 'presidencia'), await c.tem('lucas', 'presidencia'), await c.tem('paulo', 'presidencia'), await c.tem('andre', 'presidencia')], [true, true, false, false])
+      await c.rodar(dia(1))
+      assert.equal((await c.linha(id)).arquivado, true)
+    })
+
+    it('com a posse marcada para outro dia, ninguém perde nada antes, e no dia a troca acontece sozinha', async () => {
+      const id = await c.instalar('andre', 'presidencia')
+      const p = await c.mandato('paulo', 'presidente', dia(-300), dia(300))
+      const v = await c.mandato('andre', 'vice_presidente', dia(-300), dia(300))
+      const age = await c.assembleia()
+      await c.chamar('andre', "select public.encerrar_mandato($1, $2, 'Eleição antecipada', $3)", [p, dia(10), age])
+      await registrar('andre', 'presidente', 'rute', age, dia(10))
+      assert.equal(await c.ficaSem('paulo', v, dia(10)), false)
+      await c.chamar('paulo', "select public.encerrar_mandato($1, $2, 'Eleição antecipada', $3)", [v, dia(10), age])
+      assert.deepEqual([await c.vale(id, dia(9)), await c.vale(id, dia(10)), await c.tem('andre', 'presidencia')], [true, false, true])
     })
   })
 

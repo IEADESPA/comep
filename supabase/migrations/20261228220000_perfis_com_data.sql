@@ -10,6 +10,8 @@
 --      pode marcar outra data, tirar antes ou dar de novo.
 --   4. Havendo quem presida, pelo cargo ou na data, toda Presidência dada à mão que passou da data cai. Só quando não há
 --      ninguém, uma continua, a dada por último (P10): interno.presidencia_de_reserva.
+--      A exceção é a decisão da assembleia: quem ela tira de presidente ou de vice perde a Presidência na hora, também a dada à mão e a
+--      sem data, mesmo que não fique ninguém (respostas de 31/12/2026). A tela avisa antes: interno.fica_sem_presidencia.
 --   5. O Administrador técnico não tem data: só a IEADESPA dá e tira, pelo banco (decisões de 27 e 28/11/2026).
 --   6. Ninguém muda a própria data, nem pelo fim do mandato de Configurações: interno.manter_a_propria_data.
 --
@@ -59,6 +61,10 @@ comment on column public.perfis_acesso.data_antes_da_saida is
 comment on column public.perfis_acesso.guardada_desde is
   'O dia em que a rotina viu a Presidência guardada, sem valer. Se voltar a valer, a rotina avisa e limpa.';
 grant select (valido_ate) on public.perfis_acesso to authenticated;
+
+alter table public.mandatos add column tirado_pela_assembleia_em timestamptz;
+comment on column public.mandatos.tirado_pela_assembleia_em is
+  'Quando foi registrado que a assembleia tirou a pessoa de presidente ou de vice. Nulo: não foi ela (renúncia, engano, fim do mandato). A API não lê.';
 
 -- Cada mandato que acaba dá os 7 dias uma vez só: o perfil dado depois da saída já é decisão da presidência.
 create table interno.mandatos_encerrados_vistos (
@@ -161,7 +167,24 @@ as $$
       and p_dia between m.inicio and interno.fim_efetivo(m));
 $$;
 
--- Alguém com login preside pelo cargo no dia? Sem login, ainda não dá perfis a ninguém.
+-- Este mandato põe na Presidência alguém com login no dia? Sem login, ainda não dá perfis a ninguém.
+create function interno.preside_pelo_cargo(p_mandato public.mandatos, p_dia date)
+returns boolean
+language sql
+stable
+set search_path = ''
+set timezone to 'America/Belem'
+as $$
+  select p_mandato.arquivado_em is null
+     and p_dia between p_mandato.inicio and interno.fim_efetivo(p_mandato)
+     and 'presidencia' = any (interno.perfis_do_cargo(p_mandato.cargo))
+     and exists (
+       select 1
+       from public.pessoas p
+       join public.associados a on a.pessoa_id = p.id and a.arquivado_em is null and a.situacao = 'ativo'
+       where p.id = p_mandato.pessoa_id and p.arquivado_em is null and p.usuario_id is not null);
+$$;
+
 create function interno.alguem_preside_pelo_cargo(p_dia date)
 returns boolean
 language sql
@@ -169,19 +192,51 @@ stable
 set search_path = ''
 set timezone to 'America/Belem'
 as $$
-  select exists (
-    select 1
-    from public.mandatos m
-    join public.pessoas p on p.id = m.pessoa_id and p.arquivado_em is null and p.usuario_id is not null
-    join public.associados a on a.pessoa_id = m.pessoa_id and a.arquivado_em is null and a.situacao = 'ativo'
-    where m.arquivado_em is null and p_dia between m.inicio and interno.fim_efetivo(m)
-      and 'presidencia' = any (interno.perfis_do_cargo(m.cargo)));
+  select exists (select 1 from public.mandatos m where interno.preside_pelo_cargo(m, p_dia));
 $$;
 
--- Quando nenhuma Presidência dada à mão está na data, a dada por último (no mesmo instante, o desempate é o id). Só conta
--- quem consegue dar perfis: tem login, não saiu do COMEP e não é do Conselho Fiscal. A de quem a assembleia tirou do cargo
--- não conta, a não ser que tenha sido dada depois. Com alguém no cargo ela não vale, mas a linha fica guardada: se o cargo
--- acabar sem ninguém, volta a valer (interno.presidencia_de_reserva).
+-- O mandato de que a assembleia tirou a pessoa, já acabado no dia; nulo se ela não foi tirada. Só conta a decisão registrada de p_desde em
+-- diante: a Presidência dada depois é decisão nova. Quem tem outro mandato que dá a Presidência e vai além da saída (reeleito, ou a posse
+-- corrigida) não saiu, nem depois que o mandato novo acabar. Com o dia 'infinity', conta também a saída marcada para um dia que ainda vem.
+create function interno.tirado_da_presidencia(p_pessoa_id uuid, p_desde timestamptz, p_dia date)
+returns uuid
+language sql
+stable
+set search_path = ''
+set timezone to 'America/Belem'
+as $$
+  select m.id
+  from public.mandatos m
+  where m.pessoa_id = p_pessoa_id and m.arquivado_em is null and m.encerrado_em is not null
+    and m.tirado_pela_assembleia_em >= p_desde and interno.fim_efetivo(m) < p_dia
+    and not exists (
+      select 1 from public.mandatos o
+      where o.pessoa_id = m.pessoa_id and o.id <> m.id and o.arquivado_em is null
+        and 'presidencia' = any (interno.perfis_do_cargo(o.cargo))
+        and o.inicio <= least(p_dia, interno.fim_efetivo(o)) -- o desfeito antes de começar não conta
+        and interno.fim_efetivo(o) >= m.encerrado_em)
+  order by m.encerrado_em desc, m.id
+  limit 1;
+$$;
+
+-- Com esta Presidência dada à mão, a pessoa consegue dar perfis no dia, se for preciso, mesmo passada a data? Tem login, não saiu do COMEP,
+-- não é do Conselho Fiscal e a assembleia não a tirou do cargo.
+create function interno.presidencia_que_conta(p_perfil public.perfis_acesso, p_dia date)
+returns boolean
+language sql
+stable
+set search_path = ''
+set timezone to 'America/Belem'
+as $$
+  select p_perfil.perfil = 'presidencia' and p_perfil.arquivado_em is null
+     and exists (select 1 from public.pessoas p where p.id = p_perfil.pessoa_id and p.arquivado_em is null and p.usuario_id is not null)
+     and not interno.saiu_do_comep(p_perfil.pessoa_id)
+     and not interno.cargo_da_o_perfil(p_perfil.pessoa_id, 'conselho_fiscal', p_dia)
+     and interno.tirado_da_presidencia(p_perfil.pessoa_id, p_perfil.criado_em, p_dia) is null;
+$$;
+
+-- Quando nenhuma Presidência dada à mão está na data, a dada por último (no mesmo instante, o desempate é o id), entre as que contam. Com
+-- alguém no cargo ela não vale, mas a linha fica guardada: se o cargo acabar sem ninguém, volta a valer (interno.presidencia_de_reserva).
 create function interno.presidencia_guardada(p_dia date)
 returns uuid
 language sql
@@ -192,16 +247,7 @@ as $$
   with quem as (
     select pa.id, pa.criado_em, coalesce(pa.valido_ate >= p_dia, true) as na_data
     from public.perfis_acesso pa
-    join public.pessoas p on p.id = pa.pessoa_id
-    where pa.perfil = 'presidencia' and pa.arquivado_em is null
-      and p.arquivado_em is null and p.usuario_id is not null and not interno.saiu_do_comep(p.id)
-      and not interno.cargo_da_o_perfil(p.id, 'conselho_fiscal', p_dia)
-      -- o fim do motivo é interno.encerrar_mandato quem escreve
-      and not exists (
-        select 1 from public.mandatos m
-        where m.pessoa_id = p.id and m.arquivado_em is null and interno.fim_efetivo(m) < p_dia
-          and m.motivo_encerramento like '%(assembleia registrada no sistema)'
-          and (pa.criado_em at time zone 'America/Belem')::date <= m.encerrado_em)
+    where pa.perfil = 'presidencia' and pa.arquivado_em is null and interno.presidencia_que_conta(pa, p_dia)
   )
   select q.id from quem q
   where not exists (select 1 from quem where na_data)
@@ -221,7 +267,8 @@ as $$
   select interno.presidencia_guardada(p_dia) where not interno.alguem_preside_pelo_cargo(p_dia);
 $$;
 
--- O perfil vale no dia? (o tirado, não; o sem data, sim; o vencido, só a Presidência de reserva)
+-- O perfil vale no dia? (o tirado, não; a Presidência de quem a assembleia tirou do cargo, não; o sem data, sim; o vencido, só a Presidência
+-- de reserva)
 create function interno.perfil_vale(p_perfil public.perfis_acesso, p_dia date)
 returns boolean
 language sql
@@ -230,6 +277,7 @@ set search_path = ''
 set timezone to 'America/Belem'
 as $$
   select p_perfil.arquivado_em is null
+     and (p_perfil.perfil <> 'presidencia' or interno.tirado_da_presidencia(p_perfil.pessoa_id, p_perfil.criado_em, p_dia) is null)
      and (p_perfil.valido_ate is null
           or p_perfil.valido_ate >= p_dia
           or (p_perfil.perfil = 'presidencia' and p_perfil.id is not distinct from interno.presidencia_de_reserva(p_dia)));
@@ -256,8 +304,8 @@ as $$
       and p.arquivado_em is null
       and pa.arquivado_em is null
       and pa.perfil = any (p_perfis)
-      -- o dado à mão vale até a data marcada (#102)
-      and (pa.valido_ate is null or interno.perfil_vale(pa, current_date))
+      -- o dado à mão vale até a data marcada (#102); a Presidência, mesmo sem data, só se a assembleia não tirou a pessoa do cargo
+      and ((pa.valido_ate is null and pa.perfil <> 'presidencia') or interno.perfil_vale(pa, current_date))
       -- quem saiu do COMEP perde os perfis da diretoria e do Conselho Fiscal (o de ministro sai pelo gatilho)
       and not (pa.perfil in ('secretaria', 'tesouraria', 'presidencia', 'conselho_fiscal') and interno.saiu_do_comep(p.id))
       -- a igreja sem registro, ou suspensa há mais de 30 dias: o pastor presidente perde o perfil
@@ -503,7 +551,8 @@ $$;
 -- ---------------------------------------------------------------------
 -- 4. A trava do último perfil de Presidência
 --    Além do que já conferia: a outra pessoa precisa ter login (também a do cargo) e o perfil na data, e duas retiradas ao mesmo tempo
---    passam uma de cada vez (a segunda já vê a primeira).
+--    passam uma de cada vez (a segunda já vê a primeira). Quem a assembleia tirou não conta, nem com a saída marcada para um dia que ainda
+--    vem: até lá a pessoa preside, mas não tira a última que ficaria. E a dela, que já não vale, sai da lista sem esta conferência.
 -- ---------------------------------------------------------------------
 create or replace function interno.proteger_ultima_presidencia()
 returns trigger
@@ -513,7 +562,8 @@ set search_path = ''
 set timezone to 'America/Belem'
 as $$
 begin
-  if old.perfil = 'presidencia' and old.arquivado_em is null and new.arquivado_em is not null then
+  if old.perfil = 'presidencia' and old.arquivado_em is null and new.arquivado_em is not null
+     and interno.tirado_da_presidencia(old.pessoa_id, old.criado_em, current_date) is null then
     perform pg_advisory_xact_lock(hashtext('comep: perfis de acesso'));
     if not exists (
       select 1
@@ -523,7 +573,11 @@ begin
         and p.usuario_id is not null
         and not interno.saiu_do_comep(p.id)
         and interno.perfil_vale(pa, current_date)
-    ) and not interno.alguem_preside_pelo_cargo(current_date) then
+        and interno.tirado_da_presidencia(p.id, pa.criado_em, 'infinity') is null
+    ) and not exists (
+      select 1 from public.mandatos m
+      where interno.preside_pelo_cargo(m, current_date) and interno.tirado_da_presidencia(m.pessoa_id, '-infinity', 'infinity') is null
+    ) then
       raise exception 'Não é possível retirar o último perfil de Presidência: ninguém mais poderia conceder acessos.'
         using errcode = 'P0001';
     end if;
@@ -557,7 +611,7 @@ begin
 end;
 $$;
 
--- Tira da lista o perfil que já não vale: venceu, ou passaram os 7 dias da saída do cargo.
+-- Tira da lista o perfil que já não vale: venceu, passaram os 7 dias da saída do cargo, ou a assembleia tirou a pessoa da Presidência.
 create function interno.arquivar_perfil_vencido(p_perfil public.perfis_acesso)
 returns void
 language plpgsql
@@ -567,13 +621,18 @@ as $$
 declare
   v_motivo text;
 begin
-  select case when p_perfil.saida_mandato_id is not null and not p_perfil.saida_revista
+  select case when a.id is not null
+              then format('Deixou o cargo de %s em %s, por decisão da assembleia: o perfil saiu na hora.', interno.nome_do_cargo(a.cargo),
+                          to_char(a.encerrado_em, 'DD/MM/YYYY'))
+              when p_perfil.saida_mandato_id is not null and not p_perfil.saida_revista
               then format('Deixou o cargo de %s em %s: o perfil saiu sozinho.', interno.nome_do_cargo(m.cargo),
                           to_char(coalesce(m.encerrado_em, m.fim), 'DD/MM/YYYY'))
               else format('A data era %s: o perfil saiu sozinho.', to_char(p_perfil.valido_ate, 'DD/MM/YYYY')) end
     into v_motivo
   from (select 1) um
-  left join public.mandatos m on m.id = p_perfil.saida_mandato_id;
+  left join public.mandatos m on m.id = p_perfil.saida_mandato_id
+  left join public.mandatos a
+    on p_perfil.perfil = 'presidencia' and a.id = interno.tirado_da_presidencia(p_perfil.pessoa_id, p_perfil.criado_em, current_date);
   update public.perfis_acesso set arquivado_em = now(), motivo_retirada = v_motivo
   where id = p_perfil.id and arquivado_em is null;
 exception when raise_exception then
@@ -772,6 +831,92 @@ $$;
 -- ---------------------------------------------------------------------
 -- 6. Quem deixa o cargo: 7 dias (P10)
 -- ---------------------------------------------------------------------
+-- Encerrar o mandato: a versão de 20261222120000_respostas_de_erro.sql, com duas mudanças. Grava quando foi a assembleia que tirou alguém de
+-- presidente ou de vice (quem renuncia não foi tirado, ainda que escolha a assembleia); e confere a assembleia sempre que vier uma.
+-- Se não ficar ninguém na Presidência, encerra do mesmo jeito: a tela avisa antes, com interno.fica_sem_presidencia (resposta de 31/12/2026).
+-- Para passar a recusar, é aqui, antes do update.
+create or replace function interno.encerrar_mandato(p_id uuid, p_data date, p_motivo text, p_encontro_id uuid default null)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+set timezone to 'America/Belem'
+as $$
+declare
+  v_eu uuid := (select interno.minha_pessoa_id());
+  v_mandato public.mandatos;
+begin
+  select * into v_mandato from public.mandatos where id = p_id and arquivado_em is null for update;
+  if (v_mandato.pessoa_id = v_eu or (select interno.tenho_perfil('presidencia'))) is not true then
+    raise exception 'Só a presidência (ou a própria pessoa, renunciando) encerra um mandato.' using errcode = '42501';
+  end if;
+  if not found then
+    raise exception 'Mandato não encontrado.' using errcode = 'P0001';
+  end if;
+  if v_mandato.encerrado_em is not null then
+    raise exception 'Este mandato já foi encerrado.' using errcode = 'P0001';
+  end if;
+  if coalesce(trim(p_motivo), '') = '' then
+    raise exception 'Informe o motivo (ex.: renúncia).' using errcode = 'P0001';
+  end if;
+  if p_data is null or p_data < v_mandato.inicio or p_data > v_mandato.fim then
+    raise exception 'A data precisa estar dentro do mandato.' using errcode = 'P0001';
+  end if;
+  if (p_encontro_id is not null
+      or (v_mandato.pessoa_id <> v_eu and v_mandato.cargo in ('presidente', 'vice_presidente', 'conselheiro_fiscal')
+          and v_mandato.inicio < current_date))
+     and not exists (
+       select 1 from public.encontros e
+       where e.id = p_encontro_id and e.tipo in ('ago', 'age') and e.instalada_em is not null and e.arquivado_em is null
+     ) then
+    raise exception 'Tirar alguém do cargo de presidente, vice ou do Conselho Fiscal pede a assembleia (instalada) que tratou disso. Renúncia: a própria pessoa encerra.'
+      using errcode = 'P0001';
+  end if;
+  update public.mandatos
+  set encerrado_em = p_data,
+      motivo_encerramento = trim(p_motivo) || case when p_encontro_id is not null then ' (assembleia registrada no sistema)' else '' end,
+      tirado_pela_assembleia_em = case when p_encontro_id is not null and v_mandato.pessoa_id <> v_eu
+                                        and v_mandato.cargo in ('presidente', 'vice_presidente') then now() end
+  where id = p_id;
+end;
+$$;
+
+-- Encerrando este mandato nesta data, o COMEP fica sem ninguém na Presidência? A tela pergunta antes de confirmar. Na saída com data que já
+-- passou, conta quem preside hoje. Quem é tirado pela assembleia leva junto a Presidência dada à mão; quem renuncia, não.
+create function interno.fica_sem_presidencia(p_mandato_id uuid, p_data date)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = ''
+set timezone to 'America/Belem'
+as $$
+declare
+  v_eu      uuid := (select interno.minha_pessoa_id());
+  v_dia     date := greatest(p_data, current_date);
+  v_mandato public.mandatos;
+begin
+  select * into v_mandato from public.mandatos where id = p_mandato_id and arquivado_em is null;
+  if (v_mandato.pessoa_id = v_eu or (select interno.tenho_perfil('presidencia'))) is not true then
+    raise exception 'Só a presidência (ou a própria pessoa, renunciando) encerra um mandato.' using errcode = '42501';
+  end if;
+  if v_mandato.id is null then
+    raise exception 'Mandato não encontrado.' using errcode = 'P0001';
+  end if;
+  return 'presidencia' = any (interno.perfis_do_cargo(v_mandato.cargo))
+     and not exists (select 1 from public.mandatos m where m.id <> v_mandato.id and interno.preside_pelo_cargo(m, v_dia))
+     and not exists (
+       select 1 from public.perfis_acesso pa
+       where interno.presidencia_que_conta(pa, v_dia)
+         and (pa.pessoa_id <> v_mandato.pessoa_id or v_mandato.pessoa_id = v_eu or v_mandato.inicio >= current_date));
+end;
+$$;
+
+create function public.fica_sem_presidencia(p_mandato_id uuid, p_data date)
+returns boolean language sql stable security invoker set search_path = '' set timezone to 'America/Belem' as $$
+  select interno.fica_sem_presidencia(p_mandato_id, p_data);
+$$;
+
 -- Os 7 dias contam da saída. Registrada depois do dia (ou vista com atraso), contam de quando o sistema soube: sempre há
 -- uma semana para a pessoa saber e a presidência decidir. Aqui só se marca a data; os avisos vão com a rotina do dia, para quem
 -- só troca de cargo não receber um aviso falso.
@@ -887,13 +1032,29 @@ begin
       and perfil in ('secretaria', 'tesouraria', 'presidencia', 'conselho_fiscal');
   end if;
 
-  -- 2. O que venceu sai da lista (já não valia). A Presidência guardada fica, sem valer, para o dia em que faltar alguém
+  -- 2. O que venceu, ou a assembleia tirou, sai da lista (já não valia). A Presidência guardada fica, sem valer, para o dia em que faltar alguém
   for v_linha in
     select * from public.perfis_acesso pa
-    where pa.arquivado_em is null and pa.valido_ate < p_hoje and not interno.perfil_vale(pa, p_hoje)
+    where pa.arquivado_em is null and (pa.valido_ate < p_hoje or pa.perfil = 'presidencia') and not interno.perfil_vale(pa, p_hoje)
       and pa.id is distinct from interno.presidencia_guardada(p_hoje)
     for update skip locked
   loop
+    -- a decisão da assembleia: a pessoa e a presidência sabem pelo sino (quem saiu do COMEP já perdeu o perfil na hora, e não chega aqui)
+    select interno.nome_do_cargo(m.cargo), p.nome into v_cargo, v_nome
+    from public.mandatos m
+    join public.pessoas p on p.id = m.pessoa_id
+    where v_linha.perfil = 'presidencia' and m.id = interno.tirado_da_presidencia(v_linha.pessoa_id, v_linha.criado_em, p_hoje);
+    if found then
+      v_criadas := v_criadas
+        + interno.notificar(
+            array[v_linha.pessoa_id], 'recado', 'Você deixou o cargo de ' || v_cargo,
+            'O perfil Presidência saiu com a decisão da assembleia; você continua como ministro.',
+            '/painel', 'perfil-assembleia:' || v_linha.id, false, p_quando)
+        + interno.notificar(
+            array_remove(interno.pessoas_com_perfil_ou_cargo_em(array['presidencia']::public.perfil_acesso[], p_hoje), v_linha.pessoa_id),
+            'recado', format('%s deixou o cargo de %s', v_nome, v_cargo), 'O perfil Presidência dele saiu com a decisão da assembleia.',
+            '/acessos', 'perfil-assembleia-presidencia:' || v_linha.id, false, p_quando);
+    end if;
     perform interno.arquivar_perfil_vencido(v_linha);
   end loop;
   -- a guardada que voltou a valer: a presidência (com quem a tem) e a secretaria, que registra a diretoria, sabem
@@ -1090,7 +1251,10 @@ revoke all on function interno.fim_do_mandato_da_diretoria(date, date) from publ
 revoke all on function interno.fim_do_mandato_da_diretoria(date) from public;
 revoke all on function interno.data_maxima_do_perfil(date) from public;
 revoke all on function interno.segue_no_cargo(public.mandatos, date) from public;
+revoke all on function interno.preside_pelo_cargo(public.mandatos, date) from public;
 revoke all on function interno.alguem_preside_pelo_cargo(date) from public;
+revoke all on function interno.tirado_da_presidencia(uuid, timestamptz, date) from public;
+revoke all on function interno.presidencia_que_conta(public.perfis_acesso, date) from public;
 revoke all on function interno.presidencia_guardada(date) from public;
 revoke all on function interno.presidencia_de_reserva(date) from public;
 revoke all on function interno.perfil_vale(public.perfis_acesso, date) from public;
@@ -1116,3 +1280,8 @@ revoke all on function interno.prazos_dos_perfis() from public;
 grant execute on function interno.prazos_dos_perfis() to authenticated;
 revoke all on function public.prazos_dos_perfis() from public, anon;
 grant execute on function public.prazos_dos_perfis() to authenticated;
+
+revoke all on function interno.fica_sem_presidencia(uuid, date) from public;
+grant execute on function interno.fica_sem_presidencia(uuid, date) to authenticated;
+revoke all on function public.fica_sem_presidencia(uuid, date) from public, anon;
+grant execute on function public.fica_sem_presidencia(uuid, date) to authenticated;
