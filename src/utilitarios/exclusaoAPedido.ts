@@ -40,7 +40,7 @@ export function passosDaRetirada(pedido: MinhaRetirada['pedido'], limpezaLigada:
       estado: pedido ? 'agora' : 'depois',
     },
     { titulo: 'Você sai do COMEP', detalhe: 'o desligamento (Estatuto, Art. 8º); o sistema fecha, menos a página dos seus dados', estado: 'depois' },
-    { titulo: 'Por 30 dias, dá para voltar atrás', detalhe: 'você entra e toca em "Mudei de ideia", e a secretaria desfaz a sua saída, tudo dentro dos 30 dias', estado: 'depois' },
+    { titulo: 'Por 30 dias, dá para voltar atrás', detalhe: 'você entra e toca em "Mudei de ideia" dentro dos 30 dias, e a secretaria desfaz a sua saída', estado: 'depois' },
     limpezaLigada
       ? { titulo: 'Depois dos 30 dias, os dados começam a sumir', detalhe: O_QUE_SOME, estado: 'depois' }
       : { titulo: 'Depois, os dados saem', detalhe: `${O_QUE_SOME}; a data aparece na página dos seus dados quando for marcada`, estado: 'depois' },
@@ -55,7 +55,7 @@ export function oQueAcontece(e: MinhaExclusao): { titulo: string; texto: string;
   if (e.situacao === 'voltando') {
     return {
       titulo: 'O seu pedido de volta está com a secretaria',
-      texto: `A exclusão foi cancelada: nada é apagado. A secretaria desfaz o seu desligamento até ${formatarData(e.voltar_ate)}; depois, a volta é pela assembleia.`,
+      texto: 'A exclusão foi cancelada: nada é apagado. Você pediu no prazo: a secretaria desfaz o seu desligamento, sem assembleia.',
       dia: null,
     }
   }
@@ -122,13 +122,16 @@ export function linhasDoPedido(p: PedidoDeExclusao): [string, string] {
           falta ?? (p.do_pedido ? 'não precisa de resposta' : null),
         ]
       case 'voltando':
-        return [`Mudou de ideia em ${dia(p.desistiu_em)}`, `desfaça a saída até ${formatarData(p.voltar_ate)}; depois, só pela assembleia`]
+        return [`Mudou de ideia em ${dia(p.desistiu_em)}`, 'desfaça a saída: a pessoa está esperando']
       case 'passou':
         return ['Os 30 dias terminaram', falta ?? (p.limpeza_ligada ? 'os dados saem nos próximos dias' : SEM_DATA)]
       case 'apagado':
         return [`Dados apagados em ${dia(p.apagado_em)}`, p.do_pedido ? null : 'ficam os pagamentos']
       case 'voltou':
-        return ['Houve um sinal de volta depois do pedido: nada é apagado']
+        return [
+          'Houve um sinal de volta depois do pedido: nada é apagado',
+          p.pode_confirmar ? 'confirme com a pessoa se ela fica' : p.volta_confirmada_em && `confirmado com a pessoa em ${dia(p.volta_confirmada_em)}`,
+        ]
       case 'desistiu':
         return [`Desistiu em ${dia(p.desistiu_em ?? p.respondido_em)}: nada é apagado`, p.desistiu_em ? null : p.resposta && `Resposta: ${p.resposta}`]
       default:
@@ -138,13 +141,13 @@ export function linhasDoPedido(p: PedidoDeExclusao): [string, string] {
   return [primeira, segunda().filter(Boolean).join(' · ')]
 }
 
-/** O aviso embaixo da lista. Quem quer voltar também espera a secretaria, com prazo: com um deles na lista, os outros não andam sozinhos. */
+/** O aviso embaixo da lista. Quem quer voltar, ou deu um sinal de volta, também espera a secretaria: com um deles na lista, os outros não andam sozinhos. */
 export function avisoDaLista(pedidos: PedidoDeExclusao[]): [string, string] | null {
   const esperando = pedidos.filter((p) => p.etapa === 'pendente').length
   if (esperando === 0) return null
   const resto = !pedidos[0].limpeza_ligada
     ? 'A data em que os dados saem aparece em cada linha quando for marcada.'
-    : pedidos.some((p) => p.etapa === 'voltando')
+    : pedidos.some((p) => p.etapa === 'voltando' || p.pode_confirmar)
       ? ''
       : 'Os outros andam sozinhos: na data marcada, os dados saem, e a linha muda para "Apagado".'
   return [esperando === 1 ? '1 pedido espera a resposta.' : `${esperando} pedidos esperam a resposta.`, resto]
@@ -213,12 +216,14 @@ export function etapasDoPedido(e: EtapasDaExclusao): PassoDoPedido[] {
       estado: 'feito',
     })
     if (etapa === 'voltando')
-      passos.push({ titulo: `Desfazer a saída até ${formatarData(e.voltar_ate)}`, detalhe: 'depois, a volta é só pela assembleia', estado: 'agora' })
+      passos.push({ titulo: 'Desfazer a saída', detalhe: 'a pessoa pediu no prazo e está esperando', estado: 'agora' })
     return passos
   }
   if (e.prazo_ate === null) return passos
   if (etapa === 'voltou') {
     passos.push({ titulo: 'Houve um sinal de volta', detalhe: 'nada é apagado; se a pessoa ainda quiser, precisa pedir de novo', estado: 'feito' })
+    if (e.volta_confirmada_em)
+      passos.push({ titulo: `Confirmado com a pessoa em ${dia(e.volta_confirmada_em)}`, detalhe: `por ${e.volta_confirmada_por}`, estado: 'feito' })
     return passos
   }
   const nosTrinta = etapa === 'nos_30_dias'

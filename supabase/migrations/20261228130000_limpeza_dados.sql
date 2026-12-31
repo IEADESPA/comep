@@ -89,6 +89,14 @@ comment on table interno.limpeza_guardas is
 create unique index if not exists limpeza_guardas_pedido on interno.limpeza_guardas (pedido_id);
 create index if not exists limpeza_guardas_abertas on interno.limpeza_guardas (pessoa_id) where arquivado_em is null;
 
+-- "Confirmado com a pessoa": quem retirou o consentimento, deu um sinal de volta e disse à secretaria que fica (coordenação, 31/12/2026)
+alter table public.pedidos_titular
+  add column if not exists volta_confirmada_em  timestamptz,
+  add column if not exists volta_confirmada_por uuid references public.pessoas (id);
+create index if not exists pedidos_titular_volta_confirmada_por on public.pedidos_titular (volta_confirmada_por);
+comment on column public.pedidos_titular.volta_confirmada_em is
+  'Quando a secretaria ou a presidência confirmou com a pessoa que ela voltou: os lembretes param. Vazio: não houve volta, ou falta confirmar.';
+
 do $$
 declare
   v_tabela regclass;
@@ -328,6 +336,42 @@ as $$
     and not exists (select 1 from interno.limpeza_guardas g where g.pedido_id = t.id);
 $$;
 
+-- A retirada de quem deu um sinal de volta, não está ativo e ainda não confirmou com a secretaria (vazio: não há o que confirmar). É o ponto
+-- único: os lembretes, o aviso e a frase para a pessoa, o ensaio e o botão da secretaria leem daqui.
+create function interno.limpeza_volta_por_confirmar(p_pessoa uuid)
+returns setof public.pedidos_titular
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select r.* from (
+    select t.* from public.pedidos_titular t
+    where t.pessoa_id = p_pessoa and t.tipo = 'retirada' and t.arquivado_em is null order by t.criado_em desc, t.id desc limit 1) r
+  where r.situacao = 'atendido' and r.volta_confirmada_em is null
+    and not exists (
+      select 1 from public.associados a
+      where a.pessoa_id = any (interno.limpeza_fichas_de(p_pessoa)) and a.arquivado_em is null and a.situacao = 'ativo')
+    -- contar os dados é caro: só de quem voltou
+    and case when interno.limpeza_voltou(p_pessoa, interno.limpeza_conta_desde(r)) then interno.limpeza_dados_de(p_pessoa) <> '{}' else false end;
+$$;
+
+-- Os sinais dela, cada um com o último dia: "aceite do termo em 23/12/2026, cargo em 28/12/2026"
+create function interno.limpeza_sinal_por_confirmar(p_pessoa uuid)
+returns text
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select string_agg(x.sinal || ' em ' || to_char(interno.hoje_comep(x.em), 'DD/MM/YYYY'), ', ' order by x.em, x.sinal)
+  from (
+    select v.sinal, max(v.em) as em
+    from interno.limpeza_volta_por_confirmar(p_pessoa) r
+    cross join lateral interno.limpeza_sinais_de_volta(p_pessoa, interno.limpeza_conta_desde(r)) v
+    group by v.sinal) x;
+$$;
+
 create function interno.limpeza_impedimentos(p_pessoa uuid, p_agora timestamptz default interno.limpeza_agora())
 returns text[]
 language plpgsql
@@ -533,7 +577,7 @@ as $$
   order by r.respondido_em, r.id;
 $$;
 
--- De quem deu um sinal de volta e não está ativo: qual foi o sinal e o último dia dele. Estes não saem sozinhos nunca.
+-- De quem deu um sinal de volta e ainda não confirmou: qual foi o sinal e o último dia dele. Estes não saem sozinhos nunca.
 create function interno.limpeza_voltas_a_conferir()
 returns table (pessoa_id uuid, ficha text, sinal text, em timestamptz)
 language sql
@@ -543,11 +587,8 @@ set search_path = ''
 as $$
   select f.pessoa_id, '/ministros/' || f.pessoa_id, v.sinal, max(v.em)
   from interno.limpeza_fila(interno.limpeza_agora()) f
-  cross join lateral (
-    select t.* from public.pedidos_titular t
-    where t.pessoa_id = f.pessoa_id and t.tipo = 'retirada' and t.arquivado_em is null order by t.criado_em desc, t.id desc limit 1) r
+  cross join lateral interno.limpeza_volta_por_confirmar(f.pessoa_id) r
   cross join lateral interno.limpeza_sinais_de_volta(f.pessoa_id, interno.limpeza_conta_desde(r)) v
-  where 'voltou' = any (f.impedimentos) and not f.impedimentos && array['sem_retirada', 'desistiu', 'associado_ativo']
   group by f.pessoa_id, v.sinal
   order by max(v.em), f.pessoa_id, v.sinal;
 $$;
@@ -826,7 +867,6 @@ declare
   v_parou     boolean := false;
   v_presas    integer := 0;
   v_falta     text;
-  v_volta     text;
 begin
   if v_parados > 0 then
     perform interno.notificar(v_todos, 'recado', 'Arquivos esperando para sair',
@@ -872,8 +912,24 @@ begin
       end;
     end loop;
 
+    -- Quem deu um sinal de volta também é avisado, uma vez por retirada, sem esperar os 30 dias
     for v_caso in
-      select f.pessoa_id, f.impedimentos from interno.limpeza_fila(v_agora) f
+      select r.pessoa_id, r.id as pedido_id, interno.limpeza_sinal_por_confirmar(r.pessoa_id) as sinal
+      from interno.limpeza_fila(v_agora) f cross join lateral interno.limpeza_volta_por_confirmar(f.pessoa_id) r
+    loop
+      begin
+        perform interno.notificar(array[v_caso.pessoa_id], 'recado', 'Os seus dados não vão ser apagados',
+          'Você retirou o consentimento, mas depois houve um sinal de volta: ' || v_caso.sinal || '. Por isso, nada é apagado. Se ainda quiser '
+            || 'sair, peça de novo em Meu perfil › Privacidade; se quer ficar, confirme com a secretaria.',
+          '/meu-perfil/privacidade', 'limpeza-volta:' || v_caso.pedido_id);
+      exception when others then
+        v_com_falha := v_com_falha || v_caso.pessoa_id;
+        raise warning 'limpeza dos dados: um aviso de volta falhou (%)', sqlstate;
+      end;
+    end loop;
+
+    for v_caso in
+      select f.pessoa_id, f.impedimentos, interno.limpeza_sinal_por_confirmar(f.pessoa_id) as volta from interno.limpeza_fila(v_agora) f
     loop
       begin
         if v_caso.impedimentos = '{}' then
@@ -884,6 +940,8 @@ begin
           end if;
         elsif v_caso.impedimentos && array['sem_retirada', 'desistiu', 'prazo', 'associado_ativo'] then
           null; -- ainda não é a hora, ou a pessoa ficou
+        elsif 'voltou' = any (v_caso.impedimentos) and v_caso.volta is null then
+          null; -- voltou, e a secretaria já confirmou com ela
         else
           v_presas := v_presas + 1;
           select string_agg(x.texto, ', ' order by x.ordem) into v_falta
@@ -891,20 +949,15 @@ begin
                        (3, 'mandato', 'mandato em vigor'), (4, 'perfil', 'perfil de acesso'),
                        (5, 'guarda', 'dados guardados por um motivo da lei'), (6, 'recusa', 'exclusão recusada por conferir')) x (ordem, codigo, texto)
           where x.codigo = any (v_caso.impedimentos);
-          v_volta := null;
-          if 'voltou' = any (v_caso.impedimentos) then
-            select string_agg(v.sinal || ' em ' || to_char(interno.hoje_comep(v.em), 'DD/MM/YYYY'), ', ' order by v.em, v.sinal) into v_volta
-            from interno.limpeza_voltas_a_conferir() v where v.pessoa_id = v_caso.pessoa_id;
-          end if;
           perform interno.notificar(
             case when v_caso.impedimentos && array['guarda', 'recusa'] then v_todos else v_responde end, 'recado',
-            case when v_volta is null then 'Dados esperando para sair' else 'Confira se a pessoa ainda quer sair' end,
-            case when v_volta is null
+            case when v_caso.volta is null then 'Dados esperando para sair' else 'Confira se a pessoa ainda quer sair' end,
+            case when v_caso.volta is null
                  then 'Já passaram os 30 dias da retirada do consentimento desta pessoa, mas os dados dela ainda não saíram. Falta resolver: ' || v_falta || '.'
-                 else 'Esta pessoa retirou o consentimento, mas depois houve um sinal de volta: ' || v_volta || '. Por segurança, os dados dela não '
+                 else 'Esta pessoa retirou o consentimento, mas depois houve um sinal de volta: ' || v_caso.volta || '. Por segurança, os dados dela não '
                         || 'são apagados sozinhos. Se ela ainda quiser a exclusão, precisa pedir de novo.' || coalesce(' Falta também resolver: ' || v_falta || '.', '') end,
             '/ministros/' || v_caso.pessoa_id,
-            case when v_volta is null then 'limpeza-presa:' else 'limpeza-conferir:' end || left(v_dia, 7) || ':' || v_caso.pessoa_id);
+            case when v_caso.volta is null then 'limpeza-presa:' else 'limpeza-conferir:' end || left(v_dia, 7) || ':' || v_caso.pessoa_id);
         end if;
       exception when others then
         -- a pessoa ou o aviso dela falhou: os outros casos seguem. Só o código do erro: a mensagem pode trazer o dado
@@ -966,7 +1019,7 @@ as $$
       from (select i.motivo, count(*) as n from fila f, unnest(f.impedimentos) i (motivo) group by i.motivo) x), '{}'),
     -- quantas pessoas estão seguras por uma exclusão recusada; de quem: select * from interno.limpeza_recusas_a_conferir()
     'recusas_a_conferir', (select count(distinct r.pessoa_id) from interno.limpeza_recusas_a_conferir() r),
-    -- quantas deram um sinal de volta e não estão ativas: não saem sozinhas; quem e por quê: select * from interno.limpeza_voltas_a_conferir()
+    -- quantas deram um sinal de volta e ainda não confirmaram: não saem sozinhas; quem e por quê: select * from interno.limpeza_voltas_a_conferir()
     'voltas_a_conferir', (select count(distinct v.pessoa_id) from interno.limpeza_voltas_a_conferir() v),
     -- fora desta limpeza, só para a decisão: quem saiu por outro motivo e os pedidos escritos de exclusão já atendidos
     'sairam_sem_retirada', (
@@ -1100,7 +1153,7 @@ begin
     select p.oid::regprocedure from pg_catalog.pg_proc p join pg_catalog.pg_namespace n on n.oid = p.pronamespace
     where (n.nspname = 'interno' and p.proname in (
              'limpeza_nasce_desligada', 'limpeza_agora', 'marca_do_banco', 'limpeza_ligada', 'limpeza_o_que_sai', 'limpeza_fichas_de',
-             'limpeza_dados_de', 'limpeza_sinais_de_volta', 'limpeza_voltou', 'limpeza_conta_desde', 'limpeza_voltas_a_conferir', 'limpeza_recusas_de', 'limpeza_presa_por', 'limpeza_impedimentos', 'segurar_limpeza', 'soltar_limpeza', 'limpeza_fila',
+             'limpeza_dados_de', 'limpeza_sinais_de_volta', 'limpeza_voltou', 'limpeza_conta_desde', 'limpeza_voltas_a_conferir', 'limpeza_volta_por_confirmar', 'limpeza_sinal_por_confirmar', 'limpeza_recusas_de', 'limpeza_presa_por', 'limpeza_impedimentos', 'segurar_limpeza', 'soltar_limpeza', 'limpeza_fila',
              'limpeza_recusas_a_conferir',
              'mascarar_limpeza_na_auditoria', 'limpeza_impede_refazer', 'apagar_dados_da_pessoa', 'limpeza_arquivos_de', 'limpeza_arquivos_parados', 'arquivos_da_limpeza', 'rodar_limpeza_dados', 'ensaiar_limpeza_dados',
              'ligar_limpeza_dados', 'desligar_limpeza_dados', 'exclusoes_feitas', 'refazer_exclusoes'))

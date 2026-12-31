@@ -13,7 +13,7 @@ import { diaIsoDeInstante, formatarData, formatarDataDeInstante, horaCurta } fro
 import { PassosEmTrilho } from '../pedido/PassosDoPedido'
 import { NotaComIcone } from '../pedido/PecasDoPedido'
 import { ABAS_SEM_CADASTRO } from '../portal/abasDoPerfil'
-import { Linhas } from './PecasDaExclusao'
+import { AvisoDeVolta, Linhas } from './PecasDaExclusao'
 import { useBaixarMeusDados } from './useBaixarMeusDados'
 
 // Meu perfil › Privacidade de quem ainda não é do COMEP (23.7, #213, aprovada em 22/12/2026): o termo aceito no pedido, o que o COMEP tem
@@ -55,6 +55,7 @@ export function PrivacidadeDoPedido({ pessoaId }: { pessoaId: string }) {
           return (
             <div className="privacidade-colunas">
               <div className="privacidade-coluna">
+                {e.sinal_de_volta && <AvisoDeVolta sinal={e.sinal_de_volta} />}
                 {pediu ? (
                   <section className="bloco" aria-label="A exclusão dos seus dados">
                     <p className="faixa-icone area-eventos" role="status">

@@ -120,7 +120,7 @@ export const FICA: Grupo[] = [
     colunas: {
       'interno.limpezas_dados': 'o_que',
       'interno.limpeza_guardas': 'motivo',
-      pedidos_titular: 'tipo situacao resposta respondido_em responder_ate desistiu_em como_desistiu situacao_antes',
+      pedidos_titular: 'tipo situacao resposta respondido_em responder_ate desistiu_em como_desistiu situacao_antes volta_confirmada_em',
       termo_aceites: 'aceito_em aparelho',
       termo_adiamentos: 'primeiro_em',
     },

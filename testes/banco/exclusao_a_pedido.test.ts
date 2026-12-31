@@ -1,5 +1,6 @@
 // A exclusão a pedido (telas 23.7, 23.8 e 23.9; issues #213 e #97): quem está no pedido de associação apaga os próprios dados, quem saiu
-// tem uma página só durante os 30 dias, e a volta atrás é da pessoa e da secretaria, só dentro deles.
+// tem uma página só durante os 30 dias, e a volta atrás é da pessoa e da secretaria. Quem tocou em "Mudei de ideia" no prazo não perde a volta
+// porque a secretaria demorou (coordenação, 31/12/2026).
 // Dados de mentira. Rodar: npm test
 
 import type { PGlite } from '@electric-sql/pglite'
@@ -21,10 +22,12 @@ type Exclusao = {
   conferindo: boolean
   tem_pedido: boolean
   se_pedir_hoje: string | null
+  sinal_de_volta: string | null
 }
 type Linha = {
   id: string; pessoa_id: string; etapa: string; sai_em: string | null; voltar_ate: string | null; falta: string | null
   pode_parar: boolean; tem_desligamento: boolean; do_pedido: boolean; apagado_em: string | null; numero: string | null
+  pode_confirmar: boolean; volta_confirmada_em: string | null
 }
 type Pessoa = { usuario: string; id: string; nome: string }
 
@@ -74,6 +77,10 @@ describe('A exclusão a pedido (#213 e #97)', () => {
     rpc<null>(quem, 'desfazer_desligamento($1, $2)', [p.id, como_pediu])
   const lista = (quem: string) => rpc<Linha[]>(quem, 'pedidos_de_exclusao()')
   const linhaDe = async (p: Pessoa, quem = secretaria) => (await lista(quem)).find((l) => l.pessoa_id === p.id)
+  /** A pessoa tocou em "Mudei de ideia" neste dia depois da resposta, e não hoje. */
+  const tocouNoDia = (p: Pessoa, dias: number) =>
+    direto('update public.pedidos_titular set desistiu_em = now() + make_interval(days => $2) where pessoa_id = $1 and desistiu_em is not null', [p.id, dias])
+  const confirmar = (quem: string | null, p: Pessoa) => rpc<null>(quem, 'confirmar_volta($1)', [p.id])
   const situacaoDoAssociado = async (p: Pessoa) =>
     um<{ situacao: string; numero_registro: number }>('select situacao, numero_registro from public.associados where pessoa_id = $1', [p.id])
   const avisosPara = async (usuario: string, titulo_: string) =>
@@ -322,10 +329,11 @@ describe('A exclusão a pedido (#213 e #97)', () => {
       const e = await exclusao(p)
       assert.equal(e.situacao, 'voltando')
       assert.equal(e.so_esta_pagina, true)
-      assert.equal(e.voltar_ate, daqui(29))
+      assert.equal(e.voltar_ate, null, 'ela já pediu: não há prazo para mostrar')
       assert.equal((await situacaoDoAssociado(p)).situacao, 'desligado', 'quem desfaz o desligamento é a secretaria')
       const avisos = await avisosPara(secretaria, 'Quer voltar ao COMEP')
       assert.equal(avisos.length, 1)
+      assert.equal(avisos[0].texto, `${p.nome}, nº ${e.numero}, mudou de ideia no prazo: nada é apagado. Desfaça o desligamento: a pessoa está esperando.`)
       await comLimpeza(async () =>
         assert.ok((await um<{ r: string[] }>("select interno.limpeza_impedimentos($1, now() + interval '60 days') as r", [p.id])).r.includes('desistiu')))
       await assert.rejects(mudar(p), diz(/Não há pedido para cancelar/))
@@ -419,13 +427,63 @@ describe('A exclusão a pedido (#213 e #97)', () => {
         'select count(*)::int n from public.mandatos m where m.pessoa_id = $1 and m.arquivado_em is null and interno.fim_efetivo(m) >= current_date', [p.id])).n, 0)
     })
 
-    it('depois dos 30 dias, recusa e manda para a assembleia, mesmo que a pessoa tenha tocado no prazo', async () => {
+    it('a pessoa tocou no 29º dia, e a secretaria só abriu depois do prazo: conta o dia em que ela tocou, e a saída se desfaz sem assembleia', async () => {
+      for (const dia of [30, 90]) {
+        const p = await associado()
+        const antes = await situacaoDoAssociado(p)
+        await sair(p)
+        await mudar(p)
+        await tocouNoDia(p, 29)
+        await daquiA(dia, async () => {
+          const e = await exclusao(p)
+          assert.deepEqual([e.situacao, e.so_esta_pagina, e.voltar_ate], ['voltando', true, null], `${dia}º dia: espera na mesma página`)
+          assert.deepEqual(await linhaDe(p).then((l) => [l?.etapa, l?.voltar_ate, l?.pode_parar, l?.tem_desligamento]), ['voltando', null, true, true])
+          await parar(secretaria, p)
+        })
+        assert.deepEqual(await situacaoDoAssociado(p), antes, 'ativa, com o mesmo número')
+        assert.equal((await exclusao(p)).situacao, 'nenhuma')
+      }
+    })
+
+    it('quem não tocou no prazo: depois dos 30 dias, recusa e manda para a assembleia', async () => {
+      const p = await queSaiu()
+      await daquiA(30, async () => {
+        await assert.rejects(parar(secretaria, p), diz(/a volta é só pela assembleia/))
+        assert.deepEqual(await linhaDe(p).then((l) => [l?.etapa, l?.pode_parar]), ['passou', false])
+      })
+      await daquiA(29, () => parar(secretaria, p))
+    })
+
+    it('o toque de uma saída antiga não vale para a nova: quem voltou, saiu de novo e não tocou vai para a assembleia', async () => {
       const p = await queSaiu()
       await mudar(p)
-      await assert.rejects(daquiA(30, () => parar(secretaria, p)), diz(/a volta é só pela assembleia/))
-      const e = await daquiA(30, () => exclusao(p))
-      assert.equal(e.so_esta_pagina, false, 'sem a página única, ela pode mandar o pedido de associação')
-      await daquiA(29, () => parar(secretaria, p))
+      await parar(secretaria, p)
+      await sair(p)
+      await daquiA(30, () => assert.rejects(parar(secretaria, p), diz(/a volta é só pela assembleia/)))
+    })
+
+    it('quem era da diretoria e tocou no prazo: também depois dele, só a presidência desfaz', async () => {
+      const p = await queSaiu('tesouraria')
+      await mudar(p)
+      await daquiA(60, async () => {
+        await assert.rejects(parar(secretaria, p), diz(/quem desfaz é a presidência/))
+        await parar(presidencia, p)
+      })
+      assert.equal((await situacaoDoAssociado(p)).situacao, 'ativo')
+    })
+
+    it('quem tocou, mas voltou pela assembleia antes de a secretaria desfazer, não é desfeito outra vez, nem se sair de novo', async () => {
+      const p = await queSaiu()
+      await mudar(p)
+      await direto('update public.associados set arquivado_em = now() where pessoa_id = $1', [p.id])
+      await db.query("insert into public.associados (pessoa_id, forma_admissao, admitido_em, assembleia_data) values ($1, 'assembleia', current_date, current_date)", [p.id])
+      const recusa = () => daquiA(60, async () => {
+        assert.equal((await linhaDe(p))?.etapa, 'desistiu')
+        await assert.rejects(parar(secretaria, p), diz(/Não há exclusão para parar/))
+      })
+      await recusa()
+      await rpc(presidencia, "registrar_desligamento($1, 'I', current_date, 'Pedido por carta (fictício)')", [p.id])
+      await recusa()
     })
 
     it('só a secretaria e a presidência; a pessoa não se desfaz sozinha; e precisa dizer como ela pediu', async () => {
@@ -677,6 +735,79 @@ describe('A exclusão a pedido (#213 e #97)', () => {
       await db.query("update public.associados set situacao = 'ativo' where pessoa_id = $1", [p.id])
       await rpc(presidencia, "registrar_desligamento($1, 'I', current_date, 'Pedido por carta (fictício)')", [p.id])
       assert.equal(await apagado(), null)
+    })
+  })
+
+  describe('quem retirou o consentimento e depois deu um sinal de volta', () => {
+    /** Saiu a pedido e depois ganhou um perfil: um sinal de volta, sem voltar a ser associado. */
+    async function comSinal(perfil = 'conselho_fiscal') {
+      const p = await queSaiu()
+      await darPerfil(db, p.usuario, perfil)
+      return p
+    }
+    const hoje = `${hojeEmBelem().slice(8, 10)}/${hojeEmBelem().slice(5, 7)}/${hojeEmBelem().slice(0, 4)}`
+    const naAba = async (p: Pessoa) => (await exclusao(p)).sinal_de_volta
+
+    it('a aba Privacidade diz qual foi o sinal e o dia; sem retirada, sem sinal ou já de volta, não diz nada', async () => {
+      const p = await comSinal()
+      assert.equal(await naAba(p), `perfil de acesso em ${hoje}`)
+      assert.equal(await naAba(await associado('conselho_fiscal')), null)
+      assert.equal(await naAba(await queSaiu()), null)
+      const voltou = await queSaiu()
+      await parar(secretaria, voltou)
+      assert.equal(await naAba(voltou), null)
+    })
+
+    it('"Confirmado com a pessoa": a lista oferece o botão, guarda quem confirmou e quando, e a frase e os lembretes saem', async () => {
+      const p = await comSinal()
+      const outra = await comSinal('tesouraria')
+      for (const q of [p, outra])
+        await db.query(`select interno.notificar(interno.quem_responde_ao_titular(), 'recado', 'Confira se a pessoa ainda quer sair', 'Texto fictício', $1, $2)`,
+          [`/ministros/${q.id}`, `limpeza-conferir:2027-02:${q.id}`])
+      const lembretes = async (quem: string, q: Pessoa) => muitos(
+        `select 1 from public.notificacoes n join public.pessoas e on e.id = n.pessoa_id
+         where e.usuario_id = $1 and n.link = '/ministros/' || $2 and n.arquivado_em is null`, [quem, q.id]).then((l) => l.length)
+      assert.deepEqual(await linhaDe(p).then((l) => [l?.etapa, l?.pode_confirmar, l?.volta_confirmada_em]), ['voltou', true, null])
+      const depois = await queSaiu()
+      const ordem = async () => (await lista(secretaria)).map((l) => l.pessoa_id).filter((id) => id === p.id || id === depois.id)
+      assert.deepEqual(await ordem(), [p.id, depois.id], 'espera alguém: vem antes de quem anda sozinho')
+      await confirmar(secretaria, p)
+      assert.deepEqual(await ordem(), [depois.id, p.id])
+      const l = (await linhaDe(p))!
+      assert.deepEqual([l.etapa, l.pode_confirmar, l.volta_confirmada_em !== null], ['voltou', false, true])
+      const etapas = await rpc<{ volta_confirmada_por: string }>(secretaria, 'etapas_da_exclusao($1)', [l.id])
+      assert.equal(etapas.volta_confirmada_por, 'Secretaria Fictícia')
+      assert.equal(await naAba(p), null)
+      for (const quem of [secretaria, presidencia]) assert.deepEqual([await lembretes(quem, p), await lembretes(quem, outra)], [0, 1])
+      await assert.rejects(confirmar(secretaria, p), diz(/Não há volta para confirmar/))
+      assert.equal((await linhaDe(outra))?.pode_confirmar, true, 'a de outra pessoa continua por confirmar')
+    })
+
+    it('confirmada a volta, nada se apaga, e um pedido novo recomeça do zero', async () => {
+      const p = await comSinal()
+      await confirmar(presidencia, p)
+      assert.ok((await um<{ r: string[] }>("select interno.limpeza_impedimentos($1, now() + interval '400 days') as r", [p.id])).r.includes('voltou'))
+      await sair(p)
+      assert.deepEqual(await linhaDe(p).then((l) => [l?.etapa, l?.pode_confirmar]), ['nos_30_dias', false])
+      await darPerfil(db, p.usuario, 'conselho_fiscal')
+      assert.equal(await naAba(p), `perfil de acesso em ${hoje}`)
+      assert.equal((await linhaDe(p))?.pode_confirmar, true)
+    })
+
+    it('só a secretaria e a presidência confirmam, e ninguém a própria volta', async () => {
+      // nunca foi associado, pediu para apagar e depois ganhou o perfil da secretaria: é o caso em que alguém confirmaria a própria volta
+      const p = await candidato()
+      await apagarPedido(p)
+      await darPerfil(db, p.usuario, 'secretaria')
+      const tesoureiro = await associado('tesouraria')
+      await assert.rejects(confirmar(tesoureiro.usuario, p), erroComCodigo('42501'))
+      await assert.rejects(confirmar(null, p), erroComCodigo('42501'))
+      await assert.rejects(confirmar(p.usuario, p), diz(/a própria volta/))
+      assert.equal((await linhaDe(p, p.usuario))?.pode_confirmar, false)
+      await assert.rejects(confirmar(secretaria, await queSaiu()), diz(/Não há volta para confirmar/))
+      await assert.rejects(confirmar(secretaria, await associado()), diz(/Não há volta para confirmar/))
+      assert.equal((await linhaDe(p))?.volta_confirmada_em, null)
+      await confirmar(secretaria, p)
     })
   })
 

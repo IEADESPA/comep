@@ -314,9 +314,10 @@ describe('A limpeza dos dados de quem saiu (#97)', () => {
         assert.deepEqual(await muitos('select * from interno.arquivos_da_limpeza(500)'), [])
         assert.deepEqual(await rodar(31), { ligada: false, arquivos_parados: 0 })
         assert.deepEqual(await rodar(33), { ligada: false, arquivos_parados: 4 })
-        const avisos = await muitos<{ texto: string }>("select texto from public.notificacoes where chave like 'limpeza-arquivos:%' and pessoa_id = $1", [await pessoaDe(presidencia)])
-        assert.equal(avisos.length, 1)
-        assert.match(avisos[0].texto, /A limpeza está desligada/)
+        assert.deepEqual(
+          await muitos("select titulo, texto from public.notificacoes where chave like 'limpeza-arquivos:%' and pessoa_id = $1", [await pessoaDe(presidencia)]),
+          [{ titulo: 'Arquivos esperando para sair', texto: '4 arquivos de quem teve os dados apagados ainda não saíram do sistema. A limpeza está desligada. Chame a equipe técnica.' }],
+        )
       })
     })
 
@@ -473,8 +474,18 @@ describe('A limpeza dos dados de quem saiu (#97)', () => {
           // a primeira rodada da vida já encontra o prazo vencido: avisa e não apaga; as seguintes também não
           for (const dia of [60, 61, 4000]) assert.deepEqual([(await rodar(dia)).apagadas, await impedimentos(a.id, dia)], [0, ['recusa']])
           const avisos = await avisosDe('limpeza-recusa')
-          assert.deepEqual(avisos.map((x) => x.link), [`/ministros/${a.id}`], 'um aviso por recusa')
-          assert.match((await avisosDe('limpeza-presa'))[0].texto, /exclusão recusada por conferir/)
+          // os textos aprovados em 31/12/2026
+          assert.deepEqual(avisos, [{
+            link: `/ministros/${a.id}`,
+            titulo: 'Exclusão recusada: confira',
+            texto: 'Um pedido de exclusão desta pessoa foi recusado. Por segurança, os dados dela não são apagados até alguém conferir se a lei manda guardar. '
+              + 'Veja a resposta dada e peça à equipe técnica para segurar ou liberar.',
+          }], 'um aviso por recusa')
+          const [presa] = await avisosDe('limpeza-presa')
+          assert.deepEqual([presa.titulo, presa.texto], [
+            'Dados esperando para sair',
+            'Já passaram os 30 dias da retirada do consentimento desta pessoa, mas os dados dela ainda não saíram. Falta resolver: exclusão recusada por conferir.',
+          ])
           const ditos = JSON.stringify([avisos, await avisosDe('limpeza-presa'), e])
           for (const x of [...a.segredos, 'Fictício', 'processo']) assert.ok(!ditos.includes(x), x)
           // conferida, a lei não manda guardar: alguém solta, e a rodada seguinte apaga, sem aviso novo
@@ -558,15 +569,19 @@ describe('A limpeza dos dados de quem saiu (#97)', () => {
         const d = await pessoa()
         await direto(`insert into public.termo_aceites (termo_id, pessoa_id, aceito_em, dado_sensivel) values (gen_random_uuid(), $1, now() + interval '3 days', true)`, [a.id])
         await segurar(d.id, 'Processo em andamento (fictício)')
-        // a pessoa mudou entre a fila e o texto: o motivo da volta vem vazio
-        await db.exec(`create or replace function interno.limpeza_voltas_a_conferir() returns table (pessoa_id uuid, ficha text, sinal text, em timestamptz)
-          language sql stable set search_path = '' as $$ select null::uuid, null::text, null::text, null::timestamptz where false $$`)
+        await db.exec(`
+          create function interno.falha_de_mentira() returns trigger language plpgsql as $$ begin raise exception 'quebrou'; end $$;
+          create trigger falha_de_mentira before insert on public.notificacoes for each row
+            when (new.chave like 'limpeza-conferir:%') execute function interno.falha_de_mentira()`)
         await ligar()
         const r = await rodar(40)
         assert.deepEqual([r.apagadas, r.falhas, r.presas], [1, 1, 2])
         assert.deepEqual([await dadosDe(c.id), Object.keys(await dadosDe(a.id)).length > 0], [{}, true])
         assert.deepEqual((await avisosDe('limpeza-presa')).map((x) => x.link), [`/ministros/${d.id}`])
-        assert.match((await avisosDe('limpeza-falhou'))[0].texto, /não terminou para 1 pessoa/)
+        assert.equal(
+          (await avisosDe('limpeza-falhou'))[0].texto,
+          'A rotina que apaga os dados de quem retirou o consentimento não terminou para 1 pessoa. Ela tenta de novo amanhã. Se o aviso se repetir, chame a equipe técnica.',
+        )
       })
     })
 
@@ -735,6 +750,51 @@ describe('A limpeza dos dados de quem saiu (#97)', () => {
         assert.ok(avisos[0].texto.includes(`aceite do termo em ${dia}`), avisos[0].texto)
         assert.match(avisos[0].texto, /exclusão recusada por conferir/)
         for (const x of [...a.segredos, 'Fictício']) assert.ok(!JSON.stringify(avisos).includes(x))
+      })
+    })
+
+    it('quem deu um sinal de volta também é avisado, uma vez só, já na rodada seguinte ao sinal, mesmo dentro dos 30 dias', async () => {
+      await seFosse(async () => {
+        await direto(`insert into public.termo_aceites (termo_id, pessoa_id, aceito_em, dado_sensivel) values (gen_random_uuid(), $1, now() + interval '3 days', true)`, [a.id])
+        const dia = (await um<{ d: string }>("select to_char(interno.hoje_comep(now() + interval '3 days'), 'DD/MM/YYYY') as d")).d
+        const dela = () => muitos<{ pessoa_id: string; titulo: string; texto: string; link: string }>(
+          "select pessoa_id, titulo, texto, link from public.notificacoes where chave like 'limpeza-volta:%'")
+        await rodar(4)
+        assert.deepEqual(await dela(), [], 'desligada, ninguém é avisado')
+        await ligar()
+        for (const n of [4, 5, 40, 75]) await rodar(n)
+        assert.deepEqual(await dela(), [{
+          pessoa_id: a.id,
+          titulo: 'Os seus dados não vão ser apagados',
+          texto: `Você retirou o consentimento, mas depois houve um sinal de volta: aceite do termo em ${dia}. Por isso, nada é apagado. `
+            + 'Se ainda quiser sair, peça de novo em Meu perfil › Privacidade; se quer ficar, confirme com a secretaria.',
+          link: '/meu-perfil/privacidade',
+        }])
+      })
+    })
+
+    it('"Confirmado com a pessoa": o lembrete de todo mês para, o ensaio deixa de contar, e nada se apaga', async () => {
+      await seFosse(async () => {
+        await direto(`insert into public.termo_aceites (termo_id, pessoa_id, aceito_em, dado_sensivel) values (gen_random_uuid(), $1, now() + interval '3 days', true)`, [a.id])
+        await ligar()
+        assert.equal((await rodar(40)).presas, 1)
+        const lembretes = await avisosDe('limpeza-conferir')
+        const antes = lembretes.length
+        const dia = (await um<{ d: string }>("select to_char(interno.hoje_comep(now() + interval '3 days'), 'DD/MM/YYYY') as d")).d
+        assert.deepEqual(lembretes, [{
+          link: `/ministros/${a.id}`,
+          titulo: 'Confira se a pessoa ainda quer sair',
+          texto: `Esta pessoa retirou o consentimento, mas depois houve um sinal de volta: aceite do termo em ${dia}. Por segurança, os dados dela não são apagados sozinhos. `
+            + 'Se ela ainda quiser a exclusão, precisa pedir de novo.',
+        }])
+        await como(db, secretaria, () => db.query('select public.confirmar_volta($1)', [a.id]))
+        for (const n of [75, 110, 400]) {
+          const r = await rodar(n)
+          assert.deepEqual([r.apagadas, r.presas, r.falhas], [0, 0, 0])
+        }
+        assert.equal((await avisosDe('limpeza-conferir')).length, antes, 'nenhum lembrete novo')
+        assert.equal((await ensaiar(400)).voltas_a_conferir, 0)
+        assert.notDeepEqual(await dadosDe(a.id), {})
       })
     })
 
@@ -1308,8 +1368,13 @@ describe('A limpeza dos dados de quem saiu (#97)', () => {
         assert.deepEqual([r.ligada, r.copia_restaurada], [false, true])
         assert.notDeepEqual(await dadosDe(c.id), {})
         assert.equal((await um<{ l: boolean }>('select ligada as l from interno.limpeza_config')).l, false)
-        const avisos = await muitos<{ titulo: string }>("select titulo from public.notificacoes where chave like 'limpeza-copia:%' and pessoa_id = $1", [await pessoaDe(presidencia)])
-        assert.equal(avisos.length, 1)
+        assert.deepEqual(
+          await muitos("select titulo, texto from public.notificacoes where chave like 'limpeza-copia:%' and pessoa_id = $1", [await pessoaDe(presidencia)]),
+          [{
+            titulo: 'A limpeza dos dados foi desligada',
+            texto: 'O banco voltou de uma cópia de segurança ou mudou de servidor. Nenhum dado é apagado até a equipe técnica conferir quem desistiu e ligar de novo.',
+          }],
+        )
         // ligar de novo, com o número do ensaio, põe a marca deste banco
         await db.query('select interno.ligar_limpeza_dados((interno.ensaiar_limpeza_dados() ->> \'prontas\')::integer)')
         assert.equal((await rodar()).apagadas, 1)

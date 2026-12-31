@@ -60,6 +60,7 @@ ligar, no banco, depois do sim da coordenação e com a `apagar-anexos` publicad
    manda guardar, `select interno.soltar_limpeza('<código da ficha>', '<código da recusa>');`. Se manda, primeiro `segurar_limpeza`,
    com o motivo, e depois soltar a recusa: a guarda continua segurando. Se `voltas_a_conferir` não for zero, alguém deu um sinal
    de volta e não sai sozinho: `select * from interno.limpeza_voltas_a_conferir();` diz a ficha, o sinal e o dia.
+   Quando a secretaria toca em "Confirmado com a pessoa" (Termo de uso de dados), ela sai dessa conta e continua sem sair.
 2. `select interno.ligar_limpeza_dados(<o número "prontas" do ensaio>);` recusa se o número não for o de agora.
 
 A rotina roda às 03h10 de Parauapebas, antes da `apagar-anexos`. O que sai não volta. Para parar na hora:

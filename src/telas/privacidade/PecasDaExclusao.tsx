@@ -17,6 +17,19 @@ export function Linhas({ linhas }: { linhas: readonly (readonly [NomeIcone, Reac
   )
 }
 
+/** Quem retirou o consentimento e depois deu um sinal de volta (aceitou o termo, ganhou um cargo): nada é apagado, e a pessoa fica sabendo. */
+export function AvisoDeVolta({ sinal }: { sinal: string }) {
+  return (
+    <p className="faixa-icone area-eventos" role="status">
+      <Icone nome="alerta" tamanho={18} traco={2.4} />
+      <span>
+        <strong>Os seus dados não vão ser apagados.</strong>{' '}
+        {`Você retirou o consentimento, mas depois houve um sinal de volta: ${sinal}. Por isso, nada é apagado. Se ainda quiser sair, peça de novo nesta página; se quer ficar, confirme com a secretaria.`}
+      </span>
+    </p>
+  )
+}
+
 /** O que fica de quem é, ou foi, associado (rodada 38, "termo-lgpd-3"): tudo o que interno.limpeza_o_que_sai() não apaga. */
 export function OQueFicaGuardado({ numero }: { numero?: string | null }) {
   return (
