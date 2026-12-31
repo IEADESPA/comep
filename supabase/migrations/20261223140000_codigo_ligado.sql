@@ -106,7 +106,7 @@ $$;
 -- A ordem das travas é uma só, para dois caminhos nunca esperarem um pelo outro: o cadastro da pessoa, a trava do código dela
 -- (codigo_acesso) e, por fim, as linhas dos códigos. Já era assim em quem registra um mandato ou dá um perfil (a linha nova segura
 -- o cadastro, e o gatilho pega a trava) e no Primeiro acesso (o cadastro e depois o código). Só gerar o código começava pela trava.
--- (igual a 20261127113100_codigos_arquivados_ao_dar_perfil.sql, mais a linha do cadastro)
+-- (igual a 20261127113100_codigos_arquivados_ao_dar_perfil.sql, mais a linha do cadastro e a recusa da ficha que não está ativa)
 create or replace function interno.gerar_codigo_acesso(p_pessoa_id uuid, p_finalidade public.finalidade_codigo)
 returns text
 language plpgsql
@@ -118,6 +118,7 @@ declare
   v_arquivada timestamptz;
   v_codigo    text;
   v_id        uuid;
+  v_impede    text[];
 begin
   if not (select interno.tenho_perfil('secretaria', 'presidencia', 'admin_tecnico')) then
     raise exception 'Só a secretaria, a presidência ou o administrador técnico geram códigos de acesso.' using errcode = '42501';
@@ -140,6 +141,16 @@ begin
 
   if p_finalidade = 'primeiro_acesso' and v_usuario is not null then
     raise exception 'Esta pessoa já tem login. Para trocar a senha, gere um código de nova senha.' using errcode = 'P0001';
+  end if;
+  -- quem foi desligado volta pela assembleia, e não pela ficha antiga (coordenação, 31/12/2026); a de quem faleceu não recebe código
+  if p_finalidade = 'primeiro_acesso' then
+    v_impede := interno.o_que_impede_a_ficha(p_pessoa_id);
+    if 'ficha_desligado' = any (v_impede) then
+      raise exception 'Esta ficha é de quem foi desligado do COMEP: para voltar, a pessoa faz um pedido de associação, e a assembleia decide.'
+        using errcode = 'P0001';
+    elsif cardinality(v_impede) > 0 then
+      raise exception 'Esta ficha é de um associado falecido. Confira se abriu a ficha certa.' using errcode = 'P0001';
+    end if;
   end if;
   if p_finalidade = 'nova_senha' and v_usuario is null then
     raise exception 'Esta pessoa ainda não tem login. Gere um código de primeiro acesso.' using errcode = 'P0001';
@@ -166,7 +177,7 @@ $$;
 
 -- O que impede pela ficha: a de quem foi desligado, ou faleceu, não recebe conta. O desligado volta pela assembleia, com um pedido de
 -- associação (PROJETO.md, seção 4.2), e quem está ligado à ficha antiga não consegue fazer o pedido.
--- A regra mora só aqui: o preparo, o código e a tela perguntam a esta função. Lista vazia = pode.
+-- A regra mora só aqui: o preparo, o código (o ligado e o de primeiro acesso) e a tela perguntam a esta função. Lista vazia = pode.
 create function interno.o_que_impede_a_ficha(p_pessoa_id uuid)
 returns text[]
 language sql
