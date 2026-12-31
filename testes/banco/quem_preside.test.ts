@@ -1547,6 +1547,20 @@ describe('#160: a dúvida sobre quem preside a igreja vira pendência da secreta
         }
       })
 
+      it('dois cargos que decidem, com a mesma posse: uma pergunta só, sobre o cargo com o nome de presidente, mesmo com o outro primeiro na ata', async () => {
+        for (const posseEm of [0, 30]) {
+          const c = await comAta(`MesmaPosse${posseEm}`, ({ nome }) => [{ cargo: 'Pastor titular', nome }, { cargo: 'Presidente', nome }])
+          const { doc, tela } = await eleger(c, [{ cargo: 'Pastor titular', nome: ADAO, posseEm }, { cargo: 'Presidente', nome: c.nome, posseEm }])
+          assert.deepEqual(tela.map((a) => a.para), [c.nome])
+          if (posseEm) {
+            await passam(c.ig, posseEm)
+            assert.equal(await rotina(), 1)
+          }
+          assert.deepEqual(await abertas(c.ig), [[doc, 'Presidente', c.nome, hoje, somar(hoje, 7)]])
+          assert.equal(await espera(doc), null)
+        }
+      })
+
       it('a rotina que ficou dias sem rodar: a pergunta da posse perdida abre, e a posse seguinte continua esperando', async () => {
         const c = await comAta('Atrasada', ({ nome }) => [{ cargo: 'Presidente', nome }, { cargo: 'Presidente da Diretoria', nome: 'Outro Presidente Fictício' }])
         const { doc } = await eleger(c, [{ cargo: 'Presidente', nome: 'Eleito Um Fictício', posseEm: 15 }, { cargo: 'Presidente da Diretoria', nome: 'Eleito Dois Fictício', posseEm: 45 }])
@@ -1589,6 +1603,17 @@ describe('#160: a dúvida sobre quem preside a igreja vira pendência da secreta
         await passam(c.ig, 30)
         assert.equal(await rotina(), 0)
         assert.deepEqual(await abertas(c.ig), [])
+      })
+
+      it('o "Filho" preside noutro cargo, e o pai é reeleito, ligado ao cadastro: pela R5 nada muda, e nada abre nem espera', async () => {
+        for (const posseEm of [0, 30]) {
+          const pai = `Davi Fictício Reeleito ${posseEm}`
+          const c = await comAta(`FilhoPreside${posseEm}`, ({ nome }) => [{ cargo: 'Presidente', nome }, { cargo: 'Presidente da Diretoria', nome: `${nome} Filho` }], pai)
+          const { doc, tela } = await eleger(c, [{ cargo: 'Presidente', pessoa_id: pessoa[c.pastor], posseEm }])
+          assert.deepEqual(tela, [{ efeito: 'duvida', de: pai, para: pai }])
+          assert.equal(await espera(doc), null)
+          assert.deepEqual(await abertas(c.ig), [])
+        }
       })
 
       it('o "Filho" trocado na mesma parcial, com outra posse: só o cargo do pai abre a pergunta', async () => {
