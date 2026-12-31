@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router'
-import { Mensagem, MostrarCarga } from '../../componentes/Basicos'
+import { BotaoConfirmarNaLinha, Mensagem, MostrarCarga } from '../../componentes/Basicos'
 import { Icone, type NomeIcone } from '../../componentes/Icone'
 import { CampoMotivo, Janela } from '../../componentes/Janela'
 import { Chip } from '../../componentes/Telas'
@@ -84,9 +84,8 @@ function Pedido({ p, meu, concluir }: { p: PedidoDeExclusao; meu: boolean; concl
               {p.etapa === 'voltando' ? 'Desfazer a saída' : 'Parar a exclusão'}
             </button>
           ) : p.pode_confirmar ? (
-            <button type="button" className="botao botao-secundario" disabled={enviando} onClick={() => void confirmar()}>
-              Confirmado com a pessoa
-            </button>
+            // pergunta antes: confirmada uma linha, a lista reordena, e o segundo clique cairia na de outra pessoa
+            <BotaoConfirmarNaLinha texto="Confirmado com a pessoa" confirmar="Confirmar — a pessoa fica" desabilitado={enviando} aoConfirmar={() => void confirmar()} />
           ) : (
             <Link to={`/configuracoes/termo/${p.id}`} className="botao botao-secundario">
               Ver as etapas

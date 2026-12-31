@@ -300,7 +300,7 @@ Só a pedido da pessoa. Se ela tocou em **Mudei de ideia** dentro dos 30 dias, a
 Às vezes, a pessoa retira o consentimento e depois aceita o termo, ganha um cargo ou manda um pedido. O sistema entende que ela voltou: nada é apagado, e ela vê isso em **Meu perfil** › **Privacidade**. Na lista, a linha diz **Voltou**.
 
 1. Fale com a pessoa e pergunte se ela fica.
-2. Se fica, em **Administração** › **Termo de uso de dados** › **Pedidos de exclusão**, ache a pessoa e toque em **Confirmado com a pessoa**.
+2. Se fica, em **Administração** › **Termo de uso de dados** › **Pedidos de exclusão**, ache a pessoa, toque em **Confirmado com a pessoa** e depois em **Confirmar — a pessoa fica**.
 3. Se ainda quer sair, peça que ela faça o pedido de novo, em **Meu perfil** › **Privacidade**.
 
 **O que acontece:** a linha mostra o dia da confirmação, e o lembrete "Confira se a pessoa ainda quer sair" para de chegar todo mês. O cadastro dela não muda. Ninguém confirma a própria volta.
