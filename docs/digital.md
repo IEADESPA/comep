@@ -12,8 +12,9 @@ ministro comum continua com o e-mail e a senha; para ele, é opcional. Telas: 23
   (`interno.falta_a_digital`, dentro de `interno.tenho_perfil` e das funções de quem preside a igreja), e não só a tela.
 - Quem já cadastrou e entra com a senha num aparelho confirma com a digital. A conexão vale 30 dias naquele aparelho.
 - **Perdeu o celular:** a secretaria ou a presidência libera um cadastro novo, com o motivo (na auditoria), nos Perfis de acesso ou na
-  ficha do ministro › Acesso. A digital da tesouraria, do Conselho Fiscal e do administrador técnico, só a presidência libera, como o
-  código de nova senha deles (decisão de 31/12/2026). Para alguém da presidência, só outra pessoa da presidência; sem outra, a IEADESPA.
+  ficha do ministro › Acesso. A de quem tem perfil ou cargo da diretoria ou do Conselho Fiscal, ou é administrador técnico, só a
+  presidência libera (decisão de 31/12/2026), pela mesma regra do código de nova senha (`interno.tem_poder_de_direcao`): conta também quem
+  foi eleito e ainda não tomou posse. Para alguém da presidência, só outra pessoa da presidência; sem outra, a IEADESPA.
 - **Recebeu o perfil depois do prazo:** cadastra a digital já na primeira entrada; até lá, entra só como ministro.
 - **Cada digital cadastrada avisa a pessoa** no sino (e no celular, se ela ativou os avisos), com o caminho para Meu perfil › Segurança.
 - **Tirar a única digital:** a tela diz antes o que acontece. O motivo de uma digital ter sido tirada não vai em "Baixar os meus dados".

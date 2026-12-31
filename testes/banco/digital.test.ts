@@ -2,8 +2,8 @@
 //   - Nasce desligada: nada muda na entrada de ninguém. Ligada, há 30 dias em que a senha ainda basta.
 //   - Depois do prazo, sem a digital, só o perfil de ministro vale, também nas políticas; ao cadastrar, tudo volta na hora.
 //   - Só vale a chave cadastrada aqui, e só a sessão aberta com ela.
-//   - Perdeu o celular: a presidência e a secretaria liberam; a tesouraria, o Conselho Fiscal e o administrador técnico, só a
-//     presidência; alguém da presidência, só outra pessoa da presidência.
+//   - Perdeu o celular: a presidência e a secretaria liberam; quem tem perfil ou cargo da diretoria ou do Conselho Fiscal, só a
+//     presidência, a mesma regra do código de nova senha; alguém da presidência, só outra pessoa da presidência.
 //   - Cada digital cadastrada avisa a pessoa no sino.
 // Migração: supabase/migrations/20261228230000_digital_ligada.sql. Nomes fictícios. Rodar: npm test
 
@@ -14,10 +14,10 @@ import { before, beforeEach, describe, it } from 'node:test'
 import { aplicarMigracao, como, criarBanco, criarUsuario, darPerfil, erroComCodigo } from './ambiente.ts'
 
 const SEM_PERMISSAO = '42501'
-const QUEM = ['ministro', 'secretaria', 'outraSecretaria', 'tesouraria', 'tesoureiroPeloMandato', 'conselhoFiscal', 'adminTecnico', 'presidencia', 'outraPresidencia', 'peloMandato', 'preside'] as const
+const QUEM = ['ministro', 'secretaria', 'outraSecretaria', 'tesouraria', 'tesoureiroPeloMandato', 'conselhoFiscal', 'adminTecnico', 'adminQueSaiu', 'tesoureiroEleito', 'presidencia', 'outraPresidencia', 'peloMandato', 'preside'] as const
 type Quem = (typeof QUEM)[number]
-/** Só a presidência libera a digital destes (31/12/2026). */
-const SO_A_PRESIDENCIA = ['tesouraria', 'tesoureiroPeloMandato', 'conselhoFiscal', 'adminTecnico'] as const
+/** Só a presidência libera a digital destes (31/12/2026), como no código de nova senha. */
+const SO_A_PRESIDENCIA = ['outraSecretaria', 'tesouraria', 'tesoureiroPeloMandato', 'conselhoFiscal', 'adminTecnico'] as const
 type MinhaDigital = {
   ligada: boolean
   prazo_ate?: string
@@ -105,11 +105,16 @@ describe('a digital de quem tem perfil de acesso (#99)', () => {
     await darPerfil(db, u.tesouraria, 'tesouraria')
     await darPerfil(db, u.conselhoFiscal, 'conselho_fiscal')
     await darPerfil(db, u.adminTecnico, 'admin_tecnico')
+    // saiu do COMEP como associado e continua a cuidar do sistema
+    await darPerfil(db, u.adminQueSaiu, 'admin_tecnico')
+    await db.query("update public.associados set situacao = 'desligado' where pessoa_id = $1", [pessoa.adminQueSaiu])
     await darPerfil(db, u.presidencia, 'presidencia')
     await darPerfil(db, u.outraPresidencia, 'presidencia')
     for (const [quem, cargo] of [['peloMandato', 'presidente'], ['tesoureiroPeloMandato', 'primeiro_tesoureiro']] as const) {
       await db.query('insert into public.mandatos (pessoa_id, cargo, inicio, fim) values ($1, $2, current_date - 10, current_date + 900)', [pessoa[quem], cargo])
     }
+    // eleito, com a posse por vir
+    await db.query("insert into public.mandatos (pessoa_id, cargo, inicio, fim) values ($1, 'segundo_tesoureiro', current_date + 5, current_date + 900)", [pessoa.tesoureiroEleito])
     igreja = await valor<string>("insert into public.igrejas (nome) values ('Igreja Fictícia da Digital') returning id")
     await db.query("insert into public.vinculos_igreja (pessoa_id, igreja_id, pastor_presidente, inicio) values ($1, $2, true, '2020-01-01')", [pessoa.preside, igreja])
   })
@@ -214,6 +219,23 @@ describe('a digital de quem tem perfil de acesso (#99)', () => {
   it('é obrigatória para quem tem perfil, tem cargo ou preside a igreja; para o ministro, não', async () => {
     const quem: [Quem, boolean][] = [['ministro', false], ['secretaria', true], ['tesouraria', true], ['presidencia', true], ['peloMandato', true], ['preside', true]]
     for (const [q, sim] of quem) assert.equal((await minha(q)).obrigatoria, sim, q)
+  })
+
+  it('o administrador técnico que saiu do COMEP como associado continua com o perfil: a digital também é pedida a ele', async () => {
+    assert.deepEqual(await perfis('adminQueSaiu'), ['admin_tecnico'])
+    assert.equal((await minha('adminQueSaiu')).obrigatoria, true)
+    await vencer()
+    assert.deepEqual(await perfis('adminQueSaiu'), [])
+    await cadastrar('adminQueSaiu')
+    assert.deepEqual(await perfis('adminQueSaiu'), ['admin_tecnico'])
+    // tirado o perfil, já não é pedida
+    await db.exec('begin')
+    try {
+      await db.query("update public.perfis_acesso set arquivado_em = now() where pessoa_id = $1 and perfil = 'admin_tecnico'", [pessoa.adminQueSaiu])
+      assert.equal((await minha('adminQueSaiu')).obrigatoria, false)
+    } finally {
+      await db.exec('rollback')
+    }
   })
 
   it('passou o prazo: sem a digital, só ministro, nas funções e nas políticas; o ministro comum não muda', async () => {
@@ -558,7 +580,7 @@ describe('a digital de quem tem perfil de acesso (#99)', () => {
   })
 
   it('perdeu o celular: a secretaria e a presidência liberam, e a pessoa cadastra de novo', async () => {
-    for (const [quem, de, perfil] of [['secretaria', 'outraSecretaria', 'secretaria'], ['presidencia', 'tesouraria', 'tesouraria']] as const) {
+    for (const [quem, de, perfil] of [['secretaria', 'preside', 'presidente_igreja'], ['presidencia', 'outraSecretaria', 'secretaria'], ['presidencia', 'tesouraria', 'tesouraria']] as const) {
       const chave = await cadastrar(de)
       const aberta = await entrarComAChave(de, chave)
       await liberar(quem, de)
@@ -587,20 +609,47 @@ describe('a digital de quem tem perfil de acesso (#99)', () => {
     await assert.rejects(liberar('presidencia', 'outraSecretaria'), /não tem digital cadastrada/)
     await liberar('outraPresidencia', 'presidencia')
     await liberar('outraPresidencia', 'peloMandato')
-    await liberar('outraSecretaria', 'secretaria')
+    await liberar('outraPresidencia', 'secretaria')
   })
 
-  it('a digital da tesouraria, do Conselho Fiscal e do administrador técnico, só a presidência libera, também pelo cargo', async () => {
+  it('a digital de quem tem perfil ou cargo da diretoria ou do Conselho Fiscal, só a presidência libera', async () => {
     for (const de of SO_A_PRESIDENCIA) {
       await cadastrar(de)
       await assert.rejects(liberar('secretaria', de), erroComCodigo(SEM_PERMISSAO), `secretaria libera ${de}`)
       assert.equal((await minha(de)).aparelhos?.length, 1, `${de}: nada mudou`)
       await liberar('presidencia', de)
     }
-    // a secretaria continua liberando quem preside a igreja e o ministro
+    // a secretaria libera quem preside a igreja e o ministro
     for (const de of ['preside', 'ministro'] as const) {
       await cadastrar(de)
       await liberar('secretaria', de)
+    }
+  })
+
+  /** A mesma resposta nas duas portas, o código de nova senha e a digital: a secretaria, não; a presidência, sim. */
+  const soAPresidencia = async (de: Quem) => {
+    await cadastrar(de)
+    await assert.rejects(pedir('secretaria', "select public.gerar_codigo_acesso($1, 'nova_senha')", [pessoa[de]]), erroComCodigo(SEM_PERMISSAO), 'o código')
+    await assert.rejects(liberar('secretaria', de), erroComCodigo(SEM_PERMISSAO), 'a digital')
+    assert.equal((await minha(de)).aparelhos?.length, 1, 'nada mudou')
+    await liberar('peloMandato', de)
+    assert.equal((await minha(de)).aparelhos?.length, 0)
+  }
+
+  it('o administrador técnico que saiu do COMEP como associado: só a presidência libera', () => soAPresidencia('adminQueSaiu'))
+
+  it('o eleito que ainda não tomou posse: só a presidência libera', () => soAPresidencia('tesoureiroEleito'))
+
+  it('a Presidência dada à mão que venceu e pode voltar a valer: só a presidência libera', async () => {
+    await db.exec("update public.perfis_acesso set valido_ate = current_date - 1 where perfil = 'presidencia'")
+    try {
+      const guardada = await valor<string>('select pessoa_id from public.perfis_acesso where id = interno.presidencia_guardada(current_date)')
+      const quem = QUEM.find((q) => pessoa[q] === guardada)
+      assert.ok(quem === 'presidencia' || quem === 'outraPresidencia')
+      assert.deepEqual(await perfis(quem), ['ministro'], 'hoje não vale: há alguém no cargo')
+      await soAPresidencia(quem)
+    } finally {
+      await db.exec("update public.perfis_acesso set valido_ate = null where perfil = 'presidencia'")
     }
   })
 
@@ -664,7 +713,7 @@ describe('a digital de quem tem perfil de acesso (#99)', () => {
       (await como(db, u[quem], () => db.query<{ pessoa_id: string; cadastrada: boolean; obrigatoria: boolean; posso_liberar: boolean }>('select * from public.situacao_das_digitais($1)', [[pessoa.presidencia, pessoa.tesouraria, pessoa.outraSecretaria, pessoa.ministro]])))
         .rows.map((r) => [(Object.keys(pessoa) as Quem[]).find((q) => pessoa[q] === r.pessoa_id), r.cadastrada, r.obrigatoria, r.posso_liberar])
         .sort((a, b) => String(a[0]).localeCompare(String(b[0])))
-    assert.deepEqual(await ver('secretaria'), [['ministro', false, false, false], ['outraSecretaria', true, true, true], ['presidencia', true, true, false], ['tesouraria', true, true, false]])
+    assert.deepEqual(await ver('secretaria'), [['ministro', false, false, false], ['outraSecretaria', true, true, false], ['presidencia', true, true, false], ['tesouraria', true, true, false]])
     assert.deepEqual(await ver('outraPresidencia'), [['ministro', false, false, false], ['outraSecretaria', true, true, true], ['presidencia', true, true, true], ['tesouraria', true, true, true]])
     for (const q of ['tesouraria', 'ministro', 'preside'] as const) await assert.rejects(ver(q), erroComCodigo(SEM_PERMISSAO), q)
   })

@@ -145,7 +145,7 @@ describe('a digital nas telas (#99)', () => {
   })
 
   it('a confirmação, de quem entrou com a senha: a frase aprovada e com quem falar quando perde o celular', async () => {
-    for (const [perfil, quem] of [['secretaria', 'a secretaria'], ['tesouraria', 'a presidência'], ['presidencia', 'outra pessoa da presidência']] as const) {
+    for (const [perfil, quem] of [['presidente_igreja', 'a secretaria'], ['secretaria', 'a presidência'], ['tesouraria', 'a presidência'], ['presidencia', 'outra pessoa da presidência']] as const) {
       const texto = await portao({ ...ligada, venceu: true, dias: 0, perfis: [perfil], aparelhos: [aparelho] }, 'confirmar')
       for (const t of ['Confirme que é você', 'Você entrou com a senha. Confirme com a digital ou o rosto.', `Fale com ${quem} : ela libera um cadastro novo.`])
         assert.ok(texto.replaceAll(' :', ':').includes(t.replaceAll(' :', ':')), `${t} em: ${texto}`)
