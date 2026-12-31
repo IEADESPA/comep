@@ -4,7 +4,7 @@
 
 import assert from 'node:assert/strict'
 import { after, afterEach, before, describe, it } from 'node:test'
-import { createElement as h, type ComponentType } from 'react'
+import { createElement as h, type ComponentType, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { MemoryRouter, Route, Routes } from 'react-router'
 import type { buscarMinhaConta } from '../../src/dados/perfis.ts'
@@ -232,6 +232,7 @@ type Telas = {
   ContextoSessao: typeof ContextoSessao
   cargaPronta: typeof cargaPronta
   PrivacidadeDoPedido: ComponentType<{ pessoaId: string }>
+  ApagarOsMeusDados: ComponentType
   MemoryRouter: typeof MemoryRouter
   Routes: typeof Routes
   Route: typeof Route
@@ -246,7 +247,7 @@ describe('quem saiu do COMEP vê uma página só', () => {
     t = await montar<Telas>(
       'exclusao-a-pedido',
       `export { PortaoDaExclusao } from './src/telas/privacidade/OsSeusDados'
-       export { PrivacidadeDoPedido } from './src/telas/privacidade/PrivacidadeDoPedido'
+       export { PrivacidadeDoPedido, ApagarOsMeusDados } from './src/telas/privacidade/PrivacidadeDoPedido'
        export { RetirarConsentimento } from './src/telas/privacidade/RetirarConsentimento'
        export { MinhaPrivacidadeAba } from './src/telas/privacidade/Privacidade'
        export { PedidosDeExclusao } from './src/telas/privacidade/PedidosDeExclusao'
@@ -264,7 +265,7 @@ describe('quem saiu do COMEP vê uma página só', () => {
 
   after(() => delete globais.window)
 
-  function abrir(caminho: string, saiu: MinhaExclusao | null): string {
+  function abrir(caminho: string, saiu: MinhaExclusao | null, tela: ReactNode = 'AS OUTRAS TELAS'): string {
     const sessao: ValorSessao = {
       estado: {
         situacao: 'logado',
@@ -282,7 +283,7 @@ describe('quem saiu do COMEP vê uma página só', () => {
         h(
           t.ContextoSessao.Provider,
           { value: sessao },
-          h(t.Routes, null, h(t.Route, { element: h(t.PortaoDaExclusao) }, h(t.Route, { path: '*', element: 'AS OUTRAS TELAS' }))),
+          h(t.Routes, null, h(t.Route, { element: h(t.PortaoDaExclusao) }, h(t.Route, { path: '*', element: tela }))),
         ),
       ),
     )
@@ -311,8 +312,20 @@ describe('quem saiu do COMEP vê uma página só', () => {
       const quadro = /<section class="([^"]*)" aria-labelledby="titulo-fica-guardado">(.*?)<\/section>/s.exec(html)
       assert.ok(quadro, 'o quadro aparece')
       assert.ok(!quadro[1].includes('so-computador'), 'também no celular')
-      for (const fica of ['anotações da secretaria', 'aceites do termo', 'inscrições em eventos', 'histórico de mudanças', 'pagamentos']) assert.ok(quadro[2].includes(fica), fica)
+      // as frases aprovadas em 31/12/2026
+      for (const fica of [
+        'Até o COMEP definir o prazo: o título, as igrejas, as atas e o histórico de mudanças, que guarda também o que estava escrito antes, como um telefone antigo.',
+        'Também: as anotações da secretaria (que podem ter um telefone), os aceites do termo e o seu nome nas inscrições em eventos.',
+        'Os pagamentos: pelo prazo que a lei contábil manda.',
+      ]) assert.ok(quadro[2].includes(fica), fica)
     }
+    assert.ok(retirar.includes('a foto, o CPF, o nome dos pais, o telefone, o e-mail e o seu login'))
+  })
+
+  it('"O que fica guardado" de quem está só no pedido', () => {
+    t.cargaPronta.atual = { situacao: 'ok', dados: { exclusao: minha({ situacao: 'nenhuma', so_esta_pagina: false }), pedido: null, termo: null } }
+    const html = abrir('/meu-perfil/privacidade/apagar', null, h(t.ApagarOsMeusDados))
+    assert.ok(html.includes('Até o COMEP definir o prazo: as anotações da secretaria (que podem ter um telefone), o aceite do termo e o histórico de mudanças, que guarda também o que estava escrito antes.'))
   })
 
   it('a aba Privacidade de quem está no pedido: os três botões; depois de pedir, só voltar atrás e baixar', () => {

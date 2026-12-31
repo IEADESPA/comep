@@ -740,6 +740,7 @@ declare
   v_atendida public.pedidos_titular := interno.retirada_atendida(p_pedido.pessoa_id);
   v_etapa    text := p_pedido.situacao;
   v_impede   text[] := '{}';
+  v_confirma boolean := false;
   v_dia      date;
 begin
   if v_apagado is not null then
@@ -754,6 +755,10 @@ begin
     else
       v_etapa := case when interno.da_para_voltar_atras(p_pedido) then 'nos_30_dias' else 'passou' end;
       v_impede := array_remove(interno.limpeza_impedimentos(p_pedido.pessoa_id), 'prazo');
+    end if;
+    -- a conta é cara: só para quem já se sabe que voltou
+    if (v_etapa = 'voltou' or 'voltou' = any (v_impede)) and p_pedido.pessoa_id is distinct from (select interno.minha_pessoa_id()) then
+      v_confirma := exists (select 1 from interno.limpeza_volta_por_confirmar(p_pedido.pessoa_id));
     end if;
   end if;
   return jsonb_build_object(
@@ -782,8 +787,7 @@ begin
     'desistiu_em', p_pedido.desistiu_em,
     'pode_parar', v_etapa in ('nos_30_dias', 'voltando') and interno.por_que_nao_parar(p_pedido) is null,
     'tem_desligamento', v_etapa in ('nos_30_dias', 'voltando') and interno.desligamento_da_retirada(p_pedido) is not null,
-    'pode_confirmar', v_atendida.id is not distinct from p_pedido.id and p_pedido.pessoa_id is distinct from (select interno.minha_pessoa_id())
-                      and exists (select 1 from interno.limpeza_volta_por_confirmar(p_pedido.pessoa_id)),
+    'pode_confirmar', v_confirma,
     'volta_confirmada_em', p_pedido.volta_confirmada_em
   );
 end;
