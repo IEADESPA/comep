@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ComponentProps, type ReactNode, type SyntheticEvent } from 'react'
+import { useEffect, useId, useRef, useState, type ComponentProps, type ReactNode, type SyntheticEvent } from 'react'
 import type { Resumo } from '../estado/resumos'
 import type { Carga } from '../estado/useCarregar'
 import { juntarComE } from '../utilitarios/configuracoes'
@@ -257,14 +257,18 @@ export function Respostas(props: ComponentProps<'span'>) {
 export function BotaoConfirmarNaLinha({
   texto,
   confirmar,
+  aviso,
   aoConfirmar,
   desabilitado,
 }: {
   texto: string
   confirmar: string
+  /** O que a pessoa precisa saber antes de confirmar: aparece com a pergunta, e o leitor de tela o lê com o "Não". */
+  aviso?: string
   aoConfirmar: () => void
   desabilitado?: boolean
 }) {
+  const idAviso = useId()
   const [perguntando, setPerguntando] = useState<boolean | null>(null)
   if (!perguntando) {
     return (
@@ -274,22 +278,29 @@ export function BotaoConfirmarNaLinha({
     )
   }
   return (
-    <Respostas>
-      <button
-        type="button"
-        className="botao-texto texto-perigo"
-        disabled={desabilitado}
-        onClick={() => {
-          setPerguntando(false)
-          aoConfirmar()
-        }}
-      >
-        {confirmar}
-      </button>
-      <button type="button" className="botao-texto" autoFocus onClick={() => setPerguntando(false)}>
-        Não
-      </button>
-    </Respostas>
+    <>
+      {aviso && (
+        <p className="confirmar-aviso" id={idAviso}>
+          {aviso}
+        </p>
+      )}
+      <Respostas>
+        <button
+          type="button"
+          className="botao-texto texto-perigo"
+          disabled={desabilitado}
+          onClick={() => {
+            setPerguntando(false)
+            aoConfirmar()
+          }}
+        >
+          {confirmar}
+        </button>
+        <button type="button" className="botao-texto" autoFocus aria-describedby={aviso && idAviso} onClick={() => setPerguntando(false)}>
+          Não
+        </button>
+      </Respostas>
+    </>
   )
 }
 

@@ -523,6 +523,9 @@ begin
   -- o aparelho acabou de pedir a digital nesta sessão: ela já está confirmada
   insert into interno.digital_sessoes (sessao_id, digital_id) values ((select interno.minha_sessao_id()), v_id)
   on conflict (sessao_id) do nothing;
+  -- quem cadastrou com a senha de outra pessoa não passa despercebido
+  perform interno.notificar(array[v_eu], 'recado', 'Uma digital nova foi cadastrada na sua conta', 'Se não foi você, avise a secretaria.',
+    '/meu-perfil/seguranca', 'digital-nova:' || v_id);
 end;
 $$;
 
@@ -597,8 +600,9 @@ $$;
 
 
 -- ---------------------------------------------------------------------
--- 8. Perdeu o celular (P6): a presidência e a secretaria liberam; alguém da presidência, só outra pessoa da presidência; sem
---    outra, a IEADESPA, pelo banco (interno.soltar_digitais)
+-- 8. Perdeu o celular (P6): a presidência e a secretaria liberam; a tesouraria, o Conselho Fiscal e o administrador técnico, só a
+--    presidência (31/12/2026), como no código de nova senha; alguém da presidência, só outra pessoa da presidência; sem outra, a
+--    IEADESPA, pelo banco (interno.soltar_digitais)
 -- ---------------------------------------------------------------------
 create function interno.posso_liberar_digital(p_pessoa_id uuid)
 returns boolean
@@ -610,7 +614,7 @@ set timezone to 'America/Belem'
 as $$
   select p_pessoa_id is distinct from (select interno.minha_pessoa_id())
      and case
-       when p_pessoa_id = any (interno.pessoas_com_perfil_ou_cargo(array['presidencia']::public.perfil_acesso[]))
+       when p_pessoa_id = any (interno.pessoas_com_perfil_ou_cargo(array['presidencia', 'tesouraria', 'conselho_fiscal', 'admin_tecnico']::public.perfil_acesso[]))
          then (select interno.tenho_perfil('presidencia'))
        else (select interno.tenho_perfil('secretaria', 'presidencia'))
      end;
@@ -654,7 +658,7 @@ begin
     raise exception 'Só a presidência e a secretaria liberam um cadastro novo da digital.' using errcode = '42501';
   end if;
   if not interno.posso_liberar_digital(p_pessoa_id) then
-    raise exception 'A digital de quem é da presidência, só outra pessoa da presidência libera; a própria, ninguém libera.' using errcode = '42501';
+    raise exception 'A digital de quem é da presidência, da tesouraria, do Conselho Fiscal ou administrador técnico, só a presidência libera; a própria, ninguém libera.' using errcode = '42501';
   end if;
   if v_motivo is null or length(v_motivo) not between 3 and 500 then
     raise exception 'Escreva o motivo (de 3 a 500 letras): ele fica na auditoria.' using errcode = 'P0001';

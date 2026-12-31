@@ -6,7 +6,7 @@ import { after, before, beforeEach, describe, it } from 'node:test'
 import type { MinhaDigital } from '../../src/dados/digital.ts'
 import type { buscarMinhaConta } from '../../src/dados/perfis.ts'
 import type { cliente } from '../../src/dados/cliente.ts'
-import { chipDosPerfis, erroDaDigital, faixaDaDigital, faltamDias, oQueVolta, portaoDaDigital, semOQue, usadaEm } from '../../src/utilitarios/digital.ts'
+import { chipDosPerfis, erroDaDigital, faixaDaDigital, faltamDias, oQueVolta, portaoDaDigital, quemLibera, semOQue, usadaEm } from '../../src/utilitarios/digital.ts'
 import { montar } from './apoio/montar.ts'
 
 const base: MinhaDigital = { ligada: true, prazo_ate: '2027-02-14', dias: 30, venceu: false, obrigatoria: true, confirmada: false, perfis: ['secretaria'], aparelhos: [] }
@@ -39,6 +39,11 @@ describe('os textos da digital', () => {
     assert.equal(oQueVolta(['secretaria']), 'a Secretaria volta na hora')
     assert.equal(oQueVolta(['secretaria', 'tesouraria']), 'a Secretaria e a Tesouraria voltam na hora')
     assert.equal(oQueVolta([]), 'a Minha igreja volta na hora')
+  })
+  it('com quem falar quando perde o celular: a tesouraria, o Conselho Fiscal e o administrador técnico, só com a presidência', () => {
+    for (const p of ['tesouraria', 'conselho_fiscal', 'admin_tecnico'] as const) assert.equal(quemLibera(['secretaria', p]), 'a presidência', p)
+    assert.equal(quemLibera(['tesouraria', 'presidencia']), 'outra pessoa da presidência')
+    for (const perfis of [['secretaria'], ['presidente_igreja'], []] as const) assert.equal(quemLibera(perfis), 'a secretaria')
   })
   it('os dias que faltam', () => {
     assert.equal(faltamDias(30), 'Faltam 30 dias.')

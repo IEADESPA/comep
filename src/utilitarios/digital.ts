@@ -28,6 +28,14 @@ export const semOQue = (perfis: readonly Perfil[]): string => lista.format(parte
 /** "a Secretaria volta na hora" */
 export const oQueVolta = (perfis: readonly Perfil[]): string => `${semOQue(perfis)} ${partesDe(perfis).length > 1 ? 'voltam' : 'volta'} na hora`
 
+/** Com quem a pessoa fala quando perde o celular. É a regra de interno.posso_liberar_digital, no banco. */
+export const quemLibera = (perfis: readonly Perfil[]): string =>
+  perfis.includes('presidencia')
+    ? 'outra pessoa da presidência'
+    : perfis.some((p) => p === 'tesouraria' || p === 'conselho_fiscal' || p === 'admin_tecnico')
+      ? 'a presidência'
+      : 'a secretaria'
+
 export const faltamDias = (dias: number): string => (dias === 0 ? 'Hoje é o último dia.' : dias === 1 ? 'Falta 1 dia.' : `Faltam ${dias} dias.`)
 
 /** "usada hoje" ou "usada em 10/01/2027"; null se ainda não foi usada. */
