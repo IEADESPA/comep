@@ -91,8 +91,8 @@ export function resumoDasFolhas<T>(folhas: readonly Folha<T>[]): string {
   return completa ? String(inteiras.length) : `${inteiras.length} (a última com ${ultima} no alto)`
 }
 
-/** As pendências (a conta é do banco, vw_pendencias_credencial) que não deixam imprimir; as outras só avisam. */
 export const IGREJA_SEM_SIGLA = 'Igreja sem sigla'
+/** As pendências (a conta é do banco, vw_pendencias_credencial) que não deixam imprimir; as outras só avisam. */
 const IMPEDEM_A_IMPRESSAO = ['Sem foto', 'Sem CPF', IGREJA_SEM_SIGLA]
 
 /** O que falta no cadastro para a credencial poder ser impressa (decisões de 16/12 e, a sigla, de 31/12/2026); vazio = pode. */
