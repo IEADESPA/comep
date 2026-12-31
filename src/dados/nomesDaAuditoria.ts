@@ -449,6 +449,7 @@ export const CAMPOS: Record<string, string> = {
   recusou_em: 'a data em que não quis os avisos', tipos_desligados: 'os avisos desligados', silencio_noite: 'o silêncio à noite', ultimo_envio_em: 'o último aviso enviado', motivo_arquivo: 'o motivo de parar',
   ultimo_dia_gerado: 'o dia dos últimos avisos', ligada: 'a limpeza ligada', por_dia: 'o máximo de pessoas por dia', marca: 'o banco em que ligou', ligada_em: 'a data em que ligou',
   desistiu_em: 'a data em que voltou atrás', como_desistiu: 'a forma como a pessoa pediu para voltar atrás', situacao_antes: 'a situação de antes',
+  volta_confirmada_em: 'a confirmação da volta com a pessoa',
   // a digital ou o rosto do aparelho
   'config_digital.ligada_em': 'a data em que passou a valer', prazo_ate: 'o prazo para cadastrar', mudada_por: 'o nome de quem ligou ou desligou', falhou_em: 'a data do último erro', falha: 'o último erro', 'digitais.motivo_arquivo': 'o motivo',
 }

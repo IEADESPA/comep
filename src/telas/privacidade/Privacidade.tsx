@@ -6,6 +6,7 @@ import { Interruptor } from '../../componentes/Interruptor'
 import { MioloEmBreve } from '../Simples'
 import { DIAS_CONECTADO, entrouEm, sairDosOutrosAparelhos } from '../../dados/autenticacao'
 import {
+  minhaExclusao,
   minhaPrivacidade,
   NOME_DA_SITUACAO_DO_TITULAR,
   NOME_DO_PEDIDO_DO_TITULAR,
@@ -20,6 +21,7 @@ import { useEscolhas, useEscolhasGravadas } from '../../estado/useEscolhas'
 import { formatarData, formatarDataDeInstante, formatarDiaEHora, horaCurta } from '../../utilitarios/formatos'
 import { historicoParaMostrar } from '../../utilitarios/historicoDosDados'
 import { CartaoDaDigital } from './CartaoDaDigital'
+import { AvisoDeVolta } from './PecasDaExclusao'
 import { useBaixarMeusDados } from './useBaixarMeusDados'
 
 // Meu perfil › Privacidade e Meu perfil › Segurança (rodadas 19, 20 e 22; parte 13).
@@ -39,11 +41,14 @@ function ConteudoPrivacidade({ p, recarregar }: { p: MinhaPrivacidade; recarrega
     guardou: 'Escolha guardada.',
   })
   const [atual, ...antes] = p.aceites
+  // sem a resposta, a tela segue sem o aviso, que também vai ao sino
+  const [exclusao] = useCarregar(minhaExclusao)
   const { botao: botaoBaixar, folha, retorno } = useBaixarMeusDados()
 
   return (
     <div className="privacidade">
       {folha}
+      {exclusao.situacao === 'ok' && exclusao.dados.sinal_de_volta && <AvisoDeVolta sinal={exclusao.dados.sinal_de_volta} />}
       <div className="privacidade-colunas">
         <div className="privacidade-coluna">
           <section className="bloco" aria-labelledby="titulo-termo-aceito">

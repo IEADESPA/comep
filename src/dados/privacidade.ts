@@ -376,6 +376,7 @@ export type MeusDados = {
     respondido_em: string | null
     /** quando voltou atrás */
     desistiu_em: string | null
+    volta_confirmada_em: string | null
   } & NoHistorico)[]
   termos: ({ versao: number; aceito_em: string; aparelho: string | null; dado_sensivel: boolean } & NoHistorico)[]
   termos_adiados: ({ versao: number; primeiro_em: string } & NoHistorico)[]
@@ -434,7 +435,7 @@ export type MinhaExclusao = {
   pedido_em: string | null
   responder_ate: string | null
   saiu_em: string | null
-  /** o último dia para voltar atrás */
+  /** o último dia para voltar atrás (null: já passou, ou a pessoa já pediu para voltar) */
   voltar_ate: string | null
   /** o dia em que os dados saem (null: ainda sem data) */
   sai_em: string | null
@@ -445,6 +446,8 @@ export type MinhaExclusao = {
   conferindo: boolean
   /** um pedido de associação fechou junto */
   tem_pedido: boolean
+  /** o que aconteceu depois da retirada, com o dia, até a secretaria confirmar com a pessoa (null: nada a confirmar) */
+  sinal_de_volta: string | null
 }
 
 export async function minhaExclusao(): Promise<Resultado<MinhaExclusao>> {
@@ -496,11 +499,15 @@ export type PedidoDeExclusao = {
   /** quem está logado pode parar esta exclusão */
   pode_parar: boolean
   tem_desligamento: boolean
+  /** houve um sinal de volta, e quem está logado pode marcar "Confirmado com a pessoa" */
+  pode_confirmar: boolean
+  volta_confirmada_em: string | null
 }
 export type EtapasDaExclusao = PedidoDeExclusao & {
   respondido_por: string | null
   desistiu_por: string | null
   como_desistiu: string | null
+  volta_confirmada_por: string | null
   /** o último dia dos 30, também depois que passou */
   prazo_ate: string | null
   saiu_do_comep: boolean
@@ -513,9 +520,15 @@ export async function etapasDaExclusao(pedidoId: string): Promise<Resultado<Etap
   return error ? falha(error) : ok(data as EtapasDaExclusao)
 }
 
-/** "Parar a exclusão": quem saiu volta com o mesmo número, dentro dos 30 dias e sem assembleia. */
+/** "Parar a exclusão": quem saiu e pediu dentro dos 30 dias volta com o mesmo número, sem assembleia. */
 export async function desfazerDesligamento(pessoaId: string, comoPediu: string): Promise<Resultado<null>> {
   const { error } = await cliente().rpc('desfazer_desligamento', { p_pessoa_id: pessoaId, p_como_pediu: comoPediu })
+  return error ? falha(error) : ok(null)
+}
+
+/** "Confirmado com a pessoa": quem deu um sinal de volta disse que fica, e os lembretes param. */
+export async function confirmarVolta(pessoaId: string): Promise<Resultado<null>> {
+  const { error } = await cliente().rpc('confirmar_volta', { p_pessoa_id: pessoaId })
   return error ? falha(error) : ok(null)
 }
 

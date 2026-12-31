@@ -224,6 +224,7 @@ const FORA_DO_ARQUIVO: Record<string, string> = {
   'pedidos_titular.pedido_associacao_id': `${JA_VEM}: o pedido de associação que fechou junto`,
   'pedidos_titular.respondido_por': NOME_DE_OUTRO,
   'pedidos_titular.situacao_antes': 'o ponto a que o pedido de associação volta: controle do sistema; o pedido entra com a situação dele',
+  'pedidos_titular.volta_confirmada_por': NOME_DE_OUTRO,
   'pedidos_troca_igreja.decidido_por': NOME_DE_OUTRO,
   'reajustes_cobrancas.feito_por': ATO_DO_CARGO,
   'recibos.cancelado_por': NOME_DE_OUTRO,
