@@ -154,8 +154,13 @@ O aviso aparece no **Início** e na ficha da igreja, em **Diretoria**, quando a 
 - A ata foi arquivada, ou o mandato da diretoria dela já terminou.
 - Outra ata da diretoria toda, mais nova, já está valendo.
 - A ata não deixou dúvida quando foi conferida. Exemplo: a igreja só trocou o tesoureiro, que não era quem tem o acesso.
+- O cargo trocado era do filho ou do neto de quem preside, com o mesmo nome. Exemplo: Elias Barbosa preside, e a igreja trocou o tesoureiro, Elias Barbosa Filho. Ao conferir, a página diz que a ata não deixa claro, mas não traz data, e o aviso não abre.
 
-Em qualquer outro caso, o aviso aparece, mesmo que o acesso tenha passado a outro ministro antes da posse. Se você souber que o presidente mudou e nada apareceu, acerte nas fichas dos ministros.
+Em qualquer outro caso, o aviso aparece, mesmo que o acesso tenha passado a outro ministro antes da posse.
+
+**Quando o aviso aparece mais de uma vez:** ele vem no dia de cada posse. Isso acontece se a igreja manda outra ata para corrigir a data da posse, também quando ela chega depois do primeiro dia, ou se a mesma ata traz dois cargos com posses em dias diferentes. Responda de novo, olhando a posse que o aviso mostra.
+
+Se você souber que o presidente mudou e nada apareceu, acerte nas fichas dos ministros.
 
 **Se a ata não traz ninguém como presidente:** por exemplo, ela só tem "Pastor titular", "Secretário" e "Tesoureiro", ou só um vice-presidente, um presidente de honra ou o presidente de um grupo da igreja, como a mocidade.
 
