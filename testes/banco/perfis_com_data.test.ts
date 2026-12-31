@@ -1035,6 +1035,15 @@ describe('Os perfis com data (#102)', () => {
     })
   })
 
+  // Sem as duas travas, tirar o perfil de quem fica ao mesmo tempo que se registra a decisão da assembleia deixa o COMEP sem ninguém na
+  // Presidência; na ordem trocada, os dois pedidos podem esperar um pelo outro. O PGlite tem uma conexão só e não mostra a disputa: aqui se
+  // confere o texto da função que está no banco. A disputa de verdade pede duas conexões num PostgreSQL.
+  it('encerrar_mandato segura o mandato, a vez dos mandatos e a dos perfis, nesta ordem, antes de conferir e de gravar', async () => {
+    const texto = (await c.um<{ t: string }>("select pg_get_functiondef('interno.encerrar_mandato(uuid,date,text,uuid)'::regprocedure) as t")).t
+    const passos = [...texto.replace(/--.*$/gm, '').matchAll(/for update;|pg_advisory_xact_lock\(hashtext\('([^']+)'\)\)|encerrado_em is not null|update public\.mandatos/g)]
+    assert.deepEqual(passos.map((x) => x[1] ?? x[0]), ['for update;', 'comep: mandatos', 'comep: perfis de acesso', 'encerrado_em is not null', 'update public.mandatos'])
+  })
+
   describe('antes de encerrar o mandato: fica alguém na Presidência?', () => {
     it('sem outra pessoa, a assembleia tira, e fica ninguém: a resposta é sim antes de cada saída que deixa ninguém, e só nelas', async () => {
       const id = await c.instalar('paulo', 'presidencia')
