@@ -40,10 +40,10 @@ describe('os textos da digital', () => {
     assert.equal(oQueVolta(['secretaria', 'tesouraria']), 'a Secretaria e a Tesouraria voltam na hora')
     assert.equal(oQueVolta([]), 'a Minha igreja volta na hora')
   })
-  it('com quem falar quando perde o celular: a tesouraria, o Conselho Fiscal e o administrador técnico, só com a presidência', () => {
-    for (const p of ['tesouraria', 'conselho_fiscal', 'admin_tecnico'] as const) assert.equal(quemLibera(['secretaria', p]), 'a presidência', p)
+  it('com quem falar quando perde o celular: quem tem perfil da diretoria ou do Conselho Fiscal, só com a presidência', () => {
+    for (const p of ['secretaria', 'tesouraria', 'conselho_fiscal', 'admin_tecnico'] as const) assert.equal(quemLibera([p]), 'a presidência', p)
     assert.equal(quemLibera(['tesouraria', 'presidencia']), 'outra pessoa da presidência')
-    for (const perfis of [['secretaria'], ['presidente_igreja'], []] as const) assert.equal(quemLibera(perfis), 'a secretaria')
+    for (const perfis of [['presidente_igreja'], []] as const) assert.equal(quemLibera(perfis), 'a secretaria')
   })
   it('os dias que faltam', () => {
     assert.equal(faltamDias(30), 'Faltam 30 dias.')

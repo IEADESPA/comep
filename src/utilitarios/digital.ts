@@ -32,7 +32,7 @@ export const oQueVolta = (perfis: readonly Perfil[]): string => `${semOQue(perfi
 export const quemLibera = (perfis: readonly Perfil[]): string =>
   perfis.includes('presidencia')
     ? 'outra pessoa da presidência'
-    : perfis.some((p) => p === 'tesouraria' || p === 'conselho_fiscal' || p === 'admin_tecnico')
+    : perfis.some((p) => p === 'secretaria' || p === 'tesouraria' || p === 'conselho_fiscal' || p === 'admin_tecnico')
       ? 'a presidência'
       : 'a secretaria'
 

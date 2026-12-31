@@ -349,6 +349,12 @@ as $$
         select 1 from public.vinculos_igreja v
         join public.associados a on a.pessoa_id = v.pessoa_id and a.arquivado_em is null and a.situacao = 'ativo'
         where v.pessoa_id = p_pessoa_id and v.pastor_presidente and v.fim is null and v.arquivado_em is null
+      )
+      -- o administrador técnico continua com o perfil mesmo depois de sair do COMEP como associado (interno.tenho_perfil)
+      or exists (
+        select 1 from public.perfis_acesso pa
+        join public.pessoas p on p.id = pa.pessoa_id and p.arquivado_em is null
+        where pa.pessoa_id = p_pessoa_id and pa.perfil = 'admin_tecnico' and interno.perfil_vale(pa, current_date)
       );
 $$;
 comment on function interno.precisa_de_digital(uuid) is 'A digital é obrigatória para esta pessoa: tem perfil de acesso ou preside uma igreja (#99).';
@@ -600,9 +606,9 @@ $$;
 
 
 -- ---------------------------------------------------------------------
--- 8. Perdeu o celular (P6): a presidência e a secretaria liberam; a tesouraria, o Conselho Fiscal e o administrador técnico, só a
---    presidência (31/12/2026), como no código de nova senha; alguém da presidência, só outra pessoa da presidência; sem outra, a
---    IEADESPA, pelo banco (interno.soltar_digitais)
+-- 8. Perdeu o celular (P6): a presidência e a secretaria liberam; quem tem poder de direção, só a presidência (31/12/2026), pela
+--    mesma função do código de nova senha (interno.tem_poder_de_direcao); alguém da presidência, só outra pessoa da presidência;
+--    sem outra, a IEADESPA, pelo banco (interno.soltar_digitais)
 -- ---------------------------------------------------------------------
 create function interno.posso_liberar_digital(p_pessoa_id uuid)
 returns boolean
@@ -614,8 +620,7 @@ set timezone to 'America/Belem'
 as $$
   select p_pessoa_id is distinct from (select interno.minha_pessoa_id())
      and case
-       when p_pessoa_id = any (interno.pessoas_com_perfil_ou_cargo(array['presidencia', 'tesouraria', 'conselho_fiscal', 'admin_tecnico']::public.perfil_acesso[]))
-         then (select interno.tenho_perfil('presidencia'))
+       when interno.tem_poder_de_direcao(p_pessoa_id) then (select interno.tenho_perfil('presidencia'))
        else (select interno.tenho_perfil('secretaria', 'presidencia'))
      end;
 $$;

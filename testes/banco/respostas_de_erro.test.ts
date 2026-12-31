@@ -34,6 +34,7 @@ const QUEM_PODE: Record<string, { quem: string[]; motivo: string }> = {
   devolver_balanco: { quem: ['presidencia', 'conselho_fiscal'], motivo: 'cada um devolve no seu passo do balanço' },
   cancelar_inscricao: { quem: ['tesouraria'], motivo: 'cancela a inscrição paga; a outra é da secretaria' },
   gerar_codigo_acesso: { quem: ['secretaria', 'admin_tecnico'], motivo: 'geram o código de qualquer pessoa, menos o de quem é da diretoria, que é da presidência' },
+  liberar_digital: { quem: ['secretaria'], motivo: 'libera a digital de qualquer pessoa, menos a de quem é da diretoria, que é da presidência' },
   acrescentar_cargos: { quem: ['secretaria', 'presidencia'], motivo: 'acrescentam na ata de qualquer igreja; sem a ata, a resposta é a de todos' },
   registrar_desligamento: { quem: ['secretaria'], motivo: 'o desligamento de quem é da diretoria é da presidência' },
   preparar_ligacao: { quem: ['secretaria'], motivo: 'liga a conta de qualquer cadastro, menos o de quem é da diretoria, que é da presidência' },
