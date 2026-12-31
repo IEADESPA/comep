@@ -6,7 +6,7 @@
 - **Prazo para tirar o acesso de quem saiu:** a definir pela coordenação. *Proposta:* no mesmo dia.
 - **Entradas:** a ata ou o documento da mudança.
 
-O perfil dado à mão **tem data**, no máximo até o fim do mandato: no dia marcado, sai sozinho, com aviso 7 dias antes. Quem está "sem data" precisa ter a data marcada até 31/01/2027; depois, vale até o fim do mandato. Quando o módulo Diretoria entrar em uso, o acesso também virá do cargo e acabará com o mandato; o perfil dado à mão a quem deixar o cargo sairá em até 7 dias, se a presidência não decidir antes.
+O perfil dado à mão **tem data**, no máximo até o fim do mandato: no dia marcado, sai sozinho, com aviso 7 dias antes. Quem está "sem data" precisa ter a data marcada até 31/01/2027; depois, vale até o fim do mandato. Quando o módulo Diretoria entrar em uso, o acesso também virá do cargo e acabará com o mandato; o perfil dado à mão a quem deixar o cargo sairá em até 7 dias, se a presidência não decidir antes. A exceção: quem a assembleia tirar de presidente ou de vice perde a Presidência na hora.
 
 ## Passo a passo
 
@@ -33,6 +33,7 @@ O perfil dado à mão **tem data**, no máximo até o fim do mandato: no dia mar
 | --- | --- |
 | O sistema não deixa tirar a última Presidência | dê o perfil primeiro a quem entra |
 | Só há uma pessoa na presidência, e ela falta | avise a IEADESPA, que mantém o sistema. Para isso não acontecer, dê o perfil a uma segunda pessoa |
+| A assembleia tirou o presidente, e não há outra pessoa com a Presidência | antes de encerrar o mandato no sistema, dê o perfil Presidência a outra pessoa. Sem isso, só a IEADESPA devolve a Presidência |
 | O perfil venceu e a pessoa ainda precisa dele | dê o perfil de novo, com a data nova |
 | Deu o perfil à pessoa errada | tire na hora, com o motivo, e veja na Auditoria o que ela fez |
 | O menu de quem recebeu não mudou | a pessoa fecha e abre o sistema |
