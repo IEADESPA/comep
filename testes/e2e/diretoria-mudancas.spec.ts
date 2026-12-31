@@ -1,8 +1,10 @@
 // A diretoria da igreja muda sem ata nova (rodada 40, aprovada em 08/12/2026; issues #125 e #126):
 //   * o cargo que faltou, acrescentado à MESMA ata (quem preside manda; a secretaria confere pela ata que já está lá);
 //   * a eleição parcial (só os cargos eleitos; quem sai deixa o cargo na véspera da posse do novo);
-//   * o mandato máximo pelo estatuto, que a secretaria informa (só avisa).
-// As regras do banco estão em testes/banco/diretoria_completar_parcial.test.ts; aqui, as telas de ponta a ponta.
+//   * o mandato máximo pelo estatuto, que a secretaria informa (só avisa);
+//   * o cargo lançado por engano: tirar, a lista dos tirados e devolver (#244, aprovada em 31/12/2026). O de Presidente está em
+//     quem-preside.spec.ts.
+// As regras do banco estão em testes/banco/diretoria_completar_parcial.test.ts e cargo_por_engano.test.ts; aqui, as telas de ponta a ponta.
 // Dados FICTÍCIOS do banco de teste. A igreja criada aqui é arquivada no fim (nada se apaga). Na igreja fixa de quem
 // preside, o cargo mandado é RECUSADO, para a diretoria dela nunca mudar (o recusado fica no histórico, como no D-10).
 import { expect, test, type Page } from './base'
@@ -24,7 +26,7 @@ test.use({ storageState: arquivoDaSessao('presidencia') })
 /** A data de daqui a N dias (aaaa-mm-dd), no fuso de Parauapebas. */
 const dia = (dias: number) => new Date(Date.now() + dias * 86_400_000).toLocaleDateString('sv-SE', { timeZone: 'America/Belem' })
 
-test('pela ficha da igreja: o limite do estatuto, a ata, o cargo acrescentado à mesma ata e a eleição parcial', { tag: '@so-computador' }, async ({ page }, info) => {
+test('pela ficha da igreja: o limite do estatuto, a ata, o cargo acrescentado à mesma ata e a eleição parcial e o cargo tirado por engano', { tag: '@so-computador' }, async ({ page }, info) => {
   test.setTimeout(240_000)
   const sufixo = sufixoUnico(info.project.name)
   const igreja = `Igreja Diretoria E2E ${sufixo}`
@@ -79,6 +81,33 @@ test('pela ficha da igreja: o limite do estatuto, a ata, o cargo acrescentado à
       await expect(vigor).toContainText('Tesoureiro Fictício Novo')
       await expect(vigor).not.toContainText('Tesoureiro Fictício Antigo')
       await expect(vigor).toContainText('Vice Fictício da Igreja')
+
+      // o eleito da parcial era engano (#244): antes de confirmar, a tela diz quem volta; tirado, o antigo está no cargo de novo
+      await page.getByRole('button', { name: 'Tirar cargo lançado por engano' }).click()
+      const tirar = page.getByRole('form', { name: 'Tirar cargo lançado por engano' })
+      await expect(tirar.getByRole('button', { name: 'Tirar da diretoria' })).toBeDisabled()
+      await tirar.getByRole('radio', { name: /Tesoureiro Fictício Novo/ }).check()
+      await expect(tirar).toContainText('Tesoureiro Fictício Antigo volta para o cargo de')
+      await tirar.getByLabel('Por que foi engano').fill('Nome de outra igreja (teste automático)')
+      await tirar.getByRole('button', { name: 'Tirar da diretoria' }).click()
+      await expect(mensagemNaTela(page, 'Cargo tirado da diretoria.')).toBeVisible()
+      await expect(vigor).not.toContainText('Tesoureiro Fictício Novo')
+      await expect(vigor).toContainText('Tesoureiro Fictício Antigo')
+
+      // os tirados ficam no pé da diretoria, com o motivo; devolver pede o porquê, e a diretoria fica como estava
+      const tirados = page.getByRole('list', { name: 'Cargos tirados por engano' })
+      await expect(tirados).toContainText('Tesoureiro Fictício Novo')
+      await expect(tirados).toContainText('“Nome de outra igreja (teste automático)”')
+      await tirados.getByRole('button', { name: 'Devolver à diretoria' }).click()
+      const janela = page.getByRole('dialog', { name: 'Devolver Tesoureiro Fictício Novo à diretoria?' })
+      await janela.getByRole('button', { name: 'Sim, devolver' }).click()
+      await expect(janela).toContainText('Escreva por que devolver')
+      await janela.getByLabel('Por que devolver').fill('O nome está na ata (teste automático)')
+      await janela.getByRole('button', { name: 'Sim, devolver' }).click()
+      await expect(mensagemNaTela(page, 'Cargo devolvido à diretoria.')).toBeVisible()
+      await expect(vigor).toContainText('Tesoureiro Fictício Novo')
+      await expect(vigor).not.toContainText('Tesoureiro Fictício Antigo')
+      await expect(tirados).toHaveCount(0)
     },
     () => arquivarIgrejaAberta(page),
   )
