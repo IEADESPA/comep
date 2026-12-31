@@ -54,12 +54,12 @@ export function PedidosDeExclusao({ pedidos, eu, concluir }: { pedidos: PedidoDe
 function Pedido({ p, meu, concluir }: { p: PedidoDeExclusao; meu: boolean; concluir: Concluir }) {
   const [respondendo, setRespondendo] = useState(false)
   const [parando, setParando] = useState(false)
-  const [confirmando, setConfirmando] = useState(false)
+  const [enviando, setEnviando] = useState(false)
   const [primeira, segunda] = linhasDoPedido(p)
   async function confirmar() {
-    setConfirmando(true)
+    setEnviando(true)
     concluir(await confirmarVolta(p.pessoa_id), `Volta confirmada: ${p.nome} fica, e os lembretes param.`)
-    setConfirmando(false)
+    setEnviando(false)
   }
   // ninguém responde o próprio pedido (#205): o banco recusa, e aqui fica o porquê no lugar da resposta (#215)
   const responde = p.etapa === 'pendente' && !meu
@@ -84,7 +84,7 @@ function Pedido({ p, meu, concluir }: { p: PedidoDeExclusao; meu: boolean; concl
               {p.etapa === 'voltando' ? 'Desfazer a saída' : 'Parar a exclusão'}
             </button>
           ) : p.pode_confirmar ? (
-            <button type="button" className="botao botao-secundario" disabled={confirmando} onClick={() => void confirmar()}>
+            <button type="button" className="botao botao-secundario" disabled={enviando} onClick={() => void confirmar()}>
               Confirmado com a pessoa
             </button>
           ) : (
