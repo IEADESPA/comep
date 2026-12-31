@@ -457,6 +457,21 @@ begin
 end;
 $$;
 
+-- Este cadastro é de quem está logado? O de hoje ou o da conta que foi ligada a ele (#112), também depois de trocar de login: na dúvida, outra
+-- pessoa confirma. (interno.limpeza_fichas_de só conta a ligação feita com o login de hoje: lá, na dúvida, nada se apaga.)
+create function interno.e_cadastro_meu(p_pessoa_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select p_pessoa_id = (select interno.minha_pessoa_id())
+      or exists (
+        select 1 from public.ligacoes_cadastro l
+        where l.conta_pessoa_id = p_pessoa_id and l.pessoa_id = (select interno.minha_pessoa_id()) and l.ligado_em is not null);
+$$;
+
 -- Por que quem está logado não pode parar esta exclusão (vazio: pode). A lista usa para mostrar o botão; a função, para recusar.
 create function interno.por_que_nao_parar(p_retirada public.pedidos_titular)
 returns text
@@ -471,6 +486,9 @@ begin
      or (p_retirada.situacao = 'atendido' and not interno.so_esta_pagina(p_retirada.pessoa_id)
          and interno.limpeza_voltou(p_retirada.pessoa_id, p_retirada.respondido_em)) then
     return 'Não há exclusão para parar nesta pessoa.';
+  end if;
+  if interno.e_cadastro_meu(p_retirada.pessoa_id) then
+    return 'Ninguém confirma a própria volta: peça a outra pessoa da secretaria ou à presidência.';
   end if;
   if interno.exclusao_ja_feita(p_retirada) then
     return 'Os dados desta pessoa já foram apagados: a volta é pela assembleia.';
@@ -557,7 +575,7 @@ begin
   if not (select interno.tenho_perfil('secretaria', 'presidencia')) then
     raise exception 'Só a secretaria ou a presidência confirmam a volta.' using errcode = '42501';
   end if;
-  if v_eu = p_pessoa_id then
+  if interno.e_cadastro_meu(p_pessoa_id) then
     raise exception 'Ninguém confirma a própria volta: peça a outra pessoa da secretaria ou à presidência.' using errcode = 'P0001';
   end if;
   perform interno.travar_para_a_exclusao(p_pessoa_id);
@@ -757,7 +775,7 @@ begin
       v_impede := array_remove(interno.limpeza_impedimentos(p_pedido.pessoa_id), 'prazo');
     end if;
     -- a conta é cara: só para quem já se sabe que voltou
-    if (v_etapa = 'voltou' or 'voltou' = any (v_impede)) and p_pedido.pessoa_id is distinct from (select interno.minha_pessoa_id()) then
+    if (v_etapa = 'voltou' or 'voltou' = any (v_impede)) and not interno.e_cadastro_meu(p_pedido.pessoa_id) then
       v_confirma := exists (select 1 from interno.limpeza_volta_por_confirmar(p_pedido.pessoa_id));
     end if;
   end if;
@@ -897,7 +915,7 @@ begin
     where (n.nspname in ('interno', 'public') and p.proname = any (v_api))
        or (n.nspname = 'interno' and p.proname in (
              'retirada_atendida', 'limpeza_dia', 'da_para_voltar_atras', 'desligamento_da_retirada', 'exclusao_ja_feita', 'so_esta_pagina', 'so_tem_o_pedido',
-             'minha_ficha', 'limpeza_foi_associado', 'avisos_da_exclusao', 'recolher_avisos_da_exclusao', 'travar_para_a_exclusao', 'cancelar_exclusao', 'o_numero', 'por_que_nao_parar', 'pedido_novo_durante_a_exclusao',
+             'minha_ficha', 'limpeza_foi_associado', 'avisos_da_exclusao', 'recolher_avisos_da_exclusao', 'travar_para_a_exclusao', 'cancelar_exclusao', 'o_numero', 'e_cadastro_meu', 'por_que_nao_parar', 'pedido_novo_durante_a_exclusao',
              'exclusao_json'))
   loop
     execute format('revoke all on function %s from public, anon, authenticated, service_role', v_funcao);
