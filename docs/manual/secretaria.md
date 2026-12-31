@@ -278,17 +278,27 @@ Em **Igrejas**, abra **Central de regularização**. Ela mostra as suspensas, as
 
 **Depois de responder:** avise a presidência e a equipe técnica no mesmo dia. Só diga à pessoa que os dados foram apagados depois que elas confirmarem.
 
-**Atenção:** depois de confirmado, o desligamento só se desfaz a pedido da pessoa e nos primeiros 30 dias. Depois, a volta é pela assembleia. Se a pessoa é da diretoria, só a presidência responde. Ninguém responde o próprio pedido.
+**Atenção:** depois de confirmado, o desligamento só se desfaz se a pessoa pedir nos primeiros 30 dias. Depois, a volta é pela assembleia. Se a pessoa é da diretoria, só a presidência responde. Ninguém responde o próprio pedido.
 
 **Quem desistiu do pedido de associação e pediu para apagar os dados** também aparece na lista. Esse não precisa de resposta.
 
 ## Parar uma exclusão, quando a pessoa muda de ideia
 
-Só a pedido da pessoa, e dentro dos 30 dias. A linha dela mostra até que dia.
+Só a pedido da pessoa. Se ela tocou em **Mudei de ideia** dentro dos 30 dias, a linha diz **Quer voltar**, e a saída se desfaz sem assembleia, mesmo que o prazo já tenha passado. Não demore: ela está esperando. Se ela só telefonou, desfaça a saída **no mesmo dia**: sem o toque dela, depois dos 30 dias a volta é pela assembleia. A linha mostra até que dia.
 
-1. Em **Pedidos de exclusão**, ache a pessoa. Se ela já tocou em **Mudei de ideia**, a linha diz **Quer voltar**.
+1. Em **Pedidos de exclusão**, ache a pessoa.
 2. Toque em **Parar a exclusão** (ou em **Desfazer a saída**, se a linha diz **Quer voltar**).
 3. Em **Como ela pediu**, escreva, por exemplo, "telefonou para a secretaria". A pessoa pode vir a ler esse texto.
 4. Toque de novo em **Parar a exclusão** (ou **Desfazer a saída**).
 
 **O que acontece:** a pessoa volta ao COMEP na hora, com o mesmo número, sem assembleia. Os perfis de acesso, os cargos e as comissões não voltam sozinhos. Se ela só tinha o pedido de associação, ele volta ao ponto em que estava.
+
+## Confirmar quem deu um sinal de volta
+
+Às vezes, a pessoa retira o consentimento e depois aceita o termo, ganha um cargo ou manda um pedido. O sistema entende que ela voltou: nada é apagado, e ela vê isso em **Meu perfil** › **Privacidade**. Na lista, a linha diz **Voltou**.
+
+1. Fale com a pessoa e pergunte se ela fica.
+2. Se fica, em **Administração** › **Termo de uso de dados** › **Pedidos de exclusão**, ache a pessoa e toque em **Confirmado com a pessoa**.
+3. Se ainda quer sair, peça que ela faça o pedido de novo, em **Meu perfil** › **Privacidade**.
+
+**O que acontece:** a linha mostra o dia da confirmação, e o lembrete "Confira se a pessoa ainda quer sair" para de chegar todo mês. O cadastro dela não muda. Ninguém confirma a própria volta.

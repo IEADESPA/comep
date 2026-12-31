@@ -120,5 +120,7 @@ Leia tudo antes: é o pedido de desligamento.
 **Mudou de ideia?**
 
 - **Antes da resposta:** na mesma tela, toque em **Desistir do pedido**. Nada muda no seu cadastro.
-- **Até 30 dias depois da saída:** entre com o seu e-mail e a sua senha e toque em **Mudei de ideia**. A secretaria desfaz a saída dentro desses 30 dias, e você volta com o mesmo número. Os perfis de acesso, os cargos e as comissões não voltam sozinhos.
+- **Até 30 dias depois da saída:** entre com o seu e-mail e a sua senha e toque em **Mudei de ideia**. Vale o dia em que você tocou: a secretaria desfaz a saída, sem assembleia, e você volta com o mesmo número, mesmo que ela demore. Se só telefonar, a secretaria precisa desfazer a saída dentro dos 30 dias: por isso, toque no botão. Os perfis de acesso, os cargos e as comissões não voltam sozinhos.
 - **Depois dos 30 dias:** fale com a secretaria. A volta é pela assembleia.
+
+**Se depois da saída houve um sinal de volta** (você aceitou o termo ou ganhou um cargo, por exemplo), os seus dados não são apagados, e **Meu perfil** › **Privacidade** mostra o que houve e o dia. Se ainda quiser sair, peça de novo. Se quer ficar, confirme com a secretaria.
