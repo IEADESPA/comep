@@ -198,6 +198,24 @@ describe('Mural: quem tira um aviso do ar (#236)', () => {
       for (const nome of SECRETARIA) assert.deepEqual(await aoTirar(nome, await salvar('secretaria', null, `Tirado por ${nome}`)), [], nome)
     })
 
+    it('a secretaria abre o texto do que a presidência tirou, só para ler; os outros, não', async () => {
+      const daPresidencia = await salvar('secretaria', null, 'Reunião de janeiro')
+      const daSecretaria = await salvar('secretaria', null, 'Tirado pela própria secretaria')
+      await tirar('presidencia', daPresidencia)
+      await tirar('secretaria', daSecretaria)
+      const ler = async (nome: string) => (await chamar(nome, 'select * from public.avisos_tirados()')).rows as { id: string; titulo: string; texto: string; tirado_em: Date }[]
+      const quando = (await db.query<{ q: Date }>('select arquivado_em as q from public.avisos where id = $1', [daPresidencia])).rows[0].q
+      for (const nome of SECRETARIA) {
+        const lista = await ler(nome)
+        assert.deepEqual(lista[0], { id: daPresidencia, titulo: 'Reunião de janeiro', texto: 'Texto do aviso.', tirado_em: quando }, nome)
+        assert.ok(!lista.some((a) => a.id === daSecretaria), nome)
+      }
+      for (const nome of Object.keys(quem).filter((n) => !SECRETARIA.includes(n))) await assert.rejects(ler(nome), erroComCodigo(SEM_PERMISSAO), nome)
+      // só leitura: corrigir o tirado continua recusado, e a tabela não o mostra
+      await assert.rejects(salvar('secretaria', daPresidencia, 'De volta'), erroComCodigo(BLOQUEADO_PELO_BANCO))
+      assert.equal((await chamar('secretaria', 'select 1 from public.avisos where id = $1', [daPresidencia])).rows.length, 0)
+    })
+
     it('a retirada recusada não avisa ninguém', async () => {
       const id = await salvar('secretaria', null, 'Ninguém tirou')
       const total = async () => (await db.query<{ n: number }>("select count(*)::int as n from public.notificacoes where titulo = 'Aviso tirado do mural'")).rows[0].n

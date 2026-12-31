@@ -131,7 +131,9 @@ Acontece quando a pessoa passa a uma categoria de R$ 0,00 ou quando a assembleia
 
 **O que acontece:** na madrugada, o sistema cancela sozinho as mensalidades dos meses seguintes, como isentas. Você não precisa cancelar uma a uma. Se a pessoa voltar a pagar, nascem de novo só os meses que ainda não venceram.
 
-**O que fica com você:** o que já venceu, a mensalidade do mês da mudança e a anuidade em aberto continuam iguais. A mensalidade com comprovante espera a sua resposta.
+**Quem é avisado:** a pessoa recebe um aviso no sino, uma vez só, com o primeiro mês isento. Você recebe um aviso por dia, só no dia em que alguém deixou de pagar: quantos passaram a isentos e quantos deles têm a anuidade em aberto. Ele não traz nomes e abre **Situação dos ministros**.
+
+**O que fica com você:** o que já venceu, a mensalidade do mês da mudança e a anuidade em aberto continuam iguais. Quem paga por ano não recebe o aviso: confira a anuidade e fale com a pessoa. A mensalidade com comprovante espera a sua resposta.
 
 **Recebeu o aviso "A rotina das isenções falhou"?** Na maioria das vezes, a madrugada seguinte resolve. Se o aviso disser meses para conferir, a mensalidade de alguém pode ter vencido sem a conferência, e o sistema não mexe mais no que venceu. O aviso não diz de quem é. Em **Situação dos ministros**, na parte **Precisam de atenção**, veja quem está em atraso: em **Registrar pagamento recebido**, ao lado de cada um, a lista **Contribuição** mostra os meses em aberto. Se o aviso chegou no dia do vencimento, confira a partir do dia seguinte: só então ela aparece como atraso. Quem já tinha deixado de pagar antes de o mês começar não deve a mensalidade dele: siga [Dispensar ou cancelar uma contribuição](#dispensar-ou-cancelar-uma-contribuição).
 

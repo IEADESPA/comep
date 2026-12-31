@@ -35,6 +35,14 @@ export async function arquivarAviso(id: string): Promise<Resultado<null>> {
   return error ? falha(error) : ok(null)
 }
 
+export type AvisoTirado = { id: string; titulo: string; texto: string; tirado_em: string }
+
+/** O que a presidência tirou do mural, do mais novo ao mais antigo: só a secretaria lê. */
+export async function avisosTirados(): Promise<Resultado<AvisoTirado[]>> {
+  const { data, error } = await cliente().rpc('avisos_tirados')
+  return error ? falha(error) : ok((data ?? []) as AvisoTirado[])
+}
+
 export type AvisoPublico = { id: string; titulo: string; texto: string; criado_em: string }
 
 export async function avisosPublicos(): Promise<Resultado<AvisoPublico[]>> {

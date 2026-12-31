@@ -25,7 +25,7 @@ Não há envio de e-mail nem de SMS.
 4. **Se a pessoa precisa responder,** diga por onde. O recado do sino não recebe resposta.
 5. **Sem retorno no prazo,** telefone.
 
-No mural, quem publica é só a secretaria. Ela escolhe, aviso a aviso, se ele também vai para o site público, e pode dar uma data de validade. A presidência também pode tirar um aviso do ar, e cada pessoa da secretaria é avisada no sino.
+No mural, quem publica é só a secretaria. Ela escolhe, aviso a aviso, se ele também vai para o site público, e pode dar uma data de validade. A presidência também pode tirar um aviso do ar, e cada pessoa da secretaria é avisada no sino. O aviso tirado não volta: em **Tirados pela presidência**, embaixo do mural, a secretaria lê e copia o texto, corrige e publica um aviso novo.
 
 ## O que conferir e registrar
 

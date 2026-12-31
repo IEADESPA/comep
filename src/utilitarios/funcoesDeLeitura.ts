@@ -15,6 +15,7 @@ export const FUNCOES_DE_LEITURA: ReadonlySet<string> = new Set([
   'auditoria_resumida',
   'avisos_das_correcoes_da_igreja',
   'avisos_publicos',
+  'avisos_tirados',
   'buscar_igrejas',
   'cadastro_arquivado',
   'caixa_no_periodo',

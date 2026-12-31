@@ -1,10 +1,10 @@
 // Fase 5.4 — Mural de avisos (todos com login leem; só a secretaria publica, e escolhe se vai para o site; a presidência
-// também tira do ar)
+// também tira do ar, e a secretaria lê e copia o que ela tirou)
 // e o painel da presidência.
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { Aviso as Caixa, BotaoConfirmarNaLinha, Mensagem, MostrarCarga } from '../../componentes/Basicos'
-import { arquivarAviso, listarAvisos, painelPresidencia, salvarAviso, type Aviso, type DadosAviso } from '../../dados/avisos'
+import { arquivarAviso, avisosTirados, listarAvisos, painelPresidencia, salvarAviso, type Aviso, type AvisoTirado, type DadosAviso } from '../../dados/avisos'
 import { formatarReais } from '../../dados/configuracoes'
 import { NOME_DO_TIPO_EVENTO, type TipoEvento } from '../../dados/eventos'
 import type { Perfil } from '../../dados/perfis'
@@ -62,7 +62,53 @@ export function MuralDeAvisos() {
           )
         }
       </MostrarCarga>
+      {secretaria && <AvisosTirados />}
     </>
+  )
+}
+
+/** O que a presidência tirou do ar: a secretaria lê e copia, para publicar um aviso novo. O tirado não volta. */
+function AvisosTirados() {
+  const [carga, recarregar] = useCarregar(avisosTirados)
+  if (carga.situacao === 'carregando' || (carga.situacao === 'ok' && carga.dados.length === 0)) return null
+  return (
+    <details className="painel acao-recolhida-painel" aria-label="Tirados pela presidência" open={carga.situacao === 'erro'}>
+      <summary>Tirados pela presidência{carga.situacao === 'ok' && ` (${carga.dados.length})`}</summary>
+      <MostrarCarga carga={carga} recarregar={recarregar}>
+        {(tirados) => (
+          <ul className="lista" aria-label="Avisos tirados pela presidência">
+            {tirados.map((a) => (
+              <LinhaTirado key={a.id} a={a} />
+            ))}
+          </ul>
+        )}
+      </MostrarCarga>
+    </details>
+  )
+}
+
+function LinhaTirado({ a }: { a: AvisoTirado }) {
+  const [copiou, setCopiou] = useState<boolean | null>(null)
+  async function copiar() {
+    try {
+      await navigator.clipboard.writeText(a.texto)
+      setCopiou(true)
+    } catch {
+      setCopiou(false)
+    }
+  }
+  return (
+    <li className="lista-item lista-item-estatico" aria-label={a.titulo}>
+      <strong>{a.titulo}</strong>
+      <span className="texto-edital">{a.texto}</span>
+      <span className="detalhe">Tirado em {formatarDataDeInstante(a.tirado_em)}</span>
+      <span className="acoes-linha">
+        <button type="button" className="botao-texto" onClick={() => void copiar()}>
+          {copiou ? 'Texto copiado' : 'Copiar o texto'}
+        </button>
+      </span>
+      {copiou === false && <Mensagem erro="Não deu para copiar. Selecione o texto e copie." />}
+    </li>
   )
 }
 
