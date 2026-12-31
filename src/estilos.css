@@ -10426,6 +10426,15 @@ a.mudancas-numero-link {
   color: var(--cor-titulo);
 }
 
+/* os dois como na tela aprovada: a faixa sem a borda e a janela com o respiro em volta do texto */
+.tirar-cargo .faixa-borda {
+  border: 0;
+}
+
+.cargos-tirados .quem-preside-janela-texto {
+  margin: 1em 0;
+}
+
 .cargos-tirados {
   display: flex;
   flex-direction: column;
@@ -10445,18 +10454,18 @@ a.mudancas-numero-link {
   list-style: none;
 }
 
-.cargos-tirados li {
+.cargos-tirados > ul > li {
   display: flex;
   align-items: center;
   gap: 14px;
   padding: 10px 0;
 }
 
-.cargos-tirados li + li {
+.cargos-tirados > ul > li + li {
   border-top: 1px solid var(--cor-borda);
 }
 
-.cargos-tirados li > div {
+.cargos-tirados > ul > li > div {
   flex: 1;
   min-width: 0;
   display: flex;
@@ -10467,7 +10476,7 @@ a.mudancas-numero-link {
   overflow-wrap: anywhere;
 }
 
-.cargos-tirados .detalhe {
+.cargos-tirados > ul .detalhe {
   margin: 0;
 }
 
@@ -10481,12 +10490,12 @@ a.mudancas-numero-link {
     flex: 1 1 100%;
   }
 
-  .cargos-tirados li {
+  .cargos-tirados > ul > li {
     flex-direction: column;
     align-items: stretch;
   }
 
-  .cargos-tirados li > .botao {
+  .cargos-tirados > ul > li > .botao {
     width: 100%;
   }
 }
