@@ -51,7 +51,7 @@ describe('o alto da ficha do ministro', () => {
     }
     const pacote = { fim_mandato: null, texto_verso: '', modelo: null, modelos: {}, credenciais: [{ ...DADOS_EXEMPLO, pendencias }] }
     telas.desenhados.length = 0
-    telas.cargaPronta.atual = { situacao: 'ok', dados: { ficha, foto, titulos: [], igrejas: [], valores: [], situacao: null, aLigar: null, suspensao: null, ...pacote } }
+    telas.cargaPronta.atual = { situacao: 'ok', dados: { ficha, foto, titulos: [], igrejas: [], valores: [], situacao: null, falta: { faltou: [], erro: '' }, aLigar: null, suspensao: null, ...pacote } }
     return renderToStaticMarkup(
       h(
         MemoryRouter,

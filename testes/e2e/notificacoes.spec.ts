@@ -160,7 +160,7 @@ test.describe('a tesouraria lembra quem está em atraso', () => {
     await expect(mensagemNaTela(page, /^(Lembrete mandado para \d+ ministros?|Ninguém para lembrar agora)/)).toBeVisible()
   })
 
-  test('Administração › Avisos e Termo, pelo endereço: "Sem acesso", sem o "Tentar de novo" (D-11)', async ({ page }) => {
+  test('Administração › Avisos e Termo, pelo endereço: "Sem acesso", sem o "Tentar de novo" (D-11)', { tag: '@so-computador' }, async ({ page }) => {
     for (const area of ['configuracoes/avisos', 'configuracoes/termo']) {
       await page.goto(area)
       await expect(page.getByRole('heading', { name: 'Sem acesso' }), area).toBeVisible()
@@ -195,7 +195,7 @@ test.describe('o ministro', () => {
     await expect(denovo.getByRole('img', { name: 'não lido' })).toHaveCount(0)
   })
 
-  test('o aviso tocado continua lido quando a leitura do sino chega depois do toque (#142)', async ({ page }) => {
+  test('o aviso tocado continua lido quando a leitura do sino chega depois do toque (#142)', { tag: '@so-computador' }, async ({ page }) => {
     // O sino de mentira (nada vai ao banco): um aviso não lido. A leitura que sai ao abrir o sino fica parada na rota
     // até o toque ser gravado e só então chega, com o que o banco dizia antes do toque (ainda não lido), como no
     // celular lento. As leituras depois do toque gravado já trazem o lido.
@@ -243,7 +243,7 @@ test.describe('o ministro', () => {
     }
   })
 
-  test('o toque que falha volta o aviso a não lido, com a mensagem; o "Marcar todos" vai só até a leitura que o sino mostrou (#143)', async ({ page }) => {
+  test('o toque que falha volta o aviso a não lido, com a mensagem; o "Marcar todos" vai só até a leitura que o sino mostrou (#143)', { tag: '@so-computador' }, async ({ page }) => {
     // O sino de mentira (nada vai ao banco): dois avisos não lidos e até onde a leitura chegou (o texto do banco, com
     // os microssegundos). O toque num aviso falha; o "Marcar todos" grava.
     const aviso = (n: number) => ({
@@ -287,7 +287,7 @@ test.describe('o ministro', () => {
     await expect(sino.getByRole('img', { name: 'não lido' })).toHaveCount(0)
   })
 
-  test('"Marcar todos" grava no banco de verdade, e os avisos continuam lidos depois de recarregar (#143)', async ({ page, browser }, info) => {
+  test('"Marcar todos" grava no banco de verdade, e os avisos continuam lidos depois de recarregar (#143)', { tag: '@so-computador' }, async ({ page, browser }, info) => {
     // SEM rota de mentira: é o único caso em que a marcar_todas_notificacoes_lidas passa pelo PostgREST (os testes do
     // banco rodam no PGlite, que não passa por ele). Sem a 20261214130000 no banco, ou com outro nome de parâmetro no
     // site, o PostgREST responde 404, e o teste cai.

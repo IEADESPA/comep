@@ -4,11 +4,13 @@
 //   * a credencial do ministro de uma igreja sem registro sai cinza, com a faixa de aviso, e a conferência pelo QR
 //     mostra a readequação e o prazo. Igreja e ministro FICTÍCIOS, criados e arquivados pelo próprio teste.
 import { expect, test } from './base'
+import type { BrowserContext } from '@playwright/test'
 import {
-  abrirAbaDaIgreja,
-  arquivarAssociadoDeTeste,
+  arquivarAssociadoSeAberto,
+  arquivarIgrejaAberta,
   arquivoDaSessao,
   cadastrarMinistro,
+  comLimpeza,
   DENOMINACAO_DE_TESTE,
   mensagemNaTela,
   sufixoUnico,
@@ -25,10 +27,17 @@ test.use({ storageState: arquivoDaSessao('presidencia') })
 const px = (mm: number) => (mm / 25.4) * 96
 
 test('imprimir 2 num pedaço já cortado: espaço, sangria e marcas de corte; com 1 no pedaço, a outra vai para a folha', async ({ page }) => {
+  // o teste mede a folha: as pendências do cadastro saem da resposta, para não depender de haver no comep-teste 2
+  // associados com a foto e o CPF (sem eles a credencial não se imprime; a trava está no credencial-digital.spec)
+  await page.route(/\/rest\/v1\/rpc\/(lista|dados)_credenciais/, async (rota) => {
+    const resposta = await rota.fetch()
+    const corpo = (await resposta.json()) as { credenciais: { pendencias: string[] }[] }
+    for (const c of corpo.credenciais) c.pendencias = []
+    await rota.fulfill({ response: resposta, json: corpo })
+  })
   await page.goto('credenciais')
   const lista = page.getByRole('list', { name: 'Credenciais', exact: true })
   await expect(lista).toBeVisible()
-  // sem a foto ou o CPF a credencial não se imprime (16/12/2026): só quem está completo
   await page.getByRole('group', { name: 'Mostrar' }).getByRole('button', { name: /^Completas/ }).click()
   const caixas = lista.getByRole('checkbox', { name: /^Marcar .+ para imprimir$/ })
   await caixas.nth(0).check()
@@ -97,46 +106,48 @@ test('a credencial do ministro em readequação: cinza, com a faixa, e a confer�
   await expect(mensagemNaTela(page, 'Igreja cadastrada sem registro.')).toBeVisible()
   const fichaDaIgreja = page.url()
 
-  try {
-    await cadastrarMinistro(page, { nome, igreja })
+  let visitante: BrowserContext | null = null
+  await comLimpeza(
+    page,
+    async () => {
+      await cadastrarMinistro(page, { nome, igreja })
 
-    // 2. A credencial: o modelo de readequação (cinza, com a faixa de aviso, a igreja sem registro e o prazo)
-    await page.goto('credenciais')
-    await page.getByLabel('Buscar associado').fill(nome)
-    const linha = page.getByRole('listitem', { name: nome })
-    await expect(linha).toContainText('Em readequação')
-    await linha.getByRole('link', { name: /^Ver a credencial de / }).click()
-    const frente = page.getByRole('article', { name: `Credencial de ${nome} — frente` })
-    await expect(frente).toContainText('Em readequação')
-    await expect(frente).toContainText('sem registro')
-    await expect(frente).toContainText(/prazo até \d{2}\/\d{2}\/\d{4}/)
-    await expect(frente).not.toContainText('não representa')
-    // a credencial não fala de votar nem de ser votado (decisão de 15/12/2026)
-    await expect(frente).not.toContainText(/vot(o|a|ar|ado)\b/i)
-    const link = await page.getByRole('link', { name: /Abrir a página de validação/ }).getAttribute('href')
-    expect(link).toMatch(/\/validar\/[0-9a-f]{32}$/)
+      // 2. A credencial: o modelo de readequação (cinza, com a faixa de aviso, a igreja sem registro e o prazo)
+      await page.goto('credenciais')
+      await page.getByLabel('Buscar associado').fill(nome)
+      const linha = page.getByRole('listitem', { name: nome })
+      await expect(linha).toContainText('Em readequação')
+      await linha.getByRole('link', { name: /^Ver a credencial de / }).click()
+      const frente = page.getByRole('article', { name: `Credencial de ${nome} — frente` })
+      await expect(frente).toContainText('Em readequação')
+      await expect(frente).toContainText('sem registro')
+      await expect(frente).toContainText(/prazo até \d{2}\/\d{2}\/\d{4}/)
+      await expect(frente).not.toContainText('não representa')
+      // a credencial não fala de votar nem de ser votado (decisão de 15/12/2026)
+      await expect(frente).not.toContainText(/vot(o|a|ar|ado)\b/i)
+      const link = await page.getByRole('link', { name: /Abrir a página de validação/ }).getAttribute('href')
+      expect(link).toMatch(/\/validar\/[0-9a-f]{32}$/)
 
-    // 3. A conferência pelo QR, sem login: a readequação, a faixa e o prazo
-    const visitante = await browser.newContext()
-    const v = await visitante.newPage()
-    await v.goto(link!)
-    const resultado = v.getByLabel('Resultado da validação')
-    await expect(resultado).toContainText('ministro em readequação')
-    await expect(resultado).toContainText(/Em readequação · prazo até \d{2}\/\d{2}\/\d{4}/)
-    await expect(resultado).toContainText('(sem registro)')
-    // o prazo da readequação, sem a AGO (decisão 6 de 26/11/2026)
-    await expect(resultado).toContainText(/Até \d{2}\/\d{2}\/\d{4}, para a igreja se regularizar/)
-    await expect(resultado).not.toContainText('(a AGO)')
-    await expect(resultado).not.toContainText('não representa')
-    await expect(resultado).not.toContainText(/vot(o|a|ar|ado)\b/i)
-    await visitante.close()
-  } finally {
+      // 3. A conferência pelo QR, sem login: a readequação, a faixa e o prazo
+      visitante = await browser.newContext()
+      const v = await visitante.newPage()
+      await v.goto(link!)
+      const resultado = v.getByLabel('Resultado da validação')
+      await expect(resultado).toContainText('ministro em readequação')
+      await expect(resultado).toContainText(/Em readequação · prazo até \d{2}\/\d{2}\/\d{4}/)
+      await expect(resultado).toContainText('(sem registro)')
+      // o prazo da readequação, sem a AGO (decisão 6 de 26/11/2026)
+      await expect(resultado).toContainText(/Até \d{2}\/\d{2}\/\d{4}, para a igreja se regularizar/)
+      await expect(resultado).not.toContainText('(a AGO)')
+      await expect(resultado).not.toContainText('não representa')
+      await expect(resultado).not.toContainText(/vot(o|a|ar|ado)\b/i)
+    },
     // 4. Limpeza: o ministro e a igreja (nada se apaga)
-    await arquivarAssociadoDeTeste(page, nome).catch(() => undefined)
-    await page.goto(fichaDaIgreja)
-    await abrirAbaDaIgreja(page, 'Situação')
-    await page.getByText('Arquivar a igreja', { exact: true }).last().click()
-    await page.getByRole('button', { name: 'Confirmar o arquivamento' }).click()
-    await expect(page).toHaveURL(/\/igrejas\/lista$/)
-  }
+    async () => {
+      await visitante?.close()
+      await arquivarAssociadoSeAberto(page, nome)
+      await page.goto(fichaDaIgreja)
+      await arquivarIgrejaAberta(page)
+    },
+  )
 })

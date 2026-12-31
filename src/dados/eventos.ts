@@ -1,6 +1,6 @@
 // Fase 5.3 — Eventos e projetos (Art. 3º, VII): preparar e publicar (secretaria — o secretário executivo — e presidência),
 // orçamento aprovado pela assembleia, inscrição pelo site ou pelo sistema, taxa e lançamentos ligados ao evento.
-import { cliente, falha, ok, type Resultado } from './cliente'
+import { cliente, falha, ok, todasAsLinhas, type Resultado } from './cliente'
 
 export type TipoEvento = 'evento' | 'projeto'
 export type SituacaoEvento = 'rascunho' | 'publicado' | 'realizado' | 'cancelado'
@@ -145,13 +145,16 @@ export type Inscricao = {
 
 /** A diretoria e a tesouraria veem todas; o associado, só a própria (a RLS decide). */
 export async function listarInscricoes(eventoId: string): Promise<Resultado<Inscricao[]>> {
-  const { data, error } = await cliente()
-    .from('evento_inscricoes')
-    .select('id, evento_id, numero, nome, telefone, igreja, pessoa_id, situacao, valor, pago_em, criado_em')
-    .eq('evento_id', eventoId)
-    .order('numero')
-    .returns<Inscricao[]>()
-  return error ? falha(error) : ok(data)
+  // o número não se repete dentro do evento
+  return todasAsLinhas((de, ate) =>
+    cliente()
+      .from('evento_inscricoes')
+      .select('id, evento_id, numero, nome, telefone, igreja, pessoa_id, situacao, valor, pago_em, criado_em')
+      .eq('evento_id', eventoId)
+      .order('numero')
+      .range(de, ate)
+      .returns<Inscricao[]>(),
+  )
 }
 
 export type InscricaoFeita = { numero: number; situacao: SituacaoInscricao; valor: number }

@@ -64,7 +64,7 @@ async function arquivarIgrejaDaRodada(page: Page, nome: string, enderecoDaFicha:
   await expect(mensagemNaTela(page, `Cadastro de "${nome}" recusado e arquivado.`)).toBeVisible()
 }
 
-test('a Q5: a igreja do pastor ativa só com o Cartão CNPJ; o estatuto, a ata e o alvará vêm depois', async ({ page }, info) => {
+test('a Q5: a igreja do pastor ativa só com o Cartão CNPJ; o estatuto, a ata e o alvará vêm depois', { tag: '@so-computador' }, async ({ page }, info) => {
   test.setTimeout(240_000)
   const sufixo = sufixoUnico(info.project.name)
   const pastor = `Pastor Q5 E2E ${sufixo}`

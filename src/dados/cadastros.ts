@@ -1,5 +1,5 @@
 // Listas e cadastros da secretaria: denominações, títulos ministeriais e igrejas.
-import { cliente, falha, ok, type Resultado } from './cliente'
+import { cliente, falha, ok, todasAsLinhas, type Resultado } from './cliente'
 
 /** A tradição da denominação (Fase 5.5): serve aos modelos de credencial por tradição e ao mapa da cidade. */
 export type Tradicao =
@@ -101,14 +101,17 @@ export async function listarTitulos(): Promise<Resultado<Titulo[]>> {
  * sai pela função do banco (S1-02): a secretaria e a presidência recebem todas; as outras telas usam `igrejasParaEscolher`.
  */
 export async function listarIgrejas(): Promise<Resultado<Igreja[]>> {
-  const { data, error } = await cliente()
-    .rpc('fichas_das_igrejas')
-    .select(CAMPOS_IGREJA)
-    .is('arquivado_em', null)
-    .neq('cadastro', 'em_analise')
-    .order('nome')
-    .returns<Igreja[]>()
-  return error ? falha(error) : ok(data)
+  return todasAsLinhas((de, ate) =>
+    cliente()
+      .rpc('fichas_das_igrejas')
+      .select(CAMPOS_IGREJA)
+      .is('arquivado_em', null)
+      .neq('cadastro', 'em_analise')
+      .order('nome')
+      .order('id')
+      .range(de, ate)
+      .returns<Igreja[]>(),
+  )
 }
 
 /** A ficha da igreja, para quem pode vê-la (a secretaria, a presidência, os ministros dela e quem a cadastrou em análise). */
@@ -126,8 +129,7 @@ export type IgrejaParaEscolher = { id: string; nome: string; sigla: string | nul
 
 /** A lista para escolher a igreja (o pedido de associação, a troca e a correção), para qualquer pessoa com login. */
 export async function igrejasParaEscolher(): Promise<Resultado<IgrejaParaEscolher[]>> {
-  const { data, error } = await cliente().rpc('igrejas_para_escolher')
-  return error ? falha(error) : ok((data ?? []) as IgrejaParaEscolher[])
+  return todasAsLinhas<IgrejaParaEscolher>((de, ate) => cliente().rpc('igrejas_para_escolher').order('nome').order('id').range(de, ate))
 }
 
 /** Os dados que a secretaria (e a presidência) mudam na ficha da igreja (o cadastro novo é pela função cadastrar_igreja). */

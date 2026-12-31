@@ -1,16 +1,18 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, Navigate, useLocation } from 'react-router'
 import { Icone } from '../componentes/Icone'
-import { entrarComEmail, sessaoVenceu } from '../dados/autenticacao'
+import { aoMudarSessao, entrarComEmail, sessaoVenceu } from '../dados/autenticacao'
 import { useSessao } from '../estado/contexto'
 import { CampoAcesso, TelaAcesso } from './acesso/TelaAcesso'
 
 /**
  * A sessão vale 30 dias no aparelho (parte 13): passou disso, a tela avisa, uma vez só. Só aparece com a sessão terminada: aberto
- * direto em "Entrar", o sistema só sabe disso depois de o servidor recusar a sessão (#206).
+ * direto em "Entrar", o sistema só sabe disso depois de o servidor recusar a sessão (#206); sem internet, isso só acontece quando
+ * a rede volta, com a tela já aberta.
  */
 function AvisoDosTrintaDias() {
-  const [venceu] = useState(sessaoVenceu)
+  const [venceu, setVenceu] = useState(sessaoVenceu)
+  useEffect(() => aoMudarSessao(() => sessaoVenceu() && setVenceu(true)), [])
   if (!venceu) return null
   return (
     <p className="sucesso" role="status">

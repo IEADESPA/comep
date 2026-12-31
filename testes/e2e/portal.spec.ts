@@ -55,7 +55,7 @@ test.describe('presidência', () => {
 test.describe('presidência, com uma busca que falha', () => {
   test.use({ storageState: arquivoDaSessao('presidencia') })
 
-  test('o Início diz o que não carregou e mostra o resto; o "Tentar de novo" completa (#179)', async ({ page }) => {
+  test('o Início diz o que não carregou e mostra o resto; o "Tentar de novo" completa (#179)', { tag: '@so-computador' }, async ({ page }) => {
     const trocas = '**/rest/v1/pedidos_troca_igreja*'
     await page.route(trocas, (rota) => rota.fulfill({ status: 400, json: { code: 'P0001', message: 'Falha simulada no teste.' } }))
     await page.goto('painel')
@@ -87,7 +87,7 @@ test.describe('ministro', () => {
     }
   })
 
-  test('não abre as áreas da diretoria nem digitando o endereço', async ({ page }) => {
+  test('não abre as áreas da diretoria nem digitando o endereço', { tag: '@so-computador' }, async ({ page }) => {
     for (const area of [
       'auditoria',
       'acessos',
@@ -144,7 +144,7 @@ test.describe('pessoa sem perfil', () => {
     await expect(menu.getByRole('link', { name: 'Meu pedido', exact: true })).toBeVisible()
   })
 
-  test('Meus dados não manda pedir correção na aba Correções, que ela não tem (D-01)', async ({ page }) => {
+  test('Meus dados não manda pedir correção na aba Correções, que ela não tem (D-01)', { tag: '@so-computador' }, async ({ page }) => {
     await page.goto('meu-perfil')
     await expect(page.getByText('Pela LGPD, você pode ver e corrigir os seus dados aqui.', { exact: true })).toBeVisible()
     await expect(page.getByRole('link', { name: 'Correções' })).toHaveCount(0)

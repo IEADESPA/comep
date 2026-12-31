@@ -2,7 +2,7 @@
 // os pedidos de esclarecimento e as respostas da tesouraria, as assinaturas e o parecer do ano.
 // Todas as gravações passam por funções do banco que conferem quem pode fazer o quê.
 import { idsDasLinhas, pessoaDoMapa } from '../utilitarios/nomes'
-import { cliente, falha, ok, type Resultado } from './cliente'
+import { cliente, falha, ok, pendentesEUltimas, type Resultado } from './cliente'
 import { nomesNoFinanceiro } from './nomesNoFinanceiro'
 import { enviarArquivo } from './pedidos'
 
@@ -88,25 +88,30 @@ export type Esclarecimento = {
   lancamento: { descricao: string; valor: number; data: string; tipo: 'entrada' | 'saida' } | null
 }
 
-/** Os pedidos (de um mês, ou todos), os sem resposta primeiro. */
+/** Os pedidos (de um mês, ou todos): todos os sem resposta primeiro, e depois os últimos 300 respondidos (#232). */
 export async function listarEsclarecimentos(competencia?: string): Promise<Resultado<Esclarecimento[]>> {
-  let consulta = cliente()
-    .from('esclarecimentos')
-    .select(
-      `id, competencia, lancamento_id, pergunta, perguntado_em, resposta, resposta_arquivo, respondido_em,
-       perguntado_por, respondido_por, lancamento:lancamentos(descricao, valor, data, tipo)`,
-    )
-    .is('arquivado_em', null)
-  if (competencia) consulta = consulta.eq('competencia', competencia)
-  const { data, error } = await consulta
-    .order('perguntado_em', { ascending: false })
-    .limit(300)
-    .returns<(Omit<Esclarecimento, 'perguntado' | 'respondido'> & { perguntado_por: string; respondido_por: string | null })[]>()
-  if (error) return falha(error)
+  const perguntas = await pendentesEUltimas((quais, de, ate) => {
+    let consulta = cliente()
+      .from('esclarecimentos')
+      .select(
+        `id, competencia, lancamento_id, pergunta, perguntado_em, resposta, resposta_arquivo, respondido_em,
+         perguntado_por, respondido_por, lancamento:lancamentos(descricao, valor, data, tipo)`,
+      )
+      .is('arquivado_em', null)
+    if (competencia) consulta = consulta.eq('competencia', competencia)
+    if (quais === 'pendentes') consulta = consulta.is('respondido_em', null)
+    if (quais === 'decididas') consulta = consulta.not('respondido_em', 'is', null)
+    return consulta
+      .order('perguntado_em', { ascending: false })
+      .order('id')
+      .range(de, ate)
+      .returns<(Omit<Esclarecimento, 'perguntado' | 'respondido'> & { perguntado_por: string; respondido_por: string | null })[]>()
+  }, 300)
+  if (perguntas.erro !== null) return perguntas
   // S6-04: os nomes vêm da visão do financeiro (o Conselho Fiscal e a tesouraria não leem a tabela das pessoas)
-  const nomes = await nomesNoFinanceiro(idsDasLinhas(data, ['perguntado_por', 'respondido_por']))
+  const nomes = await nomesNoFinanceiro(idsDasLinhas(perguntas.dados, ['perguntado_por', 'respondido_por']))
   if (nomes.erro !== null) return nomes
-  const lista: Esclarecimento[] = data.map(({ perguntado_por, respondido_por, ...e }) => ({
+  const lista: Esclarecimento[] = perguntas.dados.map(({ perguntado_por, respondido_por, ...e }) => ({
     ...e,
     perguntado: pessoaDoMapa(nomes.dados, perguntado_por),
     respondido: pessoaDoMapa(nomes.dados, respondido_por),

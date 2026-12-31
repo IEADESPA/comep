@@ -1,12 +1,12 @@
-// O react-router sem navegador, para as telas com abas (Meu perfil): o teste diz em que aba a tela está (`endereco.aba`),
-// e os links aparecem como <a>, com o endereço.
-export const endereco: { aba?: string } = {}
+// O react-router sem navegador, para as telas com abas (Meu perfil) ou partes (o Financeiro): o teste diz em que aba ou parte a
+// tela está (`endereco.aba`, `endereco.parte`), e os links aparecem como <a>, com o endereço.
+export const endereco: { aba?: string; parte?: string } = {}
 
 type PropsDoLink = { to: string; children?: unknown; 'aria-label'?: string }
 export const Link = ({ to, children, 'aria-label': nome }: PropsDoLink) => ({ type: 'a', key: null, props: { href: to, 'aria-label': nome, children } })
 export const NavLink = Link
 
-export const useParams = () => ({ aba: endereco.aba })
+export const useParams = () => ({ aba: endereco.aba, parte: endereco.parte })
 export const useLocation = () => ({ pathname: `/meu-perfil${endereco.aba ? `/${endereco.aba}` : ''}`, search: '', hash: '', state: null })
 export const useNavigate = () => () => {}
 export const useSearchParams = () => [new URLSearchParams(), () => {}]

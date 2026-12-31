@@ -136,6 +136,28 @@ describe('Fase 3.2 — credencial digital e validação', () => {
       await chamar(secretaria, 'select public.corrigir_fim_mandato(null, current_date - 1)')
     })
 
+    it('sem a data do fim do mandato (#163): vale, sem data, enquanto ele é associado ativo, seja qual for a situação', async () => {
+      const situacoes: [string, string, string][] = [
+        ['em atraso', 'select 1', 'valida'],
+        ['jubilado', 'update public.associados set jubilado = true where pessoa_id = $1', 'valida'],
+        ['em readequação', "update public.igrejas set cadastro = 'sem_registro', ativada_em = current_date - 200 where id = (select igreja_id from public.vinculos_igreja where pessoa_id = $1)", 'valida'],
+        ['desligado', "update public.associados set situacao = 'desligado' where pessoa_id = $1", 'inativa'],
+        ['falecido', "update public.associados set situacao = 'falecido' where pessoa_id = $1", 'inativa'],
+      ]
+      for (const [nome, sql, esperada] of situacoes) {
+        await db.exec('begin')
+        try {
+          await db.query(sql, sql.includes('$1') ? [pessoaMinistro] : [])
+          const v = await validar(codigo)
+          assert.equal(v.situacao, esperada, nome)
+          assert.equal(v.valida_ate ?? null, null, nome)
+          if (nome === 'em readequação') assert.equal(v.readequacao, true, nome)
+        } finally {
+          await db.exec('rollback')
+        }
+      }
+    })
+
     it('código inexistente ou malformado não revela nada', async () => {
       assert.deepEqual(Object.keys(await validar('0'.repeat(32))).sort(), ['consultado_em', 'situacao'])
       assert.equal((await validar('nao-e-um-codigo')).situacao, 'inexistente')

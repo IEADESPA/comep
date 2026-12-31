@@ -1,6 +1,6 @@
 // S6-04 (LGPD): a tesouraria e o Conselho Fiscal não leem a tabela das pessoas. Os nomes que as telas do Financeiro
-// e do Conselho Fiscal mostram ("de quem", "conferido por", "assinado por") vêm de uma consulta à parte, na visão
-// vw_pessoas_financeiro, e voltam para cada linha no formato que a tela já usa: { id, nome } ou null.
+// e do Conselho Fiscal mostram ("de quem", "conferido por", "assinado por") vêm de uma consulta à parte, na função
+// nomes_no_financeiro, e voltam para cada linha no formato que a tela já usa: { id, nome } ou null.
 
 /** Os ids distintos (sem os vazios) das colunas pedidas, na ordem em que aparecem. */
 export function idsDasLinhas<T>(linhas: readonly T[], colunas: readonly (keyof T)[]): string[] {

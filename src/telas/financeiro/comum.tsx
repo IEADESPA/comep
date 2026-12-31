@@ -3,7 +3,7 @@ import type { Area } from '../../componentes/Icone'
 import { Icone } from '../../componentes/Icone'
 import { CabecalhoFuncao } from '../../componentes/MenuDoModulo'
 import { formatarReais } from '../../dados/configuracoes'
-import { nomeDoExercicio, numerosDoFinanceiro } from '../../dados/financeiro'
+import { nomeDoExercicio, type numerosDoFinanceiro } from '../../dados/financeiro'
 import { useCarregar } from '../../estado/useCarregar'
 import { useLinkDoArquivo } from './util'
 
@@ -12,20 +12,22 @@ import { useLinkDoArquivo } from './util'
 /**
  * O alto de cada função: "Financeiro › Função" pequeno em cima, o nome da subfunção e, no computador, os três
  * números do Financeiro à direita (o saldo de hoje, o recebido no exercício e o que está em aberto).
- * `versao` muda depois de cada ação, para os números se atualizarem.
+ * `versao` muda depois de cada ação, para os números se atualizarem; `lerNumeros` os busca.
  */
 export function CabecalhoFinanceiro({
   funcao,
   titulo,
   sub,
-  versao = 0,
+  versao,
+  lerNumeros,
   acoes,
   semNumeros = false,
 }: {
   funcao: string
   titulo: string
   sub?: ReactNode
-  versao?: number
+  versao: number
+  lerNumeros: typeof numerosDoFinanceiro
   acoes?: ReactNode
   /** Sem os três números (o desenho da tela não os tem: Cobranças do ano, rodada 42). */
   semNumeros?: boolean
@@ -33,13 +35,13 @@ export function CabecalhoFinanceiro({
   return (
     <div className="fin-cabecalho">
       <CabecalhoFuncao modulo={`Financeiro › ${funcao}`} titulo={titulo} sub={sub} acoes={acoes} />
-      {!semNumeros && <NumerosDoAlto key={versao} />}
+      {!semNumeros && <NumerosDoAlto key={versao} lerNumeros={lerNumeros} />}
     </div>
   )
 }
 
-function NumerosDoAlto() {
-  const [carga] = useCarregar(numerosDoFinanceiro)
+function NumerosDoAlto({ lerNumeros }: { lerNumeros: typeof numerosDoFinanceiro }) {
+  const [carga] = useCarregar(lerNumeros)
   if (carga.situacao !== 'ok') return <div className="fin-numeros so-computador" aria-hidden="true" />
   const n = carga.dados
   return (

@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { Aviso, Carregando, ErroDaConta, MostrarCarga, MostrarResumo, SemCadastro } from '../../componentes/Basicos'
+import { Aviso, Carregando, ErroDaConta, MostrarCarga, MostrarResumo, ParteQueFaltou, SemCadastro } from '../../componentes/Basicos'
 import { Icone, Ladrilho } from '../../componentes/Icone'
 import { ehDaDiretoria, perfisEfetivos } from '../../componentes/menu'
 import { ok } from '../../dados/cliente'
 import { buscarConfigCredencial } from '../../dados/credencial'
-import { situacaoDe } from '../../dados/financeiro'
 import { jaTemIgreja } from '../../dados/igrejas'
 import { meuPedido } from '../../dados/pedidos'
 import { notaQueVale, notasDaPessoa } from '../../dados/notasDaSecretaria'
@@ -13,7 +12,7 @@ import { NOME_DO_PERFIL, type MinhaConta } from '../../dados/perfis'
 import { useSessao } from '../../estado/contexto'
 import { useCargaInicial } from '../../estado/useCargaInicial'
 import { useCarregar } from '../../estado/useCarregar'
-import { agendaProxima, paraVoce, type ItemParaVoce } from '../../estado/resumos'
+import { agendaProxima, leiturasDoInicio, paraVoce, type BlocosDoInicio, type ItemParaVoce } from '../../estado/resumos'
 import { dataPorExtenso, diaEMes, formatarData, hojeIso, saudacaoDaHora } from '../../utilitarios/formatos'
 import { aprovadoHaPouco } from '../../utilitarios/passosDoPedido'
 import { AtivarAvisos } from '../avisos/AvisosNoCelular'
@@ -59,6 +58,9 @@ function InicioDaConta({ conta }: { conta: MinhaConta }) {
   const ministro = perfisEfetivos(conta.perfis).has('ministro')
   const semPerfil = conta.perfis.length === 0
   const boasVindas = useBoasVindasRecentes(ministro ? conta.pessoaId : null)
+  const [leituras] = useState(() => leiturasDoInicio(conta.pessoaId))
+  const [versao, setVersao] = useState(0)
+  const juntos: BlocosDoInicio = { leituras, versao, recarregar: () => setVersao((v) => v + 1) }
 
   return (
     <div className="inicio">
@@ -91,8 +93,8 @@ function InicioDaConta({ conta }: { conta: MinhaConta }) {
         <>
           {ministro && !conta.perfis.includes('presidente_igreja') && <ConviteIgreja pessoaId={conta.pessoaId} />}
           <div className="inicio-blocos">
-            <ParaVoce conta={conta} titulo={diretoria ? 'Precisa de você' : 'Para você'} />
-            {diretoria ? <Agenda conta={conta} /> : ministro ? <CredencialNoInicio conta={conta} /> : null}
+            <ParaVoce conta={conta} titulo={diretoria ? 'Precisa de você' : 'Para você'} juntos={juntos} />
+            {diretoria ? <Agenda conta={conta} juntos={juntos} /> : ministro ? <CredencialNoInicio conta={conta} juntos={juntos} /> : null}
           </div>
           <SecaoModulos perfis={conta.perfis} />
         </>
@@ -152,12 +154,12 @@ export function ConviteIgreja({ pessoaId }: { pessoaId: string }) {
 
 // ---------------------------------------------------------------------
 
-export function ParaVoce({ conta, titulo }: { conta: MinhaConta; titulo: string }) {
-  const [carga, recarregar] = useCarregar(() => paraVoce(conta), { manterNaFalhaDaRecarga: true })
+export function ParaVoce({ conta, titulo, juntos }: { conta: MinhaConta; titulo: string; juntos: BlocosDoInicio }) {
+  const [carga] = useCarregar(() => paraVoce(conta, juntos.leituras), { manterNaFalhaDaRecarga: true, versao: juntos.versao })
   return (
     <section className="bloco bloco-pv" aria-labelledby="titulo-para-voce">
       <h2 id="titulo-para-voce">{titulo}</h2>
-      <MostrarResumo carga={carga} recarregar={recarregar} vazio={<p className="pv-vazio">Nada esperando por você agora.</p>}>
+      <MostrarResumo carga={carga} recarregar={juntos.recarregar} vazio={<p className="pv-vazio">Nada esperando por você agora.</p>}>
         {(itens) => (
           <ul className="pv-lista" aria-labelledby="titulo-para-voce">
             {itens.map((item) => (
@@ -192,12 +194,12 @@ function LinhaParaVoce({ item }: { item: ItemParaVoce }) {
   )
 }
 
-export function Agenda({ conta }: { conta: MinhaConta }) {
-  const [carga, recarregar] = useCarregar(() => agendaProxima(conta.perfis), { manterNaFalhaDaRecarga: true })
+export function Agenda({ conta, juntos }: { conta: MinhaConta; juntos: BlocosDoInicio }) {
+  const [carga] = useCarregar(() => agendaProxima(conta.perfis, juntos.leituras), { manterNaFalhaDaRecarga: true, versao: juntos.versao })
   return (
     <section className="bloco" aria-labelledby="titulo-agenda">
       <h2 id="titulo-agenda">Hoje e próximos dias</h2>
-      <MostrarResumo carga={carga} recarregar={recarregar} vazio={<p className="pv-vazio">Nada marcado para os próximos dias.</p>}>
+      <MostrarResumo carga={carga} recarregar={juntos.recarregar} vazio={<p className="pv-vazio">Nada marcado para os próximos dias.</p>}>
         {(itens) => (
           <ul className="agenda-lista" aria-labelledby="titulo-agenda">
             {itens.map((a) => {
@@ -225,15 +227,16 @@ export function Agenda({ conta }: { conta: MinhaConta }) {
   )
 }
 
-function CredencialNoInicio({ conta }: { conta: MinhaConta }) {
-  const [carga] = useCarregar(async () => {
-    const [situacao, config] = await Promise.all([situacaoDe(conta.pessoaId), buscarConfigCredencial()])
-    return ok({ situacao: situacao.dados, fim: config.dados?.fim_mandato ?? null })
-  })
-  const dados = carga.situacao === 'ok' ? carga.dados : null
+function CredencialNoInicio({ conta, juntos }: { conta: MinhaConta; juntos: BlocosDoInicio }) {
+  // cada uma por si: a releitura que falha não tira o que a credencial já mostrava. A situação que não chega é avisada no "Para você"
+  const opcoes = { manterNaFalhaDaRecarga: true, versao: juntos.versao }
+  const [situacao] = useCarregar(juntos.leituras.situacao, opcoes)
+  const [config] = useCarregar(buscarConfigCredencial, opcoes)
+  const numero = situacao.situacao === 'ok' ? situacao.dados?.numero_registro : undefined
+  const fim = config.situacao === 'ok' ? config.dados.fim_mandato : null
   const linha = [
-    dados?.situacao ? `Nº ${String(dados.situacao.numero_registro).padStart(4, '0')}` : null,
-    dados?.fim ? `válida até ${formatarData(dados.fim)}` : null,
+    numero !== undefined ? `Nº ${String(numero).padStart(4, '0')}` : null,
+    fim ? `válida até ${formatarData(fim)}` : null,
   ]
     .filter(Boolean)
     .join(' · ')
@@ -244,6 +247,7 @@ function CredencialNoInicio({ conta }: { conta: MinhaConta }) {
       </span>
       <strong>{conta.nome}</strong>
       {linha && <span>{linha}</span>}
+      {config.situacao === 'erro' && <ParteQueFaltou faltou={['a validade da credencial']} erro={config.erro} recarregar={juntos.recarregar} />}
       <Link to="/minha-credencial?qr=1" className="botao-branco">
         <Icone nome="qr" tamanho={18} />
         Mostrar o QR Code

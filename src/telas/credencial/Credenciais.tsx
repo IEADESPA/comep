@@ -37,7 +37,7 @@ import {
   resumoDasFolhas,
   SANGRIA_MM,
 } from '../../utilitarios/impressao'
-import { cartaoDe, modeloDaCredencial, valoresDaCredencial, type ModeloCredencial } from '../../utilitarios/modeloCredencial'
+import { cartaoDe, modeloDaCredencial, VALIDADE_SEM_DATA, valoresDaCredencial, type ModeloCredencial } from '../../utilitarios/modeloCredencial'
 import { foiDoTeclado, semEnterSegurado } from '../../utilitarios/teclado'
 
 /** Foto para mostrar (link temporário da pasta privada) e, de quebra, publica a cópia para o QR Code. */
@@ -194,7 +194,7 @@ function MinhaCredencialNaTela({ pacote, c }: { pacote: PacoteCredenciais; c: Da
           </Chip>
         )}
         <span className="detalhe">
-          {c.valida_ate ? `Válida até ${formatarData(c.valida_ate)} (fim do mandato)` : 'Válida enquanto o associado estiver ativo'}
+          {c.valida_ate ? `Válida até ${formatarData(c.valida_ate)} (fim do mandato)` : `Válida ${VALIDADE_SEM_DATA}`}
           {c.emitida_em && ` · emitida em ${formatarDataDeInstante(c.emitida_em)}`}
         </span>
       </div>
@@ -212,8 +212,8 @@ function MinhaCredencialNaTela({ pacote, c }: { pacote: PacoteCredenciais; c: Da
         </button>
       </div>
       <p className="detalhe">
-        A digital passa sozinha para o mandato seguinte. A impressa vale até a data que está nela: depois da posse da nova
-        diretoria, imprima de novo.{' '}
+        {c.valida_ate &&
+          'A digital passa sozinha para o mandato seguinte. A impressa vale até a data que está nela: depois da posse da nova diretoria, imprima de novo. '}
         <a href={urlValidacao(c.codigo)} target="_blank" rel="noreferrer">
           Abrir a página de validação (a mesma do QR Code)
         </a>
@@ -857,8 +857,8 @@ function AvisosDaImpressao({ pacote }: { pacote: PacoteCredenciais }) {
         <ul>
           {semValidade && (
             <li>
-              O fim do mandato não foi informado (Credenciais › Validade e verso): a credencial sai com "Válida até: enquanto
-              ativo".
+              O fim do mandato não foi informado (Credenciais › Validade e verso): a credencial sai com "Válida{' '}
+              {VALIDADE_SEM_DATA}".
             </li>
           )}
           {comPendencia.length > 0 && (

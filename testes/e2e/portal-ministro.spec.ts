@@ -60,7 +60,7 @@ test.describe('ministro fictício (sessão guardada)', () => {
     // até 10 vezes por dia, e este ministro fictício é o mesmo em todas as rodadas
   })
 
-  test('uma busca que falha avisa só na aba que usa, e as outras abrem (#181)', async ({ page }) => {
+  test('uma busca que falha avisa só na aba que usa, e as outras abrem (#181)', { tag: '@so-computador' }, async ({ page }) => {
     const valores = '**/rest/v1/vw_valores_vigentes*'
     await page.route(valores, (rota) => rota.fulfill({ status: 500, json: { code: 'XX000', message: 'Falha simulada no teste.' } }))
     await page.goto('meu-perfil/comep')
@@ -78,7 +78,7 @@ test.describe('ministro fictício (sessão guardada)', () => {
     await expect(page.getByText('R$ 20,00 por mês')).toBeVisible()
   })
 
-  test('Privacidade: a escolha que não foi gravada volta, e a tela diz que não mudou (#181)', async ({ page }) => {
+  test('Privacidade: a escolha que não foi gravada volta, e a tela diz que não mudou (#181)', { tag: '@so-computador' }, async ({ page }) => {
     await page.route('**/rest/v1/rpc/salvar_privacidade*', (rota) => rota.fulfill({ status: 400, json: { code: 'P0001', message: 'Falha simulada no teste.' } }))
     await page.goto('meu-perfil/privacidade')
     for (const nome of ['Receber avisos pelo WhatsApp', /aniversariantes/]) {
@@ -177,7 +177,8 @@ test('o ministro troca a foto e pede troca de igreja, a secretaria aprova; o min
 })
 
 test('o pastor presidente vê os ministros da igreja dele e atualiza o contato da igreja', async ({ page }, info) => {
-  test.setTimeout(120_000)
+  // O percurso inteiro leva 1,1 min num dia bom; em 22/12/2026, com o comep-teste respondendo em até 8 s, passou de 2 min
+  test.setTimeout(240_000)
   const sufixo = sufixoUnico(info.project.name)
   const igreja = `Igreja E2E ${sufixo}`
   const auxiliar = `Auxiliar E2E ${sufixo}`

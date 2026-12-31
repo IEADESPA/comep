@@ -11,20 +11,21 @@ import { MemoryRouter } from 'react-router'
 import type { ITENS_MENU } from '../../src/componentes/menu.ts'
 import type { MinhaConta } from '../../src/dados/perfis.ts'
 import type { ValorSessao } from '../../src/estado/contexto.ts'
-import type { agendaProxima, paraVoce } from '../../src/estado/resumos.ts'
+import type { agendaProxima, BlocosDoInicio, leiturasDoInicio, paraVoce } from '../../src/estado/resumos.ts'
 import { proximaCarga } from '../../src/utilitarios/carga.ts'
 import { NAO_FOI_POSSIVEL, SEM_CONEXAO } from '../../src/utilitarios/mensagemDeErro.ts'
 import { montar } from './apoio/montar.ts'
 import type { buscaPedida, cargaPronta } from './apoio/useCarregarDeMentira.ts'
 
 type Modulo = {
-  ParaVoce: ComponentType<{ conta: MinhaConta; titulo: string }>
-  Agenda: ComponentType<{ conta: MinhaConta }>
+  ParaVoce: ComponentType<{ conta: MinhaConta; titulo: string; juntos: BlocosDoInicio }>
+  Agenda: ComponentType<{ conta: MinhaConta; juntos: BlocosDoInicio }>
   InicioSemPerfil: ComponentType<{ pessoaId: string }>
   ContextoSessao: React.Context<ValorSessao | null>
   ITENS_MENU: typeof ITENS_MENU
   paraVoce: typeof paraVoce
   agendaProxima: typeof agendaProxima
+  leiturasDoInicio: typeof leiturasDoInicio
   buscaPedida: typeof buscaPedida
   cargaPronta: typeof cargaPronta
 }
@@ -55,7 +56,7 @@ const TODAS = [
   '/rest/v1/lancamentos',
   '/rest/v1/informes_pagamento',
   '/rest/v1/esclarecimentos',
-  '/rest/v1/vw_situacao_contribuicao',
+  '/rest/v1/rpc/situacao_contribuicao_de',
   '/rest/v1/cobrancas',
   '/rest/v1/rpc/minha_igreja',
   '/rest/v1/rpc/listar_duvidas_quem_preside',
@@ -77,7 +78,7 @@ describe('o Início quando a busca falha', () => {
       `export { ParaVoce, Agenda, InicioSemPerfil } from './src/telas/inicio/Inicio'
        export { ContextoSessao } from './src/estado/contexto'
        export { ITENS_MENU } from './src/componentes/menu'
-       export { paraVoce, agendaProxima } from './src/estado/resumos'
+       export { paraVoce, agendaProxima, leiturasDoInicio } from './src/estado/resumos'
        export { buscaPedida, cargaPronta } from './testes/unidade/apoio/useCarregarDeMentira'`,
       { VITE_SUPABASE_URL: 'https://exemplo.invalido', VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_ficticia' },
       { 'src/estado/useCarregar.ts': 'testes/unidade/apoio/useCarregarDeMentira.ts' },
@@ -119,7 +120,8 @@ describe('o Início quando a busca falha', () => {
     m.cargaPronta.atual = proximaCarga({ situacao: 'carregando' }, await m.buscaPedida.atual())
     return desenhar(tela)
   }
-  const paraVoceDe = (c: MinhaConta) => h(m.ParaVoce, { conta: c, titulo: 'Precisa de você' })
+  const juntos = (c: MinhaConta): BlocosDoInicio => ({ leituras: m.leiturasDoInicio(c.pessoaId), versao: 0, recarregar: () => {} })
+  const paraVoceDe = (c: MinhaConta) => h(m.ParaVoce, { conta: c, titulo: 'Precisa de você', juntos: juntos(c) })
 
   describe('"Precisa de você" e "Para você" (I1)', () => {
     it('nada chegou: só o erro com o "Tentar de novo", e não "Nada esperando por você agora." nem a lista do que faltou', async () => {
@@ -171,7 +173,7 @@ describe('o Início quando a busca falha', () => {
     })
 
     it('o ministro em dia, com as cobranças que não chegaram: não afirma "Nenhuma contribuição em aberto"', async () => {
-      respostas = { '/rest/v1/vw_situacao_contribuicao': [{ em_dia: true, jubilado: false, cobrancas_vencidas: 0 }] }
+      respostas = { '/rest/v1/rpc/situacao_contribuicao_de': [{ em_dia: true, jubilado: false, cobrancas_vencidas: 0 }] }
       const certo = await abrir(paraVoceDe(ministro))
       assert.ok(certo.includes('Você está em dia.') && certo.includes('Nenhuma contribuição em aberto'), certo)
       comErro = ['/rest/v1/cobrancas']
@@ -228,7 +230,7 @@ describe('o Início quando a busca falha', () => {
 
     it('a agenda que não chegou não vira "Nada marcado para os próximos dias."', async () => {
       await comAbertos(['/assembleias', '/eventos'], async () => {
-        const tela = h(m.Agenda, { conta: presidencia })
+        const tela = h(m.Agenda, { conta: presidencia, juntos: juntos(presidencia) })
         comErro = ['/rest/v1/eventos']
         const parte = await abrir(tela)
         assert.ok(!parte.includes('Nada marcado'), parte)

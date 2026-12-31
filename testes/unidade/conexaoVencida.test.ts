@@ -177,10 +177,35 @@ describe('a sessão que o servidor encerrou por passar dos 30 dias (#206)', () =
     await passar(60) // o cliente desiste de tentar, e o aplicativo abre sem login
     assert.equal(situacao(), 'deslogado')
     assert.ok(localStorage.getItem(GUARDADA))
-    assert.ok(!telaDeEntrar('deslogado').texto().includes(MENSAGEM))
+    telaDeEntrar('deslogado').desmontar() // a que a pessoa fechou antes não fica com a mensagem
+    const aberta = telaDeEntrar('deslogado')
+    assert.ok(!aberta.texto().includes(MENSAGEM))
     renovar = recusada
     await passar(120)
     assert.equal(localStorage.getItem(GUARDADA), null)
-    assert.ok(telaDeEntrar('deslogado').texto().includes(MENSAGEM))
+    assert.ok(aberta.texto().includes(MENSAGEM), 'na tela que já estava aberta')
+    assert.ok(!telaDeEntrar('deslogado').texto().includes(MENSAGEM), 'uma vez só')
+  })
+  it('quem entra de novo depois dos 30 dias e sai no mesmo dia não vê a mensagem', async () => {
+    for (const viuAMensagem of [true, false]) {
+      guardar(sessao(31, -60))
+      const situacao = await abrir()
+      await andar()
+      assert.equal(situacao(), 'deslogado')
+      if (viuAMensagem) assert.ok(telaDeEntrar('deslogado').texto().includes(MENSAGEM))
+      const { auth } = (m as Modulo).cliente()
+      const nova = sessao(0, 3600)
+      renovar = async () => new Response(JSON.stringify(nova), { status: 200, headers: { 'content-type': 'application/json' } })
+      assert.equal((await auth.refreshSession({ refresh_token: 'nova-ficticia' })).error, null)
+      await andar()
+      assert.equal(situacao(), 'logado')
+      await auth.signOut({ scope: 'local' })
+      await andar()
+      assert.equal(situacao(), 'deslogado')
+      assert.ok(!telaDeEntrar('deslogado').texto().includes(MENSAGEM))
+      for (const t of telas.splice(0)) t.desmontar()
+      await auth.stopAutoRefresh()
+      renovar = recusada
+    }
   })
 })

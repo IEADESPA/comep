@@ -134,7 +134,7 @@ test.describe('quem preside a igreja, na Minha igreja', () => {
     expect(excecoes, 'nenhuma exceção na página').toEqual([])
   })
 
-  test('o limite de erro de cada rota não recarrega a tela ao trocar de aba (a Minha igreja não busca tudo de novo)', async ({ page }) => {
+  test('o limite de erro de cada rota não recarrega a tela ao trocar de aba (a Minha igreja não busca tudo de novo)', { tag: '@so-computador' }, async ({ page }) => {
     await page.goto('minha-igreja/documentos')
     await expect(page.getByRole('heading', { name: 'Documentos da igreja', level: 3 })).toBeVisible()
     await page.waitForLoadState('networkidle')
@@ -188,7 +188,7 @@ test.describe('quem preside a igreja, na Minha igreja', () => {
       await expect(aviso).toHaveCount(0)
     })
 
-    test('o aviso sai quando muda só a consulta do endereço (o filtro), e a tela tenta de novo', async ({ page }) => {
+    test('o aviso sai quando muda só a consulta do endereço (o filtro), e a tela tenta de novo', { tag: '@so-computador' }, async ({ page }) => {
       const aviso = await derrubarAMinhaIgreja(page)
       await page.unrouteAll({ behavior: 'ignoreErrors' })
       // a mesma tela com outra consulta (como um filtro "?mes=" do Financeiro), pela navegação do próprio app

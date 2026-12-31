@@ -1,5 +1,5 @@
 // Portal do ministro: meu perfil (foto, senha), pedido de troca de igreja e painel do presidente de igreja.
-import { cliente, falha, ok, type Resultado } from './cliente'
+import { cliente, falha, ok, todasAsLinhas, type Resultado } from './cliente'
 import { senhaForte } from './codigos'
 import { atualizarFotoPublica, lerIdentidade, type IdentidadeGravada } from './credencial'
 import { enviarArquivo, linkDoArquivo } from './pedidos'
@@ -145,15 +145,19 @@ export async function cancelarTroca(id: string): Promise<Resultado<null>> {
 
 // Secretaria / presidência
 
+/** Todas as trocas que esperam a decisão, da mais antiga para a mais nova. */
 export async function trocasPendentes(): Promise<Resultado<PedidoTroca[]>> {
-  const { data, error } = await cliente()
-    .from('pedidos_troca_igreja')
-    .select(CAMPOS_TROCA)
-    .eq('situacao', 'pendente')
-    .is('arquivado_em', null)
-    .order('criado_em')
-    .returns<PedidoTroca[]>()
-  return error ? falha(error) : ok(data)
+  return todasAsLinhas((de, ate) =>
+    cliente()
+      .from('pedidos_troca_igreja')
+      .select(CAMPOS_TROCA)
+      .eq('situacao', 'pendente')
+      .is('arquivado_em', null)
+      .order('criado_em')
+      .order('id')
+      .range(de, ate)
+      .returns<PedidoTroca[]>(),
+  )
 }
 
 export async function aprovarTroca(id: string, igrejaId: string, data: string): Promise<Resultado<null>> {

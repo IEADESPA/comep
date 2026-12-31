@@ -185,6 +185,9 @@ export function anosDeComep(admitido: string | null, hoje: string): string {
 export type ChaveCampo = (typeof CAMPOS)[number]['chave']
 export type ValoresCredencial = Record<ChaveCampo, string>
 
+/** A validade sem a data do fim do mandato (#163): no cartão, "Válida enquanto associado ativo". */
+export const VALIDADE_SEM_DATA = 'enquanto associado ativo'
+
 /** O que cada dado mostra. Falta de dado obrigatório aparece como "—" (é pendência); o pai é opcional. */
 export function valoresDaCredencial(c: DadosCredencial, textoVerso: string): ValoresCredencial {
   const titulo = tituloNaCredencial(c.titulo, c.titulo_suspenso)
@@ -197,7 +200,7 @@ export function valoresDaCredencial(c: DadosCredencial, textoVerso: string): Val
     cpf: c.cpf ? formatarCpf(c.cpf) : '—',
     numero: String(c.numero_registro).padStart(4, '0'),
     desde: c.admitido_em ? formatarData(c.admitido_em) : '—',
-    validade: c.valida_ate ? formatarData(c.valida_ate) : 'enquanto ativo',
+    validade: c.valida_ate ? formatarData(c.valida_ate) : VALIDADE_SEM_DATA,
     emissao: c.emitida_em ? formatarDataDeInstante(c.emitida_em) : '—',
     igreja: c.igreja_sigla || c.igreja || '—',
     igreja_nome: c.igreja || '—',
@@ -238,9 +241,16 @@ export function abreviacoesDoNome(nome: string): string[] {
   return [...new Set(formas)]
 }
 
-/** Troca {chave} pelo dado. Chave desconhecida fica como está (assim o erro de digitação aparece). */
+/** O "até" da validade: antes de {validade} no mesmo texto, ou no fim do rótulo que fica por cima dela. */
+const ATE_DA_VALIDADE = /(v[áa]lid[ao]s?|validade|vale)\s+at[ée](?:\s*:)?(?=\s*(?:\{validade\}|$))/gi
+
+/**
+ * Troca {chave} pelo dado. Chave desconhecida fica como está (assim o erro de digitação aparece). Sem a data do fim do
+ * mandato, o "até" sai junto: o desenho gravado diz "Válida até {validade}", e a versão gravada não muda.
+ */
 export function preencher(texto: string, valores: ValoresCredencial): string {
-  return texto.replace(/\{([a-z_]+)\}/g, (inteiro, chave: string) =>
+  const semAte = valores.validade === VALIDADE_SEM_DATA ? texto.replace(ATE_DA_VALIDADE, '$1') : texto
+  return semAte.replace(/\{([a-z_]+)\}/g, (inteiro, chave: string) =>
     Object.hasOwn(valores, chave) ? valores[chave as ChaveCampo] : inteiro,
   )
 }
