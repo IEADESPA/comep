@@ -1,8 +1,9 @@
 -- A exclusão a pedido, do lado de quem pede e da secretaria (telas 23.7, 23.8 e 23.9; issues #213 e #97; decisões de 22/12/2026).
 --
 --   * Quem está só no pedido de associação desiste e pede para apagar os dados, sem esperar resposta.
---   * "Mudei de ideia": dentro dos 30 dias, a exclusão para na hora. O desligamento, quem desfaz é a secretaria ou a presidência,
---     também dentro dos 30 dias; depois deles, a volta é pela assembleia.
+--   * "Mudei de ideia": dentro dos 30 dias, a exclusão para na hora. O desligamento, quem desfaz é a secretaria ou a presidência. Vale o dia
+--     em que a pessoa tocou (coordenação, 31/12/2026): quem tocou no prazo não o perde pela demora; quem não tocou volta pela assembleia.
+--   * Quem deu um sinal de volta depois da retirada é avisado, e a secretaria marca "Confirmado com a pessoa" (coordenação, 31/12/2026).
 --   * Nos 30 dias, o login de quem saiu abre uma página só, e o banco recusa o resto.
 --   * A data em que os dados saem vem sempre daqui. Com a limpeza desligada, ela vem vazia: a tela não promete um dia.
 --
@@ -60,8 +61,8 @@ as $$
   select interno.hoje_comep(interno.limpeza_conta_desde(p_retirada)) + 30;
 $$;
 
--- Ainda dá para voltar atrás? A regra mora só aqui: vale para a pessoa e para a secretaria, até a véspera do dia em que os dados saem.
--- (Pergunta em aberto: a pessoa pediu no prazo e a secretaria só viu depois. Se valer, é trocar aqui.)
+-- Ainda dá para voltar atrás? A regra mora só aqui: vale para a pessoa e para a secretaria, até a véspera do dia em que os dados saem. De quem
+-- já tocou em "Mudei de ideia", conta o dia em que tocou, e não o dia em que a secretaria desfaz a saída.
 create function interno.da_para_voltar_atras(p_retirada public.pedidos_titular)
 returns boolean
 language sql
@@ -69,7 +70,8 @@ stable
 security definer
 set search_path = ''
 as $$
-  select interno.hoje_comep(interno.limpeza_agora()) < interno.limpeza_dia(p_retirada);
+  select interno.hoje_comep(case when p_retirada.situacao = 'desistiu' then p_retirada.desistiu_em else interno.limpeza_agora() end)
+         < interno.limpeza_dia(p_retirada);
 $$;
 
 -- O desligamento que a retirada registrou: nasceu na mesma transação da resposta. Vazio: não houve, já foi desfeito, ou a pessoa saiu
@@ -101,7 +103,7 @@ $$;
 -- 3. Uma página só: quem saiu e está esperando a exclusão
 -- ---------------------------------------------------------------------
 -- A retirada foi atendida por alguém, a pessoa não tem associação ativa nem perfil, e nada disso aconteceu de novo depois. Quem voltou
--- atrás continua na página até a secretaria desfazer o desligamento ou o prazo acabar. Quem está só no pedido de associação não entra
+-- atrás no prazo continua na página até a secretaria desfazer o desligamento. Quem está só no pedido de associação não entra
 -- aqui: a retirada dele não tem quem responda.
 create function interno.so_esta_pagina(p_pessoa uuid)
 returns boolean
@@ -187,9 +189,9 @@ declare
 begin
   for v_troca in
     select * from (values
-      -- a pessoa na página única também baixa os dados dela, e o arquivo diz quando ela voltou atrás
+      -- a pessoa na página única também baixa os dados dela, e o arquivo diz quando ela voltou atrás e quando a volta foi confirmada
       ('interno.meus_dados()', 'v_eu      uuid := (select interno.minha_pessoa_id());', 'v_eu      uuid := (select interno.minha_ficha());'),
-      ('interno.meus_dados()', 'p.responder_ate, p.respondido_em, p.arquivado_em', 'p.responder_ate, p.respondido_em, p.desistiu_em, p.arquivado_em'),
+      ('interno.meus_dados()', 'p.responder_ate, p.respondido_em, p.arquivado_em', 'p.responder_ate, p.respondido_em, p.desistiu_em, p.volta_confirmada_em, p.arquivado_em'),
       ('interno.meus_cadastros()', '  select interno.minha_pessoa_id()
   union
   select l.conta_pessoa_id from public.ligacoes_cadastro l
@@ -447,8 +449,8 @@ begin
     array(select x from unnest(interno.quem_responde_ao_titular()) x where x <> v_eu), 'pedido',
     case when v_saiu then 'Quer voltar ao COMEP' when v_ultima.pedido_associacao_id is not null then 'Continua com o pedido de associação' else 'Desistiu da exclusão' end,
     case
-      when v_saiu then v_nome || coalesce(', nº ' || v_numero, '') || ', mudou de ideia: nada é apagado. Desfaça o desligamento até '
-        || to_char(interno.limpeza_dia(v_ultima) - 1, 'DD/MM/YYYY') || '; depois, só pela assembleia.'
+      when v_saiu then v_nome || coalesce(', nº ' || v_numero, '') || ', mudou de ideia no prazo: nada é apagado. Desfaça o desligamento: '
+        || 'a pessoa está esperando.'
       when v_ultima.pedido_associacao_id is not null then v_nome || ' voltou atrás: o pedido de associação está de novo com a secretaria, no ponto em que estava.'
       else v_nome || ' desistiu do pedido de exclusão dos dados. Não precisa responder.' end,
     '/configuracoes/termo', 'exclusao-desistiu:' || v_ultima.id, false, now());
@@ -493,7 +495,7 @@ begin
 end;
 $$;
 
--- "Parar a exclusão" (23.9): a secretaria ou a presidência, a pedido da pessoa, dentro dos 30 dias e sem assembleia. O associado volta com
+-- "Parar a exclusão" (23.9): a secretaria ou a presidência, a pedido da pessoa feito dentro dos 30 dias, e sem assembleia. O associado volta com
 -- o mesmo número e só com o perfil de Ministro. Os outros perfis, os cargos, as comissões e a presidência da igreja não voltam sozinhos.
 create function interno.desfazer_desligamento(p_pessoa_id uuid, p_como_pediu text)
 returns void
@@ -537,6 +539,40 @@ begin
          when v_retirada.pedido_associacao_id is not null then 'Nada foi apagado, e o seu pedido de associação continua do ponto em que estava.'
          else 'Nada foi apagado.' end,
     '/painel', 'exclusao-parada:' || v_retirada.id, false, now());
+end;
+$$;
+
+-- "Confirmado com a pessoa": quem deu um sinal de volta disse à secretaria que fica. Nada muda no cadastro dela; só os lembretes param. Se um
+-- dia quiser sair, ela pede de novo, e o pedido novo recomeça do zero.
+create function interno.confirmar_volta(p_pessoa_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_eu       uuid := (select interno.minha_pessoa_id());
+  v_retirada public.pedidos_titular;
+begin
+  if not (select interno.tenho_perfil('secretaria', 'presidencia')) then
+    raise exception 'Só a secretaria ou a presidência confirmam a volta.' using errcode = '42501';
+  end if;
+  if v_eu = p_pessoa_id then
+    raise exception 'Ninguém confirma a própria volta: peça a outra pessoa da secretaria ou à presidência.' using errcode = 'P0001';
+  end if;
+  perform interno.travar_para_a_exclusao(p_pessoa_id);
+  select * into v_retirada from interno.limpeza_volta_por_confirmar(p_pessoa_id);
+  if v_retirada.id is null then
+    raise exception 'Não há volta para confirmar nesta pessoa.' using errcode = 'P0001';
+  end if;
+  update public.pedidos_titular set volta_confirmada_em = now(), volta_confirmada_por = v_eu where id = v_retirada.id;
+  -- os lembretes de todo mês e o aviso da pessoa já não pedem nada: saem do sino, e ficam guardados (na ordem do envio)
+  update public.notificacoes n set arquivado_em = now()
+  from (
+    select x.id from public.notificacoes x
+    where x.arquivado_em is null and (x.chave = 'limpeza-volta:' || v_retirada.id or x.chave like 'limpeza-conferir:%:' || p_pessoa_id)
+    order by x.id for update) v
+  where n.id = v.id;
 end;
 $$;
 
@@ -635,7 +671,8 @@ create trigger pedido_novo_durante_a_exclusao
 -- 8. O que a pessoa vê
 -- ---------------------------------------------------------------------
 -- situacao: nenhuma, esperando (a resposta), nos_30_dias, passou (os 30 dias, e os dados ainda estão aqui) ou voltando (mudou de ideia; falta
--- a secretaria). sai_em só vem com a limpeza ligada e sem nada pendente; com pendência, vem conferindo, sem dizer o motivo.
+-- a secretaria). sai_em só vem com a limpeza ligada e sem nada pendente; com pendência, vem conferindo, sem dizer o motivo. sinal_de_volta: o
+-- que aconteceu depois da retirada, até a secretaria confirmar com a pessoa.
 create function interno.minha_exclusao()
 returns jsonb
 language plpgsql
@@ -647,7 +684,6 @@ declare
   v_eu       uuid := (select interno.minha_ficha());
   v_ultima   public.pedidos_titular;
   v_pagina   boolean;
-  v_dentro   boolean;
   v_situacao text := 'nenhuma';
   v_ligada   boolean := interno.limpeza_ligada();
   v_confere  boolean := false;
@@ -668,7 +704,6 @@ begin
     v_situacao := case when interno.da_para_voltar_atras(v_ultima) then 'nos_30_dias' else 'passou' end;
     v_confere := v_ligada and array_remove(interno.limpeza_impedimentos(v_eu), 'prazo') <> '{}';
   end if;
-  v_dentro := v_situacao in ('nos_30_dias', 'voltando');
   return jsonb_build_object(
     'situacao', v_situacao,
     'so_esta_pagina', v_pagina,
@@ -677,13 +712,14 @@ begin
     'pedido_em', case when v_situacao <> 'nenhuma' then v_ultima.criado_em end,
     'responder_ate', case when v_situacao = 'esperando' then v_ultima.responder_ate end,
     'saiu_em', case when v_pagina then (select d.data from public.desligamentos d where d.id = interno.desligamento_da_retirada(v_ultima)) end,
-    'voltar_ate', case when v_dentro then interno.limpeza_dia(v_ultima) - 1 end,
+    'voltar_ate', case when v_situacao = 'nos_30_dias' then interno.limpeza_dia(v_ultima) - 1 end,
     'sai_em', case when v_situacao = 'nos_30_dias' and v_ligada and not v_confere then interno.limpeza_dia(v_ultima) end,
     -- quem ainda não pediu vê, antes de confirmar, o dia em que sairia
     'se_pedir_hoje', case when v_situacao = 'nenhuma' and v_ligada then interno.hoje_comep(interno.limpeza_agora()) + 30 end,
     'limpeza_ligada', v_ligada,
     'conferindo', v_confere,
-    'tem_pedido', v_situacao <> 'nenhuma' and v_ultima.pedido_associacao_id is not null
+    'tem_pedido', v_situacao <> 'nenhuma' and v_ultima.pedido_associacao_id is not null,
+    'sinal_de_volta', case when v_situacao = 'nenhuma' then interno.limpeza_sinal_por_confirmar(v_eu) end
   );
 end;
 $$;
@@ -729,7 +765,7 @@ begin
     'do_pedido', p_pedido.tipo = 'retirada' and p_pedido.respondido_em is not null and p_pedido.respondido_por is null,
     'tem_pedido', p_pedido.pedido_associacao_id is not null,
     'etapa', v_etapa,
-    'voltar_ate', case when v_etapa in ('nos_30_dias', 'voltando') then v_dia - 1 end,
+    'voltar_ate', case when v_etapa = 'nos_30_dias' then v_dia - 1 end,
     'sai_em', case when v_etapa = 'nos_30_dias' and v_ligada then v_dia end,
     'limpeza_ligada', v_ligada,
     -- um impedimento sem frase própria (que a limpeza ganhe depois) nunca some: vira "algo a conferir"
@@ -745,7 +781,10 @@ begin
     'apagado_em', v_apagado,
     'desistiu_em', p_pedido.desistiu_em,
     'pode_parar', v_etapa in ('nos_30_dias', 'voltando') and interno.por_que_nao_parar(p_pedido) is null,
-    'tem_desligamento', v_etapa in ('nos_30_dias', 'voltando') and interno.desligamento_da_retirada(p_pedido) is not null
+    'tem_desligamento', v_etapa in ('nos_30_dias', 'voltando') and interno.desligamento_da_retirada(p_pedido) is not null,
+    'pode_confirmar', v_atendida.id is not distinct from p_pedido.id and p_pedido.pessoa_id is distinct from (select interno.minha_pessoa_id())
+                      and exists (select 1 from interno.limpeza_volta_por_confirmar(p_pedido.pessoa_id)),
+    'volta_confirmada_em', p_pedido.volta_confirmada_em
   );
 end;
 $$;
@@ -763,7 +802,7 @@ begin
   end if;
   -- o que espera alguém primeiro; depois, do mais novo para o mais antigo
   return coalesce((
-    select jsonb_agg(x.j order by (x.j ->> 'etapa' in ('pendente', 'voltando')) desc, x.criado_em desc, x.id)
+    select jsonb_agg(x.j order by (x.j ->> 'etapa' in ('pendente', 'voltando') or (x.j ->> 'pode_confirmar')::boolean) desc, x.criado_em desc, x.id)
     from (select t.id, t.criado_em, interno.exclusao_json(t) as j from public.pedidos_titular t where t.arquivado_em is null) x
   ), '[]'::jsonb);
 end;
@@ -791,6 +830,7 @@ begin
     'respondido_por', (select p.nome from public.pessoas p where p.id = v_pedido.respondido_por),
     'desistiu_por', (select p.nome from public.pessoas p where p.id = v_pedido.desistiu_por),
     'como_desistiu', v_pedido.como_desistiu,
+    'volta_confirmada_por', (select p.nome from public.pessoas p where p.id = v_pedido.volta_confirmada_por),
     -- o último dia para voltar atrás, também depois que ele passou
     'prazo_ate', case when v_pedido.tipo = 'retirada' and (v_pedido.situacao = 'atendido' or v_pedido.respondido_por is distinct from v_pedido.pessoa_id)
                            and v_pedido.respondido_em is not null then interno.limpeza_dia(v_pedido) - 1 end,
@@ -833,6 +873,8 @@ create function public.apagar_meu_pedido(p_motivo text, p_entendi boolean)
 returns date language sql security invoker set search_path = '' as $$ select interno.apagar_meu_pedido(p_motivo, p_entendi); $$;
 create function public.desfazer_desligamento(p_pessoa_id uuid, p_como_pediu text)
 returns void language sql security invoker set search_path = '' as $$ select interno.desfazer_desligamento(p_pessoa_id, p_como_pediu); $$;
+create function public.confirmar_volta(p_pessoa_id uuid)
+returns void language sql security invoker set search_path = '' as $$ select interno.confirmar_volta(p_pessoa_id); $$;
 create function public.pedidos_de_exclusao()
 returns jsonb language sql stable security invoker set search_path = '' as $$ select interno.pedidos_de_exclusao(); $$;
 create function public.etapas_da_exclusao(p_pedido uuid)
@@ -843,7 +885,7 @@ returns jsonb language sql stable security invoker set search_path = '' as $$ se
 do $$
 declare
   v_funcao regprocedure;
-  v_api    constant text[] := array['minha_exclusao', 'mudar_de_ideia', 'apagar_meu_pedido', 'desfazer_desligamento', 'pedidos_de_exclusao',
+  v_api    constant text[] := array['minha_exclusao', 'mudar_de_ideia', 'apagar_meu_pedido', 'desfazer_desligamento', 'confirmar_volta', 'pedidos_de_exclusao',
                                     'etapas_da_exclusao', 'dados_apagados_de'];
 begin
   for v_funcao in

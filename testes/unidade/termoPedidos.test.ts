@@ -62,6 +62,8 @@ const pedido = (mudancas: Partial<PedidoDeExclusao>): PedidoDeExclusao => ({
   falta: null,
   apagado_em: null,
   desistiu_em: null,
+  pode_confirmar: false,
+  volta_confirmada_em: null,
   pode_parar: false,
   tem_desligamento: false,
   criado_em: '2026-12-20T10:00:00-03:00',

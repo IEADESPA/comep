@@ -5,6 +5,7 @@ import { Icone, type NomeIcone } from '../../componentes/Icone'
 import { CampoMotivo, Janela } from '../../componentes/Janela'
 import { Chip } from '../../componentes/Telas'
 import {
+  confirmarVolta,
   desfazerDesligamento,
   etapasDaExclusao,
   NINGUEM_RESPONDE_O_PROPRIO_PEDIDO,
@@ -53,7 +54,13 @@ export function PedidosDeExclusao({ pedidos, eu, concluir }: { pedidos: PedidoDe
 function Pedido({ p, meu, concluir }: { p: PedidoDeExclusao; meu: boolean; concluir: Concluir }) {
   const [respondendo, setRespondendo] = useState(false)
   const [parando, setParando] = useState(false)
+  const [confirmando, setConfirmando] = useState(false)
   const [primeira, segunda] = linhasDoPedido(p)
+  async function confirmar() {
+    setConfirmando(true)
+    concluir(await confirmarVolta(p.pessoa_id), `Volta confirmada: ${p.nome} fica, e os lembretes param.`)
+    setConfirmando(false)
+  }
   // ninguém responde o próprio pedido (#205): o banco recusa, e aqui fica o porquê no lugar da resposta (#215)
   const responde = p.etapa === 'pendente' && !meu
   return (
@@ -75,6 +82,10 @@ function Pedido({ p, meu, concluir }: { p: PedidoDeExclusao; meu: boolean; concl
           ) : p.pode_parar ? (
             <button type="button" className="botao botao-secundario" onClick={() => setParando(true)}>
               {p.etapa === 'voltando' ? 'Desfazer a saída' : 'Parar a exclusão'}
+            </button>
+          ) : p.pode_confirmar ? (
+            <button type="button" className="botao botao-secundario" disabled={confirmando} onClick={() => void confirmar()}>
+              Confirmado com a pessoa
             </button>
           ) : (
             <Link to={`/configuracoes/termo/${p.id}`} className="botao botao-secundario">
@@ -124,7 +135,7 @@ function PararAExclusao({ p, aoFechar, concluir }: { p: PedidoDeExclusao; aoFech
         </h2>
         <p>
           {voltando
-            ? `A pessoa tocou em "Mudei de ideia" em ${formatarDataDeInstante(p.desistiu_em)}. Dá para desfazer até ${formatarData(p.voltar_ate)}.`
+            ? `A pessoa tocou em "Mudei de ideia" em ${formatarDataDeInstante(p.desistiu_em)}, dentro do prazo.`
             : `Só a pedido da pessoa, e até ${formatarData(p.voltar_ate)}. Ela também pode fazer isso sozinha, entrando no sistema.`}
         </p>
         <Linhas linhas={linhas} />

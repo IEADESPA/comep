@@ -117,7 +117,7 @@ function QuerVoltar({ e, aoFechar, aoVoltar }: { e: MinhaExclusao; aoFechar: () 
                   [
                     'ministros',
                     <>
-                      A secretaria desfaz o seu desligamento, sem assembleia, até {formatarData(e.voltar_ate)}. O número é o mesmo:{' '}
+                      A secretaria desfaz o seu desligamento, sem assembleia. O número é o mesmo:{' '}
                       <strong>{e.numero}</strong>.
                     </>,
                   ],

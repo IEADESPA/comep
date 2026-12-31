@@ -558,9 +558,10 @@ describe('A limpeza dos dados de quem saiu (#97)', () => {
         const d = await pessoa()
         await direto(`insert into public.termo_aceites (termo_id, pessoa_id, aceito_em, dado_sensivel) values (gen_random_uuid(), $1, now() + interval '3 days', true)`, [a.id])
         await segurar(d.id, 'Processo em andamento (fictício)')
-        // a pessoa mudou entre a fila e o texto: o motivo da volta vem vazio
-        await db.exec(`create or replace function interno.limpeza_voltas_a_conferir() returns table (pessoa_id uuid, ficha text, sinal text, em timestamptz)
-          language sql stable set search_path = '' as $$ select null::uuid, null::text, null::text, null::timestamptz where false $$`)
+        await db.exec(`
+          create function interno.falha_de_mentira() returns trigger language plpgsql as $$ begin raise exception 'quebrou'; end $$;
+          create trigger falha_de_mentira before insert on public.notificacoes for each row
+            when (new.chave like 'limpeza-conferir:%') execute function interno.falha_de_mentira()`)
         await ligar()
         const r = await rodar(40)
         assert.deepEqual([r.apagadas, r.falhas, r.presas], [1, 1, 2])
@@ -735,6 +736,44 @@ describe('A limpeza dos dados de quem saiu (#97)', () => {
         assert.ok(avisos[0].texto.includes(`aceite do termo em ${dia}`), avisos[0].texto)
         assert.match(avisos[0].texto, /exclusão recusada por conferir/)
         for (const x of [...a.segredos, 'Fictício']) assert.ok(!JSON.stringify(avisos).includes(x))
+      })
+    })
+
+    it('quem deu um sinal de volta também é avisado, uma vez só, já na rodada seguinte ao sinal, mesmo dentro dos 30 dias', async () => {
+      await seFosse(async () => {
+        await direto(`insert into public.termo_aceites (termo_id, pessoa_id, aceito_em, dado_sensivel) values (gen_random_uuid(), $1, now() + interval '3 days', true)`, [a.id])
+        const dia = (await um<{ d: string }>("select to_char(interno.hoje_comep(now() + interval '3 days'), 'DD/MM/YYYY') as d")).d
+        const dela = () => muitos<{ pessoa_id: string; titulo: string; texto: string; link: string }>(
+          "select pessoa_id, titulo, texto, link from public.notificacoes where chave like 'limpeza-volta:%'")
+        await rodar(4)
+        assert.deepEqual(await dela(), [], 'desligada, ninguém é avisado')
+        await ligar()
+        for (const n of [4, 5, 40, 75]) await rodar(n)
+        assert.deepEqual(await dela(), [{
+          pessoa_id: a.id,
+          titulo: 'Os seus dados não vão ser apagados',
+          texto: `Você retirou o consentimento, mas depois houve um sinal de volta: aceite do termo em ${dia}. Por isso, nada é apagado. `
+            + 'Se ainda quiser sair, peça de novo em Meu perfil › Privacidade; se quer ficar, confirme com a secretaria.',
+          link: '/meu-perfil/privacidade',
+        }])
+      })
+    })
+
+    it('"Confirmado com a pessoa": o lembrete de todo mês para, o ensaio deixa de contar, e nada se apaga', async () => {
+      await seFosse(async () => {
+        await direto(`insert into public.termo_aceites (termo_id, pessoa_id, aceito_em, dado_sensivel) values (gen_random_uuid(), $1, now() + interval '3 days', true)`, [a.id])
+        await ligar()
+        assert.equal((await rodar(40)).presas, 1)
+        const antes = (await avisosDe('limpeza-conferir')).length
+        assert.ok(antes > 0)
+        await como(db, secretaria, () => db.query('select public.confirmar_volta($1)', [a.id]))
+        for (const n of [75, 110, 400]) {
+          const r = await rodar(n)
+          assert.deepEqual([r.apagadas, r.presas, r.falhas], [0, 0, 0])
+        }
+        assert.equal((await avisosDe('limpeza-conferir')).length, antes, 'nenhum lembrete novo')
+        assert.equal((await ensaiar(400)).voltas_a_conferir, 0)
+        assert.notDeepEqual(await dadosDe(a.id), {})
       })
     })
 

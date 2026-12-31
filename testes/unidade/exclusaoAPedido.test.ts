@@ -37,6 +37,7 @@ const minha = (m: Partial<MinhaExclusao> = {}): MinhaExclusao => ({
   limpeza_ligada: false,
   conferindo: false,
   tem_pedido: false,
+  sinal_de_volta: null,
   ...m,
 })
 
@@ -63,9 +64,12 @@ const doPedido = (m: Partial<EtapasDaExclusao> = {}): EtapasDaExclusao => ({
   desistiu_em: null,
   pode_parar: true,
   tem_desligamento: true,
+  pode_confirmar: false,
+  volta_confirmada_em: null,
   respondido_por: 'Rute Fictícia',
   desistiu_por: null,
   como_desistiu: null,
+  volta_confirmada_por: null,
   prazo_ate: '2027-02-06',
   saiu_do_comep: true,
   o_que_saiu: [],
@@ -89,8 +93,8 @@ describe('sem a data marcada (a limpeza desligada), nenhuma frase promete o dia 
     const antes = passosDaRetirada(null, true)
     assert.deepEqual(antes.map((p) => p.estado), ['agora', 'depois', 'depois', 'depois', 'depois'])
     assert.equal(antes[4].titulo, 'Depois dos 30 dias, os dados começam a sumir')
-    // só tocar no botão não basta: a secretaria também tem de desfazer no prazo
-    assert.equal(antes[3].detalhe, 'você entra e toca em "Mudei de ideia", e a secretaria desfaz a sua saída, tudo dentro dos 30 dias')
+    // vale o dia em que a pessoa tocou: o prazo é dela, e não da secretaria (coordenação, 31/12/2026)
+    assert.equal(antes[3].detalhe, 'você entra e toca em "Mudei de ideia" dentro dos 30 dias, e a secretaria desfaz a sua saída')
     const depois = passosDaRetirada({ id: 'x', criado_em: '2027-01-10T10:00:00-03:00', responder_ate: '2027-01-25' }, false)
     assert.deepEqual(depois.map((p) => p.estado), ['feito', 'agora', 'depois', 'depois', 'depois'])
     assert.equal(depois[1].titulo, 'A secretaria responde até 25/01/2027')
@@ -107,6 +111,14 @@ describe('sem a data marcada (a limpeza desligada), nenhuma frase promete o dia 
     assert.equal(sem.titulo, 'Dá para voltar atrás até 18/02/2027')
     assert.match(sem.texto, /quando for marcada/)
     assert.match(oQueAcontece(minha({ limpeza_ligada: true, conferindo: true })).texto, /A secretaria ainda confere o seu cadastro/)
+  })
+
+  it('quem já pediu para voltar espera sem data nenhuma: o pedido vale mesmo que a secretaria demore', () => {
+    assert.deepEqual(oQueAcontece(minha({ situacao: 'voltando', voltar_ate: null })), {
+      titulo: 'O seu pedido de volta está com a secretaria',
+      texto: 'A exclusão foi cancelada: nada é apagado. Você pediu no prazo: a secretaria desfaz o seu desligamento, sem assembleia.',
+      dia: null,
+    })
   })
 
   it('depois dos 30 dias: a volta é pela assembleia, e o "nos próximos dias" só com a limpeza ligada', () => {
@@ -135,7 +147,21 @@ describe('a lista da secretaria (23.9)', () => {
     ])
     assert.match(linhasDoPedido(doPedido({ etapa: 'pendente', responder_ate: '2099-01-17', respondido_em: null }))[1], /^Responder até 17\/01\/2099 · mensalidades em dia$/)
     assert.match(linhasDoPedido(doPedido({ etapa: 'pendente', responder_ate: '2020-01-17', respondido_em: null }))[1], /passou do prazo/)
-    assert.match(linhasDoPedido(doPedido({ etapa: 'voltando', desistiu_em: '2027-01-15T10:00:00-03:00' }))[1], /desfaça a saída até 06\/02\/2027; depois, só pela assembleia/)
+    assert.equal(
+      linhasDoPedido(doPedido({ etapa: 'voltando', voltar_ate: null, desistiu_em: '2027-01-15T10:00:00-03:00' }))[1],
+      'Mudou de ideia em 15/01/2027 · desfaça a saída: a pessoa está esperando',
+    )
+  })
+
+  it('quem deu um sinal de volta: a linha pede para confirmar e, depois, diz o dia; as etapas dizem quem confirmou', () => {
+    const voltou = { etapa: 'voltou', voltar_ate: null, pode_parar: false } as const
+    const sinal = 'Houve um sinal de volta depois do pedido: nada é apagado'
+    assert.equal(linhasDoPedido(doPedido(voltou))[1], sinal)
+    assert.equal(linhasDoPedido(doPedido({ ...voltou, pode_confirmar: true }))[1], `${sinal} · confirme com a pessoa se ela fica`)
+    const confirmada = doPedido({ ...voltou, volta_confirmada_em: '2027-01-20T10:00:00-03:00', volta_confirmada_por: 'Rute Fictícia' })
+    assert.equal(linhasDoPedido(confirmada)[1], `${sinal} · confirmado com a pessoa em 20/01/2027`)
+    assert.deepEqual(etapasDoPedido(confirmada).at(-1), { titulo: 'Confirmado com a pessoa em 20/01/2027', detalhe: 'por Rute Fictícia', estado: 'feito' })
+    assert.equal(etapasDoPedido(doPedido(voltou)).at(-1)?.titulo, 'Houve um sinal de volta')
   })
 
   it('o aviso embaixo da lista: "andam sozinhos" só quando nenhum outro espera a secretaria', () => {
@@ -145,8 +171,9 @@ describe('a lista da secretaria (23.9)', () => {
       '1 pedido espera a resposta.',
       'Os outros andam sozinhos: na data marcada, os dados saem, e a linha muda para "Apagado".',
     ])
-    // quem quer voltar espera a secretaria, com prazo: não anda sozinho
+    // quem quer voltar, ou deu um sinal de volta por confirmar, espera a secretaria: não anda sozinho
     assert.deepEqual(avisoDaLista([espera, espera, doPedido({ etapa: 'voltando', limpeza_ligada: true })]), ['2 pedidos esperam a resposta.', ''])
+    assert.deepEqual(avisoDaLista([espera, doPedido({ etapa: 'voltou', pode_confirmar: true, limpeza_ligada: true })]), ['1 pedido espera a resposta.', ''])
     assert.deepEqual(avisoDaLista([doPedido({ etapa: 'pendente' })]), [
       '1 pedido espera a resposta.',
       'A data em que os dados saem aparece em cada linha quando for marcada.',
@@ -178,7 +205,11 @@ describe('a lista da secretaria (23.9)', () => {
     assert.equal(semDia?.titulo, 'Os dados saem')
     assert.equal(semDia?.detalhe, 'a data ainda não foi marcada')
     // a volta para tudo ali
-    assert.match(etapasDoPedido(doPedido({ etapa: 'voltando', desistiu_em: '2027-01-15T10:00:00-03:00' })).at(-1)?.titulo ?? '', /^Desfazer a saída até/)
+    assert.deepEqual(etapasDoPedido(doPedido({ etapa: 'voltando', voltar_ate: null, desistiu_em: '2027-01-15T10:00:00-03:00' })).at(-1), {
+      titulo: 'Desfazer a saída',
+      detalhe: 'a pessoa pediu no prazo e está esperando',
+      estado: 'agora',
+    })
   })
 
   it('todo tipo de dado que a limpeza apaga tem nome em português', async () => {
@@ -196,6 +227,8 @@ type Telas = {
   PortaoDaExclusao: ComponentType
   Layout: ComponentType
   RetirarConsentimento: ComponentType
+  MinhaPrivacidadeAba: ComponentType
+  PedidosDeExclusao: ComponentType<{ pedidos: PedidoDeExclusao[]; eu: string; concluir: () => boolean }>
   ContextoSessao: typeof ContextoSessao
   cargaPronta: typeof cargaPronta
   PrivacidadeDoPedido: ComponentType<{ pessoaId: string }>
@@ -215,6 +248,8 @@ describe('quem saiu do COMEP vê uma página só', () => {
       `export { PortaoDaExclusao } from './src/telas/privacidade/OsSeusDados'
        export { PrivacidadeDoPedido } from './src/telas/privacidade/PrivacidadeDoPedido'
        export { RetirarConsentimento } from './src/telas/privacidade/RetirarConsentimento'
+       export { MinhaPrivacidadeAba } from './src/telas/privacidade/Privacidade'
+       export { PedidosDeExclusao } from './src/telas/privacidade/PedidosDeExclusao'
        export { Layout } from './src/componentes/Layout'
        export { ContextoSessao } from './src/estado/contexto'
        export { MemoryRouter, Routes, Route } from 'react-router'
@@ -298,6 +333,33 @@ describe('quem saiu do COMEP vê uma página só', () => {
     assert.ok(depois.includes('Os seus dados serão apagados em 14/02/2027.') && depois.includes('Continuar com o pedido'))
     assert.ok(!depois.includes('>Corrigir<') && !depois.includes('>Apagar os meus dados<'))
     assert.ok(!desenhar(minha({ situacao: 'passou', tem_pedido: true })).includes('Continuar com o pedido'))
+
+    const sinal = 'pedido de associação em 23/12/2026'
+    const voltou = desenhar(minha({ situacao: 'nenhuma', so_esta_pagina: false, sinal_de_volta: sinal }))
+    assert.ok(voltou.includes(`houve um sinal de volta: ${sinal}. Por isso, nada é apagado.`) && voltou.includes('>Apagar os meus dados<'))
+    assert.ok(!antes.includes('sinal de volta'))
+  })
+
+  it('a aba Privacidade de quem retirou o consentimento e deu um sinal de volta diz o que houve e como sair de novo', () => {
+    const p = { aceites: [], pedidos: [], quem_mexeu: [], receber_whatsapp: false, aparecer_aniversariantes: false }
+    const desenhar = (sinal_de_volta: string | null) => {
+      // a mesma carga serve às três leituras da aba: a lista vazia é a de quem mexeu nos dados
+      t.cargaPronta.atual = { situacao: 'ok', dados: Object.assign([], p, { sinal_de_volta }) }
+      return renderToStaticMarkup(h(t.MemoryRouter, null, h(t.MinhaPrivacidadeAba)))
+    }
+    const html = desenhar('aceite do termo em 23/12/2026')
+    assert.ok(html.includes('Os seus dados não vão ser apagados.'))
+    assert.ok(html.includes('houve um sinal de volta: aceite do termo em 23/12/2026. Por isso, nada é apagado. Se ainda quiser sair, peça de novo nesta página; se quer ficar, confirme com a secretaria.'))
+    assert.ok(!desenhar(null).includes('sinal de volta'))
+  })
+
+  it('na lista da secretaria, o botão "Confirmado com a pessoa" só para quem falta confirmar', () => {
+    const desenhar = (m: Partial<EtapasDaExclusao>) =>
+      renderToStaticMarkup(h(t.MemoryRouter, null, h(t.PedidosDeExclusao, { pedidos: [doPedido({ etapa: 'voltou', pode_parar: false, ...m })], eu: 'p-ficticia', concluir: () => true })))
+    const falta = desenhar({ pode_confirmar: true })
+    assert.ok(falta.includes('>Confirmado com a pessoa<') && !falta.includes('Ver as etapas'))
+    const feito = desenhar({ volta_confirmada_em: '2027-01-20T10:00:00-03:00' })
+    assert.ok(!feito.includes('>Confirmado com a pessoa<') && feito.includes('Ver as etapas'))
   })
 })
 
