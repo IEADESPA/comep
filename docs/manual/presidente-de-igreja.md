@@ -66,6 +66,12 @@ Serve para renúncia, falecimento ou saída.
 
 **O que acontece:** até a secretaria conferir, a diretoria fica como está. Depois, quem entra assume na posse.
 
+## Se um cargo foi lançado errado
+
+Se a diretoria mostra alguém que nunca teve aquele cargo, fale com a secretaria do COMEP: só ela e a presidência do COMEP tiram o cargo lançado por engano. Se a pessoa teve o cargo e saiu, é **Houve eleição de um cargo**.
+
+**O que acontece:** você recebe o aviso no sino. Em **Diretoria**, **O histórico da diretoria** passa a mostrar **Cargo tirado: lançado por engano**, com a data, o cargo e o nome. Se tirar é que foi o engano, a secretaria devolve o cargo, e você é avisado também.
+
 ## Informar a diretoria toda
 
 1. Em **Diretoria**, toque em **Elegeram a diretoria toda** (ou em **Informar a diretoria (com a ata)**, se for a primeira).

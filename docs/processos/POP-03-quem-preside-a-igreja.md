@@ -38,10 +38,11 @@
 | A data da posse estava errada na eleição parcial já conferida | ela não se corrige na tela: a igreja manda outra ata, que troca o mesmo cargo. Com a posse ainda por vir, a pendência abre no dia de cada uma das duas atas |
 | Entre a conferência da ata da diretoria toda e a posse, chegou outra ata com dúvida | a pendência não fecha sozinha no dia da posse, mesmo que a primeira ata traga quem já tem o acesso. Leia as duas atas, fale com a igreja e acerte você |
 | Chegou o aviso "A conferência de quem preside falhou" | o sistema tenta de novo na madrugada seguinte. Se o aviso se repetir, chame o administrador técnico e confira você as atas com posse nesses dias |
+| O cargo de presidente foi lançado com o nome errado | na ficha da igreja, em **Diretoria**, toque em **Tirar cargo lançado por engano**. O acesso continua com quem tem, e a pendência fica aberta, com 7 dias a contar da retirada. Depois, acrescente o cargo certo à mesma ata: se ele é de quem já tem o acesso, escolhido na lista de ministros, a pendência fecha sozinha. Se quem lança o cargo é a própria pessoa, ela não fecha |
 | O eleito ainda não é associado | ele faz o pedido de associação ([POP 01](POP-01-pedido-de-associacao.md)). Na ficha de quem saiu, toque em **Desmarcar presidente da igreja**. A igreja fica sem o acesso até o novo presidente se associar |
 | A igreja discorda sobre quem preside | não decida pela igreja. Leve à presidência do COMEP |
 | Confirmou a pessoa errada | corrija a marca nas fichas dos ministros |
 
 - **Saídas:** o acesso com a pessoa certa e a pendência fechada.
 - **Indicador (proposta):** pendências em atraso no fim do mês.
-- **Manual:** [secretaria](../manual/secretaria.md). **Última revisão:** 30/12/2026 (minuta).
+- **Manual:** [secretaria](../manual/secretaria.md). **Última revisão:** 31/12/2026 (minuta).

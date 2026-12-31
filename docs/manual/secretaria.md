@@ -247,6 +247,27 @@ Se quem pediu já não preside a igreja, o sistema avisa. Recuse com esse motivo
 
 **O que acontece:** ele já entra conferido. Para a ata, use a aba **Diretoria** e **Registrar a ata nova pela igreja**.
 
+## Tirar da diretoria um cargo lançado por engano
+
+Só para o cargo que nunca deveria ter entrado, como a pessoa de outra igreja. Se a pessoa saiu do cargo (renúncia, falecimento), use **Registrar a eleição parcial**.
+
+1. Abra a igreja e a aba **Diretoria**. Em **Mudar a diretoria pela igreja**, toque em **Tirar cargo lançado por engano**.
+2. Marque o cargo e escreva **Por que foi engano**.
+3. Veja **Como a diretoria vai ficar** (no celular, **Como fica**) e **O que acontece**.
+4. Toque em **Tirar da diretoria**.
+
+**O que acontece:** o cargo sai na hora, e a ata não muda. Quem preside a igreja recebe o aviso no sino. Se o cargo veio da eleição de um cargo só, quem tinha saído volta.
+
+**Se era o cargo de presidente:** o acesso continua com quem tem, e abre a pergunta "Quem preside a igreja?", com 7 dias. Acrescente o cargo certo à mesma ata. Se ele é de quem já tem o acesso, escolhido na lista de ministros, a pergunta se fecha sozinha, menos quando é a própria pessoa que lança.
+
+**Tirou por engano?** O cargo fica em **Tirados por engano no lançamento**, na mesma aba. Toque em **Devolver à diretoria**, escreva **Por que devolver** e toque em **Sim, devolver**. Se não dá mais para devolver, a tela diz por quê: por exemplo, o cargo já é de outra pessoa.
+
+**Não dá para tirar?** A tela diz por quê. Alguns:
+
+- É o seu próprio cargo. Peça a outra pessoa da secretaria ou da presidência.
+- É o único cargo da ata. Se a ata inteira está errada, registre a ata certa.
+- Uma eleição que troca este cargo espera a conferência. Confira ou recuse essa ata primeiro.
+
 ## Ver as igrejas com problema
 
 Em **Igrejas**, abra **Central de regularização**. Ela mostra as suspensas, as que vão vencer e o que falta em cada uma.
