@@ -976,9 +976,11 @@ describe('Os perfis com data (#102)', () => {
       const id = await c.instalar('paulo', 'presidencia')
       await c.mandato('andre', 'vice_presidente', dia(-300), dia(300))
       await c.destituir('andre', await c.mandato('paulo', 'presidente', dia(-300), dia(300)), dia(0))
-      const engano = await c.mandato('paulo', 'presidente', dia(0), dia(300))
-      await c.chamar('andre', "select public.encerrar_mandato($1, $2, 'Engano', null)", [engano, dia(0)])
-      assert.equal(await c.vale(id, dia(0)), false)
+      for (const posse of [dia(0), dia(5)]) {
+        const engano = await c.mandato('paulo', 'presidente', posse, dia(300))
+        await c.chamar('andre', "select public.encerrar_mandato($1, $2, 'Engano', null)", [engano, posse])
+        for (const n of [0, 6]) assert.equal(await c.vale(id, dia(n)), false, `posse em ${posse}, dia ${n}`)
+      }
     })
 
     it('dada de novo no mesmo dia, depois da assembleia, vale', async () => {

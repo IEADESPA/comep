@@ -847,10 +847,14 @@ declare
   v_mandato public.mandatos;
 begin
   select * into v_mandato from public.mandatos where id = p_id and arquivado_em is null for update;
+  -- uma mudança por vez, na ordem do desligamento (o mandato, os mandatos, os perfis): sem isto, tirar o perfil de quem fica ao mesmo tempo
+  -- que se registra a decisão da assembleia deixaria o COMEP sem ninguém na Presidência
+  perform pg_advisory_xact_lock(hashtext('comep: mandatos'));
+  perform pg_advisory_xact_lock(hashtext('comep: perfis de acesso'));
   if (v_mandato.pessoa_id = v_eu or (select interno.tenho_perfil('presidencia'))) is not true then
     raise exception 'Só a presidência (ou a própria pessoa, renunciando) encerra um mandato.' using errcode = '42501';
   end if;
-  if not found then
+  if v_mandato.id is null then
     raise exception 'Mandato não encontrado.' using errcode = 'P0001';
   end if;
   if v_mandato.encerrado_em is not null then
